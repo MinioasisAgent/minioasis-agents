@@ -19,8 +19,9 @@ server {
 
     # Calls to the API go to the backend with the path unchanged. Nginx passes
     # the request's headers on, Cf-Access-Jwt-Assertion and X-Requested-With
-    # included, except that by default it replaces Host with the address of
-    # proxy_pass, and sends its own Connection: close. The backend reads
+    # included. It does not pass the client's Host and Connection on: it sends
+    # the address of proxy_pass as Host, and as Connection it sends close
+    # before nginx 1.29.7 and nothing from 1.29.7 on. The backend reads
     # neither.
     location /api/ {
         proxy_pass http://127.0.0.1:5000;
