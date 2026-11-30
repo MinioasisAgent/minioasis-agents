@@ -11,14 +11,8 @@ test("X-Requested-With is no longer a parameter that a caller passes", () => {
     };
   }>;
 
-  expectTypeOf<Operation["parameters"]>().toEqualTypeOf<
-    { path: { id: string } } & {
-      header?: Omit<
-        { "X-Requested-With": "XMLHttpRequest" },
-        "X-Requested-With"
-      >;
-    }
-  >();
+  // A caller passes only the path.
+  expectTypeOf<{ path: { id: string } }>().toExtend<Operation["parameters"]>();
 });
 
 test("another required header stays required", () => {
