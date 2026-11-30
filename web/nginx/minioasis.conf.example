@@ -17,8 +17,10 @@ server {
     # The output of `npm run build` in web/, that is web/dist/.
     root /var/www/minioasis;
 
-    # Calls to the API go to the backend with the path and every header
-    # unchanged, Cf-Access-Jwt-Assertion and X-Requested-With included.
+    # Calls to the API go to the backend with the path unchanged. Nginx passes
+    # the request's headers on, Cf-Access-Jwt-Assertion and X-Requested-With
+    # included, except that by default it replaces Host with the address of
+    # proxy_pass and drops Connection. The backend reads neither.
     location /api/ {
         proxy_pass http://127.0.0.1:5000;
     }

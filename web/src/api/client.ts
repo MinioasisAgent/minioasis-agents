@@ -12,18 +12,28 @@ import type { SignInRecovery } from "./signInRecovery";
 const requestedWithHeader = "X-Requested-With";
 const requestedWithValue = "XMLHttpRequest";
 
+/** Whether the object type has a required key. */
+type HasRequiredKey<T> = Partial<T> extends T ? false : true;
+
 /**
- * The contract's operations, without the header `X-Requested-With` among the
- * parameters that a caller passes, because the client sends it on every call.
+ * The header parameters without `X-Requested-With`, which the client sends on
+ * every call. `header` stays required while another required header remains.
  */
-type WithoutRequestedWith<Operation> = Operation extends {
+type HeaderWithoutRequestedWith<Header> =
+  HasRequiredKey<Omit<Header, typeof requestedWithHeader>> extends true
+    ? { header: Omit<Header, typeof requestedWithHeader> }
+    : { header?: Omit<Header, typeof requestedWithHeader> };
+
+/**
+ * An operation of the contract, without `X-Requested-With` among the
+ * parameters that a caller passes.
+ */
+export type WithoutRequestedWith<Operation> = Operation extends {
   parameters: infer Parameters;
 }
   ? Omit<Operation, "parameters"> & {
       parameters: Parameters extends { header: infer Header }
-        ? Omit<Parameters, "header"> & {
-            header?: Omit<Header, typeof requestedWithHeader>;
-          }
+        ? Omit<Parameters, "header"> & HeaderWithoutRequestedWith<Header>
         : Parameters;
     }
   : Operation;

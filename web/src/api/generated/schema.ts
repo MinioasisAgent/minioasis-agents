@@ -153,7 +153,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The Koha item number. It is valid when it is one or more ASCII digits without a leading zero, and its value is from 1 to 2147483647. Whitespace, a sign, a decimal point, or any other character makes it invalid, and the answer is 400 without a call to Koha.
+                 * @description The Koha item number. It is valid when it is one or more ASCII digits without a leading zero, and its value is from 1 to 2147483647. Whitespace, a sign, a decimal point, or any other character makes it invalid, and the answer is 400 without a call to Koha. An empty id, ".", or ".." leaves no id segment in the address, because the URL standard removes the dot segments, so the request is GET /api/v1/items/ or GET /api/v1/. That path matches no route, and the answer is 404 with the code not_found.
                  * @example 12
                  */
                 id: string;
@@ -204,7 +204,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Koha has no item with this number. The detail holds the number. */
+            /** @description With the code items.not_found, Koha has no item with this number; the title is "Item not found" and the detail "No item was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is empty, ".", or ".."; the title is "Not found" and the detail "The requested resource does not exist.". */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -222,8 +222,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @constant */
                         status: 404;
-                        /** @constant */
-                        code: "items.not_found";
+                        /** @enum {unknown} */
+                        code: "items.not_found" | "not_found";
                     };
                 };
             };
