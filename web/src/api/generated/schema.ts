@@ -153,7 +153,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The Koha item number. It is valid when it is one or more ASCII digits without a leading zero, and its value is from 1 to 2147483647. Whitespace, a sign, a decimal point, or any other character makes it invalid, and the answer is 400 without a call to Koha. An empty id, ".", or ".." leaves no id segment in the address, because the URL standard removes the dot segments, so the request is GET /api/v1/items/ or GET /api/v1/. That path matches no route, and the answer is 404 with the code not_found.
+                 * @description The Koha item number. It is valid when it is one or more ASCII digits without a leading zero, and its value is from 1 to 2147483647. Whitespace, a sign, a decimal point, or any other character makes it invalid, and the answer is 400 with the code items.invalid_identifier, without a call to Koha. The one exception is U+0000: Kestrel refuses that address with a 400 that is not Problem Details, before the application's code runs (see the API's description). An empty id, ".", or ".." leaves no id segment in the address, because the URL standard removes the dot segments, so the request is GET /api/v1/items/ or GET /api/v1/. That path matches no route, and the answer is 404 with the code not_found.
                  * @example 12
                  */
                 id: string;
