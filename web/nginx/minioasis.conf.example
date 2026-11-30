@@ -1,0 +1,31 @@
+# Access: Level 1
+# Last Updated: 2026-11-30
+
+# An example nginx configuration in the shape of FE-004. It is not used by any
+# check and holds no deployment's values: the address, the port, and the folder
+# are examples. Cloudflare Tunnel passes each request to nginx, and Cloudflare
+# Access has already signed the staff member in and added its token.
+#
+# Not settled (docs/STATE.md, "Open questions for the maintainer"): inside a
+# container 127.0.0.1 is the container itself, so the address of the backend
+# depends on how the containers reach each other.
+
+server {
+    # Nginx listens on localhost only (FE-004, step 2).
+    listen 127.0.0.1:8080;
+
+    # The output of `npm run build` in web/, that is web/dist/.
+    root /var/www/minioasis;
+
+    # Calls to the API go to the backend with the path and every header
+    # unchanged, Cf-Access-Jwt-Assertion and X-Requested-With included.
+    location /api/ {
+        proxy_pass http://127.0.0.1:5000;
+    }
+
+    # Any other address that is not a file gets index.html, so that React
+    # Router shows the right screen (FE-004, step 3).
+    location / {
+        try_files $uri /index.html;
+    }
+}
