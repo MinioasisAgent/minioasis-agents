@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-11-30
+- **Last Updated:** 2026-12-01
 
 # State
 
@@ -28,7 +28,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
   - The test Koha check for behavior 16 (`Category=TestKoha`, in `backend/Minioasis.Api.Tests/TestKoha/`), which validates a token that Cloudflare Access issued against Cloudflare's real keys.
 - **The frontend foundation (2026-11-30):**
   - `web/`, built only with the tools of `FE-001`: React, TypeScript in strict mode, Vite, Tailwind CSS, shadcn/ui on Base UI, React Router as a library, openapi-typescript, openapi-fetch, Vitest, ESLint, Prettier, and npm with `web/package-lock.json`. The maintainer also accepted lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`. Six packages are there because an approved tool needs them (`FE-001`): `@vitejs/plugin-react` and `@tailwindcss/vite` (React and Tailwind CSS inside Vite), `typescript-eslint` (ESLint for TypeScript), and `@types/react`, `@types/react-dom`, and `@types/node` (types for the strict type check; `@types/node` for `vite.config.ts`).
-  - The app shell of the maintainer's design, as a skeleton: a 248px sidebar with the logo tile and the one entry "Home", a 56px header with the menu button (below 760px the sidebar opens from it as a panel) and the light and dark theme switch, and an empty Home page. The design's tokens are the Tailwind theme in `web/src/index.css`. The theme is `data-theme` on the document's root element, and the staff member's choice is kept in localStorage. The shadcn/ui components copied in are Button and Sheet.
+  - The app shell of the maintainer's design, as a skeleton: a 248px sidebar with the logo tile and the one entry "Home", a 56px header with the light and dark theme switch, and an empty Home page. The sidebar always shows: staff use only full-size desktop screens (the maintainer, 2026-12-01), so there is no narrow-screen layout. The design's tokens are the Tailwind theme in `web/src/index.css`. The theme is `data-theme` on the document's root element, and the staff member's choice is kept in localStorage. The one shadcn/ui component copied in is Button.
   - `contracts/minioasis.openapi.json` (OpenAPI 3.1), with `GET /api/v1/items/{id}` and, on it, the answers of briefs 001 and 002. The types generated from it are in `web/src/api/generated/schema.ts`.
   - The one API client (`web/src/api/client.ts`), which calls relative paths under `/api/`, sends `X-Requested-With: XMLHttpRequest` on every call, and handles no token; and the 401 rule of `FE-004` (`web/src/api/signInRecovery.ts`), with its tests. No screen calls the API yet.
   - Vite's development server passes `/api/` to the backend at `http://localhost:5000`. An example nginx configuration is in `web/nginx/minioasis.conf.example`.
@@ -43,7 +43,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 - The test framework, xUnit v3 (`xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`), accepted by merging the foundation pull request.
 
 - The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend.md`). Its foundation exists since 2026-11-30. The joint check (`docs/process.md`, section 8) has not run yet, because no capability with a screen exists.
-- The frontend foundation (2026-11-30): the plan, the app shell of the maintainer's design without sample content, and the extra packages lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`, accepted by the maintainer in the session.
+- The frontend foundation (2026-11-30): the plan, the app shell of the maintainer's design without sample content, and the extra packages lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`, accepted by the maintainer in the session. On 2026-12-01 the maintainer removed the narrow-screen layout, because staff use only full-size desktop screens.
 - The production path (2026-11-24): browser, Cloudflare Access, Cloudflare Tunnel, nginx, backend (`FE-004`). Everything runs in Docker except Koha (2026-11-25), and each published port is bound to the machine's `127.0.0.1` only.
 - The joint check and the test Koha (2026-11-25): nothing in the application's code sends the Cloudflare Access headers. For the joint check, the backend reaches the test Koha through a helper program that is kept outside the repository and adds them (`docs/process.md`, section 8). It worked with plain requests on 2026-11-25. With the running backend behind it, it is not shown.
 

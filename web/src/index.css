@@ -24,9 +24,6 @@
   --radius-lg: 8px;
   --radius-xl: 12px;
 
-  /* Below this width the sidebar hides behind the menu button. */
-  --breakpoint-shell: 47.5rem;
-
   --text-page-title: 24px;
   --text-page-title--line-height: 32px;
   --text-page-title--font-weight: 700;

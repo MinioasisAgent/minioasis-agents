@@ -11,8 +11,7 @@ function systemPrefersDark(): boolean {
 /**
  * The current theme, and a function that switches it. The theme is set as
  * `data-theme` on the document's root element, the outermost wrapper, so that
- * it also reaches parts that render outside the app's own element, such as the
- * menu's panel.
+ * it also reaches the page around the app's own element.
  */
 export function useTheme(): { theme: Theme; toggleTheme: () => void } {
   const [theme, setTheme] = useState<Theme>(() =>
