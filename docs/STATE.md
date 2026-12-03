@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-01
+- **Last Updated:** 2026-12-03
 
 # State
 
@@ -32,7 +32,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
   - `contracts/minioasis.openapi.json` (OpenAPI 3.1), with `GET /api/v1/items/{id}` and, on it, the answers of briefs 001 and 002. The types generated from it are in `web/src/api/generated/schema.ts`.
   - The one API client (`web/src/api/client.ts`), which calls relative paths under `/api/`, sends `X-Requested-With: XMLHttpRequest` on every call, and handles no token; and the 401 rule of `FE-004` (`web/src/api/signInRecovery.ts`), with its tests. No screen calls the API yet.
   - Vite's development server passes `/api/` to the backend at `http://localhost:5000`. An example nginx configuration is in `web/nginx/minioasis.conf.example`.
-  - CI's job `frontend` in `.github/workflows/checks.yml`, beside the job `checks`. How to install, run, test, build, and regenerate the types is in `docs/running.md`.
+  - CI's job `frontend` in `.github/workflows/checks.yml`, beside the job `backend`. How to install, run, test, build, and regenerate the types is in `docs/running.md`.
 
 ## Next
 
@@ -53,7 +53,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 - **Whether get item is transferred to production before staff access control (brief 002) is built.**
 - **How the containers reach each other and Koha.** `FE-004`'s example, and `web/nginx/minioasis.conf.example` after it, has nginx call the backend at `127.0.0.1`, which inside a container is the container itself. Everything runs in Docker except Koha (the maintainer, 2026-11-25). Inside a container `localhost` is the container, and brief 001 accepts plain `http` only for `localhost`. Either the container shares the machine's network, or brief 001 changes. To settle with the Docker files, before get item is transferred.
 - **Calling the API in local development.** Vite's development server passes `/api/` to the backend, but after brief 002 the backend refuses every call without a Cloudflare Access token, and nothing in development adds one. So in development every API call gets 401, and a screen that calls the API cannot be tried locally against a real backend. The application holds no development mode (brief 002, part 4). The joint check uses a stand-in outside the repository (`docs/process.md`, section 8). Whether developers need more is the maintainer's decision.
-- **Whether CI's job `frontend` becomes a required check.** `docs/process.md`, section 12, names only `checks` as required, and branch protection is the maintainer's setting (`docs/transfer.md`, section 2).
+- **Whether CI's job `frontend` becomes a required check.** `docs/process.md`, section 12, names only `backend` as required, and branch protection is the maintainer's setting (`docs/transfer.md`, section 2).
 
 ## Production transfers
 

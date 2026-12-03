@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-11-30
+# Last Updated: 2026-12-03
 
 name: Checks
 
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  backend:
     runs-on: ubuntu-latest
     # A test that hangs ends the job here instead of running for hours.
     timeout-minutes: 20

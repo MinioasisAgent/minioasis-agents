@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-30
+- **Last Updated:** 2026-12-03
 
 # Process
 
@@ -338,7 +338,7 @@ To revise an existing pull request, add commits to its branch. Do not open a new
 
 An agent may merge its own Level 1 pull request only when all of these hold:
 
-1. Every required check has completed successfully on the latest commit. The required check is the CI status check `checks`.
+1. Every required check has completed successfully on the latest commit. The required check is the CI status check `backend`.
 2. A new `reviewer` found no blocking issue (section 7). The pull request records the outcome and what ran (`CLAUDE.md`, section 4, rule 6).
 3. The pull request is limited to one capability, one fix, or one task.
 4. Every test Koha check that applies ran and passed (section 13). If one could not run, the pull request is Level 2, because it would merge with a check left out (`CLAUDE.md`, section 3, item 5). Label it `needs-human`, and say which check and why.

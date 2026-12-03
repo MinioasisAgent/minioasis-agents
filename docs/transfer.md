@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-03
 
 # Transfer to production
 
@@ -137,7 +137,7 @@ Set these under **Settings → Rules → Rulesets**, or under **Branches → Bra
 
   Why: agents merge their own Level 1 work, and GitHub does not let an author approve their own pull request.
 - Turn on **Require review from Code Owners**. A pull request that changes a path in `.github/CODEOWNERS` then cannot merge without your approving review.
-- Require the status check `checks` from `.github/workflows/checks.yml`.
+- Require the status check `backend` from `.github/workflows/checks.yml`.
 - Block force pushes and branch deletion.
 - Allow squash merging and merge commits. Do not require linear history.
 
