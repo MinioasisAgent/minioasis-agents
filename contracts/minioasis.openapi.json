@@ -1,0 +1,315 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Minioasis API",
+    "version": "1",
+    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 3). It describes only what the backend implements: get item (docs/briefs/001-get-item.md) and staff access control (docs/briefs/002-staff-access-control.md).\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
+  },
+  "paths": {
+    "/api/v1/items/{id}": {
+      "get": {
+        "operationId": "getItem",
+        "summary": "Get one Koha item by its Koha item number",
+        "description": "Brief 001. Returns the item's identifiers, barcode, and call number.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha item number. It is valid when it is one or more ASCII digits without a leading zero, and its value is from 1 to 2147483647. Whitespace, a sign, a decimal point, or any other character makes it invalid, and the answer is 400 with the code items.invalid_identifier, without a call to Koha. The one exception is U+0000: Kestrel refuses that address with a 400 that is not Problem Details, before the application's code runs (see the API's description). An empty id, \".\", or \"..\" leaves no id segment in the address, because the URL standard removes the dot segments, so the request is GET /api/v1/items/ or GET /api/v1/. That path matches no route, and the answer is 404 with the code not_found.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "12"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item exists in Koha.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                },
+                "example": {
+                  "id": "12",
+                  "bibliographicRecordId": "7",
+                  "barcode": "MO-0001",
+                  "callNumber": "QA 76"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a valid item number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "items.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid item identifier",
+                  "detail": "The item identifier must be a valid positive identifier.",
+                  "code": "items.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "With the code items.not_found, Koha has no item with this number; the title is \"Item not found\" and the detail \"No item was found with identifier {id}.\", with the number. With the code not_found, the path matches no route, which happens when the id is empty, \".\", or \"..\"; the title is \"Not found\" and the detail \"The requested resource does not exist.\".",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": ["items.not_found", "not_found"]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Item not found",
+                  "detail": "No item was found with identifier 12.",
+                  "code": "items.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "RequestedWith": {
+        "name": "X-Requested-With",
+        "in": "header",
+        "required": true,
+        "description": "Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004).",
+        "schema": {
+          "type": "string",
+          "const": "XMLHttpRequest"
+        }
+      }
+    },
+    "responses": {
+      "Unauthenticated": {
+        "description": "Brief 002. The header Cf-Access-Jwt-Assertion is missing or empty, or its token fails a check. The body never says which check failed. In production, Cloudflare Access can also answer 401 itself, before the request reaches the backend; that answer is not Problem Details (FE-004).",
+        "headers": {
+          "WWW-Authenticate": {
+            "required": true,
+            "description": "Exactly CloudflareAccess, without parameters.",
+            "schema": {
+              "type": "string",
+              "const": "CloudflareAccess"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "type": "object",
+                  "required": ["status", "code"],
+                  "properties": {
+                    "status": {
+                      "const": 401
+                    },
+                    "code": {
+                      "const": "unauthenticated"
+                    }
+                  }
+                }
+              ]
+            },
+            "example": {
+              "status": 401,
+              "title": "Sign-in required",
+              "detail": "Your sign-in could not be confirmed.",
+              "code": "unauthenticated",
+              "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Brief 002. With the code access_denied, the token is valid and its email is not the configured one; the title is \"Access denied\" and the detail \"This account may not use Minioasis.\". With the code request_refused, the token and the email are right and X-Requested-With is not exactly XMLHttpRequest; the title is \"Request refused\" and the detail \"This request did not come from Minioasis.\".",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "type": "object",
+                  "required": ["status", "code"],
+                  "properties": {
+                    "status": {
+                      "const": 403
+                    },
+                    "code": {
+                      "enum": ["access_denied", "request_refused"]
+                    }
+                  }
+                }
+              ]
+            },
+            "example": {
+              "status": 403,
+              "title": "Access denied",
+              "detail": "This account may not use Minioasis.",
+              "code": "access_denied",
+              "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+            }
+          }
+        }
+      },
+      "ServerFailure": {
+        "description": "A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On get item also (brief 001): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/MaskedProblem"
+            },
+            "example": {
+              "status": 503,
+              "title": "Internal error",
+              "code": "internal_error",
+              "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Item": {
+        "type": "object",
+        "description": "One Koha item (brief 001, part 3).",
+        "required": ["id", "bibliographicRecordId", "barcode", "callNumber"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's item_id, as a decimal string."
+          },
+          "bibliographicRecordId": {
+            "type": "string",
+            "description": "Koha's biblio_id, as a decimal string."
+          },
+          "barcode": {
+            "type": ["string", "null"],
+            "description": "Koha's external_id, or null when the item has none."
+          },
+          "callNumber": {
+            "type": ["string", "null"],
+            "description": "Koha's callnumber, or null when the item has none."
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An error that staff can act on: its own title, detail, and code (ER-003, ER-005).",
+        "required": ["status", "title", "detail", "code", "traceId"],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status of the response."
+          },
+          "title": {
+            "type": "string",
+            "description": "The text to show to staff."
+          },
+          "detail": {
+            "type": "string",
+            "description": "The explanation to show to staff."
+          },
+          "code": {
+            "type": "string",
+            "description": "The public error code."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "An opaque identifier that the server log repeats."
+          }
+        }
+      },
+      "MaskedProblem": {
+        "type": "object",
+        "description": "A masked server failure (ER-006). It has no detail.",
+        "required": ["status", "title", "code", "traceId"],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "enum": [500, 502, 503],
+            "description": "The HTTP status of the response."
+          },
+          "title": {
+            "type": "string",
+            "const": "Internal error"
+          },
+          "code": {
+            "type": "string",
+            "const": "internal_error"
+          },
+          "traceId": {
+            "type": "string",
+            "description": "An opaque identifier that the server log repeats."
+          }
+        }
+      }
+    }
+  }
+}

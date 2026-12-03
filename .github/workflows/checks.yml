@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-11-20
+# Last Updated: 2026-12-03
 
 name: Checks
 
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  backend:
     runs-on: ubuntu-latest
     # A test that hangs ends the job here instead of running for hours.
     timeout-minutes: 20
@@ -32,3 +32,44 @@ jobs:
 
       - name: Run the preflight checks
         run: bash scripts/preflight.sh
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          # The major version that "engines" in web/package.json starts from.
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install packages from the lock file
+        run: npm ci
+
+      - name: Check that the generated API types match the contract
+        run: |
+          npm run generate:api
+          git diff --exit-code -- src/api/generated
+          test -z "$(git status --porcelain -- src/api/generated)"
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Type check and build
+        run: npm run build
+
+      - name: Test
+        run: npm test

@@ -1,13 +1,14 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-11-26
+- **Last Updated:** 2026-11-30
 
 # Running Minioasis
 
-How to build, test, and run the application on a development machine. Keep this file current when a step changes.
+How to build, test, and run the application on a development machine. Keep this file current when a step changes. The backend is in `backend/` and the frontend in `web/`.
 
 ## Prerequisites
 
-- The .NET 10 SDK.
+- The .NET 10 SDK, for the backend.
+- Node.js 22.22 or later, with the npm that comes with it, for the frontend. CI uses Node.js 22.
 - No Koha server and no credentials. The ordinary tests never need either (`TS-008`).
 - For the test Koha checks only (`TS-013`): the five `MINIOASIS_TEST_KOHA_*` variables, which the maintainer sets in the environment's settings. See "Run the test Koha checks" below.
 
@@ -17,7 +18,7 @@ How to build, test, and run the application on a development machine. Keep this 
 bash scripts/preflight.sh
 ```
 
-On Windows, run `pwsh scripts/preflight.ps1`. The script restores, checks formatting, runs the tests, and builds the API for publishing, as `docs/process.md`, section 13, describes.
+On Windows, run `pwsh scripts/preflight.ps1`. The script restores, checks formatting, runs the tests, and builds the API for publishing, as `docs/process.md`, section 13, describes. It checks the backend only. The frontend's checks are in "The frontend" below.
 
 ## Build and test
 
@@ -107,3 +108,64 @@ dotnet nswag run nswag.json /variables:Contract=items,Feature=Items,FeatureSingu
 | `contracts/items.openapi.json` | `backend/Minioasis.Koha/Generated/Items/` |
 
 `nswag.json` excludes the header parameter `x-koha-embed`: NSwag 14.7.1 generates code for it that does not compile, and Minioasis does not send it.
+
+## The frontend
+
+The frontend is in `web/`. Run every `npm` command in this section from that folder. The packages and their versions are in `web/package.json` and `web/package-lock.json` only (`FE-001`).
+
+### Install
+
+```bash
+npm ci
+```
+
+`npm ci` installs exactly what the lock file holds. Use `npm install <package>` only to add or update a package, and commit `package.json` and `package-lock.json` together.
+
+### Run every check
+
+```bash
+npm ci
+npm run generate:api && git diff --exit-code -- src/api/generated
+npm run lint
+npm run format:check
+npm run build
+npm test
+```
+
+These are the checks of CI's `frontend` job, in the same order. `npm run build` runs the TypeScript compiler's check (`tsc -b`) first and stops on a type error, and only then builds with Vite. `npm run typecheck` runs the type check alone. `npm run format` rewrites the files that `npm run format:check` reports.
+
+### Run in development
+
+```bash
+npm run dev
+```
+
+Vite's development server prints its address, by default `http://localhost:5173`. It passes every request under `/api/` to the backend at `http://localhost:5000`, the address that `dotnet run` uses without settings; the address is in `web/vite.config.ts`. The frontend calls only relative paths under `/api/` and sends no token (`FE-004`).
+
+Since brief 002, the backend refuses every request without a Cloudflare Access token, and nothing in development adds one. So in development every API call gets 401: the frontend reloads the page one time, and then shows the backend's "Sign-in required". The shell itself makes no API call, so it shows no notice until a screen calls the API.
+
+### Test
+
+```bash
+npm test
+```
+
+Vitest runs the files `src/**/*.test.ts` once. `npx vitest` runs them again on every change. Only the logic that the frontend owns has a test (`FE-006`).
+
+### Build
+
+```bash
+npm run build
+```
+
+The output is the static files in `web/dist/` (`FE-003`). `npm run preview` serves them on `http://localhost:4173`, and passes `/api/` to the backend like the development server. In production nginx serves them; `web/nginx/minioasis.conf.example` shows the shape of its configuration (`FE-004`).
+
+### Regenerate the API types
+
+The types of the API are generated from the contract `contracts/minioasis.openapi.json` by openapi-typescript into `web/src/api/generated/schema.ts` (`FE-005`). The file is generated code: never edit it by hand. Regenerate it whenever the contract changes, and commit the contract and the generated file together.
+
+```bash
+npm run generate:api
+```
+
+CI regenerates the file and fails when it differs from the committed one.

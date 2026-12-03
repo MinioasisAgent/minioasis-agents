@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-03
 
 # Process
 
@@ -338,7 +338,7 @@ To revise an existing pull request, add commits to its branch. Do not open a new
 
 An agent may merge its own Level 1 pull request only when all of these hold:
 
-1. Every required check has completed successfully on the latest commit. The required check is the CI status check `checks`.
+1. Every required check has completed successfully on the latest commit. The required check is the CI status check `backend`.
 2. A new `reviewer` found no blocking issue (section 7). The pull request records the outcome and what ran (`CLAUDE.md`, section 4, rule 6).
 3. The pull request is limited to one capability, one fix, or one task.
 4. Every test Koha check that applies ran and passed (section 13). If one could not run, the pull request is Level 2, because it would merge with a check left out (`CLAUDE.md`, section 3, item 5). Label it `needs-human`, and say which check and why.
@@ -361,10 +361,12 @@ Before you commit, run every check that applies to the files you changed.
 | Code or a test whose brief marks a behavior for the test Koha | Also the test Koha checks (`TS-013`), run as `docs/running.md` describes. Report "test Koha: passed", "failed", or "not run" with the reason. A failure blocks the merge. A check that could not run makes the pull request Level 2 (section 12). |
 | A Koha contract or the generator configuration | Regenerate the affected client (`EX-003`), inspect the generated diff, then run the C# check |
 | The solution file only | `dotnet sln backend/minioasis.slnx list` shows every project |
+| Any file under `web/` | In `web/`: `npm ci`, `npm run lint`, `npm run format:check`, `npm run build` (the type check, then the build), and `npm test`, as `docs/running.md` describes |
+| `contracts/minioasis.openapi.json` | In `web/`: `npm run generate:api`, inspect the generated diff, commit the contract and `web/src/api/generated/` together, then run the frontend's checks (`FE-005`) |
 | Dockerfile or Compose | `docker compose config` and `docker compose build`, when Docker is available |
 | Documentation or the rulebook | `git diff --check`. Every rule ID and command you mention exists. Every path you mention exists, or `docs/STATE.md` says that it is not built yet. Each changed document's header is current (section 14). Read the final diff. |
 
-The preflight script runs restore, formatting, the tests, and the publish build. It stops at the first failure. CI runs it on every pull request. While the repository holds no .NET code, it reports that there is nothing to check.
+The preflight script runs restore, formatting, the tests, and the publish build. It stops at the first failure. CI runs it on every pull request. While the repository holds no .NET code, it reports that there is nothing to check. CI also runs the frontend's checks on every pull request, in the job `frontend`, and fails when the generated API types differ from what the contract generates.
 
 CI holds no Koha credentials and never runs the test Koha checks. Agents run them from a session.
 

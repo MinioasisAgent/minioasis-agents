@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-11-26
+- **Last Updated:** 2026-12-03
 
 # State
 
@@ -9,7 +9,8 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Current work
 
-- Brief 002, staff access control (`docs/briefs/002-staff-access-control.md`), is `built` (2026-11-26) and waits for the maintainer's transfer from the branch `ready/002-staff-access-control`. It changes no frontend: `web/` does not exist yet.
+- The frontend foundation (`docs/ROADMAP.md`), a Level 2 change that the maintainer accepted as a plan on 2026-11-30. It is not a capability, so it has no brief and no verification.
+- Brief 002, staff access control (`docs/briefs/002-staff-access-control.md`), is `built` (2026-11-26) and waits for the maintainer's transfer from the branch `ready/002-staff-access-control`. It changed no frontend.
 - Brief 001, get item (`docs/briefs/001-get-item.md`), is `built` (2026-11-23) and waits for the maintainer's transfer from the branch `ready/001-get-item`.
 
 ## What exists
@@ -25,16 +26,24 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
   - Every request, on every path, is checked in front of routing by `Minioasis.Api/Authentication/`: the Cloudflare Access signing keys, the token in `Cf-Access-Jwt-Assertion` (ASP.NET's JWT bearer authentication, package `Microsoft.AspNetCore.Authentication.JwtBearer`), the one configured email, and `X-Requested-With: XMLHttpRequest`. The answers are 401 `unauthenticated`, 403 `access_denied`, 403 `request_refused`, and the masked 503 with the internal code `access.keys_unavailable`.
   - The three `MINIOASIS_CLOUDFLARE_ACCESS_*` settings and their startup check. How to set them and how to call the API by hand is in `docs/running.md`.
   - The test Koha check for behavior 16 (`Category=TestKoha`, in `backend/Minioasis.Api.Tests/TestKoha/`), which validates a token that Cloudflare Access issued against Cloudflare's real keys.
+- **The frontend foundation (2026-11-30):**
+  - `web/`, built only with the tools of `FE-001`: React, TypeScript in strict mode, Vite, Tailwind CSS, shadcn/ui on Base UI, React Router as a library, openapi-typescript, openapi-fetch, Vitest, ESLint, Prettier, and npm with `web/package-lock.json`. The maintainer also accepted lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`. Six packages are there because an approved tool needs them (`FE-001`): `@vitejs/plugin-react` and `@tailwindcss/vite` (React and Tailwind CSS inside Vite), `typescript-eslint` (ESLint for TypeScript), and `@types/react`, `@types/react-dom`, and `@types/node` (types for the strict type check; `@types/node` for `vite.config.ts`).
+  - The app shell of the maintainer's design, as a skeleton: a 248px sidebar with the logo tile and the one entry "Home", a 56px header with the light and dark theme switch, and an empty Home page. The sidebar always shows: staff use only full-size desktop screens (the maintainer, 2026-12-01), so there is no narrow-screen layout. The design's tokens are the Tailwind theme in `web/src/index.css`. The theme is `data-theme` on the document's root element, and the staff member's choice is kept in localStorage. The one shadcn/ui component copied in is Button.
+  - `contracts/minioasis.openapi.json` (OpenAPI 3.1), with `GET /api/v1/items/{id}` and, on it, the answers of briefs 001 and 002. The types generated from it are in `web/src/api/generated/schema.ts`.
+  - The one API client (`web/src/api/client.ts`), which calls relative paths under `/api/`, sends `X-Requested-With: XMLHttpRequest` on every call, and handles no token; and the 401 rule of `FE-004` (`web/src/api/signInRecovery.ts`), with its tests. No screen calls the API yet.
+  - Vite's development server passes `/api/` to the backend at `http://localhost:5000`. An example nginx configuration is in `web/nginx/minioasis.conf.example`.
+  - CI's job `frontend` in `.github/workflows/checks.yml`, beside the job `backend`. How to install, run, test, build, and regenerate the types is in `docs/running.md`.
 
 ## Next
 
-- The frontend foundation, when the maintainer chooses (`docs/ROADMAP.md`).
+- The first staff capability, brief 003, when the maintainer chooses it (`docs/ROADMAP.md`).
 
 ## Recent decisions
 
 - The test framework, xUnit v3 (`xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`), accepted by merging the foundation pull request.
 
-- The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend.md`). None of it is built. `web/` and `contracts/minioasis.openapi.json` do not exist yet, and the joint check (`docs/process.md`, section 8) cannot run until the frontend foundation exists (`docs/ROADMAP.md`).
+- The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend.md`). Its foundation exists since 2026-11-30. The joint check (`docs/process.md`, section 8) has not run yet, because no capability with a screen exists.
+- The frontend foundation (2026-11-30): the plan, the app shell of the maintainer's design without sample content, and the extra packages lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`, accepted by the maintainer in the session. On 2026-12-01 the maintainer removed the narrow-screen layout, because staff use only full-size desktop screens.
 - The production path (2026-11-24): browser, Cloudflare Access, Cloudflare Tunnel, nginx, backend (`FE-004`). Everything runs in Docker except Koha (2026-11-25), and each published port is bound to the machine's `127.0.0.1` only.
 - The joint check and the test Koha (2026-11-25): nothing in the application's code sends the Cloudflare Access headers. For the joint check, the backend reaches the test Koha through a helper program that is kept outside the repository and adds them (`docs/process.md`, section 8). It worked with plain requests on 2026-11-25. With the running backend behind it, it is not shown.
 
@@ -42,7 +51,9 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 - **The one-time setup** in `docs/transfer.md`, section 2: is the `needs-human` label created, is `GoldBeluga` a collaborator, and is branch protection set?
 - **Whether get item is transferred to production before staff access control (brief 002) is built.**
-- **How the containers reach each other and Koha.** `FE-004`'s example has nginx call the backend at `127.0.0.1`, which inside a container is the container itself, and has Vite's development server pass `/api/` to the backend, which after brief 002 refuses a call without a token. Everything runs in Docker except Koha (the maintainer, 2026-11-25). Inside a container `localhost` is the container, and brief 001 accepts plain `http` only for `localhost`. Either the container shares the machine's network, or brief 001 changes. To settle with the Docker files, before get item is transferred.
+- **How the containers reach each other and Koha.** `FE-004`'s example, and `web/nginx/minioasis.conf.example` after it, has nginx call the backend at `127.0.0.1`, which inside a container is the container itself. Everything runs in Docker except Koha (the maintainer, 2026-11-25). Inside a container `localhost` is the container, and brief 001 accepts plain `http` only for `localhost`. Either the container shares the machine's network, or brief 001 changes. To settle with the Docker files, before get item is transferred.
+- **Calling the API in local development.** Vite's development server passes `/api/` to the backend, but after brief 002 the backend refuses every call without a Cloudflare Access token, and nothing in development adds one. So in development every API call gets 401, and a screen that calls the API cannot be tried locally against a real backend. The application holds no development mode (brief 002, part 4). The joint check uses a stand-in outside the repository (`docs/process.md`, section 8). Whether developers need more is the maintainer's decision.
+- **Whether CI's job `frontend` becomes a required check.** `docs/process.md`, section 12, names only `backend` as required, and branch protection is the maintainer's setting (`docs/transfer.md`, section 2).
 
 ## Production transfers
 
@@ -52,6 +63,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Environment
 
-- Agents need the .NET 10 SDK to run the checks.
+- Agents need the .NET 10 SDK to run the backend's checks, and Node.js 22.22 or later with npm to run the frontend's.
+- `web/` uses TypeScript 5.9, not the newest major version: openapi-typescript 7 accepts TypeScript 5 only, and typescript-eslint 8 accepts TypeScript below 6.1 (checked 2026-11-30). A move to a newer major version is Level 2, and waits for both.
 - The project uses Koha 26.05 (`CLAUDE.md`, section 1). Manual acceptance runs against that version. The contract file does not state its Koha version: its `info.version` is the REST API version, `1`.
 - Agents may call only the test Koha that the maintainer provides (`TS-013`). It runs Koha 26.05, as the maintainer states; no response shows the version. It sits behind Cloudflare Access, so every request sends the two Cloudflare Access headers (`TS-013`). A session reached it on 2026-11-23: a client-credentials token request with HTTP Basic, and one with the credentials in the body, returned 200; an API call with the token returned 200. It holds one hand-made record: bibliographic record 1 with item 1, barcode `MINIOASIS-TEST-0001`, added on 2026-11-23 at the maintainer's word. No check depends on it.
