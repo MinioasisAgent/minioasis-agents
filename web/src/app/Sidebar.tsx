@@ -1,4 +1,9 @@
-import { BookOpenIcon, LayoutDashboardIcon, TagsIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  LayoutDashboardIcon,
+  TagsIcon,
+  UserPlusIcon,
+} from "lucide-react";
 import { NavLink } from "react-router";
 
 /** The sidebar's content: the logo tile and the entries. */
@@ -19,6 +24,13 @@ export function Sidebar() {
         >
           <LayoutDashboardIcon aria-hidden="true" className="size-4" />
           Home
+        </NavLink>
+        <NavLink
+          to="/members/new"
+          className="flex h-8 items-center gap-2 rounded-md px-2 text-body text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand"
+        >
+          <UserPlusIcon aria-hidden="true" className="size-4" />
+          Add member
         </NavLink>
         <NavLink
           to="/member-types"

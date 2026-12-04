@@ -1,14 +1,13 @@
-import type { ComponentProps } from "react";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-// shadcn/ui's Label (style base-nova), a plain label element, restyled with
-// the Minioasis tokens. The caller passes htmlFor.
-function Label({ className, ...props }: ComponentProps<"label">) {
+// shadcn/ui's Label (style base-nova), restyled with the Minioasis tokens.
+function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
     <label
       data-slot="label"
       className={cn(
-        "flex items-center gap-2 text-label text-foreground select-none",
+        "flex items-center gap-2 text-label text-foreground select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
         className,
       )}
       {...props}
