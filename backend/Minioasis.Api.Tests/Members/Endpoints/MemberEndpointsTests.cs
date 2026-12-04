@@ -311,6 +311,69 @@ public sealed class MemberEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
+    /// <summary>
+    /// A JSON string with an unpaired surrogate escape, such as a browser writes for a broken emoji, is valid JSON
+    /// but cannot be read as a .NET string. The escape stands in the JSON text as written.
+    /// </summary>
+    [Theory]
+    [InlineData("\\ud800", null, "members.invalid_first_name", "firstName")]
+    [InlineData("Gold\\ud83d", null, "members.invalid_note", "note")]
+    [InlineData("\\udc00", null, "members.invalid_email", "email", "note")]
+    [InlineData("\\ud800", "gender", "members.invalid_chinese_name", "chineseName")]
+    public async Task Behavior_003_04_returns_400_with_the_code_of_the_first_field_whose_string_has_an_unpaired_surrogate(
+        string escaped,
+        string? laterInvalidField,
+        string code,
+        params string[] properties)
+    {
+        var koha = new FakeMemberGateways();
+        await using var factory = HostWith(koha);
+        var request = ValidBody();
+        foreach (var property in properties)
+        {
+            request[property] = "__UNPAIRED__";
+        }
+
+        if (laterInvalidField is not null)
+        {
+            // A later field is not valid for another reason: the earlier field is still the one named.
+            request[laterInvalidField] = "x";
+        }
+
+        var json = request.ToJsonString().Replace("\"__UNPAIRED__\"", $"\"{escaped}\"", StringComparison.Ordinal);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        using var response = await factory.CreateStaffClient().PostAsync(MembersRoute, content, TestContext.Current.CancellationToken);
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, code, TitleOf(code), DetailOf(code));
+        Assert.Equal(0, koha.Calls);
+    }
+
+    /// <summary>
+    /// A property that the contract does not name is ignored, also when its name holds an unpaired surrogate escape
+    /// and so cannot be read as text. A contract name written with a valid escape is still that name.
+    /// </summary>
+    [Theory]
+    [InlineData("\\ud800")]
+    [InlineData("first\\ud800Name")]
+    [InlineData("note\\udc00")]
+    public async Task Behavior_003_04_ignores_an_unknown_property_whose_name_has_an_unpaired_surrogate(string escapedName)
+    {
+        var koha = new FakeMemberGateways();
+        await using var factory = HostWith(koha);
+        var request = ValidBody();
+        request["__NAME__"] = "x";
+        var json = request.ToJsonString()
+            .Replace("\"__NAME__\"", $"\"{escapedName}\"", StringComparison.Ordinal)
+            .Replace("\"firstName\"", "\"first\\u004eame\"", StringComparison.Ordinal);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        using var response = await factory.CreateStaffClient().PostAsync(MembersRoute, content, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("Mei Ling", koha.LastNewMember!.FirstName);
+    }
+
     [Fact]
     public async Task Behavior_003_04_compares_property_names_exactly()
     {
