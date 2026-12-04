@@ -278,6 +278,68 @@ public sealed class MemberTypeEndpointsTests
     }
 
     [Theory]
+    [InlineData("\\ud800")]
+    [InlineData("nam\\ud800")]
+    [InlineData("\\ud800ookLimit")]
+    [InlineData("\\ud83d\\ud83d")]
+    public async Task Behavior_004_05_ignores_a_property_whose_name_cannot_be_read_as_text(string escapedName)
+    {
+        var koha = new FakeMemberTypeGateways();
+        await using var factory = HostWith(koha);
+        var valid = ValidAddBody().ToJsonString();
+        var body = $$"""{{valid[..^1]}},"{{escapedName}}":1}""";
+
+        using var response = await SendRawAsync(factory, HttpMethod.Post, MemberTypesRoute, body, "application/json");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(["categories", "create 3BOOKMEMBE", "set 3BOOKMEMBE"], koha.Calls);
+    }
+
+    [Theory]
+    [InlineData("\\ud800")]
+    [InlineData("nam\\ud800")]
+    public async Task Behavior_004_05_judges_the_other_properties_when_a_name_cannot_be_read_as_text(string escapedName)
+    {
+        var koha = new FakeMemberTypeGateways();
+        await using var factory = HostWith(koha);
+        var withoutName = ValidAddBody();
+        withoutName.Remove("name");
+        var body = $$"""{"{{escapedName}}":"Gold",{{withoutName.ToJsonString()[1..]}}""";
+
+        using var response = await SendRawAsync(factory, HttpMethod.Post, MemberTypesRoute, body, "application/json");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "member_types.invalid_name",
+            "Invalid name",
+            "The name must have from 1 to 50 characters.");
+        Assert.Empty(koha.Calls);
+    }
+
+    [Theory]
+    [InlineData("\\ud800")]
+    [InlineData("bookLimi\\ud800")]
+    public async Task Behavior_004_13_ignores_a_property_whose_name_cannot_be_read_as_text(string escapedName)
+    {
+        var koha = new FakeMemberTypeGateways();
+        await using var factory = HostWith(koha);
+        var withoutBookLimit = ValidLimitsBody();
+        withoutBookLimit.Remove("bookLimit");
+        var body = $$"""{"{{escapedName}}":3,{{withoutBookLimit.ToJsonString()[1..]}}""";
+
+        using var response = await SendRawAsync(factory, HttpMethod.Put, GoldLimitsRoute, body, "application/json");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "member_types.invalid_book_limit",
+            "Invalid book limit",
+            "The book limit must be a whole number from 1 to 99.");
+        Assert.Empty(koha.Calls);
+    }
+
+    [Theory]
     [MemberData(nameof(ValidAddValues))]
     public async Task Behavior_004_05_accepts_each_valid_value_by_its_exact_value(string property, string json)
     {

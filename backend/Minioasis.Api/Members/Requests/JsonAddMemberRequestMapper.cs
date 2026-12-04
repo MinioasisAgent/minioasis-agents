@@ -81,9 +81,9 @@ internal static class JsonAddMemberRequestMapper
     /// The properties of the body by name, compared exactly. When a name occurs more than once, the last one counts,
     /// as with System.Text.Json's deserializer. A name that cannot be read as text, because it holds an unpaired
     /// surrogate escape such as <c>"\ud800"</c>, is none of the contract's names, so that property is ignored like any
-    /// other property that the contract does not name.
+    /// other property that the contract does not name. The bodies of brief 004 are read the same way.
     /// </summary>
-    private static Dictionary<string, JsonElement> ReadableProperties(JsonElement body)
+    internal static Dictionary<string, JsonElement> ReadableProperties(JsonElement body)
     {
         var properties = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var property in body.EnumerateObject())

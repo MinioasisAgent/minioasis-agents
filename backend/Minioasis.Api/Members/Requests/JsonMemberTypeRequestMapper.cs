@@ -7,7 +7,8 @@ namespace Minioasis.Api.Members.Requests;
 /// Converts the bodies of <c>addMemberType</c> and <c>setMemberTypeLimits</c> into the requests of the use cases. It
 /// decides nothing about a value: it passes on the name when it is a JSON string, each number as the text of the JSON
 /// number exactly as the client wrote it, and null for anything else, and Application applies every rule in the order
-/// of brief 004, part 3 (CD-002). A property that the contract does not name is ignored.
+/// of brief 004, part 3 (CD-002). A property that the contract does not name is ignored, and so is a property whose
+/// name cannot be read as text, by brief 003's reading of the properties of a body.
 /// </summary>
 internal static class JsonMemberTypeRequestMapper
 {
@@ -19,7 +20,7 @@ internal static class JsonMemberTypeRequestMapper
             return AddMemberTypeRequest.Malformed;
         }
 
-        var body = document.RootElement;
+        var body = JsonAddMemberRequestMapper.ReadableProperties(document.RootElement);
         return new AddMemberTypeRequest(
             Text(body, "name"),
             Number(body, "bookLimit"),
@@ -42,7 +43,7 @@ internal static class JsonMemberTypeRequestMapper
             return SetMemberTypeLimitsRequest.Malformed(id);
         }
 
-        var body = document.RootElement;
+        var body = JsonAddMemberRequestMapper.ReadableProperties(document.RootElement);
         return new SetMemberTypeLimitsRequest(
             id,
             Number(body, "bookLimit"),
@@ -89,9 +90,9 @@ internal static class JsonMemberTypeRequestMapper
     /// unpaired surrogate escape such as <c>"\ud800"</c>, which is not text and which
     /// <see cref="JsonElement.GetString"/> refuses: Application then answers that the name is not valid.
     /// </summary>
-    private static string? Text(JsonElement body, string name)
+    private static string? Text(IReadOnlyDictionary<string, JsonElement> body, string name)
     {
-        if (!body.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+        if (!body.TryGetValue(name, out var value) || value.ValueKind != JsonValueKind.String)
         {
             return null;
         }
@@ -107,6 +108,6 @@ internal static class JsonMemberTypeRequestMapper
     }
 
     /// <summary>A property name is compared exactly. Anything but a JSON number is null.</summary>
-    private static string? Number(JsonElement body, string name) =>
-        body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
+    private static string? Number(IReadOnlyDictionary<string, JsonElement> body, string name) =>
+        body.TryGetValue(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
 }
