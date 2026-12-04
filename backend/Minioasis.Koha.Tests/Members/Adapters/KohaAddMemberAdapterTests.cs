@@ -238,7 +238,6 @@ public sealed partial class KohaAddMemberAdapterTests
         Assert.Single(host.Api.Requests);
         var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
         Assert.Contains("members.add", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("addPatron", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

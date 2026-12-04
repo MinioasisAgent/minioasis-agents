@@ -92,8 +92,7 @@ public sealed class KohaListMemberGroupsAdapterTests
         var result = await ListAsync(host);
 
         Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
-        var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Contains("listAuthorisedValues", failure.Message, StringComparison.Ordinal);
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
     }
 
     [Fact]

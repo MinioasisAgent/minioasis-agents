@@ -16,8 +16,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// The checks of brief 003 against the test Koha (TS-013): behaviors 1, 9, 10, 13, 14, 21, 23, and 25. They run the
 /// use cases of Application with the Koha integration, as Api does. They skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent, and each check deletes the patrons it creates. The checks of behaviors
-/// 1, 9, 10, 14, 21, and 25 need what <c>koha-config.md</c>, section 2, lists, and fail with a message that names
-/// what is missing when the test Koha does not hold it. Run them alone with
+/// 1, 9, 10, 13, 14, 21, and 25 need what <c>koha-config.md</c>, section 2, lists. Each demands only what it uses,
+/// and fails with a message that names what is missing when the test Koha does not hold it. Run them alone with
 /// <c>dotnet test minioasis.slnx --filter "Category=TestKoha"</c>.
 /// </summary>
 [Trait("Category", "TestKoha")]
@@ -36,9 +36,10 @@ public sealed partial class MemberTestKohaChecks
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
-        var setup = await SetupAsync(client);
+        var freeType = await FreeTypeAsync(client);
+        var group = await GroupAsync(client);
         var unique = TestKohaPatrons.Unique();
-        var request = FullRequest(setup.FreeType, setup.Group, unique);
+        var request = FullRequest(freeType, group, unique);
 
         var result = await AddAsync(host, patrons, request);
 
@@ -56,8 +57,8 @@ public sealed partial class MemberTestKohaChecks
         Assert.Equal("陈美玲", patron.GetProperty("other_name").GetString());
         Assert.Equal("2026-12-04", patron.GetProperty("date_enrolled").GetString());
         Assert.Equal("2027-12-04", patron.GetProperty("expiry_date").GetString());
-        Assert.Equal(setup.FreeType, patron.GetProperty("category_id").GetString());
-        Assert.Equal(setup.Group, patron.GetProperty("statistics_1").GetString());
+        Assert.Equal(freeType, patron.GetProperty("category_id").GetString());
+        Assert.Equal(group, patron.GetProperty("statistics_1").GetString());
         Assert.Equal("F", patron.GetProperty("gender").GetString());
         Assert.Equal("012-345 6789", patron.GetProperty("phone").GetString());
         Assert.Equal("meiling@example.com", patron.GetProperty("email").GetString());
@@ -87,12 +88,13 @@ public sealed partial class MemberTestKohaChecks
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
-        var setup = await SetupAsync(client);
+        var freeType = await FreeTypeAsync(client);
+        var group = await GroupAsync(client);
         var unique = TestKohaPatrons.Unique();
-        var first = await AddAsync(host, patrons, FullRequest(setup.FreeType, setup.Group, unique));
+        var first = await AddAsync(host, patrons, FullRequest(freeType, group, unique));
         Assert.True(first.IsSuccess, $"Expected the first member, got {first.Error?.Definition.Code}.");
 
-        var second = FullRequest(setup.FreeType, setup.Group, unique) with
+        var second = FullRequest(freeType, group, unique) with
         {
             LastName = SubmittedField.Of($"MOSECOND{unique}"),
             Ic = SubmittedField.Of($"mo-{unique.ToLowerInvariant()}"),
@@ -110,7 +112,8 @@ public sealed partial class MemberTestKohaChecks
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
-        var setup = await SetupAsync(client);
+        var freeType = await FreeTypeAsync(client);
+        var group = await GroupAsync(client);
         var unique = TestKohaPatrons.Unique();
         var firstName = new string('M', 255 - unique.Length) + unique;
         var lastName = "MO" + new string('T', 253 - unique.Length) + unique;
@@ -118,7 +121,7 @@ public sealed partial class MemberTestKohaChecks
         var results = new List<ApplicationResult<AddMemberResponse>>();
         foreach (var suffix in new[] { "A", "B" })
         {
-            var request = RequiredRequest(setup.FreeType, setup.Group, unique + suffix) with
+            var request = RequiredRequest(freeType, group, unique + suffix) with
             {
                 FirstName = SubmittedField.Of(firstName),
                 LastName = SubmittedField.Of(lastName),
@@ -209,9 +212,10 @@ public sealed partial class MemberTestKohaChecks
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
-        var setup = await SetupAsync(client);
+        var freeType = await FreeTypeAsync(client);
+        var group = await GroupAsync(client);
         var unique = TestKohaPatrons.Unique();
-        var added = await AddAsync(host, patrons, FullRequest(setup.FreeType, setup.Group, unique));
+        var added = await AddAsync(host, patrons, FullRequest(freeType, group, unique));
         Assert.True(added.IsSuccess, $"Expected the member, got {added.Error?.Definition.Code}.");
 
         var result = await host.Resolve<IGetMemberUseCase>()
@@ -228,8 +232,8 @@ public sealed partial class MemberTestKohaChecks
                 "陈美玲",
                 "2026-12-04",
                 "2027-12-04",
-                setup.FreeType,
-                setup.Group,
+                freeType,
+                group,
                 MemberGender.Female,
                 NormalizedIc(unique),
                 "012-345 6789",
@@ -264,13 +268,14 @@ public sealed partial class MemberTestKohaChecks
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
-        var setup = await SetupAsync(client);
+        var paid = await PaidTypeAsync(client);
+        var group = await GroupAsync(client);
         var unique = TestKohaPatrons.Unique();
 
-        var result = await AddAsync(host, patrons, RequiredRequest(setup.PaidType, setup.Group, unique));
+        var result = await AddAsync(host, patrons, RequiredRequest(paid.Code, group, unique));
 
         Assert.True(result.IsSuccess, $"Expected the member, got {result.Error?.Definition.Code}.");
-        Assert.Equal(setup.PaidFee, result.Value.EnrolmentFee);
+        Assert.Equal(paid.Fee, result.Value.EnrolmentFee);
         Assert.Equal(EnrolmentFeePayment.Recorded, result.Value.EnrolmentFeePayment);
         var posts = host.Api.Exchanges.Where(exchange => exchange.Method == HttpMethod.Post).ToList();
         Assert.Equal(2, posts.Count);
@@ -281,7 +286,7 @@ public sealed partial class MemberTestKohaChecks
         Assert.Equal(
             ["amount", "credit_type", "library_id"],
             payment.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
-        Assert.Equal(setup.PaidFee, payment.GetProperty("amount").GetDecimal());
+        Assert.Equal(paid.Fee, payment.GetProperty("amount").GetDecimal());
         Assert.Equal("PAYMENT", payment.GetProperty("credit_type").GetString());
         Assert.Equal(TestKohaHost.LibraryId, payment.GetProperty("library_id").GetString());
         Assert.Equal(0m, await patrons.BalanceAsync(int.Parse(result.Value.Id, CultureInfo.InvariantCulture)));
@@ -296,43 +301,44 @@ public sealed partial class MemberTestKohaChecks
     }
 
     /// <summary>
-    /// What the checks need from the test Koha (<c>koha-config.md</c>, section 2), taken from Koha's own lists: a
-    /// member type with the fee 0, one with a fee of more than 0, and a group.
+    /// A member type with the fee 0, from Koha's own list (<c>koha-config.md</c>, section 2). The check fails with a
+    /// message that names what is missing when the test Koha holds none.
     /// </summary>
-    private static async Task<Setup> SetupAsync(HttpClient client)
+    private static async Task<string> FreeTypeAsync(HttpClient client)
     {
-        var types = (await ListRawAsync(client, "patron_categories?_per_page=-1"))
-            .Where(category => category.GetProperty("category_type").GetString() != "S")
-            .Select(category => (
-                Code: category.GetProperty("patron_category_id").GetString()!,
-                Fee: category.TryGetProperty("enrolment_fee", out var fee) && fee.ValueKind == JsonValueKind.Number ? fee.GetDecimal() : 0m))
-            .ToList();
-        var groups = await ListRawAsync(client, "authorised_value_categories/Bsort1/authorised_values?_per_page=-1");
-
-        var missing = new List<string>();
-        if (!types.Any(type => type.Fee == 0m))
-        {
-            missing.Add("member type (a patron category that is not of the type Staff) with the enrolment fee 0");
-        }
-
-        if (!types.Any(type => type.Fee > 0m))
-        {
-            missing.Add("member type with an enrolment fee of more than 0");
-        }
-
-        if (groups.Count == 0)
-        {
-            missing.Add("value in the authorised value category Bsort1");
-        }
-
-        Assert.True(missing.Count == 0, $"koha-config.md, section 2: the test Koha holds no {string.Join("; no ", missing)}.");
-        var paid = types.First(type => type.Fee > 0m);
-        return new Setup(
-            types.First(type => type.Fee == 0m).Code,
-            paid.Code,
-            paid.Fee,
-            groups[0].GetProperty("value").GetString()!);
+        var free = (await MemberTypesAsync(client)).FirstOrDefault(type => type.Fee == 0m);
+        Assert.True(
+            free.Code is not null,
+            "koha-config.md, section 2: the test Koha holds no member type (a patron category that is not of the type Staff) with the enrolment fee 0.");
+        return free.Code;
     }
+
+    /// <summary>A member type with a fee of more than 0, from Koha's own list (<c>koha-config.md</c>, section 2).</summary>
+    private static async Task<(string Code, decimal Fee)> PaidTypeAsync(HttpClient client)
+    {
+        var paid = (await MemberTypesAsync(client)).FirstOrDefault(type => type.Fee > 0m);
+        Assert.True(
+            paid.Code is not null,
+            "koha-config.md, section 2: the test Koha holds no member type with an enrolment fee of more than 0.");
+        return paid;
+    }
+
+    /// <summary>A group, from Koha's own list of the values of <c>Bsort1</c> (<c>koha-config.md</c>, section 2).</summary>
+    private static async Task<string> GroupAsync(HttpClient client)
+    {
+        var groups = await ListRawAsync(client, "authorised_value_categories/Bsort1/authorised_values?_per_page=-1");
+        Assert.True(groups.Count > 0, "koha-config.md, section 2: the test Koha holds no value in the authorised value category Bsort1.");
+        return groups[0].GetProperty("value").GetString()!;
+    }
+
+    private static async Task<IReadOnlyList<(string Code, decimal Fee)>> MemberTypesAsync(HttpClient client) =>
+        [
+            .. (await ListRawAsync(client, "patron_categories?_per_page=-1"))
+                .Where(category => category.GetProperty("category_type").GetString() != "S")
+                .Select(category => (
+                    Code: category.GetProperty("patron_category_id").GetString()!,
+                    Fee: category.TryGetProperty("enrolment_fee", out var fee) && fee.ValueKind == JsonValueKind.Number ? fee.GetDecimal() : 0m)),
+        ];
 
     private static async Task<IReadOnlyList<JsonElement>> ListRawAsync(HttpClient client, string path)
     {
@@ -401,5 +407,4 @@ public sealed partial class MemberTestKohaChecks
     [GeneratedRegex("^mo-[0-9a-f]{32}$")]
     private static partial Regex UseridPattern();
 
-    private sealed record Setup(string FreeType, string PaidType, decimal PaidFee, string Group);
 }

@@ -27,9 +27,6 @@ internal sealed partial class KohaAddMemberAdapter(
     /// <summary>The value of <c>x-confirm-not-duplicate</c>: the patron is not a duplicate (brief 003, part 4).</summary>
     private const int ConfirmedNotDuplicate = 1;
 
-    /// <summary>The code of the patron attribute type that holds the IC (brief 003, part 4).</summary>
-    private const string IcAttributeType = "IC";
-
     private const string UseridPrefix = "mo-";
     private const int UseridRandomDigits = 32;
     private const string PaymentCreditType = "PAYMENT";
@@ -50,7 +47,7 @@ internal sealed partial class KohaAddMemberAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return CreateFailed(KohaFailures.OfStatus(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
+            return CreateFailed(KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
         }
         catch (KohaAuthenticationException)
         {
@@ -93,7 +90,7 @@ internal sealed partial class KohaAddMemberAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return PaymentNotConfirmed(memberId, KohaFailures.OfStatus(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
+            return PaymentNotConfirmed(memberId, KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
         }
         catch (KohaAuthenticationException)
         {
@@ -133,7 +130,7 @@ internal sealed partial class KohaAddMemberAdapter(
         Category_id = member.MemberTypeId,
         Statistics_1 = member.GroupId,
         Gender = member.Gender == MemberGender.Male ? "M" : "F",
-        Extended_attributes = [new Patron_extended_attribute { Type = IcAttributeType, Value = member.Ic }],
+        Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.Ic, Value = member.Ic }],
         Phone = member.Mobile,
         Email = member.Email,
         Address = member.AddressLine1,
@@ -173,12 +170,12 @@ internal sealed partial class KohaAddMemberAdapter(
 
     private static string? ErrorCodeOf(KohaServiceException exception) =>
         exception is KohaServiceException<Error> { Result.Error_code: var errorCode }
-            ? KohaFailures.LoggableErrorCode(errorCode)
+            ? KohaErrorCodeLogFilter.Filter(errorCode)
             : null;
 
     private AddMemberGatewayResult CreateFailed(KohaFailure failure, int? statusCode, string? errorCode)
     {
-        LogCreateFailure(KohaFailures.InternalCode(failure), statusCode, errorCode);
+        LogCreateFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, errorCode);
         return AddMemberGatewayResult.Failed(failure switch
         {
             KohaFailure.AuthenticationFailed => AddMemberOutcome.AuthenticationFailed,
@@ -189,7 +186,7 @@ internal sealed partial class KohaAddMemberAdapter(
 
     private EnrolmentFeePayment PaymentNotConfirmed(MemberId memberId, KohaFailure failure, int? statusCode, string? errorCode)
     {
-        LogPaymentNotConfirmed(memberId.Value, KohaFailures.InternalCode(failure), statusCode, errorCode);
+        LogPaymentNotConfirmed(memberId.Value, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, errorCode);
         return EnrolmentFeePayment.NotConfirmed;
     }
 

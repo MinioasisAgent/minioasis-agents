@@ -18,12 +18,13 @@ namespace Minioasis.Koha.Members.Adapters;
 /// outcome (brief 003, part 3; ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, for two reasons that brief 003, part 7, records. The
-/// generated method cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes because NSwag 14.7.1
-/// generates code for it that does not compile. And the generated method reads the whole answer into the generated
-/// <c>Patron</c> type, which fails on the test Koha's <c>"self_renewal_available": 0</c>, where Koha's contract says
-/// boolean. The path, the method, and the header come from <c>getPatron</c> in <c>contracts/patrons.openapi.json</c>
-/// (EX-001), and only the fields that part 3 names are read from the answer.
+/// The request is built here and not by the generated client, for two reasons. The generated method cannot send
+/// <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes because NSwag 14.7.1 generates code for it that does
+/// not compile (brief 003, part 7). And the generated method reads the whole answer into the generated <c>Patron</c>
+/// type, so a field whose JSON type differs from Koha's contract would fail the whole read; brief 003, part 3, instead
+/// passes each field on when it is a string that is not empty and as <c>null</c> otherwise, so that a record that
+/// lacks a field is still shown. The path, the method, and the header come from <c>getPatron</c> in
+/// <c>contracts/patrons.openapi.json</c> (EX-001), and only the fields that part 3 names are read from the answer.
 /// </remarks>
 internal sealed partial class KohaGetMemberAdapter(
     IHttpClientFactory httpClientFactory,
@@ -32,9 +33,6 @@ internal sealed partial class KohaGetMemberAdapter(
 {
     private const string EmbedHeader = "x-koha-embed";
     private const string ExtendedAttributes = "extended_attributes";
-
-    /// <summary>The code of the patron attribute type that holds the IC (brief 003, part 4).</summary>
-    private const string IcAttributeType = "IC";
 
     public async Task<GetMemberGatewayResult> GetMemberAsync(MemberId memberId, CancellationToken cancellationToken)
     {
@@ -66,7 +64,7 @@ internal sealed partial class KohaGetMemberAdapter(
                 }
             }
 
-            return Failed(KohaFailures.OfStatus(status), status);
+            return Failed(KohaStatusFailureMapper.ToFailure(status), status);
         }
         catch (KohaAuthenticationException)
         {
@@ -164,7 +162,7 @@ internal sealed partial class KohaGetMemberAdapter(
 
         foreach (var attribute in attributes.EnumerateArray())
         {
-            if (attribute.ValueKind == JsonValueKind.Object && Text(attribute, "type") == IcAttributeType)
+            if (attribute.ValueKind == JsonValueKind.Object && Text(attribute, "type") == KohaPatronAttributeTypes.Ic)
             {
                 return Text(attribute, "value");
             }
@@ -175,7 +173,7 @@ internal sealed partial class KohaGetMemberAdapter(
 
     private GetMemberGatewayResult Failed(KohaFailure failure, int? statusCode)
     {
-        LogFailure(KohaFailures.InternalCode(failure), statusCode);
+        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
         return GetMemberGatewayResult.Failed(failure switch
         {
             KohaFailure.AuthenticationFailed => GetMemberOutcome.AuthenticationFailed,

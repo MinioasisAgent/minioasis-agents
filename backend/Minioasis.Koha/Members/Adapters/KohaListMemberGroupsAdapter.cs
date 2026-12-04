@@ -53,7 +53,7 @@ internal sealed partial class KohaListMemberGroupsAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return Failed(KohaFailures.OfStatus(exception.StatusCode), exception.StatusCode);
+            return Failed(KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode);
         }
         catch (KohaAuthenticationException)
         {
@@ -87,8 +87,8 @@ internal sealed partial class KohaListMemberGroupsAdapter(
 
     private ListGatewayResult<GroupValue> Failed(KohaFailure failure, int? statusCode)
     {
-        LogFailure(KohaFailures.InternalCode(failure), statusCode);
-        return ListGatewayResult<GroupValue>.Failed(ListOutcomes.Of(failure));
+        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
+        return ListGatewayResult<GroupValue>.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listAuthorisedValues failed: {ErrorCode}, Koha status {KohaStatus}.")]

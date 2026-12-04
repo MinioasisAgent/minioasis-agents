@@ -48,7 +48,7 @@ namespace Minioasis.Koha.Generated.Patrons
 
         private static System.Text.Json.JsonSerializerOptions CreateSerializerSettings()
         {
-            var settings = new System.Text.Json.JsonSerializerOptions();
+            var settings = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
             UpdateJsonSerializerSettings(settings);
             return settings;
         }
