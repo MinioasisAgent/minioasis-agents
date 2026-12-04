@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Minioasis.Koha.Shared.Json;
+namespace Minioasis.Koha.Members.Adapters;
 
 /// <summary>
 /// Reads the text of a Koha answer that is parsed by hand. The JSON reader accepts a string escape that holds an

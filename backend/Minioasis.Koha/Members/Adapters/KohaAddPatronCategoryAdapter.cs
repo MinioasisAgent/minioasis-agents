@@ -5,7 +5,6 @@ using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Outcomes;
 using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Http;
-using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
 using System.Net.Http.Headers;
 using System.Text;
