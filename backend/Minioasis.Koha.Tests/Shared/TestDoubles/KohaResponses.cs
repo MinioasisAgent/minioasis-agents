@@ -50,4 +50,34 @@ internal static class KohaResponses
         Json(HttpStatusCode.NotFound, """{"error":"Item not found","error_code":"not_found"}""");
 
     public static HttpResponseMessage Status(HttpStatusCode status) => new(status);
+
+    /// <summary>A redirect to Koha's staff interface, which the integration never follows.</summary>
+    public static HttpResponseMessage Redirect(HttpStatusCode status = HttpStatusCode.MovedPermanently)
+    {
+        var response = new HttpResponseMessage(status);
+        response.Headers.Location = new Uri("https://koha.test/cgi-bin/koha/mainpage.pl");
+        return response;
+    }
+
+    /// <summary>A response whose body ends with an I/O error part of the way through, as when the connection drops.</summary>
+    public static HttpResponseMessage CutOff(HttpStatusCode status, string start) =>
+        new(status)
+        {
+            Content = new StreamContent(new CutOffStream(start))
+        };
+
+    public static Task<HttpResponseMessage> ConnectionFailure() =>
+        Task.FromException<HttpResponseMessage>(new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused."));
+
+    private sealed class CutOffStream(string start) : MemoryStream(Encoding.UTF8.GetBytes(start))
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await base.ReadAsync(buffer, cancellationToken);
+            return read > 0 ? read : throw new IOException("The response ended prematurely.");
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+    }
 }
