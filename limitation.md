@@ -44,3 +44,21 @@ On the test Koha (Koha 26.11, 2026-12-04), four add requests with the same IC th
 **Decision (the maintainer, 2026-12-04).** Minioasis takes no measure against this risk. The reason is that it needs a restart of Koha and two simultaneous requests for the same person, which is very unlikely in a library with one staff member at the desk, and that a duplicate is easy to remove. The alternatives were a guard in Minioasis that refuses a repeated IC for one minute, which would be lost when the backend restarts, and a unique key added to Koha's database, which would change Koha itself. The consequence is that a duplicate member remains possible, and that the maintainer must notice and remove it.
 
 **When to review.** Review this entry when Minioasis is used by several staff members at the same time, when a duplicate member is found in Koha, or when the project moves to a Koha version that enforces unique attributes in its database.
+
+### Koha can store one circulation rule twice when two saves for the same member type overlap
+
+**Risk.** Manage member types (brief 004, `docs/briefs/004-manage-member-types.md`) writes the limits of a member type as Koha circulation rules. Koha stores each rule by looking for its row and then updating or inserting it, without a transaction or a lock. When two requests for the same member type run in Koha at the same moment, and the type has no rule rows yet, both can insert, and Koha then holds the same rule twice. This needs a member type without rules of its own, which is a new type, a type whose add failed, or a migrated type, and two requests that overlap: a save that passed the 10 second deadline while Koha still worked on it, followed at once by a second save, or two browser windows that save at the same moment.
+
+**Evidence.** Koha's source code at the tag `v26.11.00`:
+
+- `Koha/CirculationRules.pm`, `set_rule`: a search for the row, then an update or an insert, with no transaction and no lock.
+- `installer/data/mysql/kohastructure.sql`, table `circulation_rules`: the unique key is `(branchcode, categorycode, itemtype, rule_name)`. Minioasis writes rules for all libraries and all item types, whose `branchcode` and `itemtype` are `NULL`, and a unique key does not compare `NULL` values, so it does not stop a second row.
+- `Koha/REST/V1/CirculationRules.pm`, `list_rules`, returns the highest of the values of such rows, compared as text, and `get_effective_rule` takes one row.
+
+On the test Koha (Koha 26.11, 2026-12-04), with the rules of the category `SPIKE` removed, 12 identical `PUT /circulation_rules` requests that were sent at the same moment stored a rule twice in two of eight rounds. Six requests at the same moment did not, in four rounds. With a rule stored twice, a later request answered 200, the list still showed the old value, and a second identical request changed nothing. A request that set the rule to `null` removed one row each time.
+
+**Consequence.** A save in Minioasis answers as saved, the list can keep showing the old value, and it is not defined which of the two values Koha applies to a loan. Staff cannot repair it in Minioasis. The maintainer removes the second row in Koha.
+
+**Decision (the maintainer, with brief 004).** Minioasis takes no measure in its code against this risk. After a failure, the screen tells staff to wait one minute before they save again, so that Koha has finished the first request. The reason is that the fault needs a slow Koha and a quick repeat on a member type without rules, in a library with one staff member at the desk, and that a lock in Minioasis could not see a request that Koha is still working on. The consequence is that a rule can be stored twice, and that the maintainer must then repair it in Koha.
+
+**When to review.** Review this entry when Minioasis is used by several staff members at the same time, when a limit in Minioasis and the limit that Koha applies are found to differ, or when the project moves to a Koha version that stores circulation rules in a transaction or with a unique key that covers these rows.

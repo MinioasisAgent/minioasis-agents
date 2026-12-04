@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * List the member types
-         * @description Briefs 003 and 004. Every patron category that Koha's list returns and whose category type in Koha is not Staff, with the limits that Koha's circulation rules hold for that category, every library, and every item type. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging. The backend makes two requests to Koha, one for the categories and one for the circulation rules.
+         * @description Briefs 003 and 004. Every patron category that Koha's list returns and whose category type in Koha is not Staff, with the limits that Koha's circulation rules hold for that category, every library, and every item type. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging. The backend makes two requests to Koha, one for the categories and one for the circulation rules. Until brief 004 is built, the backend makes only the request for the categories, and each of the six values after enrolmentFee is null.
          */
         get: operations["listMemberTypes"];
         put?: never;
@@ -240,7 +240,7 @@ export interface components {
             renewals: number | null;
             /** @description The length of a renewal in days: Koha's rule renewalperiod, when the rule lengthunit of the same entry is days. */
             renewalDays: number | null;
-            /** @description The overdue fine for each day: Koha's rule fine, when the rule chargeperiod of the same entry is 1. */
+            /** @description The overdue fine for each day: Koha's rule fine, when the rule lengthunit of the same entry is days and the rule chargeperiod of the same entry is 1. */
             finePerDay: number | null;
         };
         /** @description One group, which is an authorised value of Koha's category Bsort1. */
