@@ -67,7 +67,7 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
                     : Failed(code, KohaFailure.InvalidResponse, status, kohaErrorCode: null);
             }
 
-            return Failed(code, KohaFailures.OfStatus(status), status, ErrorCodeOf(answer));
+            return Failed(code, KohaStatusFailureMapper.ToFailure(status), status, ErrorCodeOf(answer));
         }
         catch (KohaAuthenticationException)
         {
@@ -126,8 +126,8 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
 
     private MemberTypeWriteOutcome Failed(string code, KohaFailure failure, int? statusCode, string? kohaErrorCode)
     {
-        LogFailure(code, KohaFailures.InternalCode(failure), statusCode, KohaFailures.LoggableErrorCode(kohaErrorCode));
-        return MemberTypeWriteOutcomeMapper.FromFailure(failure);
+        LogFailure(code, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, KohaErrorCodeLogFilter.Filter(kohaErrorCode));
+        return KohaFailureMemberTypeWriteOutcomeMapper.ToMemberTypeWriteOutcome(failure);
     }
 
     [LoggerMessage(

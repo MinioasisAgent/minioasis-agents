@@ -54,22 +54,42 @@ internal sealed class TestKohaPatrons(HttpClient client) : IAsyncDisposable
         return account.GetProperty("balance").GetDecimal();
     }
 
+    /// <summary>
+    /// Tries to remove every patron, also after one removal failed, and then reports every patron that is left.
+    /// </summary>
     public async ValueTask DisposeAsync()
     {
-        foreach (var patronId in created)
+        var failures = new List<string>();
+        foreach (var patronId in created.Distinct())
         {
-            await RemoveAsync(patronId);
+            try
+            {
+                var failure = await RemoveAsync(patronId);
+                if (failure is not null)
+                {
+                    failures.Add(failure);
+                }
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                failures.Add($"test patron {patronId}: {exception.GetType().Name}");
+            }
         }
+
+        Assert.True(failures.Count == 0, $"The clean-up could not delete: {string.Join("; ", failures)}.");
     }
 
-    /// <summary>Pays what the patron still owes, then deletes the patron. A patron that is already gone is skipped.</summary>
-    private async Task RemoveAsync(int patronId)
+    /// <summary>
+    /// Pays what the patron still owes, then deletes the patron. A patron that is already gone is skipped. Returns
+    /// the failure, or <c>null</c>.
+    /// </summary>
+    private async Task<string?> RemoveAsync(int patronId)
     {
         using (var account = await client.GetAsync($"patrons/{patronId}/account", CancellationToken.None))
         {
             if (account.StatusCode == HttpStatusCode.NotFound)
             {
-                return;
+                return null;
             }
 
             var balance = (await account.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None))
@@ -90,8 +110,8 @@ internal sealed class TestKohaPatrons(HttpClient client) : IAsyncDisposable
         }
 
         using var deleted = await client.DeleteAsync($"patrons/{patronId}", CancellationToken.None);
-        Assert.True(
-            deleted.StatusCode == HttpStatusCode.NoContent,
-            $"The clean-up could not delete test patron {patronId}: Koha answered {(int)deleted.StatusCode}.");
+        return deleted.StatusCode == HttpStatusCode.NoContent
+            ? null
+            : $"test patron {patronId}: Koha answered {(int)deleted.StatusCode}";
     }
 }

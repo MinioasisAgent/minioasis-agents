@@ -57,7 +57,7 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
             var statusCode = (int)response.StatusCode;
             if (response.StatusCode != HttpStatusCode.OK)
             {
-                return ListFailed(KohaFailures.OfStatus(statusCode), statusCode);
+                return ListFailed(KohaStatusFailureMapper.ToFailure(statusCode), statusCode);
             }
 
             var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
@@ -108,7 +108,7 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
         {
             return SetFailed(
                 memberTypeCode,
-                KohaFailures.OfStatus(exception.StatusCode),
+                KohaStatusFailureMapper.ToFailure(exception.StatusCode),
                 exception.StatusCode,
                 (exception as KohaServiceException<Error>)?.Result?.Error_code);
         }
@@ -153,8 +153,8 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
 
     private ListGatewayResult<MemberTypeRuleEntry> ListFailed(KohaFailure failure, int? statusCode)
     {
-        LogListFailure(KohaFailures.InternalCode(failure), statusCode);
-        return ListGatewayResult<MemberTypeRuleEntry>.Failed(ListOutcomes.Of(failure));
+        LogListFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
+        return ListGatewayResult<MemberTypeRuleEntry>.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
     }
 
     private MemberTypeWriteOutcome SetFailed(
@@ -163,8 +163,8 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
         int? statusCode,
         string? kohaErrorCode)
     {
-        LogSetFailure(memberTypeCode, KohaFailures.InternalCode(failure), statusCode, KohaFailures.LoggableErrorCode(kohaErrorCode));
-        return MemberTypeWriteOutcomeMapper.FromFailure(failure);
+        LogSetFailure(memberTypeCode, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, KohaErrorCodeLogFilter.Filter(kohaErrorCode));
+        return KohaFailureMemberTypeWriteOutcomeMapper.ToMemberTypeWriteOutcome(failure);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listCirculationRules failed: {ErrorCode}, Koha status {KohaStatus}.")]

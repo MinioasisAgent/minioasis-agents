@@ -46,6 +46,7 @@
       "contractsOutputFilePath": "./Minioasis.Koha/Generated/$(Feature)/GeneratedKoha$(FeatureSingular)Contracts.cs",
 
       "generateUpdateJsonSerializerSettingsMethod": true,
+      "jsonSerializerSettingsTransformationMethod": "$(SerializerOptionsMethod)",
 
       "serializeTypeInformation": false,
 

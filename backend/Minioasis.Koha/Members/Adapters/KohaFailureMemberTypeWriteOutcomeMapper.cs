@@ -3,11 +3,11 @@ using Minioasis.Application.Members.Outcomes;
 namespace Minioasis.Koha.Members.Adapters;
 
 /// <summary>
-/// Maps a failure of a Koha write of a member type to the outcome that the gateway returns (brief 004, part 3).
+/// Converts a <see cref="KohaFailure"/> into the outcome of a gateway that writes a member type (brief 004, part 3).
 /// </summary>
-internal static class MemberTypeWriteOutcomeMapper
+internal static class KohaFailureMemberTypeWriteOutcomeMapper
 {
-    public static MemberTypeWriteOutcome FromFailure(KohaFailure failure) => failure switch
+    public static MemberTypeWriteOutcome ToMemberTypeWriteOutcome(KohaFailure failure) => failure switch
     {
         KohaFailure.AuthenticationFailed => MemberTypeWriteOutcome.AuthenticationFailed,
         KohaFailure.Unavailable => MemberTypeWriteOutcome.Unavailable,

@@ -47,7 +47,7 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return Failed(KohaFailures.OfStatus(exception.StatusCode), exception.StatusCode);
+            return Failed(KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode);
         }
         catch (KohaAuthenticationException)
         {
@@ -118,8 +118,8 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
 
     private ListGatewayResult<PatronCategory> Failed(KohaFailure failure, int? statusCode)
     {
-        LogFailure(KohaFailures.InternalCode(failure), statusCode);
-        return ListGatewayResult<PatronCategory>.Failed(ListOutcomes.Of(failure));
+        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
+        return ListGatewayResult<PatronCategory>.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listPatronCategories failed: {ErrorCode}, Koha status {KohaStatus}.")]
