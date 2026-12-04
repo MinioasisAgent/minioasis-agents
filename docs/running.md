@@ -87,14 +87,16 @@ The port is the one that `dotnet run` prints. The API has these routes:
 | GET | `/api/v1/items/{id}` | 001 |
 | POST | `/api/v1/members` | 003 |
 | GET | `/api/v1/members/{id}` | 003 |
-| GET | `/api/v1/member-types` | 003 |
+| GET | `/api/v1/member-types` | 003, changed by 004 |
+| POST | `/api/v1/member-types` | 004 |
+| PUT | `/api/v1/member-types/{id}/limits` | 004 |
 | GET | `/api/v1/member-groups` | 003 |
 
-`POST /api/v1/members` needs the header `Content-Type: application/json` and a JSON object as its body, as `contracts/minioasis.openapi.json` describes.
+`POST /api/v1/members`, `POST /api/v1/member-types`, and `PUT /api/v1/member-types/{id}/limits` need the header `Content-Type: application/json` and a JSON object as their body, as `contracts/minioasis.openapi.json` describes.
 
 ## Run the test Koha checks
 
-The test Koha checks (`TS-013`) are in `backend/Minioasis.Koha.Tests/TestKoha/`, for briefs 001 and 003, and in `backend/Minioasis.Api.Tests/TestKoha/`, for brief 002. Each carries the xUnit trait `Category=TestKoha`. Run them alone with:
+The test Koha checks (`TS-013`) are in `backend/Minioasis.Koha.Tests/TestKoha/`, for briefs 001, 003, and 004, and in `backend/Minioasis.Api.Tests/TestKoha/`, for brief 002. Each carries the xUnit trait `Category=TestKoha`. Run them alone with:
 
 ```bash
 dotnet test minioasis.slnx --filter "Category=TestKoha"
@@ -105,6 +107,8 @@ They read the five `MINIOASIS_TEST_KOHA_*` variables. `MINIOASIS_TEST_KOHA_BASE_
 The checks add the two Cloudflare Access headers through a test-only handler. The checks for behaviors 1 and 5 create a bibliographic record with one item, and delete both. The barcode starts with `MO` and is unique per run.
 
 The checks of brief 003 add members through the application's use cases, and delete every patron that they create. Each last name starts with `MO` and is unique per run. Before a patron is deleted, the check records a payment of what the patron still owes, because Koha refuses to delete a patron who owes money. The checks of behaviors 1, 9, 10, 14, 21, and 25 need what `koha-config.md`, section 2, lists: a member type with the enrolment fee 0, a member type with a fee of more than 0, and at least one value in `Bsort1`, besides the patron attribute type `IC` and the preferences. Each check takes the member types and the group from Koha's own lists, and fails with a message that names what the test Koha does not hold.
+
+The check of brief 004, for behaviors 1 and 12, changes the limits of the category `SPIKE` and lists the member types through the application's use cases, then sets the rules of `SPIKE` back to the values that `koha-config.md`, section 3, records, also when it fails. It creates no category, because Koha's REST API cannot delete one, and it changes no other category. It sends its requests one after another and never removes a rule (brief 004, part 6). It needs `SPIKE` as `koha-config.md`, section 3, describes it.
 
 The check for behavior 16 of brief 002 asks the test Koha's address with the Cloudflare Access service token, and takes the application token that Cloudflare returns in the cookie `CF_Authorization`. It reads the team domain and the audience from that token, starts the API with them, and lets the API fetch the real signing keys from the team's `/cdn-cgi/access/certs`. It needs the session's network to reach the team's address at Cloudflare. It prints no value that it reads.
 
@@ -119,6 +123,7 @@ dotnet nswag run nswag.json /variables:Contract=items,Feature=Items,FeatureSingu
 dotnet nswag run nswag.json /variables:Contract=patrons,Feature=Patrons,FeatureSingular=Patron
 dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory
 dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=AuthorisedValues,FeatureSingular=AuthorisedValue
+dotnet nswag run nswag.json /variables:Contract=circulation_rules,Feature=CirculationRules,FeatureSingular=CirculationRule
 ```
 
 | Contract | Output |
@@ -128,6 +133,7 @@ dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=Author
 | `contracts/patrons.openapi.json` | `backend/Minioasis.Koha/Generated/Patrons/` |
 | `contracts/patron_categories.openapi.json` | `backend/Minioasis.Koha/Generated/PatronCategories/` |
 | `contracts/authorised_values.openapi.json` | `backend/Minioasis.Koha/Generated/AuthorisedValues/` |
+| `contracts/circulation_rules.openapi.json` | `backend/Minioasis.Koha/Generated/CirculationRules/` |
 
 `nswag.json` excludes two header parameters, because NSwag 14.7.1 generates code for each that does not compile: `x-koha-embed` and `x-koha-override`. Minioasis never sends `x-koha-override` (brief 003, part 4). It sends `x-koha-embed` only with `getPatron`, and adds it in the adapter, `KohaGetMemberAdapter`, which builds that one request itself (brief 003, part 7).
 
