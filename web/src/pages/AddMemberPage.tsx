@@ -1,7 +1,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type SyntheticEvent,
@@ -24,9 +23,6 @@ import {
   chosenFee,
   emptyForm,
   failureAfterEmptyFieldStop,
-  failurePanelClearance,
-  failurePanelTop,
-  scrollToReveal,
   focusAfterFailedAdd,
   firstEmptyRequiredField,
   formListsState,
@@ -94,7 +90,7 @@ export function AddMemberPage() {
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex max-w-7xl flex-col gap-4">
       <h1 className="text-page-title">Add member</h1>
       {content}
     </div>
@@ -106,8 +102,8 @@ type FocusRequest =
   | { kind: "empty"; field: MemberField }
   | { kind: "failed-add"; focus: FocusAfterFailedAdd };
 
-/** The CSS property that holds the room a control needs above it while a failure panel shows. */
-const clearanceProperty = "--failure-panel-clearance";
+/** Marks the element that holds a field's label, control, and message. */
+const fieldAttribute = "data-member-field";
 
 const mayHaveBeenAdded =
   "The member may have been added. Choose Add member again. If the answer is then IC already registered, a member with this IC is in Koha. Ask the maintainer to check that record.";
@@ -137,7 +133,6 @@ function AddMemberForm({
   // Set at once, before React renders, so that one click is one request.
   const sendingNow = useRef(false);
   const failurePanel = useRef<HTMLDivElement>(null);
-  const formArea = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
 
   useEffect(() => {
@@ -147,63 +142,29 @@ function AddMemberForm({
     };
   }, []);
 
-  // While a failure panel shows, it stays at the top of the visible area, and
-  // every control keeps a scroll margin of the panel's height, so that the
-  // browser never scrolls a focused control under the panel.
-  useLayoutEffect(() => {
-    const panel = failurePanel.current;
-    const area = formArea.current;
-    if (panel === null || area === null) {
-      return;
-    }
-    const measure = () => {
-      area.style.setProperty(
-        clearanceProperty,
-        `${String(failurePanelClearance(panel.offsetHeight))}px`,
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(panel);
-    return () => {
-      observer.disconnect();
-      area.style.removeProperty(clearanceProperty);
-    };
-  }, [failure]);
-
   // Runs after the form is enabled again and the panel is rendered, so that
-  // the control or the panel can take the focus. A focused control is then
-  // scrolled wholly into view below the panel, because the browser scrolls
-  // only the caret of a text control into view. The panel itself is in view,
-  // at the top.
+  // the control or the panel can take the focus. The form fits a full-size
+  // screen; in a lower window the page scrolls as follows.
   useEffect(() => {
     if (focusRequest === undefined) {
       return;
     }
-    let field: MemberField;
     if (focusRequest.kind === "empty") {
-      field = focusRequest.field;
-    } else if (focusRequest.focus.kind === "field") {
-      field = focusRequest.focus.field;
+      // The browser's own focus scroll, then the label and the message too.
+      const control = controls.current[focusRequest.field];
+      control?.focus();
+      control
+        ?.closest(`[${fieldAttribute}]`)
+        ?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    // After a failed add, the panel above the form is shown first.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const { focus } = focusRequest;
+    if (focus.kind === "field") {
+      controls.current[focus.field]?.focus({ preventScroll: true });
     } else {
       failurePanel.current?.focus({ preventScroll: true });
-      return;
-    }
-    const control = controls.current[field];
-    if (control === null || control === undefined) {
-      return;
-    }
-    control.focus();
-    const panel = failurePanel.current;
-    const topClearance =
-      panel === null ? 0 : failurePanelClearance(panel.offsetHeight);
-    const distance = scrollToReveal(
-      control.getBoundingClientRect(),
-      topClearance,
-      window.innerHeight,
-    );
-    if (distance !== 0) {
-      window.scrollBy({ top: distance, behavior: "instant" });
     }
   }, [focusRequest]);
 
@@ -283,7 +244,7 @@ function AddMemberForm({
     ) : null;
 
   const textField = (field: MemberField, label: string, required: boolean) => (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: field }}>
       <Label htmlFor={controlId(field)}>{label}</Label>
       <Input
         type="text"
@@ -299,7 +260,7 @@ function AddMemberForm({
   );
 
   const dateField = (field: "dateEnrolled" | "expiryDate", label: string) => (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: field }}>
       <Label htmlFor={controlId(field)}>{label}</Label>
       <Input
         type="date"
@@ -319,15 +280,9 @@ function AddMemberForm({
   const noteHintId = `${formId}-note-hint`;
 
   return (
-    <div ref={formArea} className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {failure !== undefined && (
-        <FailureAlert
-          ref={failurePanel}
-          tabIndex={-1}
-          failure={failure}
-          className="sticky z-10"
-          style={{ top: failurePanelTop }}
-        >
+        <FailureAlert ref={failurePanel} tabIndex={-1} failure={failure}>
           {isServerFailureOrNoAnswer(failure) && (
             <AlertDescription>{mayHaveBeenAdded}</AlertDescription>
           )}
@@ -339,9 +294,11 @@ function AddMemberForm({
         aria-label="Add member"
         onSubmit={(event) => void submit(event)}
       >
+        {/* Four columns, filled row by row in the order of brief 003, part 2,
+            step 1, so that the whole form fits a full-size screen. */}
         <fieldset
           disabled={sending}
-          className="flex flex-col gap-4 **:scroll-mt-(--failure-panel-clearance)"
+          className="grid grid-cols-4 items-start gap-x-6 gap-y-2.5"
         >
           {textField("firstName", "First name", true)}
           {textField("lastName", "Last name", true)}
@@ -349,7 +306,10 @@ function AddMemberForm({
           {dateField("dateEnrolled", "Date Enrolled")}
           {dateField("expiryDate", "Expiry Date")}
 
-          <div className="flex flex-col gap-1.5">
+          <div
+            className="flex flex-col gap-1.5"
+            {...{ [fieldAttribute]: "memberTypeId" }}
+          >
             <Label htmlFor={controlId("memberTypeId")}>Member type</Label>
             <NativeSelect
               value={values.memberTypeId}
@@ -382,7 +342,10 @@ function AddMemberForm({
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div
+            className="flex flex-col gap-1.5"
+            {...{ [fieldAttribute]: "groupId" }}
+          >
             <Label htmlFor={controlId("groupId")}>Group</Label>
             <NativeSelect
               value={values.groupId}
@@ -402,7 +365,10 @@ function AddMemberForm({
             {requiredMark("groupId")}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div
+            className="flex flex-col gap-1.5"
+            {...{ [fieldAttribute]: "gender" }}
+          >
             <span id={genderLabelId} className="text-label">
               Gender
             </span>
@@ -457,11 +423,12 @@ function AddMemberForm({
           {textField("mobile", "Mobile", true)}
           {textField("email", "Email", false)}
 
-          <fieldset className="flex flex-col gap-3">
+          <fieldset className="col-span-4 grid grid-cols-4 gap-x-6 gap-y-2.5">
             <legend className="mb-1.5 text-label">Address</legend>
             <Input
               type="text"
               aria-label="Address line 1"
+              className="col-span-2"
               value={values.addressLine1}
               onChange={(event) => {
                 change("addressLine1", event.target.value);
@@ -471,6 +438,7 @@ function AddMemberForm({
             <Input
               type="text"
               aria-label="Address line 2"
+              className="col-span-2"
               value={values.addressLine2}
               onChange={(event) => {
                 change("addressLine2", event.target.value);
@@ -483,22 +451,28 @@ function AddMemberForm({
             {textField("country", "Country", false)}
           </fieldset>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={controlId("note")}>Note</Label>
+          <div
+            className="col-span-4 flex flex-col gap-1.5"
+            {...{ [fieldAttribute]: "note" }}
+          >
+            <div className="flex items-baseline gap-3">
+              <Label htmlFor={controlId("note")}>Note</Label>
+              <p id={noteHintId} className="text-small text-muted-foreground">
+                For library internal use
+              </p>
+            </div>
             <Textarea
-              rows={3}
+              rows={2}
+              className="min-h-16"
               value={values.note}
               onChange={(event) => {
                 change("note", event.target.value);
               }}
               {...marks("note", [noteHintId])}
             />
-            <p id={noteHintId} className="text-small text-muted-foreground">
-              For library internal use
-            </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="col-span-4 flex items-center gap-4">
             <Button type="submit" disabled={sending}>
               Add member
             </Button>

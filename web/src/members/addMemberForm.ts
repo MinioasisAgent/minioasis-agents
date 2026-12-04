@@ -159,11 +159,9 @@ export function fieldOfFailure(failure: Failure): MemberField | undefined {
 }
 
 /**
- * Where the keyboard focus goes after a failed add. The failure panel stays
- * at the top of the visible area while the form scrolls, so that staff see
- * it. When the answer names a field (step 5), that field takes the focus and
- * is scrolled into view below the panel. Otherwise (steps 6 and 7) the panel
- * itself takes it.
+ * Where the keyboard focus goes after a failed add. The failure panel shows
+ * above the form. When the answer names a field (step 5), that field takes the
+ * focus. Otherwise (steps 6 and 7) the panel itself takes it.
  */
 export type FocusAfterFailedAdd =
   { kind: "field"; field: MemberField } | { kind: "panel" };
@@ -186,43 +184,6 @@ export function failureAfterEmptyFieldStop(
   return failure !== undefined && isServerFailureOrNoAnswer(failure)
     ? failure
     : undefined;
-}
-
-/** The distance in pixels between the top of the visible area and the panel while it stays there. */
-export const failurePanelTop = 16;
-
-/**
- * The room in pixels that a control needs above it while the panel stays at
- * the top of the visible area: the panel, the gap above it, and room for the
- * control's label below it, so that the panel never covers the control that
- * has the focus.
- */
-export function failurePanelClearance(panelHeight: number): number {
-  return Math.ceil(failurePanelTop + panelHeight + 40);
-}
-
-/** The room in pixels that a focused control keeps below it, to the bottom of the visible area. */
-export const bottomClearance = 16;
-
-/**
- * How far to scroll the page, in pixels, so that a focused control is wholly
- * in the visible area and below the room that `topClearance` keeps free for
- * the failure panel. Positive scrolls down. A control that already fits needs
- * no scroll. A control that is too tall to fit keeps its top in view.
- */
-export function scrollToReveal(
-  control: { top: number; bottom: number },
-  topClearance: number,
-  viewportHeight: number,
-): number {
-  if (control.top < topClearance) {
-    return control.top - topClearance;
-  }
-  const overflow = control.bottom - (viewportHeight - bottomClearance);
-  if (overflow > 0) {
-    return Math.min(overflow, control.top - topClearance);
-  }
-  return 0;
 }
 
 /** What the add page shows in place of the form, or the form with its two lists (brief 003, part 2, step 2). */
