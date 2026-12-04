@@ -1,18 +1,17 @@
 import { expect, test } from "vitest";
+import type { Failure } from "@/api/failure";
+import type { MemberType } from "@/members/answers";
 import {
   addFields,
   emptyAddValues,
-  fieldNamedBy,
+  fieldOfFailure,
   firstEmptyField,
-  formatAmount,
   limitFields,
   limitsOf,
   limitValuesOf,
   newMemberTypeOf,
-  readMemberTypes,
   shownAmount,
   shownCount,
-  type MemberType,
 } from "./memberTypes";
 
 const threeBook: MemberType = {
@@ -46,7 +45,6 @@ test.each([
   [10.25, "10.25"],
   [9999.99, "9999.99"],
 ])("the amount %d is shown as %s", (value, shown) => {
-  expect(formatAmount(value)).toBe(shown);
   expect(shownAmount(value)).toBe(shown);
 });
 
@@ -58,24 +56,6 @@ test("a value that Koha does not hold is shown as Not set", () => {
 test("a whole number is shown as it is, 0 included", () => {
   expect(shownCount(0)).toBe("0");
   expect(shownCount(21)).toBe("21");
-});
-
-test("a list of member types is usable, an empty one included", () => {
-  expect(readMemberTypes([threeBook, notSetType])).toEqual([
-    threeBook,
-    notSetType,
-  ]);
-  expect(readMemberTypes([])).toEqual([]);
-});
-
-test.each([
-  ["no body", undefined],
-  ["an object", { id: "A", name: "A" }],
-  ["an entry that is not an object", [threeBook, "B"]],
-  ["an entry without a name", [{ id: "A" }]],
-  ["an entry without an id", [{ name: "A" }]],
-])("%s is no usable list", (_, data) => {
-  expect(readMemberTypes(data)).toBeNull();
 });
 
 test("the first empty field in the form's order is the one marked", () => {
@@ -116,9 +96,15 @@ test("a number field that the browser does not read as a number has the value ''
   ).toBe("renewals");
 });
 
+const problem = (code: string | undefined, status = 400): Failure => ({
+  kind: "problem",
+  status,
+  title: "A title",
+  ...(code === undefined ? {} : { code }),
+});
+
 test.each([
   ["member_types.invalid_name", "name"],
-  ["member_types.name_taken", "name"],
   ["member_types.invalid_book_limit", "bookLimit"],
   ["member_types.invalid_enrolment_fee", "enrolmentFee"],
   ["member_types.invalid_membership_months", "membershipMonths"],
@@ -127,7 +113,13 @@ test.each([
   ["member_types.invalid_renewal_days", "renewalDays"],
   ["member_types.invalid_fine_per_day", "finePerDay"],
 ])("in the Add form, %s names the field %s", (code, field) => {
-  expect(fieldNamedBy(code, addFields)).toBe(field);
+  expect(fieldOfFailure(problem(code), addFields)).toBe(field);
+});
+
+test("in the Add form, the 409 member_types.name_taken names the name", () => {
+  expect(
+    fieldOfFailure(problem("member_types.name_taken", 409), addFields),
+  ).toBe("name");
 });
 
 test.each([
@@ -137,18 +129,25 @@ test.each([
   ["member_types.invalid_renewal_days", "renewalDays"],
   ["member_types.invalid_fine_per_day", "finePerDay"],
 ])("in the Change form, %s names the field %s", (code, field) => {
-  expect(fieldNamedBy(code, limitFields)).toBe(field);
+  expect(fieldOfFailure(problem(code), limitFields)).toBe(field);
 });
 
 test.each([
   ["member_types.invalid_request", addFields],
   ["member_types.not_found", limitFields],
-  ["internal_error", addFields],
+  ["toString", addFields],
   ["member_types.invalid_name", limitFields],
   ["member_types.invalid_enrolment_fee", limitFields],
   [undefined, addFields],
 ])("%s names no field of the form", (code, fields) => {
-  expect(fieldNamedBy(code, fields)).toBe(undefined);
+  expect(fieldOfFailure(problem(code), fields)).toBe(undefined);
+});
+
+test("a server failure and no answer name no field", () => {
+  expect(fieldOfFailure({ kind: "internal", status: 503 }, addFields)).toBe(
+    undefined,
+  );
+  expect(fieldOfFailure({ kind: "no-answer" }, limitFields)).toBe(undefined);
 });
 
 test("the Change form opens with the type's present limits", () => {

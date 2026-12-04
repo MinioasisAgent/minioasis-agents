@@ -3,25 +3,26 @@ import {
   useId,
   useRef,
   useState,
-  type SyntheticEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
+import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
+import type { Outcome } from "@/api/settle";
+import { FailureAlert } from "@/components/FailureAlert";
+import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { requiredMessage } from "@/members/addMemberForm";
 import { cn } from "@/lib/utils";
-import { FailurePanel } from "@/failure/FailurePanel";
-import { outcomeUnknown, type Failure, type Settled } from "@/failure/failure";
 import {
   fieldLabels,
-  fieldNamedBy,
+  fieldOfFailure,
   firstEmptyField,
   type AddField,
   type FormValues,
 } from "./memberTypes";
-
-export const requiredText = "This field is required.";
 
 export interface MemberTypeFormProps<Field extends AddField> {
   title: string;
@@ -30,8 +31,8 @@ export interface MemberTypeFormProps<Field extends AddField> {
   initialValues: FormValues<Field>;
   submitLabel: string;
   /** Sends the form. */
-  send: (values: FormValues<Field>) => Promise<Settled<unknown>>;
-  /** Shown below a failure whose outcome is unknown: a masked server failure, or no usable answer. */
+  send: (values: FormValues<Field>) => Promise<Outcome<unknown>>;
+  /** Shown below a server failure, or when no usable answer came. */
   unknownOutcomeText: string;
   /** Shown above the fields, inside the form. */
   beforeFields?: ReactNode;
@@ -48,14 +49,10 @@ export interface MemberTypeFormProps<Field extends AddField> {
   onSaved: () => void;
 }
 
-/** Where the keyboard focus goes after the form's state changed. */
-interface FocusRequest<Field> {
-  target: Field | "panel";
-}
-
 /**
  * The Add and the Change form of brief 004, part 2: the rule for an empty
- * field, the waiting state, and the panel that shows a failure.
+ * field, the waiting state, and the panel that shows a failure. They work as
+ * brief 003's add member form does.
  */
 export function MemberTypeForm<Field extends AddField>({
   title,
@@ -74,24 +71,22 @@ export function MemberTypeForm<Field extends AddField>({
 }: MemberTypeFormProps<Field>) {
   const formId = useId();
   const [values, setValues] = useState(initialValues);
+  // The first empty field, which shows "This field is required." (step 3).
   const [emptyField, setEmptyField] = useState<Field>();
+  // The answer of the last request that failed, and the field it names.
   const [failure, setFailure] = useState<Failure>();
   const [invalidField, setInvalidField] = useState<Field>();
-  const [focusRequest, setFocusRequest] = useState<FocusRequest<Field>>();
+  // A new object for each request, so that the same field can be focused again.
+  const [focusRequest, setFocusRequest] = useState<{ field: Field }>();
   const inputs = useRef(new Map<Field, HTMLElement>());
-  const panel = useRef<HTMLDivElement>(null);
+  // Set at once, before React renders, so that one click is one request.
   const sending = useRef(false);
 
   // Runs after the render that enabled the form again, so that the field can
   // take the focus.
   useEffect(() => {
-    if (focusRequest === undefined) {
-      return;
-    }
-    if (focusRequest.target === "panel") {
-      panel.current?.focus();
-    } else {
-      inputs.current.get(focusRequest.target)?.focus();
+    if (focusRequest !== undefined) {
+      inputs.current.get(focusRequest.field)?.focus();
     }
   }, [focusRequest]);
 
@@ -101,39 +96,39 @@ export function MemberTypeForm<Field extends AddField>({
       return;
     }
 
-    setFailure(undefined);
-    setInvalidField(undefined);
     const empty = firstEmptyField(fields, values);
-    setEmptyField(empty);
     if (empty !== undefined) {
-      setFocusRequest({ target: empty });
+      setEmptyField(empty);
+      setFocusRequest({ field: empty });
       return;
     }
 
     sending.current = true;
+    setEmptyField(undefined);
+    setFailure(undefined);
+    setInvalidField(undefined);
     onBusyChange(true);
     onSent();
-    const result = await send(values);
+    const outcome = await send(values);
     sending.current = false;
     onBusyChange(false);
 
-    if (result.ok) {
+    if (outcome.ok) {
       onSaved();
       return;
     }
 
-    const field =
-      result.failure.kind === "problem"
-        ? fieldNamedBy(result.failure.code, fields)
-        : undefined;
-    setFailure(result.failure);
+    const field = fieldOfFailure(outcome.failure, fields);
+    setFailure(outcome.failure);
     setInvalidField(field);
-    setFocusRequest({ target: field ?? "panel" });
+    if (field !== undefined) {
+      setFocusRequest({ field });
+    }
   }
 
   function change(field: Field, value: string) {
     setValues((previous) => ({ ...previous, [field]: value }));
-    if (field === emptyField) {
+    if (field === emptyField && value !== "") {
       setEmptyField(undefined);
     }
   }
@@ -145,14 +140,16 @@ export function MemberTypeForm<Field extends AddField>({
       </DialogHeader>
 
       {failure !== undefined && (
-        <FailurePanel ref={panel} failure={failure}>
-          {outcomeUnknown(failure) ? <p>{unknownOutcomeText}</p> : undefined}
-        </FailurePanel>
+        <FailureAlert failure={failure}>
+          {isServerFailureOrNoAnswer(failure) && (
+            <AlertDescription>{unknownOutcomeText}</AlertDescription>
+          )}
+        </FailureAlert>
       )}
 
       <form
         noValidate
-        aria-busy={busy}
+        aria-label={title}
         onSubmit={(event) => {
           void submit(event);
         }}
@@ -163,13 +160,13 @@ export function MemberTypeForm<Field extends AddField>({
           <div className="grid grid-cols-2 gap-4">
             {fields.map((field) => {
               const id = `${formId}-${field}`;
-              const requiredId = `${id}-required`;
+              const messageId = `${id}-message`;
               const empty = field === emptyField;
               return (
                 <div
                   key={field}
                   className={cn(
-                    "flex flex-col gap-2",
+                    "flex flex-col gap-1.5",
                     field === "name" && "col-span-2",
                   )}
                 >
@@ -184,21 +181,20 @@ export function MemberTypeForm<Field extends AddField>({
                     }}
                     id={id}
                     name={field}
-                    type={field === "name" ? "text" : "number"}
                     {...(field === "name"
-                      ? { autoComplete: "off" }
-                      : { inputMode: "decimal", step: "any" })}
-                    required
+                      ? { type: "text", autoComplete: "off" }
+                      : { type: "number", inputMode: "decimal", step: "any" })}
                     value={values[field]}
                     onChange={(event) => {
-                      change(field, event.currentTarget.value);
+                      change(field, event.target.value);
                     }}
-                    aria-invalid={empty || field === invalidField}
-                    aria-describedby={empty ? requiredId : undefined}
+                    aria-required
+                    aria-invalid={empty || field === invalidField || undefined}
+                    aria-describedby={empty ? messageId : undefined}
                   />
                   {empty && (
-                    <p id={requiredId} className="text-small text-destructive">
-                      {requiredText}
+                    <p id={messageId} className="text-small text-destructive">
+                      {requiredMessage}
                     </p>
                   )}
                 </div>

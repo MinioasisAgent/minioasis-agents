@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/api/api";
+import type { Failure } from "@/api/failure";
+import { FailureAlert } from "@/components/FailureAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
@@ -10,18 +11,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FailurePanel } from "@/failure/FailurePanel";
-import { noAnswer, settle, type Failure } from "@/failure/failure";
+import type { MemberType } from "@/members/answers";
 import {
   AddMemberTypeForm,
   ChangeMemberTypeForm,
 } from "@/memberTypes/MemberTypeForms";
-import {
-  readMemberTypes,
-  shownAmount,
-  shownCount,
-  type MemberType,
-} from "@/memberTypes/memberTypes";
+import { loadMemberTypes } from "@/memberTypes/memberTypeApi";
+import { shownAmount, shownCount } from "@/memberTypes/memberTypes";
 
 type List =
   | { state: "loading" }
@@ -35,34 +31,32 @@ export function MemberTypesPage() {
   const [list, setList] = useState<List>({ state: "loading" });
   const [form, setForm] = useState<OpenForm>(null);
   const [busy, setBusy] = useState(false);
-  // Counts the loads of the list, so that only the answer of the latest is shown.
-  const loads = useRef(0);
+  // The load of the list that runs. A new load, and leaving the page, abort it,
+  // so that only the answer of the latest load is shown.
+  const loading = useRef<AbortController | undefined>(undefined);
   // Whether the open form sent a request. After a failure the type may have
   // changed in Koha, so closing such a form loads the list again.
   const sent = useRef(false);
 
   const load = useCallback(async () => {
-    const current = ++loads.current;
-    const result = await settle(() => api.GET("/api/v1/member-types"));
-    if (current !== loads.current) {
+    loading.current?.abort();
+    const controller = new AbortController();
+    loading.current = controller;
+    const outcome = await loadMemberTypes(controller.signal);
+    if (controller.signal.aborted) {
       return;
     }
-    if (!result.ok) {
-      setList({ state: "failed", failure: result.failure });
-      return;
-    }
-    const types = readMemberTypes(result.data);
     setList(
-      types === null
-        ? { state: "failed", failure: noAnswer }
-        : { state: "loaded", types },
+      outcome.ok
+        ? { state: "loaded", types: outcome.data }
+        : { state: "failed", failure: outcome.failure },
     );
   }, []);
 
   useEffect(() => {
     void load();
     return () => {
-      loads.current++;
+      loading.current?.abort();
     };
   }, [load]);
 
@@ -101,7 +95,7 @@ export function MemberTypesPage() {
 
       {list.state === "failed" && (
         <div className="flex flex-col items-start gap-4">
-          <FailurePanel failure={list.failure} />
+          <FailureAlert failure={list.failure} />
           <Button
             variant="outline"
             onClick={() => {

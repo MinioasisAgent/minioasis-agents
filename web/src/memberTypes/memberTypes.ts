@@ -1,13 +1,17 @@
+import type { Failure } from "@/api/failure";
 import type { components } from "@/api/generated/schema";
+import type { MemberType } from "@/members/answers";
+import { formatFee } from "@/members/display";
 
 /**
  * The logic of the member types page (brief 004, part 2) that the frontend
  * owns: how values are shown, which field is empty, which field a public
  * error code names, and how the form's text becomes a request. The backend
- * checks every value (FE-002), so nothing here checks a range.
+ * checks every value (FE-002), so nothing here checks a range. How a failure
+ * is shown is brief 003's (`@/api/failure`), and so is the formatting of an
+ * amount (`formatFee`).
  */
 
-export type MemberType = components["schemas"]["MemberType"];
 export type NewMemberType = components["schemas"]["NewMemberType"];
 export type MemberTypeLimits = components["schemas"]["MemberTypeLimits"];
 
@@ -51,11 +55,6 @@ export const fieldLabels: Record<AddField, string> = {
 
 export const notSet = "Not set";
 
-/** An amount with two decimal places. */
-export function formatAmount(value: number): string {
-  return value.toFixed(2);
-}
-
 /** A whole-number value of the table, or "Not set". */
 export function shownCount(value: number | null): string {
   return value === null ? notSet : String(value);
@@ -63,32 +62,15 @@ export function shownCount(value: number | null): string {
 
 /** An amount of the table, with two decimal places, or "Not set". */
 export function shownAmount(value: number | null): string {
-  return value === null ? notSet : formatAmount(value);
+  return value === null ? notSet : formatFee(value);
 }
 
 /**
- * The list of the answer, or null when the answer is not a list of member
- * types that the page can show, which counts as no usable answer.
- */
-export function readMemberTypes(data: unknown): MemberType[] | null {
-  if (!Array.isArray(data)) {
-    return null;
-  }
-  const entries: unknown[] = data;
-  const usable = entries.every(
-    (entry) =>
-      typeof entry === "object" &&
-      entry !== null &&
-      typeof (entry as Record<string, unknown>).id === "string" &&
-      typeof (entry as Record<string, unknown>).name === "string",
-  );
-  return usable ? (entries as MemberType[]) : null;
-}
-
-/**
- * The first field, in the form's order, that is empty. A number field whose
- * content the browser does not read as a number has the value "", so it
- * counts as empty too.
+ * The first field, in the form's order, that is empty: its value is the
+ * empty string, as in brief 003's add member form. A field that holds only
+ * white space is not empty, because whether it is valid is the backend's
+ * rule. A number field whose content the browser does not read as a number
+ * has the value "", so it counts as empty too.
  */
 export function firstEmptyField<Field extends string>(
   order: readonly Field[],
@@ -98,7 +80,7 @@ export function firstEmptyField<Field extends string>(
 }
 
 /** The field that each public code of brief 004, part 3, names. */
-const fieldOfCode: Record<string, AddField> = {
+const fieldOfCode: Readonly<Record<string, AddField>> = {
   "member_types.invalid_name": "name",
   "member_types.name_taken": "name",
   "member_types.invalid_book_limit": "bookLimit",
@@ -110,15 +92,19 @@ const fieldOfCode: Record<string, AddField> = {
   "member_types.invalid_fine_per_day": "finePerDay",
 };
 
-/** The field of the form that the public code names, if the form has it. */
-export function fieldNamedBy<Field extends string>(
-  code: string | undefined,
+/** The field of the form that a failed request names, which then gets the keyboard focus, or `undefined`. */
+export function fieldOfFailure<Field extends string>(
+  failure: Failure,
   order: readonly Field[],
 ): Field | undefined {
-  if (code === undefined) {
+  if (
+    failure.kind !== "problem" ||
+    failure.code === undefined ||
+    !Object.hasOwn(fieldOfCode, failure.code)
+  ) {
     return undefined;
   }
-  const field = fieldOfCode[code];
+  const field = fieldOfCode[failure.code];
   return order.find((candidate) => candidate === field);
 }
 

@@ -1,16 +1,15 @@
-import { api } from "@/api/api";
-import { settle } from "@/failure/failure";
+import type { MemberType } from "@/members/answers";
+import { formatFee } from "@/members/display";
 import { MemberTypeForm } from "./MemberTypeForm";
+import { addMemberType, setMemberTypeLimits } from "./memberTypeApi";
 import {
   addFields,
   emptyAddValues,
-  formatAmount,
   limitFields,
   limitsOf,
   limitValuesOf,
   newMemberTypeOf,
   shownCount,
-  type MemberType,
 } from "./memberTypes";
 
 /** What both forms take from the page. */
@@ -30,11 +29,7 @@ export function AddMemberTypeForm(handlers: FormHandlers) {
       fields={addFields}
       initialValues={emptyAddValues()}
       submitLabel="Add"
-      send={(values) =>
-        settle(() =>
-          api.POST("/api/v1/member-types", { body: newMemberTypeOf(values) }),
-        )
-      }
+      send={(values) => addMemberType(newMemberTypeOf(values))}
       unknownOutcomeText="The member type may have been added. Close this form and look at the list. If the type is there with values that are not set, wait one minute, then choose Change and set them."
       noteBelowForm={
         <p className="text-body text-muted-foreground">
@@ -59,14 +54,7 @@ export function ChangeMemberTypeForm({
       fields={limitFields}
       initialValues={limitValuesOf(type)}
       submitLabel="Save"
-      send={(values) =>
-        settle(() =>
-          api.PUT("/api/v1/member-types/{id}/limits", {
-            params: { path: { id: type.id } },
-            body: limitsOf(values),
-          }),
-        )
-      }
+      send={(values) => setMemberTypeLimits(type.id, limitsOf(values))}
       unknownOutcomeText="The change may have been saved in part. Wait one minute, then choose Save again."
       beforeFields={
         <div className="flex flex-col gap-2">
@@ -74,7 +62,7 @@ export function ChangeMemberTypeForm({
             <dt className="text-label">Name</dt>
             <dd>{type.name}</dd>
             <dt className="text-label">Enrolment fee</dt>
-            <dd>{formatAmount(type.enrolmentFee)}</dd>
+            <dd>{formatFee(type.enrolmentFee)}</dd>
             <dt className="text-label">Membership (months)</dt>
             <dd>{shownCount(type.membershipMonths)}</dd>
           </dl>
