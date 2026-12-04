@@ -52,3 +52,23 @@ These preferences change what Koha does when Minioasis adds a member. Minioasis 
 | `EnhancedMessagingPreferences` | Koha gives a new member the default messaging preferences of the patron category. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-04): with `autoMemberNum` on and the attribute type `IC` in place, Koha generated the card numbers 1 and 2, and answered a second member with the same IC with 400 `attribute_not_unique`. Four add requests with the same IC that were sent at the same moment, repeated 15 times, created exactly one member each time. Not yet in the test Koha on 2026-12-04: a group in `Bsort1`, and a patron category that is not of the type "Staff".
+
+## 3. Manage member types
+
+Needed by brief 004 (`docs/briefs/004-manage-member-types.md`), which is not built yet.
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `parameters: manage_patron_categories`, `parameters: manage_circ_rules`, and `parameters: manage_circ_rules_from_any_libraries`. A superlibrarian has all three. | Minioasis creates a patron category for each new member type, and sets the circulation rules of a member type for all libraries. |
+| Circulation rules for a member type | Administration, Circulation and fine rules | Set them only in Minioasis. Create no rule for a single library and no rule for a single item type. | Minioasis sets and shows the rules of a member type for all libraries and all item types. A rule for a single library or item type overrides them in Koha, and Minioasis does not show it. A rule for a single item type also takes loans of that item type out of the book limit, so that the limit is no longer a total. |
+| The default circulation rule | Administration, Circulation and fine rules, the rule for all libraries, all patron categories, and all item types | It must exist, with a loan length in days. | Koha applies it to a member type whose limits are "Not set" in Minioasis, for example a migrated type before staff save its limits. |
+| The category `SPIKE`, in the test Koha only | Administration, Patron categories | Keep it. Its category type is "Adult". | The test Koha checks of brief 004 set and restore its circulation rules, because Koha's REST API cannot delete a category that a check would create. |
+
+These preferences decide what the enrolment fee and the overdue fine do in Koha. Minioasis works with any value, and the maintainer chooses:
+
+| System preference | Effect |
+| --- | --- |
+| `noissuescharge` | The amount of debt above which Koha refuses a loan. An unpaid enrolment fee and unpaid fines count toward it. This is the agent's reading of Koha's documentation; the preference's value in the test Koha was not read. |
+| `finesMode` and `CalculateFinesOnReturn`, and Koha's scheduled job `fines.pl` | Whether and when Koha adds an overdue fine to a member's account. Not tested. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-04): the service account created the category `SPIKE` with a name, an enrolment fee of 30, a membership length of 12 months, and the category type "Adult" (201); it set and read the seven circulation rules of brief 004 for `SPIKE`, all libraries, and all item types (200); a new patron of `SPIKE` owed 30 at once, and Koha refused a loan with "Checkout not authorized (DEBT)" until a payment of 30 was recorded.
