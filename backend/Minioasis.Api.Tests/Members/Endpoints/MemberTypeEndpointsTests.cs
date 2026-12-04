@@ -130,6 +130,37 @@ public sealed class MemberTypeEndpointsTests
     }
 
     [Fact]
+    public async Task Reads_a_body_longer_than_several_blocks_of_16384_bytes_on_both_routes()
+    {
+        var koha = new FakeMemberTypeGateways();
+        await using var factory = HostWith(koha);
+        var note = new string('n', 70_000);
+        var add = new JsonObject { ["before"] = note };
+        foreach (var (name, value) in ValidAddBody())
+        {
+            add[name] = value?.DeepClone();
+        }
+
+        add["after"] = note;
+        var limits = new JsonObject { ["before"] = note };
+        foreach (var (name, value) in JsonBody("""{"bookLimit":4,"loanDays":7,"renewals":1,"renewalDays":5,"finePerDay":1.25}"""))
+        {
+            limits[name] = value?.DeepClone();
+        }
+
+        limits["after"] = note;
+
+        using var added = await PostAsync(factory, add);
+        using var changed = await PutAsync(factory, GoldLimitsRoute, limits);
+
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        Assert.Equal(
+            (4, 7, 1, 5, 1.25m),
+            (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
+    }
+
+    [Fact]
     public async Task Behavior_004_07_sends_the_name_without_the_white_space_around_it()
     {
         var koha = new FakeMemberTypeGateways();
