@@ -36,6 +36,7 @@ import type { MemberGroup, MemberType } from "@/members/answers";
 import { formatFee } from "@/members/display";
 import { addMember, loadMemberLists } from "@/members/memberApi";
 import { memberAddedState } from "@/members/memberAdded";
+import { withMembershipExpiry } from "@/members/membershipExpiry";
 
 /** The add member page, `/members/new` (brief 003, part 2, steps 1 to 7). */
 export function AddMemberPage() {
@@ -144,8 +145,17 @@ function AddMemberForm({
     field: Field,
     value: MemberFormValues[Field],
   ) {
-    setValues((current) => ({ ...current, [field]: value }));
-    if (field === emptyField && value !== "") {
+    // Choosing a member type, or changing Date Enrolled, can also set Expiry
+    // Date from the membership length (brief 004, part 2, step 10).
+    setValues((current) =>
+      withMembershipExpiry({ ...current, [field]: value }, field, memberTypes),
+    );
+    const next = withMembershipExpiry(
+      { ...values, [field]: value },
+      field,
+      memberTypes,
+    );
+    if (emptyField !== undefined && next[emptyField] !== "") {
       setEmptyField(undefined);
     }
   }
