@@ -178,6 +178,7 @@ Each role has a file in `.claude/agents/`. The file sets the role's model and de
 | Review a change, check a brief, or verify a capability | Start the `reviewer` or the `verifier`. Its file holds its procedure. |
 | Help with a transfer to production | `docs/transfer.md` |
 | Plan what comes next | `docs/ROADMAP.md` |
+| Write a brief, or plan a capability, that depends on Koha or another external system | `limitation.md`, which records what Minioasis cannot do because of that system, and what the maintainer decided. Propose a new entry when you find a new limitation. |
 | Run the application, or generate a Koha client | `docs/running.md` |
 
 ## 6. Done, how to report, and how to write
