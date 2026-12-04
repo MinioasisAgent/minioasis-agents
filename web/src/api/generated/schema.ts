@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Add a library member
-         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).
+         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the member type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).
          */
         post: operations["addMember"];
         delete?: never;
@@ -221,6 +221,11 @@ export interface components {
             lastName: string;
             /** @description The enrolment fee of the member type, which Koha charges to the new member. 0 when the type has none. */
             enrolmentFee: number;
+            /**
+             * @description The state of the payment of the enrolment fee (brief 003, part 3). none: the fee is 0, and no payment was sent. recorded: Koha confirmed the payment. not_confirmed: the payment failed or its outcome is unknown, and Koha may hold the fee as owed.
+             * @enum {string}
+             */
+            enrolmentFeePayment: "none" | "recorded" | "not_confirmed";
         };
         /** @description One member type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the six values after enrolmentFee is null when Koha holds no usable value for it. */
         MemberType: {
@@ -544,7 +549,8 @@ export interface operations {
                      *       "cardNumber": "1043",
                      *       "firstName": "Mei Ling",
                      *       "lastName": "Tan",
-                     *       "enrolmentFee": 10
+                     *       "enrolmentFee": 10,
+                     *       "enrolmentFeePayment": "recorded"
                      *     }
                      */
                     "application/json": components["schemas"]["Member"];

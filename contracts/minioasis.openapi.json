@@ -131,7 +131,7 @@
       "post": {
         "operationId": "addMember",
         "summary": "Add a library member",
-        "description": "Brief 003. Creates one patron record in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).",
+        "description": "Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the member type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -180,7 +180,8 @@
                   "cardNumber": "1043",
                   "firstName": "Mei Ling",
                   "lastName": "Tan",
-                  "enrolmentFee": 10
+                  "enrolmentFee": 10,
+                  "enrolmentFeePayment": "recorded"
                 }
               }
             }
@@ -1095,7 +1096,8 @@
           "cardNumber",
           "firstName",
           "lastName",
-          "enrolmentFee"
+          "enrolmentFee",
+          "enrolmentFeePayment"
         ],
         "properties": {
           "id": {
@@ -1118,6 +1120,11 @@
             "type": "number",
             "minimum": 0,
             "description": "The enrolment fee of the member type, which Koha charges to the new member. 0 when the type has none."
+          },
+          "enrolmentFeePayment": {
+            "type": "string",
+            "enum": ["none", "recorded", "not_confirmed"],
+            "description": "The state of the payment of the enrolment fee (brief 003, part 3). none: the fee is 0, and no payment was sent. recorded: Koha confirmed the payment. not_confirmed: the payment failed or its outcome is unknown, and Koha may hold the fee as owed."
           }
         }
       },

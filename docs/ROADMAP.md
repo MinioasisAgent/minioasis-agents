@@ -24,9 +24,9 @@ The order below is a proposal. The maintainer decides it.
 
 The maintainer orders these. None is approved.
 
-- **Find, edit, renew, and delete a member, the final appearance of the member's page, and recording the payment of the enrolment fee.** Deferred from brief 003. Finding a member comes first, because after a lost answer staff cannot find a new member in Minioasis (brief 003, part 8).
+- **Find, edit, renew, and delete a member, the final appearance of the member's page, and every payment other than the enrolment fee at the add (recording a payment later, showing what a member owes, fines, and renewal fees).** Deferred from brief 003. Finding a member comes first, because after a lost answer staff cannot find a new member in Minioasis (brief 003, part 8).
+- **A member's portrait.** The maintainer decided on 2026-12-04 that the portrait will be stored by the backend of Minioasis itself and not in Koha. The reason is that the maintainer plans a public-facing website, and a portrait that Minioasis holds can be used there with the greatest flexibility. The consequence is that Minioasis gets its first storage of its own, which it does not have today (`CLAUDE.md`, section 1). The brief that adds the portrait is therefore Level 2 under item 4 as well, and it must state the purpose and the owner of that storage, where the files are kept, and how they are backed up.
 - **A health endpoint,** for container and infrastructure monitoring.
 - **Item lookup by barcode,** and item status, availability, and location. Deferred from brief 001.
 - **Circulation and catalogue workflows,** for example check out, renew, holds, item search, and record edits.
 - **Mutation testing,** to measure how strong the tests are. It needs a new tool, so it is Level 2.
-- **Showing a member's debt and fines, and recording a payment.** Deferred from briefs 003 and 004. Koha charges the enrolment fee when a member is added, and refuses loans while the debt is above its limit (test Koha, 2026-12-04), and brief 004 lets staff set an overdue fine. Until this exists, the maintainer handles debts in Koha.

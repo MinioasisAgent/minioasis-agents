@@ -5,7 +5,7 @@
 
 - **Status:** draft
 - **Changes data in Koha:** yes
-- **Related:** `docs/briefs/003-add-member.md` (the route `listMemberTypes`, the error category "Conflict", and the three Koha answers that are masked), `docs/briefs/001-get-item.md` (the Koha connection and the API error contract), `docs/briefs/002-staff-access-control.md` (who may call the API), `limitation.md` (a patron category cannot be changed or deleted)
+- **Related:** `docs/briefs/003-add-member.md`, which is `approved` and which this brief changes in two places: the route `listMemberTypes` gains six values (part 3), and the add member form sets Expiry Date from the membership length (part 2, step 10). This brief also uses its error category "Conflict". `docs/briefs/001-get-item.md` (the Koha connection and the API error contract), `docs/briefs/002-staff-access-control.md` (who may call the API), `limitation.md` (a patron category cannot be changed or deleted)
 
 A member type is a Koha patron category together with one set of Koha circulation rules. The patron category holds the name, the enrolment fee, and the membership length. The circulation rules hold the book limit, the loan days, the renewals, the renewal days, and the overdue fine per day. Minioasis stores nothing itself.
 
@@ -37,7 +37,7 @@ Staff can see every member type with its eight values, add a member type, and ch
 
 The requests, the response fields, and their types are written only in the contract. This pull request changes the contract too (`docs/process.md`, section 3).
 
-- **`GET /api/v1/member-types`** keeps what brief 003 says: the patron categories whose category type is not "Staff", each with its code, its name, and its enrolment fee, in the order of brief 003. Each entry gains six values: the membership length in months, the book limit, the loan days, the renewals, the renewal days, and the fine per day. Each of the six is `null` when Koha holds no usable value. The route now reads the circulation rules from Koha as well, so it makes two requests to Koha. The check of the member type inside `addMember` (brief 003) still reads only the patron categories, so an add of a member still makes three requests.
+- **`GET /api/v1/member-types`** keeps what brief 003 says: the patron categories whose category type is not "Staff", each with its code, its name, and its enrolment fee, in the order of brief 003. Each entry gains six values: the membership length in months, the book limit, the loan days, the renewals, the renewal days, and the fine per day. Each of the six is `null` when Koha holds no usable value. The route now reads the circulation rules from Koha as well, so it makes two requests to Koha. The check of the member type inside `addMember` (brief 003) still reads only the patron categories, so an add of a member makes no request for the circulation rules.
 - **`POST /api/v1/member-types`** takes the eight values of the form and answers with the new member type, in the shape of an entry of the list. The `id` of the answer is the code that Minioasis derived. The name is the name of the request without the white space around it. The seven other values are the values of the request. No value of the answer is taken from Koha's answers.
 - **`PUT /api/v1/member-types/{id}/limits`** takes the code of a member type in the address and the five limits in the body, and answers without a body. It sets all five each time.
 
@@ -184,7 +184,7 @@ None.
 
 **Least sure of**
 
-- **What the fine and the enrolment fee do to borrowing.** Test Koha, 26.11, 2026-12-04: a new patron in a category with an enrolment fee of 30 owed 30 at once, and `POST /checkouts` answered 403 "Checkout not authorized (DEBT)" until a payment was recorded. The preference is `noissuescharge`, whose default is 5 (Koha's source at `v26.11.00`, `installer/data/mysql/mandatory/sysprefs.sql`); the test Koha has that value (read by the reviewer of this brief, 2026-12-04). Overdue fines add to the same debt. Minioasis cannot show a member's debt or record a payment until a later brief, so the maintainer handles both in Koha until then. Koha adds a fine charge only when its preference `finesMode` is on, and its default is off (the same file), so the fine per day has no effect until the maintainer turns fines on. When they are on, a fine grows without a maximum unless the default rule sets one. None of this was tested.
+- **What the fine does to borrowing.** Koha refuses a loan to a member who owes more than the amount of its preference `noissuescharge`, whose default is 5 (Koha's source at `v26.11.00`, `installer/data/mysql/mandatory/sysprefs.sql`), and the test Koha has that value. Test Koha, 26.11, 2026-12-04: a patron who owed 30 got 403 "Checkout not authorized (DEBT)" from `POST /checkouts` until a payment was recorded. Brief 003 records the enrolment fee as paid when it adds a member, so the fee does not cause this. Overdue fines do: Minioasis cannot show a member's debt or record a later payment until a later brief, so the maintainer handles fines in Koha until then. Koha adds a fine charge only when its preference `finesMode` is on, and its default is off (the same file), so the fine per day has no effect until the maintainer turns fines on. When they are on, a fine grows without a maximum unless the default rule sets one. Fines were not tested.
 - **That the book limit counts all item types together,** and that "Total current checkouts allowed" caps it, both rest on Koha's source. The test Koha has one item and one item type, and no such total, so no test showed either.
 - **Koha's default rule and preferences still shape a loan.** Koha looks up each rule by its name and falls back to the default rule. So a hard due date, days of grace, a maximum fine, and "no renewal before" of the default rule apply to every member type, and the preference `ManualRenewalPeriodBase` decides whether the renewal days count from the due date or from the day of the renewal. `koha-config.md`, section 3, lists them.
 - **Rules that somebody sets by hand in Koha.** A rule for a single library or item type overrides what staff see in Minioasis, and Minioasis does not show it.
@@ -233,7 +233,7 @@ None.
 
 **Add member**
 
-17. `addMember` (brief 003) does not read the circulation rules: an add of a member sends to Koha only the three requests of brief 003, also when the rules request would fail.
+17. `addMember` (brief 003) does not read the circulation rules: an add of a member sends to Koha only the requests that brief 003 names, and no request for the circulation rules.
 
 ## 7. How it will be built
 
