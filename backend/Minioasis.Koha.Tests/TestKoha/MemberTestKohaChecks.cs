@@ -159,7 +159,10 @@ public sealed partial class MemberTestKohaChecks
             Assert.Equal(fee, type.EnrolmentFee);
         }
 
-        var list = Assert.Single(exchanges);
+        // Since brief 004 the list also reads the circulation rules, after the categories.
+        Assert.Equal(2, exchanges.Count);
+        var list = exchanges[0];
+        Assert.EndsWith("/circulation_rules", exchanges[1].Uri.AbsolutePath, StringComparison.Ordinal);
         Assert.EndsWith("/patron_categories", list.Uri.AbsolutePath, StringComparison.Ordinal);
         Assert.Equal("?_per_page=-1", list.Uri.Query);
         Assert.Null(list.Body);
