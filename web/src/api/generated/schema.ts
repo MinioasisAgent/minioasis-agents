@@ -24,6 +24,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a library member
+         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the member type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).
+         */
+        post: operations["addMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one member by the Koha patron number
+         * @description Brief 003. Returns the member's record.
+         */
+        get: operations["getMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the member types
+         * @description Brief 003. Every patron category that Koha's list returns and whose category type in Koha is not Staff. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.
+         */
+        get: operations["listMemberTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the member groups
+         * @description Brief 003. Every authorised value of Koha's category Bsort1 that Koha's list returns. An entry without a description in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.
+         */
+        get: operations["listMemberGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -65,6 +145,125 @@ export interface components {
             code: "internal_error";
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
+        };
+        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
+        NewMember: {
+            /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
+            firstName: string;
+            /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
+            lastName: string;
+            /** @description Optional. The whole Chinese name, at most 255 characters. White space around the value is removed before it is checked. */
+            chineseName?: string | null;
+            /** @description A calendar date written as YYYY-MM-DD. It is compared exactly: white space around it makes it invalid. */
+            dateEnrolled: string;
+            /** @description A calendar date written as YYYY-MM-DD, later than dateEnrolled. */
+            expiryDate: string;
+            /** @description The id of an entry of listMemberTypes, 1 to 10 characters. White space around the value is removed before it is checked. */
+            memberTypeId: string;
+            /** @description The id of an entry of listMemberGroups, 1 to 80 characters. White space around the value is removed before it is checked. */
+            groupId: string;
+            /** @description Exactly male or female. White space around it makes it invalid. */
+            gender: string;
+            /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member. */
+            ic: string;
+            /** @description 1 to 32 characters. White space around the value is removed before it is checked. */
+            mobile: string;
+            /** @description Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked. */
+            email?: string | null;
+            /** @description Optional. The first line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            addressLine1?: string | null;
+            /** @description Optional. The second line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            addressLine2?: string | null;
+            /** @description Optional. The city, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            city?: string | null;
+            /** @description Optional. The state, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            state?: string | null;
+            /** @description Optional. The postcode, at most 32 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            postcode?: string | null;
+            /** @description Optional. The country, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            country?: string | null;
+            /** @description Optional. For the library's internal use. At most 1000 characters, none of which is < or >. White space around the value is removed before it is checked. */
+            note?: string | null;
+        };
+        /** @description The member that was added (brief 003, part 3). */
+        Member: {
+            /** @description Koha's patron_id, as a decimal string. */
+            id: string;
+            /** @description The card number that Koha generated, as Koha holds it. The frontend shows it with at least four digits. */
+            cardNumber: string;
+            /** @description The first name as Koha stored it. */
+            firstName: string;
+            /** @description The last name as Koha stored it, which Koha can change to upper case. */
+            lastName: string;
+            /** @description The enrolment fee of the member type, which Koha charges to the new member. 0 when the type has none. */
+            enrolmentFee: number;
+            /**
+             * @description The state of the payment of the enrolment fee (brief 003, part 3). none: the fee is 0, and no payment was sent. recorded: Koha confirmed the payment. not_confirmed: the payment failed or its outcome is unknown, and Koha may hold the fee as owed.
+             * @enum {string}
+             */
+            enrolmentFeePayment: "none" | "recorded" | "not_confirmed";
+        };
+        /** @description One member type, which is a Koha patron category. */
+        MemberType: {
+            /** @description Koha's patron_category_id. */
+            id: string;
+            /** @description Koha's name of the category. */
+            name: string;
+            /** @description The enrolment fee of the type in Koha. 0 when the type has none. */
+            enrolmentFee: number;
+        };
+        /** @description One group, which is an authorised value of Koha's category Bsort1. */
+        MemberGroup: {
+            /** @description The authorised value, which Koha stores in the patron's statistics_1. */
+            id: string;
+            /** @description The authorised value's description. */
+            name: string;
+        };
+        /** @description One member's record (brief 003, part 3). Every property except id is null when Koha holds no value for it or holds an empty string. */
+        MemberRecord: {
+            /** @description Koha's patron_id, as a decimal string. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
+            cardNumber: string | null;
+            /** @description Koha's firstname. */
+            firstName: string | null;
+            /** @description Koha's surname. */
+            lastName: string | null;
+            /** @description Koha's other_name. */
+            chineseName: string | null;
+            /** @description Koha's date_enrolled, written as YYYY-MM-DD. */
+            dateEnrolled: string | null;
+            /** @description Koha's expiry_date, written as YYYY-MM-DD. */
+            expiryDate: string | null;
+            /** @description Koha's category_id, which is the id of an entry of listMemberTypes. */
+            memberTypeId: string | null;
+            /** @description Koha's statistics_1, which is the id of an entry of listMemberGroups. */
+            groupId: string | null;
+            /**
+             * @description male for Koha's M, female for Koha's F, and null for every other value.
+             * @enum {string|null}
+             */
+            gender: "male" | "female" | null;
+            /** @description The value of the patron attribute IC. */
+            ic: string | null;
+            /** @description Koha's phone. */
+            mobile: string | null;
+            /** @description Koha's email. */
+            email: string | null;
+            /** @description Koha's address. */
+            addressLine1: string | null;
+            /** @description Koha's address2. */
+            addressLine2: string | null;
+            /** @description Koha's city. */
+            city: string | null;
+            /** @description Koha's state. */
+            state: string | null;
+            /** @description Koha's postal_code. */
+            postcode: string | null;
+            /** @description Koha's country. */
+            country: string | null;
+            /** @description Koha's staff_notes, as Koha returns it. It is plain text for the frontend. */
+            note: string | null;
         };
     };
     responses: {
@@ -116,7 +315,7 @@ export interface components {
                 };
             };
         };
-        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On get item also (brief 001): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. */
+        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001 and 003): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. */
         ServerFailure: {
             headers: {
                 [name: string]: unknown;
@@ -227,6 +426,302 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "firstName": "Mei Ling",
+                 *       "lastName": "Tan",
+                 *       "chineseName": "陈美玲",
+                 *       "dateEnrolled": "2026-12-04",
+                 *       "expiryDate": "2027-12-04",
+                 *       "memberTypeId": "M3",
+                 *       "groupId": "FAMILY",
+                 *       "gender": "female",
+                 *       "ic": "900101-01-1234",
+                 *       "mobile": "012-345 6789",
+                 *       "email": "meiling@example.com",
+                 *       "addressLine1": "12 Jalan Example",
+                 *       "addressLine2": "Taman Example",
+                 *       "city": "Kuala Lumpur",
+                 *       "state": "Wilayah Persekutuan",
+                 *       "postcode": "50000",
+                 *       "country": "Malaysia",
+                 *       "note": "Prefers a phone call."
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewMember"];
+            };
+        };
+        responses: {
+            /** @description Koha created the patron. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "42",
+                     *       "cardNumber": "1043",
+                     *       "firstName": "Mei Ling",
+                     *       "lastName": "Tan",
+                     *       "enrolmentFee": 10,
+                     *       "enrolmentFeePayment": "recorded"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewMember, without a call to Koha, and the code names the first one that is not valid; members.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the member type exists, and then whether the group exists; both comparisons are exact and distinguish letter case. Each title and detail is in brief 003, part 3. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid Expiry Date",
+                     *       "detail": "Expiry Date must be a valid date later than Date Enrolled.",
+                     *       "code": "members.invalid_expiry_date",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "members.invalid_request" | "members.invalid_first_name" | "members.invalid_last_name" | "members.invalid_chinese_name" | "members.invalid_date_enrolled" | "members.invalid_expiry_date" | "members.invalid_member_type" | "members.invalid_group" | "members.invalid_gender" | "members.invalid_ic" | "members.invalid_mobile" | "members.invalid_email" | "members.invalid_address" | "members.invalid_note";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Another patron in Koha already has this IC. Nothing was created. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "IC already registered",
+                     *       "detail": "Another member already has this IC.",
+                     *       "code": "members.ic_already_registered",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "members.ic_already_registered";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. The exception that getItem's id describes for U+0000 applies here too. An empty id or "." leaves the request GET /api/v1/members, which matches the route of addMember, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With ".." the request is GET /api/v1/, which matches no route, and the answer is 404 with the code not_found.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member exists in Koha. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "42",
+                     *       "cardNumber": "1043",
+                     *       "firstName": "Mei Ling",
+                     *       "lastName": "Tan",
+                     *       "chineseName": "陈美玲",
+                     *       "dateEnrolled": "2026-12-04",
+                     *       "expiryDate": "2027-12-04",
+                     *       "memberTypeId": "M3",
+                     *       "groupId": "FAMILY",
+                     *       "gender": "female",
+                     *       "ic": "900101011234",
+                     *       "mobile": "012-345 6789",
+                     *       "email": "meiling@example.com",
+                     *       "addressLine1": "12 Jalan Example",
+                     *       "addressLine2": null,
+                     *       "city": "Kuala Lumpur",
+                     *       "state": null,
+                     *       "postcode": "50000",
+                     *       "country": "Malaysia",
+                     *       "note": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberRecord"];
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid member identifier",
+                     *       "detail": "The member identifier must be a valid positive identifier.",
+                     *       "code": "members.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "members.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description With the code members.not_found, Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is "..". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Member not found",
+                     *       "detail": "No member was found with identifier 42.",
+                     *       "code": "members.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "members.not_found" | "not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listMemberTypes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member types. The array is empty when Koha holds none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "M3",
+                     *         "name": "3-book member",
+                     *         "enrolmentFee": 10
+                     *       },
+                     *       {
+                     *         "id": "M5",
+                     *         "name": "5-book member",
+                     *         "enrolmentFee": 20
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["MemberType"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listMemberGroups: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. The array is empty when Koha holds none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "FAMILY",
+                     *         "name": "Family"
+                     *       },
+                     *       {
+                     *         "id": "SINGLE",
+                     *         "name": "Single"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["MemberGroup"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

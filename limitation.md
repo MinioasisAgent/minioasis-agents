@@ -3,7 +3,7 @@
 
 # Limitations
 
-This file records what Minioasis cannot do because of a system that it depends on. Each entry states the limitation, the evidence for it, the consequence for staff, and the decision that the maintainer took. Changing this file is a Level 2 change (`CLAUDE.md`, section 3, item 5), because `.github/CODEOWNERS` lists it.
+This file records what Minioasis cannot do because of a system that it depends on. Each entry states the limitation, the evidence for it, the consequence for staff, and the decision that the maintainer took. The section "Accepted risks" at the end records what can go wrong because of such a system, where the maintainer decided that Minioasis takes no measure against it. Changing this file is a Level 2 change (`CLAUDE.md`, section 3, item 5), because `.github/CODEOWNERS` lists it.
 
 Add an entry when a limitation of another system changes what Minioasis can offer. Remove an entry only when the limitation no longer exists, and name the evidence in the pull request.
 
@@ -20,3 +20,27 @@ Add an entry when a limitation of another system changes what Minioasis can offe
 **Decision (the maintainer, 2026-12-04).** The maintainer changes the name, the enrolment fee, or the membership length of an existing member type in Koha's staff interface, and deletes a member type there. Minioasis reads member types from Koha on every request, so it shows a changed value without any further step. The reason is that these values change rarely, and the alternatives, a Koha plugin that adds the missing routes or storage of member types in Minioasis, add software that must be maintained permanently. The consequence is that staff depend on the maintainer for these changes.
 
 **When to review.** Review this entry when the project moves to a Koha version whose REST API can change or delete a patron category.
+
+## Accepted risks
+
+An accepted risk is a fault that can occur because of a system that Minioasis depends on, and against which the maintainer decided to take no measure. Each entry states the risk, the evidence for it, the consequence for staff, the decision, and when to review it.
+
+### Koha can save the same member twice when two add requests with the same IC arrive at the same moment right after Koha restarts
+
+**Risk.** Add member (brief 003, `docs/briefs/003-add-member.md`) relies on Koha to refuse a second member with the same IC. Koha enforces this by a check in its program and not by a unique key in its database. In normal operation the check holds, also for requests that arrive at the same moment. In one narrow situation it can fail: two add requests with the same IC reach Koha at the same moment, and Koha's cache of system preferences is empty in that moment, which happens right after Koha restarts or after a system preference is changed. Koha then holds the same person twice, with two card numbers.
+
+**Evidence.** Koha's source code at the tag `v26.11.00`:
+
+- `Koha/REST/V1/Patrons.pm`, `add`: the patron and its attributes are stored in one database transaction.
+- `Koha/Patron.pm`, `store` and `fixup_cardnumber`: when `autoMemberNum` is on, Koha reads the counter row `autoMemberNumValue` with `SELECT ... FOR UPDATE`. A second add waits at this point until the first add has committed.
+- `Koha/Patron/Attribute.pm`, `store` and `unique_ok`: Koha counts the attributes with the same code and value and refuses the attribute when the count is above zero. The second add counts after the first has committed, so it finds the first member's IC and is refused.
+- `installer/data/mysql/kohastructure.sql`, table `borrower_attributes`: the table has no unique key, so nothing but this count prevents a second row.
+- `Koha/Patron.pm`, `store`, and `C4/Context.pm`, `preference`: before the second add waits, it asks for the preference `autoMemberNum`. Koha answers from its cache, and reads the database only when the cache holds no value. With the default transaction isolation level of MySQL and MariaDB (REPEATABLE READ), a transaction sees the data as it was at its first ordinary read. If that read happens before the wait, the second add's count does not see the first member's IC, and both adds succeed.
+
+On the test Koha (Koha 26.11, 2026-12-04), four add requests with the same IC that were sent at the same moment, repeated 15 times, created exactly one member each time and were refused 45 times. The failing situation itself has not been reproduced, and the transaction isolation level of the test Koha's database has not been read.
+
+**Consequence.** If it happens, staff see two successful adds for one person, or one success and one "Internal error" whose repeat also succeeds. Loans and fees could then be recorded on either record. The maintainer removes the second record in Koha's staff interface.
+
+**Decision (the maintainer, 2026-12-04).** Minioasis takes no measure against this risk. The reason is that it needs a restart of Koha and two simultaneous requests for the same person, which is very unlikely in a library with one staff member at the desk, and that a duplicate is easy to remove. The alternatives were a guard in Minioasis that refuses a repeated IC for one minute, which would be lost when the backend restarts, and a unique key added to Koha's database, which would change Koha itself. The consequence is that a duplicate member remains possible, and that the maintainer must notice and remove it.
+
+**When to review.** Review this entry when Minioasis is used by several staff members at the same time, when a duplicate member is found in Koha, or when the project moves to a Koha version that enforces unique attributes in its database.

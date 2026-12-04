@@ -16,4 +16,5 @@
 /.editorconfig             @GoldBeluga
 /LICENSE.txt               @GoldBeluga
 /limitation.md             @GoldBeluga
+/koha-config.md            @GoldBeluga
 /contracts/official_koha_openapi.json @GoldBeluga
