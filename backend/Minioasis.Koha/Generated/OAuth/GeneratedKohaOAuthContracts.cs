@@ -42,6 +42,14 @@ namespace Minioasis.Koha.Generated.OAuth.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("error_code")]
         public string Error_code { get; set; }
 
+        /// <summary>
+        /// Current module policy for the user. Returned when the request was
+        /// <br/>refused because of it, so clients can refresh their view of it.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("policy")]
+        public Module_policy Policy { get; set; }
+
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -65,6 +73,224 @@ namespace Minioasis.Koha.Generated.OAuth.Contracts
             var options = new System.Text.Json.JsonSerializerOptions();
 
             return System.Text.Json.JsonSerializer.Deserialize<Error>(data, options);
+
+        }
+    }
+
+    /// <summary>
+    /// Policy of a Koha module for the current user and library: what the module
+    /// <br/>UI should offer, as the intersection of system preferences, user permissions
+    /// <br/>and library context. It is informational, for clients to adapt the UI to it.
+    /// <br/>The server enforces every action regardless of it.
+    /// <br/>
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Module_policy
+    {
+
+        /// <summary>
+        /// Module the policy applies to. The module-specific policy is returned in the attribute named after it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("module")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Module_policyModule>))]
+        public Module_policyModule Module { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("global")]
+        public Module_policy_global Global { get; set; } = new Module_policy_global();
+
+        [System.Text.Json.Serialization.JsonPropertyName("checkin")]
+        public Checkin_policy Checkin { get; set; }
+
+        public string ToJson()
+        {
+
+            var options = new System.Text.Json.JsonSerializerOptions();
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Module_policy FromJson(string data)
+        {
+
+            var options = new System.Text.Json.JsonSerializerOptions();
+
+            return System.Text.Json.JsonSerializer.Deserialize<Module_policy>(data, options);
+
+        }
+    }
+
+    /// <summary>
+    /// Policy of the check-in module, present when the policy `module` is `checkin`
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Checkin_policy
+    {
+
+        /// <summary>
+        /// Overdue fines can be forgiven on return (fines are charged and the user can write them off)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("exempt_fine")]
+        public bool Exempt_fine { get; set; }
+
+        /// <summary>
+        /// The patron balance is shown after the check-in
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("fine_notify_at_checkin")]
+        public bool Fine_notify_at_checkin { get; set; }
+
+        /// <summary>
+        /// Charges for manually expired holds can be forgiven (a charge is configured and the user can write it off)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("forgive_hold_fees")]
+        public bool Forgive_hold_fees { get; set; }
+
+        /// <summary>
+        /// A return date can be specified for the check-in
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("specify_return_date")]
+        public bool Specify_return_date { get; set; }
+
+        /// <summary>
+        /// Book drop mode is available
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("dropbox_mode")]
+        public bool Dropbox_mode { get; set; }
+
+        /// <summary>
+        /// Effective return date used in book drop mode
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("dropbox_date")]
+        public System.DateOnly Dropbox_date { get; set; }
+
+        /// <summary>
+        /// Internal identifier of the anonymous patron, used to recognise anonymized checkouts
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("anonymous_patron_id")]
+        public int? Anonymous_patron_id { get; set; }
+
+        /// <summary>
+        /// Items with accompanying materials require a confirmation
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("confirm_item_parts")]
+        public bool Confirm_item_parts { get; set; }
+
+        /// <summary>
+        /// Holds are automatically filled on check-in
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("holds_auto_fill")]
+        public bool Holds_auto_fill { get; set; }
+
+        /// <summary>
+        /// The hold slip is printed when a hold is automatically filled
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("holds_auto_fill_print_slip")]
+        public bool Holds_auto_fill_print_slip { get; set; }
+
+        /// <summary>
+        /// Other holds waiting for the patron are shown after the check-in
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("waiting_notify_at_checkin")]
+        public bool Waiting_notify_at_checkin { get; set; }
+
+        /// <summary>
+        /// Hold group information is shown for holds found on check-in
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("display_hold_groups")]
+        public bool Display_hold_groups { get; set; }
+
+        /// <summary>
+        /// Recalls are enabled
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("recalls_enabled")]
+        public bool Recalls_enabled { get; set; }
+
+        /// <summary>
+        /// Transfers must be acted on before checking in other items
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("transfers_block")]
+        public bool Transfers_block { get; set; }
+
+        /// <summary>
+        /// Transfers are confirmed without asking
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("auto_confirm_transfer")]
+        public bool Auto_confirm_transfer { get; set; }
+
+        /// <summary>
+        /// Items that were not checked out are listed too
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("show_all_checkins")]
+        public bool Show_all_checkins { get; set; }
+
+        /// <summary>
+        /// Maximum number of checked in items to list
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_returned_items")]
+        public int Max_returned_items { get; set; }
+
+        /// <summary>
+        /// Withdrawn items cannot be checked in
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("block_return_withdrawn")]
+        public bool Block_return_withdrawn { get; set; }
+
+        /// <summary>
+        /// Lost items cannot be checked in
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("block_return_lost")]
+        public bool Block_return_lost { get; set; }
+
+        public string ToJson()
+        {
+
+            var options = new System.Text.Json.JsonSerializerOptions();
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Checkin_policy FromJson(string data)
+        {
+
+            var options = new System.Text.Json.JsonSerializerOptions();
+
+            return System.Text.Json.JsonSerializer.Deserialize<Checkin_policy>(data, options);
+
+        }
+    }
+
+    /// <summary>
+    /// Policy keys common to all modules
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Module_policy_global
+    {
+
+        /// <summary>
+        /// Audio alerts are enabled
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("audio_alerts")]
+        public bool Audio_alerts { get; set; }
+
+        /// <summary>
+        /// Catalog concerns can be reported
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("catalog_concerns")]
+        public bool Catalog_concerns { get; set; }
+
+        public string ToJson()
+        {
+
+            var options = new System.Text.Json.JsonSerializerOptions();
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Module_policy_global FromJson(string data)
+        {
+
+            var options = new System.Text.Json.JsonSerializerOptions();
+
+            return System.Text.Json.JsonSerializer.Deserialize<Module_policy_global>(data, options);
 
         }
     }
@@ -147,6 +373,15 @@ namespace Minioasis.Koha.Generated.OAuth.Contracts
             return System.Text.Json.JsonSerializer.Deserialize<Response>(data, options);
 
         }
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum Module_policyModule
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"checkin")]
+        Checkin = 0,
+
     }
 
 
