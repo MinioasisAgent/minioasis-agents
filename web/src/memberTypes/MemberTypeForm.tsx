@@ -14,7 +14,10 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { requiredMessage } from "@/members/addMemberForm";
+import {
+  failureAfterEmptyFieldStop,
+  requiredMessage,
+} from "@/members/addMemberForm";
 import { cn } from "@/lib/utils";
 import {
   fieldLabels,
@@ -51,9 +54,13 @@ export interface MemberTypeFormProps<Field extends AddField> {
 
 /**
  * The Add and the Change form of brief 004, part 2: the rule for an empty
- * field, the waiting state, and the panel that shows a failure. They work as
- * brief 003's add member form does, except where the keyboard focus goes
- * after a failure that names no field.
+ * field, the waiting state, and the panel that shows a failure. They follow
+ * brief 003's add member form: the failure is shown by its FailureAlert,
+ * which panel stays after a submit stops on an empty field is its
+ * `failureAfterEmptyFieldStop`, and after a failure the focus goes to the
+ * field that the answer names, or else to the panel. The difference is the
+ * place: these forms are in a modal dialog that scrolls on its own, so the
+ * dialog, not the window, is scrolled to show the panel.
  */
 export function MemberTypeForm<Field extends AddField>({
   title,
@@ -77,27 +84,50 @@ export function MemberTypeForm<Field extends AddField>({
   // The answer of the last request that failed, and the field it names.
   const [failure, setFailure] = useState<Failure>();
   const [invalidField, setInvalidField] = useState<Field>();
-  // A new object for each request, so that the same field can be focused
-  // again. Without a field, the focus goes back to the button that sent the
-  // form: disabling the form while it waited took the focus away, and inside
-  // a modal dialog it must not stay outside the dialog.
-  const [focusRequest, setFocusRequest] = useState<{ field?: Field }>();
+  // Where the focus goes next. A new object for each request, so that the
+  // same field can be focused again. After a failure that names no field,
+  // the focus goes to the panel: it stays inside the dialog, and Enter there
+  // sends nothing. It never goes to the button that sends the form, because
+  // a second request at once is what can store a rule twice in Koha (brief
+  // 004, part 8).
+  const [focusRequest, setFocusRequest] = useState<{
+    kind: "empty" | "failed";
+    field: Field | undefined;
+  }>();
   const inputs = useRef(new Map<Field, HTMLElement>());
-  const submitButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   // Set at once, before React renders, so that one click is one request.
   const sending = useRef(false);
 
-  // Runs after the render that enabled the form again, so that the field can
-  // take the focus.
+  // Runs after the render that enabled the form again and showed the panel,
+  // so that the field or the panel can take the focus.
   useEffect(() => {
     if (focusRequest === undefined) {
       return;
     }
-    if (focusRequest.field === undefined) {
-      submitButton.current?.focus();
+    const control =
+      focusRequest.field === undefined
+        ? undefined
+        : inputs.current.get(focusRequest.field);
+    if (focusRequest.kind === "failed") {
+      // The panel above the form is shown first: the dialog scrolls to its
+      // top, where the title and the panel are.
+      form.current
+        ?.closest('[data-slot="dialog-content"]')
+        ?.scrollTo({ top: 0, behavior: "instant" });
+      if (control === undefined) {
+        panel.current?.focus({ preventScroll: true });
+        return;
+      }
+      control.focus({ preventScroll: true });
     } else {
-      inputs.current.get(focusRequest.field)?.focus();
+      control?.focus();
     }
+    // The field that has the focus is in view, with its label and message.
+    control
+      ?.closest("[data-field]")
+      ?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [focusRequest]);
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
@@ -108,8 +138,10 @@ export function MemberTypeForm<Field extends AddField>({
 
     const empty = firstEmptyField(fields, values);
     if (empty !== undefined) {
+      setFailure(failureAfterEmptyFieldStop(failure));
+      setInvalidField(undefined);
       setEmptyField(empty);
-      setFocusRequest({ field: empty });
+      setFocusRequest({ kind: "empty", field: empty });
       return;
     }
 
@@ -131,7 +163,7 @@ export function MemberTypeForm<Field extends AddField>({
     const field = fieldOfFailure(outcome.failure, fields);
     setFailure(outcome.failure);
     setInvalidField(field);
-    setFocusRequest(field === undefined ? {} : { field });
+    setFocusRequest({ kind: "failed", field });
   }
 
   function change(field: Field, value: string) {
@@ -148,7 +180,7 @@ export function MemberTypeForm<Field extends AddField>({
       </DialogHeader>
 
       {failure !== undefined && (
-        <FailureAlert failure={failure}>
+        <FailureAlert ref={panel} tabIndex={-1} failure={failure}>
           {isServerFailureOrNoAnswer(failure) && (
             <AlertDescription>{unknownOutcomeText}</AlertDescription>
           )}
@@ -156,6 +188,7 @@ export function MemberTypeForm<Field extends AddField>({
       )}
 
       <form
+        ref={form}
         noValidate
         aria-label={title}
         onSubmit={(event) => {
@@ -173,6 +206,7 @@ export function MemberTypeForm<Field extends AddField>({
               return (
                 <div
                   key={field}
+                  data-field={field}
                   className={cn(
                     "flex flex-col gap-1.5",
                     field === "name" && "col-span-2",
@@ -216,9 +250,7 @@ export function MemberTypeForm<Field extends AddField>({
             <DialogClose render={<Button variant="outline" />}>
               Close
             </DialogClose>
-            <Button ref={submitButton} type="submit">
-              {submitLabel}
-            </Button>
+            <Button type="submit">{submitLabel}</Button>
           </div>
         </fieldset>
       </form>
