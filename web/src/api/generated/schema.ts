@@ -296,7 +296,7 @@ export interface components {
             /** @description Koha's staff_notes, as Koha returns it. It is plain text for the frontend. */
             note: string | null;
         };
-        /** @description The fields of the add member type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. A whole number is a JSON number without a fraction, so 3 and 3.0 are valid and 3.5 is not. An amount is a JSON number with at most two digits after the decimal point. A property that this schema does not name is ignored. */
+        /** @description The fields of the add member type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         NewMemberType: {
             /** @description 1 to 50 characters. White space around the value is removed before it is checked. */
             name: string;
@@ -315,7 +315,7 @@ export interface components {
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
         };
-        /** @description The five limits of a member type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. A whole number is a JSON number without a fraction, so 3 and 3.0 are valid and 3.5 is not. An amount is a JSON number with at most two digits after the decimal point. A property that this schema does not name is ignored. */
+        /** @description The five limits of a member type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         MemberTypeLimits: {
             /** @description A whole number from 1 to 99. */
             bookLimit: number;
@@ -789,7 +789,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Koha created the patron category, and its circulation rules are set. */
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the seven other values are the values of the request. No value is taken from Koha's answers. */
             201: {
                 headers: {
                     [name: string]: unknown;
