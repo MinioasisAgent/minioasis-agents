@@ -131,7 +131,7 @@
       "post": {
         "operationId": "addMember",
         "summary": "Add a library member",
-        "description": "Brief 003. Creates one patron in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).",
+        "description": "Brief 003. Creates one patron record in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -156,7 +156,12 @@
                 "ic": "900101-01-1234",
                 "mobile": "012-345 6789",
                 "email": "meiling@example.com",
-                "address": "12 Jalan Example, 50000 Kuala Lumpur",
+                "addressLine1": "12 Jalan Example",
+                "addressLine2": "Taman Example",
+                "city": "Kuala Lumpur",
+                "state": "Wilayah Persekutuan",
+                "postcode": "50000",
+                "country": "Malaysia",
                 "note": "Prefers a phone call."
               }
             }
@@ -174,7 +179,8 @@
                   "id": "42",
                   "cardNumber": "1043",
                   "firstName": "Mei Ling",
-                  "lastName": "Tan"
+                  "lastName": "Tan",
+                  "enrolmentFee": 10
                 }
               }
             }
@@ -278,6 +284,143 @@
         }
       }
     },
+    "/api/v1/members/{id}": {
+      "get": {
+        "operationId": "getMember",
+        "summary": "Get one member by the Koha patron number",
+        "description": "Brief 003. Returns the member's record.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. The exceptions that getItem's id describes for U+0000, an empty id, \".\", and \"..\" apply here too.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member exists in Koha.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRecord"
+                },
+                "example": {
+                  "id": "42",
+                  "cardNumber": "1043",
+                  "firstName": "Mei Ling",
+                  "lastName": "Tan",
+                  "chineseName": "陈美玲",
+                  "dateEnrolled": "2026-12-04",
+                  "expiryDate": "2027-12-04",
+                  "memberTypeId": "M3",
+                  "groupId": "FAMILY",
+                  "gender": "female",
+                  "ic": "900101011234",
+                  "mobile": "012-345 6789",
+                  "email": "meiling@example.com",
+                  "addressLine1": "12 Jalan Example",
+                  "addressLine2": null,
+                  "city": "Kuala Lumpur",
+                  "state": null,
+                  "postcode": "50000",
+                  "country": "Malaysia",
+                  "note": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a valid Koha patron number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "members.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid member identifier",
+                  "detail": "The member identifier must be a valid positive identifier.",
+                  "code": "members.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "With the code members.not_found, Koha has no patron with this number; the title is \"Member not found\" and the detail \"No member was found with identifier {id}.\", with the number. With the code not_found, the path matches no route, as getItem describes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": ["members.not_found", "not_found"]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Member not found",
+                  "detail": "No member was found with identifier 42.",
+                  "code": "members.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/member-types": {
       "get": {
         "operationId": "listMemberTypes",
@@ -302,11 +445,13 @@
                 "example": [
                   {
                     "id": "M3",
-                    "name": "3-book member"
+                    "name": "3-book member",
+                    "enrolmentFee": 10
                   },
                   {
                     "id": "M5",
-                    "name": "5-book member"
+                    "name": "5-book member",
+                    "enrolmentFee": 20
                   }
                 ]
               }
@@ -567,7 +712,7 @@
       },
       "NewMember": {
         "type": "object",
-        "description": "The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit.",
+        "description": "The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit.",
         "required": [
           "firstName",
           "lastName",
@@ -582,15 +727,15 @@
         "properties": {
           "firstName": {
             "type": "string",
-            "description": "1 to 35 characters. White space around the value is removed before it is checked."
+            "description": "1 to 255 characters. White space around the value is removed before it is checked."
           },
           "lastName": {
             "type": "string",
-            "description": "1 to 35 characters. White space around the value is removed before it is checked."
+            "description": "1 to 255 characters. White space around the value is removed before it is checked."
           },
           "chineseName": {
             "type": ["string", "null"],
-            "description": "Optional. The whole Chinese name, at most 100 characters. White space around the value is removed before it is checked."
+            "description": "Optional. The whole Chinese name, at most 255 characters. White space around the value is removed before it is checked."
           },
           "dateEnrolled": {
             "type": "string",
@@ -624,9 +769,29 @@
             "type": ["string", "null"],
             "description": "Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked."
           },
-          "address": {
+          "addressLine1": {
             "type": ["string", "null"],
-            "description": "Optional. At most 255 characters. White space around the value is removed before it is checked."
+            "description": "Optional. The first line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+          },
+          "addressLine2": {
+            "type": ["string", "null"],
+            "description": "Optional. The second line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+          },
+          "city": {
+            "type": ["string", "null"],
+            "description": "Optional. The city, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+          },
+          "state": {
+            "type": ["string", "null"],
+            "description": "Optional. The state, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+          },
+          "postcode": {
+            "type": ["string", "null"],
+            "description": "Optional. The postcode, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+          },
+          "country": {
+            "type": ["string", "null"],
+            "description": "Optional. The country, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
           },
           "note": {
             "type": ["string", "null"],
@@ -637,7 +802,13 @@
       "Member": {
         "type": "object",
         "description": "The member that was added (brief 003, part 3).",
-        "required": ["id", "cardNumber", "firstName", "lastName"],
+        "required": [
+          "id",
+          "cardNumber",
+          "firstName",
+          "lastName",
+          "enrolmentFee"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -645,7 +816,7 @@
           },
           "cardNumber": {
             "type": "string",
-            "description": "The card number that Koha generated."
+            "description": "The card number that Koha generated, as Koha holds it. The frontend shows it with at least four digits."
           },
           "firstName": {
             "type": "string",
@@ -654,13 +825,18 @@
           "lastName": {
             "type": "string",
             "description": "The last name as Koha stored it, which Koha can change to upper case."
+          },
+          "enrolmentFee": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The enrolment fee of the member type, which Koha charges to the new member. 0 when the type has none."
           }
         }
       },
       "MemberType": {
         "type": "object",
         "description": "One member type, which is a Koha patron category.",
-        "required": ["id", "name"],
+        "required": ["id", "name", "enrolmentFee"],
         "properties": {
           "id": {
             "type": "string",
@@ -669,6 +845,11 @@
           "name": {
             "type": "string",
             "description": "Koha's name of the category."
+          },
+          "enrolmentFee": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The enrolment fee of the type in Koha. 0 when the type has none."
           }
         }
       },
@@ -684,6 +865,115 @@
           "name": {
             "type": "string",
             "description": "The authorised value's description."
+          }
+        }
+      },
+      "MemberRecord": {
+        "type": "object",
+        "description": "One member's record (brief 003, part 3). Every property except id is null when Koha holds no value for it.",
+        "required": [
+          "id",
+          "cardNumber",
+          "firstName",
+          "lastName",
+          "chineseName",
+          "dateEnrolled",
+          "expiryDate",
+          "memberTypeId",
+          "groupId",
+          "gender",
+          "ic",
+          "mobile",
+          "email",
+          "addressLine1",
+          "addressLine2",
+          "city",
+          "state",
+          "postcode",
+          "country",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's patron_id, as a decimal string."
+          },
+          "cardNumber": {
+            "type": ["string", "null"],
+            "description": "The card number as Koha holds it. The frontend shows it with at least four digits."
+          },
+          "firstName": {
+            "type": ["string", "null"],
+            "description": "Koha's firstname."
+          },
+          "lastName": {
+            "type": ["string", "null"],
+            "description": "Koha's surname."
+          },
+          "chineseName": {
+            "type": ["string", "null"],
+            "description": "Koha's other_name."
+          },
+          "dateEnrolled": {
+            "type": ["string", "null"],
+            "description": "Koha's date_enrolled, written as YYYY-MM-DD."
+          },
+          "expiryDate": {
+            "type": ["string", "null"],
+            "description": "Koha's expiry_date, written as YYYY-MM-DD."
+          },
+          "memberTypeId": {
+            "type": ["string", "null"],
+            "description": "Koha's category_id, which is the id of an entry of listMemberTypes."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Koha's statistics_1, which is the id of an entry of listMemberGroups."
+          },
+          "gender": {
+            "type": ["string", "null"],
+            "enum": ["male", "female", null],
+            "description": "male for Koha's M, female for Koha's F, and null for every other value."
+          },
+          "ic": {
+            "type": ["string", "null"],
+            "description": "The value of the patron attribute IC."
+          },
+          "mobile": {
+            "type": ["string", "null"],
+            "description": "Koha's phone."
+          },
+          "email": {
+            "type": ["string", "null"],
+            "description": "Koha's email."
+          },
+          "addressLine1": {
+            "type": ["string", "null"],
+            "description": "Koha's address."
+          },
+          "addressLine2": {
+            "type": ["string", "null"],
+            "description": "Koha's address2."
+          },
+          "city": {
+            "type": ["string", "null"],
+            "description": "Koha's city."
+          },
+          "state": {
+            "type": ["string", "null"],
+            "description": "Koha's state."
+          },
+          "postcode": {
+            "type": ["string", "null"],
+            "description": "Koha's postal_code."
+          },
+          "country": {
+            "type": ["string", "null"],
+            "description": "Koha's country."
+          },
+          "note": {
+            "type": ["string", "null"],
+            "description": "Koha's staff_notes, as Koha returns it. It is plain text for the frontend."
           }
         }
       }

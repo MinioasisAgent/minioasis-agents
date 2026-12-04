@@ -35,9 +35,29 @@ export interface paths {
         put?: never;
         /**
          * Add a library member
-         * @description Brief 003. Creates one patron in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).
+         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).
          */
         post: operations["addMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one member by the Koha patron number
+         * @description Brief 003. Returns the member's record.
+         */
+        get: operations["getMember"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -126,13 +146,13 @@ export interface components {
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
         };
-        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
+        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
         NewMember: {
-            /** @description 1 to 35 characters. White space around the value is removed before it is checked. */
+            /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
             firstName: string;
-            /** @description 1 to 35 characters. White space around the value is removed before it is checked. */
+            /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
             lastName: string;
-            /** @description Optional. The whole Chinese name, at most 100 characters. White space around the value is removed before it is checked. */
+            /** @description Optional. The whole Chinese name, at most 255 characters. White space around the value is removed before it is checked. */
             chineseName?: string | null;
             /** @description A calendar date written as YYYY-MM-DD. It is compared exactly: white space around it makes it invalid. */
             dateEnrolled: string;
@@ -150,8 +170,18 @@ export interface components {
             mobile: string;
             /** @description Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked. */
             email?: string | null;
-            /** @description Optional. At most 255 characters. White space around the value is removed before it is checked. */
-            address?: string | null;
+            /** @description Optional. The first line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            addressLine1?: string | null;
+            /** @description Optional. The second line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            addressLine2?: string | null;
+            /** @description Optional. The city, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            city?: string | null;
+            /** @description Optional. The state, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            state?: string | null;
+            /** @description Optional. The postcode, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            postcode?: string | null;
+            /** @description Optional. The country, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            country?: string | null;
             /** @description Optional. For the library's internal use. At most 1000 characters. White space around the value is removed before it is checked. */
             note?: string | null;
         };
@@ -159,12 +189,14 @@ export interface components {
         Member: {
             /** @description Koha's patron_id, as a decimal string. */
             id: string;
-            /** @description The card number that Koha generated. */
+            /** @description The card number that Koha generated, as Koha holds it. The frontend shows it with at least four digits. */
             cardNumber: string;
             /** @description The first name as Koha stored it. */
             firstName: string;
             /** @description The last name as Koha stored it, which Koha can change to upper case. */
             lastName: string;
+            /** @description The enrolment fee of the member type, which Koha charges to the new member. 0 when the type has none. */
+            enrolmentFee: number;
         };
         /** @description One member type, which is a Koha patron category. */
         MemberType: {
@@ -172,6 +204,8 @@ export interface components {
             id: string;
             /** @description Koha's name of the category. */
             name: string;
+            /** @description The enrolment fee of the type in Koha. 0 when the type has none. */
+            enrolmentFee: number;
         };
         /** @description One group, which is an authorised value of Koha's category Bsort1. */
         MemberGroup: {
@@ -179,6 +213,52 @@ export interface components {
             id: string;
             /** @description The authorised value's description. */
             name: string;
+        };
+        /** @description One member's record (brief 003, part 3). Every property except id is null when Koha holds no value for it. */
+        MemberRecord: {
+            /** @description Koha's patron_id, as a decimal string. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
+            cardNumber: string | null;
+            /** @description Koha's firstname. */
+            firstName: string | null;
+            /** @description Koha's surname. */
+            lastName: string | null;
+            /** @description Koha's other_name. */
+            chineseName: string | null;
+            /** @description Koha's date_enrolled, written as YYYY-MM-DD. */
+            dateEnrolled: string | null;
+            /** @description Koha's expiry_date, written as YYYY-MM-DD. */
+            expiryDate: string | null;
+            /** @description Koha's category_id, which is the id of an entry of listMemberTypes. */
+            memberTypeId: string | null;
+            /** @description Koha's statistics_1, which is the id of an entry of listMemberGroups. */
+            groupId: string | null;
+            /**
+             * @description male for Koha's M, female for Koha's F, and null for every other value.
+             * @enum {string|null}
+             */
+            gender: "male" | "female" | null;
+            /** @description The value of the patron attribute IC. */
+            ic: string | null;
+            /** @description Koha's phone. */
+            mobile: string | null;
+            /** @description Koha's email. */
+            email: string | null;
+            /** @description Koha's address. */
+            addressLine1: string | null;
+            /** @description Koha's address2. */
+            addressLine2: string | null;
+            /** @description Koha's city. */
+            city: string | null;
+            /** @description Koha's state. */
+            state: string | null;
+            /** @description Koha's postal_code. */
+            postcode: string | null;
+            /** @description Koha's country. */
+            country: string | null;
+            /** @description Koha's staff_notes, as Koha returns it. It is plain text for the frontend. */
+            note: string | null;
         };
     };
     responses: {
@@ -371,7 +451,12 @@ export interface operations {
                  *       "ic": "900101-01-1234",
                  *       "mobile": "012-345 6789",
                  *       "email": "meiling@example.com",
-                 *       "address": "12 Jalan Example, 50000 Kuala Lumpur",
+                 *       "addressLine1": "12 Jalan Example",
+                 *       "addressLine2": "Taman Example",
+                 *       "city": "Kuala Lumpur",
+                 *       "state": "Wilayah Persekutuan",
+                 *       "postcode": "50000",
+                 *       "country": "Malaysia",
                  *       "note": "Prefers a phone call."
                  *     }
                  */
@@ -390,7 +475,8 @@ export interface operations {
                      *       "id": "42",
                      *       "cardNumber": "1043",
                      *       "firstName": "Mei Ling",
-                     *       "lastName": "Tan"
+                     *       "lastName": "Tan",
+                     *       "enrolmentFee": 10
                      *     }
                      */
                     "application/json": components["schemas"]["Member"];
@@ -449,6 +535,110 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    getMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. The exceptions that getItem's id describes for U+0000, an empty id, ".", and ".." apply here too.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member exists in Koha. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "42",
+                     *       "cardNumber": "1043",
+                     *       "firstName": "Mei Ling",
+                     *       "lastName": "Tan",
+                     *       "chineseName": "陈美玲",
+                     *       "dateEnrolled": "2026-12-04",
+                     *       "expiryDate": "2027-12-04",
+                     *       "memberTypeId": "M3",
+                     *       "groupId": "FAMILY",
+                     *       "gender": "female",
+                     *       "ic": "900101011234",
+                     *       "mobile": "012-345 6789",
+                     *       "email": "meiling@example.com",
+                     *       "addressLine1": "12 Jalan Example",
+                     *       "addressLine2": null,
+                     *       "city": "Kuala Lumpur",
+                     *       "state": null,
+                     *       "postcode": "50000",
+                     *       "country": "Malaysia",
+                     *       "note": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberRecord"];
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid member identifier",
+                     *       "detail": "The member identifier must be a valid positive identifier.",
+                     *       "code": "members.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "members.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description With the code members.not_found, Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. With the code not_found, the path matches no route, as getItem describes. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Member not found",
+                     *       "detail": "No member was found with identifier 42.",
+                     *       "code": "members.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "members.not_found" | "not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     listMemberTypes: {
         parameters: {
             query?: never;
@@ -471,11 +661,13 @@ export interface operations {
                      * @example [
                      *       {
                      *         "id": "M3",
-                     *         "name": "3-book member"
+                     *         "name": "3-book member",
+                     *         "enrolmentFee": 10
                      *       },
                      *       {
                      *         "id": "M5",
-                     *         "name": "5-book member"
+                     *         "name": "5-book member",
+                     *         "enrolmentFee": 20
                      *       }
                      *     ]
                      */
