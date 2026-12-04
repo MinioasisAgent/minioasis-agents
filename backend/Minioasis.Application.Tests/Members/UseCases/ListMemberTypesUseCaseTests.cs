@@ -22,7 +22,7 @@ public sealed class ListMemberTypesUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            [new MemberTypeResponse("M3", "3-book member", 0m), new MemberTypeResponse("M5", "5-book member", 30.5m)],
+            [new MemberTypeResponse("M3", "3-book member", 0m, null, null, null, null, null, null), new MemberTypeResponse("M5", "5-book member", 30.5m, null, null, null, null, null, null)],
             result.Value);
     }
 
@@ -82,7 +82,7 @@ public sealed class ListMemberTypesUseCaseTests
 
         var result = await ExecuteAsync(gateway);
 
-        Assert.Equal([new MemberTypeResponse("ZED", "Alpha", 0m), new MemberTypeResponse("BETA", "BETA", 0m)], result.Value);
+        Assert.Equal([new MemberTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null), new MemberTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null)], result.Value);
     }
 
     public static TheoryData<ListOutcome, string> Failures => new()

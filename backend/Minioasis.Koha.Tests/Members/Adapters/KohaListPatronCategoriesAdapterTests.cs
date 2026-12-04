@@ -46,6 +46,12 @@ public sealed class KohaListPatronCategoriesAdapterTests
     [InlineData("1.5", null)]
     [InlineData("-1", null)]
     [InlineData("1e12", null)]
+    [InlineData("1e400", null)]
+    [InlineData("\"12\"", null)]
+    [InlineData("\"abc\"", null)]
+    [InlineData("true", null)]
+    [InlineData("{}", null)]
+    [InlineData("[12]", null)]
     public async Task Behavior_004_02_reads_the_membership_length_from_an_enrolment_period_that_is_a_whole_number_above_0(
         string enrolmentPeriod,
         int? expected)
@@ -58,6 +64,43 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         Assert.True(result.IsListed);
         Assert.Equal(expected, Assert.Single(result.Entries).MembershipMonths);
+    }
+
+    [Fact]
+    public async Task Behavior_004_02_returns_the_list_when_one_enrolment_period_is_not_a_number()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """
+            [
+              {"patron_category_id":"A","name":"Odd","category_type":"A","enrolment_fee":5,"enrolment_period":"twelve"},
+              {"patron_category_id":"B","name":"Gold","category_type":"A","enrolment_fee":30,"enrolment_period":12}
+            ]
+            """)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(
+            [
+                new PatronCategory("A", "Odd", 5m, IsStaff: false, MembershipMonths: null),
+                new PatronCategory("B", "Gold", 30m, IsStaff: false, MembershipMonths: 12),
+            ],
+            result.Entries);
+    }
+
+    [Theory]
+    [InlineData("\"30\"")]
+    [InlineData("true")]
+    public async Task Still_reports_an_enrolment_fee_that_is_not_a_number_as_an_invalid_response(string fee)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            $$"""[{"patron_category_id":"A","category_type":"A","enrolment_fee":{{fee}},"enrolment_period":"x"}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(ListOutcome.InvalidResponse, result.Outcome);
     }
 
     [Fact]

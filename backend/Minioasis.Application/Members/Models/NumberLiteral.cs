@@ -147,14 +147,10 @@ internal static class NumberLiteral
             return false;
         }
 
-        long written = exponentDigits.Length == 0 ? 0 : int.Parse(exponentDigits, CultureInfo.InvariantCulture);
-        var power = (exponentNegative ? -written : written) - fractionDigits.Length + (digits.Length - trimmed.Length);
-        if (power is < int.MinValue or > int.MaxValue)
-        {
-            return false;
-        }
-
-        exponent = (int)power;
+        // The written exponent has at most nine digits, and each count of digits is less than the longest string
+        // that .NET can hold (about 2^30 characters), so the power always fits an int.
+        var written = exponentDigits.Length == 0 ? 0 : int.Parse(exponentDigits, CultureInfo.InvariantCulture);
+        exponent = (exponentNegative ? -written : written) - fractionDigits.Length + (digits.Length - trimmed.Length);
         significand = BigInteger.Parse(trimmed, CultureInfo.InvariantCulture);
         if (negative)
         {

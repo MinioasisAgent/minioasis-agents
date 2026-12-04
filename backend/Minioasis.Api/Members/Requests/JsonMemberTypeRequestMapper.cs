@@ -84,9 +84,27 @@ internal static class JsonMemberTypeRequestMapper
         return document;
     }
 
-    /// <summary>A property name is compared exactly. Anything but a JSON string is null.</summary>
-    private static string? Text(JsonElement body, string name) =>
-        body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    /// <summary>
+    /// A property name is compared exactly. Anything but a JSON string is null, and so is a string that holds an
+    /// unpaired surrogate escape such as <c>"\ud800"</c>, which is not text and which
+    /// <see cref="JsonElement.GetString"/> refuses: Application then answers that the name is not valid.
+    /// </summary>
+    private static string? Text(JsonElement body, string name)
+    {
+        if (!body.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        try
+        {
+            return value.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>A property name is compared exactly. Anything but a JSON number is null.</summary>
     private static string? Number(JsonElement body, string name) =>

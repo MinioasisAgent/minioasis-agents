@@ -257,6 +257,27 @@ public sealed class MemberTypeEndpointsTests
     }
 
     [Theory]
+    [InlineData("\\ud800")]
+    [InlineData("Gold\\ud83d")]
+    [InlineData("\\udc00Gold")]
+    public async Task Behavior_004_05_returns_400_invalid_name_for_a_name_with_an_unpaired_surrogate_and_does_not_call_koha(string escaped)
+    {
+        var koha = new FakeMemberTypeGateways();
+        await using var factory = HostWith(koha);
+        var body = ValidAddBody().ToJsonString().Replace("\"3-book member\"", $"\"{escaped}\"", StringComparison.Ordinal);
+
+        using var response = await SendRawAsync(factory, HttpMethod.Post, MemberTypesRoute, body, "application/json");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "member_types.invalid_name",
+            "Invalid name",
+            "The name must have from 1 to 50 characters.");
+        Assert.Empty(koha.Calls);
+    }
+
+    [Theory]
     [MemberData(nameof(ValidAddValues))]
     public async Task Behavior_004_05_accepts_each_valid_value_by_its_exact_value(string property, string json)
     {
@@ -496,6 +517,19 @@ public sealed class MemberTypeEndpointsTests
         }
 
         using var response = await PutAsync(factory, GoldLimitsRoute, body);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["categories", "set GOLD"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Behavior_004_13_ignores_a_name_with_an_unpaired_surrogate_on_the_limits_route()
+    {
+        var koha = new FakeMemberTypeGateways();
+        await using var factory = HostWith(koha);
+        var body = """{"name":"\ud800","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5}""";
+
+        using var response = await SendRawAsync(factory, HttpMethod.Put, GoldLimitsRoute, body, "application/json");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(["categories", "set GOLD"], koha.Calls);

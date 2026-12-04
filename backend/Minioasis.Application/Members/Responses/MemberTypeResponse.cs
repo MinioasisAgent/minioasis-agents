@@ -8,9 +8,9 @@ public sealed record MemberTypeResponse(
     string Id,
     string Name,
     decimal EnrolmentFee,
-    int? MembershipMonths = null,
-    int? BookLimit = null,
-    int? LoanDays = null,
-    int? Renewals = null,
-    int? RenewalDays = null,
-    decimal? FinePerDay = null);
+    int? MembershipMonths,
+    int? BookLimit,
+    int? LoanDays,
+    int? Renewals,
+    int? RenewalDays,
+    decimal? FinePerDay);
