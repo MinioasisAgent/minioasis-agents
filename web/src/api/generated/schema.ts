@@ -126,7 +126,7 @@ export interface components {
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
         };
-        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent. */
+        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
         NewMember: {
             /** @description 1 to 35 characters. White space around the value is removed before it is checked. */
             firstName: string;
@@ -134,7 +134,7 @@ export interface components {
             lastName: string;
             /** @description Optional. The whole Chinese name, at most 100 characters. White space around the value is removed before it is checked. */
             chineseName?: string | null;
-            /** @description A calendar date written as YYYY-MM-DD. */
+            /** @description A calendar date written as YYYY-MM-DD. It is compared exactly: white space around it makes it invalid. */
             dateEnrolled: string;
             /** @description A calendar date written as YYYY-MM-DD, later than dateEnrolled. */
             expiryDate: string;
@@ -142,7 +142,7 @@ export interface components {
             memberTypeId: string;
             /** @description The id of an entry of listMemberGroups, 1 to 80 characters. White space around the value is removed before it is checked. */
             groupId: string;
-            /** @description Exactly male or female. */
+            /** @description Exactly male or female. White space around it makes it invalid. */
             gender: string;
             /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member. */
             ic: string;

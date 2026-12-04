@@ -567,7 +567,7 @@
       },
       "NewMember": {
         "type": "object",
-        "description": "The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent.",
+        "description": "The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit.",
         "required": [
           "firstName",
           "lastName",
@@ -594,7 +594,7 @@
           },
           "dateEnrolled": {
             "type": "string",
-            "description": "A calendar date written as YYYY-MM-DD."
+            "description": "A calendar date written as YYYY-MM-DD. It is compared exactly: white space around it makes it invalid."
           },
           "expiryDate": {
             "type": "string",
@@ -610,7 +610,7 @@
           },
           "gender": {
             "type": "string",
-            "description": "Exactly male or female."
+            "description": "Exactly male or female. White space around it makes it invalid."
           },
           "ic": {
             "type": "string",

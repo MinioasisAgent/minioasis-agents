@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-04
 
 # External systems
 
@@ -36,6 +36,8 @@ GOOD   The brief records what the test Koha accepted, what the standard says, th
 `contracts/official_koha_openapi.json` is an immutable reference. It records what Koha documents, so editing it would make the reference lie.
 
 For the operations a capability needs, derive a focused contract, `contracts/<name>.openapi.json`, that copies those operations faithfully from the reference. Keep every integration change consistent with its source contract.
+
+One difference is allowed: a focused contract may leave out the request body of a GET operation, and then says so in the operation's description. Koha's contract gives many GET operations a body, a generated client would send it, and content in a GET request has no defined meaning (RFC 9110, section 9.3.1), so a proxy may reject the request.
 
 ```text
 BAD    Changing a field type in contracts/official_koha_openapi.json so that generation succeeds
