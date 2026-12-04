@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-11-22
+# Last Updated: 2026-12-04
 
 # The safeguard paths (CLAUDE.md, section 3, Level 2 item 5; editing the official contract is Level 3).
 # With "Require review from Code Owners" on master, GitHub will not merge a change to any of them without
@@ -15,4 +15,5 @@
 /scripts/                  @GoldBeluga
 /.editorconfig             @GoldBeluga
 /LICENSE.txt               @GoldBeluga
+/limitation.md             @GoldBeluga
 /contracts/official_koha_openapi.json @GoldBeluga
