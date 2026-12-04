@@ -38,11 +38,12 @@ internal static class JsonAddMemberRequestMapper
 
         using (document)
         {
-            var body = document.RootElement;
-            if (body.ValueKind != JsonValueKind.Object)
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
                 return AddMemberRequest.Malformed;
             }
+
+            var body = ReadableProperties(document.RootElement);
 
             return new AddMemberRequest
             {
@@ -76,19 +77,65 @@ internal static class JsonAddMemberRequestMapper
         MediaTypeHeaderValue.TryParse(contentType, out var mediaType)
         && string.Equals(mediaType.MediaType, JsonMediaType, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A property name is compared exactly. A missing property and <c>null</c> are absent.</summary>
-    private static SubmittedField Field(JsonElement body, string name)
+    /// <summary>
+    /// The properties of the body by name, compared exactly. When a name occurs more than once, the last one counts,
+    /// as with System.Text.Json's deserializer. A name that cannot be read as text, because it holds an unpaired
+    /// surrogate escape such as <c>"\ud800"</c>, is none of the contract's names, so that property is ignored like any
+    /// other property that the contract does not name.
+    /// </summary>
+    private static Dictionary<string, JsonElement> ReadableProperties(JsonElement body)
     {
-        if (!body.TryGetProperty(name, out var value))
+        var properties = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in body.EnumerateObject())
+        {
+            string name;
+            try
+            {
+                name = property.Name;
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+
+            properties[name] = property.Value;
+        }
+
+        return properties;
+    }
+
+    /// <summary>
+    /// A missing property and <c>null</c> are absent; a value of another JSON type is not valid.
+    /// </summary>
+    private static SubmittedField Field(IReadOnlyDictionary<string, JsonElement> body, string name)
+    {
+        if (!body.TryGetValue(name, out var value))
         {
             return SubmittedField.Absent;
         }
 
         return value.ValueKind switch
         {
-            JsonValueKind.String => SubmittedField.Of(value.GetString()!),
+            JsonValueKind.String => Text(value),
             JsonValueKind.Null => SubmittedField.Absent,
             _ => SubmittedField.WrongType,
         };
+    }
+
+    /// <summary>
+    /// A JSON string that cannot be read as text, because it holds an unpaired surrogate escape such as
+    /// <c>"\ud800"</c>, which a browser writes for a broken emoji, is reported as not valid, like a value of the
+    /// wrong JSON type, so that Application answers with the code of the field in the order of brief 003, part 3.
+    /// </summary>
+    private static SubmittedField Text(JsonElement value)
+    {
+        try
+        {
+            return SubmittedField.Of(value.GetString()!);
+        }
+        catch (InvalidOperationException)
+        {
+            return SubmittedField.WrongType;
+        }
     }
 }
