@@ -24,6 +24,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a library member
+         * @description Brief 003. Creates one patron in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).
+         */
+        post: operations["addMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the member types
+         * @description Brief 003. Every patron category that Koha holds, ordered by name. The list has no paging.
+         */
+        get: operations["listMemberTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the member groups
+         * @description Brief 003. Every authorised value of Koha's category Bsort1, ordered by description. The list has no paging.
+         */
+        get: operations["listMemberGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -65,6 +125,60 @@ export interface components {
             code: "internal_error";
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
+        };
+        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent. */
+        NewMember: {
+            /** @description 1 to 100 characters. White space around the value is removed before it is checked. */
+            firstName: string;
+            /** @description 1 to 100 characters. White space around the value is removed before it is checked. */
+            lastName: string;
+            /** @description Optional. The whole Chinese name, at most 100 characters. White space around the value is removed before it is checked. */
+            chineseName?: string | null;
+            /** @description A calendar date written as YYYY-MM-DD. */
+            dateEnrolled: string;
+            /** @description A calendar date written as YYYY-MM-DD, later than dateEnrolled. */
+            expiryDate: string;
+            /** @description The id of an entry of listMemberTypes. */
+            memberTypeId: string;
+            /** @description The id of an entry of listMemberGroups. */
+            groupId: string;
+            /** @description Exactly male or female. */
+            gender: string;
+            /** @description The identity card or passport number. The backend removes its spaces and hyphens and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member. */
+            ic: string;
+            /** @description 1 to 32 characters. White space around the value is removed before it is checked. */
+            mobile: string;
+            /** @description Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked. */
+            email?: string | null;
+            /** @description Optional. At most 255 characters. White space around the value is removed before it is checked. */
+            address?: string | null;
+            /** @description Optional. For the library's internal use. At most 1000 characters. White space around the value is removed before it is checked. */
+            note?: string | null;
+        };
+        /** @description The member that was added (brief 003, part 3). */
+        Member: {
+            /** @description Koha's patron_id, as a decimal string. */
+            id: string;
+            /** @description The card number that Koha generated. */
+            cardNumber: string;
+            /** @description Koha's firstname. */
+            firstName: string;
+            /** @description Koha's surname. */
+            lastName: string;
+        };
+        /** @description One member type, which is a Koha patron category. */
+        MemberType: {
+            /** @description Koha's patron_category_id. */
+            id: string;
+            /** @description Koha's name of the category. */
+            name: string;
+        };
+        /** @description One group, which is an authorised value of Koha's category Bsort1. */
+        MemberGroup: {
+            /** @description The authorised value, which Koha stores in the patron's statistics_1. */
+            id: string;
+            /** @description The authorised value's description. */
+            name: string;
         };
     };
     responses: {
@@ -116,7 +230,7 @@ export interface components {
                 };
             };
         };
-        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On get item also (brief 001): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. */
+        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001 and 003): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. */
         ServerFailure: {
             headers: {
                 [name: string]: unknown;
@@ -227,6 +341,189 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "firstName": "Mei Ling",
+                 *       "lastName": "Tan",
+                 *       "chineseName": "陈美玲",
+                 *       "dateEnrolled": "2026-12-04",
+                 *       "expiryDate": "2027-12-04",
+                 *       "memberTypeId": "M3",
+                 *       "groupId": "FAMILY",
+                 *       "gender": "female",
+                 *       "ic": "900101-01-1234",
+                 *       "mobile": "012-345 6789",
+                 *       "email": "meiling@example.com",
+                 *       "address": "12 Jalan Example, 50000 Kuala Lumpur",
+                 *       "note": "Prefers a phone call."
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewMember"];
+            };
+        };
+        responses: {
+            /** @description Koha created the patron. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "42",
+                     *       "cardNumber": "1043",
+                     *       "firstName": "Mei Ling",
+                     *       "lastName": "Tan"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewMember, and the code names the first one that is not valid; members.invalid_request means that the body is not a JSON object. Each title and detail is in brief 003, part 3. Koha is called only to check the member type and the group, after every other field is valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid Expiry Date",
+                     *       "detail": "Expiry Date must be a valid date later than Date Enrolled.",
+                     *       "code": "members.invalid_expiry_date",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "members.invalid_request" | "members.invalid_first_name" | "members.invalid_last_name" | "members.invalid_chinese_name" | "members.invalid_date_enrolled" | "members.invalid_expiry_date" | "members.invalid_member_type" | "members.invalid_group" | "members.invalid_gender" | "members.invalid_ic" | "members.invalid_mobile" | "members.invalid_email" | "members.invalid_address" | "members.invalid_note";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Another patron in Koha already has this IC. Nothing was created. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "IC already registered",
+                     *       "detail": "Another member already has this IC.",
+                     *       "code": "members.ic_already_registered",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "members.ic_already_registered";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listMemberTypes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member types. The array is empty when Koha holds none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "M3",
+                     *         "name": "3-book member"
+                     *       },
+                     *       {
+                     *         "id": "M5",
+                     *         "name": "5-book member"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["MemberType"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listMemberGroups: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. The array is empty when Koha holds none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "FAMILY",
+                     *         "name": "Family"
+                     *       },
+                     *       {
+                     *         "id": "SINGLE",
+                     *         "name": "Single"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["MemberGroup"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

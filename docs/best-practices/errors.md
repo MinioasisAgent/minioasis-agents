@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-04
 
 # Errors
 
@@ -80,6 +80,7 @@ The category decides the status, in one place in Api. A feature never chooses a 
 | --- | --- |
 | Validation: the request is invalid | 400 |
 | Not found | 404 |
+| Conflict: the request is valid and cannot be carried out in the present state of the records | 409 |
 | A dependency returned a response that cannot be used | 502 |
 | A dependency is unavailable | 503 |
 | Authentication to a dependency failed | 500 |

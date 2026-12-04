@@ -3,7 +3,7 @@
   "info": {
     "title": "Minioasis API",
     "version": "1",
-    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 3). It describes only what the backend implements: get item (docs/briefs/001-get-item.md) and staff access control (docs/briefs/002-staff-access-control.md).\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
+    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 3). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), and add member (docs/briefs/003-add-member.md), which is not built yet.\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
   },
   "paths": {
     "/api/v1/items/{id}": {
@@ -126,6 +126,261 @@
           }
         }
       }
+    },
+    "/api/v1/members": {
+      "post": {
+        "operationId": "addMember",
+        "summary": "Add a library member",
+        "description": "Brief 003. Creates one patron in Koha, with a card number that Koha generates. The request is sent to Koha one time and is never repeated (brief 003, part 8).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMember"
+              },
+              "example": {
+                "firstName": "Mei Ling",
+                "lastName": "Tan",
+                "chineseName": "陈美玲",
+                "dateEnrolled": "2026-12-04",
+                "expiryDate": "2027-12-04",
+                "memberTypeId": "M3",
+                "groupId": "FAMILY",
+                "gender": "female",
+                "ic": "900101-01-1234",
+                "mobile": "012-345 6789",
+                "email": "meiling@example.com",
+                "address": "12 Jalan Example, 50000 Kuala Lumpur",
+                "note": "Prefers a phone call."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Koha created the patron.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                },
+                "example": {
+                  "id": "42",
+                  "cardNumber": "1043",
+                  "firstName": "Mei Ling",
+                  "lastName": "Tan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is not valid. The fields are checked in the order of the properties of NewMember, and the code names the first one that is not valid; members.invalid_request means that the body is not a JSON object. Each title and detail is in brief 003, part 3. Koha is called only to check the member type and the group, after every other field is valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "members.invalid_request",
+                            "members.invalid_first_name",
+                            "members.invalid_last_name",
+                            "members.invalid_chinese_name",
+                            "members.invalid_date_enrolled",
+                            "members.invalid_expiry_date",
+                            "members.invalid_member_type",
+                            "members.invalid_group",
+                            "members.invalid_gender",
+                            "members.invalid_ic",
+                            "members.invalid_mobile",
+                            "members.invalid_email",
+                            "members.invalid_address",
+                            "members.invalid_note"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid Expiry Date",
+                  "detail": "Expiry Date must be a valid date later than Date Enrolled.",
+                  "code": "members.invalid_expiry_date",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Another patron in Koha already has this IC. Nothing was created.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "const": "members.ic_already_registered"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "IC already registered",
+                  "detail": "Another member already has this IC.",
+                  "code": "members.ic_already_registered",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/member-types": {
+      "get": {
+        "operationId": "listMemberTypes",
+        "summary": "List the member types",
+        "description": "Brief 003. Every patron category that Koha holds, ordered by name. The list has no paging.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member types. The array is empty when Koha holds none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberType"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "M3",
+                    "name": "3-book member"
+                  },
+                  {
+                    "id": "M5",
+                    "name": "5-book member"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/member-groups": {
+      "get": {
+        "operationId": "listMemberGroups",
+        "summary": "List the member groups",
+        "description": "Brief 003. Every authorised value of Koha's category Bsort1, ordered by description. The list has no paging.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The groups. The array is empty when Koha holds none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberGroup"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "FAMILY",
+                    "name": "Family"
+                  },
+                  {
+                    "id": "SINGLE",
+                    "name": "Single"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -219,7 +474,7 @@
         }
       },
       "ServerFailure": {
-        "description": "A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On get item also (brief 001): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable.",
+        "description": "A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001 and 003): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -307,6 +562,128 @@
           "traceId": {
             "type": "string",
             "description": "An opaque identifier that the server log repeats."
+          }
+        }
+      },
+      "NewMember": {
+        "type": "object",
+        "description": "The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent.",
+        "required": [
+          "firstName",
+          "lastName",
+          "dateEnrolled",
+          "expiryDate",
+          "memberTypeId",
+          "groupId",
+          "gender",
+          "ic",
+          "mobile"
+        ],
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "description": "1 to 100 characters. White space around the value is removed before it is checked."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "1 to 100 characters. White space around the value is removed before it is checked."
+          },
+          "chineseName": {
+            "type": ["string", "null"],
+            "description": "Optional. The whole Chinese name, at most 100 characters. White space around the value is removed before it is checked."
+          },
+          "dateEnrolled": {
+            "type": "string",
+            "description": "A calendar date written as YYYY-MM-DD."
+          },
+          "expiryDate": {
+            "type": "string",
+            "description": "A calendar date written as YYYY-MM-DD, later than dateEnrolled."
+          },
+          "memberTypeId": {
+            "type": "string",
+            "description": "The id of an entry of listMemberTypes."
+          },
+          "groupId": {
+            "type": "string",
+            "description": "The id of an entry of listMemberGroups."
+          },
+          "gender": {
+            "type": "string",
+            "description": "Exactly male or female."
+          },
+          "ic": {
+            "type": "string",
+            "description": "The identity card or passport number. The backend removes its spaces and hyphens and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member."
+          },
+          "mobile": {
+            "type": "string",
+            "description": "1 to 32 characters. White space around the value is removed before it is checked."
+          },
+          "email": {
+            "type": ["string", "null"],
+            "description": "Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked."
+          },
+          "address": {
+            "type": ["string", "null"],
+            "description": "Optional. At most 255 characters. White space around the value is removed before it is checked."
+          },
+          "note": {
+            "type": ["string", "null"],
+            "description": "Optional. For the library's internal use. At most 1000 characters. White space around the value is removed before it is checked."
+          }
+        }
+      },
+      "Member": {
+        "type": "object",
+        "description": "The member that was added (brief 003, part 3).",
+        "required": ["id", "cardNumber", "firstName", "lastName"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's patron_id, as a decimal string."
+          },
+          "cardNumber": {
+            "type": "string",
+            "description": "The card number that Koha generated."
+          },
+          "firstName": {
+            "type": "string",
+            "description": "Koha's firstname."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "Koha's surname."
+          }
+        }
+      },
+      "MemberType": {
+        "type": "object",
+        "description": "One member type, which is a Koha patron category.",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's patron_category_id."
+          },
+          "name": {
+            "type": "string",
+            "description": "Koha's name of the category."
+          }
+        }
+      },
+      "MemberGroup": {
+        "type": "object",
+        "description": "One group, which is an authorised value of Koha's category Bsort1.",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The authorised value, which Koha stores in the patron's statistics_1."
+          },
+          "name": {
+            "type": "string",
+            "description": "The authorised value's description."
           }
         }
       }
