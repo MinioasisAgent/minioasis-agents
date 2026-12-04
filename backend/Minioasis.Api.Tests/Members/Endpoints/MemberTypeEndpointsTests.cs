@@ -582,6 +582,9 @@ public sealed class MemberTypeEndpointsTests
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(["categories", "set GOLD"], koha.Calls);
+        Assert.Equal(
+            (3, 21, 2, 14, 0.5m),
+            (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
     }
 
     [Fact]
