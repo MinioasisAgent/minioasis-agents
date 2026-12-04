@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { Failure } from "@/api/failure";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -18,39 +17,41 @@ import {
 } from "@/memberTypes/MemberTypeForms";
 import { loadMemberTypes } from "@/memberTypes/memberTypeApi";
 import { shownAmount, shownCount } from "@/memberTypes/memberTypes";
-
-type List =
-  | { state: "loading" }
-  | { state: "loaded"; types: MemberType[] }
-  | { state: "failed"; failure: Failure };
+import {
+  loadingList,
+  nextList,
+  reloadsAfterClose,
+  rowsToOffer,
+} from "@/memberTypes/memberTypesList";
 
 type OpenForm = { mode: "add" } | { mode: "change"; type: MemberType } | null;
 
 /** The member types page at /member-types (brief 004, part 2). */
 export function MemberTypesPage() {
-  const [list, setList] = useState<List>({ state: "loading" });
+  const [list, dispatch] = useReducer(nextList, loadingList);
   const [form, setForm] = useState<OpenForm>(null);
   const [busy, setBusy] = useState(false);
   // The load of the list that runs. A new load, and leaving the page, abort it,
   // so that only the answer of the latest load is shown.
   const loading = useRef<AbortController | undefined>(undefined);
-  // Whether the open form sent a request. After a failure the type may have
-  // changed in Koha, so closing such a form loads the list again.
+  // Whether the open form sent a request.
   const sent = useRef(false);
+  // Where the focus goes when a form closes and the table it came from is
+  // replaced by the loading state.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reloading = useRef(false);
 
+  // Every load first replaces the table with the loading state, so that no
+  // action is offered on rows that the load is about to replace.
   const load = useCallback(async () => {
     loading.current?.abort();
     const controller = new AbortController();
     loading.current = controller;
+    dispatch({ kind: "load-started" });
     const outcome = await loadMemberTypes(controller.signal);
-    if (controller.signal.aborted) {
-      return;
+    if (!controller.signal.aborted) {
+      dispatch({ kind: "load-ended", outcome });
     }
-    setList(
-      outcome.ok
-        ? { state: "loaded", types: outcome.data }
-        : { state: "failed", failure: outcome.failure },
-    );
   }, []);
 
   useEffect(() => {
@@ -60,14 +61,20 @@ export function MemberTypesPage() {
     };
   }, [load]);
 
+  const rows = rowsToOffer(list);
+
   function open(next: NonNullable<OpenForm>) {
+    if (rows === undefined) {
+      return;
+    }
     sent.current = false;
     setForm(next);
   }
 
-  function close(saved: boolean) {
+  function close() {
     setForm(null);
-    if (saved || sent.current) {
+    reloading.current = reloadsAfterClose(sent.current);
+    if (reloading.current) {
       void load();
     }
   }
@@ -78,14 +85,14 @@ export function MemberTypesPage() {
     onSent: () => {
       sent.current = true;
     },
-    onSaved: () => {
-      close(true);
-    },
+    onSaved: close,
   };
 
   return (
     <>
-      <h1 className="text-page-title">Member types</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-page-title">
+        Member types
+      </h1>
 
       {list.state === "loading" && (
         <p className="text-body text-muted-foreground" role="status">
@@ -99,7 +106,6 @@ export function MemberTypesPage() {
           <Button
             variant="outline"
             onClick={() => {
-              setList({ state: "loading" });
               void load();
             }}
           >
@@ -108,7 +114,7 @@ export function MemberTypesPage() {
         </div>
       )}
 
-      {list.state === "loaded" && (
+      {rows !== undefined && (
         <div className="flex flex-col items-start gap-4">
           <Button
             onClick={() => {
@@ -117,11 +123,11 @@ export function MemberTypesPage() {
           >
             Add member type
           </Button>
-          {list.types.length === 0 ? (
+          {rows.length === 0 ? (
             <p className="text-body">No member types yet.</p>
           ) : (
             <MemberTypesTable
-              types={list.types}
+              types={rows}
               onChange={(type) => {
                 open({ mode: "change", type });
               }}
@@ -135,12 +141,16 @@ export function MemberTypesPage() {
         onOpenChange={(isOpen) => {
           // While the form waits for an answer, it stays open.
           if (!isOpen && !busy) {
-            close(false);
+            close();
           }
         }}
         disablePointerDismissal
       >
-        <DialogContent>
+        <DialogContent
+          // The trigger is gone when the table is loading again; the focus
+          // then goes to the page's heading, where Enter does nothing.
+          finalFocus={() => (reloading.current ? heading.current : true)}
+        >
           {form?.mode === "add" && <AddMemberTypeForm {...handlers} />}
           {form?.mode === "change" && (
             <ChangeMemberTypeForm {...handlers} type={form.type} />
