@@ -47,21 +47,22 @@ public sealed class NewMemberTypeTests
         Assert.Equal(fifty, memberType.Name);
     }
 
-    public static TheoryData<string?> InvalidNames => new()
-    {
-        null,
-        "",
-        "   ",
-        "\t\u00A0\u3000",
-        new string('a', 51),
-        $" {new string('a', 51)} ",
-    };
-
     [Theory]
-    [MemberData(nameof(InvalidNames))]
-    public void Refuses_a_name_that_is_absent_empty_or_too_long(string? name)
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t\u00A0\u3000")]
+    public void Refuses_a_name_that_is_absent_or_empty_after_the_white_space_is_removed(string? name)
     {
         AssertInvalid(Request(name: name), MemberTypeField.Name);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Refuses_a_name_of_51_characters_also_with_white_space_around_it(string around)
+    {
+        AssertInvalid(Request(name: $"{around}{new string('a', 51)}{around}"), MemberTypeField.Name);
     }
 
     [Theory]
