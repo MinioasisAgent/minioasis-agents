@@ -52,7 +52,8 @@ export interface MemberTypeFormProps<Field extends AddField> {
 /**
  * The Add and the Change form of brief 004, part 2: the rule for an empty
  * field, the waiting state, and the panel that shows a failure. They work as
- * brief 003's add member form does.
+ * brief 003's add member form does, except where the keyboard focus goes
+ * after a failure that names no field.
  */
 export function MemberTypeForm<Field extends AddField>({
   title,
@@ -76,16 +77,25 @@ export function MemberTypeForm<Field extends AddField>({
   // The answer of the last request that failed, and the field it names.
   const [failure, setFailure] = useState<Failure>();
   const [invalidField, setInvalidField] = useState<Field>();
-  // A new object for each request, so that the same field can be focused again.
-  const [focusRequest, setFocusRequest] = useState<{ field: Field }>();
+  // A new object for each request, so that the same field can be focused
+  // again. Without a field, the focus goes back to the button that sent the
+  // form: disabling the form while it waited took the focus away, and inside
+  // a modal dialog it must not stay outside the dialog.
+  const [focusRequest, setFocusRequest] = useState<{ field?: Field }>();
   const inputs = useRef(new Map<Field, HTMLElement>());
+  const submitButton = useRef<HTMLButtonElement>(null);
   // Set at once, before React renders, so that one click is one request.
   const sending = useRef(false);
 
   // Runs after the render that enabled the form again, so that the field can
   // take the focus.
   useEffect(() => {
-    if (focusRequest !== undefined) {
+    if (focusRequest === undefined) {
+      return;
+    }
+    if (focusRequest.field === undefined) {
+      submitButton.current?.focus();
+    } else {
       inputs.current.get(focusRequest.field)?.focus();
     }
   }, [focusRequest]);
@@ -121,9 +131,7 @@ export function MemberTypeForm<Field extends AddField>({
     const field = fieldOfFailure(outcome.failure, fields);
     setFailure(outcome.failure);
     setInvalidField(field);
-    if (field !== undefined) {
-      setFocusRequest({ field });
-    }
+    setFocusRequest(field === undefined ? {} : { field });
   }
 
   function change(field: Field, value: string) {
@@ -208,7 +216,9 @@ export function MemberTypeForm<Field extends AddField>({
             <DialogClose render={<Button variant="outline" />}>
               Close
             </DialogClose>
-            <Button type="submit">{submitLabel}</Button>
+            <Button ref={submitButton} type="submit">
+              {submitLabel}
+            </Button>
           </div>
         </fieldset>
       </form>
