@@ -1,6 +1,5 @@
 using Minioasis.Koha.Generated.PatronCategories.Contracts;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 namespace Minioasis.Koha.Members.Adapters;
@@ -27,54 +26,34 @@ internal static class KohaPatronCategorySerializerSettings
         ArgumentNullException.ThrowIfNull(options);
         options.TypeInfoResolver = new DefaultJsonTypeInfoResolver
         {
-            Modifiers = { UseLenientEnrolmentPeriod },
+            Modifiers = { ReadEnrolmentPeriodAsAnyValue },
         };
         return options;
     }
 
-    private static void UseLenientEnrolmentPeriod(JsonTypeInfo typeInfo)
+    /// <summary>
+    /// Replaces the generated <c>enrolment_period</c> property, of type <c>double?</c>, with one of type
+    /// <see cref="JsonElement"/> that sets the generated property. A <see cref="JsonElement"/> takes any JSON value,
+    /// and the serializer reads it whole, also when it spans the blocks in which a stream is read, so this needs no
+    /// converter of its own. The property has no getter, so it is read only: nothing in Minioasis writes a
+    /// <see cref="Patron_category"/> with these settings, because the create is sent by
+    /// <c>KohaAddPatronCategoryAdapter</c>; a writer that used them would leave out <c>enrolment_period</c>.
+    /// </summary>
+    private static void ReadEnrolmentPeriodAsAnyValue(JsonTypeInfo typeInfo)
     {
         if (typeInfo.Type != typeof(Patron_category))
         {
             return;
         }
 
-        foreach (var property in typeInfo.Properties)
-        {
-            if (property.Name == EnrolmentPeriod)
-            {
-                property.CustomConverter = new NumberOrNullConverter();
-            }
-        }
-    }
+        var generated = typeInfo.Properties.Single(property => property.Name == EnrolmentPeriod);
+        typeInfo.Properties.Remove(generated);
 
-    /// <summary>A JSON number that fits a <see cref="double"/> is read as it is, and any other value as <c>null</c>.</summary>
-    private sealed class NumberOrNullConverter : JsonConverter<double?>
-    {
-        public override bool HandleNull => true;
-
-        public override double? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        {
-            if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var number))
-            {
-                return number;
-            }
-
-            reader.Skip();
-            return null;
-        }
-
-        public override void Write(Utf8JsonWriter writer, double? value, JsonSerializerOptions options)
-        {
-            ArgumentNullException.ThrowIfNull(writer);
-            if (value is { } number)
-            {
-                writer.WriteNumberValue(number);
-            }
-            else
-            {
-                writer.WriteNullValue();
-            }
-        }
+        var anyValue = typeInfo.CreateJsonPropertyInfo(typeof(JsonElement), EnrolmentPeriod);
+        anyValue.Set = (category, value) => ((Patron_category)category).Enrolment_period =
+            value is JsonElement { ValueKind: JsonValueKind.Number } number && number.TryGetDouble(out var period)
+                ? period
+                : null;
+        typeInfo.Properties.Add(anyValue);
     }
 }
