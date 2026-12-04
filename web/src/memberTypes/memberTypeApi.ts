@@ -10,7 +10,7 @@ export function loadMemberTypes(
 ): Promise<Outcome<MemberType[]>> {
   return settle(
     () => api.GET("/api/v1/member-types", { signal }),
-    isMemberTypeList,
+    isMemberTypeListWithValues,
   );
 }
 
@@ -42,9 +42,38 @@ export function setMemberTypeLimits(
   );
 }
 
+/** The six values of brief 004 that brief 003's check of the list does not look at. */
+const brief004Values = [
+  "membershipMonths",
+  "bookLimit",
+  "loanDays",
+  "renewals",
+  "renewalDays",
+  "finePerDay",
+] as const;
+
+/**
+ * The list as the member types page needs it: brief 003's check, and each of
+ * the six values of brief 004 is a number or null. Another value would stop
+ * the page from rendering, so such an answer counts as no usable answer.
+ */
+export function isMemberTypeListWithValues(
+  data: unknown,
+): data is MemberType[] {
+  return (
+    isMemberTypeList(data) &&
+    data.every((entry) =>
+      brief004Values.every((key) => {
+        const value: unknown = entry[key];
+        return value === null || typeof value === "number";
+      }),
+    )
+  );
+}
+
 /** The answer of an add is one member type, as an entry of the list. */
 export function isMemberType(data: unknown): data is MemberType {
-  return isMemberTypeList([data]);
+  return isMemberTypeListWithValues([data]);
 }
 
 /** The answer of a change is a 204, which has no body, so openapi-fetch reads no data. */
