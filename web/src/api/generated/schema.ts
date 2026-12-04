@@ -481,7 +481,8 @@ export interface operations {
                      *       "cardNumber": "1043",
                      *       "firstName": "Mei Ling",
                      *       "lastName": "Tan",
-                     *       "enrolmentFee": 10
+                     *       "enrolmentFee": 10,
+                     *       "enrolmentFeePayment": "recorded"
                      *     }
                      */
                     "application/json": components["schemas"]["Member"];
