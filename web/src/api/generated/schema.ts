@@ -88,7 +88,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/member-types/{id}": {
+    "/api/v1/member-types/{id}/limits": {
         parameters: {
             query?: never;
             header?: never;
@@ -234,13 +234,13 @@ export interface components {
             membershipMonths: number | null;
             /** @description How many items a member of this type may have on loan at once, counted over all item types: Koha's rule maxissueqty. */
             bookLimit: number | null;
-            /** @description The length of a loan in days: Koha's rule issuelength. */
+            /** @description The length of a loan in days: Koha's rule issuelength, when the rule lengthunit of the same entry is days. */
             loanDays: number | null;
             /** @description How many times a loan may be renewed: Koha's rule renewalsallowed. */
             renewals: number | null;
-            /** @description The length of a renewal in days: Koha's rule renewalperiod. */
+            /** @description The length of a renewal in days: Koha's rule renewalperiod, when the rule lengthunit of the same entry is days. */
             renewalDays: number | null;
-            /** @description The overdue fine for each day: Koha's rule fine. */
+            /** @description The overdue fine for each day: Koha's rule fine, when the rule chargeperiod of the same entry is 1. */
             finePerDay: number | null;
         };
         /** @description One group, which is an authorised value of Koha's category Bsort1. */
@@ -873,7 +873,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The id of the member type, as listMemberTypes returns it. Its form is not checked: an id that no member type has gives 404 with the code member_types.not_found. An empty id or "." leaves the request PUT /api/v1/member-types, which matches the route of listMemberTypes and addMemberType, so the answer is 405 with the code method_not_allowed and the header Allow: GET, POST. With ".." the request is PUT /api/v1/, which matches no route, and the answer is 404 with the code not_found.
+                 * @description The id of the member type, as listMemberTypes returns it. Its form is not checked: an id that no member type has gives 404 with the code member_types.not_found. An empty id leaves the request PUT /api/v1/member-types/limits, which matches no route, so the answer is 404 with the code not_found; the same holds for "." and "..".
                  * @example 3BOOKMEMBE
                  */
                 id: string;
@@ -927,7 +927,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description With the code member_types.not_found, no member type has exactly this id; the comparison distinguishes letter case, and a patron category of Koha's type Staff is not a member type. With the code not_found, the path matches no route, which happens when the id is "..". */
+            /** @description With the code member_types.not_found, no member type has exactly this id; the comparison distinguishes letter case, and a patron category of Koha's type Staff is not a member type. With the code not_found, the path matches no route, which happens when the id is empty, ".", or "..". */
             404: {
                 headers: {
                     [name: string]: unknown;
