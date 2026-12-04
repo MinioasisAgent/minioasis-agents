@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { CircleAlertIcon } from "lucide-react";
 import { failureText, type Failure } from "@/api/failure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -9,8 +9,6 @@ export function FailureAlert({
   children,
   ref,
   tabIndex,
-  className,
-  style,
 }: {
   failure: Failure;
   children?: ReactNode;
@@ -18,19 +16,11 @@ export function FailureAlert({
   ref?: Ref<HTMLDivElement>;
   /** -1 lets a page focus the panel without adding it to the tab order. */
   tabIndex?: number;
-  className?: string;
-  style?: CSSProperties;
 }) {
   const { title, detail, traceId } = failureText(failure);
 
   return (
-    <Alert
-      ref={ref}
-      tabIndex={tabIndex}
-      variant="destructive"
-      className={className}
-      style={style}
-    >
+    <Alert ref={ref} tabIndex={tabIndex} variant="destructive">
       <CircleAlertIcon aria-hidden="true" />
       <AlertTitle>{title}</AlertTitle>
       {detail !== undefined && <AlertDescription>{detail}</AlertDescription>}
