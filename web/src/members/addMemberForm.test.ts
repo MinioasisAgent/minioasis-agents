@@ -6,6 +6,7 @@ import {
   chosenFee,
   emptyForm,
   fieldOfFailure,
+  focusAfterFailedAdd,
   firstEmptyRequiredField,
   formListsState,
   localDate,
@@ -300,4 +301,51 @@ describe("chosenFee", () => {
     expect(chosenFee(types, "M3")).toBe(10);
     expect(chosenFee(types, "FREE")).toBe(0);
   });
+});
+
+describe("focusAfterFailedAdd", () => {
+  test.each<[string, MemberField]>([
+    ["members.invalid_first_name", "firstName"],
+    ["members.invalid_note", "note"],
+    ["members.invalid_address", "addressLine1"],
+  ])("an answer naming a field (%s) gives %s the focus", (code, field) => {
+    expect(
+      focusAfterFailedAdd({
+        kind: "problem",
+        status: 400,
+        title: "Invalid",
+        code,
+      }),
+    ).toEqual({ kind: "field", field });
+  });
+
+  test.each<[string, Failure]>([
+    [
+      "IC already registered",
+      {
+        kind: "problem",
+        status: 409,
+        title: "IC already registered",
+        detail: "Another member already has this IC.",
+        code: "members.ic_already_registered",
+      },
+    ],
+    ["a masked failure", { kind: "internal", status: 503, traceId: "t1" }],
+    ["no answer", noAnswer],
+    [
+      "the invalid request",
+      {
+        kind: "problem",
+        status: 400,
+        title: "Invalid request",
+        code: "members.invalid_request",
+      },
+    ],
+    ["access denied", { kind: "problem", status: 403, title: "Access denied" }],
+  ])(
+    "an answer naming no field (%s) gives the panel the focus",
+    (_, failure) => {
+      expect(focusAfterFailedAdd(failure)).toEqual({ kind: "panel" });
+    },
+  );
 });

@@ -158,6 +158,20 @@ export function fieldOfFailure(failure: Failure): MemberField | undefined {
     : undefined;
 }
 
+/**
+ * Where the keyboard focus goes after a failed add. The page always scrolls
+ * the failure panel into view, so that staff see it above the form. When the
+ * answer names a field (step 5), that field takes the focus. Otherwise
+ * (steps 6 and 7) the panel itself takes it.
+ */
+export type FocusAfterFailedAdd =
+  { kind: "field"; field: MemberField } | { kind: "panel" };
+
+export function focusAfterFailedAdd(failure: Failure): FocusAfterFailedAdd {
+  const field = fieldOfFailure(failure);
+  return field === undefined ? { kind: "panel" } : { kind: "field", field };
+}
+
 /** What the add page shows in place of the form, or the form with its two lists (brief 003, part 2, step 2). */
 export type FormListsState =
   | { kind: "failed"; failure: Failure }

@@ -22,12 +22,13 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   chosenFee,
   emptyForm,
-  fieldOfFailure,
+  focusAfterFailedAdd,
   firstEmptyRequiredField,
   formListsState,
   localDate,
   newMemberRequest,
   requiredMessage,
+  type FocusAfterFailedAdd,
   type FormListsState,
   type MemberField,
   type MemberFormValues,
@@ -95,6 +96,11 @@ export function AddMemberPage() {
   );
 }
 
+/** Where the focus goes next: an empty required field (step 3), or the place that a failed add chose. */
+type FocusRequest =
+  | { kind: "empty"; field: MemberField }
+  | { kind: "failed-add"; focus: FocusAfterFailedAdd };
+
 const mayHaveBeenAdded =
   "The member may have been added. Choose Add member again. If the answer is then IC already registered, a member with this IC is in Koha. Ask the maintainer to check that record.";
 
@@ -116,14 +122,13 @@ function AddMemberForm({
   const [failure, setFailure] = useState<Failure | undefined>();
   const [invalidField, setInvalidField] = useState<MemberField | undefined>();
   const [sending, setSending] = useState(false);
-  // A new object for each request, so that the same field can be focused again.
-  const [focusRequest, setFocusRequest] = useState<
-    { field: MemberField } | undefined
-  >();
+  // A new object for each request, so that the same target can be focused again.
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | undefined>();
 
   const controls = useRef<Partial<Record<MemberField, HTMLElement | null>>>({});
   // Set at once, before React renders, so that one click is one request.
   const sendingNow = useRef(false);
+  const failurePanel = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
 
   useEffect(() => {
@@ -133,11 +138,26 @@ function AddMemberForm({
     };
   }, []);
 
-  // Runs after the form is enabled again, so the control can take the focus.
+  // Runs after the form is enabled again and the panel is rendered, so that
+  // the control or the panel can take the focus.
   useEffect(() => {
-    if (focusRequest !== undefined) {
-      controls.current[focusRequest.field]?.focus();
+    if (focusRequest === undefined) {
+      return;
     }
+    if (focusRequest.kind === "empty") {
+      controls.current[focusRequest.field]?.focus();
+      return;
+    }
+    // The panel is above a long form: the focus must not scroll to a field
+    // below it, and the panel is brought into view instead.
+    const panel = failurePanel.current;
+    const { focus } = focusRequest;
+    if (focus.kind === "field") {
+      controls.current[focus.field]?.focus({ preventScroll: true });
+    } else {
+      panel?.focus({ preventScroll: true });
+    }
+    panel?.scrollIntoView({ block: "start" });
   }, [focusRequest]);
 
   function change<Field extends MemberField>(
@@ -158,8 +178,11 @@ function AddMemberForm({
 
     const empty = firstEmptyRequiredField(values);
     if (empty !== undefined) {
+      // The panel of an earlier add no longer applies to what is on the form.
+      setFailure(undefined);
+      setInvalidField(undefined);
       setEmptyField(empty);
-      setFocusRequest({ field: empty });
+      setFocusRequest({ kind: "empty", field: empty });
       return;
     }
 
@@ -182,13 +205,11 @@ function AddMemberForm({
       return;
     }
 
-    const field = fieldOfFailure(outcome.failure);
+    const focus = focusAfterFailedAdd(outcome.failure);
     setSending(false);
     setFailure(outcome.failure);
-    setInvalidField(field);
-    if (field !== undefined) {
-      setFocusRequest({ field });
-    }
+    setInvalidField(focus.kind === "field" ? focus.field : undefined);
+    setFocusRequest({ kind: "failed-add", focus });
   }
 
   const controlId = (field: MemberField) => `${formId}-${field}`;
@@ -254,7 +275,7 @@ function AddMemberForm({
   return (
     <div className="flex flex-col gap-6">
       {failure !== undefined && (
-        <FailureAlert failure={failure}>
+        <FailureAlert ref={failurePanel} tabIndex={-1} failure={failure}>
           {isServerFailureOrNoAnswer(failure) && (
             <AlertDescription>{mayHaveBeenAdded}</AlertDescription>
           )}
