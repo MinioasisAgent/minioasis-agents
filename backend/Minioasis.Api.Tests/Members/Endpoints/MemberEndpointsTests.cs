@@ -759,50 +759,96 @@ public sealed class MemberEndpointsTests
         Assert.Equal("ListMemberGroupsUseCase", services.GetRequiredService<IListMemberGroupsUseCase>().GetType().Name);
     }
 
+    /// <summary>
+    /// Every value that the test searches the log for is one that a log line cannot hold by chance: each text holds the
+    /// marker <c>Zqx18</c>, the card number is a long digit string, and each date is far from the day the test runs.
+    /// A short value such as a card number of a few digits also occurs in an elapsed time that a log line holds.
+    /// </summary>
     [Fact]
     public async Task Behavior_003_18_logs_no_value_of_a_request_field_or_of_a_record_on_success_and_failure_paths()
     {
+        const string cardNumber = "80417263950318";
         var record = GetMemberGatewayResult.Found(new GetMemberResponse(
-            "42", "1043", "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "M3", "FAMILY", MemberGender.Female,
-            "900101011234", "012-345 6789", "meiling@example.com", "12 Jalan Example", "Taman Example", "Kuala Lumpur",
-            "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call."));
+            "42", cardNumber, "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "1987-03-29", "2093-11-17", "M3",
+            "Zqx18Group", MemberGender.Female, "ZQX18IC907315", "Zqx18 Mobile 6127", "zqx18.email@zqx18.example",
+            "Zqx18 Address One", "Zqx18 Address Two", "Zqx18City", "Zqx18State", "Zqx18Postcode", "Zqx18Country",
+            "Zqx18 Note"));
+        var added = AddMemberGatewayResult.Added(
+            new AddedMember(FakeMemberGateways.Id(42), cardNumber, "Zqx18FirstName", "Zqx18LastName"));
+        var groups = ListGatewayResult<GroupValue>.Listed([new GroupValue("Zqx18Group", "Zqx18GroupName")]);
         var hosts = new[]
         {
-            new FakeMemberGateways { Member = record },
-            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.IcAlreadyRegistered) },
-            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.InvalidResponse) },
-            new FakeMemberGateways { Payment = EnrolmentFeePayment.NotConfirmed },
+            new FakeMemberGateways { Member = record, Added = added, Groups = groups },
+            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.IcAlreadyRegistered), Groups = groups },
+            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.InvalidResponse), Groups = groups },
+            new FakeMemberGateways { Added = added, Payment = EnrolmentFeePayment.NotConfirmed, Groups = groups },
         };
         var text = new StringBuilder();
+        var statuses = new List<HttpStatusCode>();
 
         foreach (var koha in hosts)
         {
             await using var factory = HostWith(koha);
-            using (await PostAsync(factory, ValidBody()))
+            using (var response = await PostAsync(factory, DistinctiveBody()))
             {
+                statuses.Add(response.StatusCode);
             }
 
-            var invalid = ValidBody();
-            invalid["email"] = "a b@c";
-            using (await PostAsync(factory, invalid))
+            var invalid = DistinctiveBody();
+            invalid["email"] = "Zqx18 bad@email";
+            using (var response = await PostAsync(factory, invalid))
             {
+                statuses.Add(response.StatusCode);
             }
 
-            using (await factory.CreateStaffClient().GetAsync($"{MembersRoute}/42", TestContext.Current.CancellationToken))
+            using (var response = await factory.CreateStaffClient().GetAsync($"{MembersRoute}/42", TestContext.Current.CancellationToken))
             {
+                statuses.Add(response.StatusCode);
             }
 
             text.AppendJoin('\n', factory.Logs.Entries.Select(entry => string.Join('\n', [entry.Message, .. entry.Values.Select(pair => $"{pair.Key}={pair.Value}"), entry.Exception?.ToString()])));
         }
 
+        // The distinctive body passes every check, so the success path and each failure path of Koha are logged.
+        Assert.Equal(
+            [
+                HttpStatusCode.Created, HttpStatusCode.BadRequest, HttpStatusCode.OK,
+                HttpStatusCode.Conflict, HttpStatusCode.BadRequest, HttpStatusCode.NotFound,
+                HttpStatusCode.BadGateway, HttpStatusCode.BadRequest, HttpStatusCode.NotFound,
+                HttpStatusCode.Created, HttpStatusCode.BadRequest, HttpStatusCode.NotFound,
+            ],
+            statuses);
         string[] values =
         [
-            "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "FAMILY", "900101-01-1234", "900101011234",
-            "012-345", "meiling@", "a b@c", "Jalan", "Kuala Lumpur", "Wilayah", "Malaysia", "phone call",
+            "Zqx18", "陈美玲", "1987-03-29", "2093-11-17", "zqx18-ic-907315", "ZQX18IC907315", "zqx18.email@zqx18.example",
+            cardNumber,
         ];
         var logged = text.ToString();
         Assert.All(values, value => Assert.DoesNotContain(value, logged, StringComparison.Ordinal));
     }
+
+    /// <summary>A valid body for the test of behavior 18, whose every searched value a log line cannot hold by chance.</summary>
+    private static JsonObject DistinctiveBody() => new()
+    {
+        ["firstName"] = "Zqx18FirstName",
+        ["lastName"] = "Zqx18LastName",
+        ["chineseName"] = "Zqx18陈美玲",
+        ["dateEnrolled"] = "1987-03-29",
+        ["expiryDate"] = "2093-11-17",
+        ["memberTypeId"] = "M3",
+        ["groupId"] = "Zqx18Group",
+        ["gender"] = "female",
+        ["ic"] = "zqx18-ic-907315",
+        ["mobile"] = "Zqx18 Mobile 6127",
+        ["email"] = "zqx18.email@zqx18.example",
+        ["addressLine1"] = "Zqx18 Address One",
+        ["addressLine2"] = "Zqx18 Address Two",
+        ["city"] = "Zqx18City",
+        ["state"] = "Zqx18State",
+        ["postcode"] = "Zqx18Postcode",
+        ["country"] = "Zqx18Country",
+        ["note"] = "Zqx18 Note",
+    };
 
     private static string TitleOf(string code) => code switch
     {

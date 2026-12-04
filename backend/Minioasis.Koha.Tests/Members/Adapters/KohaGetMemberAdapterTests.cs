@@ -355,22 +355,25 @@ public sealed class KohaGetMemberAdapterTests
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
+    /// <summary>
+    /// The record holds values that a log line cannot hold by chance (<see cref="KohaMembers.DistinctivePatron"/>), so
+    /// that a value which only resembles a field, such as an elapsed time, cannot fail the test.
+    /// </summary>
     [Fact]
     public async Task Behavior_003_18_logs_no_value_of_the_record_on_success_or_failure()
     {
-        using var found = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.FullPatron(51))));
-        using var invalid = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.FullPatron(52))));
+        using var found = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.DistinctivePatron(51))));
+        using var invalid = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.DistinctivePatron(52))));
 
-        await GetAsync(found, 51);
-        await GetAsync(invalid, 51);
+        var foundResult = await GetAsync(found, 51);
+        var invalidResult = await GetAsync(invalid, 51);
 
+        Assert.True(foundResult.IsFound);
+        Assert.Equal(GetMemberOutcome.InvalidResponse, invalidResult.Outcome);
         var text = string.Join('\n', found.Logs.Entries.Concat(invalid.Logs.Entries).Select(entry => entry.AllText));
-        foreach (var value in KohaMembers.FullPatron(51).Values.OfType<string>().Where(value => value.Length > 2))
-        {
-            Assert.DoesNotContain(value, text, StringComparison.Ordinal);
-        }
-
-        Assert.DoesNotContain("900101011234", text, StringComparison.Ordinal);
+        var values = KohaMembers.DistinctivePatron(51).Values.OfType<string>().Where(value => value != "F")
+            .Concat(KohaMembers.DistinctiveValues);
+        Assert.All(values, value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
     }
 
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
