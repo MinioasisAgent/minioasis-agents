@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type SyntheticEvent,
@@ -22,6 +23,10 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   chosenFee,
   emptyForm,
+  failureAfterEmptyFieldStop,
+  failurePanelClearance,
+  failurePanelTop,
+  scrollToReveal,
   focusAfterFailedAdd,
   firstEmptyRequiredField,
   formListsState,
@@ -101,6 +106,9 @@ type FocusRequest =
   | { kind: "empty"; field: MemberField }
   | { kind: "failed-add"; focus: FocusAfterFailedAdd };
 
+/** The CSS property that holds the room a control needs above it while a failure panel shows. */
+const clearanceProperty = "--failure-panel-clearance";
+
 const mayHaveBeenAdded =
   "The member may have been added. Choose Add member again. If the answer is then IC already registered, a member with this IC is in Koha. Ask the maintainer to check that record.";
 
@@ -129,6 +137,7 @@ function AddMemberForm({
   // Set at once, before React renders, so that one click is one request.
   const sendingNow = useRef(false);
   const failurePanel = useRef<HTMLDivElement>(null);
+  const formArea = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
 
   useEffect(() => {
@@ -138,26 +147,64 @@ function AddMemberForm({
     };
   }, []);
 
+  // While a failure panel shows, it stays at the top of the visible area, and
+  // every control keeps a scroll margin of the panel's height, so that the
+  // browser never scrolls a focused control under the panel.
+  useLayoutEffect(() => {
+    const panel = failurePanel.current;
+    const area = formArea.current;
+    if (panel === null || area === null) {
+      return;
+    }
+    const measure = () => {
+      area.style.setProperty(
+        clearanceProperty,
+        `${String(failurePanelClearance(panel.offsetHeight))}px`,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      area.style.removeProperty(clearanceProperty);
+    };
+  }, [failure]);
+
   // Runs after the form is enabled again and the panel is rendered, so that
-  // the control or the panel can take the focus.
+  // the control or the panel can take the focus. A focused control is then
+  // scrolled wholly into view below the panel, because the browser scrolls
+  // only the caret of a text control into view. The panel itself is in view,
+  // at the top.
   useEffect(() => {
     if (focusRequest === undefined) {
       return;
     }
+    let field: MemberField;
     if (focusRequest.kind === "empty") {
-      controls.current[focusRequest.field]?.focus();
+      field = focusRequest.field;
+    } else if (focusRequest.focus.kind === "field") {
+      field = focusRequest.focus.field;
+    } else {
+      failurePanel.current?.focus({ preventScroll: true });
       return;
     }
-    // The panel is above a long form: the focus must not scroll to a field
-    // below it, and the panel is brought into view instead.
-    const panel = failurePanel.current;
-    const { focus } = focusRequest;
-    if (focus.kind === "field") {
-      controls.current[focus.field]?.focus({ preventScroll: true });
-    } else {
-      panel?.focus({ preventScroll: true });
+    const control = controls.current[field];
+    if (control === null || control === undefined) {
+      return;
     }
-    panel?.scrollIntoView({ block: "start" });
+    control.focus();
+    const panel = failurePanel.current;
+    const topClearance =
+      panel === null ? 0 : failurePanelClearance(panel.offsetHeight);
+    const distance = scrollToReveal(
+      control.getBoundingClientRect(),
+      topClearance,
+      window.innerHeight,
+    );
+    if (distance !== 0) {
+      window.scrollBy({ top: distance, behavior: "instant" });
+    }
   }, [focusRequest]);
 
   function change<Field extends MemberField>(
@@ -178,8 +225,7 @@ function AddMemberForm({
 
     const empty = firstEmptyRequiredField(values);
     if (empty !== undefined) {
-      // The panel of an earlier add no longer applies to what is on the form.
-      setFailure(undefined);
+      setFailure(failureAfterEmptyFieldStop(failure));
       setInvalidField(undefined);
       setEmptyField(empty);
       setFocusRequest({ kind: "empty", field: empty });
@@ -273,9 +319,15 @@ function AddMemberForm({
   const noteHintId = `${formId}-note-hint`;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={formArea} className="flex flex-col gap-6">
       {failure !== undefined && (
-        <FailureAlert ref={failurePanel} tabIndex={-1} failure={failure}>
+        <FailureAlert
+          ref={failurePanel}
+          tabIndex={-1}
+          failure={failure}
+          className="sticky z-10"
+          style={{ top: failurePanelTop }}
+        >
           {isServerFailureOrNoAnswer(failure) && (
             <AlertDescription>{mayHaveBeenAdded}</AlertDescription>
           )}
@@ -287,7 +339,10 @@ function AddMemberForm({
         aria-label="Add member"
         onSubmit={(event) => void submit(event)}
       >
-        <fieldset disabled={sending} className="flex flex-col gap-4">
+        <fieldset
+          disabled={sending}
+          className="flex flex-col gap-4 **:scroll-mt-(--failure-panel-clearance)"
+        >
           {textField("firstName", "First name", true)}
           {textField("lastName", "Last name", true)}
           {textField("chineseName", "Chinese name", false)}

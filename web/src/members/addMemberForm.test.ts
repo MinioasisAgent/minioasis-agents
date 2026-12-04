@@ -4,7 +4,11 @@ import type { Outcome } from "@/api/settle";
 import type { MemberGroup, MemberType } from "./answers";
 import {
   chosenFee,
+  bottomClearance,
   emptyForm,
+  failureAfterEmptyFieldStop,
+  failurePanelClearance,
+  failurePanelTop,
   fieldOfFailure,
   focusAfterFailedAdd,
   firstEmptyRequiredField,
@@ -13,6 +17,7 @@ import {
   newMemberRequest,
   noGroupsMessage,
   noMemberTypesMessage,
+  scrollToReveal,
   type MemberField,
   type MemberFormValues,
 } from "./addMemberForm";
@@ -348,4 +353,101 @@ describe("focusAfterFailedAdd", () => {
       expect(focusAfterFailedAdd(failure)).toEqual({ kind: "panel" });
     },
   );
+});
+
+describe("failureAfterEmptyFieldStop", () => {
+  test.each<[string, Failure]>([
+    ["a masked failure", { kind: "internal", status: 503, traceId: "t1" }],
+    ["no answer", noAnswer],
+    [
+      "another server failure as Problem Details",
+      { kind: "problem", status: 504, title: "Gateway timeout" },
+    ],
+  ])(
+    "keeps the panel of %s, whose text stays true until the next request",
+    (_, failure) => {
+      expect(failureAfterEmptyFieldStop(failure)).toBe(failure);
+    },
+  );
+
+  test.each<[string, Failure]>([
+    [
+      "an invalid field",
+      {
+        kind: "problem",
+        status: 400,
+        title: "Invalid IC",
+        code: "members.invalid_ic",
+      },
+    ],
+    [
+      "IC already registered",
+      {
+        kind: "problem",
+        status: 409,
+        title: "IC already registered",
+        code: "members.ic_already_registered",
+      },
+    ],
+  ])("clears the panel of %s", (_, failure) => {
+    expect(failureAfterEmptyFieldStop(failure)).toBeUndefined();
+  });
+
+  test("leaves no panel when there was none", () => {
+    expect(failureAfterEmptyFieldStop(undefined)).toBeUndefined();
+  });
+});
+
+describe("failurePanelClearance", () => {
+  test("is the panel's distance from the top, its height, and room for a label", () => {
+    expect(failurePanelClearance(82)).toBe(failurePanelTop + 82 + 40);
+    expect(failurePanelClearance(81.5)).toBe(
+      Math.ceil(failurePanelTop + 81.5 + 40),
+    );
+  });
+});
+
+describe("scrollToReveal", () => {
+  const viewport = 768;
+  const clearance = 138;
+
+  test("does not scroll for a control that is wholly visible below the panel", () => {
+    expect(scrollToReveal({ top: 268, bottom: 304 }, clearance, viewport)).toBe(
+      0,
+    );
+  });
+
+  test("scrolls up for a control under the panel", () => {
+    expect(scrollToReveal({ top: 100, bottom: 136 }, clearance, viewport)).toBe(
+      -38,
+    );
+  });
+
+  test("scrolls up for a control above the visible area", () => {
+    expect(
+      scrollToReveal({ top: -500, bottom: -464 }, clearance, viewport),
+    ).toBe(-638);
+  });
+
+  test("scrolls down for a control whose bottom is cut off", () => {
+    expect(scrollToReveal({ top: 696, bottom: 776 }, clearance, viewport)).toBe(
+      776 - (viewport - bottomClearance),
+    );
+  });
+
+  test("scrolls down for a control below the visible area", () => {
+    expect(
+      scrollToReveal({ top: 1444, bottom: 1524 }, clearance, viewport),
+    ).toBe(1524 - (viewport - bottomClearance));
+  });
+
+  test("keeps the top of a control that is too tall to fit below the panel", () => {
+    expect(
+      scrollToReveal({ top: 300, bottom: 1300 }, clearance, viewport),
+    ).toBe(300 - clearance);
+  });
+
+  test("needs no room above when no panel shows", () => {
+    expect(scrollToReveal({ top: 0, bottom: 36 }, 0, viewport)).toBe(0);
+  });
 });
