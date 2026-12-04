@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-03
+- **Last Updated:** 2026-12-04
 
 # State
 
@@ -15,7 +15,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## What exists
 
-- **The rulebook,** and the starting configuration: `.editorconfig`, `.gitattributes`, `.gitignore`, the official Koha contract (`contracts/official_koha_openapi.json`), which the maintainer supplied on 2026-11-23 as the contract of Koha 26.05, and the pinned NSwag client generator (`backend/dotnet-tools.json`, `backend/nswag.json`).
+- **The rulebook,** and the starting configuration: `.editorconfig`, `.gitattributes`, `.gitignore`, the official Koha contract (`contracts/official_koha_openapi.json`), which the maintainer supplied on 2026-12-04 as the contract of Koha 26.11, and the pinned NSwag client generator (`backend/dotnet-tools.json`, `backend/nswag.json`).
 - **The foundation,** in `backend/` since 2026-11-25: `minioasis.slnx` and the three projects of `AR-001` (`Minioasis.Application`, `Minioasis.Api`, `Minioasis.Koha`), and a `.Tests` project for each (`TS-004`), with the test framework xUnit v3. `scripts/preflight.sh` runs on them. How to build, test, and run is in `docs/running.md`.
 - **Brief 001 (`built`, reviewed and verified on 2026-11-23):**
   - `GET /api/v1/items/{id}`, which returns an item's identifiers, barcode, and call number.
@@ -40,6 +40,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Recent decisions
 
+- Koha 26.11 (2026-12-03): the project moves from Koha 26.05 to Koha 26.11, the maintainer's decision. The reason is check-in, the first staff capability that the maintainer chose: Koha 26.05 has no REST route that returns an item, and Koha 26.11 adds `POST /checkins`, which Koha marks as experimental. The consequence is that every later brief takes its evidence from Koha 26.11. Briefs 001 and 002 keep the evidence that they recorded on Koha 26.05, and their test Koha checks passed again on Koha 26.11 on 2026-12-04. The focused contract `contracts/items.openapi.json` still gives the barcode a maximum length of 20 where Koha 26.11 documents 32. The generated client does not check that length, so no behavior differs, and the next change to that contract corrects it.
 - The test framework, xUnit v3 (`xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`), accepted by merging the foundation pull request.
 
 - The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend.md`). Its foundation exists since 2026-11-30. The joint check (`docs/process.md`, section 8) has not run yet, because no capability with a screen exists.
@@ -65,5 +66,5 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 - Agents need the .NET 10 SDK to run the backend's checks, and Node.js 22.22 or later with npm to run the frontend's.
 - `web/` uses TypeScript 5.9, not the newest major version: openapi-typescript 7 accepts TypeScript 5 only, and typescript-eslint 8 accepts TypeScript below 6.1 (checked 2026-11-30). A move to a newer major version is Level 2, and waits for both.
-- The project uses Koha 26.05 (`CLAUDE.md`, section 1). Manual acceptance runs against that version. The contract file does not state its Koha version: its `info.version` is the REST API version, `1`.
-- Agents may call only the test Koha that the maintainer provides (`TS-013`). It runs Koha 26.05, as the maintainer states; no response shows the version. It sits behind Cloudflare Access, so every request sends the two Cloudflare Access headers (`TS-013`). A session reached it on 2026-11-23: a client-credentials token request with HTTP Basic, and one with the credentials in the body, returned 200; an API call with the token returned 200. It holds one hand-made record: bibliographic record 1 with item 1, barcode `MINIOASIS-TEST-0001`, added on 2026-11-23 at the maintainer's word. No check depends on it.
+- The project uses Koha 26.11 (`CLAUDE.md`, section 1). Manual acceptance runs against that version. The contract file does not state its Koha version: its `info.version` is the REST API version, `1`.
+- Agents may call only the test Koha that the maintainer provides (`TS-013`). It runs Koha 26.11 since 2026-12-04, as the maintainer states; no response shows the version, but it answers on the check-in routes that exist only from Koha 26.11. It sits behind Cloudflare Access, so every request sends the two Cloudflare Access headers (`TS-013`). A session reached it on 2026-11-23: a client-credentials token request with HTTP Basic, and one with the credentials in the body, returned 200; an API call with the token returned 200. It holds one hand-made record: bibliographic record 1 with item 1, barcode `MINIOASIS-TEST-0001`, added on 2026-11-23 at the maintainer's word. No check depends on it.

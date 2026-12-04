@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-26
+- **Last Updated:** 2026-12-04
 
 # Minioasis rulebook
 
@@ -22,7 +22,7 @@ The frontend holds no library rule (`FE-002`). Nginx serves it, and passes its A
 
 Koha holds the library's records and transactions. Minioasis holds the staff workflows and the rules that use them. Minioasis has no storage of its own. New storage or a new integration is Level 2 (section 3, item 4), and its proposal states its purpose and its owner.
 
-This project uses Koha 26.05. Where another file says "the version the maintainer runs", it means Koha 26.05.
+This project uses Koha 26.11. Where another file says "the version the maintainer runs", it means Koha 26.11.
 
 There are two repositories:
 
