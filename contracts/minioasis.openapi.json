@@ -425,7 +425,7 @@
       "get": {
         "operationId": "listMemberTypes",
         "summary": "List the member types",
-        "description": "Brief 003. Every patron category that Koha's list returns. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.",
+        "description": "Brief 003. Every patron category that Koha's list returns and whose category type in Koha is not Staff. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"

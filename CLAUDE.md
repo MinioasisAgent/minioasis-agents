@@ -179,6 +179,7 @@ Each role has a file in `.claude/agents/`. The file sets the role's model and de
 | Help with a transfer to production | `docs/transfer.md` |
 | Plan what comes next | `docs/ROADMAP.md` |
 | Write a brief, or plan a capability, that depends on Koha or another external system | `limitation.md`, which records what Minioasis cannot do because of that system, and what the maintainer decided. Propose a new entry when you find a new limitation. |
+| Write a brief that needs a setting or a record in Koha, or set up a Koha for Minioasis | `koha-config.md`, which records what must be configured in Koha. A brief that needs a new Koha setting adds the entry in its own pull request. |
 | Run the application, or generate a Koha client | `docs/running.md` |
 
 ## 6. Done, how to report, and how to write

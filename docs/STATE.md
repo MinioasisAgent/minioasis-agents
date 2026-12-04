@@ -15,6 +15,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## What exists
 
+- **`koha-config.md`** (2026-12-04): what must be configured in Koha for Minioasis to work. `limitation.md` records what Minioasis cannot do because of Koha.
 - **The rulebook,** and the starting configuration: `.editorconfig`, `.gitattributes`, `.gitignore`, the official Koha contract (`contracts/official_koha_openapi.json`), which the maintainer supplied on 2026-12-04 as the contract of Koha 26.11, and the pinned NSwag client generator (`backend/dotnet-tools.json`, `backend/nswag.json`).
 - **The foundation,** in `backend/` since 2026-11-25: `minioasis.slnx` and the three projects of `AR-001` (`Minioasis.Application`, `Minioasis.Api`, `Minioasis.Koha`), and a `.Tests` project for each (`TS-004`), with the test framework xUnit v3. `scripts/preflight.sh` runs on them. How to build, test, and run is in `docs/running.md`.
 - **Brief 001 (`built`, reviewed and verified on 2026-11-23):**
@@ -36,7 +37,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Next
 
-- Brief 003, add member (`docs/briefs/003-add-member.md`): the maintainer chose it on 2026-12-04 as the first staff capability, in place of check-in. The brief is a `draft` until the maintainer accepts its pull request. Before it can be built, the test Koha needs what the brief's part 3 lists: `autoMemberNum`, the patron attribute type `IC`, the groups in `Bsort1`, and the member types as patron categories, one of them with an enrolment fee.
+- Brief 003, add member (`docs/briefs/003-add-member.md`): the maintainer chose it on 2026-12-04 as the first staff capability, in place of check-in. The brief is a `draft` until the maintainer accepts its pull request. What Koha must hold for it is in `koha-config.md`. On 2026-12-04 the test Koha has `autoMemberNum` and the patron attribute type `IC`. It still lacks a group in `Bsort1` and a patron category that is not of the type "Staff", and the test Koha checks of the brief need both.
 - Brief 004, manage member types, follows add member (`docs/ROADMAP.md`). The brief is not written yet.
 - Check in is set aside (`docs/ROADMAP.md`).
 
