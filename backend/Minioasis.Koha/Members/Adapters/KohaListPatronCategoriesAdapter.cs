@@ -80,7 +80,8 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
                 category.Patron_category_id,
                 category.Name,
                 fee,
-                IsStaff: category.Category_type == StaffCategoryType));
+                IsStaff: category.Category_type == StaffCategoryType,
+                MembershipMonths: MembershipMonthsOf(category.Enrolment_period)));
         }
 
         return ListGatewayResult<PatronCategory>.Listed(entries);
@@ -105,6 +106,15 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
         fee = (decimal)kohaFee.Value;
         return true;
     }
+
+    /// <summary>
+    /// The membership length is <c>enrolment_period</c> when that is a number without a fraction and above 0, and
+    /// null otherwise (brief 004, part 3). A value too large for an <see cref="int"/> is not usable either.
+    /// </summary>
+    private static int? MembershipMonthsOf(double? enrolmentPeriod) =>
+        enrolmentPeriod is { } period && period > 0 && period <= int.MaxValue && Math.Floor(period) == period
+            ? (int)period
+            : null;
 
     private ListGatewayResult<PatronCategory> Failed(KohaFailure failure, int? statusCode)
     {

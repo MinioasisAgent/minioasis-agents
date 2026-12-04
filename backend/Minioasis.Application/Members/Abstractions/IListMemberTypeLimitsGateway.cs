@@ -1,3 +1,4 @@
+using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Results;
 
 namespace Minioasis.Application.Members.Abstractions;
@@ -8,8 +9,8 @@ namespace Minioasis.Application.Members.Abstractions;
 public interface IListMemberTypeLimitsGateway
 {
     /// <summary>
-    /// Returns the limits of each member type that has rules of its own, or the outcome that prevented the read.
-    /// Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns one entry for each member type that has rules of its own, at most one for each code, or the outcome
+    /// that prevented the read. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListMemberTypeLimitsGatewayResult> ListMemberTypeLimitsAsync(CancellationToken cancellationToken);
+    Task<ListGatewayResult<MemberTypeRuleEntry>> ListMemberTypeLimitsAsync(CancellationToken cancellationToken);
 }

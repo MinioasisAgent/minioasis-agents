@@ -29,11 +29,48 @@ public sealed class KohaListPatronCategoriesAdapterTests
         Assert.True(result.IsListed);
         Assert.Equal(
             [
-                new PatronCategory("SPIKE", "Spike", 30m, IsStaff: false),
-                new PatronCategory("TEST", "Test staff", 0m, IsStaff: true),
+                new PatronCategory("SPIKE", "Spike", 30m, IsStaff: false, MembershipMonths: 12),
+                new PatronCategory("TEST", "Test staff", 0m, IsStaff: true, MembershipMonths: 99),
                 new PatronCategory("M3", "Member 3", 12.5m, IsStaff: false),
             ],
             result.Entries);
+    }
+
+    [Theory]
+    [InlineData("12", 12)]
+    [InlineData("12.0", 12)]
+    [InlineData("1", 1)]
+    [InlineData("120", 120)]
+    [InlineData("null", null)]
+    [InlineData("0", null)]
+    [InlineData("1.5", null)]
+    [InlineData("-1", null)]
+    [InlineData("1e12", null)]
+    public async Task Behavior_004_02_reads_the_membership_length_from_an_enrolment_period_that_is_a_whole_number_above_0(
+        string enrolmentPeriod,
+        int? expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            $$"""[{"patron_category_id":"A","category_type":"A","enrolment_period":{{enrolmentPeriod}}}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(expected, Assert.Single(result.Entries).MembershipMonths);
+    }
+
+    [Fact]
+    public async Task Behavior_004_02_reads_a_missing_enrolment_period_as_no_membership_length()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """[{"patron_category_id":"A","category_type":"A"}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Null(Assert.Single(result.Entries).MembershipMonths);
     }
 
     [Fact]

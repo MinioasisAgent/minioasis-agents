@@ -68,8 +68,11 @@ internal static class JsonAddMemberRequestMapper
         }
     }
 
-    /// <summary>The media type, compared without regard to letter case; a parameter such as a charset is allowed.</summary>
-    private static bool IsJson(string? contentType) =>
+    /// <summary>
+    /// The media type, compared without regard to letter case; a parameter such as a charset is allowed. The bodies of
+    /// brief 004 use the same rule.
+    /// </summary>
+    internal static bool IsJson(string? contentType) =>
         MediaTypeHeaderValue.TryParse(contentType, out var mediaType)
         && string.Equals(mediaType.MediaType, JsonMediaType, StringComparison.OrdinalIgnoreCase);
 

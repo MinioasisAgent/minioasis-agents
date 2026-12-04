@@ -1,7 +1,8 @@
 namespace Minioasis.Application.Members.Requests;
 
 /// <summary>
-/// The input to add a member type: the eight values as the client sent them, not yet validated.
+/// The input to add a member type: the eight values as the client sent them, not yet validated. A request whose
+/// body could not be read as a JSON object is <see cref="Malformed"/>.
 /// </summary>
 /// <remarks>
 /// Each value is null when the client's property was missing, was <c>null</c>, or had another JSON type than the
@@ -17,4 +18,20 @@ public sealed record AddMemberTypeRequest(
     string? LoanDays,
     string? Renewals,
     string? RenewalDays,
-    string? FinePerDay);
+    string? FinePerDay)
+{
+    /// <summary>The body is not a JSON object, or its content type is not JSON.</summary>
+    public static AddMemberTypeRequest Malformed
+    {
+        get;
+    } =
+        new(null, null, null, null, null, null, null, null)
+        {
+            IsMalformed = true
+        };
+
+    public bool IsMalformed
+    {
+        get; init;
+    }
+}

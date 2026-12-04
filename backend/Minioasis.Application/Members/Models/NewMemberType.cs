@@ -38,7 +38,7 @@ public sealed record NewMemberType
     }
 
     /// <summary>
-    /// Checks the eight values in the order of the table of brief 004, part 3, and names the first that is not valid.
+    /// Checks the body, then the eight values in the order of the table of brief 004, part 3, and names the first that is not valid.
     /// The name is checked after the white space around it is removed, as <see cref="string.Trim()"/> removes it, and
     /// its length is counted in UTF-16 code units (brief 003, part 3).
     /// </summary>
@@ -50,6 +50,12 @@ public sealed record NewMemberType
         ArgumentNullException.ThrowIfNull(request);
 
         memberType = null;
+        if (request.IsMalformed)
+        {
+            invalidField = MemberTypeField.Body;
+            return false;
+        }
+
         var name = request.Name?.Trim();
         if (name is not { Length: >= 1 and <= 50 })
         {

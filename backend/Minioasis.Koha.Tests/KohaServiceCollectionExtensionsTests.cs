@@ -83,6 +83,17 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void Resolves_the_three_member_type_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaAddPatronCategoryAdapter>(scope.ServiceProvider.GetRequiredService<IAddPatronCategoryGateway>());
+        Assert.IsType<KohaMemberTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberTypeLimitsGateway>());
+        Assert.IsType<KohaMemberTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<ISetMemberTypeLimitsGateway>());
+    }
+
+    [Fact]
     public void Reads_the_four_settings_from_configuration()
     {
         using var services = BuildServices();

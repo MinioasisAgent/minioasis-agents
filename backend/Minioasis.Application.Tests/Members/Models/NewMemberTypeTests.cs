@@ -11,6 +11,14 @@ namespace Minioasis.Application.Tests.Members.Models;
 public sealed class NewMemberTypeTests
 {
     [Fact]
+    public void Refuses_a_malformed_request_as_the_body_before_any_field()
+    {
+        Assert.False(NewMemberType.TryCreate(AddMemberTypeRequest.Malformed, out var memberType, out var invalidField));
+        Assert.Null(memberType);
+        Assert.Equal(MemberTypeField.Body, invalidField);
+    }
+
+    [Fact]
     public void Accepts_a_valid_request_with_each_value()
     {
         Assert.True(NewMemberType.TryCreate(Request(), out var memberType, out _));

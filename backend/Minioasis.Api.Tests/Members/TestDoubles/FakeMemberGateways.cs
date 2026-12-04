@@ -7,12 +7,14 @@ using Minioasis.Application.Members.Results;
 namespace Minioasis.Api.Tests.Members.TestDoubles;
 
 /// <summary>
-/// The four gateways of add member, answering with what the test sets and recording each call.
+/// The four gateways of add member, and the read of the circulation rules that the list of member types also makes
+/// since brief 004, answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeMemberGateways
-    : IListPatronCategoriesGateway, IListMemberGroupsGateway, IAddMemberGateway, IGetMemberGateway
+    : IListPatronCategoriesGateway, IListMemberGroupsGateway, IAddMemberGateway, IGetMemberGateway, IListMemberTypeLimitsGateway
 {
     private int calls;
+    private int ruleReads;
 
     public ListGatewayResult<PatronCategory> Categories
     {
@@ -43,8 +45,14 @@ internal sealed class FakeMemberGateways
 
     public GetMemberGatewayResult Member { get; set; } = GetMemberGatewayResult.Failed(GetMemberOutcome.NotFound);
 
-    /// <summary>The number of calls to any of the four gateways, which is 0 when Koha was not called.</summary>
+    /// <summary>The rules of the member types, none by default (brief 004).</summary>
+    public ListGatewayResult<MemberTypeRuleEntry> Rules { get; set; } = ListGatewayResult<MemberTypeRuleEntry>.Listed([]);
+
+    /// <summary>The number of calls to any of the five gateways, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
+
+    /// <summary>The number of reads of the circulation rules.</summary>
+    public int RuleReads => ruleReads;
 
     public NewMember? LastNewMember
     {
@@ -95,6 +103,13 @@ internal sealed class FakeMemberGateways
         Interlocked.Increment(ref calls);
         LastMemberId = memberId;
         return Task.FromResult(Member);
+    }
+
+    public Task<ListGatewayResult<MemberTypeRuleEntry>> ListMemberTypeLimitsAsync(CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        Interlocked.Increment(ref ruleReads);
+        return Task.FromResult(Rules);
     }
 
     public static MemberId Id(int value) =>

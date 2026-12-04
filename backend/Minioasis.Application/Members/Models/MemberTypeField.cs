@@ -1,11 +1,13 @@
 namespace Minioasis.Application.Members.Models;
 
 /// <summary>
-/// The fields of a member type, in the order in which they are checked (brief 004, part 3).
+/// The parts of a request about a member type, in the order in which they are checked (brief 004, part 3): the
+/// body, then each field.
 /// </summary>
 public enum MemberTypeField
 {
-    Name = 1,
+    Body = 1,
+    Name,
     BookLimit,
     EnrolmentFee,
     MembershipMonths,

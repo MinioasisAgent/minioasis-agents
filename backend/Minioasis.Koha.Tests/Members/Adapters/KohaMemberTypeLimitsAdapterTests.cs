@@ -1,9 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Results;
-using Minioasis.Koha.Members.Adapters;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Members.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -49,9 +49,7 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         var result = await ListAsync(host);
 
         Assert.True(result.IsListed);
-        var limits = Assert.Single(result.LimitsByCode);
-        Assert.Equal("SPIKE", limits.Key);
-        Assert.Equal(new StoredMemberTypeLimits(3, 21, 2, 14, 0.5m), limits.Value);
+        Assert.Equal([new MemberTypeRuleEntry("SPIKE", new StoredMemberTypeLimits(3, 21, 2, 14, 0.5m))], result.Entries);
     }
 
     [Fact]
@@ -65,31 +63,31 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         var result = await ListAsync(host);
 
         Assert.True(result.IsListed);
-        Assert.Equal(3, result.LimitsByCode["SPIKE"].BookLimit);
+        Assert.Equal(3, Assert.Single(result.Entries).Limits.BookLimit);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, ListMemberTypeLimitsOutcome> ListAnswers => new()
+    public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> ListAnswers => new()
     {
-        { "401 twice", Unauthorized, ListMemberTypeLimitsOutcome.AuthenticationFailed },
-        { "403", Forbidden, ListMemberTypeLimitsOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), ListMemberTypeLimitsOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), ListMemberTypeLimitsOutcome.Unavailable },
-        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), ListMemberTypeLimitsOutcome.Unavailable },
-        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), ListMemberTypeLimitsOutcome.Unavailable },
-        { "599", () => KohaResponses.Status((HttpStatusCode)599), ListMemberTypeLimitsOutcome.Unavailable },
-        { "201", () => RulesAnswer("[]", HttpStatusCode.Created), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "301", () => Redirect(HttpStatusCode.MovedPermanently), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "302", () => Redirect(HttpStatusCode.Found), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid query","error_code":"invalid_query"}"""), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"Conflict"}"""), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "600", () => KohaResponses.Status((HttpStatusCode)600), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 not an array", () => RulesAnswer("""{"context":{}}"""), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 an entry that is not an object", () => RulesAnswer("[1]"), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 an entry without context", () => RulesAnswer("""[{"maxissueqty":"3"}]"""), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html>maintenance</html>", "text/html"), ListMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 empty", () => KohaResponses.Status(HttpStatusCode.OK), ListMemberTypeLimitsOutcome.InvalidResponse },
+        { "401 twice", Unauthorized, ListOutcome.AuthenticationFailed },
+        { "403", Forbidden, ListOutcome.AuthenticationFailed },
+        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), ListOutcome.Unavailable },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), ListOutcome.Unavailable },
+        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), ListOutcome.Unavailable },
+        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), ListOutcome.Unavailable },
+        { "599", () => KohaResponses.Status((HttpStatusCode)599), ListOutcome.Unavailable },
+        { "201", () => RulesAnswer("[]", HttpStatusCode.Created), ListOutcome.InvalidResponse },
+        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), ListOutcome.InvalidResponse },
+        { "301", () => Redirect(HttpStatusCode.MovedPermanently), ListOutcome.InvalidResponse },
+        { "302", () => Redirect(HttpStatusCode.Found), ListOutcome.InvalidResponse },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid query","error_code":"invalid_query"}"""), ListOutcome.InvalidResponse },
+        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), ListOutcome.InvalidResponse },
+        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"Conflict"}"""), ListOutcome.InvalidResponse },
+        { "600", () => KohaResponses.Status((HttpStatusCode)600), ListOutcome.InvalidResponse },
+        { "200 not an array", () => RulesAnswer("""{"context":{}}"""), ListOutcome.InvalidResponse },
+        { "200 an entry that is not an object", () => RulesAnswer("[1]"), ListOutcome.InvalidResponse },
+        { "200 an entry without context", () => RulesAnswer("""[{"maxissueqty":"3"}]"""), ListOutcome.InvalidResponse },
+        { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html>maintenance</html>", "text/html"), ListOutcome.InvalidResponse },
+        { "200 empty", () => KohaResponses.Status(HttpStatusCode.OK), ListOutcome.InvalidResponse },
     };
 
     [Theory]
@@ -97,7 +95,7 @@ public sealed class KohaMemberTypeLimitsAdapterTests
     public async Task Translates_each_answer_to_the_read_into_its_outcome(
         string name,
         Func<HttpResponseMessage> answer,
-        ListMemberTypeLimitsOutcome expected)
+        ListOutcome expected)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
@@ -131,28 +129,28 @@ public sealed class KohaMemberTypeLimitsAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.Equal(ListMemberTypeLimitsOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Equal(ListOutcome.AuthenticationFailed, result.Outcome);
         Assert.Empty(host.Api.Requests);
     }
 
     [Fact]
     public async Task Reports_a_connection_failure_during_the_read_as_unavailable()
     {
-        using var host = new KohaTestHost(api: ConnectionFailure);
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
         var result = await ListAsync(host);
 
-        Assert.Equal(ListMemberTypeLimitsOutcome.Unavailable, result.Outcome);
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
     }
 
     [Fact]
     public async Task Reports_a_read_answer_that_is_cut_off_as_unavailable()
     {
-        using var host = new KohaTestHost(api: Answer(() => CutOff("""[{"context":{"patron_category_id":"SPI""")));
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.CutOff(HttpStatusCode.OK, """[{"context":{"patron_category_id":"SPI""")));
 
         var result = await ListAsync(host);
 
-        Assert.Equal(ListMemberTypeLimitsOutcome.Unavailable, result.Outcome);
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
     }
 
     [Fact]
@@ -160,12 +158,12 @@ public sealed class KohaMemberTypeLimitsAdapterTests
     {
         using var host = new KohaTestHost(api: Hang);
 
-        var pending = Adapter(host).ListMemberTypeLimitsAsync(CancellationToken.None);
+        var pending = host.Resolve<IListMemberTypeLimitsGateway>().ListMemberTypeLimitsAsync(CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
         var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListMemberTypeLimitsOutcome.Unavailable, result.Outcome);
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
     }
 
     [Fact]
@@ -174,7 +172,7 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         using var host = new KohaTestHost(api: Hang);
         using var caller = new CancellationTokenSource();
 
-        var pending = Adapter(host).ListMemberTypeLimitsAsync(caller.Token);
+        var pending = host.Resolve<IListMemberTypeLimitsGateway>().ListMemberTypeLimitsAsync(caller.Token);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         await caller.CancelAsync();
 
@@ -193,8 +191,8 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         await ListAsync(host);
 
         var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
-        Assert.Equal(500, entry.Values["StatusCode"]);
-        Assert.Equal(ListMemberTypeLimitsOutcome.Unavailable, entry.Values["Outcome"]);
+        Assert.Equal(500, entry.Values["KohaStatus"]);
+        Assert.Equal(KohaErrorDefinitions.Unavailable.Code, entry.Values["ErrorCode"]);
         Assert.DoesNotContain("secret detail", entry.AllText, StringComparison.Ordinal);
     }
 
@@ -265,33 +263,33 @@ public sealed class KohaMemberTypeLimitsAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(SetAnswer));
 
-        Assert.Equal(SetMemberTypeLimitsOutcome.Set, await SetAsync(host, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.Written, await SetAsync(host, "GOLD"));
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, SetMemberTypeLimitsOutcome> SetAnswers => new()
+    public static TheoryData<string, Func<HttpResponseMessage>, MemberTypeWriteOutcome> SetAnswers => new()
     {
-        { "401", Unauthorized, SetMemberTypeLimitsOutcome.AuthenticationFailed },
-        { "403", Forbidden, SetMemberTypeLimitsOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), SetMemberTypeLimitsOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), SetMemberTypeLimitsOutcome.Unavailable },
-        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), SetMemberTypeLimitsOutcome.Unavailable },
-        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), SetMemberTypeLimitsOutcome.Unavailable },
-        { "504", () => KohaResponses.Status(HttpStatusCode.GatewayTimeout), SetMemberTypeLimitsOutcome.Unavailable },
-        { "599", () => KohaResponses.Status((HttpStatusCode)599), SetMemberTypeLimitsOutcome.Unavailable },
-        { "201", () => KohaResponses.Json(HttpStatusCode.Created, "{}"), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "301", () => Redirect(HttpStatusCode.MovedPermanently), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid parameter value","error_code":"invalid_parameter_value"}"""), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "400 without a body", () => KohaResponses.Status(HttpStatusCode.BadRequest), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"Conflict"}"""), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 an array", () => KohaResponses.Json(HttpStatusCode.OK, "[]"), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 null", () => KohaResponses.Json(HttpStatusCode.OK, "null"), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 a number", () => KohaResponses.Json(HttpStatusCode.OK, "1"), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 a string", () => KohaResponses.Json(HttpStatusCode.OK, "\"ok\""), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html>maintenance</html>", "text/html"), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 truncated JSON", () => KohaResponses.Json(HttpStatusCode.OK, """{"context":"""), SetMemberTypeLimitsOutcome.InvalidResponse },
-        { "200 empty", () => KohaResponses.Status(HttpStatusCode.OK), SetMemberTypeLimitsOutcome.InvalidResponse },
+        { "401", Unauthorized, MemberTypeWriteOutcome.AuthenticationFailed },
+        { "403", Forbidden, MemberTypeWriteOutcome.AuthenticationFailed },
+        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), MemberTypeWriteOutcome.Unavailable },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), MemberTypeWriteOutcome.Unavailable },
+        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), MemberTypeWriteOutcome.Unavailable },
+        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), MemberTypeWriteOutcome.Unavailable },
+        { "504", () => KohaResponses.Status(HttpStatusCode.GatewayTimeout), MemberTypeWriteOutcome.Unavailable },
+        { "599", () => KohaResponses.Status((HttpStatusCode)599), MemberTypeWriteOutcome.Unavailable },
+        { "201", () => KohaResponses.Json(HttpStatusCode.Created, "{}"), MemberTypeWriteOutcome.InvalidResponse },
+        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), MemberTypeWriteOutcome.InvalidResponse },
+        { "301", () => Redirect(HttpStatusCode.MovedPermanently), MemberTypeWriteOutcome.InvalidResponse },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid parameter value","error_code":"invalid_parameter_value"}"""), MemberTypeWriteOutcome.InvalidResponse },
+        { "400 without a body", () => KohaResponses.Status(HttpStatusCode.BadRequest), MemberTypeWriteOutcome.InvalidResponse },
+        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), MemberTypeWriteOutcome.InvalidResponse },
+        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"Conflict"}"""), MemberTypeWriteOutcome.InvalidResponse },
+        { "200 an array", () => KohaResponses.Json(HttpStatusCode.OK, "[]"), MemberTypeWriteOutcome.InvalidResponse },
+        { "200 null", () => KohaResponses.Json(HttpStatusCode.OK, "null"), MemberTypeWriteOutcome.InvalidResponse },
+        { "200 a number", () => KohaResponses.Json(HttpStatusCode.OK, "1"), MemberTypeWriteOutcome.InvalidResponse },
+        { "200 a string", () => KohaResponses.Json(HttpStatusCode.OK, "\"ok\""), MemberTypeWriteOutcome.InvalidResponse },
+        { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html>maintenance</html>", "text/html"), MemberTypeWriteOutcome.InvalidResponse },
+        { "200 truncated JSON", () => KohaResponses.Json(HttpStatusCode.OK, """{"context":"""), MemberTypeWriteOutcome.InvalidResponse },
+        { "200 empty", () => KohaResponses.Status(HttpStatusCode.OK), MemberTypeWriteOutcome.InvalidResponse },
     };
 
     [Theory]
@@ -299,7 +297,7 @@ public sealed class KohaMemberTypeLimitsAdapterTests
     public async Task Translates_each_answer_to_the_write_into_its_outcome(
         string name,
         Func<HttpResponseMessage> answer,
-        SetMemberTypeLimitsOutcome expected)
+        MemberTypeWriteOutcome expected)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
@@ -314,18 +312,25 @@ public sealed class KohaMemberTypeLimitsAdapterTests
     {
         using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(Forbidden()));
 
-        Assert.Equal(SetMemberTypeLimitsOutcome.AuthenticationFailed, await SetAsync(host, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.AuthenticationFailed, await SetAsync(host, "GOLD"));
         Assert.Empty(host.Api.Requests);
     }
 
     [Fact]
-    public async Task Sends_the_write_exactly_one_time_after_a_401()
+    public async Task Behavior_004_11_sends_the_write_exactly_one_time_after_a_401_and_discards_the_token()
     {
-        using var host = new KohaTestHost(api: Answer(Unauthorized));
+        var answers = new Queue<HttpResponseMessage>([Unauthorized(), SetAnswer()]);
+        using var host = new KohaTestHost(
+            oauth: (_, _) => Task.FromResult(KohaResponses.Token(token: $"tok-{Guid.NewGuid():N}")),
+            api: Answer(answers.Dequeue));
 
-        Assert.Equal(SetMemberTypeLimitsOutcome.AuthenticationFailed, await SetAsync(host, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.AuthenticationFailed, await SetAsync(host, "GOLD"));
         Assert.Single(host.Api.Requests);
         Assert.Single(host.OAuth.Requests);
+
+        Assert.Equal(MemberTypeWriteOutcome.Written, await SetAsync(host, "GOLD"));
+        Assert.Equal(2, host.OAuth.Requests.Count);
+        Assert.NotEqual(host.Api.Requests[0].Authorization?.Parameter, host.Api.Requests[1].Authorization?.Parameter);
     }
 
     [Fact]
@@ -333,25 +338,25 @@ public sealed class KohaMemberTypeLimitsAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Status(HttpStatusCode.ServiceUnavailable)));
 
-        Assert.Equal(SetMemberTypeLimitsOutcome.Unavailable, await SetAsync(host, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.Unavailable, await SetAsync(host, "GOLD"));
         Assert.Single(host.Api.Requests);
     }
 
     [Fact]
     public async Task Sends_the_write_exactly_one_time_after_a_connection_failure_and_reports_it_as_unavailable()
     {
-        using var host = new KohaTestHost(api: ConnectionFailure);
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(SetMemberTypeLimitsOutcome.Unavailable, await SetAsync(host, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.Unavailable, await SetAsync(host, "GOLD"));
         Assert.Single(host.Api.Requests);
     }
 
     [Fact]
     public async Task Reports_a_write_answer_that_is_cut_off_as_unavailable()
     {
-        using var host = new KohaTestHost(api: Answer(() => CutOff("""{"context":{"patron_ca""")));
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.CutOff(HttpStatusCode.OK, """{"context":{"patron_ca""")));
 
-        Assert.Equal(SetMemberTypeLimitsOutcome.Unavailable, await SetAsync(host, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.Unavailable, await SetAsync(host, "GOLD"));
         Assert.Single(host.Api.Requests);
     }
 
@@ -360,12 +365,12 @@ public sealed class KohaMemberTypeLimitsAdapterTests
     {
         using var host = new KohaTestHost(api: Hang);
 
-        var pending = Adapter(host).SetMemberTypeLimitsAsync("GOLD", Limits(), CancellationToken.None);
+        var pending = host.Resolve<ISetMemberTypeLimitsGateway>().SetMemberTypeLimitsAsync("GOLD", Limits(), CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
         var outcome = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(SetMemberTypeLimitsOutcome.Unavailable, outcome);
+        Assert.Equal(MemberTypeWriteOutcome.Unavailable, outcome);
         Assert.Single(host.Api.Requests);
     }
 
@@ -375,7 +380,7 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         using var host = new KohaTestHost(api: Hang);
         using var caller = new CancellationTokenSource();
 
-        var pending = Adapter(host).SetMemberTypeLimitsAsync("GOLD", Limits(), caller.Token);
+        var pending = host.Resolve<ISetMemberTypeLimitsGateway>().SetMemberTypeLimitsAsync("GOLD", Limits(), caller.Token);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         await caller.CancelAsync();
 
@@ -395,9 +400,9 @@ public sealed class KohaMemberTypeLimitsAdapterTests
 
         var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
         Assert.Equal("GOLD", entry.Values["MemberTypeCode"]);
-        Assert.Equal(400, entry.Values["StatusCode"]);
-        Assert.Equal("invalid_parameter_value", entry.Values["ErrorCode"]);
-        Assert.Equal(SetMemberTypeLimitsOutcome.InvalidResponse, entry.Values["Outcome"]);
+        Assert.Equal(400, entry.Values["KohaStatus"]);
+        Assert.Equal("invalid_parameter_value", entry.Values["KohaErrorCode"]);
+        Assert.Equal(KohaErrorDefinitions.InvalidResponse.Code, entry.Values["ErrorCode"]);
         Assert.DoesNotContain("secret detail", entry.AllText, StringComparison.Ordinal);
     }
 
@@ -437,16 +442,13 @@ public sealed class KohaMemberTypeLimitsAdapterTests
 
     // ---- Helpers ----
 
-    private static KohaMemberTypeLimitsAdapter Adapter(KohaTestHost host) =>
-        ActivatorUtilities.CreateInstance<KohaMemberTypeLimitsAdapter>(host.Services);
-
-    private static Task<ListMemberTypeLimitsGatewayResult> ListAsync(KohaTestHost host) =>
-        Adapter(host)
+    private static Task<ListGatewayResult<MemberTypeRuleEntry>> ListAsync(KohaTestHost host) =>
+        host.Resolve<IListMemberTypeLimitsGateway>()
             .ListMemberTypeLimitsAsync(TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task<SetMemberTypeLimitsOutcome> SetAsync(KohaTestHost host, string code, MemberTypeLimits? limits = null) =>
-        Adapter(host)
+    private static Task<MemberTypeWriteOutcome> SetAsync(KohaTestHost host, string code, MemberTypeLimits? limits = null) =>
+        host.Resolve<ISetMemberTypeLimitsGateway>()
             .SetMemberTypeLimitsAsync(code, limits ?? Limits(), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
@@ -472,9 +474,6 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<HttpResponseMessage> ConnectionFailure(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        Task.FromException<HttpResponseMessage>(new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused."));
-
     private static async Task<HttpResponseMessage> Hang(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -499,25 +498,5 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         var response = new HttpResponseMessage(status);
         response.Headers.Location = new Uri("https://koha.test/cgi-bin/koha/mainpage.pl");
         return response;
-    }
-
-    private static HttpResponseMessage CutOff(string start)
-    {
-        var response = new HttpResponseMessage(HttpStatusCode.OK);
-        response.Content = new StreamContent(new CutOffStream(start));
-        return response;
-    }
-
-    /// <summary>A body that ends with an I/O error part of the way through, as when the connection drops.</summary>
-    private sealed class CutOffStream(string start) : MemoryStream(Encoding.UTF8.GetBytes(start))
-    {
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            var read = await base.ReadAsync(buffer, cancellationToken);
-            return read > 0 ? read : throw new IOException("The response ended prematurely.");
-        }
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
-            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 }

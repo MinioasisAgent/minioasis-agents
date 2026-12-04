@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_002_and_003()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_004()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -82,6 +82,17 @@ public sealed class ApplicationErrorRegistryTests
             ["members.invalid_note"] = ApplicationErrorCategory.Validation,
             ["members.invalid_request"] = ApplicationErrorCategory.Validation,
             ["members.not_found"] = ApplicationErrorCategory.NotFound,
+            ["member_types.invalid_book_limit"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_enrolment_fee"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_fine_per_day"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_loan_days"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_membership_months"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_name"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_renewal_days"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_renewals"] = ApplicationErrorCategory.Validation,
+            ["member_types.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["member_types.name_taken"] = ApplicationErrorCategory.Conflict,
+            ["member_types.not_found"] = ApplicationErrorCategory.NotFound,
             ["system.unexpected"] = ApplicationErrorCategory.Unexpected,
         };
 

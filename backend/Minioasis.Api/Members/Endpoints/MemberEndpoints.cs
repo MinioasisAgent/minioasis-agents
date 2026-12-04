@@ -13,6 +13,8 @@ internal static class MemberEndpoints
         endpoints.MapPost("/api/v1/members", AddMemberAsync);
         endpoints.MapGet("/api/v1/members/{id}", GetMemberAsync);
         endpoints.MapGet("/api/v1/member-types", ListMemberTypesAsync);
+        endpoints.MapPost("/api/v1/member-types", AddMemberTypeAsync);
+        endpoints.MapPut("/api/v1/member-types/{id}/limits", SetMemberTypeLimitsAsync);
         endpoints.MapGet("/api/v1/member-groups", ListMemberGroupsAsync);
         return endpoints;
     }
@@ -51,6 +53,31 @@ internal static class MemberEndpoints
             await useCase.ExecuteAsync(cancellationToken),
             context,
             types => types.Select(MemberTypeBody.From).ToList());
+
+    private static async Task<IResult> AddMemberTypeAsync(
+        IAddMemberTypeUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonMemberTypeRequestMapper.ReadAddAsync(context.Request, cancellationToken);
+        return mapper.Map(
+            await useCase.ExecuteAsync(request, cancellationToken),
+            context,
+            MemberTypeBody.From,
+            StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> SetMemberTypeLimitsAsync(
+        string id,
+        ISetMemberTypeLimitsUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonMemberTypeRequestMapper.ReadSetLimitsAsync(id, context.Request, cancellationToken);
+        return mapper.MapNoContent(await useCase.ExecuteAsync(request, cancellationToken), context);
+    }
 
     private static async Task<IResult> ListMemberGroupsAsync(
         IListMemberGroupsUseCase useCase,

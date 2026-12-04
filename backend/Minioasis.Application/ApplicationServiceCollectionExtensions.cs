@@ -21,6 +21,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IGetMemberUseCase, GetMemberUseCase>();
         services.AddScoped<IListMemberTypesUseCase, ListMemberTypesUseCase>();
         services.AddScoped<IListMemberGroupsUseCase, ListMemberGroupsUseCase>();
+        services.AddScoped<IAddMemberTypeUseCase, AddMemberTypeUseCase>();
+        services.AddScoped<ISetMemberTypeLimitsUseCase, SetMemberTypeLimitsUseCase>();
         return services;
     }
 }

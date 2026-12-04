@@ -1,4 +1,5 @@
 using Minioasis.Application.Members.Models;
+using Minioasis.Application.Members.Requests;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Members.Models;
@@ -9,6 +10,34 @@ namespace Minioasis.Application.Tests.Members.Models;
 public sealed class MemberTypeLimitsTests
 {
     private static readonly string?[] Valid = ["3", "21", "2", "14", "0.5"];
+
+    [Fact]
+    public void Refuses_a_malformed_request_as_the_body_before_any_limit()
+    {
+        Assert.False(MemberTypeLimits.TryCreate(SetMemberTypeLimitsRequest.Malformed("GOLD"), out var limits, out var invalidField));
+        Assert.Null(limits);
+        Assert.Equal(MemberTypeField.Body, invalidField);
+    }
+
+    [Fact]
+    public void Reads_the_five_limits_of_a_request_to_set_them()
+    {
+        Assert.True(MemberTypeLimits.TryCreate(
+            new SetMemberTypeLimitsRequest("GOLD", "3", "21", "2", "14", "0.5"),
+            out var limits,
+            out _));
+        Assert.Equal((3, 21, 2, 14, 0.5m), (limits.BookLimit, limits.LoanDays, limits.Renewals, limits.RenewalDays, limits.FinePerDay));
+    }
+
+    [Fact]
+    public void Names_the_first_invalid_limit_of_a_request_to_set_them()
+    {
+        Assert.False(MemberTypeLimits.TryCreate(
+            new SetMemberTypeLimitsRequest("GOLD", "0", "0", "2", "14", "0.5"),
+            out _,
+            out var invalidField));
+        Assert.Equal(MemberTypeField.BookLimit, invalidField);
+    }
 
     [Fact]
     public void Accepts_five_valid_limits()

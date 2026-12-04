@@ -87,6 +87,34 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal(new ErrorMessage(title, detail), catalog.Get(code));
     }
 
+    /// <summary>The titles and details of brief 004, part 3, word for word.</summary>
+    public static TheoryData<string, string, string> MemberTypeMessages => new()
+    {
+        { "member_types.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "member_types.invalid_name", "Invalid name", "The name must have from 1 to 50 characters." },
+        { "member_types.invalid_book_limit", "Invalid book limit", "The book limit must be a whole number from 1 to 99." },
+        { "member_types.invalid_enrolment_fee", "Invalid enrolment fee", "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." },
+        { "member_types.invalid_membership_months", "Invalid membership length", "The membership length must be a whole number of months from 1 to 120." },
+        { "member_types.invalid_loan_days", "Invalid loan days", "The loan days must be a whole number from 1 to 365." },
+        { "member_types.invalid_renewals", "Invalid renewals", "The renewals must be a whole number from 0 to 99." },
+        { "member_types.invalid_renewal_days", "Invalid renewal days", "The renewal days must be a whole number from 1 to 365." },
+        { "member_types.invalid_fine_per_day", "Invalid fine per day", "The fine per day must be an amount from 0 to 999.99, with at most two decimal places." },
+        { "member_types.name_taken", "Name already used", "Another member type already has this name." },
+        { "member_types.not_found", "Member type not found", "No member type was found with this identifier." },
+    };
+
+    [Theory]
+    [MemberData(nameof(MemberTypeMessages))]
+    public void The_shipped_message_file_holds_each_message_of_brief_004(string code, string title, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        Assert.Equal(new ErrorMessage(title, detail), catalog.Get(code));
+    }
+
     /// <summary>
     /// Each case breaks one check and names the problem that check reports, so that a case cannot pass on a problem
     /// that another check reports first.

@@ -45,7 +45,7 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
     /// (brief 004, part 7). The path, the query, and the header are those of the operation in the focused contract.
     /// The bearer handler sends this GET once more after a 401 (EX-009).
     /// </remarks>
-    public async Task<ListMemberTypeLimitsGatewayResult> ListMemberTypeLimitsAsync(CancellationToken cancellationToken)
+    public async Task<ListGatewayResult<MemberTypeRuleEntry>> ListMemberTypeLimitsAsync(CancellationToken cancellationToken)
     {
         var httpClient = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, ListRulesPathAndQuery));
@@ -57,26 +57,26 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
             var statusCode = (int)response.StatusCode;
             if (response.StatusCode != HttpStatusCode.OK)
             {
-                return ListFailed(ToListOutcome(Translate(statusCode)), statusCode);
+                return ListFailed(KohaFailures.OfStatus(statusCode), statusCode);
             }
 
             var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
             return KohaCirculationRuleLimitsMapper.TryMap(body, out var limitsByCode)
-                ? ListMemberTypeLimitsGatewayResult.Listed(limitsByCode)
-                : ListFailed(ListMemberTypeLimitsOutcome.InvalidResponse, statusCode);
+                ? ListGatewayResult<MemberTypeRuleEntry>.Listed(
+                    [.. limitsByCode.Select(pair => new MemberTypeRuleEntry(pair.Key, pair.Value))])
+                : ListFailed(KohaFailure.InvalidResponse, statusCode);
         }
         catch (KohaAuthenticationException)
         {
-            return ListFailed(ListMemberTypeLimitsOutcome.AuthenticationFailed, statusCode: null);
+            return ListFailed(KohaFailure.AuthenticationFailed, statusCode: null);
         }
-        catch (HttpRequestException exception)
+        catch (HttpRequestException)
         {
-            LogListUnreachable(exception.HttpRequestError);
-            return ListMemberTypeLimitsGatewayResult.Failed(ListMemberTypeLimitsOutcome.Unavailable);
+            return ListFailed(KohaFailure.Unavailable, statusCode: null);
         }
         catch (TimeoutException)
         {
-            return ListFailed(ListMemberTypeLimitsOutcome.Unavailable, statusCode: null);
+            return ListFailed(KohaFailure.Unavailable, statusCode: null);
         }
     }
 
@@ -84,7 +84,7 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
     /// Sends <c>PUT /circulation_rules</c> exactly one time (EX-010), with the context of the member type for all
     /// libraries and all item types, and exactly the seven rules of brief 004, part 3.
     /// </summary>
-    public async Task<SetMemberTypeLimitsOutcome> SetMemberTypeLimitsAsync(
+    public async Task<MemberTypeWriteOutcome> SetMemberTypeLimitsAsync(
         string memberTypeCode,
         MemberTypeLimits limits,
         CancellationToken cancellationToken)
@@ -101,29 +101,28 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
         {
             var answer = await client.SetCirculationRulesAsync(ToRuleSet(memberTypeCode, limits), cancellationToken);
             return answer is JsonElement { ValueKind: JsonValueKind.Object }
-                ? SetMemberTypeLimitsOutcome.Set
-                : SetFailed(memberTypeCode, SetMemberTypeLimitsOutcome.InvalidResponse, statusCode: 200, errorCode: null);
+                ? MemberTypeWriteOutcome.Written
+                : SetFailed(memberTypeCode, KohaFailure.InvalidResponse, statusCode: 200, kohaErrorCode: null);
         }
         catch (KohaServiceException exception)
         {
             return SetFailed(
                 memberTypeCode,
-                ToSetOutcome(Translate(exception.StatusCode)),
+                KohaFailures.OfStatus(exception.StatusCode),
                 exception.StatusCode,
                 (exception as KohaServiceException<Error>)?.Result?.Error_code);
         }
         catch (KohaAuthenticationException)
         {
-            return SetFailed(memberTypeCode, SetMemberTypeLimitsOutcome.AuthenticationFailed, statusCode: null, errorCode: null);
+            return SetFailed(memberTypeCode, KohaFailure.AuthenticationFailed, statusCode: null, kohaErrorCode: null);
         }
-        catch (HttpRequestException exception)
+        catch (HttpRequestException)
         {
-            LogSetUnreachable(memberTypeCode, exception.HttpRequestError);
-            return SetMemberTypeLimitsOutcome.Unavailable;
+            return SetFailed(memberTypeCode, KohaFailure.Unavailable, statusCode: null, kohaErrorCode: null);
         }
         catch (TimeoutException)
         {
-            return SetFailed(memberTypeCode, SetMemberTypeLimitsOutcome.Unavailable, statusCode: null, errorCode: null);
+            return SetFailed(memberTypeCode, KohaFailure.Unavailable, statusCode: null, kohaErrorCode: null);
         }
     }
 
@@ -152,68 +151,27 @@ internal sealed partial class KohaMemberTypeLimitsAdapter(
             },
         };
 
-    /// <summary>
-    /// The last three rows of the translation table of brief 004, part 3, which are the same for every operation, for
-    /// an answer of Koha that is not the expected 200. A 401 on the read arrives here only after the one retry.
-    /// </summary>
-    private static KohaFailure Translate(int statusCode) => statusCode switch
+    private ListGatewayResult<MemberTypeRuleEntry> ListFailed(KohaFailure failure, int? statusCode)
     {
-        401 or 403 => KohaFailure.AuthenticationFailed,
-        429 or (>= 500 and <= 599) => KohaFailure.Unavailable,
-        _ => KohaFailure.InvalidResponse,
-    };
-
-    private static ListMemberTypeLimitsOutcome ToListOutcome(KohaFailure failure) => failure switch
-    {
-        KohaFailure.AuthenticationFailed => ListMemberTypeLimitsOutcome.AuthenticationFailed,
-        KohaFailure.Unavailable => ListMemberTypeLimitsOutcome.Unavailable,
-        _ => ListMemberTypeLimitsOutcome.InvalidResponse,
-    };
-
-    private static SetMemberTypeLimitsOutcome ToSetOutcome(KohaFailure failure) => failure switch
-    {
-        KohaFailure.AuthenticationFailed => SetMemberTypeLimitsOutcome.AuthenticationFailed,
-        KohaFailure.Unavailable => SetMemberTypeLimitsOutcome.Unavailable,
-        _ => SetMemberTypeLimitsOutcome.InvalidResponse,
-    };
-
-    private ListMemberTypeLimitsGatewayResult ListFailed(ListMemberTypeLimitsOutcome outcome, int? statusCode)
-    {
-        LogListFailure(outcome, statusCode);
-        return ListMemberTypeLimitsGatewayResult.Failed(outcome);
+        LogListFailure(KohaFailures.InternalCode(failure), statusCode);
+        return ListGatewayResult<MemberTypeRuleEntry>.Failed(ListOutcomes.Of(failure));
     }
 
-    private SetMemberTypeLimitsOutcome SetFailed(
+    private MemberTypeWriteOutcome SetFailed(
         string memberTypeCode,
-        SetMemberTypeLimitsOutcome outcome,
+        KohaFailure failure,
         int? statusCode,
-        string? errorCode)
+        string? kohaErrorCode)
     {
-        LogSetFailure(memberTypeCode, outcome, statusCode, errorCode);
-        return outcome;
+        LogSetFailure(memberTypeCode, KohaFailures.InternalCode(failure), statusCode, KohaFailures.LoggableErrorCode(kohaErrorCode));
+        return MemberTypeWriteOutcomeMapper.FromFailure(failure);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listCirculationRules failed: {Outcome}, Koha status {StatusCode}.")]
-    private partial void LogListFailure(ListMemberTypeLimitsOutcome outcome, int? statusCode);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listCirculationRules could not reach Koha: {HttpRequestError}.")]
-    private partial void LogListUnreachable(HttpRequestError httpRequestError);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listCirculationRules failed: {ErrorCode}, Koha status {KohaStatus}.")]
+    private partial void LogListFailure(string errorCode, int? kohaStatus);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Koha setCirculationRules for member type {MemberTypeCode} failed: {Outcome}, Koha status {StatusCode}, error_code {ErrorCode}.")]
-    private partial void LogSetFailure(string memberTypeCode, SetMemberTypeLimitsOutcome outcome, int? statusCode, string? errorCode);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha setCirculationRules for member type {MemberTypeCode} could not reach Koha: {HttpRequestError}.")]
-    private partial void LogSetUnreachable(string memberTypeCode, HttpRequestError httpRequestError);
-
-    /// <summary>The three failures that every Koha operation of this adapter can have.</summary>
-    private enum KohaFailure
-    {
-        AuthenticationFailed = 1,
-        Unavailable,
-        InvalidResponse,
-    }
+        Message = "Koha setCirculationRules for member type {MemberTypeCode} failed: {ErrorCode}, Koha status {KohaStatus}, Koha error_code {KohaErrorCode}.")]
+    private partial void LogSetFailure(string memberTypeCode, string errorCode, int? kohaStatus, string? kohaErrorCode);
 }

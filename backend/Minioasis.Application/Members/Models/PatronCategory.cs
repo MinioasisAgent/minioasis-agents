@@ -8,4 +8,7 @@ namespace Minioasis.Application.Members.Models;
 /// <param name="Name">The category's name, which may be missing or empty.</param>
 /// <param name="EnrolmentFee">The enrolment fee, 0 when the category has none.</param>
 /// <param name="IsStaff">True when the category is of the category type "Staff".</param>
-public sealed record PatronCategory(string Code, string? Name, decimal EnrolmentFee, bool IsStaff);
+/// <param name="MembershipMonths">
+/// The membership length in months, or null when Koha holds no usable value for it (brief 004, part 3).
+/// </param>
+public sealed record PatronCategory(string Code, string? Name, decimal EnrolmentFee, bool IsStaff, int? MembershipMonths = null);

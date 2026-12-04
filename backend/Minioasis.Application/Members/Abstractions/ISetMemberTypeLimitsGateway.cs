@@ -13,7 +13,7 @@ public interface ISetMemberTypeLimitsGateway
     /// found among Koha's categories or has just created. The request is sent exactly one time (EX-010). Cancellation
     /// by the caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<SetMemberTypeLimitsOutcome> SetMemberTypeLimitsAsync(
+    Task<MemberTypeWriteOutcome> SetMemberTypeLimitsAsync(
         string memberTypeCode,
         MemberTypeLimits limits,
         CancellationToken cancellationToken);

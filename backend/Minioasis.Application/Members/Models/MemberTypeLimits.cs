@@ -1,3 +1,4 @@
+using Minioasis.Application.Members.Requests;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Minioasis.Application.Members.Models;
@@ -39,6 +40,34 @@ public sealed record MemberTypeLimits
     public decimal FinePerDay
     {
         get;
+    }
+
+    /// <summary>
+    /// Checks the body of a change of the limits, then the five limits, in the order of the table of brief 004, part
+    /// 3, and names the first that is not valid.
+    /// </summary>
+    public static bool TryCreate(
+        SetMemberTypeLimitsRequest request,
+        [NotNullWhen(true)] out MemberTypeLimits? limits,
+        out MemberTypeField invalidField)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.IsMalformed)
+        {
+            limits = null;
+            invalidField = MemberTypeField.Body;
+            return false;
+        }
+
+        return TryCreate(
+            request.BookLimit,
+            request.LoanDays,
+            request.Renewals,
+            request.RenewalDays,
+            request.FinePerDay,
+            out limits,
+            out invalidField);
     }
 
     /// <summary>

@@ -731,10 +731,12 @@ public sealed class MemberEndpointsTests
             services.RemoveAll<IListMemberGroupsGateway>();
             services.RemoveAll<IAddMemberGateway>();
             services.RemoveAll<IGetMemberGateway>();
+            services.RemoveAll<IListMemberTypeLimitsGateway>();
             services.AddSingleton<IListPatronCategoriesGateway>(koha);
             services.AddSingleton<IListMemberGroupsGateway>(koha);
             services.AddSingleton<IAddMemberGateway>(koha);
             services.AddSingleton<IGetMemberGateway>(koha);
+            services.AddSingleton<IListMemberTypeLimitsGateway>(koha);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, JsonObject body)

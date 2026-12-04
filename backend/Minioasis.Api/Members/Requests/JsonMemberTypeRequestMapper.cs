@@ -1,0 +1,94 @@
+using Minioasis.Application.Members.Requests;
+using System.Text.Json;
+
+namespace Minioasis.Api.Members.Requests;
+
+/// <summary>
+/// Converts the bodies of <c>addMemberType</c> and <c>setMemberTypeLimits</c> into the requests of the use cases. It
+/// decides nothing about a value: it passes on the name when it is a JSON string, each number as the text of the JSON
+/// number exactly as the client wrote it, and null for anything else, and Application applies every rule in the order
+/// of brief 004, part 3 (CD-002). A property that the contract does not name is ignored.
+/// </summary>
+internal static class JsonMemberTypeRequestMapper
+{
+    public static async Task<AddMemberTypeRequest> ReadAddAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        using var document = await ReadObjectAsync(request, cancellationToken);
+        if (document is null)
+        {
+            return AddMemberTypeRequest.Malformed;
+        }
+
+        var body = document.RootElement;
+        return new AddMemberTypeRequest(
+            Text(body, "name"),
+            Number(body, "bookLimit"),
+            Number(body, "enrolmentFee"),
+            Number(body, "membershipMonths"),
+            Number(body, "loanDays"),
+            Number(body, "renewals"),
+            Number(body, "renewalDays"),
+            Number(body, "finePerDay"));
+    }
+
+    public static async Task<SetMemberTypeLimitsRequest> ReadSetLimitsAsync(
+        string id,
+        HttpRequest request,
+        CancellationToken cancellationToken)
+    {
+        using var document = await ReadObjectAsync(request, cancellationToken);
+        if (document is null)
+        {
+            return SetMemberTypeLimitsRequest.Malformed(id);
+        }
+
+        var body = document.RootElement;
+        return new SetMemberTypeLimitsRequest(
+            id,
+            Number(body, "bookLimit"),
+            Number(body, "loanDays"),
+            Number(body, "renewals"),
+            Number(body, "renewalDays"),
+            Number(body, "finePerDay"));
+    }
+
+    /// <summary>
+    /// The body as a JSON object, or <c>null</c> when the content type is not <c>application/json</c> or the body is
+    /// not a JSON object (brief 004, part 3), by the same rule of the content type as <c>addMember</c>.
+    /// </summary>
+    private static async Task<JsonDocument?> ReadObjectAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!JsonAddMemberRequestMapper.IsJson(request.ContentType))
+        {
+            return null;
+        }
+
+        JsonDocument document;
+        try
+        {
+            document = await JsonDocument.ParseAsync(request.Body, cancellationToken: cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            document.Dispose();
+            return null;
+        }
+
+        return document;
+    }
+
+    /// <summary>A property name is compared exactly. Anything but a JSON string is null.</summary>
+    private static string? Text(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>A property name is compared exactly. Anything but a JSON number is null.</summary>
+    private static string? Number(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
+}
