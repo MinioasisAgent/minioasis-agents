@@ -1,9 +1,9 @@
-- **Access:** Level 1
+- **Access:** Level 2
 - **Last Updated:** 2026-12-04
 
 # 004 — Manage member types
 
-- **Status:** draft
+- **Status:** approved
 - **Changes data in Koha:** yes
 - **Related:** `docs/briefs/003-add-member.md`, which is `approved` and which this brief changes in two places: the route `listMemberTypes` gains six values (part 3), and the add member form sets Expiry Date from the membership length (part 2, step 10). This brief also uses its error category "Conflict". `docs/briefs/001-get-item.md` (the Koha connection and the API error contract), `docs/briefs/002-staff-access-control.md` (who may call the API), `limitation.md` (a patron category cannot be changed or deleted)
 
