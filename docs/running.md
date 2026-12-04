@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-11-30
+- **Last Updated:** 2026-12-04
 
 # Running Minioasis
 
@@ -35,12 +35,13 @@ Each test run prints a warning that `VSTEST_ARTIFACTS_DIRECTORY` was not found a
 
 ## Run the API
 
-The API needs the three Koha settings of brief 001, part 3, and the three Cloudflare Access settings of brief 002, part 3. It refuses to start when one is missing, blank, or malformed, and the message names the setting and never its value.
+The API needs the three Koha settings of brief 001, part 3, the Koha setting `MINIOASIS_KOHA_LIBRARY_ID` of brief 003, part 3, and the three Cloudflare Access settings of brief 002, part 3. It refuses to start when one is missing, blank, or malformed, and the message names the setting and never its value.
 
 ```bash
 export MINIOASIS_KOHA_BASE_URL='https://koha.example.org'
 export MINIOASIS_KOHA_CLIENT_ID='…'
 export MINIOASIS_KOHA_CLIENT_SECRET='…'
+export MINIOASIS_KOHA_LIBRARY_ID='…'
 export MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN='https://<team>.cloudflareaccess.com'
 export MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE='…'
 export MINIOASIS_CLOUDFLARE_ACCESS_EMAIL='…'
@@ -51,9 +52,12 @@ The Koha base URL has no path; Minioasis adds `/api/v1`. `http` is accepted only
 
 | Setting | Value |
 | --- | --- |
+| `MINIOASIS_KOHA_LIBRARY_ID` | The code of the library in Koha that every new member belongs to, and in which the payment of the enrolment fee is recorded: 1 to 10 characters, as Koha's library codes are. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team's address at Cloudflare Access: an absolute `https` URL without a user name, password, path, query, or fragment. A trailing `/` and a port are accepted. `http` is never accepted. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag that Cloudflare shows on the page of the Access application. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one email address that may use Minioasis. Set it only where the application runs; it is never written in the repository. |
+
+Minioasis cannot check at startup that `MINIOASIS_KOHA_LIBRARY_ID` names a library that Koha has. A wrong value shows itself at the first add: every `POST /api/v1/members` answers 502, and its warning in the log, `Koha addPatron failed in members.add`, holds Koha's status 400 and no `error_code`, because Koha answers an unknown library without one.
 
 The signing keys are fetched from `<team domain>/cdn-cgi/access/certs` on the first request, not at startup, so the API starts even when Cloudflare cannot be reached. Until the keys can be fetched, every request is answered 503.
 
@@ -76,11 +80,21 @@ curl -i -H "Cf-Access-Jwt-Assertion: $TOKEN" -H 'X-Requested-With: XMLHttpReques
   http://localhost:5000/api/v1/items/12
 ```
 
-The port is the one that `dotnet run` prints. The API has one route, `GET /api/v1/items/{id}`.
+The port is the one that `dotnet run` prints. The API has these routes:
+
+| Method | Route | Brief |
+| --- | --- | --- |
+| GET | `/api/v1/items/{id}` | 001 |
+| POST | `/api/v1/members` | 003 |
+| GET | `/api/v1/members/{id}` | 003 |
+| GET | `/api/v1/member-types` | 003 |
+| GET | `/api/v1/member-groups` | 003 |
+
+`POST /api/v1/members` needs the header `Content-Type: application/json` and a JSON object as its body, as `contracts/minioasis.openapi.json` describes.
 
 ## Run the test Koha checks
 
-The test Koha checks (`TS-013`) are in `backend/Minioasis.Koha.Tests/TestKoha/`, for brief 001, and in `backend/Minioasis.Api.Tests/TestKoha/`, for brief 002. Each carries the xUnit trait `Category=TestKoha`. Run them alone with:
+The test Koha checks (`TS-013`) are in `backend/Minioasis.Koha.Tests/TestKoha/`, for briefs 001 and 003, and in `backend/Minioasis.Api.Tests/TestKoha/`, for brief 002. Each carries the xUnit trait `Category=TestKoha`. Run them alone with:
 
 ```bash
 dotnet test minioasis.slnx --filter "Category=TestKoha"
@@ -89,6 +103,8 @@ dotnet test minioasis.slnx --filter "Category=TestKoha"
 They read the five `MINIOASIS_TEST_KOHA_*` variables. `MINIOASIS_TEST_KOHA_BASE_URL` has the format of `MINIOASIS_KOHA_BASE_URL`, with `https://`. When any of the five is missing or blank, each check reports itself as skipped, so `scripts/preflight.sh` and CI pass without them. When all five are set, `dotnet test minioasis.slnx` and `scripts/preflight.sh` run them too. A skipped check is "test Koha: not run", never a pass.
 
 The checks add the two Cloudflare Access headers through a test-only handler. The checks for behaviors 1 and 5 create a bibliographic record with one item, and delete both. The barcode starts with `MO` and is unique per run.
+
+The checks of brief 003 add members through the application's use cases, and delete every patron that they create. Each last name starts with `MO` and is unique per run. Before a patron is deleted, the check records a payment of what the patron still owes, because Koha refuses to delete a patron who owes money. The checks of behaviors 1, 9, 10, 14, 21, and 25 need what `koha-config.md`, section 2, lists: a member type with the enrolment fee 0, a member type with a fee of more than 0, and at least one value in `Bsort1`, besides the patron attribute type `IC` and the preferences. Each check takes the member types and the group from Koha's own lists, and fails with a message that names what the test Koha does not hold.
 
 The check for behavior 16 of brief 002 asks the test Koha's address with the Cloudflare Access service token, and takes the application token that Cloudflare returns in the cookie `CF_Authorization`. It reads the team domain and the audience from that token, starts the API with them, and lets the API fetch the real signing keys from the team's `/cdn-cgi/access/certs`. It needs the session's network to reach the team's address at Cloudflare. It prints no value that it reads.
 
@@ -100,14 +116,22 @@ The clients are generated by NSwag 14.7.1, pinned in `backend/dotnet-tools.json`
 dotnet tool restore
 dotnet nswag run nswag.json /variables:Contract=oauth,Feature=OAuth,FeatureSingular=OAuth
 dotnet nswag run nswag.json /variables:Contract=items,Feature=Items,FeatureSingular=Item
+dotnet nswag run nswag.json /variables:Contract=patrons,Feature=Patrons,FeatureSingular=Patron
+dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory
+dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=AuthorisedValues,FeatureSingular=AuthorisedValue
 ```
 
 | Contract | Output |
 | --- | --- |
 | `contracts/oauth.openapi.json` | `backend/Minioasis.Koha/Generated/OAuth/` |
 | `contracts/items.openapi.json` | `backend/Minioasis.Koha/Generated/Items/` |
+| `contracts/patrons.openapi.json` | `backend/Minioasis.Koha/Generated/Patrons/` |
+| `contracts/patron_categories.openapi.json` | `backend/Minioasis.Koha/Generated/PatronCategories/` |
+| `contracts/authorised_values.openapi.json` | `backend/Minioasis.Koha/Generated/AuthorisedValues/` |
 
-`nswag.json` excludes the header parameter `x-koha-embed`: NSwag 14.7.1 generates code for it that does not compile, and Minioasis does not send it.
+`nswag.json` excludes two header parameters, because NSwag 14.7.1 generates code for each that does not compile: `x-koha-embed` and `x-koha-override`. Minioasis never sends `x-koha-override` (brief 003, part 4). It sends `x-koha-embed` only with `getPatron`, and adds it in the adapter, `KohaGetMemberAdapter`, which builds that one request itself (brief 003, part 7).
+
+`backend/Minioasis.Koha/Generated/Patrons/GeneratedKohaPatronClient.Serialization.cs` is handwritten and is not generated. It sets the serializer of the generated patrons client to leave out every property that holds its default value, so that the create and the payment send only the fields that the adapter sets (brief 003, part 7). NSwag does not create, change, or delete it, so it stays when the client is regenerated.
 
 ## The frontend
 
