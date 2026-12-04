@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * List the member types
-         * @description Brief 003. Every patron category that Koha holds, ordered by name. The list has no paging.
+         * @description Brief 003. Every patron category that Koha's list returns. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.
          */
         get: operations["listMemberTypes"];
         put?: never;
@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * List the member groups
-         * @description Brief 003. Every authorised value of Koha's category Bsort1, ordered by description. The list has no paging.
+         * @description Brief 003. Every authorised value of Koha's category Bsort1 that Koha's list returns. An entry without a description in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.
          */
         get: operations["listMemberGroups"];
         put?: never;
@@ -128,9 +128,9 @@ export interface components {
         };
         /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. An optional text field that is absent, null, or empty after its white space is removed counts as absent. */
         NewMember: {
-            /** @description 1 to 100 characters. White space around the value is removed before it is checked. */
+            /** @description 1 to 35 characters. White space around the value is removed before it is checked. */
             firstName: string;
-            /** @description 1 to 100 characters. White space around the value is removed before it is checked. */
+            /** @description 1 to 35 characters. White space around the value is removed before it is checked. */
             lastName: string;
             /** @description Optional. The whole Chinese name, at most 100 characters. White space around the value is removed before it is checked. */
             chineseName?: string | null;
@@ -138,13 +138,13 @@ export interface components {
             dateEnrolled: string;
             /** @description A calendar date written as YYYY-MM-DD, later than dateEnrolled. */
             expiryDate: string;
-            /** @description The id of an entry of listMemberTypes. */
+            /** @description The id of an entry of listMemberTypes, 1 to 10 characters. White space around the value is removed before it is checked. */
             memberTypeId: string;
-            /** @description The id of an entry of listMemberGroups. */
+            /** @description The id of an entry of listMemberGroups, 1 to 80 characters. White space around the value is removed before it is checked. */
             groupId: string;
             /** @description Exactly male or female. */
             gender: string;
-            /** @description The identity card or passport number. The backend removes its spaces and hyphens and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member. */
+            /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member. */
             ic: string;
             /** @description 1 to 32 characters. White space around the value is removed before it is checked. */
             mobile: string;
@@ -161,9 +161,9 @@ export interface components {
             id: string;
             /** @description The card number that Koha generated. */
             cardNumber: string;
-            /** @description Koha's firstname. */
+            /** @description The first name as Koha stored it. */
             firstName: string;
-            /** @description Koha's surname. */
+            /** @description The last name as Koha stored it, which Koha can change to upper case. */
             lastName: string;
         };
         /** @description One member type, which is a Koha patron category. */
@@ -396,7 +396,7 @@ export interface operations {
                     "application/json": components["schemas"]["Member"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewMember, and the code names the first one that is not valid; members.invalid_request means that the body is not a JSON object. Each title and detail is in brief 003, part 3. Koha is called only to check the member type and the group, after every other field is valid. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewMember, without a call to Koha, and the code names the first one that is not valid; members.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the member type exists, and then whether the group exists; both comparisons are exact and distinguish letter case. Each title and detail is in brief 003, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
