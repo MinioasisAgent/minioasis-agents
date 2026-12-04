@@ -146,7 +146,7 @@ export interface components {
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
         };
-        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
+        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
         NewMember: {
             /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
             firstName: string;
@@ -178,11 +178,11 @@ export interface components {
             city?: string | null;
             /** @description Optional. The state, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
             state?: string | null;
-            /** @description Optional. The postcode, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            /** @description Optional. The postcode, at most 32 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
             postcode?: string | null;
             /** @description Optional. The country, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
             country?: string | null;
-            /** @description Optional. For the library's internal use. At most 1000 characters. White space around the value is removed before it is checked. */
+            /** @description Optional. For the library's internal use. At most 1000 characters, none of which is < or >. White space around the value is removed before it is checked. */
             note?: string | null;
         };
         /** @description The member that was added (brief 003, part 3). */
@@ -214,7 +214,7 @@ export interface components {
             /** @description The authorised value's description. */
             name: string;
         };
-        /** @description One member's record (brief 003, part 3). Every property except id is null when Koha holds no value for it. */
+        /** @description One member's record (brief 003, part 3). Every property except id is null when Koha holds no value for it or holds an empty string. */
         MemberRecord: {
             /** @description Koha's patron_id, as a decimal string. */
             id: string;
@@ -544,7 +544,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. The exceptions that getItem's id describes for U+0000, an empty id, ".", and ".." apply here too.
+                 * @description The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. The exception that getItem's id describes for U+0000 applies here too. An empty id or "." leaves the request GET /api/v1/members, which matches the route of addMember, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With ".." the request is GET /api/v1/, which matches no route, and the answer is 404 with the code not_found.
                  * @example 42
                  */
                 id: string;
@@ -611,7 +611,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description With the code members.not_found, Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. With the code not_found, the path matches no route, as getItem describes. */
+            /** @description With the code members.not_found, Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is "..". */
             404: {
                 headers: {
                     [name: string]: unknown;
