@@ -149,6 +149,7 @@ The answers of brief 002 (401, the two 403 answers, and its 503) and the 404 and
 | A member type is a patron category that is not of Koha's category type "Staff". | So that the service account's category is never offered to staff. | 2026-12-04 |
 | Minioasis derives the code of a new type from its name. Staff do not type it. | Staff never see the code again. | 2026-12-04 |
 | Every signed-in staff member may add and change member types. | Minioasis has no staff roles. | 2026-12-04 |
+| The limits are changed with `PUT /api/v1/member-types/{id}/limits`. | The agent's recommendation after the brief check, in place of the route without `/limits` that the agent showed first. The reason is in the agent's decisions below. | 2026-12-04 |
 | The screen, the two forms, what can be changed, the allowed values, that a name cannot be used twice, and the three routes, as the maintainer read them in the session before this brief was written. | The agent's proposal, which the maintainer accepted by asking for the brief. | 2026-12-04 |
 
 **Made by the agent**
