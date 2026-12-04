@@ -9,7 +9,7 @@ tundx is the maintainer. Other files say "the maintainer" and mean tundx.
 
 ## 1. The project
 
-Minioasis is an application for library staff. It covers circulation and catalogue work. Its rules and its use of Koha must stay easy to understand as it grows.
+Minioasis is the one application that library staff use for all their daily work, such as members, circulation, and the catalogue. Staff never open Koha: only tundx administers it. Its rules and its use of Koha must stay easy to understand as it grows.
 
 It has two components. They share one thing: the API contract (`docs/process.md`, section 3).
 
