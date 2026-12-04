@@ -80,13 +80,17 @@ internal sealed partial class KohaGetMemberAdapter(
         }
     }
 
-    /// <summary>The body as JSON, or <c>null</c> when it is not JSON. The deadline handler has already buffered it.</summary>
+    /// <summary>
+    /// The body as JSON, or <c>null</c> when it is not JSON. The deadline handler has already buffered it. The bytes
+    /// are parsed as they are, and not decoded to text first, so that bytes which are not valid UTF-8 make the read of
+    /// that string fail instead of turning into replacement characters that staff would see as the member's data.
+    /// </summary>
     private static async Task<JsonDocument?> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         try
         {
-            return JsonDocument.Parse(text);
+            return await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
         }
         catch (JsonException)
         {
@@ -94,28 +98,61 @@ internal sealed partial class KohaGetMemberAdapter(
         }
     }
 
-    private static bool IsNotFound(JsonDocument? error) =>
-        error?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && root.TryGetProperty("error_code", out var code)
-        && code.ValueKind == JsonValueKind.String
-        && code.ValueEquals("not_found");
+    /// <summary>
+    /// Whether the <c>error_code</c> of a 404 is <c>not_found</c>. When the search for <c>error_code</c> meets a property
+    /// name that cannot be read, it is not, and the 404 is an invalid response.
+    /// </summary>
+    private static bool IsNotFound(JsonDocument? error)
+    {
+        try
+        {
+            return error?.RootElement is { ValueKind: JsonValueKind.Object } root
+                && root.TryGetProperty("error_code", out var code)
+                && code.ValueKind == JsonValueKind.String
+                && code.ValueEquals("not_found");
+        }
+        catch (InvalidOperationException)
+        {
+            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
+            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8.
+            return false;
+        }
+    }
 
     /// <summary>
     /// A JSON object whose <c>patron_id</c> is the requested number is the member. Each field is passed on when it is
     /// a string that is not empty, and is <c>null</c> otherwise, so that a record that lacks a field is still shown.
+    /// When a property name or a string value that this read meets cannot be read, the answer is an invalid response,
+    /// and not a field that is <c>null</c>: <c>null</c> would show staff a dash for text that Koha holds.
     /// </summary>
-    private GetMemberGatewayResult ToResult(JsonDocument? document, MemberId memberId)
-    {
-        if (document?.RootElement is not { ValueKind: JsonValueKind.Object } patron
-            || !patron.TryGetProperty("patron_id", out var patronId)
-            || patronId.ValueKind != JsonValueKind.Number
-            || !patronId.TryGetInt32(out var number)
-            || number != memberId.Value)
-        {
-            return Failed(KohaFailure.InvalidResponse, statusCode: 200);
-        }
+    private GetMemberGatewayResult ToResult(JsonDocument? document, MemberId memberId) =>
+        ReadMember(document, memberId) is { } member
+            ? GetMemberGatewayResult.Found(member)
+            : Failed(KohaFailure.InvalidResponse, statusCode: 200);
 
-        return GetMemberGatewayResult.Found(new GetMemberResponse(
+    private static GetMemberResponse? ReadMember(JsonDocument? document, MemberId memberId)
+    {
+        try
+        {
+            return document?.RootElement is { ValueKind: JsonValueKind.Object } patron
+                && patron.TryGetProperty("patron_id", out var patronId)
+                && patronId.ValueKind == JsonValueKind.Number
+                && patronId.TryGetInt32(out var number)
+                && number == memberId.Value
+                    ? ToMember(patron, memberId)
+                    : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // System.Text.Json throws InvalidOperationException when a property name or a string
+            // value holds an unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. The catch
+            // covers only the reads of the parsed answer.
+            return null;
+        }
+    }
+
+    private static GetMemberResponse ToMember(JsonElement patron, MemberId memberId) =>
+        new(
             memberId.ToString(),
             CardNumber: Text(patron, "cardnumber"),
             FirstName: Text(patron, "firstname"),
@@ -135,8 +172,7 @@ internal sealed partial class KohaGetMemberAdapter(
             State: Text(patron, "state"),
             Postcode: Text(patron, "postal_code"),
             Country: Text(patron, "country"),
-            Note: Text(patron, "staff_notes")));
-    }
+            Note: Text(patron, "staff_notes"));
 
     private static string? Text(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value)

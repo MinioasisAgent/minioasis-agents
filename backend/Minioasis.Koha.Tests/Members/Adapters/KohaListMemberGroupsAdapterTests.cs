@@ -78,6 +78,12 @@ public sealed class KohaListMemberGroupsAdapterTests
         { "entry with code null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"value":null,"description":"Family"}]"""), ListOutcome.InvalidResponse },
         { "entry with empty code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"value":"","description":"Family"}]"""), ListOutcome.InvalidResponse },
         { "entry with code number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"value":5,"description":"Family"}]"""), ListOutcome.InvalidResponse },
+        { "code with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"value":"F\ud800","description":"Family"}]"""), ListOutcome.InvalidResponse },
+        { "description with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"value":"FAMILY","description":"\udc00"}]"""), ListOutcome.InvalidResponse },
+        { "property name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"value":"FAMILY","d\ud800escription":"x"}]"""), ListOutcome.InvalidResponse },
+        { "description with invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"value":"FAMILY","description":"Fa#mily"}]""", "#"), ListOutcome.InvalidResponse },
+        { "500 that cannot be read", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"\ud800","e\ud800rror_code":"x"}"""), ListOutcome.Unavailable },
+        { "400 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.BadRequest, """{"error":"#","error_code":"#"}""", "#"), ListOutcome.InvalidResponse },
     };
 
     [Theory]

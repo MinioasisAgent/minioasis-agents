@@ -4,6 +4,7 @@ using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Requests;
 using Minioasis.Application.Members.Results;
+using Minioasis.Application.Members.UseCases;
 using Minioasis.Koha.Tests.Members.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -163,6 +164,82 @@ public sealed partial class KohaAddMemberAdapterTests
         Assert.Equal("7", result.Member.CardNumber);
     }
 
+    /// <summary>
+    /// A 201 whose text cannot be read: a string or a property name with an unpaired surrogate escape, or a string
+    /// with bytes that are not valid UTF-8. The escapes stand in the JSON text as written.
+    /// </summary>
+    public static TheoryData<string, Func<HttpResponseMessage>> UnreadableCreateAnswers => new()
+    {
+        { "surname escape", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling","surname":"\ud800"}""") },
+        { "cardnumber escape", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"12\udc003","firstname":"Mei Ling","surname":"Tan"}""") },
+        { "property name escape", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling","surname":"Tan","s\ud800urnamexx":"x"}""") },
+        { "surname invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling","surname":"T#an"}""", "#") },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnreadableCreateAnswers))]
+    public async Task Behavior_003_08_reports_a_201_that_cannot_be_read_as_an_invalid_response(
+        string name,
+        Func<HttpResponseMessage> answer)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var result = await AddAsync(host, KohaMembers.NewMember());
+
+        Assert.True(AddMemberOutcome.InvalidResponse == result.Outcome, $"{name}: got {result.Outcome}.");
+        var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Equal("koha.invalid_response", failure.Values["ErrorCode"]);
+        Assert.Equal(201, failure.Values["KohaStatus"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnreadableCreateAnswers))]
+    public async Task Behavior_003_27_sends_no_payment_when_a_201_of_the_create_cannot_be_read(
+        string name,
+        Func<HttpResponseMessage> answer)
+    {
+        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/v1/patron_categories" => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"M3","category_type":"A","enrolment_fee":30}]"""),
+            "/api/v1/authorised_value_categories/Bsort1/authorised_values" => KohaResponses.Json(HttpStatusCode.OK, """[{"value":"FAMILY","description":"Family"}]"""),
+            "/api/v1/patrons" => answer(),
+            _ => KohaMembers.PaymentRecorded(),
+        }));
+
+        var result = await host.Resolve<IAddMemberUseCase>()
+            .ExecuteAsync(KohaMembers.Valid(), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Error?.Definition.Code == "koha.invalid_response", $"{name}: got {result.Error?.Definition.Code}.");
+        Assert.DoesNotContain(host.Api.Requests, request => request.Uri.AbsolutePath.EndsWith("/account/credits", StringComparison.Ordinal));
+        Assert.Single(host.Api.Requests, request => request.Method == HttpMethod.Post);
+    }
+
+    /// <summary>
+    /// The payment is judged by its status alone, so a 201 whose text cannot be read is still recorded, and an
+    /// unreadable failure answer is still "not confirmed" with no exception.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Created, EnrolmentFeePayment.Recorded)]
+    [InlineData(HttpStatusCode.BadRequest, EnrolmentFeePayment.NotConfirmed)]
+    public async Task Behavior_003_25_reads_only_the_status_of_a_payment_answer_that_cannot_be_read(
+        HttpStatusCode status,
+        EnrolmentFeePayment expected)
+    {
+        foreach (var answer in new Func<HttpResponseMessage>[]
+        {
+            () => KohaResponses.Json(status, """{"account_line_id":91,"description":"\ud800","error":"\ud800","error_code":"x\udc00","n\ud800ame":1}"""),
+            () => KohaResponses.JsonWithInvalidUtf8(status, """{"account_line_id":91,"description":"#","error":"#","error_code":"#"}""", "#"),
+        })
+        {
+            using var host = new KohaTestHost(api: Answer(answer));
+
+            var payment = await PayAsync(host, 51, 30m);
+
+            Assert.Equal(expected, payment);
+        }
+    }
+
     [Fact]
     public async Task Behavior_003_08_returns_the_last_name_as_koha_stored_it()
     {
@@ -202,6 +279,8 @@ public sealed partial class KohaAddMemberAdapterTests
         { "400 errors list", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"Expected string - got null.","path":"/body/surname"}],"status":400}"""), AddMemberOutcome.InvalidResponse },
         { "400 HTML", () => KohaResponses.Json(HttpStatusCode.BadRequest, "<html></html>", "text/html"), AddMemberOutcome.InvalidResponse },
         { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), AddMemberOutcome.InvalidResponse },
+        { "400 that cannot be read", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"\ud800","e\ud800rror_code":"x"}"""), AddMemberOutcome.InvalidResponse },
+        { "500 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.InternalServerError, """{"error":"#","error_code":"#"}""", "#"), AddMemberOutcome.Unavailable },
         { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"A patron with that userid already exists","conflict":"userid"}"""), AddMemberOutcome.InvalidResponse },
         { "201 cardnumber null", () => KohaMembers.Created(51, null, "Mei Ling", "Tan"), AddMemberOutcome.InvalidResponse },
         { "201 cardnumber empty", () => KohaMembers.Created(51, "", "Mei Ling", "Tan"), AddMemberOutcome.InvalidResponse },

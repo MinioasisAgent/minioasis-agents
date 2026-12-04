@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Minioasis.Application;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Shared.Http;
@@ -42,6 +43,7 @@ internal sealed class KohaTestHost : IDisposable
         var collection = new ServiceCollection();
         collection.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
         collection.AddSingleton<TimeProvider>(Time);
+        collection.AddApplication();
         collection.AddKohaIntegration(configuration);
         collection.AddHttpClient(KohaClientNames.OAuth).ConfigurePrimaryHttpMessageHandler(() => OAuth);
         collection.AddHttpClient(KohaClientNames.Api).ConfigurePrimaryHttpMessageHandler(() => Api);
