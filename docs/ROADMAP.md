@@ -24,7 +24,7 @@ The order below is a proposal. The maintainer decides it.
 
 The maintainer orders these. None is approved.
 
-- **Find, edit, renew, and delete a member, the final appearance of the member's page, and recording the payment of the enrolment fee.** Deferred from brief 003. Finding a member comes first, because after a lost answer staff cannot find a new member in Minioasis (brief 003, part 8).
+- **Find, edit, renew, and delete a member, the final appearance of the member's page, and every payment other than the enrolment fee at the add (recording a payment later, showing what a member owes, fines, and renewal fees).** Deferred from brief 003. Finding a member comes first, because after a lost answer staff cannot find a new member in Minioasis (brief 003, part 8).
 - **A health endpoint,** for container and infrastructure monitoring.
 - **Item lookup by barcode,** and item status, availability, and location. Deferred from brief 001.
 - **Circulation and catalogue workflows,** for example check out, renew, holds, item search, and record edits.
