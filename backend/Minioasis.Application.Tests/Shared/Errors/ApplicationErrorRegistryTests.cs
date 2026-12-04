@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_and_002()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_002_and_003()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -65,6 +65,23 @@ public sealed class ApplicationErrorRegistryTests
             ["koha.authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,
             ["koha.invalid_response"] = ApplicationErrorCategory.DependencyInvalidResponse,
             ["koha.unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
+            ["members.ic_already_registered"] = ApplicationErrorCategory.Conflict,
+            ["members.invalid_address"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_chinese_name"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_date_enrolled"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_email"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_expiry_date"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_first_name"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_gender"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_group"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_ic"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_identifier"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_last_name"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_member_type"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_mobile"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_note"] = ApplicationErrorCategory.Validation,
+            ["members.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["members.not_found"] = ApplicationErrorCategory.NotFound,
             ["system.unexpected"] = ApplicationErrorCategory.Unexpected,
         };
 
@@ -78,6 +95,7 @@ public sealed class ApplicationErrorRegistryTests
     [Theory]
     [InlineData(ApplicationErrorCategory.Validation, true)]
     [InlineData(ApplicationErrorCategory.NotFound, true)]
+    [InlineData(ApplicationErrorCategory.Conflict, true)]
     [InlineData(ApplicationErrorCategory.DependencyInvalidResponse, false)]
     [InlineData(ApplicationErrorCategory.DependencyUnavailable, false)]
     [InlineData(ApplicationErrorCategory.DependencyAuthenticationFailed, false)]
@@ -94,6 +112,7 @@ public sealed class ApplicationErrorRegistryTests
             [
                 nameof(ApplicationErrorCategory.Validation),
                 nameof(ApplicationErrorCategory.NotFound),
+                nameof(ApplicationErrorCategory.Conflict),
                 nameof(ApplicationErrorCategory.DependencyInvalidResponse),
                 nameof(ApplicationErrorCategory.DependencyUnavailable),
                 nameof(ApplicationErrorCategory.DependencyAuthenticationFailed),
