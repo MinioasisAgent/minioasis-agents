@@ -22,7 +22,7 @@ Needed by every capability (brief 001, `docs/briefs/001-get-item.md`).
 | What | Where in Koha | Required value | Why |
 | --- | --- | --- | --- |
 | System preference `RESTOAuth2ClientCredentials` | Administration, System preferences | Enable | Minioasis authenticates with the OAuth 2.0 client credentials grant. |
-| The service account | Patrons | One patron record that exists only for Minioasis. It is a superlibrarian (the maintainer's decision, 2026-12-04). | Every call to Koha runs with this account's permissions. The permissions that the built capabilities need are `catalogue` and `borrowers: list_borrowers`. Brief 003 also needs `borrowers: edit_borrowers` and `updatecharges: remaining_permissions`. |
+| The service account | Patrons | One patron record that exists only for Minioasis. It is a superlibrarian (the maintainer's decision, 2026-12-04). | Every call to Koha runs with this account's permissions. The built capabilities need the permission `catalogue`. Brief 003 also needs `borrowers: edit_borrowers`, which covers the read of a member too, and `updatecharges: remaining_permissions`. |
 | The service account's API key | The patron's page, More, Manage API keys | One active key. Its client ID and secret are the values of `MINIOASIS_KOHA_CLIENT_ID` and `MINIOASIS_KOHA_CLIENT_SECRET`. | The credentials of the client credentials grant. They are secrets and are never written in the repository. |
 | The service account's library | The patron's record | The library that `MINIOASIS_KOHA_LIBRARY_ID` names | Koha limits the lists of patron categories and authorised values to what this library may use. |
 

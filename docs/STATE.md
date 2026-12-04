@@ -37,7 +37,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Next
 
-- Brief 003, add member (`docs/briefs/003-add-member.md`): the maintainer chose it on 2026-12-04 as the first staff capability, in place of check-in. The brief is a `draft` until the maintainer accepts its pull request. What Koha must hold for it is in `koha-config.md`. On 2026-12-04 the test Koha has `autoMemberNum` and the patron attribute type `IC`. It still lacks a group in `Bsort1` and a patron category that is not of the type "Staff", and the test Koha checks of the brief need both.
+- Brief 003, add member (`docs/briefs/003-add-member.md`): the maintainer chose it on 2026-12-04 as the first staff capability, in place of check-in. The brief is a `draft` until the maintainer accepts its pull request. What Koha must hold for it is in `koha-config.md`. On 2026-12-04 the test Koha has `autoMemberNum` and the patron attribute type `IC`. It still lacks a group in `Bsort1` and two permanent patron categories that are not of the type "Staff", one with the enrolment fee 0 and one with a fee of more than 0, and the test Koha checks of the brief need all three.
 - Brief 004, manage member types, follows add member (`docs/ROADMAP.md`). The brief is not written yet.
 - Check in is set aside (`docs/ROADMAP.md`).
 
