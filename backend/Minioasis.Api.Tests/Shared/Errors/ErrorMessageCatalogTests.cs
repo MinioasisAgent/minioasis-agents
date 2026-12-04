@@ -8,6 +8,7 @@ public sealed class ErrorMessageCatalogTests
 {
     private static readonly ApplicationErrorDefinition Visible = new("things.not_found", ApplicationErrorCategory.NotFound);
     private static readonly ApplicationErrorDefinition Internal = new("things.down", ApplicationErrorCategory.DependencyUnavailable);
+    private static readonly ApplicationErrorDefinition Conflicting = new("things.taken", ApplicationErrorCategory.Conflict);
     private static readonly HttpErrorDefinition Teapot = new("teapot", 418);
 
     private const string ValidJson = """
@@ -50,6 +51,40 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal(
             new ErrorMessage("Request refused", "This request did not come from Minioasis."),
             catalog.Get("request_refused"));
+    }
+
+    /// <summary>The titles and details of brief 003, part 3, word for word.</summary>
+    public static TheoryData<string, string, string> MemberMessages => new()
+    {
+        { "members.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "members.invalid_first_name", "Invalid first name", "The first name must have from 1 to 255 characters." },
+        { "members.invalid_last_name", "Invalid last name", "The last name must have from 1 to 255 characters." },
+        { "members.invalid_chinese_name", "Invalid Chinese name", "The Chinese name must have at most 255 characters." },
+        { "members.invalid_date_enrolled", "Invalid Date Enrolled", "Date Enrolled must be a valid date." },
+        { "members.invalid_expiry_date", "Invalid Expiry Date", "Expiry Date must be a valid date later than Date Enrolled." },
+        { "members.invalid_member_type", "Invalid member type", "Choose a member type from the list." },
+        { "members.invalid_group", "Invalid group", "Choose a group from the list." },
+        { "members.invalid_gender", "Invalid gender", "Choose Male or Female." },
+        { "members.invalid_ic", "Invalid IC", "The IC must have from 1 to 32 letters and digits." },
+        { "members.invalid_mobile", "Invalid mobile number", "The mobile number must have from 1 to 32 characters." },
+        { "members.invalid_email", "Invalid email", "The email must be a valid email address." },
+        { "members.invalid_address", "Invalid address", "Each part of the address must have at most 255 characters, and the postcode at most 32." },
+        { "members.invalid_note", "Invalid note", "The note must have at most 1000 characters and must not contain < or >." },
+        { "members.ic_already_registered", "IC already registered", "Another member already has this IC." },
+        { "members.invalid_identifier", "Invalid member identifier", "The member identifier must be a valid positive identifier." },
+        { "members.not_found", "Member not found", "No member was found with identifier {id}." },
+    };
+
+    [Theory]
+    [MemberData(nameof(MemberMessages))]
+    public void The_shipped_message_file_holds_each_message_of_brief_003(string code, string title, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        Assert.Equal(new ErrorMessage(title, detail), catalog.Get(code));
     }
 
     /// <summary>
@@ -171,6 +206,31 @@ public sealed class ErrorMessageCatalogTests
         { "blank detail", WithSecondMessage("""{ "title": "T", "detail": "" }"""), Incomplete },
         { "null title", WithSecondMessage("""{ "title": null, "detail": "D" }"""), Incomplete },
     };
+
+    [Fact]
+    public void Behavior_003_17_refuses_a_conflict_definition_without_a_message()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => ErrorMessageCatalog.Load(Registry(Visible, Conflicting), [Teapot], ValidJson));
+
+        Assert.Contains("The client-visible error things.taken has no message.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Behavior_003_17_loads_a_conflict_definition_with_its_message()
+    {
+        const string json = """
+            {
+              "things.not_found": { "title": "Thing not found", "detail": "No thing {id}." },
+              "things.taken": { "title": "Thing taken", "detail": "Another thing has this name." },
+              "teapot": { "title": "Teapot", "detail": "I am a teapot." }
+            }
+            """;
+
+        var catalog = ErrorMessageCatalog.Load(Registry(Visible, Conflicting), [Teapot], json);
+
+        Assert.Equal(new ErrorMessage("Thing taken", "Another thing has this name."), catalog.Get("things.taken"));
+    }
 
     [Theory]
     [MemberData(nameof(InconsistentMessageFiles))]

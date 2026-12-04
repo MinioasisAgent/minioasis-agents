@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Minioasis.Application.Items.UseCases;
+using Minioasis.Application.Members.UseCases;
 using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application;
@@ -16,6 +17,10 @@ public static class ApplicationServiceCollectionExtensions
 
         services.TryAddSingleton(ApplicationErrorRegistry.Default);
         services.AddScoped<IGetItemUseCase, GetItemUseCase>();
+        services.AddScoped<IAddMemberUseCase, AddMemberUseCase>();
+        services.AddScoped<IGetMemberUseCase, GetMemberUseCase>();
+        services.AddScoped<IListMemberTypesUseCase, ListMemberTypesUseCase>();
+        services.AddScoped<IListMemberGroupsUseCase, ListMemberGroupsUseCase>();
         return services;
     }
 }

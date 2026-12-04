@@ -1,0 +1,189 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Minioasis.Application.Members.Abstractions;
+using Minioasis.Application.Members.Models;
+using Minioasis.Application.Members.Outcomes;
+using Minioasis.Application.Members.Responses;
+using Minioasis.Application.Members.Results;
+using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Koha.Shared.Http;
+using Minioasis.Koha.Shared.Options;
+using System.Net.Http.Headers;
+using System.Text.Json;
+
+namespace Minioasis.Koha.Members.Adapters;
+
+/// <summary>
+/// Reads one patron with its extended attributes from Koha (<c>getPatron</c>), and translates Koha's answer into an
+/// outcome (brief 003, part 3; ER-010).
+/// </summary>
+/// <remarks>
+/// The request is built here and not by the generated client, for two reasons that brief 003, part 7, records. The
+/// generated method cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes because NSwag 14.7.1
+/// generates code for it that does not compile. And the generated method reads the whole answer into the generated
+/// <c>Patron</c> type, which fails on the test Koha's <c>"self_renewal_available": 0</c>, where Koha's contract says
+/// boolean. The path, the method, and the header come from <c>getPatron</c> in <c>contracts/patrons.openapi.json</c>
+/// (EX-001), and only the fields that part 3 names are read from the answer.
+/// </remarks>
+internal sealed partial class KohaGetMemberAdapter(
+    IHttpClientFactory httpClientFactory,
+    IOptions<KohaOptions> options,
+    ILogger<KohaGetMemberAdapter> logger) : IGetMemberGateway
+{
+    private const string EmbedHeader = "x-koha-embed";
+    private const string ExtendedAttributes = "extended_attributes";
+
+    /// <summary>The code of the patron attribute type that holds the IC (brief 003, part 4).</summary>
+    private const string IcAttributeType = "IC";
+
+    public async Task<GetMemberGatewayResult> GetMemberAsync(MemberId memberId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(memberId);
+
+        var client = httpClientFactory.CreateClient(KohaClientNames.Api);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            new Uri(options.Value.ApiBaseAddress, $"patrons/{memberId}"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Add(EmbedHeader, ExtendedAttributes);
+
+        try
+        {
+            using var response = await client.SendAsync(request, cancellationToken);
+            var status = (int)response.StatusCode;
+            if (status == 200)
+            {
+                using var patron = await ReadJsonAsync(response, cancellationToken);
+                return ToResult(patron, memberId);
+            }
+
+            if (status == 404)
+            {
+                using var error = await ReadJsonAsync(response, cancellationToken);
+                if (IsNotFound(error))
+                {
+                    return GetMemberGatewayResult.Failed(GetMemberOutcome.NotFound);
+                }
+            }
+
+            return Failed(KohaFailures.OfStatus(status), status);
+        }
+        catch (KohaAuthenticationException)
+        {
+            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
+        }
+        catch (HttpRequestException)
+        {
+            return Failed(KohaFailure.Unavailable, statusCode: null);
+        }
+        catch (TimeoutException)
+        {
+            return Failed(KohaFailure.Unavailable, statusCode: null);
+        }
+    }
+
+    /// <summary>The body as JSON, or <c>null</c> when it is not JSON. The deadline handler has already buffered it.</summary>
+    private static async Task<JsonDocument?> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+        try
+        {
+            return JsonDocument.Parse(text);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsNotFound(JsonDocument? error) =>
+        error?.RootElement is { ValueKind: JsonValueKind.Object } root
+        && root.TryGetProperty("error_code", out var code)
+        && code.ValueKind == JsonValueKind.String
+        && code.ValueEquals("not_found");
+
+    /// <summary>
+    /// A JSON object whose <c>patron_id</c> is the requested number is the member. Each field is passed on when it is
+    /// a string that is not empty, and is <c>null</c> otherwise, so that a record that lacks a field is still shown.
+    /// </summary>
+    private GetMemberGatewayResult ToResult(JsonDocument? document, MemberId memberId)
+    {
+        if (document?.RootElement is not { ValueKind: JsonValueKind.Object } patron
+            || !patron.TryGetProperty("patron_id", out var patronId)
+            || patronId.ValueKind != JsonValueKind.Number
+            || !patronId.TryGetInt32(out var number)
+            || number != memberId.Value)
+        {
+            return Failed(KohaFailure.InvalidResponse, statusCode: 200);
+        }
+
+        return GetMemberGatewayResult.Found(new GetMemberResponse(
+            memberId.ToString(),
+            CardNumber: Text(patron, "cardnumber"),
+            FirstName: Text(patron, "firstname"),
+            LastName: Text(patron, "surname"),
+            ChineseName: Text(patron, "other_name"),
+            DateEnrolled: Text(patron, "date_enrolled"),
+            ExpiryDate: Text(patron, "expiry_date"),
+            MemberTypeId: Text(patron, "category_id"),
+            GroupId: Text(patron, "statistics_1"),
+            Gender: Gender(Text(patron, "gender")),
+            Ic: Ic(patron),
+            Mobile: Text(patron, "phone"),
+            Email: Text(patron, "email"),
+            AddressLine1: Text(patron, "address"),
+            AddressLine2: Text(patron, "address2"),
+            City: Text(patron, "city"),
+            State: Text(patron, "state"),
+            Postcode: Text(patron, "postal_code"),
+            Country: Text(patron, "country"),
+            Note: Text(patron, "staff_notes")));
+    }
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+        && value.GetString() is { Length: > 0 } text
+            ? text
+            : null;
+
+    private static MemberGender? Gender(string? kohaGender) => kohaGender switch
+    {
+        "M" => MemberGender.Male,
+        "F" => MemberGender.Female,
+        _ => null,
+    };
+
+    /// <summary>The value of the first extended attribute of the type <c>IC</c>, or <c>null</c>.</summary>
+    private static string? Ic(JsonElement patron)
+    {
+        if (!patron.TryGetProperty(ExtendedAttributes, out var attributes) || attributes.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (var attribute in attributes.EnumerateArray())
+        {
+            if (attribute.ValueKind == JsonValueKind.Object && Text(attribute, "type") == IcAttributeType)
+            {
+                return Text(attribute, "value");
+            }
+        }
+
+        return null;
+    }
+
+    private GetMemberGatewayResult Failed(KohaFailure failure, int? statusCode)
+    {
+        LogFailure(KohaFailures.InternalCode(failure), statusCode);
+        return GetMemberGatewayResult.Failed(failure switch
+        {
+            KohaFailure.AuthenticationFailed => GetMemberOutcome.AuthenticationFailed,
+            KohaFailure.Unavailable => GetMemberOutcome.Unavailable,
+            _ => GetMemberOutcome.InvalidResponse,
+        });
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha getPatron failed in members.get: {ErrorCode}, Koha status {KohaStatus}.")]
+    private partial void LogFailure(string errorCode, int? kohaStatus);
+}

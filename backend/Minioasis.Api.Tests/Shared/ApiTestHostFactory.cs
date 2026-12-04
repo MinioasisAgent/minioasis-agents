@@ -32,6 +32,7 @@ internal sealed class ApiTestHostFactory(
         ["MINIOASIS_KOHA_BASE_URL"] = "https://koha.test",
         ["MINIOASIS_KOHA_CLIENT_ID"] = "test-client",
         ["MINIOASIS_KOHA_CLIENT_SECRET"] = "test-secret",
+        ["MINIOASIS_KOHA_LIBRARY_ID"] = "MAIN",
         ["MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN"] = StaffTokens.TeamDomain,
         ["MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE"] = StaffTokens.Audience,
         ["MINIOASIS_CLOUDFLARE_ACCESS_EMAIL"] = StaffTokens.Email,

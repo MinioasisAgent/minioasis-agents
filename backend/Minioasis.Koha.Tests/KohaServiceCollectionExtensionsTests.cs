@@ -2,9 +2,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Members.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
+using Minioasis.Koha.Members.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
@@ -69,7 +71,19 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void Reads_the_three_settings_from_configuration()
+    public void Resolves_the_four_member_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaListPatronCategoriesAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronCategoriesGateway>());
+        Assert.IsType<KohaListMemberGroupsAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberGroupsGateway>());
+        Assert.IsType<KohaAddMemberAdapter>(scope.ServiceProvider.GetRequiredService<IAddMemberGateway>());
+        Assert.IsType<KohaGetMemberAdapter>(scope.ServiceProvider.GetRequiredService<IGetMemberGateway>());
+    }
+
+    [Fact]
+    public void Reads_the_four_settings_from_configuration()
     {
         using var services = BuildServices();
 
@@ -78,6 +92,7 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.Equal("https://koha.test", options.BaseUrl);
         Assert.Equal("client", options.ClientId);
         Assert.Equal("secret", options.ClientSecret);
+        Assert.Equal("MAIN", options.LibraryId);
     }
 
     [Fact]
@@ -114,6 +129,7 @@ public sealed class KohaServiceCollectionExtensionsTests
                 ["MINIOASIS_KOHA_BASE_URL"] = baseUrl,
                 ["MINIOASIS_KOHA_CLIENT_ID"] = "client",
                 ["MINIOASIS_KOHA_CLIENT_SECRET"] = "secret",
+                ["MINIOASIS_KOHA_LIBRARY_ID"] = "MAIN",
             })
             .Build();
         var services = new ServiceCollection();

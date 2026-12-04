@@ -57,7 +57,7 @@
 
       "includedOperationIds": [],
       "excludedOperationIds": [],
-      "excludedParameterNames": [ "x-koha-embed" ],
+      "excludedParameterNames": [ "x-koha-embed", "x-koha-override" ],
 
       "generateOptionalParameters": false,
 
