@@ -294,6 +294,105 @@ public sealed class KohaCirculationRuleLimitsMapperTests
         Assert.Empty(Map("""[{"context":{},"maxissueqty":"3"}]"""));
     }
 
+    /// <summary>
+    /// JSON string escapes that the JSON reader accepts but that hold an unpaired surrogate, so that .NET cannot read
+    /// them as text.
+    /// </summary>
+    public static TheoryData<string> UnreadableTexts => [@"\ud800", @"GOLD\ud83d", @"\udc00GOLD", @"\ud83d\ud83d"];
+
+    [Theory]
+    [MemberData(nameof(UnreadableTexts))]
+    public void Ignores_an_entry_whose_context_value_cannot_be_read_as_text(string unreadable)
+    {
+        foreach (var key in new[] { "patron_category_id", "library_id", "item_type_id" })
+        {
+            var entry = CirculationRuleJson.Entry("GOLD");
+            entry["context"]![key] = Placeholder;
+
+            var limits = Map(WithUnreadable(CirculationRuleJson.Array(entry, CirculationRuleJson.Entry("SPIKE")), unreadable));
+
+            Assert.True(limits.Keys.SequenceEqual(["SPIKE"]), $"{key}: got {string.Join(", ", limits.Keys)}.");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(UnreadableTexts))]
+    public void Gives_null_for_a_limit_whose_rule_value_cannot_be_read_as_text_and_keeps_the_other_limits(string unreadable)
+    {
+        var expected = new Dictionary<string, StoredMemberTypeLimits>
+        {
+            ["maxissueqty"] = new(null, 21, 2, 14, 0.5m),
+            ["issuelength"] = new(3, null, 2, 14, 0.5m),
+            ["renewalsallowed"] = new(3, 21, null, 14, 0.5m),
+            ["renewalperiod"] = new(3, 21, 2, null, 0.5m),
+            ["fine"] = new(3, 21, 2, 14, null),
+            ["lengthunit"] = new(3, null, 2, null, null),
+            ["chargeperiod"] = new(3, 21, 2, 14, null),
+        };
+
+        foreach (var (rule, limits) in expected)
+        {
+            var entry = CirculationRuleJson.Entry("GOLD");
+            entry[rule] = Placeholder;
+
+            var actual = Map(WithUnreadable(CirculationRuleJson.Array(entry), unreadable))["GOLD"];
+
+            Assert.True(limits == actual, $"{rule}: expected {limits}, got {actual}.");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(UnreadableTexts))]
+    public void Ignores_a_property_whose_name_cannot_be_read_as_text_in_an_entry_or_its_context(string unreadable)
+    {
+        var name = $"\"{unreadable}\"";
+        var first = $$"""{{{name}}:"9","context":{{{name}}:"*","item_type_id":"*","library_id":"*","patron_category_id":"GOLD"},"maxissueqty":"3"}""";
+        var last = $$"""{"context":{"item_type_id":"*","library_id":"*","patron_category_id":"SPIKE",{{name}}:"*"},"maxissueqty":"4",{{name}}:"9"}""";
+        var missing = $$"""{"context":{"library_id":"*","patron_category_id":"OTHER",{{name}}:"*"},"maxissueqty":"5",{{name}}:"9"}""";
+
+        var limits = Map($"[{first},{last},{missing}]");
+
+        Assert.Equal(["GOLD", "SPIKE"], limits.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal((3, (int?)null), (limits["GOLD"].BookLimit, limits["GOLD"].LoanDays));
+        Assert.Equal(4, limits["SPIKE"].BookLimit);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnreadableTexts))]
+    public void Refuses_an_entry_whose_only_context_name_cannot_be_read_as_text(string unreadable)
+    {
+        var body = $$"""[{"{{unreadable}}":{"item_type_id":"*","library_id":"*","patron_category_id":"GOLD"},"maxissueqty":"3"}]""";
+
+        Assert.False(KohaCirculationRuleLimitsMapper.TryMap(Encoding.UTF8.GetBytes(body), out var limits));
+        Assert.Null(limits);
+    }
+
+    [Fact]
+    public void Reads_an_answer_longer_than_several_blocks_of_16384_bytes()
+    {
+        var entries = Enumerable.Range(0, 300).Select(index => (JsonNode?)Padded(CirculationRuleJson.Entry($"C{index:000}"))).ToArray();
+        entries[299]!["maxissueqty"] = "7";
+        var json = CirculationRuleJson.Array(entries);
+
+        var limits = Map(json);
+
+        Assert.True(json.Length > 4 * 16_384);
+        Assert.Equal(300, limits.Count);
+        Assert.Equal(new StoredMemberTypeLimits(3, 21, 2, 14, 0.5m), limits["C000"]);
+        Assert.Equal(7, limits["C299"].BookLimit);
+    }
+
+    private const string Placeholder = "unreadable-placeholder";
+
+    private static string WithUnreadable(string json, string unreadable) =>
+        json.Replace($"\"{Placeholder}\"", $"\"{unreadable}\"", StringComparison.Ordinal);
+
+    private static JsonObject Padded(JsonObject entry)
+    {
+        entry["note"] = new string('n', 300);
+        return entry;
+    }
+
     private static IReadOnlyDictionary<string, StoredMemberTypeLimits> Map(string json)
     {
         Assert.True(KohaCirculationRuleLimitsMapper.TryMap(Encoding.UTF8.GetBytes(json), out var limits));

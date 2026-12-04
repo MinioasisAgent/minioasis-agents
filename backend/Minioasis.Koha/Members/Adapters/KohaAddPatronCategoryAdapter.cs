@@ -5,6 +5,7 @@ using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Outcomes;
 using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Http;
+using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
 using System.Net.Http.Headers;
 using System.Text;
@@ -110,18 +111,17 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
         }
     }
 
-    /// <summary>A JSON object whose <c>patron_category_id</c> is the code that was sent, compared exactly.</summary>
+    /// <summary>
+    /// A JSON object whose <c>patron_category_id</c> is the code that was sent, compared exactly. A code or a name that
+    /// cannot be read as text is read through <see cref="ReadableJson"/>, so it is not the code and throws nothing.
+    /// </summary>
     private static bool IsCategory(JsonDocument? answer, string code) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } category
-        && category.TryGetProperty("patron_category_id", out var id)
-        && id.ValueKind == JsonValueKind.String
-        && id.ValueEquals(code);
+        && ReadableJson.Text(ReadableJson.Properties(category), "patron_category_id") == code;
 
     private static string? ErrorCodeOf(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } error
-        && error.TryGetProperty("error_code", out var errorCode)
-        && errorCode.ValueKind == JsonValueKind.String
-            ? errorCode.GetString()
+            ? ReadableJson.Text(ReadableJson.Properties(error), "error_code")
             : null;
 
     private MemberTypeWriteOutcome Failed(string code, KohaFailure failure, int? statusCode, string? kohaErrorCode)

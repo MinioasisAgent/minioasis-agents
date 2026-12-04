@@ -66,6 +66,49 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         Assert.Equal(3, Assert.Single(result.Entries).Limits.BookLimit);
     }
 
+    [Fact]
+    public async Task Reads_a_list_longer_than_several_blocks_of_16384_bytes()
+    {
+        var entries = Enumerable.Range(0, 300).Select(index =>
+        {
+            var entry = CirculationRuleJson.Entry($"C{index:000}");
+            entry["note"] = new string('n', 300);
+            return (System.Text.Json.Nodes.JsonNode?)entry;
+        }).ToArray();
+        entries[299]!["maxissueqty"] = "7";
+        var json = CirculationRuleJson.Array(entries);
+        using var host = new KohaTestHost(api: Answer(() => RulesAnswer(json)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(json.Length > 4 * 16_384);
+        Assert.True(result.IsListed);
+        Assert.Equal(300, result.Entries.Count);
+        Assert.Equal(new StoredMemberTypeLimits(3, 21, 2, 14, 0.5m), result.Entries.Single(entry => entry.Code == "C000").Limits);
+        Assert.Equal(7, result.Entries.Single(entry => entry.Code == "C299").Limits.BookLimit);
+    }
+
+    [Theory]
+    [InlineData(@"\ud800")]
+    [InlineData(@"GOLD\ud83d")]
+    [InlineData(@"\udc00GOLD")]
+    public async Task Reads_a_list_with_a_text_that_cannot_be_read_as_text_without_an_exception(string unreadable)
+    {
+        var json = $$"""
+            [
+              {"context":{"item_type_id":"*","library_id":"*","patron_category_id":"{{unreadable}}"},"maxissueqty":"3"},
+              {"context":{"item_type_id":"*","library_id":"{{unreadable}}","patron_category_id":"OTHER"},"maxissueqty":"3"},
+              {"{{unreadable}}":"x","context":{"item_type_id":"*","library_id":"*","patron_category_id":"GOLD"},"maxissueqty":"{{unreadable}}","issuelength":"21","lengthunit":"days"}
+            ]
+            """;
+        using var host = new KohaTestHost(api: Answer(() => RulesAnswer(json)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal([new MemberTypeRuleEntry("GOLD", new StoredMemberTypeLimits(null, 21, null, null, null))], result.Entries);
+    }
+
     public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> ListAnswers => new()
     {
         { "401 twice", Unauthorized, ListOutcome.AuthenticationFailed },
@@ -264,6 +307,40 @@ public sealed class KohaMemberTypeLimitsAdapterTests
         using var host = new KohaTestHost(api: Answer(SetAnswer));
 
         Assert.Equal(MemberTypeWriteOutcome.Written, await SetAsync(host, "GOLD"));
+    }
+
+    [Fact]
+    public async Task Reports_a_200_with_a_json_object_longer_than_several_blocks_of_16384_bytes_as_set()
+    {
+        var json = $$$"""{"context":{"patron_category_id":"GOLD","library_id":"*","item_type_id":"*"},"note":"{{{new string('n', 70_000)}}}","rules":{"maxissueqty":"3"}}""";
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        Assert.Equal(MemberTypeWriteOutcome.Written, await SetAsync(host, "GOLD"));
+    }
+
+    [Fact]
+    public async Task Reports_a_200_with_a_json_object_that_holds_a_text_that_cannot_be_read_as_text_as_set()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """{"context":{"patron_category_id":"\ud800"},"\udc00":"x"}""")));
+
+        Assert.Equal(MemberTypeWriteOutcome.Written, await SetAsync(host, "GOLD"));
+    }
+
+    [Fact]
+    public async Task Translates_a_failed_write_whose_error_code_cannot_be_read_as_text_by_its_status()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.ServiceUnavailable,
+            """{"error":"\ud800","error_code":"\ud800"}""")));
+
+        var outcome = await SetAsync(host, "GOLD");
+
+        Assert.Equal(MemberTypeWriteOutcome.Unavailable, outcome);
+        var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+        Assert.Equal(503, entry.Values["KohaStatus"]);
+        Assert.Null(entry.Values["KohaErrorCode"]);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, MemberTypeWriteOutcome> SetAnswers => new()

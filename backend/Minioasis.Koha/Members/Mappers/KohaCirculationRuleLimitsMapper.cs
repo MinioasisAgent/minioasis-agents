@@ -1,4 +1,5 @@
 using Minioasis.Application.Members.Models;
+using Minioasis.Koha.Shared.Json;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
@@ -12,6 +13,10 @@ namespace Minioasis.Koha.Members.Mappers;
 /// <remarks>
 /// The entries are read by hand, not through the generated type, which sets <c>context</c> to an empty object when
 /// Koha sends none, so that an entry without a <c>context</c> object could not be told apart (brief 004, part 7).
+/// Every name and string is read through <see cref="ReadableJson"/>, so that one that cannot be read as text throws
+/// no exception: a context value that cannot be read is neither the code of a member type nor a star, so the entry is
+/// ignored; a rule value that cannot be read is not usable, so its limit is <c>null</c>; and a property whose name
+/// cannot be read is an unknown property.
 /// </remarks>
 internal static class KohaCirculationRuleLimitsMapper
 {
@@ -55,16 +60,20 @@ internal static class KohaCirculationRuleLimitsMapper
             }
 
             var limits = new Dictionary<string, StoredMemberTypeLimits>(StringComparer.Ordinal);
-            foreach (var entry in document.RootElement.EnumerateArray())
+            foreach (var element in document.RootElement.EnumerateArray())
             {
-                if (entry.ValueKind != JsonValueKind.Object
-                    || !entry.TryGetProperty("context", out var context)
-                    || context.ValueKind != JsonValueKind.Object)
+                if (element.ValueKind != JsonValueKind.Object)
                 {
                     return false;
                 }
 
-                if (MemberTypeCode(context) is { } code)
+                var entry = ReadableJson.Properties(element);
+                if (!entry.TryGetValue("context", out var context) || context.ValueKind != JsonValueKind.Object)
+                {
+                    return false;
+                }
+
+                if (MemberTypeCode(ReadableJson.Properties(context)) is { } code)
                 {
                     limits.TryAdd(code, ReadLimits(entry));
                 }
@@ -79,12 +88,12 @@ internal static class KohaCirculationRuleLimitsMapper
     /// The code of the member type whose rules for all libraries and all item types the context names, or null for
     /// any other context, also that of Koha's default rule.
     /// </summary>
-    private static string? MemberTypeCode(JsonElement context)
+    private static string? MemberTypeCode(IReadOnlyDictionary<string, JsonElement> context)
     {
-        var code = StringProperty(context, "patron_category_id");
+        var code = ReadableJson.Text(context, "patron_category_id");
         return code is not null and not All
-            && StringProperty(context, "library_id") == All
-            && StringProperty(context, "item_type_id") == All
+            && ReadableJson.Text(context, "library_id") == All
+            && ReadableJson.Text(context, "item_type_id") == All
                 ? code
                 : null;
     }
@@ -93,9 +102,9 @@ internal static class KohaCirculationRuleLimitsMapper
     /// The loan days, the renewal days, and the fine are counted in days only when <c>lengthunit</c> is <c>days</c>,
     /// and the fine is per day only when <c>chargeperiod</c> is 1 (brief 004, part 3).
     /// </summary>
-    private static StoredMemberTypeLimits ReadLimits(JsonElement entry)
+    private static StoredMemberTypeLimits ReadLimits(IReadOnlyDictionary<string, JsonElement> entry)
     {
-        var inDays = StringProperty(entry, "lengthunit") == "days";
+        var inDays = ReadableJson.Text(entry, "lengthunit") == "days";
         var chargedEachDay = IsOne(entry, "chargeperiod");
 
         return new StoredMemberTypeLimits(
@@ -107,17 +116,16 @@ internal static class KohaCirculationRuleLimitsMapper
     }
 
     /// <summary>A string of 1 to 9 ASCII digits, or a JSON number without a fraction from 0 to 999999999.</summary>
-    private static int? WholeNumber(JsonElement entry, string rule)
+    private static int? WholeNumber(IReadOnlyDictionary<string, JsonElement> entry, string rule)
     {
-        if (!entry.TryGetProperty(rule, out var value))
+        if (!entry.TryGetValue(rule, out var value))
         {
             return null;
         }
 
         if (value.ValueKind == JsonValueKind.String)
         {
-            var text = value.GetString()!;
-            return text.Length is >= 1 and <= 9 && text.All(char.IsAsciiDigit)
+            return ReadableJson.Text(value) is { Length: >= 1 and <= 9 } text && text.All(char.IsAsciiDigit)
                 ? int.Parse(text, NumberStyles.None, CultureInfo.InvariantCulture)
                 : null;
         }
@@ -134,17 +142,16 @@ internal static class KohaCirculationRuleLimitsMapper
     /// A string of at most 12 characters of ASCII digits with at most one <c>.</c> and at least one digit, or a JSON
     /// number of 0 or more.
     /// </summary>
-    private static decimal? Fine(JsonElement entry)
+    private static decimal? Fine(IReadOnlyDictionary<string, JsonElement> entry)
     {
-        if (!entry.TryGetProperty("fine", out var value))
+        if (!entry.TryGetValue("fine", out var value))
         {
             return null;
         }
 
         if (value.ValueKind == JsonValueKind.String)
         {
-            var text = value.GetString()!;
-            return text.Length <= MaximumFineLength
+            return ReadableJson.Text(value) is { Length: <= MaximumFineLength } text
                 && text.All(character => char.IsAsciiDigit(character) || character == '.')
                 && text.Count(character => character == '.') <= 1
                 && text.Any(char.IsAsciiDigit)
@@ -158,23 +165,20 @@ internal static class KohaCirculationRuleLimitsMapper
     }
 
     /// <summary>True when the rule is the string <c>1</c> or a JSON number whose value is 1.</summary>
-    private static bool IsOne(JsonElement entry, string rule)
+    private static bool IsOne(IReadOnlyDictionary<string, JsonElement> entry, string rule)
     {
-        if (!entry.TryGetProperty(rule, out var value))
+        if (!entry.TryGetValue(rule, out var value))
         {
             return false;
         }
 
         return value.ValueKind switch
         {
-            JsonValueKind.String => value.GetString() == "1",
+            JsonValueKind.String => ReadableJson.Text(value) == "1",
             JsonValueKind.Number => value.TryGetDecimal(out var number) && number == 1,
             _ => false,
         };
     }
-
-    private static string? StringProperty(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     /// <summary>Removes the trailing zeros that Koha's database adds, so that <c>0.500000</c> is 0.5.</summary>
     private static decimal Normalize(decimal value) => value / 1.0000000000000000000000000000m;

@@ -70,6 +70,67 @@ public sealed class KohaAddPatronCategoryAdapterTests
     }
 
     [Fact]
+    public async Task Reads_a_201_longer_than_several_blocks_of_16384_bytes()
+    {
+        var note = new string('n', 70_000);
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Created,
+            $$"""{"description":"{{note}}","patron_category_id":"GOLD","name":"Gold","default_privacy":"{{note}}"}""")));
+
+        Assert.Equal(MemberTypeWriteOutcome.Written, await AddAsync(host, "GOLD"));
+    }
+
+    [Theory]
+    [InlineData(@"\ud800")]
+    [InlineData(@"GOLD\ud83d")]
+    [InlineData(@"\udc00GOLD")]
+    public async Task Reports_a_201_whose_patron_category_id_cannot_be_read_as_text_as_an_invalid_response(string unreadable)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Created,
+            $$"""{"patron_category_id":"{{unreadable}}","name":"Gold"}""")));
+
+        Assert.Equal(MemberTypeWriteOutcome.InvalidResponse, await AddAsync(host, "GOLD"));
+    }
+
+    [Theory]
+    [InlineData(@"\ud800")]
+    [InlineData(@"nam\ud800")]
+    [InlineData(@"\ud83d\ud83d")]
+    public async Task Ignores_a_property_of_a_201_whose_name_cannot_be_read_as_text(string unreadable)
+    {
+        using var first = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Created,
+            $$"""{"{{unreadable}}":"x","patron_category_id":"GOLD"}""")));
+        using var last = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Created,
+            $$"""{"patron_category_id":"GOLD","{{unreadable}}":"x"}""")));
+        using var only = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.Created,
+            $$"""{"name":"Gold","{{unreadable}}":"GOLD"}""")));
+
+        Assert.Equal(MemberTypeWriteOutcome.Written, await AddAsync(first, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.Written, await AddAsync(last, "GOLD"));
+        Assert.Equal(MemberTypeWriteOutcome.InvalidResponse, await AddAsync(only, "GOLD"));
+    }
+
+    [Theory]
+    [InlineData("""{"error":"x","error_code":"\ud800"}""")]
+    [InlineData("""{"error":"x","error_code":"already_exists\udc00"}""")]
+    [InlineData("""{"error":"x","\ud800":"y"}""")]
+    public async Task Translates_a_failed_create_whose_error_code_cannot_be_read_as_text_by_its_status(string body)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Conflict, body)));
+
+        var outcome = await AddAsync(host, "GOLD");
+
+        Assert.Equal(MemberTypeWriteOutcome.InvalidResponse, outcome);
+        var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+        Assert.Equal(409, entry.Values["KohaStatus"]);
+        Assert.Null(entry.Values["KohaErrorCode"]);
+    }
+
+    [Fact]
     public async Task Reads_a_201_whose_content_type_names_a_charset_that_dotnet_does_not_know()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
