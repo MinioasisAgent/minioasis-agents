@@ -73,10 +73,34 @@ export interface paths {
         };
         /**
          * List the member types
-         * @description Brief 003. Every patron category that Koha's list returns and whose category type in Koha is not Staff. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.
+         * @description Briefs 003 and 004. Every patron category that Koha's list returns and whose category type in Koha is not Staff, with the limits that Koha's circulation rules hold for that category, every library, and every item type. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging. The backend makes two requests to Koha, one for the categories and one for the circulation rules. Until brief 004 is built, the backend makes only the request for the categories, and each of the six values after enrolmentFee is null.
          */
         get: operations["listMemberTypes"];
         put?: never;
+        /**
+         * Add a member type
+         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setMemberTypeLimits sets them (brief 004, part 8).
+         */
+        post: operations["addMemberType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member-types/{id}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the limits of a member type
+         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, and the fine per day of one member type, as Koha circulation rules for that category, every library, and every item type. All five are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all five.
+         */
+        put: operations["setMemberTypeLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -203,7 +227,7 @@ export interface components {
              */
             enrolmentFeePayment: "none" | "recorded" | "not_confirmed";
         };
-        /** @description One member type, which is a Koha patron category. */
+        /** @description One member type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the six values after enrolmentFee is null when Koha holds no usable value for it. */
         MemberType: {
             /** @description Koha's patron_category_id. */
             id: string;
@@ -211,6 +235,18 @@ export interface components {
             name: string;
             /** @description The enrolment fee of the type in Koha. 0 when the type has none. */
             enrolmentFee: number;
+            /** @description The membership length in months: Koha's enrolment_period of the category. */
+            membershipMonths: number | null;
+            /** @description How many items a member of this type may have on loan at once, counted over all item types: Koha's rule maxissueqty. */
+            bookLimit: number | null;
+            /** @description The length of a loan in days: Koha's rule issuelength, when the rule lengthunit of the same entry is days. */
+            loanDays: number | null;
+            /** @description How many times a loan may be renewed: Koha's rule renewalsallowed. */
+            renewals: number | null;
+            /** @description The length of a renewal in days: Koha's rule renewalperiod, when the rule lengthunit of the same entry is days. */
+            renewalDays: number | null;
+            /** @description The overdue fine for each day: Koha's rule fine, when the rule lengthunit of the same entry is days and the rule chargeperiod of the same entry is 1. */
+            finePerDay: number | null;
         };
         /** @description One group, which is an authorised value of Koha's category Bsort1. */
         MemberGroup: {
@@ -265,6 +301,38 @@ export interface components {
             /** @description Koha's staff_notes, as Koha returns it. It is plain text for the frontend. */
             note: string | null;
         };
+        /** @description The fields of the add member type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
+        NewMemberType: {
+            /** @description 1 to 50 characters. White space around the value is removed before it is checked. */
+            name: string;
+            /** @description A whole number from 1 to 99. */
+            bookLimit: number;
+            /** @description An amount from 0 to 9999.99. */
+            enrolmentFee: number;
+            /** @description A whole number from 1 to 120. */
+            membershipMonths: number;
+            /** @description A whole number from 1 to 365. */
+            loanDays: number;
+            /** @description A whole number from 0 to 99. */
+            renewals: number;
+            /** @description A whole number from 1 to 365. */
+            renewalDays: number;
+            /** @description An amount from 0 to 999.99. */
+            finePerDay: number;
+        };
+        /** @description The five limits of a member type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
+        MemberTypeLimits: {
+            /** @description A whole number from 1 to 99. */
+            bookLimit: number;
+            /** @description A whole number from 1 to 365. */
+            loanDays: number;
+            /** @description A whole number from 0 to 99. */
+            renewals: number;
+            /** @description A whole number from 1 to 365. */
+            renewalDays: number;
+            /** @description An amount from 0 to 999.99. */
+            finePerDay: number;
+        };
     };
     responses: {
         /** @description Brief 002. The header Cf-Access-Jwt-Assertion is missing or empty, or its token fails a check. The body never says which check failed. In production, Cloudflare Access can also answer 401 itself, before the request reaches the backend; that answer is not Problem Details (FE-004). */
@@ -315,7 +383,7 @@ export interface components {
                 };
             };
         };
-        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001 and 003): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. */
+        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. */
         ServerFailure: {
             headers: {
                 [name: string]: unknown;
@@ -666,14 +734,26 @@ export interface operations {
                     /**
                      * @example [
                      *       {
-                     *         "id": "M3",
+                     *         "id": "3BOOKMEMBE",
                      *         "name": "3-book member",
-                     *         "enrolmentFee": 10
+                     *         "enrolmentFee": 10,
+                     *         "membershipMonths": 12,
+                     *         "bookLimit": 3,
+                     *         "loanDays": 21,
+                     *         "renewals": 2,
+                     *         "renewalDays": 14,
+                     *         "finePerDay": 0.5
                      *       },
                      *       {
                      *         "id": "M5",
                      *         "name": "5-book member",
-                     *         "enrolmentFee": 20
+                     *         "enrolmentFee": 20,
+                     *         "membershipMonths": null,
+                     *         "bookLimit": null,
+                     *         "loanDays": null,
+                     *         "renewals": null,
+                     *         "renewalDays": null,
+                     *         "finePerDay": null
                      *       }
                      *     ]
                      */
@@ -682,6 +762,200 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addMemberType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "3-book member",
+                 *       "enrolmentFee": 10,
+                 *       "membershipMonths": 12,
+                 *       "bookLimit": 3,
+                 *       "loanDays": 21,
+                 *       "renewals": 2,
+                 *       "renewalDays": 14,
+                 *       "finePerDay": 0.5
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewMemberType"];
+            };
+        };
+        responses: {
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the seven other values are the values of the request. No value is taken from Koha's answers. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "3BOOKMEMBE",
+                     *       "name": "3-book member",
+                     *       "enrolmentFee": 10,
+                     *       "membershipMonths": 12,
+                     *       "bookLimit": 3,
+                     *       "loanDays": 21,
+                     *       "renewals": 2,
+                     *       "renewalDays": 14,
+                     *       "finePerDay": 0.5
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberType"];
+                };
+            };
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewMemberType, without a call to Koha, and the code names the first one that is not valid; member_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid book limit",
+                     *       "detail": "The book limit must be a whole number from 1 to 99.",
+                     *       "code": "member_types.invalid_book_limit",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "member_types.invalid_request" | "member_types.invalid_name" | "member_types.invalid_book_limit" | "member_types.invalid_enrolment_fee" | "member_types.invalid_membership_months" | "member_types.invalid_loan_days" | "member_types.invalid_renewals" | "member_types.invalid_renewal_days" | "member_types.invalid_fine_per_day";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Another member type already has this name, compared without regard to letter case and to white space around it. Nothing was created. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already used",
+                     *       "detail": "Another member type already has this name.",
+                     *       "code": "member_types.name_taken",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "member_types.name_taken";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    setMemberTypeLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The id of the member type, as listMemberTypes returns it. Its form is not checked: an id that no member type has gives 404 with the code member_types.not_found. An empty id leaves the request PUT /api/v1/member-types/limits, which matches no route, so the answer is 404 with the code not_found; the same holds for "." and "..".
+                 * @example 3BOOKMEMBE
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "bookLimit": 3,
+                 *       "loanDays": 21,
+                 *       "renewals": 2,
+                 *       "renewalDays": 14,
+                 *       "finePerDay": 0.5
+                 *     }
+                 */
+                "application/json": components["schemas"]["MemberTypeLimits"];
+            };
+        };
+        responses: {
+            /** @description The five limits are set in Koha. There is no body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A field is not valid. The fields are checked in the order of the properties of MemberTypeLimits, without a call to Koha, and the code names the first one that is not valid; member_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid loan days",
+                     *       "detail": "The loan days must be a whole number from 1 to 365.",
+                     *       "code": "member_types.invalid_loan_days",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "member_types.invalid_request" | "member_types.invalid_book_limit" | "member_types.invalid_loan_days" | "member_types.invalid_renewals" | "member_types.invalid_renewal_days" | "member_types.invalid_fine_per_day";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description With the code member_types.not_found, no member type has exactly this id; the comparison distinguishes letter case, and a patron category of Koha's type Staff is not a member type. With the code not_found, the path matches no route, which happens when the id is empty, ".", or "..". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Member type not found",
+                     *       "detail": "No member type was found with this identifier.",
+                     *       "code": "member_types.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "member_types.not_found" | "not_found";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

@@ -38,7 +38,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 ## Next
 
 - Brief 003, add member (`docs/briefs/003-add-member.md`): the maintainer chose it on 2026-12-04 as the first staff capability, in place of check-in. The maintainer accepted the brief on 2026-12-04, so it is `approved`, and it is not built yet. What Koha must hold for it is in `koha-config.md`. On 2026-12-04 the test Koha has `autoMemberNum` and the patron attribute type `IC`. It still lacks a group in `Bsort1` and two permanent patron categories that are not of the type "Staff", one with the enrolment fee 0 and one with a fee of more than 0, and the test Koha checks of the brief need all three.
-- Brief 004, manage member types, follows add member (`docs/ROADMAP.md`). The brief is not written yet.
+- Brief 004, manage member types (`docs/briefs/004-manage-member-types.md`), follows add member. The brief is a `draft` until the maintainer accepts its pull request. The API contract holds its two new routes and the six new values of a member type, none of which is built. Until brief 004 is built, the two routes do not exist, and `listMemberTypes`, as brief 003 builds it, answers `null` for each of the six values and reads only the patron categories. What Koha must hold for it is in `koha-config.md`, section 3. The test Koha holds the category `SPIKE` for its checks.
 - Check in is set aside (`docs/ROADMAP.md`).
 
 ## Recent decisions
