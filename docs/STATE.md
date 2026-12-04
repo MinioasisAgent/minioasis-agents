@@ -36,11 +36,11 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Next
 
-- The first staff capability, brief 003, when the maintainer chooses it (`docs/ROADMAP.md`).
+- Brief 003, check in: the maintainer chose it on 2026-12-03 as the first staff capability (`docs/ROADMAP.md`). The brief is not written yet.
 
 ## Recent decisions
 
-- Koha 26.11 (2026-12-03): the project moves from Koha 26.05 to Koha 26.11, the maintainer's decision. The reason is check-in, the first staff capability that the maintainer chose: Koha 26.05 has no REST route that returns an item, and Koha 26.11 adds `POST /checkins`, which Koha marks as experimental. The consequence is that every later brief takes its evidence from Koha 26.11. Briefs 001 and 002 keep the evidence that they recorded on Koha 26.05, and their test Koha checks passed again on Koha 26.11 on 2026-12-04. The focused contract `contracts/items.openapi.json` still gives the barcode a maximum length of 20 where Koha 26.11 documents 32. The generated client does not check that length, so no behavior differs, and the next change to that contract corrects it.
+- Koha 26.11 (2026-12-03): the project moves from Koha 26.05 to Koha 26.11, the maintainer's decision. The reason is check-in, the first staff capability that the maintainer chose: Koha 26.05 has no REST route that checks an item in, and Koha 26.11 adds `POST /checkins`, which Koha marks as experimental. The consequence is that every later brief takes its evidence from Koha 26.11. Briefs 001 and 002 keep the evidence that they recorded on Koha 26.05, and their test Koha checks passed again on Koha 26.11 on 2026-12-04. The two focused contracts, `contracts/oauth.openapi.json` and `contracts/items.openapi.json`, and their generated clients follow the Koha 26.11 contract since 2026-12-04 (`EX-002`): the barcode's maximum length is 32, and Koha's error answer has the optional property `policy`.
 - The test framework, xUnit v3 (`xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`), accepted by merging the foundation pull request.
 
 - The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend.md`). Its foundation exists since 2026-11-30. The joint check (`docs/process.md`, section 8) has not run yet, because no capability with a screen exists.

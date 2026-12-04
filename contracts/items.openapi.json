@@ -136,7 +136,7 @@
           },
           "external_id": {
             "description": "The item's barcode",
-            "maxLength": 20,
+            "maxLength": 32,
             "nullable": true,
             "type": "string"
           },
@@ -493,9 +493,166 @@
           "error_code": {
             "description": "Error code",
             "type": "string"
+          },
+          "policy": {
+            "description": "Current module policy for the user. Returned when the request was\nrefused because of it, so clients can refresh their view of it.\n",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/module_policy"
+              }
+            ]
           }
         },
         "additionalProperties": true
+      },
+      "module_policy": {
+        "type": "object",
+        "description": "Policy of a Koha module for the current user and library: what the module\nUI should offer, as the intersection of system preferences, user permissions\nand library context. It is informational, for clients to adapt the UI to it.\nThe server enforces every action regardless of it.\n",
+        "properties": {
+          "module": {
+            "type": "string",
+            "enum": [
+              "checkin"
+            ],
+            "description": "Module the policy applies to. The module-specific policy is returned in the attribute named after it."
+          },
+          "global": {
+            "$ref": "#/components/schemas/module_policy_global"
+          },
+          "checkin": {
+            "$ref": "#/components/schemas/checkin_policy"
+          }
+        },
+        "required": [
+          "module",
+          "global"
+        ],
+        "additionalProperties": false
+      },
+      "checkin_policy": {
+        "type": "object",
+        "description": "Policy of the check-in module, present when the policy `module` is `checkin`",
+        "properties": {
+          "exempt_fine": {
+            "type": "boolean",
+            "description": "Overdue fines can be forgiven on return (fines are charged and the user can write them off)"
+          },
+          "fine_notify_at_checkin": {
+            "type": "boolean",
+            "description": "The patron balance is shown after the check-in"
+          },
+          "forgive_hold_fees": {
+            "type": "boolean",
+            "description": "Charges for manually expired holds can be forgiven (a charge is configured and the user can write it off)"
+          },
+          "specify_return_date": {
+            "type": "boolean",
+            "description": "A return date can be specified for the check-in"
+          },
+          "dropbox_mode": {
+            "type": "boolean",
+            "description": "Book drop mode is available"
+          },
+          "dropbox_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Effective return date used in book drop mode"
+          },
+          "anonymous_patron_id": {
+            "description": "Internal identifier of the anonymous patron, used to recognise anonymized checkouts",
+            "nullable": true,
+            "type": "integer"
+          },
+          "confirm_item_parts": {
+            "type": "boolean",
+            "description": "Items with accompanying materials require a confirmation"
+          },
+          "holds_auto_fill": {
+            "type": "boolean",
+            "description": "Holds are automatically filled on check-in"
+          },
+          "holds_auto_fill_print_slip": {
+            "type": "boolean",
+            "description": "The hold slip is printed when a hold is automatically filled"
+          },
+          "waiting_notify_at_checkin": {
+            "type": "boolean",
+            "description": "Other holds waiting for the patron are shown after the check-in"
+          },
+          "display_hold_groups": {
+            "type": "boolean",
+            "description": "Hold group information is shown for holds found on check-in"
+          },
+          "recalls_enabled": {
+            "type": "boolean",
+            "description": "Recalls are enabled"
+          },
+          "transfers_block": {
+            "type": "boolean",
+            "description": "Transfers must be acted on before checking in other items"
+          },
+          "auto_confirm_transfer": {
+            "type": "boolean",
+            "description": "Transfers are confirmed without asking"
+          },
+          "show_all_checkins": {
+            "type": "boolean",
+            "description": "Items that were not checked out are listed too"
+          },
+          "max_returned_items": {
+            "type": "integer",
+            "description": "Maximum number of checked in items to list"
+          },
+          "block_return_withdrawn": {
+            "type": "boolean",
+            "description": "Withdrawn items cannot be checked in"
+          },
+          "block_return_lost": {
+            "type": "boolean",
+            "description": "Lost items cannot be checked in"
+          }
+        },
+        "required": [
+          "exempt_fine",
+          "fine_notify_at_checkin",
+          "forgive_hold_fees",
+          "specify_return_date",
+          "dropbox_mode",
+          "dropbox_date",
+          "anonymous_patron_id",
+          "confirm_item_parts",
+          "holds_auto_fill",
+          "holds_auto_fill_print_slip",
+          "waiting_notify_at_checkin",
+          "display_hold_groups",
+          "recalls_enabled",
+          "transfers_block",
+          "auto_confirm_transfer",
+          "show_all_checkins",
+          "max_returned_items",
+          "block_return_withdrawn",
+          "block_return_lost"
+        ],
+        "additionalProperties": false
+      },
+      "module_policy_global": {
+        "type": "object",
+        "description": "Policy keys common to all modules",
+        "properties": {
+          "audio_alerts": {
+            "type": "boolean",
+            "description": "Audio alerts are enabled"
+          },
+          "catalog_concerns": {
+            "type": "boolean",
+            "description": "Catalog concerns can be reported"
+          }
+        },
+        "required": [
+          "audio_alerts",
+          "catalog_concerns"
+        ],
+        "additionalProperties": false
       }
     }
   }
