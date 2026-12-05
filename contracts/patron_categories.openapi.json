@@ -118,6 +118,93 @@
           }
         },
         "description": "**Required permissions:**\n- `catalogue`: `1`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      },
+      "post": {
+        "x-mojo-to": "Patrons::Categories#add",
+        "operationId": "addCategory",
+        "tags": [
+          "categories"
+        ],
+        "summary": "Add category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/patron_category"
+              }
+            }
+          },
+          "description": "A JSON object containing information about the category",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Category added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/patron_category"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "parameters": "manage_patron_categories"
+          }
+        },
+        "description": "**Required permissions:**\n- `parameters`: `manage_patron_categories`"
       }
     }
   },

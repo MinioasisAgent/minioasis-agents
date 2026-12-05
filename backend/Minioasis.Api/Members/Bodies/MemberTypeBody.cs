@@ -3,11 +3,12 @@ using Minioasis.Application.Members.Responses;
 namespace Minioasis.Api.Members.Bodies;
 
 /// <summary>
-/// One entry of <c>listMemberTypes</c>, the schema <c>MemberType</c> of <c>contracts/minioasis.openapi.json</c>.
+/// One entry of <c>listMemberTypes</c>, and the answer of <c>addMemberType</c>: the schema <c>MemberType</c> of
+/// <c>contracts/minioasis.openapi.json</c>.
 /// </summary>
 /// <remarks>
-/// The six values after <see cref="EnrolmentFee"/> come from Koha's circulation rules, which brief 004 reads. Until
-/// brief 004 is built, the contract says that each of them is <c>null</c>.
+/// The membership length comes from the patron category, and the five limits from Koha's circulation rules (brief
+/// 004, part 3). Each of the six is <c>null</c> when Koha holds no usable value for it.
 /// </remarks>
 internal sealed record MemberTypeBody(
     string Id,
@@ -27,11 +28,11 @@ internal sealed record MemberTypeBody(
             response.Id,
             response.Name,
             response.EnrolmentFee,
-            MembershipMonths: null,
-            BookLimit: null,
-            LoanDays: null,
-            Renewals: null,
-            RenewalDays: null,
-            FinePerDay: null);
+            response.MembershipMonths,
+            response.BookLimit,
+            response.LoanDays,
+            response.Renewals,
+            response.RenewalDays,
+            response.FinePerDay);
     }
 }

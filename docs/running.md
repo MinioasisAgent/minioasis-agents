@@ -87,14 +87,16 @@ The port is the one that `dotnet run` prints. The API has these routes:
 | GET | `/api/v1/items/{id}` | 001 |
 | POST | `/api/v1/members` | 003 |
 | GET | `/api/v1/members/{id}` | 003 |
-| GET | `/api/v1/member-types` | 003 |
+| GET | `/api/v1/member-types` | 003, changed by 004 |
+| POST | `/api/v1/member-types` | 004 |
+| PUT | `/api/v1/member-types/{id}/limits` | 004 |
 | GET | `/api/v1/member-groups` | 003 |
 
-`POST /api/v1/members` needs the header `Content-Type: application/json` and a JSON object as its body, as `contracts/minioasis.openapi.json` describes.
+`POST /api/v1/members`, `POST /api/v1/member-types`, and `PUT /api/v1/member-types/{id}/limits` need the header `Content-Type: application/json` and a JSON object as their body, as `contracts/minioasis.openapi.json` describes.
 
 ## Run the test Koha checks
 
-The test Koha checks (`TS-013`) are in `backend/Minioasis.Koha.Tests/TestKoha/`, for briefs 001 and 003, and in `backend/Minioasis.Api.Tests/TestKoha/`, for brief 002. Each carries the xUnit trait `Category=TestKoha`. Run them alone with:
+The test Koha checks (`TS-013`) are in `backend/Minioasis.Koha.Tests/TestKoha/`, for briefs 001, 003, and 004, and in `backend/Minioasis.Api.Tests/TestKoha/`, for brief 002. Each carries the xUnit trait `Category=TestKoha`. Run them alone with:
 
 ```bash
 dotnet test minioasis.slnx --filter "Category=TestKoha"
@@ -105,6 +107,8 @@ They read the five `MINIOASIS_TEST_KOHA_*` variables. `MINIOASIS_TEST_KOHA_BASE_
 The checks add the two Cloudflare Access headers through a test-only handler. The checks for behaviors 1 and 5 create a bibliographic record with one item, and delete both. The barcode starts with `MO` and is unique per run.
 
 The checks of brief 003 add members through the application's use cases, and delete every patron that they create. Each last name starts with `MO` and is unique per run. Before a patron is deleted, the check records a payment of what the patron still owes, because Koha refuses to delete a patron who owes money. The checks of behaviors 1, 9, 10, 13, 14, 21, and 25 need what `koha-config.md`, section 2, lists: a member type with the enrolment fee 0, a member type with a fee of more than 0, at least one value in `Bsort1`, and the service account's category of the type Staff, besides the patron attribute type `IC` and the preferences. Each check demands only what it uses, takes the member types and the group from Koha's own lists, and fails with a message that names what the test Koha does not hold. The clean-up tries to delete every patron that the check created, and then reports each one that it could not delete.
+
+The check of brief 004, for behaviors 1 and 12, changes the limits of the category `SPIKE` and lists the member types through the application's use cases, then sets the rules of `SPIKE` back to the values that `koha-config.md`, section 3, records, also when it fails. It creates no category, because Koha's REST API cannot delete one, and it changes no other category. It sends its requests one after another and never removes a rule (brief 004, part 6). It needs `SPIKE` as `koha-config.md`, section 3, describes it.
 
 The check for behavior 16 of brief 002 asks the test Koha's address with the Cloudflare Access service token, and takes the application token that Cloudflare returns in the cookie `CF_Authorization`. It reads the team domain and the audience from that token, starts the API with them, and lets the API fetch the real signing keys from the team's `/cdn-cgi/access/certs`. It needs the session's network to reach the team's address at Cloudflare. It prints no value that it reads.
 
@@ -117,8 +121,9 @@ dotnet tool restore
 dotnet nswag run nswag.json /variables:Contract=oauth,Feature=OAuth,FeatureSingular=OAuth,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=items,Feature=Items,FeatureSingular=Item,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=patrons,Feature=Patrons,FeatureSingular=Patron,SerializerOptionsMethod=Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues
-dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory,SerializerOptionsMethod=Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull
 dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=AuthorisedValues,FeatureSingular=AuthorisedValue,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=circulation_rules,Feature=CirculationRules,FeatureSingular=CirculationRule,SerializerOptionsMethod=
 ```
 
 | Contract | Output |
@@ -128,10 +133,11 @@ dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=Author
 | `contracts/patrons.openapi.json` | `backend/Minioasis.Koha/Generated/Patrons/` |
 | `contracts/patron_categories.openapi.json` | `backend/Minioasis.Koha/Generated/PatronCategories/` |
 | `contracts/authorised_values.openapi.json` | `backend/Minioasis.Koha/Generated/AuthorisedValues/` |
+| `contracts/circulation_rules.openapi.json` | `backend/Minioasis.Koha/Generated/CirculationRules/` |
 
 `nswag.json` excludes two header parameters, because NSwag 14.7.1 generates code for each that does not compile: `x-koha-embed` and `x-koha-override`. Minioasis never sends `x-koha-override` (brief 003, part 4). It sends `x-koha-embed` only with `getPatron`, and adds it in the adapter, `KohaGetMemberAdapter`, which builds that one request itself (brief 003, part 7).
 
-The variable `SerializerOptionsMethod` fills NSwag's setting `jsonSerializerSettingsTransformationMethod`: the generated client passes its serializer settings through the static method that the variable names. Only the patrons client uses it, with `Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues`, which leaves out every property that holds its default value, so that the create and the payment send only the fields that the adapter sets (brief 003, part 7). The method is handwritten code in `backend/Minioasis.Koha/Members/Adapters/`, so `Generated/` holds only generated code (`EX-003`). Every other command passes the variable empty, which generates the same code as without the setting. Every command must pass the variable: without it, NSwag writes the text `$(SerializerOptionsMethod)` into the generated code, and the build fails.
+The variable `SerializerOptionsMethod` fills NSwag's setting `jsonSerializerSettingsTransformationMethod`: the generated client passes its serializer settings through the static method that the variable names. Two clients use it. The patrons client uses `Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues`, which leaves out every property that holds its default value, so that the create and the payment send only the fields that the adapter sets (brief 003, part 7). The patron categories client uses `Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull`, which reads an `enrolment_period` that is not a JSON number as `null`, so that such a category has no membership length and the list is still returned (brief 004, part 3). Both methods are handwritten code in `backend/Minioasis.Koha/Members/Adapters/`, so `Generated/` holds only generated code (`EX-003`). Every other command passes the variable empty, which generates the same code as without the setting. Every command must pass the variable: without it, NSwag writes the text `$(SerializerOptionsMethod)` into the generated code, and the build fails.
 
 ## The frontend
 

@@ -27,6 +27,8 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IGetMemberUseCase), typeof(GetMemberUseCase))]
     [InlineData(typeof(IListMemberTypesUseCase), typeof(ListMemberTypesUseCase))]
     [InlineData(typeof(IListMemberGroupsUseCase), typeof(ListMemberGroupsUseCase))]
+    [InlineData(typeof(IAddMemberTypeUseCase), typeof(AddMemberTypeUseCase))]
+    [InlineData(typeof(ISetMemberTypeLimitsUseCase), typeof(SetMemberTypeLimitsUseCase))]
     public void Registers_each_member_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();

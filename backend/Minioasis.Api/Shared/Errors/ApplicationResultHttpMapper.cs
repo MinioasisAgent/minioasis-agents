@@ -1,3 +1,4 @@
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 
 namespace Minioasis.Api.Shared.Errors;
@@ -29,17 +30,31 @@ internal sealed partial class ApplicationResultHttpMapper(
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(toBody);
 
-        if (result.IsSuccess)
+        return result.IsSuccess
+            ? Results.Json(toBody(result.Value), statusCode: successStatus)
+            : MapFailure(result.Error, context);
+    }
+
+    /// <summary>
+    /// Maps a success to 204 without a body, for an operation whose contract answers without one, and a failure as
+    /// <see cref="Map{TResponse}"/> does.
+    /// </summary>
+    public IResult MapNoContent<TResponse>(ApplicationResult<TResponse> result, HttpContext context)
+        where TResponse : class
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return result.IsSuccess ? Results.NoContent() : MapFailure(result.Error, context);
+    }
+
+    private IResult MapFailure(ApplicationError error, HttpContext context)
+    {
+        if (!error.Definition.IsClientVisible)
         {
-            return Results.Json(toBody(result.Value), statusCode: successStatus);
+            LogServerFailure(error.Definition.Code, error.Operation, ProblemResponseFactory.TraceIdOf(context));
         }
 
-        if (!result.Error.Definition.IsClientVisible)
-        {
-            LogServerFailure(result.Error.Definition.Code, result.Error.Operation, ProblemResponseFactory.TraceIdOf(context));
-        }
-
-        return problems.Create(result.Error, context);
+        return problems.Create(error, context);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Application failure {ErrorCode} in {Operation}. TraceId: {TraceId}")]

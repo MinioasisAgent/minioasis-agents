@@ -22,7 +22,7 @@ public sealed class ListMemberTypesUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            [new MemberTypeResponse("M3", "3-book member", 0m), new MemberTypeResponse("M5", "5-book member", 30.5m)],
+            [new MemberTypeResponse("M3", "3-book member", 0m, null, null, null, null, null, null), new MemberTypeResponse("M5", "5-book member", 30.5m, null, null, null, null, null, null)],
             result.Value);
     }
 
@@ -82,7 +82,7 @@ public sealed class ListMemberTypesUseCaseTests
 
         var result = await ExecuteAsync(gateway);
 
-        Assert.Equal([new MemberTypeResponse("ZED", "Alpha", 0m), new MemberTypeResponse("BETA", "BETA", 0m)], result.Value);
+        Assert.Equal([new MemberTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null), new MemberTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null)], result.Value);
     }
 
     public static TheoryData<ListOutcome, string> Failures => new()
@@ -102,7 +102,79 @@ public sealed class ListMemberTypesUseCaseTests
         Assert.Equal("members.list_types", result.Error.Operation);
     }
 
+    [Fact]
+    public async Task Behavior_004_01_gives_each_member_type_its_membership_length_and_the_limits_of_its_own_rules()
+    {
+        var koha = new FakeMemberTypeKoha(
+            new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12),
+            new PatronCategory("FREE", "Free member", 0m, IsStaff: false),
+            new PatronCategory("STAFF", "Staff", 0m, IsStaff: true, MembershipMonths: 99))
+        {
+            Rules = ListGatewayResult<MemberTypeRuleEntry>.Listed(
+            [
+                new MemberTypeRuleEntry("STAFF", new StoredMemberTypeLimits(50, 30, 9, 30, 0m)),
+                new MemberTypeRuleEntry("GOLD", new StoredMemberTypeLimits(3, 21, 2, 14, 0.5m)),
+                new MemberTypeRuleEntry("gold", new StoredMemberTypeLimits(9, 9, 9, 9, 9m)),
+            ]),
+        };
+
+        var result = await new ListMemberTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            [
+                new MemberTypeResponse("FREE", "Free member", 0m, null, null, null, null, null, null),
+                new MemberTypeResponse("GOLD", "Gold", 30m, 12, 3, 21, 2, 14, 0.5m),
+            ],
+            result.Value);
+        Assert.Equal(["categories", "rules"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Behavior_004_01_keeps_a_null_limit_of_the_rules_as_null()
+    {
+        var koha = new FakeMemberTypeKoha(new PatronCategory("GOLD", "Gold", 0m, IsStaff: false))
+        {
+            Rules = ListGatewayResult<MemberTypeRuleEntry>.Listed(
+                [new MemberTypeRuleEntry("GOLD", new StoredMemberTypeLimits(3, null, 2, null, null))]),
+        };
+
+        var result = await new ListMemberTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([new MemberTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null)], result.Value);
+    }
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task Behavior_004_03_each_failure_of_the_rules_gives_its_error_and_no_list(ListOutcome outcome, string code)
+    {
+        var koha = new FakeMemberTypeKoha(new PatronCategory("GOLD", "Gold", 0m, IsStaff: false))
+        {
+            Rules = ListGatewayResult<MemberTypeRuleEntry>.Failed(outcome),
+        };
+
+        var result = await new ListMemberTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal("members.list_types", result.Error.Operation);
+    }
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task Behavior_004_03_a_failure_of_the_categories_gives_its_error_and_the_rules_are_not_read(
+        ListOutcome outcome,
+        string code)
+    {
+        var koha = new FakeMemberTypeKoha { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
+
+        var result = await new ListMemberTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal(["categories"], koha.Calls);
+    }
+
     private static Task<Minioasis.Application.Shared.Results.ApplicationResult<IReadOnlyList<MemberTypeResponse>>> ExecuteAsync(
         FakeListPatronCategoriesGateway gateway) =>
-        new ListMemberTypesUseCase(gateway).ExecuteAsync(TestContext.Current.CancellationToken);
+        new ListMemberTypesUseCase(gateway, new FakeMemberTypeKoha()).ExecuteAsync(TestContext.Current.CancellationToken);
 }

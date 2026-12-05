@@ -150,7 +150,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public string ToJson()
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -158,7 +158,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public static Checkin_policy FromJson(string data)
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Checkin_policy>(data, options);
 
@@ -201,7 +201,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public string ToJson()
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -209,7 +209,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public static Error FromJson(string data)
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Error>(data, options);
 
@@ -243,7 +243,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public string ToJson()
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -251,7 +251,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public static Module_policy FromJson(string data)
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Module_policy>(data, options);
 
@@ -280,7 +280,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public string ToJson()
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -288,7 +288,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public static Module_policy_global FromJson(string data)
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Module_policy_global>(data, options);
 
@@ -496,7 +496,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public string ToJson()
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -504,7 +504,7 @@ namespace Minioasis.Koha.Generated.PatronCategories.Contracts
         public static Patron_category FromJson(string data)
         {
 
-            var options = new System.Text.Json.JsonSerializerOptions();
+            var options = Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Patron_category>(data, options);
 

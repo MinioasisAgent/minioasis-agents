@@ -29,11 +29,170 @@ public sealed class KohaListPatronCategoriesAdapterTests
         Assert.True(result.IsListed);
         Assert.Equal(
             [
-                new PatronCategory("SPIKE", "Spike", 30m, IsStaff: false),
-                new PatronCategory("TEST", "Test staff", 0m, IsStaff: true),
+                new PatronCategory("SPIKE", "Spike", 30m, IsStaff: false, MembershipMonths: 12),
+                new PatronCategory("TEST", "Test staff", 0m, IsStaff: true, MembershipMonths: 99),
                 new PatronCategory("M3", "Member 3", 12.5m, IsStaff: false),
             ],
             result.Entries);
+    }
+
+    [Theory]
+    [InlineData("12", 12)]
+    [InlineData("12.0", 12)]
+    [InlineData("1", 1)]
+    [InlineData("120", 120)]
+    [InlineData("null", null)]
+    [InlineData("0", null)]
+    [InlineData("1.5", null)]
+    [InlineData("-1", null)]
+    [InlineData("1e12", null)]
+    [InlineData("1e400", null)]
+    [InlineData("\"12\"", null)]
+    [InlineData("\"abc\"", null)]
+    [InlineData("true", null)]
+    [InlineData("{}", null)]
+    [InlineData("[12]", null)]
+    public async Task Behavior_004_02_reads_the_membership_length_from_an_enrolment_period_that_is_a_whole_number_above_0(
+        string enrolmentPeriod,
+        int? expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            $$"""[{"patron_category_id":"A","category_type":"A","enrolment_period":{{enrolmentPeriod}}}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(expected, Assert.Single(result.Entries).MembershipMonths);
+    }
+
+    [Fact]
+    public async Task Behavior_004_02_returns_the_list_when_one_enrolment_period_is_not_a_number()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """
+            [
+              {"patron_category_id":"A","name":"Odd","category_type":"A","enrolment_fee":5,"enrolment_period":"twelve"},
+              {"patron_category_id":"B","name":"Gold","category_type":"A","enrolment_fee":30,"enrolment_period":12}
+            ]
+            """)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(
+            [
+                new PatronCategory("A", "Odd", 5m, IsStaff: false, MembershipMonths: null),
+                new PatronCategory("B", "Gold", 30m, IsStaff: false, MembershipMonths: 12),
+            ],
+            result.Entries);
+    }
+
+    /// <summary>
+    /// The generated client reads the answer from a stream in blocks of 16384 bytes, so these values of
+    /// <c>enrolment_period</c> that are not a usable number are each placed where a block begins, ends, or is cut.
+    /// </summary>
+    private static readonly Dictionary<string, string> OddEnrolmentPeriods = new()
+    {
+        ["null"] = "null",
+        ["a string"] = "\"12\"",
+        ["a string with an unpaired surrogate"] = "\"\\ud800\"",
+        ["a bool"] = "true",
+        ["a nested object"] = """{"a":[1,{"b":null}],"c":"x"}""",
+        ["a nested array"] = """[12,[13],{"d":14}]""",
+        ["1e400"] = "1e400",
+        ["a string longer than a block"] = $"\"{new string('s', 40_000)}\"",
+        ["an array longer than a block"] = $"[{string.Join(',', Enumerable.Range(0, 8_000))}]",
+        ["an object longer than a block"] = $$"""{"x":[{{string.Join(',', Enumerable.Range(0, 8_000))}}]}""",
+    };
+
+    public static TheoryData<string, string> OddEnrolmentPeriodPlaces =>
+        [.. OddEnrolmentPeriods.Keys.SelectMany(odd => new[] { "first", "across the end of the first block", "last" }.Select(place => (odd, place)))];
+
+    [Theory]
+    [MemberData(nameof(OddEnrolmentPeriodPlaces))]
+    public async Task Behavior_004_02_returns_a_list_longer_than_several_blocks_with_null_for_the_one_odd_enrolment_period(
+        string odd,
+        string place)
+    {
+        const int Count = 60;
+        var oddIndex = place switch
+        {
+            "first" => 0,
+            "last" => Count - 1,
+            _ => 15
+        };
+        var json = LongCategoryList(Count, oddIndex, OddEnrolmentPeriods[odd], acrossFirstBlockEnd: oddIndex == 15);
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(json.Length > 3 * Block, $"The answer has only {json.Length} characters.");
+        Assert.True(result.IsListed, $"{odd} {place}: {result.Outcome}.");
+        Assert.Equal(Count, result.Entries.Count);
+        Assert.Null(result.Entries[oddIndex].MembershipMonths);
+        Assert.All(result.Entries.Where((_, index) => index != oddIndex), entry => Assert.Equal(12, entry.MembershipMonths));
+    }
+
+    [Fact]
+    public async Task Behavior_004_02_returns_a_list_of_17_categories_whose_first_enrolment_period_is_null()
+    {
+        var json = LongCategoryList(17, oddIndex: 0, oddValue: "null", acrossFirstBlockEnd: false);
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(json.Length > Block);
+        Assert.True(result.IsListed, $"{result.Outcome}.");
+        Assert.Null(result.Entries[0].MembershipMonths);
+        Assert.Equal(12, result.Entries[16].MembershipMonths);
+    }
+
+    [Fact]
+    public async Task Behavior_004_02_returns_a_list_whose_every_other_enrolment_period_is_odd_across_many_blocks()
+    {
+        var odd = OddEnrolmentPeriods.Values.ToArray();
+        var entries = Enumerable.Range(0, 120).Select(index => CategoryJson(
+            index,
+            new string('n', 700),
+            index % 2 == 0 ? "12" : odd[index / 2 % odd.Length]));
+        var json = $"[{string.Join(',', entries)}]";
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed, $"{result.Outcome}.");
+        Assert.Equal(120, result.Entries.Count);
+        Assert.All(result.Entries.Select((entry, index) => (entry, index)), pair =>
+            Assert.Equal(pair.index % 2 == 0 ? 12 : null, pair.entry.MembershipMonths));
+    }
+
+    [Theory]
+    [InlineData("\"30\"")]
+    [InlineData("true")]
+    public async Task Still_reports_an_enrolment_fee_that_is_not_a_number_as_an_invalid_response(string fee)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            $$"""[{"patron_category_id":"A","category_type":"A","enrolment_fee":{{fee}},"enrolment_period":"x"}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(ListOutcome.InvalidResponse, result.Outcome);
+    }
+
+    [Fact]
+    public async Task Behavior_004_02_reads_a_missing_enrolment_period_as_no_membership_length()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """[{"patron_category_id":"A","category_type":"A"}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Null(Assert.Single(result.Entries).MembershipMonths);
     }
 
     [Fact]
@@ -215,4 +374,42 @@ public sealed class KohaListPatronCategoriesAdapterTests
         host.Resolve<IListPatronCategoriesGateway>()
             .ListPatronCategoriesAsync(TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+    /// <summary>The size of the blocks in which the serializer reads a stream.</summary>
+    private const int Block = 16_384;
+
+    private static string CategoryJson(int index, string name, string enrolmentPeriod) =>
+        $$"""{"patron_category_id":"C{{index:000}}","name":"{{name}}","category_type":"A","enrolment_fee":5,"enrolment_period":{{enrolmentPeriod}}}""";
+
+    /// <summary>
+    /// A list of categories of about 1000 bytes each, every one with an <c>enrolment_period</c> of 12 except the one at
+    /// <paramref name="oddIndex"/>. With <paramref name="acrossFirstBlockEnd"/>, the name of the odd category is padded
+    /// so that its <c>enrolment_period</c> begins before byte 16384 and ends after it. The JSON is ASCII, so each
+    /// character is one byte.
+    /// </summary>
+    private static string LongCategoryList(int count, int oddIndex, string oddValue, bool acrossFirstBlockEnd)
+    {
+        var entries = Enumerable.Range(0, count).Select(index => CategoryJson(index, new string('n', 900), "12")).ToList();
+        entries[oddIndex] = CategoryJson(oddIndex, new string('n', 900), oddValue);
+        if (acrossFirstBlockEnd)
+        {
+            entries[oddIndex] = CategoryJson(oddIndex, string.Empty, oddValue);
+            var unpadded = $"[{string.Join(',', entries)}]";
+            var valueStart = unpadded.IndexOf($"\"C{oddIndex:000}\"", StringComparison.Ordinal);
+            valueStart = unpadded.IndexOf("\"enrolment_period\":", valueStart, StringComparison.Ordinal) + "\"enrolment_period\":".Length;
+            var padding = Block - Math.Min(oddValue.Length / 2, 2) - valueStart;
+            Assert.True(padding >= 0);
+            entries[oddIndex] = CategoryJson(oddIndex, new string('p', padding), oddValue);
+        }
+
+        var json = $"[{string.Join(',', entries)}]";
+        if (acrossFirstBlockEnd)
+        {
+            var start = json.IndexOf("\"enrolment_period\":", json.IndexOf($"\"C{oddIndex:000}\"", StringComparison.Ordinal), StringComparison.Ordinal)
+                + "\"enrolment_period\":".Length;
+            Assert.True(start < Block && start + oddValue.Length > Block, $"The value runs from {start} to {start + oddValue.Length}.");
+        }
+
+        return json;
+    }
 }
