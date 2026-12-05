@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # State
 
@@ -10,6 +10,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 ## Current work
 
 - The frontend foundation (`docs/ROADMAP.md`), a Level 2 change that the maintainer accepted as a plan on 2026-11-30. It is not a capability, so it has no brief and no verification.
+- Brief 003, add member (`docs/briefs/003-add-member.md`), is `built` (2026-12-05) and waits for the maintainer's transfer from the branch `ready/003-add-member`. It changes data in Koha, so manual acceptance is required (`docs/process.md`, section 9).
 - Brief 002, staff access control (`docs/briefs/002-staff-access-control.md`), is `built` (2026-11-26) and waits for the maintainer's transfer from the branch `ready/002-staff-access-control`. It changed no frontend.
 - Brief 001, get item (`docs/briefs/001-get-item.md`), is `built` (2026-11-23) and waits for the maintainer's transfer from the branch `ready/001-get-item`.
 
@@ -27,18 +28,25 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
   - Every request, on every path, is checked in front of routing by `Minioasis.Api/Authentication/`: the Cloudflare Access signing keys, the token in `Cf-Access-Jwt-Assertion` (ASP.NET's JWT bearer authentication, package `Microsoft.AspNetCore.Authentication.JwtBearer`), the one configured email, and `X-Requested-With: XMLHttpRequest`. The answers are 401 `unauthenticated`, 403 `access_denied`, 403 `request_refused`, and the masked 503 with the internal code `access.keys_unavailable`.
   - The three `MINIOASIS_CLOUDFLARE_ACCESS_*` settings and their startup check. How to set them and how to call the API by hand is in `docs/running.md`.
   - The test Koha check for behavior 16 (`Category=TestKoha`, in `backend/Minioasis.Api.Tests/TestKoha/`), which validates a token that Cloudflare Access issued against Cloudflare's real keys.
+- **Brief 003 (`built`, reviewed and verified on 2026-12-05):**
+  - `POST /api/v1/members`, which adds a member in Koha and records the enrolment fee as paid; `GET /api/v1/members/{id}`; `GET /api/v1/member-types`, which answers `null` for the six values of brief 004; and `GET /api/v1/member-groups`. The error category "Conflict" (409) is new.
+  - The focused contracts `contracts/patrons.openapi.json`, `contracts/patron_categories.openapi.json`, and `contracts/authorised_values.openapi.json` with their generated clients. Every generation command passes the variable `SerializerOptionsMethod` (`docs/running.md`); the commands in part 7 of the brief lack it.
+  - The setting `MINIOASIS_KOHA_LIBRARY_ID` and its startup check (`docs/running.md`).
+  - The first two screens: the add member page, laid out in four columns so that the form fits a full-size screen without scrolling, and the member page. The shadcn/ui components Input, Label, Textarea, Native Select, Radio Group, and Alert are copied in.
+  - The test Koha checks for behaviors 1, 9, 10, 13, 14, 21, 23, and 25 (`Category=TestKoha`). The test Koha holds for them the categories `FREE` (fee 0) and `SPIKE` (fee 30), and the `Bsort1` value `Family`.
+  - The joint check ran in the browser at 1920x930 against the running backend and the test Koha, with the two helper programs outside the repository.
+  - Not seen against the test Koha, because it cannot be made to give these answers: the warning for a payment that is not confirmed, the messages for empty lists, and the masked 502. Tests with stand-in answers cover them.
 - **The frontend foundation (2026-11-30):**
   - `web/`, built only with the tools of `FE-001`: React, TypeScript in strict mode, Vite, Tailwind CSS, shadcn/ui on Base UI, React Router as a library, openapi-typescript, openapi-fetch, Vitest, ESLint, Prettier, and npm with `web/package-lock.json`. The maintainer also accepted lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`. Six packages are there because an approved tool needs them (`FE-001`): `@vitejs/plugin-react` and `@tailwindcss/vite` (React and Tailwind CSS inside Vite), `typescript-eslint` (ESLint for TypeScript), and `@types/react`, `@types/react-dom`, and `@types/node` (types for the strict type check; `@types/node` for `vite.config.ts`).
   - The app shell of the maintainer's design, as a skeleton: a 248px sidebar with the logo tile and the one entry "Home", a 56px header with the light and dark theme switch, and an empty Home page. The sidebar always shows: staff use only full-size desktop screens (the maintainer, 2026-12-01), so there is no narrow-screen layout. The design's tokens are the Tailwind theme in `web/src/index.css`. The theme is `data-theme` on the document's root element, and the staff member's choice is kept in localStorage. The one shadcn/ui component copied in is Button.
-  - `contracts/minioasis.openapi.json` (OpenAPI 3.1), with `GET /api/v1/items/{id}` and, on it, the answers of briefs 001 and 002. Since 2026-12-04 it also holds the four routes of brief 003, which are not built yet. The types generated from it are in `web/src/api/generated/schema.ts`.
-  - The one API client (`web/src/api/client.ts`), which calls relative paths under `/api/`, sends `X-Requested-With: XMLHttpRequest` on every call, and handles no token; and the 401 rule of `FE-004` (`web/src/api/signInRecovery.ts`), with its tests. No screen calls the API yet.
+  - `contracts/minioasis.openapi.json` (OpenAPI 3.1), with `GET /api/v1/items/{id}` and, on it, the answers of briefs 001 and 002. Since 2026-12-04 it also holds the four routes of brief 003. The types generated from it are in `web/src/api/generated/schema.ts`.
+  - The one API client (`web/src/api/client.ts`), which calls relative paths under `/api/`, sends `X-Requested-With: XMLHttpRequest` on every call, and handles no token; and the 401 rule of `FE-004` (`web/src/api/signInRecovery.ts`), with its tests.
   - Vite's development server passes `/api/` to the backend at `http://localhost:5000`. An example nginx configuration is in `web/nginx/minioasis.conf.example`.
   - CI's job `frontend` in `.github/workflows/checks.yml`, beside the job `backend`. How to install, run, test, build, and regenerate the types is in `docs/running.md`.
 
 ## Next
 
-- Brief 003, add member (`docs/briefs/003-add-member.md`): the maintainer chose it on 2026-12-04 as the first staff capability, in place of check-in. The maintainer accepted the brief on 2026-12-04, so it is `approved`, and it is not built yet. What Koha must hold for it is in `koha-config.md`. On 2026-12-04 the test Koha has `autoMemberNum` and the patron attribute type `IC`. It still lacks a group in `Bsort1` and two permanent patron categories that are not of the type "Staff", one with the enrolment fee 0 and one with a fee of more than 0, and the test Koha checks of the brief need all three.
-- Brief 004, manage member types (`docs/briefs/004-manage-member-types.md`), follows add member. The maintainer accepted the brief on 2026-12-04, so it is `approved`, and its build has started. The API contract holds its two new routes and the six new values of a member type, none of which is built. Until brief 004 is built, the two routes do not exist, and `listMemberTypes`, as brief 003 builds it, answers `null` for each of the six values and reads only the patron categories. What Koha must hold for it is in `koha-config.md`, section 3. The test Koha holds the category `SPIKE` for its checks.
+- Brief 004, manage member types (`docs/briefs/004-manage-member-types.md`), follows add member, which is built. The maintainer accepted the brief on 2026-12-04, so it is `approved`, and its build has started. The API contract holds its two new routes and the six new values of a member type, none of which is built. Until brief 004 is built, the two routes do not exist, and `listMemberTypes`, as brief 003 builds it, answers `null` for each of the six values and reads only the patron categories. What Koha must hold for it is in `koha-config.md`, section 3. The test Koha holds the category `SPIKE` for its checks.
 - Check in is set aside (`docs/ROADMAP.md`).
 
 ## Recent decisions
@@ -47,10 +55,10 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 - Koha 26.11 (2026-12-03): the project moves from Koha 26.05 to Koha 26.11, the maintainer's decision. The reason is check-in, which the maintainer had chosen as the first staff capability: Koha 26.05 has no REST route that checks an item in, and Koha 26.11 adds `POST /checkins`, which Koha marks as experimental. The consequence is that every later brief takes its evidence from Koha 26.11. Briefs 001 and 002 keep the evidence that they recorded on Koha 26.05, and their test Koha checks passed again on Koha 26.11 on 2026-12-04. The two focused contracts, `contracts/oauth.openapi.json` and `contracts/items.openapi.json`, and their generated clients follow the Koha 26.11 contract since 2026-12-04 (`EX-002`): the barcode's maximum length is 32, and Koha's error answer has the optional property `policy`.
 - The test framework, xUnit v3 (`xunit.v3.mtp-off`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`), accepted by merging the foundation pull request.
 
-- The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend.md`). Its foundation exists since 2026-11-30. The joint check (`docs/process.md`, section 8) has not run yet, because no capability with a screen exists.
+- The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend.md`). Its foundation exists since 2026-11-30. The joint check (`docs/process.md`, section 8) first ran for brief 003 on 2026-12-04.
 - The frontend foundation (2026-11-30): the plan, the app shell of the maintainer's design without sample content, and the extra packages lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`, accepted by the maintainer in the session. On 2026-12-01 the maintainer removed the narrow-screen layout, because staff use only full-size desktop screens.
 - The production path (2026-11-24): browser, Cloudflare Access, Cloudflare Tunnel, nginx, backend (`FE-004`). Everything runs in Docker except Koha (2026-11-25), and each published port is bound to the machine's `127.0.0.1` only.
-- The joint check and the test Koha (2026-11-25): nothing in the application's code sends the Cloudflare Access headers. For the joint check, the backend reaches the test Koha through a helper program that is kept outside the repository and adds them (`docs/process.md`, section 8). It worked with plain requests on 2026-11-25. With the running backend behind it, it is not shown.
+- The joint check and the test Koha (2026-11-25): nothing in the application's code sends the Cloudflare Access headers. For the joint check, the backend reaches the test Koha through a helper program that is kept outside the repository and adds them (`docs/process.md`, section 8). It worked with plain requests on 2026-11-25, and with the running backend behind it on 2026-12-04.
 
 ## Open questions for the maintainer
 
