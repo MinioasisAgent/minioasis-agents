@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # Running Minioasis
 
-How to build, test, and run the application on a development machine. Keep this file current when a step changes. The backend is in `backend/` and the frontend in `web/`.
+How to build, test, and run the application on a development machine. Keep this file current when a step changes. How to deploy it on a server is in `docs/deploying.md`. The backend is in `backend/` and the frontend in `web/`.
 
 ## Prerequisites
 
@@ -188,7 +188,7 @@ Vitest runs the files `src/**/*.test.ts` once. `npx vitest` runs them again on e
 npm run build
 ```
 
-The output is the static files in `web/dist/` (`FE-003`). `npm run preview` serves them on `http://localhost:4173`, and passes `/api/` to the backend like the development server. In production nginx serves them; `web/nginx/minioasis.conf.example` shows the shape of its configuration (`FE-004`).
+The output is the static files in `web/dist/` (`FE-003`). `npm run preview` serves them on `http://localhost:4173`, and passes `/api/` to the backend like the development server. In production nginx serves them with the configuration `web/nginx/minioasis.conf` (`FE-004`), in the image that `web/Dockerfile` builds. How the backend and the frontend are deployed is in `docs/deploying.md`.
 
 ### Regenerate the API types
 

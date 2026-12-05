@@ -1,0 +1,34 @@
+# Access: Level 2
+# Last Updated: 2026-12-05
+
+# The deployment of Minioasis: the backend and the frontend's nginx, built on
+# the server with `docker compose up -d --build` (docs/deploying.md). The same
+# file deploys the testing copy and production; only .env and the web address
+# differ.
+#
+# Both services use the machine's network (network_mode: host). Brief 001
+# accepts plain http to Koha only for localhost, and FE-004 requires nginx and
+# the backend to listen on localhost only. With the machine's network, the
+# backend reaches Koha at http://127.0.0.1:<Koha's port>, nginx calls the
+# backend at 127.0.0.1:5000, and Cloudflare Tunnel reaches nginx at
+# 127.0.0.1:8090. No port is published: each service binds its own listening
+# address on 127.0.0.1 (backend/Dockerfile, web/nginx/minioasis.conf). The
+# consequence is that the containers are less isolated from the machine than
+# on Docker's own network.
+
+name: minioasis
+
+services:
+  backend:
+    build: ./backend
+    network_mode: host
+    # The seven MINIOASIS_* settings (.env.example, docs/running.md).
+    env_file: .env
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    network_mode: host
+    depends_on:
+      - backend
+    restart: unless-stopped
