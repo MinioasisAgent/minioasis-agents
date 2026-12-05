@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # 003 — Add member
 
-- **Status:** approved
+- **Status:** built
 - **Changes data in Koha:** yes
 - **Related:** `docs/briefs/001-get-item.md` (the Koha connection and the API error contract), `docs/briefs/002-staff-access-control.md` (who may call the API)
 
