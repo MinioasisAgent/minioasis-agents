@@ -1,0 +1,218 @@
+using Microsoft.Extensions.Logging;
+using Minioasis.Application.Members.Abstractions;
+using Minioasis.Application.Members.Models;
+using Minioasis.Application.Members.Outcomes;
+using Minioasis.Application.Members.Results;
+using Minioasis.Koha.Tests.Shared.TestDoubles;
+using System.Net;
+using Xunit;
+
+namespace Minioasis.Koha.Tests.Members.Adapters;
+
+public sealed class KohaListPatronCategoriesAdapterTests
+{
+    private const string TestKohaCategories = """
+        [
+          {"patron_category_id":"SPIKE","name":"Spike","category_type":"A","enrolment_fee":30,"enrolment_period":12,"default_privacy":"default","check_prev_checkout":"inherit"},
+          {"patron_category_id":"TEST","name":"Test staff","category_type":"S","enrolment_fee":null,"enrolment_period":99},
+          {"patron_category_id":"M3","name":"Member 3","category_type":"A","enrolment_fee":12.5}
+        ]
+        """;
+
+    [Fact]
+    public async Task Behavior_003_13_returns_every_category_with_its_code_name_fee_and_whether_it_is_staff()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, TestKohaCategories)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(
+            [
+                new PatronCategory("SPIKE", "Spike", 30m, IsStaff: false),
+                new PatronCategory("TEST", "Test staff", 0m, IsStaff: true),
+                new PatronCategory("M3", "Member 3", 12.5m, IsStaff: false),
+            ],
+            result.Entries);
+    }
+
+    [Fact]
+    public async Task Behavior_003_13_asks_for_every_entry_with_per_page_minus_1_and_without_a_body()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        await ListAsync(host);
+
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(new Uri("https://koha.test/api/v1/patron_categories?_per_page=-1"), request.Uri);
+        Assert.Null(request.Body);
+    }
+
+    [Fact]
+    public async Task Behavior_003_19_returns_an_empty_list_when_koha_holds_none()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Empty(result.Entries);
+    }
+
+    [Theory]
+    [InlineData("""{"patron_category_id":"A","category_type":"A","enrolment_fee":null}""")]
+    [InlineData("""{"patron_category_id":"A","category_type":"A"}""")]
+    [InlineData("""{"patron_category_id":"A","category_type":"A","enrolment_fee":0}""")]
+    public async Task Behavior_003_20_returns_a_fee_that_is_null_missing_or_0_as_0(string entry)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, $"[{entry}]")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(0m, Assert.Single(result.Entries).EnrolmentFee);
+    }
+
+    [Theory]
+    [InlineData("""{"patron_category_id":"A","category_type":"A","name":null}""", null)]
+    [InlineData("""{"patron_category_id":"A","category_type":"A"}""", null)]
+    [InlineData("""{"patron_category_id":"A","category_type":"A","name":""}""", "")]
+    public async Task Passes_on_a_name_that_is_missing_or_empty_for_application_to_replace(string entry, string? expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, $"[{entry}]")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(expected, Assert.Single(result.Entries).Name);
+    }
+
+    public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> KohaAnswers => new()
+    {
+        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
+        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
+        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), ListOutcome.Unavailable },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), ListOutcome.Unavailable },
+        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), ListOutcome.Unavailable },
+        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), ListOutcome.Unavailable },
+        { "301", () => KohaResponses.Redirect(), ListOutcome.InvalidResponse },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[]}"""), ListOutcome.InvalidResponse },
+        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found","error_code":"not_found"}"""), ListOutcome.InvalidResponse },
+        { "404 HTML", () => KohaResponses.Json(HttpStatusCode.NotFound, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
+        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), ListOutcome.InvalidResponse },
+        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_category_id":"A","category_type":"A"}"""), ListOutcome.InvalidResponse },
+        { "200 null", () => KohaResponses.Json(HttpStatusCode.OK, "null"), ListOutcome.InvalidResponse },
+        { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
+        { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), ListOutcome.InvalidResponse },
+        { "entry without code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"name":"A","category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "entry with code null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":null,"category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "entry with empty code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"","category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "entry with code number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":5,"category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "fee -1", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":-1}]"""), ListOutcome.InvalidResponse },
+        { "fee x", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":"x"}]"""), ListOutcome.InvalidResponse },
+        { "fee string 30", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":"30"}]"""), ListOutcome.InvalidResponse },
+        { "fee beyond decimal", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":1e300}]"""), ListOutcome.InvalidResponse },
+        { "category_type missing", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A"}]"""), ListOutcome.InvalidResponse },
+        { "category_type null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":null}]"""), ListOutcome.InvalidResponse },
+        { "category_type number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":1}]"""), ListOutcome.InvalidResponse },
+        { "code with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A\ud800","category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"\udc00","category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "property name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","n\ud800ame":"x"}]"""), ListOutcome.InvalidResponse },
+        { "name with invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"Ad#ult","category_type":"A"}]""", "#"), ListOutcome.InvalidResponse },
+        { "500 that cannot be read", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"\ud800","e\ud800rror_code":"x"}"""), ListOutcome.Unavailable },
+        { "400 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.BadRequest, """{"error":"#","error_code":"#"}""", "#"), ListOutcome.InvalidResponse },
+    };
+
+    [Theory]
+    [MemberData(nameof(KohaAnswers))]
+    public async Task Behavior_003_15_translates_each_failure_answer_of_koha(
+        string name,
+        Func<HttpResponseMessage> answer,
+        ListOutcome expected)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var result = await ListAsync(host);
+
+        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Behavior_003_15_reports_a_connection_failure_as_unavailable()
+    {
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+    }
+
+    [Fact]
+    public async Task Reports_a_response_that_is_cut_off_as_unavailable()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.CutOff(HttpStatusCode.OK, """[{"patron_category_id":""")));
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+    }
+
+    [Fact]
+    public async Task Behavior_003_15_reports_the_deadline_expiring_as_unavailable()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Json(HttpStatusCode.OK, "[]");
+        });
+
+        var pending = host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+    }
+
+    [Fact]
+    public async Task Reports_a_failure_to_get_a_token_as_authentication_failure()
+    {
+        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
+            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(ListOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Empty(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Json(HttpStatusCode.OK, "[]");
+        });
+        using var caller = new CancellationTokenSource();
+
+        var pending = host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(caller.Token);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+    }
+
+    private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
+        Func<HttpResponseMessage> answer) =>
+        (_, _) => Task.FromResult(answer());
+
+    private static Task<ListGatewayResult<PatronCategory>> ListAsync(KohaTestHost host) =>
+        host.Resolve<IListPatronCategoriesGateway>()
+            .ListPatronCategoriesAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+}

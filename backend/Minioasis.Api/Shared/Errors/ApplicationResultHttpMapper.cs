@@ -11,13 +11,27 @@ internal sealed partial class ApplicationResultHttpMapper(
     ILogger<ApplicationResultHttpMapper> logger)
 {
     public IResult Map<TResponse>(ApplicationResult<TResponse> result, HttpContext context)
+        where TResponse : class =>
+        Map(result, context, response => response);
+
+    /// <summary>
+    /// Maps a success to <paramref name="successStatus"/> with the body that <paramref name="toBody"/> makes from the
+    /// use case's response, for an operation whose contract shape differs from the response, and a failure as
+    /// <see cref="Map{TResponse}"/> does.
+    /// </summary>
+    public IResult Map<TResponse, TBody>(
+        ApplicationResult<TResponse> result,
+        HttpContext context,
+        Func<TResponse, TBody> toBody,
+        int successStatus = StatusCodes.Status200OK)
         where TResponse : class
     {
         ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(toBody);
 
         if (result.IsSuccess)
         {
-            return Results.Ok(result.Value);
+            return Results.Json(toBody(result.Value), statusCode: successStatus);
         }
 
         if (!result.Error.Definition.IsClientVisible)

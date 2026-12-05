@@ -3,9 +3,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Members.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
+using Minioasis.Koha.Members.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
@@ -31,6 +33,7 @@ public static class KohaServiceCollectionExtensions
                 options.BaseUrl = configuration[KohaOptions.BaseUrlSetting];
                 options.ClientId = configuration[KohaOptions.ClientIdSetting];
                 options.ClientSecret = configuration[KohaOptions.ClientSecretSetting];
+                options.LibraryId = configuration[KohaOptions.LibraryIdSetting];
             })
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<KohaOptions>, KohaOptionsValidator>());
@@ -56,6 +59,10 @@ public static class KohaServiceCollectionExtensions
             .AddHttpMessageHandler<KohaCharsetCorrectionHandler>();
 
         services.AddScoped<IGetItemGateway, KohaGetItemAdapter>();
+        services.AddScoped<IListPatronCategoriesGateway, KohaListPatronCategoriesAdapter>();
+        services.AddScoped<IListMemberGroupsGateway, KohaListMemberGroupsAdapter>();
+        services.AddScoped<IAddMemberGateway, KohaAddMemberAdapter>();
+        services.AddScoped<IGetMemberGateway, KohaGetMemberAdapter>();
         return services;
     }
 

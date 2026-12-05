@@ -12,6 +12,9 @@ public enum ApplicationErrorCategory
     /// <summary>The requested resource does not exist.</summary>
     NotFound,
 
+    /// <summary>The request is valid and cannot be carried out in the present state of the records.</summary>
+    Conflict,
+
     /// <summary>A dependency returned a response that cannot be used.</summary>
     DependencyInvalidResponse,
 

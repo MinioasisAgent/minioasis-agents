@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Minioasis.Application;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Shared.Http;
@@ -16,6 +17,11 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// </summary>
 internal sealed class TestKohaHost : IDisposable
 {
+    /// <summary>
+    /// The library of the test Koha's service account, which the checks of brief 001 also use for their items.
+    /// </summary>
+    public const string LibraryId = "TEST";
+
     private readonly ServiceProvider services;
 
     public TestKohaHost(TestKohaSettings settings, string? clientSecret = null, TokenRewritingHandler? rewriting = null)
@@ -26,11 +32,13 @@ internal sealed class TestKohaHost : IDisposable
                 [KohaOptions.BaseUrlSetting] = settings.BaseUrl,
                 [KohaOptions.ClientIdSetting] = settings.ClientId,
                 [KohaOptions.ClientSecretSetting] = clientSecret ?? settings.ClientSecret,
+                [KohaOptions.LibraryIdSetting] = LibraryId,
             })
             .Build();
 
         var collection = new ServiceCollection();
         collection.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
+        collection.AddApplication();
         collection.AddKohaIntegration(configuration);
 
         var oauth = collection.AddHttpClient(KohaClientNames.OAuth).AddHttpMessageHandler(() => OAuth);
@@ -57,6 +65,10 @@ internal sealed class TestKohaHost : IDisposable
     public KohaAccessTokenProvider Tokens => services.GetRequiredService<KohaAccessTokenProvider>();
 
     public IGetItemGateway CreateGateway() => services.CreateScope().ServiceProvider.GetRequiredService<IGetItemGateway>();
+
+    /// <summary>Resolves a use case or a gateway from a new scope, as a request of Api would.</summary>
+    public T Resolve<T>()
+        where T : notnull => services.CreateScope().ServiceProvider.GetRequiredService<T>();
 
     /// <summary>An HTTP client for set-up and clean-up calls, with the application's handlers and the test's.</summary>
     public HttpClient CreateApiClient()

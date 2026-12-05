@@ -7,6 +7,9 @@ namespace Minioasis.Koha.Shared.Options;
 /// </summary>
 internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
 {
+    /// <summary>The length of Koha's <c>branches.branchcode</c> column (brief 003, part 3).</summary>
+    private const int MaximumLibraryIdLength = 10;
+
     private static readonly string[] LoopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
 
     public ValidateOptionsResult Validate(string? name, KohaOptions options)
@@ -34,6 +37,13 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
         if (string.IsNullOrWhiteSpace(options.ClientSecret))
         {
             failures.Add($"{KohaOptions.ClientSecretSetting} is missing or blank.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.LibraryId) || options.LibraryId.Length > MaximumLibraryIdLength)
+        {
+            failures.Add(
+                $"{KohaOptions.LibraryIdSetting} is missing, blank, or longer than {MaximumLibraryIdLength} characters. " +
+                "It must be the library code of the Koha library that records new members and their payments.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

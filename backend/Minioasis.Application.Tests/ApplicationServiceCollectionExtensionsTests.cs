@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Minioasis.Application.Items.UseCases;
+using Minioasis.Application.Members.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Xunit;
 
@@ -18,6 +19,20 @@ public sealed class ApplicationServiceCollectionExtensionsTests
 
         var descriptor = Assert.Single(services, service => service.ServiceType == typeof(IGetItemUseCase));
         Assert.Equal(typeof(GetItemUseCase), descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(IAddMemberUseCase), typeof(AddMemberUseCase))]
+    [InlineData(typeof(IGetMemberUseCase), typeof(GetMemberUseCase))]
+    [InlineData(typeof(IListMemberTypesUseCase), typeof(ListMemberTypesUseCase))]
+    [InlineData(typeof(IListMemberGroupsUseCase), typeof(ListMemberGroupsUseCase))]
+    public void Registers_each_member_use_case_per_request(Type service, Type implementation)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
+        Assert.Equal(implementation, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 

@@ -87,6 +87,52 @@ public sealed class KohaBearerHandlerTests
     }
 
     [Theory]
+    [MemberData(nameof(OtherMethods))]
+    public async Task Behavior_003_11_after_a_401_on_a_request_other_than_get_discards_the_token_so_that_the_next_request_gets_a_new_one(
+        string method)
+    {
+        using var host = TokenHost();
+        var answers = new Queue<HttpResponseMessage>(
+        [
+            KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen),
+            new HttpResponseMessage(HttpStatusCode.OK),
+        ]);
+        var api = new StubHttpMessageHandler(_ => answers.Dequeue());
+
+        using (var refused = await SendAsync(host, api, new HttpMethod(method)))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        }
+
+        using var next = await SendAsync(host, api, HttpMethod.Get);
+
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        Assert.Equal(2, host.OAuth.Requests.Count);
+        Assert.Collection(
+            api.Requests,
+            first => Assert.Equal("token-1", first.Authorization!.Parameter),
+            second => Assert.Equal("token-2", second.Authorization!.Parameter));
+    }
+
+    [Theory]
+    [MemberData(nameof(OtherMethods))]
+    public async Task Keeps_the_token_after_a_status_other_than_401_on_a_request_other_than_get(string method)
+    {
+        using var host = TokenHost();
+        var api = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden));
+
+        using (await SendAsync(host, api, new HttpMethod(method)))
+        {
+        }
+
+        using (await SendAsync(host, api, HttpMethod.Get))
+        {
+        }
+
+        Assert.Single(host.OAuth.Requests);
+    }
+
+    [Theory]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
     [InlineData(HttpStatusCode.InternalServerError)]

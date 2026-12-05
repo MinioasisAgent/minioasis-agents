@@ -23,6 +23,9 @@ public sealed class StartupTests
     [InlineData("MINIOASIS_KOHA_BASE_URL", "http://koha.internal")]
     [InlineData("MINIOASIS_KOHA_CLIENT_ID", " ")]
     [InlineData("MINIOASIS_KOHA_CLIENT_SECRET", "")]
+    [InlineData("MINIOASIS_KOHA_LIBRARY_ID", null)]
+    [InlineData("MINIOASIS_KOHA_LIBRARY_ID", "")]
+    [InlineData("MINIOASIS_KOHA_LIBRARY_ID", "koha.internal")]
     public async Task Refuses_to_start_with_a_bad_koha_setting_and_names_it_without_its_value(string setting, string? value)
     {
         await using var factory = new ApiTestHostFactory(settings: new Dictionary<string, string?> { [setting] = value });
@@ -119,6 +122,24 @@ public sealed class StartupTests
         var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
 
         Assert.Contains("things.not_found", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Behavior_003_17_refuses_to_start_when_a_conflict_definition_has_no_message()
+    {
+        await using var factory = new ApiTestHostFactory(services =>
+        {
+            services.RemoveAll<ApplicationErrorRegistry>();
+            services.AddSingleton(new ApplicationErrorRegistry(
+            [
+                .. ApplicationErrorRegistry.Default.Definitions,
+                new ApplicationErrorDefinition("things.taken", ApplicationErrorCategory.Conflict),
+            ]));
+        });
+
+        var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
+
+        Assert.Contains("things.taken", exception.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
