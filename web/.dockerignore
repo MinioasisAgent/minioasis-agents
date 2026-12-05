@@ -1,0 +1,9 @@
+# Access: Level 1
+# Last Updated: 2026-12-05
+
+# Files that never enter the frontend's image. The image installs its own
+# packages with `npm ci` and builds its own dist/.
+node_modules/
+dist/
+.env
+.env.*

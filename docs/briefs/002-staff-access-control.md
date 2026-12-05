@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-26
+- **Last Updated:** 2026-12-05
 
 # 002 — Staff access control
 
@@ -93,7 +93,7 @@ If any of the three is missing, blank, or malformed, the application refuses to 
 | Nginx passes the token on unchanged, and frontend code never touches it. | `FE-004`. | 2026-11-24 |
 | Nothing in the application's code exists only for a test setup. | "It shall not live in my repo." | 2026-11-25 |
 | The backend also checks that the token's email is exactly one configured email. The email is a setting, never in the repository. | Part of the second boundary: it holds even if the Access policy is wrong. | 2026-11-25 |
-| Everything runs in Docker, except Koha. The Compose file publishes the backend's port on `127.0.0.1` only. The backend itself does not check its listening address. | Inside a container the backend cannot listen on localhost and still be reached. | 2026-11-25 |
+| Everything runs in Docker, except Koha. Both containers use the machine's network (`network_mode: host`), and the backend listens on the machine's `127.0.0.1:5000` only, through `ASPNETCORE_URLS`, which `compose.yaml` sets. `compose.yaml` passes the backend only the seven `MINIOASIS_*` names from `.env`, so another name in `.env`, such as `URLS` or `Kestrel__Endpoints__Http__Url`, does not reach the backend. No port is published. The backend's code does not check its listening address. | Brief 001 accepts plain `http` to Koha only for localhost, and inside a container on Docker's own network `localhost` is the container itself, so neither the backend's call to Koha nor a listener on localhost would work there. On the machine's network, `127.0.0.1` is the machine, so only the machine reaches the backend. The consequence is that the containers can reach every service that listens on the machine (`docs/deploying.md`, section 1). | 2026-11-25, the maintainer: everything in Docker except Koha. Amended 2026-12-05: the machine's network replaced "the Compose file publishes the backend's port on `127.0.0.1` only", proposed by the agent on 2026-12-05 and accepted by the maintainer with the pull request of the deployment files |
 | The library's log lines about a refused token may go into the log. | A refused token is meaningless. | 2026-11-25 |
 | On a 401 the frontend reloads the page by itself. | The person should not have to. | 2026-11-25 |
 | Agents may reach Cloudflare Access from cloud sessions. | So that a check can use Cloudflare's real keys. | 2026-11-25 |
@@ -135,7 +135,7 @@ None.
 - **Recording who did what.** A later capability that writes to Koha may need it.
 - **Checking that Google proved the email.** The token does not say which sign-in method was used. The Access application allows Google as its only sign-in method.
 - **The Docker and Compose files, the nginx configuration, and the Cloudflare setup.**
-- **How the backend's container reaches Koha on the machine.** Inside a container, `localhost` is the container, and brief 001 accepts plain `http` only for `localhost`. It must be settled with the Docker files, before get item is transferred.
+- **How the backend's container reaches Koha on the machine.** Inside a container, `localhost` is the container, and brief 001 accepts plain `http` only for `localhost`. It must be settled with the Docker files, before get item is transferred. It was settled on 2026-12-05 with the machine's network (part 4).
 - **Calling the API by hand on a development machine.** After this brief every call needs a token. The stand-in of the joint check is not in the repository, so calling by hand works only through the real Cloudflare setup. If the maintainer wants more, that is a later decision.
 - **A health route.** When it comes, its brief decides whether it needs a token.
 - **Any change to the frontend.** `web/` does not exist yet. Step 3 is written into `FE-004`.

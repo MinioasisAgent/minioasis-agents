@@ -1,0 +1,11 @@
+# Access: Level 1
+# Last Updated: 2026-12-05
+
+# Files that never enter the backend's image. The image restores and builds
+# from the source alone.
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+.env
+.env.*
