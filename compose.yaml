@@ -3,8 +3,9 @@
 
 # The deployment of Minioasis: the backend and the frontend's nginx, built on
 # the server with `docker compose up -d --build` (docs/deploying.md). The same
-# file deploys the testing copy and production; only .env and the web address
-# differ.
+# files deploy the testing copy and production. What differs is the machine,
+# the code checked out there, the values in .env, the web address, and its
+# Cloudflare Access application (docs/deploying.md, section 9).
 #
 # Both services use the machine's network (network_mode: host). Brief 001
 # accepts plain http to Koha only for localhost, and FE-004 requires nginx and
@@ -14,7 +15,12 @@
 # 127.0.0.1:8090. No port is published: each service binds its own listening
 # address on 127.0.0.1 (backend/Dockerfile, web/nginx/minioasis.conf). The
 # consequence is that the containers are less isolated from the machine than
-# on Docker's own network.
+# on Docker's own network: a process in either container can reach every
+# service that listens on the machine, Koha's database and memcached included
+# (docs/deploying.md, section 1).
+#
+# Docker keeps each container's log in a file. Each service limits it to five
+# files of 10 MB, so that the log cannot fill the machine's disk.
 
 name: minioasis
 
@@ -24,7 +30,17 @@ services:
     network_mode: host
     # The seven MINIOASIS_* settings (.env.example, docs/running.md).
     env_file: .env
+    # The backend listens on the machine's 127.0.0.1 only (FE-004, step 6).
+    # A value under environment wins over the same name in .env, so .env
+    # cannot make the backend listen on another address.
+    environment:
+      ASPNETCORE_URLS: http://127.0.0.1:5000
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   web:
     build: ./web
@@ -32,3 +48,8 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
