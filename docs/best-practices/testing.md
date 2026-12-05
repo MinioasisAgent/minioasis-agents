@@ -3,7 +3,7 @@
 
 # Testing
 
-Rules `TS-001` to `TS-013`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
+Rules `TS-001` to `TS-013`. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 A test exists to fail when the behavior it covers breaks. Every rule here serves that purpose.
 

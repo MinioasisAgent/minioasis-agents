@@ -41,10 +41,10 @@ Copy `docs/briefs/TEMPLATE.md` to `docs/briefs/<NNN>-<short-name>.md`: three dig
 
 1. **The brief sets limits, not steps.** Its steps, API, rules, and decisions are limits. How to build inside them is the coder's choice; a different approach from the brief's notes is fine, with the reason in the pull request.
 2. **Fix without asking** a bug in the code you touch, a piece of validation or error handling that a stated behavior implies, or a blocker such as a build error. List each in the pull request.
-3. **Stop and tell the coordinator** when the work needs a different route, field, error code, or decision; a package, project, or layer that the brief does not list; or a departure from a step or rule of the brief. The coordinator decides whether it is within the brief, or sets the piece aside as a one-way decision for tundx (`CLAUDE.md`, section 4).
+3. **Stop and tell the coordinator** when the work needs a different route, field, error code, or decision; a package, project, or layer that the brief does not list; or a departure from a step or rule of the brief. The coordinator decides whether it is within the brief. If it is not, the coordinator either cuts the piece (section 4) or, for a package, project, or one-way decision, opens a Level 2 pull request for it and builds the rest (`CLAUDE.md`, section 4).
 4. **Stay in your component.** A coder changes neither the other component's folder nor the API contract.
 5. **Check Koha behavior against the test Koha** wherever the code relies on it (`TS-013`).
-6. **Deliver what the brief states, in full.** No "simplified" or "placeholder" version of a stated behavior.
+6. **Deliver what the brief states, in full.** No "simplified" or "placeholder" version of a stated behavior. Only the coordinator may leave a piece out, as section 4 says.
 
 ## 4. Check
 
@@ -52,17 +52,23 @@ After both components are built, the coordinator starts one new `checker` for th
 
 **Blocking findings are real harm only:**
 
-- a step or rule of the brief that is missing or wrong;
+- a step or rule of the brief that is missing or wrong in a way that staff would notice or that changes the result;
 - wrong or lost data in Koha, including a write in several steps that can stop half-way in a way the brief did not plan for;
 - a security problem: a secret or patron data exposed, or a way around staff sign-in;
 - an error or a wrong screen on a path that staff can actually reach (`CLAUDE.md`, section 2);
-- a numbered rule of the brief that no test catches when it is broken.
+- a numbered rule of the brief, or a failure outcome of part 5, that no test catches when it is broken.
 
 Everything else is a note. Notes are written in the pull request and are not fixed in this build, unless the coordinator judges a fix trivial.
 
-**Rounds.** The coder fixes the blocking findings, and a new `checker` checks only the fixes and what they touch. Something new that it finds in unchanged code blocks only if it is real harm. After two rounds, the coordinator decides each finding that is still open: fix it, record it as a known limitation in the pull request and in `docs/ROADMAP.md`, or cut that piece of the feature and record it in `docs/ROADMAP.md`. The coordinator does not wait for tundx.
+**Rounds.** The first check is round one. The coder fixes the blocking findings, and a new `checker` checks only the fixes and what they touch (round two). Something new that it finds in unchanged code blocks only if it is real harm. After round two, the coordinator decides each finding that is still open, without waiting for tundx:
 
-**Where a problem started.** For each blocking finding, the checker says whether it started in the brief or in the code. A fix that changes an accepted brief's API or decisions is Level 2.
+- **fix it** once more;
+- **record it as a known limitation** in the pull request and in `docs/ROADMAP.md`. Never for a security problem or for wrong or lost data in Koha;
+- **cut that piece** of the feature: remove it from the code, mark it "not built" in the brief, and add it to `docs/ROADMAP.md`. The rest of the feature is then complete and can become `built`.
+
+**Other pull requests.** A fix or refactoring of code gets one `checker` review of its diff, on the same terms, before it merges. A pull request that changes only documentation needs no check.
+
+**Where a problem started.** For each blocking finding, the checker says whether it started in the brief or in the code. A fix that changes an accepted brief's API, decisions, rules, or packages is Level 2.
 
 ## 5. Finish
 
@@ -70,19 +76,21 @@ Everything else is a note. Notes are written in the pull request and are not fix
 
 1. CI's required checks passed on the latest commit;
 2. the check found no blocking issue, or the coordinator settled each one as section 4 says;
-3. every test Koha check that applies ran and passed. If one could not run, the pull request is Level 2: label it `needs-human`, and say which check and why.
+3. every test Koha check that applies ran and passed. If one could not run, the pull request is Level 2: label it `needs-human`, and say which check and why;
+4. the branch holds the latest `master`, merged in, and CI passed on that merge;
+5. `docs/STATE.md` and `docs/ROADMAP.md` are updated where their content changed.
 
 Merge with squash, and delete the branch. A production sync merges with a merge commit (`docs/transfer.md`, section 4).
 
 **One feature at a time.** Do not merge a later feature's behavior into `master` until the current feature is `built` and its `ready/` branch exists, so that every transfer holds only complete features.
 
-**`built` and the `ready/` branch.** After the last pull request of a feature merges, the coordinator sets `built` in the brief and creates `ready/<NNN>-<short-name>` at that `master` commit. A `ready/` branch is never moved. A fix after that gets its own pull request and check, and a new branch `ready/<NNN>-<short-name>-2`, then `-3`. If a later feature is already on `master`, ask tundx first.
+**`built` and the `ready/` branch.** The coordinator sets `built` in the brief with a commit in the feature's last pull request, before it merges. After that merge, it creates `ready/<NNN>-<short-name>` at the resulting `master` commit. A `ready/` branch is never moved. A fix after that gets its own pull request and check, and a new branch `ready/<NNN>-<short-name>-2`, then `-3`. If a later feature is already on `master`, ask tundx first.
 
-**Transfer.** When tundx reports that the feature is in production, the coordinator writes the report under "Acceptance" in the brief and sets `transferred`. A feature that changes data in Koha needs tundx's manual acceptance; for others tundx may skip it.
+**Transfer.** When tundx reports that the feature is in production, the coordinator writes the report word for word under "Acceptance" in the brief and sets `transferred`. A feature that changes data in Koha needs tundx's manual acceptance; for others tundx may skip it.
 
 ## 6. Git
 
-- Start from a fresh `origin/master`, on a clean working tree. Stop and ask if there is uncommitted work that is not yours.
+- Start from a fresh `origin/master`, on a clean working tree, with `origin` pointing to `MinioasisAgent/minioasis-agents`. Stop and ask if there is uncommitted work that is not yours.
 - Name branches `ai/<category>/<three-digit-id>-<short-name>`: `sprint` with the brief's number for a brief and its build, `bug` for a fix, `task` for anything else, each series numbered in order. This is tundx's permission to push `ai/*` and `ready/*` branches.
 - Start each commit message and pull request title with a type (`brief`, `feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `ci`, `style`, `revert`), and add the brief's number for brief work: `feat(005): add renewal endpoint`.
 - Coders that work at the same time each use their own worktree and branch.

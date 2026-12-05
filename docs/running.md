@@ -72,7 +72,7 @@ Every request, on every path, needs two headers. Without them the API answers be
 
 A token for another email, or one without an email, such as a service token's, gets 403 `access_denied`.
 
-The application has no development mode, and the stand-in for Cloudflare Access that the checker uses in the browser is not in the repository (`docs/process.md`, section 4). So a token comes only from the real Cloudflare setup: sign in to the Access application in a browser, and copy the value of its cookie `CF_Authorization`, which holds the application token, from the browser's developer tools. The token expires; after that, sign in again and copy the new value.
+The application has no development mode, and the stand-in for Cloudflare Access that the checker uses in the browser is not in the repository (`.claude/agents/checker.md`). So a token comes only from the real Cloudflare setup: sign in to the Access application in a browser, and copy the value of its cookie `CF_Authorization`, which holds the application token, from the browser's developer tools. The token expires; after that, sign in again and copy the new value.
 
 ```bash
 export TOKEN='…'

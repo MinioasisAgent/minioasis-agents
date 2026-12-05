@@ -7,7 +7,7 @@ How code and tests are written in Minioasis. Use this folder like a dictionary: 
 
 - **The rules describe good code for this application,** at the effort that `CLAUDE.md`, section 2, sets. They are not a checklist to satisfy at any cost.
 - **A broken rule blocks a merge only when it causes real harm** (`docs/process.md`, section 4). Otherwise the checker notes it.
-- **If you have a good reason to depart from a rule,** do it and say why in the pull request. Departing from `EX-004` to `EX-013` (authentication to Koha and retries) is Level 2, because it is a security decision.
+- **If you have a good reason to depart from a rule,** do it and say why in the pull request, unless the rule restates a Level 2 or Level 3 item of `CLAUDE.md`, section 4 (for example `EX-002`, `EX-003`, `TS-013`, `ER-006`, `ER-008`, `FE-001`). Departing from `EX-004` to `EX-013` (authentication to Koha and retries) is Level 2, because it is a security decision.
 - **The rules apply to code that a change adds or modifies.** Older code is not brought into line as a side effect.
 - **A path that starts with `Minioasis.`** is inside `backend/`.
 - **IDs are never changed or reused,** because code and earlier reviews cite them. A missing number is a rule that was removed.

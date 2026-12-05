@@ -3,7 +3,7 @@
 
 # External systems
 
-Rules `EX-001` to `EX-013`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
+Rules `EX-001` to `EX-013`. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 Koha is the only external system that Minioasis works with today. The backend also fetches the public signing keys of Cloudflare Access, as `docs/briefs/002-staff-access-control.md` describes; these rules were written for Koha. `EX-001` to `EX-003` cover contracts and generated clients. `EX-004` to `EX-009` and `EX-013` describe how Minioasis authenticates to Koha; a capability uses that mechanism and does not rebuild it. `EX-010` to `EX-012` apply to every external call.
 

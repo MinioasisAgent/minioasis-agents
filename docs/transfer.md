@@ -5,7 +5,7 @@
 
 How a built capability moves from `MinioasisAgent/minioasis-agents` (the agents' repository) to `GoldBeluga/minioasis` (production), and how an edit made in production comes back. Changing this file is a Level 2 change.
 
-This file is for the maintainer. Agents never run its commands and never access the production repository (`CLAUDE.md`, section 3, Level 3). The one part for agents is "What the agent does" in section 4.
+This file is for the maintainer. Agents never run its commands and never access the production repository (`CLAUDE.md`, section 4, Level 3). The one part for agents is "What the agent does" in section 4.
 
 Work moves one way, one built capability at a time. Both repositories share one commit history. Because of that, each transfer shows only the new work.
 
@@ -88,10 +88,9 @@ Then apply production's branch protection (section 5), and tell an agent that th
 
 ### Review checklist
 
-- [ ] **Pull requests:** in the agents' repository, the capability's pull requests hold nothing under "Deviations" or "Not proven" that you did not expect. Every "needs maintainer" item is one that you will check below.
+- [ ] **Pull requests:** in the agents' repository, the capability's pull requests hold nothing under "Not proven" or "Checks" that you did not expect. Every "not proven" item is one that you will check below.
 - [ ] **Manual acceptance:** run the capability against the test Koha, or against another Koha of yours that holds no production data. Follow part 2 of `docs/briefs/<NNN>-<short-name>.md`, and note what you observe. This is required for a capability that changes data in Koha, and optional for one that only reads.
-- [ ] **Test spot-check:** pick one or two behaviors from part 6 of the brief, and read the tests that cover them. If you have time, break one line of the code and confirm that a test fails.
-- [ ] **Packages:** the package references in the `*.csproj` files and in the .NET tool manifest are the ones that part 7 of the brief lists.
+- [ ] **Packages:** the package references in the `*.csproj` files and in the .NET tool manifest are the ones that part 4 of the brief lists.
 - [ ] **Security:** authentication, logging, configuration, and any container or deployment files. No secret and no patron data appears in a log.
 
   Why: an agent merges security code that builds exactly what an approved brief states. So this item is the last check of that code before production.
@@ -123,7 +122,7 @@ Then ask an agent to merge `sync/production`. If your edit touched a path in `.g
 
    Why: a squash would break the history that this repository shares with production.
 
-A sync is Level 1, because the maintainer already decided its content. If it touches a path in `.github/CODEOWNERS`, it is Level 2 (`CLAUDE.md`, section 3, item 5). Label it `needs-human`, because GitHub requires the maintainer's approving review.
+A sync is Level 1, because the maintainer already decided its content. If it touches a path in `.github/CODEOWNERS`, it is Level 2 (`CLAUDE.md`, section 4, item 5). Label it `needs-human`, because GitHub requires the maintainer's approving review.
 
 If the sync alters behavior that a brief describes, update the brief in a follow-up pull request, and note that the change came from production.
 

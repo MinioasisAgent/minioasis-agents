@@ -33,10 +33,10 @@ Minioasis serves one staff member at a time, on a desktop computer, behind Cloud
 
 Two examples of the right size:
 
-- **A small feature,** such as a page that lists member types: a brief of about one page, tests for the rules the brief names and for Koha being unavailable, and one check. No brief check.
+- **A small feature,** such as a page that lists member types and changes no data in Koha: a brief of about one page, tests for the rules the brief names and for Koha being unavailable, and one check. No brief check.
 - **A risky feature,** such as adding a member and recording the fee: the brief also says what happens when Koha fails half-way and whether staff may repeat the action; the test Koha confirms each Koha behavior the code relies on.
 
-The coordinator decides the size of each feature and states it, with one sentence of reason, at the top of the brief. tundx corrects it when accepting the brief.
+A **normal** feature sits between the two. A feature that writes to Koha is never small. The coordinator decides the size of each feature and states it, with one sentence of reason, at the top of the brief. tundx corrects it when accepting the brief.
 
 ## 3. How to think
 
@@ -56,13 +56,13 @@ Everything that no Level 2 or Level 3 item covers. That includes building an acc
 
 Open the pull request, label it `needs-human` (or start the description with `NEEDS HUMAN` if the label cannot be set), name the item, and say in plain words what tundx should look at. Do not merge. Carry on with other work.
 
-1. **A brief,** or a change to an accepted brief's decisions, API, or scope.
+1. **A brief,** or a change to an accepted brief's decisions, API, rules, packages, or scope. Leaving a piece of a feature out during a build, as `docs/process.md`, section 4, allows, is not a scope change: the piece stays in the brief, marked not built, and goes to `docs/ROADMAP.md`.
 2. **The public API,** where no accepted brief covers it: routes, status codes, JSON shapes, public error codes, and error text that staff see.
 3. **Security,** where no accepted brief states it: staff sign-in, Koha credentials and tokens, the masking of server errors, logging of personal or secret data, and patron personal data.
 4. **New infrastructure,** where no accepted brief lists it: a new project, layer, database, cache, queue, external service, or package, and any major version upgrade.
 5. **Safeguards:** any path in `.github/CODEOWNERS`, and anything that relaxes a check.
 
-Accepting a brief accepts what it states. Building exactly that is Level 1.
+Accepting a brief accepts what it states. Building exactly that is Level 1. If you are unsure whether a Level 2 item applies, treat the change as Level 2.
 
 ### Level 3: never
 
@@ -100,7 +100,7 @@ The session that talks with tundx is the **coordinator**. It sizes and writes br
 1. **The coordinator writes no application code and no tests.** It may run a spike.
 2. **Nobody checks their own work.** Every check is a new `checker` session.
 3. **Do not change a role's model.** The checker runs on a different model family from the coder, so that it does not share the coder's blind spots. The coordinator may lower or raise a role's effort for one task, up to `xhigh`.
-4. **Role files name a model family only:** `fable`, `opus`, or `sonnet`.
+4. **Role files name a model family only:** `fable`, `opus`, or `sonnet`. If a role cannot start as its file defines it, say so; never substitute another role or model, and never substitute a package or tool with a similar name.
 
 ## 6. Where to look
 

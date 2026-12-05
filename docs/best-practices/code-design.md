@@ -3,7 +3,7 @@
 
 # Code design
 
-Rules `CD-001` to `CD-008`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
+Rules `CD-001` to `CD-008`. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 The architecture rules say where code lives. These rules say how a type or a method is shaped. The aim: a reader can say in one sentence what a component is for, and can find every rule in exactly one place.
 

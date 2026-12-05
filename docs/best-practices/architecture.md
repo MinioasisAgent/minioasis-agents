@@ -3,7 +3,7 @@
 
 # Architecture and naming
 
-Rules `AR-001` to `AR-012`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
+Rules `AR-001` to `AR-012`. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 ## AR-001 Give each project one responsibility
 
