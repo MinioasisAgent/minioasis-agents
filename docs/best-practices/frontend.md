@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-05
 
 # Frontend
 
-Rules `FE-001` to `FE-006`. They govern the frontend: everything under `web/`, and how it is served. The format is explained in [`README.md`](README.md). The examples use the made-up capability of that file, renewing a loan.
+Rules `FE-001` to `FE-006`. They govern the frontend: everything under `web/`, and how it is served. The examples use a made-up feature, renewing a loan.
 
 ## FE-001 Build the frontend only with the approved tools
 
@@ -24,8 +24,8 @@ Each tool has one job, so no two tools compete for it. A second tool for a job t
 | ESLint and Prettier | Finding mistakes, and formatting |
 | npm | Installing packages |
 
-- **Any other library needs the maintainer's acceptance** (`CLAUDE.md`, section 3, Level 2, item 4). That includes a state library, a forms library, and a data-fetching library.
-- **A package that an approved tool needs in order to work is still a package.** A plugin, a package that a shadcn/ui component imports, or a library that Vitest needs to test a component is listed in part 7 of the brief, or in the Level 2 pull request that adds it, like any other (`docs/process.md`, section 6).
+- **Any other library needs the maintainer's acceptance** (`CLAUDE.md`, section 4, Level 2, item 4). That includes a state library, a forms library, and a data-fetching library.
+- **A package that an approved tool needs in order to work is still a package.** A plugin, a package that a shadcn/ui component imports, or a library that Vitest needs to test a component is listed in part 4 of the brief, or in the Level 2 pull request that adds it, like any other.
 - **`web/package.json` and its lock file are the one place for versions.** A major version upgrade is Level 2.
 - **A shadcn/ui component is our source code once it is copied in.** Editing it is normal work. The generated API types are generated code and are never edited by hand.
 
@@ -35,7 +35,7 @@ Each tool has one job, so no two tools compete for it. A second tool for a job t
 
 ## FE-002 Keep the frontend thin: it shows, collects, and calls
 
-The backend owns every library rule and every check of one (`CLAUDE.md`, section 1, rule 1). A rule that the frontend also holds becomes a second copy, and the two drift apart. The frontend also runs in a browser, where anyone can change it, so nothing it checks can be trusted.
+The backend owns every library rule and every check of one (`CLAUDE.md`, section 1). A rule that the frontend also holds becomes a second copy, and the two drift apart. The frontend also runs in a browser, where anyone can change it, so nothing it checks can be trusted.
 
 - The frontend may refuse to send a form whose required field is empty. It makes no other check of its own.
 - It shows the backend's error text as the backend returns it.
@@ -146,11 +146,11 @@ api.GET("/api/v1/loans/{id}", { params: { path: { id } } });
 
 ## FE-005 Take the API's types from the contract
 
-The API contract (`docs/process.md`, section 3) is the one description of the API that both components build from. Types written by hand are a second description, and they drift from the backend without any check failing.
+The API contract (`docs/process.md`, section 2) is the one description of the API that both components build from. Types written by hand are a second description, and they drift from the backend without any check failing.
 
 - Generate the types from the contract with openapi-typescript. Regenerate them when the contract changes.
 - Call the API only through the openapi-fetch client that uses those types.
-- Never change the contract to suit the frontend. If the contract is wrong or incomplete, stop and report it (`docs/process.md`, section 6).
+- Never change the contract to suit the frontend. If the contract is wrong or incomplete, stop and report it (`docs/process.md`, section 3).
 
 ```ts
 // BAD: a type written by hand
@@ -169,7 +169,7 @@ const { data: loan } = await api.GET("/api/v1/loans/{id}", {
 
 ## FE-006 Test only the logic that the frontend owns
 
-A thin frontend has little logic. A test that only repeats what a component renders costs more to keep than it catches. What staff see is checked once, against the running backend, in the joint check (`docs/process.md`, section 8).
+A thin frontend has little logic. A test that only repeats what a component renders costs more to keep than it catches. What staff see is checked once, against the running backend, when the checker follows the brief's steps in a browser (`docs/process.md`, section 4).
 
 - Write a test where the frontend has logic of its own: a function that formats a date, or a component that chooses between two states.
 - Write no test for a component that only shows what it is given.

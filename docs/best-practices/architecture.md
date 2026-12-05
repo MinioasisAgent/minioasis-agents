@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-05
 
 # Architecture and naming
 
-Rules `AR-001` to `AR-013`. The format, and the meaning of the made-up "renew a loan" examples, are explained in [`README.md`](README.md).
+Rules `AR-001` to `AR-012`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 ## AR-001 Give each project one responsibility
 
@@ -226,7 +226,7 @@ A name states the business concept or capability and the technical responsibilit
 | Error occurrence | `<Scope>Error` |
 | Exception | `<Failure>Exception` |
 
-Prefix an interface with `I` and name it after its capability.
+Prefix an interface with `I` and name it after its capability. Avoid catch-all names such as `Helper`, `Manager`, `Utils`, `Service`, or `Common`: name the one thing the type does.
 
 ```text
 BAD    LoanService, RenewHandlerImpl, IKoha
@@ -252,16 +252,4 @@ public sealed record RenewLoan(string LoanId, DateOnly? DueDate, bool Failed, st
 public sealed record RenewLoanRequest(string LoanId);
 public sealed record RenewLoanResponse(DateOnly DueDate);
 Task<ApplicationResult<RenewLoanResponse>> ExecuteAsync(RenewLoanRequest request, CancellationToken cancellationToken = default);
-```
-
----
-
-## AR-013 Prefer a specific role name to a catch-all
-
-A catch-all name such as `Helper`, `Manager`, `Utils`, `Service`, or `Common` says nothing about responsibility, so unrelated code collects in it. If no role in `AR-011` fits, name the one thing the type does.
-
-```text
-BAD    KohaHelper, LoanManager, CommonUtils
-GOOD   KohaCheckoutLoanMapper      (converts a Koha checkout into a loan)
-GOOD   LoanDueDatePolicy           (decides the due date of a renewed loan)
 ```

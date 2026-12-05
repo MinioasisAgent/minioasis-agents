@@ -1,22 +1,22 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-05
 
 # Testing
 
-Rules `TS-001` to `TS-013`. The format, and the meaning of the made-up "renew a loan" examples, are explained in [`README.md`](README.md).
+Rules `TS-001` to `TS-013`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 A test exists to fail when the behavior it covers breaks. Every rule here serves that purpose.
 
 ## TS-001 Write the test first and watch it fail
 
-A test that has never failed proves nothing: it may pass whether or not the behavior exists. Write the test for a requirement before the code that satisfies it, and see it fail for the expected reason. When you add a test for behavior that already exists, break that behavior on purpose, see the test fail, and restore the code.
+A test that has never failed proves nothing: it may pass whether or not the behavior exists. Writing the test for a requirement before the code that satisfies it, and seeing it fail for the expected reason, is the normal habit. It is a habit, not a gate: the checker breaks each numbered rule of the brief once to confirm a test catches it (`docs/process.md`, section 4), so a coder does not repeat that exercise.
 
 ```text
 BAD    Write the code, then a test, see it pass, and move on.
 GOOD   Write the test. Run it: it fails because the behavior is missing. Write the code. Run it: it passes.
 ```
 
-**Checked by:** review, and independent verification (`docs/process.md`, section 8)
+**Checked by:** the checker (`docs/process.md`, section 4)
 
 ---
 
@@ -85,8 +85,7 @@ var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatus
 Tests that replace a component with a double cannot notice that the real component is missing or not connected. So the wiring needs its own proof:
 
 1. **Each project that registers services** has a test that resolves them from its own registration method, and checks their order where order matters (for example, the order of HTTP handlers).
-2. **For each capability,** one Api test starts the host with only the gateway replaced, and shows that the value in the route reaches the gateway through the real use case.
-3. **For each capability,** one Api test resolves the gateway from the unmodified host and shows that it resolves.
+2. **For each feature,** one Api test starts the host with only the gateway replaced, and shows that the value in the route reaches the gateway through the real use case. That one test is enough.
 
 ```csharp
 // GOOD: only the gateway is replaced; the endpoint, the mapper, and the use case are real
@@ -115,13 +114,13 @@ BAD    Every Api test replaces the use case. The endpoint could ignore the route
        use case could be missing from dependency injection, and every test would still pass.
 ```
 
-**Checked by:** review, and independent verification ("wired")
+**Checked by:** the checker
 
 ---
 
 ## TS-006 Cover what the requirement's words cover
 
-Test what the requirement says, not one convenient case of it. Where a requirement names several classes of input, test each one. Where it uses "any", "every", "all", or "never", the class is open: test at least three different members of it, including its edges.
+Test what the requirement says, not one convenient case of it. Where a requirement names several classes of input, test each one. Where it uses "any", "every", "all", or "never", test the edges of the class and one member in the middle. Only test members that can actually arrive (`CLAUDE.md`, section 2).
 
 One example proves one example. A change that breaks every other member of the class would pass.
 
@@ -138,9 +137,9 @@ One example proves one example. A change that breaks every other member of the c
 [InlineData((HttpStatusCode)599)]                  // the highest
 ```
 
-The same applies to words such as "not a whole number" (test letters, a decimal, a thousands separator, an exponent) and "not a GET" (test several other methods).
+The same applies to words such as "not a whole number": test what a staff member could type, such as letters or a decimal.
 
-**Checked by:** review, and independent verification
+**Checked by:** the checker
 
 ---
 
@@ -240,19 +239,19 @@ A small helper that one test class uses may stay nested in that class.
 
 ---
 
-## TS-012 Add tests for every changed behavior and its meaningful failure paths
+## TS-012 Add tests for every changed behavior and the failure paths that can happen
 
-A change in behavior comes with focused tests for the new behavior and for the ways it can fail that matter: invalid input, a missing record, a refusal or failure of the dependency, cancellation. The failure paths are where staff are hurt most and where code is exercised least.
+A change in behavior comes with focused tests for the new behavior and for the ways it can really fail: invalid input that staff can enter, a missing record, a refusal or failure of Koha. A failure that nobody can cause, and that Koha is not known to return, needs no test (`CLAUDE.md`, section 2). The failure paths are where staff are hurt most and where code is exercised least.
 
 When you reorganize code without changing behavior, the tests show that nothing changed: supported behavior and public contracts are preserved, and no assertion about behavior is altered to make the refactoring pass.
 
 ```text
 BAD    A new endpoint with one test, for the successful case
-GOOD   The successful case, each kind of invalid input, "not found", each dependency failure
-       the brief names, and cancellation
+GOOD   The successful case, each kind of invalid input staff can enter, "not found", and each
+       dependency failure the brief names
 ```
 
-**Checked by:** review, and independent verification
+**Checked by:** the checker
 
 ---
 
@@ -265,11 +264,11 @@ A test double shows that Minioasis does what its author believes Koha expects. O
 
   Why: every type of network secret makes the proxy set its own `Authorization` header. It replaced the client's HTTP Basic header on the token request, and it would replace the Koha token on every later call (test Koha, 26.05, 2026-11-23).
 - **A test Koha check may also read the public signing keys of the Cloudflare Access team that stands in front of the test Koha,** at that team's `/cdn-cgi/access/certs`. It calls nothing else at Cloudflare.
-- **Call only that Koha.** Any other Koha is Level 3 (`CLAUDE.md`, section 3), whether it is production, a public demo, or an address found in a file.
+- **Call only that Koha.** Any other Koha is Level 3 (`CLAUDE.md`, section 4), whether it is production, a public demo, or an address found in a file.
 - **Keep these checks apart from the ordinary tests,** which stay free of live systems (`TS-008`) and still prove every behavior on their own. A test Koha check skips itself when the variables are absent, so `scripts/preflight.sh` and CI pass without them; CI never holds the credentials. `docs/running.md` says how the checks are marked and run, from the first capability that has one.
 - **Each check creates the data it needs,** does not depend on what an earlier run or another session left behind, and removes what it created where Koha allows.
 - **Say which Koha answered.** A result names the Koha version, and any Koha setting it depends on. The test Koha shows its own configuration, not the library's: ask the maintainer about behavior that depends on the library's policy.
-- **A check that did not run is "test Koha: not run", with the reason.** It is never reported as passed, and the pull request then waits for the maintainer (`docs/process.md`, section 12).
+- **A check that did not run is "test Koha: not run", with the reason.** It is never reported as passed, and the pull request then waits for the maintainer (`docs/process.md`, section 5).
 
 ```text
 BAD    "Koha accepts the request": concluded from the contract, with no call made.

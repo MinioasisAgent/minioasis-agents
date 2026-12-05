@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-25
+- **Last Updated:** 2026-12-05
 
 # Code design
 
-Rules `CD-001` to `CD-009`. The format, and the meaning of the made-up "renew a loan" examples, are explained in [`README.md`](README.md).
+Rules `CD-001` to `CD-008`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 The architecture rules say where code lives. These rules say how a type or a method is shaped. The aim: a reader can say in one sentence what a component is for, and can find every rule in exactly one place.
 
@@ -181,7 +181,7 @@ var checkout = await client.RenewCheckoutAsync(loanId.Value, cancellationToken);
 
 ## CD-007 Remove code that cannot be reached
 
-Every branch and every `catch` must be reachable in the application as it is actually wired together, and must have a test that reaches it. Handling for a failure that cannot arrive is not a safety net. It misleads the reader about what can happen, and it hides the fact that the real failure arrives in another form and may be handled wrongly.
+Do not write handling for a failure that cannot arrive in the application as it is actually wired together. Such handling is not a safety net. It misleads the reader about what can happen, and it hides the fact that the real failure arrives in another form and may be handled wrongly.
 
 ```csharp
 // BAD: nothing beneath this call can throw FormatException, so the branch never runs
@@ -197,7 +197,7 @@ catch (KohaServiceException exception)
 }
 ```
 
-To find out whether a branch is alive, break it on purpose and run the tests. If nothing fails, either a test is missing or the branch is dead. If a failure arrives in a different form than the code expects, fix the code, not only the test.
+If a failure arrives in a different form than the code expects, fix the code, not only the test. This rule is about not writing dead code; it does not ask for a test of every branch (`TS-012`).
 
 ---
 
@@ -217,23 +217,4 @@ private static string FormatDueDate(DateOnly dueDate) =>
 
 This rule does not remove the interfaces that the architecture requires. A gateway interface at the boundary between Application and an integration project (`AR-006`) is required from the first use.
 
----
-
-## CD-009 Use braces and the `.editorconfig` style
-
-Use braces around the body of every control-flow statement in handwritten production code and tests, including a single-statement `if`, `else`, or loop. Put opening and closing braces on their own lines. One consistent style keeps reviews about substance and keeps diffs small.
-
-```csharp
-// BAD
-if (result.IsSuccess) return Results.Ok(result.Value);
-
-// GOOD
-if (result.IsSuccess)
-{
-    return Results.Ok(result.Value);
-}
-```
-
-When you apply this style to existing code, keep the enclosed statements and their order exactly as they were.
-
-**Checked by:** tool (`dotnet format backend/minioasis.slnx --verify-no-changes`, which `scripts/preflight.sh` and CI run). Missing braces are reported only if `.editorconfig` sets `csharp_prefer_braces = true` at warning severity or higher.
+Braces and layout are not rules here: `.editorconfig` sets them, and `dotnet format` in `scripts/preflight.sh` enforces them.

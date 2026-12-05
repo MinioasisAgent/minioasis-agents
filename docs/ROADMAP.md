@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # Roadmap
 
-Planned and completed work, in intended order. A row with a brief has the status of its brief: the `Status:` line at the top of the brief is the only place it is written (`docs/process.md`, section 1). A row without a brief is a proposal. Ideas deferred from a brief are added under "Ideas not yet scheduled".
+Planned and completed work, in intended order. A row with a brief has the status of its brief: the `Status:` line at the top of the brief is the only place it is written (`docs/process.md`, section 2). A row without a brief is a proposal. Ideas deferred from a brief are added under "Ideas not yet scheduled".
 
 **Product scope** (from `CLAUDE.md`): all the daily work of library staff, on top of Koha, so that staff never open Koha. Work that is not for library staff needs the scope changed first, as a Level 2 change to `CLAUDE.md`.
 

@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-03
+- **Last Updated:** 2026-12-05
 
 # Transfer to production
 
@@ -15,7 +15,7 @@ Why: a transfer merges a branch, and the branch holds every file. Leaving files 
 
 ## 1. Rules
 
-1. **Transfer only at a `ready/<NNN>-<short-name>` branch.** Agents create it when a capability is `built`, and never move it (`docs/process.md`, section 9). Never transfer the agents' `master`.
+1. **Transfer only at a `ready/<NNN>-<short-name>` branch.** Agents create it when a capability is `built`, and never move it (`docs/process.md`, section 5). Never transfer the agents' `master`.
 
    Why: `master` may hold unfinished work.
 2. **Merge every transfer with "Create a merge commit".**
@@ -99,7 +99,7 @@ Then apply production's branch protection (section 5), and tell an agent that th
 - [ ] **Safeguards:** every change to a path in `.github/CODEOWNERS` is one that you accepted. GitHub enforces this only in part, so this item is the backstop.
 - [ ] **CI:** passing on the pull request.
 
-You need not review style, naming, or layering. The preflight script and the reviewer check them against `docs/best-practices/`.
+You need not review style, naming, or layering. The preflight script and the checker look after them against `docs/best-practices/`.
 
 ## 4. Syncing production edits back
 

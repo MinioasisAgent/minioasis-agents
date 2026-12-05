@@ -1,86 +1,40 @@
-- **Access:** Level 1 <!-- For the copy: Level 2 once approved (`docs/process.md`, section 3). This template itself is Level 2. -->
-- **Last Updated:** <date> <!-- Template last updated: 2026-11-25 -->
+- **Access:** Level 1 <!-- The copy becomes Level 2 once tundx accepts it. This template itself is Level 2. -->
+- **Last Updated:** <date> <!-- Template last updated: 2026-12-05 -->
 
-# <NNN> — <Capability name>
+# <NNN> — <Feature name>
 
 - **Status:** draft <!-- draft, approved, built, transferred, or rejected -->
-- **Changes data in Koha:** yes | no <!-- yes: part 8 is required -->
-- **Related:** <other briefs, issues>
+- **Size:** small | normal | risky — <one sentence: why> <!-- CLAUDE.md, section 2 -->
+- **Changes data in Koha:** yes | no <!-- yes: part 5 is required -->
+
+<!-- About three pages at most (docs/process.md, section 2). Write what a coder needs and nothing more. -->
 
 ## 1. Goal
 
-<One or two sentences, specific enough to check: "Staff can X, so that Y." Not "improve X".>
+<One or two sentences: "Staff can X, so that Y.">
 
-## 2. What people do and see
+## 2. What staff do and see
 
-<Step by step. Include what staff see when a step fails. The joint check follows these steps in a browser (`docs/process.md`, section 8).>
+<Numbered steps, including what staff see when a step fails. The checker follows them in a browser, and tundx follows them at transfer.>
 
 1. …
 
-## 3. The API
+## 3. The API and the rules
 
-| Method | Route | Success | Operation in `contracts/minioasis.openapi.json` |
-| --- | --- | --- | --- |
-| | | | |
+<The routes, each with what its answers mean to staff. Fields and types are written only in `contracts/minioasis.openapi.json`, which this pull request changes too. The public error codes and the text staff see. The Koha operations used, each marked read or write. Which patron data is returned, and that none is logged.>
 
-<The requests, the response fields, and their types are written only in the contract. This pull request changes the contract too (`docs/process.md`, section 3).>
+**Rules the backend enforces** (numbered, never renumbered; each one has a test that fails when it is broken):
 
-| Situation | HTTP status | Public code | Title / detail shown to staff |
-| --- | --- | --- | --- |
-| | | | |
-
-<Internal codes that are only logged. Configuration names. The Koha operations used, each marked read or write, with the focused contract. Write "None" where there are none.>
-
-<Who may call it. Which patron data is returned. That no patron data is logged, or what is logged and why.>
+1. …
 
 ## 4. Decisions
 
-**Made by the maintainer**
+<Each decision with who made it and why. For a decision about Koha, security, or a standard, the evidence (test Koha result, Koha 26.11 source, or the standard). What is deliberately left out. New packages, with the reason. Nothing may be left for tundx to decide.>
 
-| Decision | Reason | Date |
-| --- | --- | --- |
-| | | |
+## 5. Failure and retry
 
-**Made by the agent**
-
-<Every choice about Koha, security, a standard, or anything one-way. Evidence is a result from the test Koha with its Koha version, Koha's source at the version the maintainer runs, or the standard.>
-
-| Decision | Alternative rejected | Reason and evidence |
-| --- | --- | --- |
-| | | |
-
-**Needs your decision**
-
-<Each entry with the agent's recommendation and reason. Must be empty before the brief check (`docs/process.md`, section 3, rule 1).>
-
-**Least sure of**
-
-<What the author would check first if this capability misbehaved.>
-
-## 5. Not included
-
-- <What this capability deliberately does not do, and why.>
-
-## 6. Behaviors that must have a test
-
-<The backend's behaviors. One line each, numbered and never renumbered. Include what the system must never do. The frontend is held to part 2. Mark the checks that run against the test Koha (`TS-013`).>
-
-1. …
-
-## 7. How it will be built
-
-<The approach in a few sentences: how the capability fits `docs/best-practices/architecture.md`.>
-
-| Component and project | Package | Version (backend only) | Why |
-| --- | --- | --- | --- |
-| | | | |
-
-<The files by component and project, in a line or two each. The focused contract and the generation command (`EX-003`), if any.>
-
-## 8. Failure and retry
-
-<Only when the capability changes data in Koha. Otherwise delete this part. What happens if Koha fails, times out, or partly succeeds. Whether the action is safe to repeat. What staff see, and what they should do.>
+<Only when the feature changes data in Koha; otherwise delete this part. What happens if Koha fails, times out, or stops half-way. Whether staff may repeat the action. What staff see, and what they should do.>
 
 ## Acceptance
 
-<Added at transfer: the maintainer's report, word for word, with the Koha version and the date, or the recorded skip (`docs/process.md`, section 9).>
+<Added at transfer: tundx's report, or the recorded skip.>

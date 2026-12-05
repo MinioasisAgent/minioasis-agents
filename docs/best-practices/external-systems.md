@@ -1,19 +1,19 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # External systems
 
-Rules `EX-001` to `EX-013`. The format, and the meaning of the made-up "renew a loan" examples, are explained in [`README.md`](README.md).
+Rules `EX-001` to `EX-013`.. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 Koha is the only external system that Minioasis works with today. The backend also fetches the public signing keys of Cloudflare Access, as `docs/briefs/002-staff-access-control.md` describes; these rules were written for Koha. `EX-001` to `EX-003` cover contracts and generated clients. `EX-004` to `EX-009` and `EX-013` describe how Minioasis authenticates to Koha; a capability uses that mechanism and does not rebuild it. `EX-010` to `EX-012` apply to every external call.
 
-A change that departs from a rule in this file is an exception, and always Level 2 (`CLAUDE.md`, section 3, item 5). A security decision that these rules leave open, such as how the client secret is sent, is Level 2 unless an approved brief states it (item 3). Tuning a value such as the timeout is neither.
+A change that departs from `EX-004` to `EX-013` touches how Minioasis authenticates to Koha or retries a write, and is Level 2 (`CLAUDE.md`, section 4, item 3). A security decision that these rules leave open, such as how the client secret is sent, is Level 2 unless an approved brief states it (item 3). Tuning a value such as the timeout is neither.
 
 ## EX-001 Base every provider operation on the checked-in contract
 
 A call to Koha is built from the checked-in contract, never from memory or from a guess about the protocol. A guessed path or field works until the day it silently does not. If an operation you need is absent from the contract, stop and ask the maintainer.
 
-The contract records what Koha documents, which can be less than what Koha accepts. It is the source for paths and fields; it is not evidence that no better way exists. Where it is ambiguous, silent on a choice, or differs from a standard or from good security practice, find out what Koha does from the test Koha (`TS-013`) or from Koha's source at the version the maintainer runs, and record the choice with that evidence in the brief (`docs/process.md`, section 3, rule 2). If neither answers, ask the maintainer. Where the generated client cannot make the call that the brief chose, the brief says how the code makes it.
+The contract records what Koha documents, which can be less than what Koha accepts. It is the source for paths and fields; it is not evidence that no better way exists. Where it is ambiguous, silent on a choice, or differs from a standard or from good security practice, find out what Koha does from the test Koha (`TS-013`) or from Koha's source at the version the maintainer runs, and record the choice with that evidence in the brief (`docs/process.md`, section 2). If neither answers, ask the maintainer. Where the generated client cannot make the call that the brief chose, the brief says how the code makes it.
 
 ```csharp
 // BAD: a handwritten call to a path nobody verified
@@ -200,7 +200,7 @@ for (var attempt = 0; attempt < 3; attempt++)
 // GOOD: only a GET is retried, once (EX-009); a failed write is reported as its brief describes
 ```
 
-**Checked by:** tests of the bearer handler, part 8 of the governing brief, and review
+**Checked by:** tests of the bearer handler, part 5 of the governing brief, and review
 
 ---
 
