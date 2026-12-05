@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # Koha configuration
 
-This file records what must be configured in Koha for Minioasis to work. It covers Koha's own settings: system preferences, the service account, and the records that Minioasis expects to find. Changing this file is a Level 2 change (`CLAUDE.md`, section 3, item 5), because `.github/CODEOWNERS` lists it.
+This file records what must be configured in Koha for Minioasis to work. It covers Koha's own settings: system preferences, the service account, and the records that Minioasis expects to find. Changing this file is a Level 2 change (`CLAUDE.md`, section 4, item 5), because `.github/CODEOWNERS` lists it.
 
 The settings of Minioasis itself, such as `MINIOASIS_KOHA_BASE_URL`, are in `docs/running.md`. What Minioasis cannot do because of Koha is in `limitation.md`.
 

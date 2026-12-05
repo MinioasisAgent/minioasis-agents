@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # Errors
 
-Rules `ER-001` to `ER-011`. The format, and the meaning of the made-up "renew a loan" examples, are explained in [`README.md`](README.md).
+Rules `ER-001` to `ER-011`. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
 These rules describe one error contract for the whole API. Every capability follows it, so that clients handle every endpoint's failures the same way. Changing any part of the contract that a client can see is a Level 2 change (see `CLAUDE.md`).
 

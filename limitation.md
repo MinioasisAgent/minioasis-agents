@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 
 # Limitations
 
-This file records what Minioasis cannot do because of a system that it depends on. Each entry states the limitation, the evidence for it, the consequence for staff, and the decision that the maintainer took. The section "Accepted risks" at the end records what can go wrong because of such a system, where the maintainer decided that Minioasis takes no measure against it. Changing this file is a Level 2 change (`CLAUDE.md`, section 3, item 5), because `.github/CODEOWNERS` lists it.
+This file records what Minioasis cannot do because of a system that it depends on. Each entry states the limitation, the evidence for it, the consequence for staff, and the decision that the maintainer took. The section "Accepted risks" at the end records what can go wrong because of such a system, where the maintainer decided that Minioasis takes no measure against it. Changing this file is a Level 2 change (`CLAUDE.md`, section 4, item 5), because `.github/CODEOWNERS` lists it.
 
 Add an entry when a limitation of another system changes what Minioasis can offer. Remove an entry only when the limitation no longer exists, and name the evidence in the pull request.
 

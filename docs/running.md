@@ -18,7 +18,7 @@ How to build, test, and run the application on a development machine. Keep this 
 bash scripts/preflight.sh
 ```
 
-On Windows, run `pwsh scripts/preflight.ps1`. The script restores, checks formatting, runs the tests, and builds the API for publishing, as `docs/process.md`, section 13, describes. It checks the backend only. The frontend's checks are in "The frontend" below.
+On Windows, run `pwsh scripts/preflight.ps1`. The script restores, checks formatting, runs the tests, and builds the API for publishing, as `docs/process.md`, section 7, describes. It checks the backend only. The frontend's checks are in "The frontend" below.
 
 ## Build and test
 
@@ -72,7 +72,7 @@ Every request, on every path, needs two headers. Without them the API answers be
 
 A token for another email, or one without an email, such as a service token's, gets 403 `access_denied`.
 
-The application has no development mode, and the stand-in for Cloudflare Access that the joint check uses is not in the repository (`docs/process.md`, section 8). So a token comes only from the real Cloudflare setup: sign in to the Access application in a browser, and copy the value of its cookie `CF_Authorization`, which holds the application token, from the browser's developer tools. The token expires; after that, sign in again and copy the new value.
+The application has no development mode, and the stand-in for Cloudflare Access that the checker uses in the browser is not in the repository (`.claude/agents/checker.md`). So a token comes only from the real Cloudflare setup: sign in to the Access application in a browser, and copy the value of its cookie `CF_Authorization`, which holds the application token, from the browser's developer tools. The token expires; after that, sign in again and copy the new value.
 
 ```bash
 export TOKEN='…'

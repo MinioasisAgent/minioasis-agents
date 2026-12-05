@@ -1,31 +1,28 @@
 <!-- Access: Level 2 -->
-<!-- Last Updated: 2026-11-23 -->
+<!-- Last Updated: 2026-12-05 -->
 
 ## Level
 
-<!-- "1: the agent merges after the checks and the review", or "2: waiting for the maintainer". For Level 2, name the item in CLAUDE.md, section 3, that applies, and say what the maintainer must check. -->
+<!-- "1: the agent merges after the checks", or "2: waiting for tundx", with the item in CLAUDE.md, section 4, and what tundx should look at, in plain words. -->
 
-## What changed and why
+## What changed
 
-<!-- The brief (docs/briefs/<NNN>-<short-name>.md), or "No brief". Then what changed and why, in a few plain sentences. Name the files that matter most, and say why each one matters. -->
+<!-- The brief, or "No brief". What was built or changed and why, in a few plain sentences that tundx can judge without reading the code. -->
+
+## Try it
+
+<!-- For a feature: what tundx should do on the website to see it work. Otherwise delete this part. -->
 
 ## Checks
 
-<!-- One line per check that applies (docs/process.md, section 13): passed, failed, or not run with the exact reason. Delete a line that does not apply. -->
-
-- `scripts/preflight.sh`:
-- test Koha:
-
-## Deviations
-
-<!-- Unplanned fixes and additions. Anything built differently from part 7 of the brief, with the reason. Every decision about Koha, security, or a standard that the brief does not state, with the evidence. Or "None". -->
-
-## Review
-
-<!-- Every session started for this pull request: role, model, effort, duration, and token count, as the tool reports them. Give the reason for any effort that differs from the role's default, and for any second coder. Then the reviewer's answers to the three questions in short, and the rules it found broken, or "None". For a brief: what the reviewer challenged, and how it was settled. -->
+- CI:
+- test Koha: <!-- passed, failed, or not run with the reason -->
+- checker: <!-- no blocking issues, or what the coordinator decided about each open finding -->
 
 ## Not proven
 
-<!-- What is known to be missing or risky. "Needs maintainer": what no test has shown, and any belief about Koha that the test Koha has not shown. Or "None". -->
+<!-- What no check has shown, any belief about Koha the test Koha has not shown, and known limitations recorded in docs/ROADMAP.md. Or "None". -->
 
-<!-- Unfinished work: add a "Hand-off" section (docs/process.md, section 6). -->
+## Cost
+
+<!-- One line: the sessions started for this pull request, and their total duration and tokens. -->
