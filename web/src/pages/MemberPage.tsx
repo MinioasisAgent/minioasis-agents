@@ -1,0 +1,116 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { useLocation, useParams } from "react-router";
+import { FailureAlert } from "@/components/FailureAlert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  enrolmentFeeLine,
+  paymentNotConfirmedWarning,
+} from "@/members/display";
+import { loadMember, loadMemberLists } from "@/members/memberApi";
+import { readMemberAdded, type MemberAdded } from "@/members/memberAdded";
+import { memberPageState, type MemberPageState } from "@/members/memberPage";
+
+/** The member's page, `/members/{id}` (brief 003, part 2, steps 4 and 8). */
+export function MemberPage() {
+  const { id = "" } = useParams();
+  const added = readMemberAdded(useLocation().state);
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-6">
+      <h1 className="text-page-title">Member</h1>
+      {added !== undefined && <MemberAddedPanel added={added} />}
+      {/* A new key for each member, so that nothing of another member stays. */}
+      <MemberRecordView key={id} id={id} />
+    </div>
+  );
+}
+
+/** The panel "Member added", which shows only when the page was reached from a successful add. */
+function MemberAddedPanel({ added }: { added: MemberAdded }) {
+  const notConfirmed = added.enrolmentFeePayment === "not_confirmed";
+
+  return (
+    <Alert role="status" variant={notConfirmed ? "warning" : "success"}>
+      {notConfirmed ? (
+        <TriangleAlertIcon aria-hidden="true" />
+      ) : (
+        <CircleCheckIcon aria-hidden="true" />
+      )}
+      <AlertTitle>Member added</AlertTitle>
+      <AlertDescription>
+        {enrolmentFeeLine(added.enrolmentFee, added.enrolmentFeePayment)}
+      </AlertDescription>
+      {notConfirmed && (
+        <AlertDescription className="text-warning">
+          {paymentNotConfirmedWarning}
+        </AlertDescription>
+      )}
+    </Alert>
+  );
+}
+
+function MemberRecordView({ id }: { id: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<MemberPageState | undefined>(undefined);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void Promise.all([
+      loadMember(id, controller.signal),
+      loadMemberLists(controller.signal),
+    ]).then(([member, [memberTypes, groups]]) => {
+      if (!controller.signal.aborted) {
+        setState(memberPageState(member, memberTypes, groups));
+      }
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [id, attempt]);
+
+  function tryAgain() {
+    setState(undefined);
+    setAttempt((count) => count + 1);
+  }
+
+  let content: ReactNode;
+  if (state === undefined) {
+    content = (
+      <p role="status" className="text-muted-foreground">
+        Loading…
+      </p>
+    );
+  } else if (state.kind === "not-found") {
+    content = <FailureAlert failure={state.failure} />;
+  } else if (state.kind === "failed") {
+    content = (
+      <div className="flex flex-col items-start gap-4">
+        <FailureAlert failure={state.failure} />
+        <Button variant="outline" onClick={tryAgain}>
+          Try again
+        </Button>
+      </div>
+    );
+  } else {
+    content = (
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2">
+        {state.rows.map((row) => (
+          <div key={row.label} className="contents">
+            <dt className="text-label text-muted-foreground">{row.label}</dt>
+            <dd className="break-words whitespace-pre-wrap">
+              {row.lines.map((line, index) => (
+                <span key={index} className="block">
+                  {line}
+                </span>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+
+  return content;
+}
