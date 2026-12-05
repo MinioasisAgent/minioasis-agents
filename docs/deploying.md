@@ -3,7 +3,7 @@
 
 # Deploying Minioasis
 
-How the maintainer deploys Minioasis on a server with Docker Compose. The same files deploy both copies of Minioasis: the testing copy, on the test Koha's own server, and production, on the server that runs production Koha. Only the values in `.env` and the web address differ (section 9). How to build and run the application on a development machine is in `docs/running.md`.
+How the maintainer deploys Minioasis on a server with Docker Compose. The same files deploy both copies of Minioasis: the testing copy, on the test Koha's own server, and production, on the server that runs production Koha. What differs between the two is the machine, the code that is checked out there, the values in `.env`, the web address, and that address's Cloudflare Access application (section 9). How to build and run the application on a development machine is in `docs/running.md`.
 
 ## 1. What runs where
 
@@ -20,7 +20,8 @@ Koha runs on the same machine, outside Docker. Cloudflare Tunnel, which already 
 
 - What is decided: neither container gets a network of its own. Each one shares the machine's network, so `127.0.0.1` inside a container is the machine's `127.0.0.1`.
 - Why: brief 001 accepts plain `http` to Koha only for `localhost`, `127.0.0.1`, and `[::1]`, and `FE-004` requires nginx and the backend to listen on localhost only. On Docker's own network, `127.0.0.1` inside a container is the container itself, so neither requirement could be met without a change to brief 001.
-- What follows: the backend reaches Koha at `http://127.0.0.1:<Koha's port>` with no change to its code, nginx calls the backend at `127.0.0.1:5000`, and Cloudflare Tunnel reaches nginx at `127.0.0.1:8090`. No port is published, because each service binds its own listening address on `127.0.0.1`. The ports 5000 and 8090 must be free on the machine; 8090 was chosen because a standard Koha installation uses 8080 for its staff interface. The containers are less isolated from the machine than on Docker's own network: a process in either container can reach every service that listens on the machine.
+- What follows for the connections: the backend reaches Koha at `http://127.0.0.1:<Koha's port>` with no change to its code, nginx calls the backend at `127.0.0.1:5000`, and Cloudflare Tunnel reaches nginx at `127.0.0.1:8090`. No port is published, because each service binds its own listening address on `127.0.0.1`. `compose.yaml` sets the backend's address under `environment`, which wins over `.env`, so a value in `.env` cannot make the backend listen on another address. The ports 5000 and 8090 must be free on the machine. Koha's packages put both of an instance's sites, the OPAC and the staff interface, on port 80 by default and tell them apart by name, and 8080 is a port that many installations choose for the staff interface; 8090 avoids both.
+- What follows for isolation: the containers are less isolated from the machine than on Docker's own network. A process in either container can reach every service that listens on the machine, including Koha's database and memcached, which Koha's packages run on the machine's `127.0.0.1`. This is accepted because the two containers run only two small services, built from code that the maintainer reviews before it reaches production, on a machine that the maintainer controls. The backend needs no access to the database or memcached, and holds no credentials for the database.
 
 ## 2. Install Docker
 
@@ -34,15 +35,20 @@ sudo systemctl enable --now docker
 
 ## 3. Get the code
 
-Choose a folder on the server for the code, for example `/opt/minioasis`, and run every later command in this file from that folder.
+Choose a folder on the server for the code, for example `/opt/minioasis`, and run every later command in this file from that folder. Only `root` can create a folder in `/opt`, so either run the `git clone` below with `sudo`, or first prepare the folder and give it to the user who deploys:
 
-- **Production:** clone the production repository, `GoldBeluga/minioasis`. It is private, so the server needs read access to it, for example a read-only deploy key.
+```bash
+sudo mkdir /opt/minioasis
+sudo chown "$USER": /opt/minioasis
+```
+
+- **Production:** clone the production repository, `GoldBeluga/minioasis`, over SSH with a deploy key. The repository is private, so the server needs read access to it. Create a key for the user who deploys with `ssh-keygen -t ed25519`, and add its public key, `~/.ssh/id_ed25519.pub`, to the repository on GitHub under Settings, Deploy keys, without write access. Then clone:
 
   ```bash
-  git clone https://github.com/GoldBeluga/minioasis.git /opt/minioasis
+  git clone git@github.com:GoldBeluga/minioasis.git /opt/minioasis
   ```
 
-- **The testing copy:** clone this repository, `MinioasisAgent/minioasis-agents`, and check out the branch to try, for example a `ready/*` branch that waits for transfer:
+- **The testing copy:** clone this repository, `MinioasisAgent/minioasis-agents`, and check out the code to try:
 
   ```bash
   git clone https://github.com/MinioasisAgent/minioasis-agents.git /opt/minioasis
@@ -50,7 +56,9 @@ Choose a folder on the server for the code, for example `/opt/minioasis`, and ru
   git switch --detach origin/ready/<NNN>-<short-name>
   ```
 
-The maintainer has not yet decided which code the testing copy runs. Either way works with these files, because `compose.yaml` and the Dockerfiles are the same in both repositories.
+  The deployment files exist on `master` from the merge of the pull request that added them. No `ready/*` branch that existed before that merge holds them: `ready/001-get-item` to `ready/004-manage-member-types` were cut earlier. So the testing copy runs a `ready/*` branch that was cut after that merge, and the next `ready/*` branch will be the first that holds the files. Until that branch exists, the testing copy runs `master`, which `git clone` checks out by itself.
+
+Production receives the deployment files with the first transfer after their merge (`docs/transfer.md`), because a transfer carries everything that its `ready/*` branch holds.
 
 ## 4. Create the Access application
 
@@ -60,13 +68,17 @@ Create it before the address is added to the tunnel (section 7), so that the add
 
 ## 5. Find Koha's port and test it
 
-Koha's REST API is served by Apache, on the same sites as Koha's OPAC and staff interface. Find the ports on which Apache serves Koha:
+Koha's REST API is served by Apache, on the same sites as Koha's OPAC and staff interface. Find the ports and names on which Apache serves Koha:
 
 ```bash
 sudo apachectl -S
 ```
 
-The output lists each virtual host with its port and name; a Koha instance's sites are defined in `/etc/apache2/sites-available/<instance>.conf`. Then test the port from the machine itself, before Minioasis is started:
+The output lists each virtual host with its port and name, and for each port the line `default server` names the virtual host that Apache uses when no name matches. A Koha instance's sites are defined in `/etc/apache2/sites-available/<instance>.conf`.
+
+Koha's packages put both of an instance's sites on port 80 by default, and Apache tells them apart by the name in the request's `Host` header (`debian/templates/koha-sites.conf` in Koha's source). A request to `http://127.0.0.1/` names `127.0.0.1` as its host, which no Koha site names, so it lands on the port's default server: whichever site Apache lists first for that port. That may be the OPAC, the staff interface, Apache's own default page, or another Koha instance. So on a packaged installation, the expected step is to add the line `ServerAlias 127.0.0.1` to the staff interface's virtual host in `/etc/apache2/sites-available/<instance>.conf`, run `sudo apachectl configtest` and then `sudo systemctl reload apache2`. Minioasis's requests to Koha name `127.0.0.1` as their host, so this line is what makes them reach Koha. The alternative is a port on which a Koha site is the only virtual host, for example a staff interface that the server already serves on its own port.
+
+Then test the port from the machine itself, before Minioasis is started:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://127.0.0.1:<port>/api/v1/
@@ -77,9 +89,24 @@ The right port answers `200 application/json; charset=utf8` to the first command
 
 If the answer is different:
 
-- **An HTML page, or another site's answer.** Apache chooses the virtual host by the request's `Host` header, which names `127.0.0.1`. When no virtual host names `127.0.0.1`, Apache uses the first virtual host defined for that port, which may be Apache's default page or another Koha instance. Add the line `ServerAlias 127.0.0.1` to Koha's virtual host for that port in `/etc/apache2/sites-available/<instance>.conf`, run `sudo apachectl configtest` and then `sudo systemctl reload apache2`, and test again. Minioasis's requests to Koha also name `127.0.0.1` as their host, so this change is what makes them reach Koha.
+- **An HTML page, or another site's answer.** The request reached another virtual host. Add `ServerAlias 127.0.0.1` as described above, or correct it if it was added to the wrong site, and test again.
 - **A redirect, status 301 or 302.** That site sends plain `http` on to `https`. Minioasis needs a port on which Koha answers plain `http` on `127.0.0.1`, because brief 001 accepts `http` only for localhost, and no certificate is issued for `127.0.0.1`. Use another of Koha's sites, or configure one that answers `http`.
 - **Connection refused.** Apache does not listen on `127.0.0.1` for that port, for example because its `Listen` line names only the machine's public address. Make Apache also listen on `127.0.0.1`.
+
+Then check the service account's API key (`koha-config.md`, section 1) on the same port. This command prints only the status of a token request, never the token:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -u '<client id>:<client secret>' -d grant_type=client_credentials http://127.0.0.1:<port>/api/v1/oauth/token
+```
+
+The answer is `200`. Any other status means that the key is wrong or inactive, or that the system preference `RESTOAuth2ClientCredentials` is off. Written this way, the command puts the secret into the shell's history. To keep it out, start the command line with a space, which bash leaves out of the history when `HISTCONTROL` holds `ignorespace` or `ignoreboth`, as it does by default on Debian and Ubuntu. Or read the two values without showing them, and use the variables in their place:
+
+```bash
+read -r -p 'Client ID: ' KOHA_ID
+read -r -s -p 'Client secret: ' KOHA_SECRET; echo
+curl -s -o /dev/null -w '%{http_code}\n' -u "$KOHA_ID:$KOHA_SECRET" -d grant_type=client_credentials http://127.0.0.1:<port>/api/v1/oauth/token
+unset KOHA_ID KOHA_SECRET
+```
 
 ## 6. Create `.env` and start
 
@@ -101,7 +128,7 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of this deployment's Access application, from section 4 |
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one staff email, the same one that the Access application's policy admits |
 
-Write each value without quotes. Put a value in single quotes only if it holds a `$` sign, because Docker Compose reads `$` in an unquoted value as the start of a variable. `.env` is never committed: `.gitignore` ignores it. The command `docker compose config` prints the values, secrets included, so do not paste its output anywhere.
+Put a value in single quotes if it holds a `$` sign, a `#` sign, or a space, for example `MINIOASIS_KOHA_CLIENT_SECRET='a$b#c'`. In an unquoted value, Docker Compose reads `$` as the start of a variable, and cuts the value at a space that is followed by `#`, because it reads the rest as a comment. Write any other value without quotes. `.env` is never committed: `.gitignore` ignores it. The command `docker compose config` prints the values, secrets included, so do not paste its output anywhere.
 
 Then build the images and start the containers:
 
@@ -110,7 +137,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Both services show the status `Up`. If the backend stops at once, its log names the setting that is missing or malformed, never its value (section 8). Then check, from the machine itself, that nginx serves the frontend and passes API calls to the backend:
+Both services show the status `Up`. A backend that fails at startup shows the status `Restarting` instead, because Docker starts it again after each failure (`restart: unless-stopped`). Read its log with `docker compose logs backend`: it names the setting that is missing or malformed, never its value. Then check, from the machine itself, that nginx serves the frontend and passes API calls to the backend:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/
@@ -130,18 +157,30 @@ Write `127.0.0.1`, not `localhost`: `localhost` can resolve to `::1`, on which n
 
 `cloudflared` reaches nginx only if it runs on the machine's network. A `cloudflared` that runs as a service on the machine does. A `cloudflared` that runs in a container on Docker's own network does not, because `127.0.0.1` in that container is the container itself; run that container with `--network host` instead.
 
-Then open the address in a browser. Cloudflare Access asks for the Google sign-in, and after it Minioasis shows its start page.
+Then open the address in a browser. Cloudflare Access asks for the Google sign-in, and after it Minioasis shows its start page. Last, open the member types page, `https://<address>/member-types`. It reads the member types from Koha, so a list of member types shows that the whole path works: the sign-in, the tunnel, nginx, the backend's validation of the token, and the backend's calls to Koha with the service account's key.
 
 ## 8. Update, read the logs, and stop
 
-**Update.** Get the new code, then build and restart in the same way:
+**Update.** Get the new code, then build the images and restart the containers:
 
-```bash
-git pull
-docker compose up -d --build
-```
+- **Production:**
 
-On the testing copy, check out the next branch to try in place of `git pull`, as section 3 shows. Docker keeps the old images; `docker image prune` removes those that no container uses.
+  ```bash
+  git pull
+  docker compose build --pull && docker compose up -d
+  ```
+
+- **The testing copy,** which has a branch checked out without a local branch of its own, so `git pull` does not apply:
+
+  ```bash
+  git fetch origin
+  git switch --detach origin/ready/<NNN>-<short-name>
+  docker compose build --pull && docker compose up -d
+  ```
+
+  Use `origin/master` in place of the `ready/*` branch while no `ready/*` branch holds the deployment files (section 3).
+
+`--pull` fetches the newest version of each base image (the .NET SDK, the ASP.NET Core runtime, Node.js, and nginx), so that their security fixes reach the new images. Without it, Docker builds on the base images that it already holds. Docker keeps the old images; `docker image prune` removes those that no container uses.
 
 **Read the logs.** Each service writes its log to Docker:
 
@@ -151,7 +190,12 @@ docker compose logs --since 1h web
 docker compose logs -f
 ```
 
-`-f` follows the log as it grows; stop it with Ctrl+C. Docker's default log driver keeps container logs without a size limit. A limit can be set for the whole machine in Docker's `/etc/docker/daemon.json` ("Configure logging drivers", docs.docker.com).
+`-f` follows the log as it grows; stop it with Ctrl+C. What each container logs:
+
+- **`backend`:** ASP.NET Core's lines at startup, such as the address it listens on; each refused request, with the reason and the `traceId`; and each failure, with its cause and the `traceId` that the client also receives (briefs 001 and 002). An accepted request logs nothing about the person (brief 002, part 3). No line holds the Koha client secret, a Koha access token, a whole Cloudflare Access token, a token's email, or the configured email (briefs 001 and 002, part 3 of each).
+- **`web`:** nginx's error log only. Nginx keeps no access log (`web/nginx/minioasis.conf`), because its default access log line holds each request's path and query and the staff member's IP address, which Cloudflare passes in `X-Forwarded-For`. An error line, for example when the backend does not answer, names the request's path and query, and as its client `127.0.0.1`, which is `cloudflared`, not the staff member.
+
+`compose.yaml` limits each service's log to five files of 10 MB, so that the logs cannot fill the machine's disk. Older lines are lost.
 
 **Change a setting.** Edit `.env`, then run `docker compose up -d`. Compose recreates the backend's container with the new values.
 
@@ -159,14 +203,14 @@ docker compose logs -f
 
 ## 9. The testing copy and production
 
-The two deployments use the same `compose.yaml`, the same Dockerfiles, and the same commands. Only these differ:
+The two deployments use the same `compose.yaml`, the same Dockerfiles, the same nginx configuration, and the same commands. Only these differ:
 
 | What | Testing copy | Production |
 | --- | --- | --- |
 | Machine | The test Koha's own server | The server that runs production Koha |
-| Code | This repository, at the branch to try (section 3) | The production repository |
+| Code | This repository, at a `ready/*` branch that holds the deployment files, or at `master` (section 3) | The production repository |
+| `.env` | The test Koha's port, API key, and library; the testing copy's team domain and audience tag | Production Koha's port, API key, and library; production's team domain and audience tag |
 | Web address | Its own address | Its own address |
-| Access application | Its own, with its own audience tag | Its own, with its own audience tag |
-| `.env` | The test Koha's port, API key, and library; the testing copy's audience tag | Production Koha's port, API key, and library; production's audience tag |
+| Access application | Its own, for the testing copy's address, with its own audience tag | Its own, for production's address, with its own audience tag |
 
 Each machine runs one deployment, because both deployments listen on the same two ports, 5000 and 8090.

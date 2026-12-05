@@ -48,7 +48,7 @@ export MINIOASIS_CLOUDFLARE_ACCESS_EMAIL='…'
 dotnet run --project Minioasis.Api
 ```
 
-The Koha base URL has no path; Minioasis adds `/api/v1`. `http` is accepted only for `localhost`, `127.0.0.1`, and `[::1]`. The first token is requested on the first request, so the API starts even when Koha is down. The application sends no Cloudflare Access headers, so it cannot reach the test Koha directly.
+The Koha base URL has no path; Minioasis adds `/api/v1`. `http` is accepted only for `localhost`, `127.0.0.1`, and `[::1]`. The first token is requested on the first request, so the API starts even when Koha is down. The application sends no Cloudflare Access headers, so it cannot reach the test Koha through the test Koha's public address, which Cloudflare Access protects. On the test Koha's own server it reaches Koha directly at `127.0.0.1` (`docs/deploying.md`).
 
 | Setting | Value |
 | --- | --- |
