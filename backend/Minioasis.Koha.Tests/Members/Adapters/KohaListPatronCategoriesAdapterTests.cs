@@ -275,6 +275,12 @@ public sealed class KohaListPatronCategoriesAdapterTests
         { "category_type missing", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A"}]"""), ListOutcome.InvalidResponse },
         { "category_type null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":null}]"""), ListOutcome.InvalidResponse },
         { "category_type number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":1}]"""), ListOutcome.InvalidResponse },
+        { "code with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A\ud800","category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"\udc00","category_type":"A"}]"""), ListOutcome.InvalidResponse },
+        { "property name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","n\ud800ame":"x"}]"""), ListOutcome.InvalidResponse },
+        { "name with invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"Ad#ult","category_type":"A"}]""", "#"), ListOutcome.InvalidResponse },
+        { "500 that cannot be read", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"\ud800","e\ud800rror_code":"x"}"""), ListOutcome.Unavailable },
+        { "400 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.BadRequest, """{"error":"#","error_code":"#"}""", "#"), ListOutcome.InvalidResponse },
     };
 
     [Theory]

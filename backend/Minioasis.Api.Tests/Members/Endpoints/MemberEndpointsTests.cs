@@ -11,6 +11,7 @@ using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Members.Results;
 using Minioasis.Application.Members.UseCases;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -350,8 +351,31 @@ public sealed class MemberEndpointsTests
     }
 
     /// <summary>
+    /// Bytes that are not valid UTF-8 inside a JSON string are treated like an unpaired surrogate escape: the body is
+    /// parsed, and the field is not valid. The bytes <c>ED A0 80</c> encode the surrogate U+D800, which UTF-8 forbids.
+    /// </summary>
+    [Fact]
+    public async Task Behavior_003_04_returns_400_with_the_code_of_a_field_whose_string_has_bytes_that_are_not_valid_utf8()
+    {
+        var koha = new FakeMemberGateways();
+        await using var factory = HostWith(koha);
+        var request = ValidBody();
+        request["firstName"] = "Mei__BAD__Ling";
+        var parts = request.ToJsonString().Split("__BAD__");
+        byte[] body = [.. Encoding.UTF8.GetBytes(parts[0]), 0xED, 0xA0, 0x80, .. Encoding.UTF8.GetBytes(parts[1])];
+        using var content = new ByteArrayContent(body);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+
+        using var response = await factory.CreateStaffClient().PostAsync(MembersRoute, content, TestContext.Current.CancellationToken);
+
+        const string code = "members.invalid_first_name";
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, code, TitleOf(code), DetailOf(code));
+        Assert.Equal(0, koha.Calls);
+    }
+
+    /// <summary>
     /// A property that the contract does not name is ignored, also when its name holds an unpaired surrogate escape
-    /// and so cannot be read as text. A contract name written with a valid escape is still that name.
+    /// and so cannot be read as text.
     /// </summary>
     [Theory]
     [InlineData("\\ud800")]
@@ -363,9 +387,38 @@ public sealed class MemberEndpointsTests
         await using var factory = HostWith(koha);
         var request = ValidBody();
         request["__NAME__"] = "x";
-        var json = request.ToJsonString()
-            .Replace("\"__NAME__\"", $"\"{escapedName}\"", StringComparison.Ordinal)
+        var json = request.ToJsonString().Replace("\"__NAME__\"", $"\"{escapedName}\"", StringComparison.Ordinal);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        using var response = await factory.CreateStaffClient().PostAsync(MembersRoute, content, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("Mei Ling", koha.LastNewMember!.FirstName);
+    }
+
+    /// <summary>A contract name written with a valid escape, here <c>first\u004eame</c>, is still that name.</summary>
+    [Fact]
+    public async Task Behavior_003_04_reads_a_contract_name_that_is_written_with_a_valid_escape()
+    {
+        var koha = new FakeMemberGateways();
+        await using var factory = HostWith(koha);
+        var json = ValidBody().ToJsonString()
             .Replace("\"firstName\"", "\"first\\u004eame\"", StringComparison.Ordinal);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        using var response = await factory.CreateStaffClient().PostAsync(MembersRoute, content, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("Mei Ling", koha.LastNewMember!.FirstName);
+    }
+
+    /// <summary>When a property occurs twice, the last one counts, as with System.Text.Json's deserializer.</summary>
+    [Fact]
+    public async Task Behavior_003_04_reads_the_last_of_two_properties_with_the_same_name()
+    {
+        var koha = new FakeMemberGateways();
+        await using var factory = HostWith(koha);
+        var json = """{"firstName":"Ah Kow",""" + ValidBody().ToJsonString()[1..];
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
 
         using var response = await factory.CreateStaffClient().PostAsync(MembersRoute, content, TestContext.Current.CancellationToken);
@@ -706,50 +759,96 @@ public sealed class MemberEndpointsTests
         Assert.Equal("ListMemberGroupsUseCase", services.GetRequiredService<IListMemberGroupsUseCase>().GetType().Name);
     }
 
+    /// <summary>
+    /// Every value that the test searches the log for is one that a log line cannot hold by chance: each text holds the
+    /// marker <c>Zqx18</c>, the card number is a long digit string, and each date is far from the day the test runs.
+    /// A short value such as a card number of a few digits also occurs in an elapsed time that a log line holds.
+    /// </summary>
     [Fact]
     public async Task Behavior_003_18_logs_no_value_of_a_request_field_or_of_a_record_on_success_and_failure_paths()
     {
+        const string cardNumber = "80417263950318";
         var record = GetMemberGatewayResult.Found(new GetMemberResponse(
-            "42", "1043", "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "M3", "FAMILY", MemberGender.Female,
-            "900101011234", "012-345 6789", "meiling@example.com", "12 Jalan Example", "Taman Example", "Kuala Lumpur",
-            "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call."));
+            "42", cardNumber, "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "1987-03-29", "2093-11-17", "M3",
+            "Zqx18Group", MemberGender.Female, "ZQX18IC907315", "Zqx18 Mobile 6127", "zqx18.email@zqx18.example",
+            "Zqx18 Address One", "Zqx18 Address Two", "Zqx18City", "Zqx18State", "Zqx18Postcode", "Zqx18Country",
+            "Zqx18 Note"));
+        var added = AddMemberGatewayResult.Added(
+            new AddedMember(FakeMemberGateways.Id(42), cardNumber, "Zqx18FirstName", "Zqx18LastName"));
+        var groups = ListGatewayResult<GroupValue>.Listed([new GroupValue("Zqx18Group", "Zqx18GroupName")]);
         var hosts = new[]
         {
-            new FakeMemberGateways { Member = record },
-            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.IcAlreadyRegistered) },
-            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.InvalidResponse) },
-            new FakeMemberGateways { Payment = EnrolmentFeePayment.NotConfirmed },
+            new FakeMemberGateways { Member = record, Added = added, Groups = groups },
+            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.IcAlreadyRegistered), Groups = groups },
+            new FakeMemberGateways { Added = AddMemberGatewayResult.Failed(AddMemberOutcome.InvalidResponse), Groups = groups },
+            new FakeMemberGateways { Added = added, Payment = EnrolmentFeePayment.NotConfirmed, Groups = groups },
         };
         var text = new StringBuilder();
+        var statuses = new List<HttpStatusCode>();
 
         foreach (var koha in hosts)
         {
             await using var factory = HostWith(koha);
-            using (await PostAsync(factory, ValidBody()))
+            using (var response = await PostAsync(factory, DistinctiveBody()))
             {
+                statuses.Add(response.StatusCode);
             }
 
-            var invalid = ValidBody();
-            invalid["email"] = "a b@c";
-            using (await PostAsync(factory, invalid))
+            var invalid = DistinctiveBody();
+            invalid["email"] = "Zqx18 bad@email";
+            using (var response = await PostAsync(factory, invalid))
             {
+                statuses.Add(response.StatusCode);
             }
 
-            using (await factory.CreateStaffClient().GetAsync($"{MembersRoute}/42", TestContext.Current.CancellationToken))
+            using (var response = await factory.CreateStaffClient().GetAsync($"{MembersRoute}/42", TestContext.Current.CancellationToken))
             {
+                statuses.Add(response.StatusCode);
             }
 
             text.AppendJoin('\n', factory.Logs.Entries.Select(entry => string.Join('\n', [entry.Message, .. entry.Values.Select(pair => $"{pair.Key}={pair.Value}"), entry.Exception?.ToString()])));
         }
 
+        // The distinctive body passes every check, so the success path and each failure path of Koha are logged.
+        Assert.Equal(
+            [
+                HttpStatusCode.Created, HttpStatusCode.BadRequest, HttpStatusCode.OK,
+                HttpStatusCode.Conflict, HttpStatusCode.BadRequest, HttpStatusCode.NotFound,
+                HttpStatusCode.BadGateway, HttpStatusCode.BadRequest, HttpStatusCode.NotFound,
+                HttpStatusCode.Created, HttpStatusCode.BadRequest, HttpStatusCode.NotFound,
+            ],
+            statuses);
         string[] values =
         [
-            "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "FAMILY", "900101-01-1234", "900101011234",
-            "012-345", "meiling@", "a b@c", "Jalan", "Kuala Lumpur", "Wilayah", "Malaysia", "phone call",
+            "Zqx18", "陈美玲", "1987-03-29", "2093-11-17", "zqx18-ic-907315", "ZQX18IC907315", "zqx18.email@zqx18.example",
+            cardNumber,
         ];
         var logged = text.ToString();
         Assert.All(values, value => Assert.DoesNotContain(value, logged, StringComparison.Ordinal));
     }
+
+    /// <summary>A valid body for the test of behavior 18, whose every searched value a log line cannot hold by chance.</summary>
+    private static JsonObject DistinctiveBody() => new()
+    {
+        ["firstName"] = "Zqx18FirstName",
+        ["lastName"] = "Zqx18LastName",
+        ["chineseName"] = "Zqx18陈美玲",
+        ["dateEnrolled"] = "1987-03-29",
+        ["expiryDate"] = "2093-11-17",
+        ["memberTypeId"] = "M3",
+        ["groupId"] = "Zqx18Group",
+        ["gender"] = "female",
+        ["ic"] = "zqx18-ic-907315",
+        ["mobile"] = "Zqx18 Mobile 6127",
+        ["email"] = "zqx18.email@zqx18.example",
+        ["addressLine1"] = "Zqx18 Address One",
+        ["addressLine2"] = "Zqx18 Address Two",
+        ["city"] = "Zqx18City",
+        ["state"] = "Zqx18State",
+        ["postcode"] = "Zqx18Postcode",
+        ["country"] = "Zqx18Country",
+        ["note"] = "Zqx18 Note",
+    };
 
     private static string TitleOf(string code) => code switch
     {

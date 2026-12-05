@@ -82,6 +82,51 @@ public sealed class KohaGetMemberAdapterTests
         Assert.Equal(expected, result.Member.Gender);
     }
 
+    /// <summary>
+    /// A 200 whose text cannot be read is an invalid response, not a field that is <c>null</c>: <c>null</c> would show
+    /// staff a dash for text that Koha holds. The escapes stand in the JSON text as written. A property name that cannot
+    /// be read stands where the search for a field meets it: System.Text.Json searches an object from its last property.
+    /// </summary>
+    [Theory]
+    [InlineData("firstname escape", "\"firstname\":\"\\ud800\",", false)]
+    [InlineData("IC escape", "\"extended_attributes\":[{\"type\":\"IC\",\"value\":\"S12\\ud83d\"}],", false)]
+    [InlineData("other_name escape", "\"other_name\":\"\\udc00陈\",", false)]
+    [InlineData("property name escape", "\"s\\ud800urnamexx\":\"x\",", false)]
+    [InlineData("attribute property name escape", "\"extended_attributes\":[{\"type\":\"IC\",\"value\":\"S1\",\"v\\ud800alue\":\"x\"}],", false)]
+    [InlineData("surname invalid UTF-8", "\"surname\":\"T#an\",", true)]
+    public async Task Behavior_003_24_reports_a_200_that_cannot_be_read_as_an_invalid_response(
+        string name,
+        string fields,
+        bool invalidUtf8)
+    {
+        var json = "{" + fields + "\"patron_id\":51,\"cardnumber\":\"123\"}";
+        using var host = new KohaTestHost(api: Answer(() => invalidUtf8
+            ? KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, json, "#")
+            : KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.True(GetMemberOutcome.InvalidResponse == result.Outcome, $"{name}: got {result.Outcome}.");
+        var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Equal("koha.invalid_response", failure.Values["ErrorCode"]);
+    }
+
+    /// <summary>
+    /// The property name that cannot be read stands after <c>error_code</c>, where the search for <c>error_code</c>
+    /// meets it first. Koha's answer then cannot be used, so it is an invalid response and not an exception.
+    /// </summary>
+    [Fact]
+    public async Task Reports_a_404_with_a_property_name_that_cannot_be_read_as_an_invalid_response()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.NotFound,
+            """{"error_code":"not_found","e\ud800rror":"x"}""")));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.Equal(GetMemberOutcome.InvalidResponse, result.Outcome);
+    }
+
     [Fact]
     public async Task Behavior_003_22_returns_null_for_each_field_that_the_patron_lacks()
     {
@@ -310,22 +355,25 @@ public sealed class KohaGetMemberAdapterTests
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
+    /// <summary>
+    /// The record holds values that a log line cannot hold by chance (<see cref="KohaMembers.DistinctivePatron"/>), so
+    /// that a value which only resembles a field, such as an elapsed time, cannot fail the test.
+    /// </summary>
     [Fact]
     public async Task Behavior_003_18_logs_no_value_of_the_record_on_success_or_failure()
     {
-        using var found = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.FullPatron(51))));
-        using var invalid = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.FullPatron(52))));
+        using var found = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.DistinctivePatron(51))));
+        using var invalid = new KohaTestHost(api: Answer(() => KohaMembers.Patron(KohaMembers.DistinctivePatron(52))));
 
-        await GetAsync(found, 51);
-        await GetAsync(invalid, 51);
+        var foundResult = await GetAsync(found, 51);
+        var invalidResult = await GetAsync(invalid, 51);
 
+        Assert.True(foundResult.IsFound);
+        Assert.Equal(GetMemberOutcome.InvalidResponse, invalidResult.Outcome);
         var text = string.Join('\n', found.Logs.Entries.Concat(invalid.Logs.Entries).Select(entry => entry.AllText));
-        foreach (var value in KohaMembers.FullPatron(51).Values.OfType<string>().Where(value => value.Length > 2))
-        {
-            Assert.DoesNotContain(value, text, StringComparison.Ordinal);
-        }
-
-        Assert.DoesNotContain("900101011234", text, StringComparison.Ordinal);
+        var values = KohaMembers.DistinctivePatron(51).Values.OfType<string>().Where(value => value != "F")
+            .Concat(KohaMembers.DistinctiveValues);
+        Assert.All(values, value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
     }
 
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(

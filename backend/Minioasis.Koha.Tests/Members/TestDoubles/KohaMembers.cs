@@ -120,6 +120,85 @@ internal static class KohaMembers
         },
     };
 
+    /// <summary>
+    /// A card number for the tests of behavior 18 that a log line cannot hold by chance: a number of a few digits,
+    /// such as 123, also occurs in an elapsed time that the HTTP client logs.
+    /// </summary>
+    public const string DistinctiveCardNumber = "80417263950318";
+
+    /// <summary>The IC of <see cref="Distinctive"/> after Application removed its hyphens and made it upper case.</summary>
+    public const string DistinctiveIc = "ZQX18IC907315";
+
+    /// <summary>
+    /// A valid request for the tests of behavior 18, whose every searched value is one that a log line cannot hold by
+    /// chance. Each text holds the marker <c>Zqx18</c>; each date is far from the day the test runs; the member type and
+    /// the gender are codes that the tests do not search for.
+    /// </summary>
+    public static AddMemberRequest Distinctive() => new()
+    {
+        FirstName = SubmittedField.Of("Zqx18FirstName"),
+        LastName = SubmittedField.Of("Zqx18LastName"),
+        ChineseName = SubmittedField.Of("Zqx18陈美玲"),
+        DateEnrolled = SubmittedField.Of("1987-03-29"),
+        ExpiryDate = SubmittedField.Of("2093-11-17"),
+        MemberTypeId = SubmittedField.Of("M3"),
+        GroupId = SubmittedField.Of("Zqx18Group"),
+        Gender = SubmittedField.Of("female"),
+        Ic = SubmittedField.Of("Zqx18-Ic-907315"),
+        Mobile = SubmittedField.Of("Zqx18 Mobile 6127"),
+        Email = SubmittedField.Of("zqx18.email@zqx18.example"),
+        AddressLine1 = SubmittedField.Of("Zqx18 Address One"),
+        AddressLine2 = SubmittedField.Of("Zqx18 Address Two"),
+        City = SubmittedField.Of("Zqx18City"),
+        State = SubmittedField.Of("Zqx18State"),
+        Postcode = SubmittedField.Of("Zqx18Postcode"),
+        Country = SubmittedField.Of("Zqx18Country"),
+        Note = SubmittedField.Of("Zqx18 Note"),
+    };
+
+    /// <summary>Every value of <see cref="Distinctive"/> and of <see cref="DistinctivePatron"/> that a log must not hold.</summary>
+    public static readonly string[] DistinctiveValues =
+    [
+        "Zqx18", "陈美玲", "1987-03-29", "2093-11-17", "Zqx18-Ic-907315", DistinctiveIc, "zqx18.email@zqx18.example",
+        DistinctiveCardNumber,
+    ];
+
+    /// <summary>
+    /// Koha's answer to a read for the tests of behavior 18, holding every field with the values of
+    /// <see cref="Distinctive"/>; the fields that Minioasis ignores hold the marker too. The gender is a code of
+    /// one letter that the tests do not search for.
+    /// </summary>
+    public static Dictionary<string, object?> DistinctivePatron(int patronId) => new()
+    {
+        ["patron_id"] = patronId,
+        ["cardnumber"] = DistinctiveCardNumber,
+        ["firstname"] = "Zqx18FirstName",
+        ["surname"] = "Zqx18LastName",
+        ["other_name"] = "Zqx18陈美玲",
+        ["date_enrolled"] = "1987-03-29",
+        ["expiry_date"] = "2093-11-17",
+        ["category_id"] = "Zqx18Type",
+        ["statistics_1"] = "Zqx18Group",
+        ["gender"] = "F",
+        ["phone"] = "Zqx18 Mobile 6127",
+        ["email"] = "zqx18.email@zqx18.example",
+        ["address"] = "Zqx18 Address One",
+        ["address2"] = "Zqx18 Address Two",
+        ["city"] = "Zqx18City",
+        ["state"] = "Zqx18State",
+        ["postal_code"] = "Zqx18Postcode",
+        ["country"] = "Zqx18Country",
+        ["staff_notes"] = "Zqx18 Note",
+        ["library_id"] = "Zqx18Library",
+        ["userid"] = "mo-zqx18userid",
+        ["self_renewal_available"] = 0,
+        ["check_previous_checkout"] = "Zqx18Inherit",
+        ["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IC", ["value"] = DistinctiveIc },
+        },
+    };
+
     public static HttpResponseMessage Patron(Dictionary<string, object?> fields) =>
         KohaResponses.Json(HttpStatusCode.OK, JsonSerializer.Serialize(fields));
 

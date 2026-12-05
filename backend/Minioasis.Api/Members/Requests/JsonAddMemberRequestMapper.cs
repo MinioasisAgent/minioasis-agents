@@ -6,8 +6,9 @@ namespace Minioasis.Api.Members.Requests;
 
 /// <summary>
 /// Converts the body of <c>addMember</c> into the request of the use case. It decides nothing about a field's value:
-/// it reports each field as a string, as absent, or as being of the wrong JSON type, and Application applies every
-/// rule in the order of brief 003, part 3 (part 7, "The order of the checks"; CD-002).
+/// it reports each field as a string, as absent, or as not valid, and Application applies every rule in the order of
+/// brief 003, part 3 (part 7, "The order of the checks"; CD-002). A field is not valid when its value is of the wrong
+/// JSON type, or when it is a JSON string that cannot be read as text (see <see cref="Text"/>).
 /// </summary>
 internal static class JsonAddMemberRequestMapper
 {
@@ -123,9 +124,11 @@ internal static class JsonAddMemberRequestMapper
     }
 
     /// <summary>
-    /// A JSON string that cannot be read as text, because it holds an unpaired surrogate escape such as
-    /// <c>"\ud800"</c>, which a browser writes for a broken emoji, is reported as not valid, like a value of the
-    /// wrong JSON type, so that Application answers with the code of the field in the order of brief 003, part 3.
+    /// A JSON string that cannot be read as text is reported as not valid, like a value of the wrong JSON type, so
+    /// that Application answers with the code of the field in the order of brief 003, part 3. A string cannot be read
+    /// when it holds an unpaired surrogate escape such as <c>"\ud800"</c>, which a browser writes for a broken emoji,
+    /// or bytes that are not valid UTF-8: System.Text.Json accepts both when it parses the body, and throws
+    /// <see cref="InvalidOperationException"/> only when the string is read.
     /// </summary>
     private static SubmittedField Text(JsonElement value)
     {

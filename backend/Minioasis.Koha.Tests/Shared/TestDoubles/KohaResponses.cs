@@ -51,6 +51,29 @@ internal static class KohaResponses
 
     public static HttpResponseMessage Status(HttpStatusCode status) => new(status);
 
+    /// <summary>
+    /// A JSON answer whose text holds <paramref name="marker"/> where the raw bytes <c>ED A0 80</c> stand: the UTF-8
+    /// encoding of a lone surrogate, which is not valid UTF-8.
+    /// </summary>
+    public static HttpResponseMessage JsonWithInvalidUtf8(HttpStatusCode status, string json, string marker)
+    {
+        var parts = json.Split(marker);
+        var bytes = new List<byte>();
+        for (var index = 0; index < parts.Length; index++)
+        {
+            if (index > 0)
+            {
+                bytes.AddRange([0xED, 0xA0, 0x80]);
+            }
+
+            bytes.AddRange(Encoding.UTF8.GetBytes(parts[index]));
+        }
+
+        var content = new ByteArrayContent([.. bytes]);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json");
+        return new HttpResponseMessage(status) { Content = content };
+    }
+
     /// <summary>A redirect to Koha's staff interface, which the integration never follows.</summary>
     public static HttpResponseMessage Redirect(HttpStatusCode status = HttpStatusCode.MovedPermanently)
     {

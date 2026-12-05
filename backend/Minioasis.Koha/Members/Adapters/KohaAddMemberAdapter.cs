@@ -146,23 +146,40 @@ internal sealed partial class KohaAddMemberAdapter(
 
     /// <summary>
     /// A JSON object with a positive <c>patron_id</c>, a <c>cardnumber</c> that is not empty, and <c>firstname</c>
-    /// and <c>surname</c> as strings is the new member. Only these fields are read.
+    /// and <c>surname</c> as strings is the new member. Only these fields are read. Any other answer, including one
+    /// whose property name or string value cannot be read, is an invalid response (brief 003, parts 3 and 8).
     /// </summary>
-    private AddMemberGatewayResult ToResult(object? answer)
+    private AddMemberGatewayResult ToResult(object? answer) =>
+        ReadMember(answer) is { } member
+            ? AddMemberGatewayResult.Added(member)
+            : CreateFailed(KohaFailure.InvalidResponse, statusCode: 201, errorCode: null);
+
+    private static AddedMember? ReadMember(object? answer)
     {
-        if (answer is JsonElement { ValueKind: JsonValueKind.Object } patron
-            && patron.TryGetProperty("patron_id", out var patronId)
-            && patronId.ValueKind == JsonValueKind.Number
-            && patronId.TryGetInt32(out var number)
-            && MemberId.TryCreate(number, out var memberId)
-            && String(patron, "cardnumber") is { Length: > 0 } cardNumber
-            && String(patron, "firstname") is { } firstName
-            && String(patron, "surname") is { } lastName)
+        if (answer is not JsonElement { ValueKind: JsonValueKind.Object } patron)
         {
-            return AddMemberGatewayResult.Added(new AddedMember(memberId, cardNumber, firstName, lastName));
+            return null;
         }
 
-        return CreateFailed(KohaFailure.InvalidResponse, statusCode: 201, errorCode: null);
+        try
+        {
+            return patron.TryGetProperty("patron_id", out var patronId)
+                && patronId.ValueKind == JsonValueKind.Number
+                && patronId.TryGetInt32(out var number)
+                && MemberId.TryCreate(number, out var memberId)
+                && String(patron, "cardnumber") is { Length: > 0 } cardNumber
+                && String(patron, "firstname") is { } firstName
+                && String(patron, "surname") is { } lastName
+                    ? new AddedMember(memberId, cardNumber, firstName, lastName)
+                    : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
+            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. Koha's answer then cannot
+            // be used. The catch covers only the reads of the parsed answer.
+            return null;
+        }
     }
 
     private static string? String(JsonElement element, string name) =>
