@@ -3,6 +3,7 @@ import { AppShell } from "@/app/AppShell";
 import { AddMemberPage } from "@/pages/AddMemberPage";
 import { HomePage } from "@/pages/HomePage";
 import { MemberPage } from "@/pages/MemberPage";
+import { MemberTypesPage } from "@/pages/MemberTypesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
 /** Maps each address to its screen. React Router is used as a library (FE-001, FE-003). */
@@ -14,6 +15,7 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route path="members/new" element={<AddMemberPage />} />
           <Route path="members/:id" element={<MemberPage />} />
+          <Route path="member-types" element={<MemberTypesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
