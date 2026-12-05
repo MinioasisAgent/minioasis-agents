@@ -86,6 +86,35 @@ public sealed class KohaOptionsValidatorTests
         Assert.DoesNotContain("MINIOASIS_KOHA_CLIENT_ID", result.FailureMessage, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("TEST")]
+    [InlineData("M")]
+    [InlineData("ABCDEFGHIJ")]
+    public void Behavior_003_16_accepts_a_library_of_1_to_10_characters(string value)
+    {
+        var result = new KohaOptionsValidator().Validate(null, Options(libraryId: value));
+
+        Assert.True(result.Succeeded, result.FailureMessage);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("ABCDEFGHIJK")]
+    public void Behavior_003_16_refuses_a_library_that_is_missing_empty_or_longer_than_10_characters(string? value)
+    {
+        var result = new KohaOptionsValidator().Validate(null, Options(libraryId: value));
+
+        Assert.True(result.Failed);
+        Assert.Contains("MINIOASIS_KOHA_LIBRARY_ID", result.FailureMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("MINIOASIS_KOHA_CLIENT_ID", result.FailureMessage, StringComparison.Ordinal);
+        if (value is { Length: > 0 } && !string.IsNullOrWhiteSpace(value))
+        {
+            Assert.DoesNotContain(value, result.FailureMessage, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void Names_every_bad_setting_at_once()
     {
@@ -95,6 +124,7 @@ public sealed class KohaOptionsValidatorTests
         Assert.Contains("MINIOASIS_KOHA_BASE_URL", result.FailureMessage, StringComparison.Ordinal);
         Assert.Contains("MINIOASIS_KOHA_CLIENT_ID", result.FailureMessage, StringComparison.Ordinal);
         Assert.Contains("MINIOASIS_KOHA_CLIENT_SECRET", result.FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("MINIOASIS_KOHA_LIBRARY_ID", result.FailureMessage, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -109,11 +139,13 @@ public sealed class KohaOptionsValidatorTests
     private static KohaOptions Options(
         string? baseUrl = "https://koha.example.org",
         string? clientId = "client",
-        string? clientSecret = Secret) =>
+        string? clientSecret = Secret,
+        string? libraryId = "MAIN") =>
         new()
         {
             BaseUrl = baseUrl,
             ClientId = clientId,
-            ClientSecret = clientSecret
+            ClientSecret = clientSecret,
+            LibraryId = libraryId,
         };
 }

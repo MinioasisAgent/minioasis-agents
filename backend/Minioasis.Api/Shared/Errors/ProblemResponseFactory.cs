@@ -21,6 +21,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     {
         ApplicationErrorCategory.Validation => StatusCodes.Status400BadRequest,
         ApplicationErrorCategory.NotFound => StatusCodes.Status404NotFound,
+        ApplicationErrorCategory.Conflict => StatusCodes.Status409Conflict,
         ApplicationErrorCategory.DependencyInvalidResponse => StatusCodes.Status502BadGateway,
         ApplicationErrorCategory.DependencyUnavailable => StatusCodes.Status503ServiceUnavailable,
         ApplicationErrorCategory.DependencyAuthenticationFailed => StatusCodes.Status500InternalServerError,

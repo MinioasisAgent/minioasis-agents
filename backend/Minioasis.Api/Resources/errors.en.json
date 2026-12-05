@@ -7,6 +7,74 @@
     "title": "Item not found",
     "detail": "No item was found with identifier {id}."
   },
+  "members.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "members.invalid_first_name": {
+    "title": "Invalid first name",
+    "detail": "The first name must have from 1 to 255 characters."
+  },
+  "members.invalid_last_name": {
+    "title": "Invalid last name",
+    "detail": "The last name must have from 1 to 255 characters."
+  },
+  "members.invalid_chinese_name": {
+    "title": "Invalid Chinese name",
+    "detail": "The Chinese name must have at most 255 characters."
+  },
+  "members.invalid_date_enrolled": {
+    "title": "Invalid Date Enrolled",
+    "detail": "Date Enrolled must be a valid date."
+  },
+  "members.invalid_expiry_date": {
+    "title": "Invalid Expiry Date",
+    "detail": "Expiry Date must be a valid date later than Date Enrolled."
+  },
+  "members.invalid_member_type": {
+    "title": "Invalid member type",
+    "detail": "Choose a member type from the list."
+  },
+  "members.invalid_group": {
+    "title": "Invalid group",
+    "detail": "Choose a group from the list."
+  },
+  "members.invalid_gender": {
+    "title": "Invalid gender",
+    "detail": "Choose Male or Female."
+  },
+  "members.invalid_ic": {
+    "title": "Invalid IC",
+    "detail": "The IC must have from 1 to 32 letters and digits."
+  },
+  "members.invalid_mobile": {
+    "title": "Invalid mobile number",
+    "detail": "The mobile number must have from 1 to 32 characters."
+  },
+  "members.invalid_email": {
+    "title": "Invalid email",
+    "detail": "The email must be a valid email address."
+  },
+  "members.invalid_address": {
+    "title": "Invalid address",
+    "detail": "Each part of the address must have at most 255 characters, and the postcode at most 32."
+  },
+  "members.invalid_note": {
+    "title": "Invalid note",
+    "detail": "The note must have at most 1000 characters and must not contain < or >."
+  },
+  "members.ic_already_registered": {
+    "title": "IC already registered",
+    "detail": "Another member already has this IC."
+  },
+  "members.invalid_identifier": {
+    "title": "Invalid member identifier",
+    "detail": "The member identifier must be a valid positive identifier."
+  },
+  "members.not_found": {
+    "title": "Member not found",
+    "detail": "No member was found with identifier {id}."
+  },
   "not_found": {
     "title": "Not found",
     "detail": "The requested resource does not exist."

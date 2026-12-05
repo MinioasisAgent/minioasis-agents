@@ -6,8 +6,9 @@ using System.Net.Http.Headers;
 namespace Minioasis.Koha.Authentication.Handlers;
 
 /// <summary>
-/// Attaches the access token, and after a 401 on a GET gets a new token and sends the request once more (EX-009).
-/// No other method is ever sent again (EX-010).
+/// Attaches the access token. After a 401 the token is discarded, so that the next request gets a new one (brief 003,
+/// behavior 11). Only a GET is then sent once more with a new token (EX-009); no other method is ever sent again
+/// (EX-010).
 /// </summary>
 internal sealed class KohaBearerHandler(KohaAccessTokenProvider tokens) : DelegatingHandler
 {
@@ -19,13 +20,18 @@ internal sealed class KohaBearerHandler(KohaAccessTokenProvider tokens) : Delega
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await base.SendAsync(request, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.Unauthorized || request.Method != HttpMethod.Get)
+        if (response.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return response;
+        }
+
+        tokens.Invalidate(token);
+        if (request.Method != HttpMethod.Get)
         {
             return response;
         }
 
         response.Dispose();
-        tokens.Invalidate(token);
         var retry = CreateRetry(request, await GetTokenAsync(cancellationToken));
         return await base.SendAsync(retry, cancellationToken);
     }

@@ -1,13 +1,14 @@
 namespace Minioasis.Koha.Shared.Options;
 
 /// <summary>
-/// The connection to Koha, read from the three MINIOASIS_KOHA_* settings (EX-005).
+/// The connection to Koha, read from the four MINIOASIS_KOHA_* settings (EX-005, brief 003).
 /// </summary>
 internal sealed class KohaOptions
 {
     public const string BaseUrlSetting = "MINIOASIS_KOHA_BASE_URL";
     public const string ClientIdSetting = "MINIOASIS_KOHA_CLIENT_ID";
     public const string ClientSecretSetting = "MINIOASIS_KOHA_CLIENT_SECRET";
+    public const string LibraryIdSetting = "MINIOASIS_KOHA_LIBRARY_ID";
 
     /// <summary>
     /// The one deadline on all Koha work for one request, and on one shared token request (EX-011). Only
@@ -26,6 +27,12 @@ internal sealed class KohaOptions
     }
 
     public string? ClientSecret
+    {
+        get; set;
+    }
+
+    /// <summary>The code of the library in Koha that every new member belongs to (brief 003, part 3).</summary>
+    public string? LibraryId
     {
         get; set;
     }

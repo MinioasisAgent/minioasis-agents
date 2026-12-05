@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Minioasis.Application;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Shared.Http;
@@ -15,6 +16,7 @@ internal sealed class KohaTestHost : IDisposable
 {
     public const string ClientId = "test-client";
     public const string ClientSecret = "test-secret-value";
+    public const string LibraryId = "MAIN";
 
     private readonly ServiceProvider services;
 
@@ -34,12 +36,14 @@ internal sealed class KohaTestHost : IDisposable
                 ["MINIOASIS_KOHA_BASE_URL"] = baseUrl,
                 ["MINIOASIS_KOHA_CLIENT_ID"] = clientId,
                 ["MINIOASIS_KOHA_CLIENT_SECRET"] = clientSecret,
+                ["MINIOASIS_KOHA_LIBRARY_ID"] = LibraryId,
             })
             .Build();
 
         var collection = new ServiceCollection();
         collection.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
         collection.AddSingleton<TimeProvider>(Time);
+        collection.AddApplication();
         collection.AddKohaIntegration(configuration);
         collection.AddHttpClient(KohaClientNames.OAuth).ConfigurePrimaryHttpMessageHandler(() => OAuth);
         collection.AddHttpClient(KohaClientNames.Api).ConfigurePrimaryHttpMessageHandler(() => Api);
@@ -65,6 +69,10 @@ internal sealed class KohaTestHost : IDisposable
     public KohaAccessTokenProvider Tokens => services.GetRequiredService<KohaAccessTokenProvider>();
 
     public IGetItemGateway CreateGateway() => services.CreateScope().ServiceProvider.GetRequiredService<IGetItemGateway>();
+
+    /// <summary>Resolves a service from a new scope, as a request of Api would.</summary>
+    public T Resolve<T>()
+        where T : notnull => services.CreateScope().ServiceProvider.GetRequiredService<T>();
 
     public void Dispose() => services.Dispose();
 }

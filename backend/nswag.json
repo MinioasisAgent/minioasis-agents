@@ -46,6 +46,7 @@
       "contractsOutputFilePath": "./Minioasis.Koha/Generated/$(Feature)/GeneratedKoha$(FeatureSingular)Contracts.cs",
 
       "generateUpdateJsonSerializerSettingsMethod": true,
+      "jsonSerializerSettingsTransformationMethod": "$(SerializerOptionsMethod)",
 
       "serializeTypeInformation": false,
 
@@ -57,7 +58,7 @@
 
       "includedOperationIds": [],
       "excludedOperationIds": [],
-      "excludedParameterNames": [ "x-koha-embed" ],
+      "excludedParameterNames": [ "x-koha-embed", "x-koha-override" ],
 
       "generateOptionalParameters": false,
 
