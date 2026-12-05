@@ -5,9 +5,11 @@
 # with web/nginx/minioasis.conf (FE-003, FE-004). compose.yaml builds it on the
 # server; no registry holds it. docs/deploying.md describes the deployment.
 
-# Build the static files. Node.js 22.22 is the oldest version that
-# web/package.json accepts.
-FROM node:22.22-alpine AS build
+# Build the static files on Node.js 22. The tag names the major version only,
+# so that `docker compose build --pull` brings each later 22.x release and its
+# security fixes. web/package.json accepts Node.js 22.22 and later, and every
+# image that the tag names from now on is 22.22 or later.
+FROM node:22-alpine AS build
 WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci

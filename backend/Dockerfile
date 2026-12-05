@@ -19,11 +19,13 @@ COPY --from=build /app .
 # The backend listens on 127.0.0.1:5000 only, so that only its own machine
 # reaches it (FE-004, step 6). The container shares the machine's network
 # (compose.yaml), so this is the machine's 127.0.0.1, where nginx calls it.
-# The image's default port, 8080 on all addresses, is cleared, so that only
-# ASPNETCORE_URLS decides where the backend listens. Without ASPNETCORE_URLS
-# the default would apply to all of the machine's addresses, on a port that
-# many installations choose for Koha's staff interface. compose.yaml sets
-# ASPNETCORE_URLS again, so that a value in .env cannot replace it.
+# The image's default port, 8080 on all addresses, is cleared. Without
+# ASPNETCORE_URLS that default would apply to all of the machine's addresses,
+# on a port that many installations choose for Koha's staff interface.
+# ASP.NET Core also reads other settings that can set the address, such as
+# URLS, DOTNET_URLS, and Kestrel__Endpoints__Http__Url. compose.yaml sets
+# ASPNETCORE_URLS again and passes the container only the seven MINIOASIS_*
+# names from .env, so that no other name in .env reaches the backend.
 ENV ASPNETCORE_URLS=http://127.0.0.1:5000 \
     ASPNETCORE_HTTP_PORTS=
 

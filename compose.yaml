@@ -28,12 +28,24 @@ services:
   backend:
     build: ./backend
     network_mode: host
-    # The seven MINIOASIS_* settings (.env.example, docs/running.md).
-    env_file: .env
-    # The backend listens on the machine's 127.0.0.1 only (FE-004, step 6).
-    # A value under environment wins over the same name in .env, so .env
-    # cannot make the backend listen on another address.
+    # Of the names in .env, the container receives only those named here. The
+    # seven MINIOASIS_* settings take their values from .env, which Compose
+    # reads to fill in each ${NAME}, and `:?` stops Compose with an error when
+    # a name is missing or empty in .env (.env.example, docs/running.md).
+    # Compose passes no other name from .env to the container, so a name such
+    # as URLS, DOTNET_URLS, ASPNETCORE_URLS, or Kestrel__Endpoints__Http__Url
+    # in .env does not change the backend's listening address, which stays
+    # the machine's 127.0.0.1:5000 (FE-004, step 6). This does not cover
+    # Compose's own variables, such as COMPOSE_FILE, which Compose also reads
+    # from .env, or a change to this file.
     environment:
+      MINIOASIS_KOHA_BASE_URL: ${MINIOASIS_KOHA_BASE_URL:?}
+      MINIOASIS_KOHA_CLIENT_ID: ${MINIOASIS_KOHA_CLIENT_ID:?}
+      MINIOASIS_KOHA_CLIENT_SECRET: ${MINIOASIS_KOHA_CLIENT_SECRET:?}
+      MINIOASIS_KOHA_LIBRARY_ID: ${MINIOASIS_KOHA_LIBRARY_ID:?}
+      MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN: ${MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN:?}
+      MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE: ${MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE:?}
+      MINIOASIS_CLOUDFLARE_ACCESS_EMAIL: ${MINIOASIS_CLOUDFLARE_ACCESS_EMAIL:?}
       ASPNETCORE_URLS: http://127.0.0.1:5000
     restart: unless-stopped
     logging:
