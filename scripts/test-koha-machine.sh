@@ -7,13 +7,17 @@
 #          If the machine was already running, someone else is using it: this session
 #          then must not stop it, and `stop` does nothing.
 #   stop:  stops the machine, only if `start` in this session started it.
-# Needs: the AWS CLI, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION,
-# MINIOASIS_TEST_KOHA_EC2_INSTANCE_ID, and the MINIOASIS_TEST_KOHA_* variables of TS-013.
+# Needs: the AWS CLI, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, MINIOASIS_TEST_KOHA_EC2_ARN
+# (arn:aws:ec2:<region>:<account>:instance/<id>), and the MINIOASIS_TEST_KOHA_* variables of TS-013.
 # Prints no secret.
 set -euo pipefail
 
 marker="${TMPDIR:-/tmp}/minioasis-test-koha-started-here"
-: "${MINIOASIS_TEST_KOHA_EC2_INSTANCE_ID:?is not set}" "${AWS_DEFAULT_REGION:?is not set}"
+: "${MINIOASIS_TEST_KOHA_EC2_ARN:?is not set}"
+IFS=: read -r _ _ _ region _ resource <<<"$MINIOASIS_TEST_KOHA_EC2_ARN"
+instance_id="${resource#instance/}"
+[ -n "$region" ] && [ "$instance_id" != "$resource" ] || { echo "MINIOASIS_TEST_KOHA_EC2_ARN is not an EC2 instance ARN." >&2; exit 1; }
+export AWS_DEFAULT_REGION="$region"
 command -v aws >/dev/null || { echo "The AWS CLI is missing: pip install awscli" >&2; exit 1; }
 
 koha_answers() {
@@ -30,7 +34,7 @@ case "${1:-}" in
   start)
     previous=""
     for _ in $(seq 1 12); do
-      if previous=$(aws ec2 start-instances --instance-ids "$MINIOASIS_TEST_KOHA_EC2_INSTANCE_ID" \
+      if previous=$(aws ec2 start-instances --instance-ids "$instance_id" \
           --query 'StartingInstances[0].PreviousState.Name' --output text 2>/dev/null); then
         break
       fi
@@ -55,7 +59,7 @@ case "${1:-}" in
       echo "This session did not start the test Koha machine; it stays as it is."
       exit 0
     fi
-    aws ec2 stop-instances --instance-ids "$MINIOASIS_TEST_KOHA_EC2_INSTANCE_ID" >/dev/null
+    aws ec2 stop-instances --instance-ids "$instance_id" >/dev/null
     rm -f "$marker"
     echo "Stopped the test Koha machine."
     ;;
