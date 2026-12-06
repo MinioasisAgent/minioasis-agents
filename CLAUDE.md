@@ -27,7 +27,8 @@ Work reaches production only when tundx transfers it (`docs/transfer.md`).
 
 Minioasis serves one staff member at a time, on a desktop computer, behind Cloudflare Access. It has no anonymous users, no hostile users, and no heavy load. It is not a bank. Spend effort in proportion to what can really go wrong.
 
-- **A failure path is worth handling and testing only if it can happen:** the staff member can cause it through the screen, or Koha is shown or documented to return it. Do not write code or tests for input that nobody can send, such as a broken Unicode character in a name or a number with thirty digits.
+- **A failure path is worth handling and testing only if it is reachable.** For the frontend, that is what staff can do on the screen. For the backend, it is what any signed-in HTTP client can send, not only what the frontend sends, and what Koha and the network can do: an error answer, a timeout, or no connection. A check in the frontend never proves that the backend cannot receive a value.
+- **Proportion, not exhaustiveness.** Exotic input that only a hand-made request could send, such as a broken Unicode character in a name or a number with thirty digits, needs no dedicated code or test: it is enough that the backend refuses it or fails safely, without writing to Koha. Code that the running application can never reach is not written at all (`CD-007`).
 - **Write the plain version first.** Add an abstraction, an option, or a shared helper only when a second real use needs it (`CD-008`).
 - **Care goes where a mistake is expensive:** a write to Koha, above all a write in several steps that can stop half-way; anything about money; staff sign-in; secrets and patron personal data.
 

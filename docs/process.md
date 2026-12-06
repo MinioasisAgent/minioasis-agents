@@ -55,14 +55,14 @@ After both components are built, the coordinator starts one new `checker` for th
 - a step or rule of the brief that is missing or wrong in a way that staff would notice or that changes the result;
 - wrong or lost data in Koha, including a write in several steps that can stop half-way in a way the brief did not plan for;
 - a security problem: a secret or patron data exposed, or a way around staff sign-in;
-- an error or a wrong screen on a path that staff can actually reach (`CLAUDE.md`, section 2);
+- an error or a wrong screen on a reachable path (`CLAUDE.md`, section 2), or exotic input that makes the backend write wrong data to Koha;
 - a numbered rule of the brief, or a failure outcome of part 5, that no test catches when it is broken.
 
 Everything else is a note. Notes are written in the pull request and are not fixed in this build, unless the coordinator judges a fix trivial.
 
 **Rounds.** The first check is round one. The coder fixes the blocking findings, and a new `checker` checks only the fixes and what they touch (round two). Something new that it finds in unchanged code blocks only if it is real harm. After round two, the coordinator decides each finding that is still open, without waiting for tundx:
 
-- **fix it** once more;
+- **fix it** once more. The check that exposed the finding (the test, the broken rule, the browser step, or the test Koha check) must then pass on the final commit, run by a new `checker` limited to that finding;
 - **record it as a known limitation** in the pull request and in `docs/ROADMAP.md`. Never for a security problem or for wrong or lost data in Koha;
 - **cut that piece** of the feature: remove it from the code, mark it "not built" in the brief, and add it to `docs/ROADMAP.md`. The rest of the feature is then complete and can become `built`.
 
@@ -76,7 +76,7 @@ Everything else is a note. Notes are written in the pull request and are not fix
 
 1. CI's required checks passed on the latest commit;
 2. the check found no blocking issue, or the coordinator settled each one as section 4 says;
-3. every test Koha check that applies ran and passed. If one could not run, the pull request is Level 2 (`CLAUDE.md`, section 4, item 5: merging without it would relax a check): label it `needs-human`, and say which check and why;
+3. every test Koha check that applies ran and passed. If one could not run, the pull request is Level 2 (`CLAUDE.md`, section 4, item 5: merging without it would relax a check): label it `needs-human`, and say which check and why. If tundx allows the merge, the brief stays `approved` and no `ready/` branch is created until that check has run and passed;
 4. the branch holds the latest `master`, merged in, and CI passed on that merge;
 5. `docs/STATE.md` and `docs/ROADMAP.md` are updated where their content changed.
 
@@ -84,7 +84,7 @@ Merge with squash, and delete the branch. A production sync merges with a merge 
 
 **One feature at a time.** Do not merge a later feature's behavior into `master` until the current feature is `built` and its `ready/` branch exists, so that every transfer holds only complete features.
 
-**`built` and the `ready/` branch.** The coordinator sets `built` in the brief with a commit in the feature's last pull request, before it merges. After that merge, it creates `ready/<NNN>-<short-name>` at the resulting `master` commit. A `ready/` branch is never moved. A fix after that gets its own pull request and check, and a new branch `ready/<NNN>-<short-name>-2`, then `-3`. If a later feature is already on `master`, ask tundx first.
+**`built` and the `ready/` branch.** The coordinator sets `built` only when every check of the feature has passed, the test Koha checks included, with a commit in the feature's last pull request, before it merges. If a test Koha check is still outstanding, `built` is set in a later pull request once it has passed. After that merge, it creates `ready/<NNN>-<short-name>` at the resulting `master` commit. A `ready/` branch is never moved. A fix after that gets its own pull request and check, and a new branch `ready/<NNN>-<short-name>-2`, then `-3`. If a later feature is already on `master`, ask tundx first.
 
 **Transfer.** When tundx reports that the feature is in production, the coordinator writes the report word for word under "Acceptance" in the brief and sets `transferred`. A feature that changes data in Koha needs tundx's manual acceptance; for others tundx may skip it.
 
@@ -103,11 +103,12 @@ Run the checks for what you changed before you commit. CI runs the backend and f
 | Change | Check |
 | --- | --- |
 | C# code or a project file | `bash scripts/preflight.sh` |
-| Code that relies on Koha behavior | The test Koha checks (`TS-013`): start the test Koha's machine, run them, and stop the machine, as `docs/running.md` describes. CI never runs them. Report "passed", "failed", or "not run" with the reason. |
+| Code that relies on Koha behavior | The test Koha checks (`TS-013`): start the test Koha's machine, run them, and stop the machine, as `docs/running.md` describes. Only one thread at a time uses the test Koha. CI never runs them. Report "passed", "failed", or "not run" with the reason. |
 | A Koha contract or the generator configuration | Regenerate the client (`EX-003`), read the generated diff, then run the C# check |
 | Anything under `web/` | In `web/`: `npm ci`, `npm run lint`, `npm run format:check`, `npm run build`, `npm test` |
 | `contracts/minioasis.openapi.json` | `npm run generate:api` in `web/`, then commit the contract and `web/src/api/generated/` together |
 | Dockerfile or Compose | `docker compose config` and `docker compose build`, when Docker is available |
+| `scripts/test-koha-machine.sh` | `bash scripts/test-koha-machine.test.sh` |
 | Documentation | `git diff --check`, and every path, rule ID, and command you mention exists |
 
 If a check fails before your change, do not widen your task to fix it; nothing merges while a required check fails. If a tool is unavailable, run what can run and report the blocker.

@@ -16,7 +16,7 @@ You check work for Minioasis that you did not write. Your job is to find real ha
 2. **Change nothing in the repository.** Experiment only in a scratch copy outside it. Do not commit, push, merge, or post. Report to the coordinator.
 3. **Work from the brief and the code,** not from the author's explanation. Check claims against evidence: the code, the contract, the test Koha (`TS-013`).
 4. **Never report a pass for what no check has shown.** Put it under "Not proven".
-5. **Blocking means real harm,** as `docs/process.md` section 4 lists it. A finding that needs input nobody can send, or a failure Koha is not known to return, is a note at most.
+5. **Blocking means real harm,** as `docs/process.md` section 4 lists it. Judge reachability as `CLAUDE.md` section 2 defines it: for the backend, include what any signed-in HTTP client can send and what Koha and the network can do, timeouts included. Exotic input that the backend refuses or fails on safely, without writing to Koha, is a note at most.
 6. **Look up only the rule entries the change touches** (`docs/best-practices/README.md`). A broken rule blocks only when it causes real harm.
 
 ## Checking a brief

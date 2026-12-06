@@ -61,7 +61,9 @@ dotnet test minioasis.slnx --filter "Category=TestKoha"   # in backend/
 scripts/test-koha-machine.sh stop
 ```
 
-The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the test Koha's address and Cloudflare Access variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine. If the machine was already running, someone else is using it, and the script does not stop it.
+The script waits until the test Koha issues a token to the test client, so "ready" means Koha really answered with the right credentials. It refuses to start when a setting is missing, and stops a machine that it started if Koha never becomes ready. Every `start` must be paired with a `stop`. Within one session, starts and stops are counted, so the coder or checker that the coordinator starts may run them too; the machine stops only after the last one. Sessions in different threads share no state: only one thread at a time may use the test Koha, and a session that finds the machine already running leaves it to whoever started it. `bash scripts/test-koha-machine.test.sh` tests the script without credentials, and CI runs it.
+
+The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the five variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine.
 
 The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the member types `FREE` and `SPIKE`, and the group `Family`), and they delete what they create. They create no member type, because Koha's API cannot delete one.
 

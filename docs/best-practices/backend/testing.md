@@ -153,7 +153,7 @@ One example proves one example. A change that breaks every other member of the c
 [InlineData((HttpStatusCode)599)]                  // the highest
 ```
 
-The same applies to words such as "not a whole number": test what a staff member could type, such as letters or a decimal.
+The same applies to words such as "not a whole number": test what a client could send in ordinary use, such as letters or a decimal.
 
 **Checked by:** the checker
 
@@ -257,14 +257,14 @@ A small helper that one test class uses may stay nested in that class.
 
 ## TS-012 Add tests for every changed behavior and the failure paths that can happen
 
-A change in behavior comes with focused tests for the new behavior and for the ways it can really fail: invalid input that staff can enter, a missing record, a refusal or failure of Koha. A failure that nobody can cause, and that Koha is not known to return, needs no test (`CLAUDE.md`, section 2). The failure paths are where staff are hurt most and where code is exercised least.
+A change in behavior comes with focused tests for the new behavior and for the ways it can really fail: invalid input that a signed-in client can send in ordinary use, a missing record, a refusal, failure, or timeout of Koha. A failure that is not reachable as `CLAUDE.md`, section 2, defines it needs no test, and exotic input needs only to be refused or to fail safely. The failure paths are where staff are hurt most and where code is exercised least.
 
 When you reorganize code without changing behavior, the tests show that nothing changed: supported behavior and public contracts are preserved, and no assertion about behavior is altered to make the refactoring pass.
 
 ```text
 BAD    A new endpoint with one test, for the successful case
-GOOD   The successful case, each kind of invalid input staff can enter, "not found", and each
-       dependency failure the brief names
+GOOD   The successful case, each ordinary kind of invalid input, "not found", and each
+       dependency failure the brief names, a timeout included
 ```
 
 **Checked by:** the checker
