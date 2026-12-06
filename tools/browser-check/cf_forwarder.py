@@ -24,7 +24,7 @@ class Forward(BaseHTTPRequestHandler):
         headers = {k: v for k, v in self.headers.items() if k.lower() not in SKIP}
         headers.update(CF)
         if not any(k.lower() == "user-agent" for k in headers):
-            headers["User-Agent"] = "minioasis-joint-check"  # Cloudflare bans urllib's default (error 1010)
+            headers["User-Agent"] = "minioasis-browser-check"  # Cloudflare bans urllib's default (error 1010)
         req = urllib.request.Request(TARGET + self.path, data=body, headers=headers, method=self.command)
         try:
             resp = OPENER.open(req, timeout=30)

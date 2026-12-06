@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-06
 
 # Testing
 
@@ -273,7 +273,7 @@ GOOD   The successful case, each kind of invalid input staff can enter, "not fou
 
 ## TS-013 Check Koha's behavior against the test Koha
 
-A test double shows that Minioasis does what its author believes Koha expects. Only Koha shows whether that belief is right. The maintainer provides a test Koha for this: it holds no real patron data, and agents may call it. Use it wherever a decision or a piece of code depends on how Koha behaves: a command while a brief is written or checked, and an automated check for each behavior that the brief marks for it.
+A test double shows that Minioasis does what its author believes Koha expects. Only Koha shows whether that belief is right. The maintainer provides a test Koha for this: it holds no real patron data, and agents may call it. Use it wherever a decision or a piece of code depends on how Koha behaves: a command while a brief is written or checked, and an automated check wherever the code relies on how Koha behaves.
 
 - **Start the test Koha's machine first, and stop it afterwards.** It runs on an EC2 machine that is stopped when nobody tests. Run `scripts/test-koha-machine.sh start` before the first call and `scripts/test-koha-machine.sh stop` when the session's testing is done, also when it failed (`docs/running.md`). The AWS user may only start and stop that machine.
 - **Read the address and the credentials from the environment:** `MINIOASIS_TEST_KOHA_BASE_URL`, `MINIOASIS_TEST_KOHA_CLIENT_ID`, `MINIOASIS_TEST_KOHA_CLIENT_SECRET`, `MINIOASIS_TEST_KOHA_CF_ACCESS_CLIENT_ID`, and `MINIOASIS_TEST_KOHA_CF_ACCESS_CLIENT_SECRET`. The maintainer sets them in the environment's settings. Never write their values in a file, a commit, a pull request, a log, or a chat message, and never print them.

@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-06
 
 # Running Minioasis
 
@@ -61,9 +61,9 @@ dotnet test minioasis.slnx --filter "Category=TestKoha"   # in backend/
 scripts/test-koha-machine.sh stop
 ```
 
-The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), which tundx sets in the environment's settings. The AWS user may only start and stop the machine. If the machine was already running, someone else is using it, and the script does not stop it.
+The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the test Koha's address and Cloudflare Access variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine. If the machine was already running, someone else is using it, and the script does not stop it.
 
-The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when a `MINIOASIS_TEST_KOHA_*` variable is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the records that `koha-config.md` lists, such as the member types `FREE` and `SPIKE`, and they delete what they create. They create no member type, because Koha's API cannot delete one.
+The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the member types `FREE` and `SPIKE`, and the group `Family`), and they delete what they create. They create no member type, because Koha's API cannot delete one.
 
 ## Koha clients
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Access: Level 2
-# Last Updated: 2026-12-05
+# Last Updated: 2026-12-06
 # Starts or stops the EC2 machine that runs the test Koha (TS-013). The IAM user may only
 # start and stop it. Usage: scripts/test-koha-machine.sh start | stop
 #   start: starts the machine and waits until the test Koha answers (at most 10 minutes).

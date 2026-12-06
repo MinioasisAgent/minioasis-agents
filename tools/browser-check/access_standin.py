@@ -23,10 +23,10 @@ HERE = os.environ.get("STANDIN_WORK_DIR") or tempfile.mkdtemp(prefix="standin-")
 os.makedirs(HERE, exist_ok=True)
 sys.stderr.write("access_standin: files in %s\n" % HERE)
 ISSUER = "https://localhost:8443"
-AUD = os.environ.get("STANDIN_AUDIENCE", "joint-check-audience")
+AUD = os.environ.get("STANDIN_AUDIENCE", "check-audience")
 EMAIL = os.environ.get("STANDIN_EMAIL", "staff@example.org")
 FRONT = os.environ.get("STANDIN_FRONTEND", "127.0.0.1:4173")
-KID = "joint-check-key"
+KID = "check-key"
 
 def b64(b): return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
@@ -51,7 +51,7 @@ JWKS = json.dumps({"keys": [{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": 
 def token():
     t = int(time.time())
     head = b64(json.dumps({"alg": "RS256", "kid": KID, "typ": "JWT"}).encode())
-    body = b64(json.dumps({"iss": ISSUER, "aud": [AUD], "email": EMAIL, "sub": "joint-check",
+    body = b64(json.dumps({"iss": ISSUER, "aud": [AUD], "email": EMAIL, "sub": "browser-check",
                            "iat": t - 30, "nbf": t - 30, "exp": t + 600, "type": "app"}).encode())
     sig = key.sign((head + "." + body).encode(), padding.PKCS1v15(), hashes.SHA256())
     return head + "." + body + "." + b64(sig)

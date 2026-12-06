@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-06
 
 # State
 
@@ -9,6 +9,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Current work
 
+- Brief 004, manage member types (`docs/briefs/004-manage-member-types.md`), is `built` (2026-12-05) and waits for the maintainer's transfer from the branch `ready/004-manage-member-types`. It changes data in Koha, so manual acceptance is required.
 - Brief 003, add member (`docs/briefs/003-add-member.md`), is `built` (2026-12-05) and waits for the maintainer's transfer from the branch `ready/003-add-member`. It changes data in Koha, so manual acceptance is required (`docs/process.md`, section 5).
 - Brief 002, staff access control (`docs/briefs/002-staff-access-control.md`), is `built` (2026-11-26) and waits for the maintainer's transfer from the branch `ready/002-staff-access-control`. It changed no frontend.
 - Brief 001, get item (`docs/briefs/001-get-item.md`), is `built` (2026-11-23) and waits for the maintainer's transfer from the branch `ready/001-get-item`.
@@ -41,12 +42,11 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 - The frontend (2026-11-24): a single-page application in `web/`, served by nginx, and built by its own coder from the API contract (`CLAUDE.md`, section 1, and `docs/best-practices/frontend/`). Its foundation exists since 2026-11-30. The browser check of a feature (`docs/process.md`, section 4) first ran for brief 003 on 2026-12-04.
 - The frontend foundation (2026-11-30): the plan, the app shell of the maintainer's design without sample content, and the extra packages lucide-react, class-variance-authority, clsx, tailwind-merge, and `@fontsource-variable/inter`, accepted by the maintainer in the session. On 2026-12-01 the maintainer removed the narrow-screen layout, because staff use only full-size desktop screens.
 - The production path (2026-11-24): browser, Cloudflare Access, Cloudflare Tunnel, nginx, backend (`FE-004`). Everything runs in Docker except Koha (2026-11-25). Since 2026-12-05 both containers use the machine's network, nginx and the backend listen on the machine's `127.0.0.1` only, and no port is published.
-- The joint check and the test Koha (2026-11-25): nothing in the application's code sends the Cloudflare Access headers. For the browser check, the backend reaches the test Koha through a helper program in `tools/browser-check/` that adds them (since 2026-12-05 in the repository, at tundx's request; before that it was kept outside). It worked with plain requests on 2026-11-25, and with the running backend behind it on 2026-12-04.
+- The browser check and the test Koha (2026-11-25): nothing in the application's code sends the Cloudflare Access headers. For the browser check, the backend reaches the test Koha through a helper program in `tools/browser-check/` that adds them (since 2026-12-05 in the repository, at tundx's request; before that it was kept outside). It worked with plain requests on 2026-11-25, and with the running backend behind it on 2026-12-04.
 
 ## Open questions for the maintainer
 
 - **The one-time setup** in `docs/transfer.md`, section 2: is the `needs-human` label created, is `GoldBeluga` a collaborator, and is branch protection set?
-- **Whether get item is transferred to production before staff access control (brief 002) is built.**
 - **How the deployment files first reach production.** They are on `master` since their merge, but no existing `ready/*` branch holds them: `ready/001-get-item` to `ready/004-manage-member-types` were cut before it. So production receives them with the transfer of the next `ready/*` branch, which is cut from `master`. Until then, production cannot be deployed with `docs/deploying.md`. Whether the maintainer waits for that transfer or wants the files transferred on their own is the maintainer's decision.
 - **Calling the API in local development.** Vite's development server passes `/api/` to the backend, but after brief 002 the backend refuses every call without a Cloudflare Access token, and nothing in development adds one. So in development every API call gets 401, and a screen that calls the API cannot be tried locally against a real backend. The application holds no development mode (brief 002, part 4). The stand-in for Cloudflare Access in `tools/browser-check/` can supply a token (`docs/running.md`). Whether developers need more is the maintainer's decision.
 - **When production Koha moves to Koha 26.11.** The project uses Koha 26.11 since 2026-12-04, and production Koha must run it before a capability that is built on it is transferred. Briefs 001 and 002 were verified on Koha 26.05, and their test Koha checks passed again on Koha 26.11 on 2026-12-04. Whether their `ready/` branches are transferred before or after the upgrade of production Koha is the maintainer's decision.
@@ -62,7 +62,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 ## Environment
 
 - Agents need the .NET 10 SDK to run the backend's checks, and Node.js 22.22 or later with npm to run the frontend's.
-- The test Koha runs on an EC2 machine that agents start and stop with `scripts/test-koha-machine.sh` (2026-12-05). The AWS keys are set; `MINIOASIS_TEST_KOHA_EC2_ARN` is not yet set in the environment, so the script cannot run until tundx adds them.
+- The test Koha runs on an EC2 machine that agents start and stop with `scripts/test-koha-machine.sh` (2026-12-05). The AWS keys are set; `MINIOASIS_TEST_KOHA_EC2_ARN` is not yet set in the environment, so the script cannot run until tundx adds it.
 - `web/` uses TypeScript 5.9, not the newest major version: openapi-typescript 7 accepts TypeScript 5 only, and typescript-eslint 8 accepts TypeScript below 6.1 (checked 2026-11-30). A move to a newer major version is Level 2, and waits for both.
 - The project uses Koha 26.11 (`CLAUDE.md`, section 1). Manual acceptance runs against that version. The contract file does not state its Koha version: its `info.version` is the REST API version, `1`.
 - Agents may call only the test Koha that the maintainer provides (`TS-013`). It runs Koha 26.11 since 2026-12-04, as the maintainer states; no response shows the version, but it answers on the check-in routes that exist only from Koha 26.11. It sits behind Cloudflare Access, so every request sends the two Cloudflare Access headers (`TS-013`). A session reached it on 2026-11-23: a client-credentials token request with HTTP Basic, and one with the credentials in the body, returned 200; an API call with the token returned 200. It holds one hand-made record: bibliographic record 1 with item 1, barcode `MINIOASIS-TEST-0001`, added on 2026-11-23 at the maintainer's word. No check depends on it.

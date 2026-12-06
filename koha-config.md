@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-06
 
 # Koha configuration
 
@@ -30,7 +30,7 @@ Confirmed on the test Koha (Koha 26.11, 2026-12-04): `RESTOAuth2ClientCredential
 
 ## 2. Add member
 
-Needed by brief 003 (`docs/briefs/003-add-member.md`), which is not built yet.
+Needed by brief 003 (`docs/briefs/003-add-member.md`).
 
 | What | Where in Koha | Required value | Why |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Needed by brief 003 (`docs/briefs/003-add-member.md`), which is not built yet.
 | System preference `ExtendedPatronAttributes` | Administration, System preferences | Enable | It turns patron attributes on, which hold the IC. |
 | Patron attribute type `IC` | Administration, Patron attribute types | Code exactly `IC`; "Unique identifier" ticked; "Repeatable" not ticked | It holds the member's IC. "Unique identifier" makes Koha refuse a second member with the same IC, which is the only protection against adding a member twice. |
 | The groups | Administration, Authorized values, category `Bsort1` | One authorised value for each group, for example the value `FAMILY` with the description "Family" | Minioasis offers these as the "Group" list and stores the chosen value in the patron field `statistics_1`. With no value, staff cannot add a member. |
-| The member types | Administration, Patron categories | One patron category for each member type, with its enrolment fee. Its category type is not "Staff". | Minioasis offers these as the "Member type" list. With none, staff cannot add a member. Brief 004 will let staff create them in Minioasis. |
+| The member types | Administration, Patron categories | One patron category for each member type, with its enrolment fee. Its category type is not "Staff". | Minioasis offers these as the "Member type" list. With none, staff cannot add a member. Staff create them in Minioasis (brief 004). |
 | The service account's patron category | The patron's record | A category of the type "Staff" | Minioasis leaves categories of the type "Staff" out of the member types (the maintainer's decision, 2026-12-04), so the service account's own category is never offered to staff. |
 | The present members | Imported before production use | Each with its card number as a plain number without leading zeros, and its IC in the attribute `IC`, in upper case and without spaces or hyphens | Koha continues the card numbers from the highest number that it holds, and recognizes a returning member only by an IC in this form. |
 
@@ -53,11 +53,11 @@ These preferences change what Koha does when Minioasis adds a member. Minioasis 
 | `EnhancedMessagingPreferences` | Koha gives a new member the default messaging preferences of the patron category. |
 | `noissuescharge` | It is an amount, not a switch: Koha refuses a loan to a member who owes more than this amount. Minioasis records the enrolment fee as paid when it adds a member, so the fee does not count. A member whose payment could not be confirmed owes the fee until the maintainer records the payment in Koha. |
 
-Confirmed on the test Koha (Koha 26.11, 2026-12-04): with `autoMemberNum` on and the attribute type `IC` in place, Koha generated the card numbers 1 and 2, and answered a second member with the same IC with 400 `attribute_not_unique`. Four add requests with the same IC that were sent at the same moment, repeated 15 times, created exactly one member each time. With `UseCashRegisters`, `RequirePaymentType`, and `AccountAutoReconcile` off and `noissuescharge` at 5, a patron that was created in a category with the enrolment fee 30 owed 30 at once, Koha refused a checkout for that patron, and after one payment request for 30 the balance was 0 and the checkout succeeded. Not yet in the test Koha on 2026-12-04: a group in `Bsort1`, and the two member types that the checks of brief 003 need, one with the fee 0 and one with a fee of more than 0, as permanent patron categories that are not of the type "Staff" (the trial category `SPIKE` has the fee 30 and is to be deleted).
+Confirmed on the test Koha (Koha 26.11, 2026-12-04): with `autoMemberNum` on and the attribute type `IC` in place, Koha generated the card numbers 1 and 2, and answered a second member with the same IC with 400 `attribute_not_unique`. Four add requests with the same IC that were sent at the same moment, repeated 15 times, created exactly one member each time. With `UseCashRegisters`, `RequirePaymentType`, and `AccountAutoReconcile` off and `noissuescharge` at 5, a patron that was created in a category with the enrolment fee 30 owed 30 at once, Koha refused a checkout for that patron, and after one payment request for 30 the balance was 0 and the checkout succeeded. The test Koha holds, for the test Koha checks: the member type `FREE` (enrolment fee 0), the member type `SPIKE` (fee 30, kept; section 3), neither of the type "Staff", and the value `Family` in `Bsort1`. Do not delete them.
 
 ## 3. Manage member types
 
-Needed by brief 004 (`docs/briefs/004-manage-member-types.md`), which is not built yet.
+Needed by brief 004 (`docs/briefs/004-manage-member-types.md`).
 
 | What | Where in Koha | Required value | Why |
 | --- | --- | --- | --- |

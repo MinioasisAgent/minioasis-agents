@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-06
 
 # Minioasis rulebook
 
@@ -112,7 +112,9 @@ Read only the part your task needs, as you would a dictionary.
 | Write or check code, a test, or a contract | The entries that your change touches, found through the index in `docs/best-practices/README.md` |
 | Need to know where the work stands | `docs/STATE.md`, and `docs/ROADMAP.md` for what comes next |
 | Depend on Koha's behavior or settings | `limitation.md` and `koha-config.md` |
-| Run the application or generate a Koha client | `docs/running.md` |
+| Run the application, start the test Koha's machine, or generate a Koha client | `docs/running.md` |
+| Run the backend and frontend together against the test Koha | `tools/browser-check/README.md` |
+| Deploy on a server | `docs/deploying.md` |
 | Help with a transfer to production | `docs/transfer.md` |
 
 ## 7. How to write

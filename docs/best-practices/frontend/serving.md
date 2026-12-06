@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-06
 
 # Serving the frontend
 
@@ -39,7 +39,7 @@ There are two boundaries, and neither relies on the other.
 
 The frontend is no boundary. It checks no sign-in and holds no token.
 
-How a request travels in production. The backend's part of step 6 holds once staff access control is built (`docs/ROADMAP.md`).
+How a request travels in production.
 
 1. The staff member's browser opens the Minioasis address over HTTPS. Cloudflare Access signs the staff member in before anything reaches the server, whether the request is for a file of the frontend or for the API.
 2. Cloudflare Tunnel passes each request to nginx. Nginx listens on localhost only.

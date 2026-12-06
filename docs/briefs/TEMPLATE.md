@@ -1,4 +1,4 @@
-- **Access:** Level 1 <!-- The copy becomes Level 2 once tundx accepts it. This template itself is Level 2. -->
+- **Access:** Level 1 <!-- The level of an edit to this file: a draft brief is edited freely, but its pull request is Level 2 (CLAUDE.md, section 4, item 1). Once accepted, the copy is Level 2. This template itself is Level 2. -->
 - **Last Updated:** <date> <!-- Template last updated: 2026-12-05 -->
 
 # <NNN> — <Feature name>

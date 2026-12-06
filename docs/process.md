@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-06
 
 # Process
 
@@ -35,7 +35,7 @@ Copy `docs/briefs/TEMPLATE.md` to `docs/briefs/<NNN>-<short-name>.md`: three dig
 
 **The brief check.** For a normal or risky feature, one new `checker` checks the brief. It blocks only on a decision that the evidence shows is wrong, a one-way decision left open, or an API that two coders would build differently. Anything else is a note for the coordinator, who decides. One check, then the brief goes to tundx. A small feature goes to tundx without a check.
 
-**Status.** The `Status:` line of the brief is the only record: `draft`, then `approved` when tundx accepts it, `built` when it is merged and checked, `transferred` when tundx reports the transfer. A brief that tundx drops is `rejected`, with the reason.
+**Status.** The `Status:` line of the brief is the only record: `draft`, then `approved` when tundx accepts it, `built` when it is checked (set in its last pull request), `transferred` when tundx reports the transfer. A brief that tundx drops is `rejected`, with the reason.
 
 ## 3. Build
 
@@ -48,7 +48,7 @@ Copy `docs/briefs/TEMPLATE.md` to `docs/briefs/<NNN>-<short-name>.md`: three dig
 
 ## 4. Check
 
-After both components are built, the coordinator starts one new `checker` for the whole feature. It reads the brief and the code once, and does three things: it reviews the code, it breaks each numbered rule of the brief to see a test fail, and it follows the brief's steps in a real browser against the running backend and the test Koha. Its procedure is in `.claude/agents/checker.md`.
+After both components are built, the coordinator starts one new `checker` for the whole feature. It reads the brief and the code once, and does three things: it reviews the code, it breaks each numbered rule of the brief to see a test fail, and, when the feature has a frontend, it follows the brief's steps in a real browser against the running backend and the test Koha. Its procedure is in `.claude/agents/checker.md`.
 
 **Blocking findings are real harm only:**
 
@@ -76,7 +76,7 @@ Everything else is a note. Notes are written in the pull request and are not fix
 
 1. CI's required checks passed on the latest commit;
 2. the check found no blocking issue, or the coordinator settled each one as section 4 says;
-3. every test Koha check that applies ran and passed. If one could not run, the pull request is Level 2: label it `needs-human`, and say which check and why;
+3. every test Koha check that applies ran and passed. If one could not run, the pull request is Level 2 (`CLAUDE.md`, section 4, item 5: merging without it would relax a check): label it `needs-human`, and say which check and why;
 4. the branch holds the latest `master`, merged in, and CI passed on that merge;
 5. `docs/STATE.md` and `docs/ROADMAP.md` are updated where their content changed.
 
@@ -102,7 +102,7 @@ Run the checks for what you changed before you commit. CI runs the backend and f
 
 | Change | Check |
 | --- | --- |
-| C# code or a project file | `scripts/preflight.sh` |
+| C# code or a project file | `bash scripts/preflight.sh` |
 | Code that relies on Koha behavior | The test Koha checks (`TS-013`): start the test Koha's machine, run them, and stop the machine, as `docs/running.md` describes. CI never runs them. Report "passed", "failed", or "not run" with the reason. |
 | A Koha contract or the generator configuration | Regenerate the client (`EX-003`), read the generated diff, then run the C# check |
 | Anything under `web/` | In `web/`: `npm ci`, `npm run lint`, `npm run format:check`, `npm run build`, `npm test` |
