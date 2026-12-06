@@ -7,6 +7,22 @@ Rules `TS-001` to `TS-013`. The examples use a made-up feature, renewing a loan;
 
 A test exists to fail when the behavior it covers breaks. Every rule here serves that purpose.
 
+| ID | Rule |
+| --- | --- |
+| `TS-001` | Write the test first and watch it fail |
+| `TS-002` | Test a behavior through the component that owns it |
+| `TS-003` | Keep provider knowledge inside the integration project's tests |
+| `TS-004` | Use the right test double for each project |
+| `TS-005` | Prove the wiring separately from the behavior |
+| `TS-006` | Cover what the requirement's words cover |
+| `TS-007` | Make a broken behavior fail the test, not hang it |
+| `TS-008` | Keep tests free of live systems |
+| `TS-009` | Use one shared API test host, and keep its configuration isolated |
+| `TS-010` | Assert outcomes, not log wording |
+| `TS-011` | Mirror production folders, and put reusable doubles under `TestDoubles` |
+| `TS-012` | Add tests for every changed behavior and the failure paths that can happen |
+| `TS-013` | Check Koha's behavior against the test Koha |
+
 ## TS-001 Write the test first and watch it fail
 
 A test that has never failed proves nothing: it may pass whether or not the behavior exists. Writing the test for a requirement before the code that satisfies it, and seeing it fail for the expected reason, is the normal habit. It is a habit, not a gate: the checker breaks each numbered rule of the brief once to confirm a test catches it (`docs/process.md`, section 4), so a coder does not repeat that exercise.
@@ -181,7 +197,7 @@ var options = new KohaOptions
 };
 ```
 
-**Checked by:** review; CI runs without credentials
+**Checked by:** the checker; CI runs without credentials
 
 ---
 
@@ -259,6 +275,7 @@ GOOD   The successful case, each kind of invalid input staff can enter, "not fou
 
 A test double shows that Minioasis does what its author believes Koha expects. Only Koha shows whether that belief is right. The maintainer provides a test Koha for this: it holds no real patron data, and agents may call it. Use it wherever a decision or a piece of code depends on how Koha behaves: a command while a brief is written or checked, and an automated check for each behavior that the brief marks for it.
 
+- **Start the test Koha's machine first, and stop it afterwards.** It runs on an EC2 machine that is stopped when nobody tests. Run `scripts/test-koha-machine.sh start` before the first call and `scripts/test-koha-machine.sh stop` when the session's testing is done, also when it failed (`docs/running.md`). The AWS user may only start and stop that machine.
 - **Read the address and the credentials from the environment:** `MINIOASIS_TEST_KOHA_BASE_URL`, `MINIOASIS_TEST_KOHA_CLIENT_ID`, `MINIOASIS_TEST_KOHA_CLIENT_SECRET`, `MINIOASIS_TEST_KOHA_CF_ACCESS_CLIENT_ID`, and `MINIOASIS_TEST_KOHA_CF_ACCESS_CLIENT_SECRET`. The maintainer sets them in the environment's settings. Never write their values in a file, a commit, a pull request, a log, or a chat message, and never print them.
 - **Send the Cloudflare Access headers on every request to the test Koha.** Cloudflare Access protects it. Send `CF-Access-Client-Id` with the value of `MINIOASIS_TEST_KOHA_CF_ACCESS_CLIENT_ID`, and `CF-Access-Client-Secret` with the value of `MINIOASIS_TEST_KOHA_CF_ACCESS_CLIENT_SECRET`. The test Koha checks add them; the application's code does not know about them. Do not put them in the environment's network secrets.
 
@@ -277,4 +294,4 @@ GOOD   "Koha answered 200 to the request with header X and 401 without it (test 
 GOOD   "test Koha: not run, because MINIOASIS_TEST_KOHA_BASE_URL is not set."
 ```
 
-**Checked by:** review; the report of each check in the pull request
+**Checked by:** the checker; the report of each check in the pull request

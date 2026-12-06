@@ -9,6 +9,22 @@ Koha is the only external system that Minioasis works with today. The backend al
 
 A change that departs from `EX-004` to `EX-013` touches how Minioasis authenticates to Koha or retries a write, and is Level 2 (`CLAUDE.md`, section 4, item 3). A security decision that these rules leave open, such as how the client secret is sent, is Level 2 unless an approved brief states it (item 3). Tuning a value such as the timeout is neither.
 
+| ID | Rule |
+| --- | --- |
+| `EX-001` | Base every provider operation on the checked-in contract |
+| `EX-002` | Never edit the official contract; derive a focused one |
+| `EX-003` | Never edit generated code by hand; regenerate it |
+| `EX-004` | Implement authentication once, in the integration project |
+| `EX-005` | Use a least-privilege service identity, and keep credentials out of source |
+| `EX-006` | Authenticate to Koha with OAuth 2 client credentials |
+| `EX-007` | Use separate HTTP clients for getting a token and for protected calls |
+| `EX-008` | Validate every token, cache it until shortly before it expires, and share one refresh |
+| `EX-009` | After a 401 on a GET, get a new token and retry exactly once |
+| `EX-010` | Never replay a state-changing request automatically, and limit every retry |
+| `EX-011` | Put one deadline on all external work |
+| `EX-012` | Pass cancellation through every layer |
+| `EX-013` | Report a failure to get a token as an authentication failure |
+
 ## EX-001 Base every provider operation on the checked-in contract
 
 A call to Koha is built from the checked-in contract, never from memory or from a guess about the protocol. A guessed path or field works until the day it silently does not. If an operation you need is absent from the contract, stop and ask the maintainer.
@@ -44,7 +60,7 @@ BAD    Changing a field type in contracts/official_koha_openapi.json so that gen
 GOOD   Adding contracts/checkouts.openapi.json with the renewal operation, copied from the reference
 ```
 
-**Checked by:** review; `.github/CODEOWNERS` requires the maintainer's review of the official contract
+**Checked by:** the checker; `.github/CODEOWNERS` requires the maintainer's review of the official contract
 
 ---
 
@@ -98,7 +114,7 @@ Credentials are read at run time through ASP.NET configuration, from `MINIOASIS_
 export MINIOASIS_KOHA_CLIENT_SECRET='…'
 ```
 
-**Checked by:** review; the maintainer, who creates the Koha service account
+**Checked by:** the checker; the maintainer, who creates the Koha service account
 
 ---
 
@@ -116,7 +132,7 @@ var response = await oauthClient.RequestTokenAsync(tokenRequest, cancellationTok
 request.Headers.Authorization = new AuthenticationHeaderValue("Basic", encodedUserAndPassword);
 ```
 
-**Checked by:** tests of the token provider, and review
+**Checked by:** tests of the token provider, and the checker
 
 ---
 
@@ -136,7 +152,7 @@ services.AddHttpClient(KohaClientNames.Api)
 var tokenClient = httpClientFactory.CreateClient(KohaClientNames.Api);
 ```
 
-**Checked by:** tests of the service registration, and review
+**Checked by:** tests of the service registration, and the checker
 
 ---
 
@@ -154,7 +170,7 @@ var token = (await oauthClient.RequestTokenAsync(tokenRequest, cancellationToken
 var token = await tokens.GetAsync(cancellationToken);
 ```
 
-**Checked by:** tests of the token provider, and review
+**Checked by:** tests of the token provider, and the checker
 
 ---
 
@@ -180,7 +196,7 @@ return await base.SendAsync(CreateRetry(request, await tokens.GetAsync(cancellat
 while (response.StatusCode == HttpStatusCode.Unauthorized)
 ```
 
-**Checked by:** tests of the bearer handler, and review
+**Checked by:** tests of the bearer handler, and the checker
 
 ---
 
@@ -200,7 +216,7 @@ for (var attempt = 0; attempt < 3; attempt++)
 // GOOD: only a GET is retried, once (EX-009); a failed write is reported as its brief describes
 ```
 
-**Checked by:** tests of the bearer handler, part 5 of the governing brief, and review
+**Checked by:** tests of the bearer handler, part 5 of the governing brief, and the checker
 
 ---
 
@@ -223,7 +239,7 @@ var response = await base.SendAsync(request, timeout.Token);
 await response.Content.LoadIntoBufferAsync(timeout.Token);
 ```
 
-**Checked by:** tests of the deadline handler, and review
+**Checked by:** tests of the deadline handler, and the checker
 
 ---
 
@@ -241,7 +257,7 @@ var result = await gateway.RenewLoanAsync(loanId, cancellationToken);
 var response = await httpClient.SendAsync(request, cancellationToken);
 ```
 
-**Checked by:** tests that cancel a request, and review
+**Checked by:** tests that cancel a request, and the checker
 
 ---
 
@@ -261,4 +277,4 @@ catch (HttpRequestException exception)
 }
 ```
 
-**Checked by:** tests of the token provider, and review
+**Checked by:** tests of the token provider, and the checker

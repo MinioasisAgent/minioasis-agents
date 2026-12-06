@@ -34,12 +34,11 @@ The coordinator names the branches. When the feature has a backend and a fronten
 
 1. **Review the diff.** Does it do every step and rule of the brief, and nothing else? Which design choice is most likely wrong? Is there a security problem with secrets, logging, sign-in, or patron data?
 2. **Break each numbered rule of the brief, and each failure outcome of its part 5, once** in the scratch copy: make the simplest change that makes the rule false, run the tests (`dotnet test … --blame-hang-timeout 60s`, with the `MINIOASIS_TEST_KOHA_*` variables unset), see a test fail, restore. A rule that no test catches is blocking.
-3. **Run the test Koha checks** that the feature has. Rely on CI for the other checks, and say which CI result you used.
+3. **Run the test Koha checks** that the feature has. Start the test Koha's machine first with `scripts/test-koha-machine.sh start`, and stop it with `scripts/test-koha-machine.sh stop` when steps 3 and 4 are done, also when they fail. Rely on CI for the other checks, and say which CI result you used.
 4. **Follow the brief's steps in a real browser** when the feature has a frontend. A step that does not show what the brief says, in a way staff would notice, is blocking.
    - Start the backend and the built frontend together, as `docs/running.md` describes. When the feature changes only the frontend, use the backend on `master`; when no step calls the API, start the frontend alone.
-   - The application sends no Cloudflare Access headers, so the backend reaches the test Koha through a helper program outside the repository that adds them: point `MINIOASIS_KOHA_BASE_URL` at it on `localhost`.
-   - A second helper stands in for Cloudflare Access: it publishes its own signing key on `localhost` over `https` with a throwaway certificate that the backend's process trusts, the backend's Cloudflare Access settings point at it, and it adds a token that it signed to every browser request.
-   - The coordinator gives you both helpers. Drive the browser with Playwright from a scratch directory, at a desktop size such as 1920x1080.
+   - The application sends no Cloudflare Access headers and accepts only requests that carry a Cloudflare Access token. The two helpers in `tools/browser-check/` bridge both; start them in the order that its `README.md` gives. Do not write new helpers.
+   - Drive the browser with Playwright from a scratch directory, at a desktop size such as 1920x1080.
 
 In a second round, check only the fixes and what they could affect.
 

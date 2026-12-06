@@ -66,7 +66,7 @@ Everything else is a note. Notes are written in the pull request and are not fix
 - **record it as a known limitation** in the pull request and in `docs/ROADMAP.md`. Never for a security problem or for wrong or lost data in Koha;
 - **cut that piece** of the feature: remove it from the code, mark it "not built" in the brief, and add it to `docs/ROADMAP.md`. The rest of the feature is then complete and can become `built`.
 
-**Other pull requests.** A fix or refactoring of code gets one `checker` review of its diff, on the same terms, before it merges. A pull request that changes only documentation needs no check.
+**Other pull requests.** A fix or refactoring of code is checked by one `checker` session, which reads its diff on the same terms, before it merges. A pull request that changes only documentation needs no check.
 
 **Where a problem started.** For each blocking finding, the checker says whether it started in the brief or in the code. A fix that changes an accepted brief's API, decisions, rules, or packages is Level 2.
 
@@ -102,8 +102,8 @@ Run the checks for what you changed before you commit. CI runs the backend and f
 
 | Change | Check |
 | --- | --- |
-| C# code or a project file | `scripts/preflight.sh` (`scripts/preflight.ps1` on Windows) |
-| Code that relies on Koha behavior | The test Koha checks (`TS-013`), as `docs/running.md` describes. CI never runs them. Report "passed", "failed", or "not run" with the reason. |
+| C# code or a project file | `scripts/preflight.sh` |
+| Code that relies on Koha behavior | The test Koha checks (`TS-013`): start the test Koha's machine, run them, and stop the machine, as `docs/running.md` describes. CI never runs them. Report "passed", "failed", or "not run" with the reason. |
 | A Koha contract or the generator configuration | Regenerate the client (`EX-003`), read the generated diff, then run the C# check |
 | Anything under `web/` | In `web/`: `npm ci`, `npm run lint`, `npm run format:check`, `npm run build`, `npm test` |
 | `contracts/minioasis.openapi.json` | `npm run generate:api` in `web/`, then commit the contract and `web/src/api/generated/` together |

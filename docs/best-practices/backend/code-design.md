@@ -7,6 +7,17 @@ Rules `CD-001` to `CD-008`. The examples use a made-up feature, renewing a loan;
 
 The architecture rules say where code lives. These rules say how a type or a method is shaped. The aim: a reader can say in one sentence what a component is for, and can find every rule in exactly one place.
 
+| ID | Rule |
+| --- | --- |
+| `CD-001` | Give each type and each method one responsibility |
+| `CD-002` | Validate caller input in Application, not in a gateway |
+| `CD-003` | Make identifiers and value objects validate when they are created |
+| `CD-004` | Return expected outcomes; throw only for the unexpected and for cancellation |
+| `CD-005` | Do not steer a neighbouring component with a private exception |
+| `CD-006` | Give each cross-cutting behavior one implementation and one registration |
+| `CD-007` | Remove code that cannot be reached |
+| `CD-008` | Add an abstraction only when a second real use needs it |
+
 ## CD-001 Give each type and each method one responsibility
 
 Checking input, calling an external system, and translating what came back are three different jobs. A method that does all three is hard to read, hard to test one piece at a time, and grows a long chain of special cases. If the sentence that describes a method needs the word "and", split the method.

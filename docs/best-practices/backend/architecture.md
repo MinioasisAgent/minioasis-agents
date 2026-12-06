@@ -5,6 +5,21 @@
 
 Rules `AR-001` to `AR-012`. The examples use a made-up feature, renewing a loan; they show one shape that satisfies a rule, not a design to copy.
 
+| ID | Rule |
+| --- | --- |
+| `AR-001` | Give each project one responsibility |
+| `AR-002` | Point dependencies inward: Api and Koha depend on Application, Application depends on neither |
+| `AR-003` | Keep HTTP, provider, and generated types out of Application |
+| `AR-004` | Keep endpoints thin |
+| `AR-005` | Wire the application together in Api only |
+| `AR-006` | Declare external-system interfaces in Application, in Application's own types |
+| `AR-007` | Keep generated types and provider exceptions inside the integration project |
+| `AR-008` | Organise code by feature first, then by role |
+| `AR-009` | Move code to `Shared/` only after real reuse |
+| `AR-010` | Put one top-level type in each file, and make namespaces follow folders |
+| `AR-011` | Name a type for its concept and its role |
+| `AR-012` | Keep request, response, result, and outcome distinct |
+
 ## AR-001 Give each project one responsibility
 
 The three projects separate what the application does, how it is offered over HTTP, and how it talks to Koha. Each can then change without spreading provider or transport details through the others. Choose a component's home by the responsibility it owns.
@@ -39,7 +54,7 @@ Api references Application and Koha. Koha references Application. Application re
 <ProjectReference Include="../Minioasis.Application/Minioasis.Application.csproj" />
 ```
 
-**Checked by:** the compiler (a project cannot use what it does not reference), and review of every change to a `.csproj` file
+**Checked by:** the compiler (a project cannot use what it does not reference), and the checker on every change to a `.csproj` file
 
 ---
 

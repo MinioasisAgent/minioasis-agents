@@ -7,6 +7,20 @@ Rules `ER-001` to `ER-011`. The examples use a made-up feature, renewing a loan;
 
 These rules describe one error contract for the whole API. Every capability follows it, so that clients handle every endpoint's failures the same way. Changing any part of the contract that a client can see is a Level 2 change (see `CLAUDE.md`).
 
+| ID | Rule |
+| --- | --- |
+| `ER-001` | Let Application define errors and Api present them |
+| `ER-002` | Define each error once, in its feature's error-definition group |
+| `ER-003` | Give every outcome the user can act on a stable public code and a helpful message |
+| `ER-004` | Map each error category to its fixed HTTP status |
+| `ER-005` | Return errors as Problem Details with `code` and `traceId`, and without `type` or `instance` |
+| `ER-006` | Mask every server failure |
+| `ER-007` | Log the real cause with the same trace identifier |
+| `ER-008` | Never put a secret or a token in a log or a response |
+| `ER-009` | Treat caller cancellation as cancellation, not as a failure |
+| `ER-010` | Translate provider failures once, at the gateway boundary |
+| `ER-011` | Keep client-visible messages in the resource file, and check them at startup |
+
 ## ER-001 Let Application define errors and Api present them
 
 Application owns the stable, typed definition of each error and the meaning of each use-case outcome. Api owns the HTTP status and the text shown to the client. Keeping the two apart lets the wording and the transport change without touching business rules, and keeps HTTP out of Application (`AR-003`).
@@ -52,7 +66,7 @@ return CreateFailure<RenewLoanResponse>(new ApplicationErrorDefinition("loans.no
 
 Introducing another category that clients can act on is a change to the public contract: design its response explicitly, and include it in the startup check.
 
-**Checked by:** review; a test fails if a group lacks the mark or a definition is not a public static readonly field; the startup check rejects a client-visible definition without a message (`ER-011`)
+**Checked by:** the checker; a test fails if a group lacks the mark or a definition is not a public static readonly field; the startup check rejects a client-visible definition without a message (`ER-011`)
 
 ---
 
@@ -68,7 +82,7 @@ Distinguish outcomes the user can act on from failures the user cannot resolve. 
 { "title": "Loan not found", "detail": "No loan was found with identifier 77.", "code": "loans.not_found" }
 ```
 
-**Checked by:** review; the maintainer accepts every new or changed public code and message (a one-way decision)
+**Checked by:** the checker; the maintainer accepts every new or changed public code and message (a one-way decision)
 
 ---
 
@@ -96,7 +110,7 @@ return Results.StatusCode(409);
 return mapper.Map(result);
 ```
 
-**Checked by:** tests of the mapper, and review
+**Checked by:** tests of the mapper, and the checker
 
 ---
 
@@ -122,7 +136,7 @@ Every error body has the same shape and the content type `application/problem+js
 
 Error bodies are built in one place in Api, not by hand in an endpoint.
 
-**Checked by:** tests of the error responses, and review
+**Checked by:** tests of the error responses, and the checker
 
 ---
 
@@ -142,7 +156,7 @@ A response with status 500, 502, or 503 tells the client only that something fai
 
 The policy is the same for a failure that Application returned and for an unhandled exception, and the same in Development and in Production. The masked response is defined once, in Api. Errors the user can act on keep their own title, detail, and code (`ER-003`).
 
-**Checked by:** tests of the error responses, and review
+**Checked by:** tests of the error responses, and the checker
 
 ---
 
@@ -161,7 +175,7 @@ logger.LogError(exception, "Unhandled API failure. TraceId: {TraceId}", traceId)
 
 Internal error definitions exist for this purpose. They stay defined even though their codes are never shown to a client.
 
-**Checked by:** tests of the error responses, and review
+**Checked by:** tests of the error responses, and the checker
 
 ---
 
@@ -178,7 +192,7 @@ logger.LogWarning("Koha request failed: {Headers}", request.Headers);          /
 logger.LogError("Koha OAuth token acquisition failed with status {StatusCode}", exception.StatusCode);
 ```
 
-**Checked by:** review; the maintainer inspects real logs during manual acceptance
+**Checked by:** the checker; the maintainer inspects real logs during manual acceptance
 
 ---
 
@@ -200,7 +214,7 @@ catch (OperationCanceledException) when (!cancellationToken.IsCancellationReques
 }
 ```
 
-**Checked by:** tests that cancel a request, and review
+**Checked by:** tests that cancel a request, and the checker
 
 ---
 
