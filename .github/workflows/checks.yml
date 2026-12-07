@@ -33,11 +33,19 @@ jobs:
       - name: Run the preflight checks
         run: bash scripts/preflight.sh
 
-      - name: Test the test Koha machine script, without credentials
-        run: bash scripts/test-koha-machine.test.sh
+  rulebook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
 
       - name: Check that the rule indexes match the rule files
         run: python3 scripts/check-rule-index.py
+
+      - name: Test the test Koha machine script, without credentials
+        run: bash scripts/test-koha-machine.test.sh
 
   frontend:
     runs-on: ubuntu-latest
