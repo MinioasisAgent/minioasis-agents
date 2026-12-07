@@ -91,8 +91,31 @@ Merge with squash, and delete the branch. A production sync merges with a merge 
 ## 6. Git
 
 - Start from a fresh `origin/master`, on a clean working tree, with `origin` pointing to `MinioasisAgent/minioasis-agents`. Stop and ask if there is uncommitted work that is not yours.
-- Name branches `ai/<category>/<three-digit-id>-<short-name>`: `sprint` with the brief's number for a brief and its build, `bug` for a fix, `task` for anything else, each series numbered in order. This is tundx's permission to push `ai/*` and `ready/*` branches.
-- Start each commit message and pull request title with a type (`brief`, `feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `ci`, `style`, `revert`), and add the brief's number for brief work: `feat(005): add renewal endpoint`.
+- Name branches `ai/<category>/<three-digit-id>-<short-name>`:
+
+  | Category | For | ID |
+  | --- | --- | --- |
+  | `sprint` | Writing a brief, or building or checking its feature | The number of the brief. The short name tells its pull requests apart, for example `ai/sprint/<NNN>-brief` and `ai/sprint/<NNN>-build`. |
+  | `bug` | Fixing broken existing behavior | The next number in the `bug` series |
+  | `task` | Every other change | The next number in the `task` series |
+
+  Each series continues from the highest number used so far, counting the `ai/*` branches on the remote and the branch names of all pull requests, open or closed. If a name already exists, raise the ID until it is unique. If the agent platform assigns another branch name, use the `ai/` name anyway. This is tundx's permission to push `ai/*` and `ready/*` branches.
+- Start each commit message and pull request title with a type:
+
+  | Type | For |
+  | --- | --- |
+  | `brief` | A brief, at any status, on any branch |
+  | `feat` | Code for behavior that an `approved` brief describes. Never for a `draft` brief. |
+  | `fix` | Correcting a bug |
+  | `test` | Adding or changing tests only |
+  | `refactor` | Restructuring code without changing behavior |
+  | `docs` | Other documentation, including this rulebook |
+  | `chore` | Dependencies, configuration, and tooling |
+  | `ci` | The automated checks |
+  | `style` | Formatting only |
+  | `revert` | Undoing an earlier commit |
+
+  For brief work, add the brief's number: `feat(005): add renewal endpoint`. A pull request is squashed into one commit, so its title takes the type that best describes the whole change.
 - Coders that work at the same time each use their own worktree and branch.
 - Fill in `.github/pull_request_template.md`. Keep a pull request a draft until it can merge or is ready for tundx. If a session ends with work unfinished, push it and add a short "Hand-off" section.
 
