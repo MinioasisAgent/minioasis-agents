@@ -1,7 +1,7 @@
 # Access: Level 2
-# Last Updated: 2026-12-04
+# Last Updated: 2026-12-05
 
-# The safeguard paths (CLAUDE.md, section 3, Level 2 item 5; editing the official contract is Level 3).
+# The safeguard paths (CLAUDE.md, section 4, Level 2 item 5; editing the official contract is Level 3).
 # With "Require review from Code Owners" on master, GitHub will not merge a change to any of them without
 # the maintainer's approving review. The owner needs write access (docs/transfer.md, section 2).
 

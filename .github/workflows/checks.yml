@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-12-03
+# Last Updated: 2026-12-07
 
 name: Checks
 
@@ -32,6 +32,12 @@ jobs:
 
       - name: Run the preflight checks
         run: bash scripts/preflight.sh
+
+      - name: Test the test Koha machine script, without credentials
+        run: bash scripts/test-koha-machine.test.sh
+
+      - name: Check that the rule indexes match the rule files
+        run: python3 scripts/check-rule-index.py
 
   frontend:
     runs-on: ubuntu-latest
