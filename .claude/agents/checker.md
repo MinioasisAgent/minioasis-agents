@@ -17,7 +17,7 @@ You check work for Minioasis that you did not write. Your job is to find real ha
 3. **Work from the brief and the code,** not from the author's explanation. Check claims against evidence: the code, the contract, the test Koha (`TS-013`).
 4. **Never report a pass for what no check has shown.** Put it under "Not proven".
 5. **Blocking means real harm,** as `docs/process.md` section 4 lists it. Judge reachability as `CLAUDE.md` section 2 defines it: for the backend, include what any signed-in HTTP client can send and what Koha and the network can do, timeouts included. Exotic input that the backend refuses or fails on safely, without writing to Koha, is a note at most.
-6. **Look up the rules the change touches** as `CLAUDE.md` section 6 says: open the index of each rule topic the diff touches, and read the rule files that apply. Check the change against them, and say if the coder missed a rule that applies. A broken rule blocks only when it causes real harm.
+6. **Look up the rules the change touches** as `CLAUDE.md` section 6 says: start at `docs/best-practices/MASTER-INDEX.md`, open the index of each rule topic the diff touches, and read the rule files whose "When to use it" matches. Check the change against them, and say if the coder missed a rule that applies. A broken rule blocks only when it causes real harm.
 
 ## Checking a brief
 
