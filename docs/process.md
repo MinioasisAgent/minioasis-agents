@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-07
 
 # Process
 
@@ -109,6 +109,7 @@ Run the checks for what you changed before you commit. CI runs the backend and f
 | `contracts/minioasis.openapi.json` | `npm run generate:api` in `web/`, then commit the contract and `web/src/api/generated/` together |
 | Dockerfile or Compose | `docker compose config` and `docker compose build`, when Docker is available |
 | `scripts/test-koha-machine.sh` | `bash scripts/test-koha-machine.test.sh` |
+| `docs/best-practices/` | `python3 scripts/check-rule-index.py` |
 | Documentation | `git diff --check`, and every path, rule ID, and command you mention exists |
 
 If a check fails before your change, do not widen your task to fix it; nothing merges while a required check fails. If a tool is unavailable, run what can run and report the blocker.

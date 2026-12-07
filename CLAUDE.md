@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-07
 
 # Minioasis rulebook
 
@@ -106,6 +106,8 @@ The session that talks with tundx is the **coordinator**. It sizes and writes br
 ## 6. Where to look
 
 Read only the part your task needs, as you would a dictionary.
+
+**The coding rules are looked up every time, never skipped and never read whole.** Before you write or check code, a test, or a contract, open the index of each rule topic that the change touches (`docs/best-practices/README.md` says which), and read the rule files that apply to the change. Name the rule IDs you used in your report. Reading only what applies is what keeps this cheap; skipping the lookup is not the same thing.
 
 | When you… | Read |
 | --- | --- |

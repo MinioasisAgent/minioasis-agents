@@ -11,7 +11,7 @@ How code and tests are written in Minioasis. Use this folder like a dictionary: 
 - **The rules apply to code that a change adds or modifies.** Older code is not brought into line as a side effect.
 - **IDs are never changed or reused,** because code and earlier checks cite them. A missing number is a rule that was removed.
 
-To add a rule, propose it in a pull request (Level 2), only for a problem that has really happened.
+To add a rule, propose it in a pull request (Level 2), only for a problem that has really happened. A rule file is named by its ID and its title is `# <ID> <summary>`. Add or change its row in the folder's `README.md` in the same commit, with exactly the same summary: CI runs `python3 scripts/check-rule-index.py`, which fails when an index and its rule files disagree.
 
 ## Backend (`backend/`)
 
