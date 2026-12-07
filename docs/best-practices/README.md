@@ -1,9 +1,9 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-07
 
 # Best practices
 
-How code and tests are written in Minioasis. Use this folder like a dictionary: open the file for the topic your change touches, find the entries you need in the table at its top, and read only those. Nobody reads the whole folder.
+How code and tests are written in Minioasis. Use this folder like a dictionary: every rule is its own file, named by its ID. Open the index of the topic your change touches, then open only the rule files you need. Nobody reads a whole folder.
 
 - **The rules describe good code for this application,** at the effort that `CLAUDE.md`, section 2, sets. They are not a checklist to satisfy at any cost.
 - **A broken rule blocks a merge only when it causes real harm** (`docs/process.md`, section 4). Otherwise the checker notes it.
@@ -15,21 +15,18 @@ To add a rule, propose it in a pull request (Level 2), only for a problem that h
 
 ## Backend (`backend/`)
 
-A path that starts with `Minioasis.` is inside `backend/`.
+A path that starts with `Minioasis.` is inside `backend/`. Each folder has a `README.md` with one line per rule; open it, pick the rules your change touches, and open only those files, such as `backend/testing/TS-013.md`.
 
-| File | IDs | Read it when your change touches |
+| Folder | IDs | Open it when your change touches |
 | --- | --- | --- |
-| [`backend/architecture.md`](backend/architecture.md) | `AR` | Where code goes, project references, folders, names |
-| [`backend/code-design.md`](backend/code-design.md) | `CD` | The shape of a type or method, validation, outcomes |
-| [`backend/errors.md`](backend/errors.md) | `ER` | An error, a failure path, an endpoint's response, `Minioasis.Api/Resources/` |
-| [`backend/external-systems.md`](backend/external-systems.md) | `EX` | `Minioasis.Koha/`, a Koha contract, the client generator |
-| [`backend/testing.md`](backend/testing.md) | `TS` | A backend test, or the test Koha (`TS-013`) |
+| [`backend/architecture/`](backend/architecture/README.md) | `AR` | Where code goes, project references, folders, names |
+| [`backend/code-design/`](backend/code-design/README.md) | `CD` | The shape of a type or method, validation, outcomes |
+| [`backend/errors/`](backend/errors/README.md) | `ER` | An error, a failure path, an endpoint's response, `Minioasis.Api/Resources/` |
+| [`backend/external-systems/`](backend/external-systems/README.md) | `EX` | `Minioasis.Koha/`, a Koha contract, the client generator |
+| [`backend/testing/`](backend/testing/README.md) | `TS` | A backend test, or the test Koha (`TS-013`) |
 
 ## Frontend (`web/`)
 
-| File | IDs | Read it when your change touches |
+| Folder | IDs | Open it when your change touches |
 | --- | --- | --- |
-| [`frontend/tools.md`](frontend/tools.md) | `FE-001` | A tool or package |
-| [`frontend/design.md`](frontend/design.md) | `FE-002`, `FE-005` | What a screen decides, or a call to the API |
-| [`frontend/serving.md`](frontend/serving.md) | `FE-003`, `FE-004` | The build, nginx, or how requests reach the backend |
-| [`frontend/testing.md`](frontend/testing.md) | `FE-006` | A frontend test |
+| [`frontend/`](frontend/README.md) | `FE` | Anything under `web/`: tools and packages (`FE-001`), what a screen decides (`FE-002`), serving (`FE-003`, `FE-004`), API types (`FE-005`), tests (`FE-006`) |
