@@ -1,9 +1,9 @@
 # Access: Level 2
-# Last Updated: 2026-12-05
+# Last Updated: 2026-12-08
 
 # The frontend's image: the static files of `npm run build`, served by nginx
 # with web/nginx/minioasis.conf (FE-003, FE-004). compose.yaml builds it on the
-# server; no registry holds it. docs/deploying.md describes the deployment.
+# server; CI also publishes it (.github/workflows/publish-images.yml). docs/deploying.md describes the deployment.
 
 # Build the static files on Node.js 22. The tag names the major version only,
 # so that `docker compose build --pull` brings each later 22.x release and its

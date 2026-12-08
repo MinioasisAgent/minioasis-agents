@@ -1,0 +1,70 @@
+# Access: Level 2
+# Last Updated: 2026-12-08
+
+# Builds the two images of compose.yaml, the backend and the frontend's nginx,
+# each time a change reaches master, and pushes them to GitHub's container
+# registry (ghcr.io) under the repository's owner:
+#
+#   ghcr.io/<owner>/minioasis-backend
+#   ghcr.io/<owner>/minioasis-web
+#
+# Each image gets two tags: the full commit SHA, which never moves, and
+# `latest`, which follows master. The owner is read from the repository, so
+# the same file publishes under the production repository's owner after a
+# transfer. Plain docker commands do the work; the job logs in with the
+# workflow's own GITHUB_TOKEN, so no secret has to be added.
+
+name: Publish images
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# Two merges close together publish one after the other, so that `latest`
+# always ends on the newer commit.
+concurrency:
+  group: publish-images
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Log in to the GitHub container registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push the images
+        run: |
+          # Image names must be lowercase; the owner's name may not be.
+          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/minioasis"
+          for service in backend web; do
+            image="$prefix-$service"
+            # --pull takes the newest base image under each tag, as on the
+            # server (docs/deploying.md, section 8). The source label links
+            # the package to this repository on GitHub.
+            docker build --pull \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$image:$GITHUB_SHA" \
+              --tag "$image:latest" \
+              "./$service"
+            docker push "$image:$GITHUB_SHA"
+            docker push "$image:latest"
+          done
+
+      - name: Log out of the registry
+        if: always()
+        run: docker logout ghcr.io
