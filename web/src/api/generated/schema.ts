@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find members by card number, name, IC, or mobile number
+         * @description Brief 006. Reads Koha's patron categories and searches Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are never returned.
+         */
+        post: operations["searchMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/member-types": {
         parameters: {
             query?: never;
@@ -332,6 +352,43 @@ export interface components {
             renewalDays: number;
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
+        };
+        /** @description A member search (brief 006, part 3). */
+        MemberSearch: {
+            /** @description What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest must have 1 to 100 characters. */
+            text: string;
+        };
+        /** @description The result of a member search (brief 006, part 3). */
+        MemberSearchResult: {
+            /** @description The number of all members that match, which can be more than the length of members. */
+            total: number;
+            members: components["schemas"]["MemberSummary"][];
+        };
+        /** @description One member in a search result (brief 006). */
+        MemberSummary: {
+            /** @description Koha's patron_id, as a decimal string. The member's page is /members/{id}. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none. */
+            cardNumber: string | null;
+            /** @description null when Koha holds none. */
+            firstName: string | null;
+            /** @description null when Koha holds none. */
+            lastName: string | null;
+            /** @description null when Koha holds none. */
+            chineseName: string | null;
+            /** @description null when Koha holds none. */
+            ic: string | null;
+            /** @description null when Koha holds none. */
+            mobile: string | null;
+            /** @description The name of the member's patron category, or its code when the category has no name in Koha. */
+            memberTypeName: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD. null when Koha holds none.
+             */
+            expiryDate: string | null;
+            /** @description Koha's own expired value of the patron. */
+            expired: boolean;
         };
     };
     responses: {
@@ -708,6 +765,84 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchMembers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "tan mei"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MemberSearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. members holds at most 50 matches, ordered by last name, first name, and Koha number; total counts every match. members is empty and total is 0 when nothing matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "members": [
+                     *         {
+                     *           "id": "42",
+                     *           "cardNumber": "1043",
+                     *           "firstName": "Mei Ling",
+                     *           "lastName": "Tan",
+                     *           "chineseName": "陈美玲",
+                     *           "ic": "900101-01-1234",
+                     *           "mobile": "012-345 6789",
+                     *           "memberTypeName": "Adult",
+                     *           "expiryDate": "2027-12-04",
+                     *           "expired": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberSearchResult"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. members.invalid_request: the content type is not application/json, the body is not a JSON object, or text is missing or not a string. members.invalid_search: the text, without the white space around it, is empty or has more than 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type from 1 to 100 characters.",
+                     *       "code": "members.invalid_search"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "members.invalid_request" | "members.invalid_search";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

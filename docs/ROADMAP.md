@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-08
 
 # Roadmap
 
@@ -18,13 +18,14 @@ The order below is a proposal. The maintainer decides it.
 | — | Frontend foundation (done) | none | Not a capability. It creates `web/` with the tools of `FE-001` and the app shell of the maintainer's design, the frontend's checks and CI job, an example nginx configuration, and `contracts/minioasis.openapi.json` with the existing route and, on every route, the 401, the two 403 answers, and the masked 503 of brief 002. It adds the frontend's checks to `docs/process.md`, section 7, and how to run both components to `docs/running.md`. It is a Level 2 change; the maintainer accepted the plan on 2026-11-30. |
 | 003 | Add member | `docs/briefs/003-add-member.md` | The first staff capability, the maintainer's choice of 2026-12-04: staff add a library member, Koha generates the card number, and staff then see the member's record. It is the first capability with a screen, and the first that writes to Koha. |
 | 004 | Manage member types | `docs/briefs/004-manage-member-types.md` | The maintainer's goal of 2026-12-04: staff manage member types and their enrolment fees in Minioasis, so that only the maintainer uses Koha. A member type is a Koha patron category with its circulation rules. Koha 26.11 has routes that list and create a category and set circulation rules, and no route that renames or deletes a category (`limitation.md`). Staff see the types, add a type, and change its book limit, loan days, renewals, renewal days, and fine per day. It is built after brief 003. |
+| 006 | Find member | `docs/briefs/006-find-member.md` | Staff find a member by card number, name, IC, or mobile number and open the member's page. It comes first among the member tasks that brief 003 deferred, because after a lost answer to an add, staff need it to see whether the member was added (brief 003, part 8). |
 | — | Check in | not written yet | The maintainer chose it on 2026-12-03 and set it aside on 2026-12-04 in favor of add member. Staff return a loaned item by scanning its barcode. It needs Koha 26.11, because Koha 26.05 has no REST route that checks an item in. Its number is assigned when its brief is written. |
 
 ## Ideas not yet scheduled
 
 The maintainer orders these. None is approved.
 
-- **Find, edit, renew, and delete a member, the final appearance of the member's page, and every payment other than the enrolment fee at the add (recording a payment later, showing what a member owes, fines, and renewal fees).** Deferred from brief 003. Finding a member comes first, because after a lost answer staff cannot find a new member in Minioasis (brief 003, part 8).
+- **Edit, renew, and delete a member, the final appearance of the member's page, and every payment other than the enrolment fee at the add (recording a payment later, showing what a member owes, fines, and renewal fees).** Deferred from brief 003. Finding a member is brief 006.
 - **A member's portrait.** The maintainer decided on 2026-12-04 that the portrait will be stored by the backend of Minioasis itself and not in Koha. The reason is that the maintainer plans a public-facing website, and a portrait that Minioasis holds can be used there with the greatest flexibility. The consequence is that Minioasis gets its first storage of its own, which it does not have today (`CLAUDE.md`, section 1). The brief that adds the portrait is therefore Level 2 under item 4 as well, and it must state the purpose and the owner of that storage, where the files are kept, and how they are backed up.
 - **A health endpoint,** for container and infrastructure monitoring.
 - **Item lookup by barcode,** and item status, availability, and location. Deferred from brief 001.
