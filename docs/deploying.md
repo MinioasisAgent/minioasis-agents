@@ -59,7 +59,7 @@ sudo chown "$USER": /opt/minioasis
 
   The testing copy stays on `master`. The images it runs come from `master` in any case (section 1), so checking out a `ready/*` branch would not change the code that runs.
 
-Production receives `docker-compose.yml` and the image workflow with the first transfer after their merge (`docs/transfer.md`). Its images exist only after the production repository's own workflow has published them from its `master`, which is private: set each of its two packages to public once on GitHub, or the server cannot pull them without signing in.
+Production receives `docker-compose.yml` and the image workflow with the first transfer after their merge (`docs/transfer.md`). Its images exist only after the production repository's own workflow has published them from its `master`, which is private: set each of its two packages to public once on GitHub, or the server cannot pull them without signing in. In this repository, the very first publish run was refused by the registry for the second, still new package and passed on a re-run; if the production repository's first run fails the same way, re-run it once.
 
 ## 4. Create the Access application
 
