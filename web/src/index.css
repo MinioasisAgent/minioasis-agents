@@ -87,6 +87,18 @@
 }
 
 /*
+ * Colour palette: four blues.
+ *   #E3F2FD  light: --sidebar-accent (active and hovered sidebar entry)
+ *   #90CAF9  dark: --brand, --primary
+ *   #2196F3  dark: --ring. Not used in light, where it reaches only 2.99:1 on
+ *            the sidebar; never put text on it (3.1:1 with white).
+ *   #0D47A1  light: --brand, --primary, --ring; dark: --on-brand,
+ *            --primary-foreground
+ * Status colours (--info, --destructive, --success, --warning) and the greys
+ * are not from the palette.
+ */
+
+/*
  * The values of the design's tokens.css. The design's shadow-xs and shadow-md
  * are held as --theme-shadow-xs and --theme-shadow-md, because Tailwind's
  * theme variables --shadow-xs and --shadow-md would otherwise refer to
@@ -102,14 +114,14 @@
   --muted-foreground: #5f5f68;
   --border: #e4e4e7;
   --input: #8e8e97;
-  --ring: #71717a;
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
+  --ring: #0d47a1;
+  --primary: #0d47a1;
+  --primary-foreground: #ffffff;
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
   --accent: #f4f4f5;
   --accent-foreground: #18181b;
-  --brand: #3d7a1e;
+  --brand: #0d47a1;
   --on-brand: #ffffff;
   --destructive: #dc2626;
   --on-destructive: #ffffff;
@@ -121,7 +133,7 @@
   --on-info: #ffffff;
   --sidebar: #fafafa;
   --sidebar-foreground: #3f3f46;
-  --sidebar-accent: #e4e4e7;
+  --sidebar-accent: #e3f2fd;
   --sidebar-border: #e4e4e7;
   --theme-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --theme-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.12);
@@ -136,15 +148,15 @@
   --muted-foreground: #a1a1aa;
   --border: #2a2a2e;
   --input: #71717a;
-  --ring: #a1a1aa;
-  --primary: #fafafa;
-  --primary-foreground: #18181b;
+  --ring: #2196f3;
+  --primary: #90caf9;
+  --primary-foreground: #0d47a1;
   --secondary: #27272a;
   --secondary-foreground: #fafafa;
   --accent: #27272a;
   --accent-foreground: #fafafa;
-  --brand: #86d45a;
-  --on-brand: #0f1f06;
+  --brand: #90caf9;
+  --on-brand: #0d47a1;
   --destructive: #f87171;
   --on-destructive: #09090b;
   --success: #34d399;
