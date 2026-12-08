@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { MemberGroup, MemberRecord, MemberType } from "./answers";
-import { memberPageState } from "./memberPage";
+import { loadingMemberPage, memberPageState } from "./memberPage";
 
 const record: MemberRecord = {
   id: "42",
@@ -104,4 +104,15 @@ test("the record still shows, with the codes, when a list cannot be loaded", () 
 
   expect(row(other, "Member type")).toEqual(["3-book member"]);
   expect(row(other, "Group")).toEqual(["FAMILY"]);
+});
+
+test("while the record loads, the page shows every label of the record with no value", () => {
+  const loaded = memberPageState(ok(record), ok([memberType]), ok([group]));
+  const labels =
+    loaded.kind === "loaded" ? loaded.rows.map((r) => r.label) : [];
+
+  expect(loadingMemberPage).toEqual({
+    kind: "loading",
+    rows: labels.map((label) => ({ label, lines: [] })),
+  });
 });

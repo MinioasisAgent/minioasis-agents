@@ -3,8 +3,9 @@ import type { MemberType } from "@/members/answers";
 import {
   loadingList,
   nextList,
+  offersActions,
   reloadsAfterClose,
-  rowsToOffer,
+  shownRows,
   type MemberTypesList,
 } from "./memberTypesList";
 
@@ -27,15 +28,28 @@ const failed: MemberTypesList = {
   failure: { kind: "no-answer" },
 };
 
-test.each([
-  ["the first load", loadingList],
-  ["a load after a write, while the old list is shown", loaded],
-  ["Try again after a failure", failed],
-  ["a second load while one runs", loadingList],
-])("%s shows the loading state and offers no row", (_, before) => {
-  const list = nextList(before, { kind: "load-started" });
-  expect(list).toEqual({ state: "loading" });
-  expect(rowsToOffer(list)).toBeUndefined();
+test("the first load shows the table with no row, and offers no action", () => {
+  expect(shownRows(loadingList)).toEqual([]);
+  expect(offersActions(loadingList)).toBe(false);
+});
+
+test("a load after a write keeps the old rows in the table, and offers no action on them", () => {
+  const list = nextList(loaded, { kind: "load-started" });
+  expect(shownRows(list)).toEqual([old]);
+  expect(offersActions(list)).toBe(false);
+});
+
+test("a second load while one runs keeps the rows, and offers no action", () => {
+  const loading = nextList(loaded, { kind: "load-started" });
+  const list = nextList(loading, { kind: "load-started" });
+  expect(shownRows(list)).toEqual([old]);
+  expect(offersActions(list)).toBe(false);
+});
+
+test("Try again after a failure shows the table with no row, and offers no action", () => {
+  const list = nextList(failed, { kind: "load-started" });
+  expect(shownRows(list)).toEqual([]);
+  expect(offersActions(list)).toBe(false);
 });
 
 test("the rows offered after a load are the new ones, never the old ones", () => {
@@ -44,7 +58,8 @@ test("the rows offered after a load are the new ones, never the old ones", () =>
     kind: "load-ended",
     outcome: { ok: true, data: [saved] },
   });
-  expect(rowsToOffer(list)).toEqual([saved]);
+  expect(shownRows(list)).toEqual([saved]);
+  expect(offersActions(list)).toBe(true);
 });
 
 test("a load that fails after a write shows the failure, not the old table", () => {
@@ -57,7 +72,8 @@ test("a load that fails after a write shows the failure, not the old table", () 
     state: "failed",
     failure: { kind: "internal", status: 503 },
   });
-  expect(rowsToOffer(list)).toBeUndefined();
+  expect(shownRows(list)).toBeUndefined();
+  expect(offersActions(list)).toBe(false);
 });
 
 test("an empty list is offered, so that Add member type is there", () => {
@@ -65,7 +81,8 @@ test("an empty list is offered, so that Add member type is there", () => {
     kind: "load-ended",
     outcome: { ok: true, data: [] },
   });
-  expect(rowsToOffer(list)).toEqual([]);
+  expect(shownRows(list)).toEqual([]);
+  expect(offersActions(list)).toBe(true);
 });
 
 test("closing a form loads the list again after every request it sent, and only then", () => {

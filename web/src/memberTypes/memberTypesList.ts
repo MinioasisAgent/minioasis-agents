@@ -3,19 +3,19 @@ import type { Outcome } from "@/api/settle";
 import type { MemberType } from "@/members/answers";
 
 /**
- * What the member types page shows in place of the table, and when it offers
- * "Add member type" and "Change" (brief 004, part 2, steps 1, 2, 4, 6, 8,
- * and 9).
+ * What the member types page shows, and when it offers "Add member type" and
+ * "Change" (brief 004, part 2, steps 1, 2, 4, 6, 8, and 9).
  *
- * Every load of the list replaces the table with the loading state until its
- * answer arrives: the first load, "Try again", and the load after a form that
- * sent a request. So the page never offers an action on rows that a running
- * load is about to replace. A Change form filled from an old row would send
- * the old values of the five limits again, and undo a change that was just
- * saved.
+ * The page draws its button and table at once. While a load runs, the table
+ * keeps the rows of the last list that was loaded (none on the first load,
+ * or after a failure), and every action is disabled until the answer
+ * arrives: the first load, "Try again", and the load after a form that sent a
+ * request. So the page never offers an action on rows that a running load is
+ * about to replace. A Change form filled from an old row would send the old
+ * values of the five limits again, and undo a change that was just saved.
  */
 export type MemberTypesList =
-  | { state: "loading" }
+  | { state: "loading"; types: MemberType[] }
   | { state: "loaded"; types: MemberType[] }
   | { state: "failed"; failure: Failure };
 
@@ -23,23 +23,31 @@ export type ListEvent =
   | { kind: "load-started" }
   | { kind: "load-ended"; outcome: Outcome<MemberType[]> };
 
-export const loadingList: MemberTypesList = { state: "loading" };
+export const loadingList: MemberTypesList = { state: "loading", types: [] };
 
 export function nextList(
-  _list: MemberTypesList,
+  list: MemberTypesList,
   event: ListEvent,
 ): MemberTypesList {
   if (event.kind === "load-started") {
-    return loadingList;
+    return {
+      state: "loading",
+      types: list.state === "failed" ? [] : list.types,
+    };
   }
   return event.outcome.ok
     ? { state: "loaded", types: event.outcome.data }
     : { state: "failed", failure: event.outcome.failure };
 }
 
-/** The rows on which the page offers "Change", and with them "Add member type"; none while a load runs or after it failed. */
-export function rowsToOffer(list: MemberTypesList): MemberType[] | undefined {
-  return list.state === "loaded" ? list.types : undefined;
+/** The rows that the table shows: the last list loaded, also while a new load runs; no table after a failure. */
+export function shownRows(list: MemberTypesList): MemberType[] | undefined {
+  return list.state === "failed" ? undefined : list.types;
+}
+
+/** Whether the page offers "Change" on the rows, and "Add member type": only once a load has ended with the list. */
+export function offersActions(list: MemberTypesList): boolean {
+  return list.state === "loaded";
 }
 
 /**

@@ -20,8 +20,9 @@ import { shownAmount, shownCount } from "@/memberTypes/memberTypes";
 import {
   loadingList,
   nextList,
+  offersActions,
   reloadsAfterClose,
-  rowsToOffer,
+  shownRows,
 } from "@/memberTypes/memberTypesList";
 
 type OpenForm = { mode: "add" } | { mode: "change"; type: MemberType } | null;
@@ -36,13 +37,13 @@ export function MemberTypesPage() {
   const loading = useRef<AbortController | undefined>(undefined);
   // Whether the open form sent a request.
   const sent = useRef(false);
-  // Where the focus goes when a form closes and the table it came from is
-  // replaced by the loading state.
+  // Where the focus goes when a form closes and a load starts: the button
+  // that opened the form is then disabled, and cannot take the focus.
   const heading = useRef<HTMLHeadingElement>(null);
   const reloading = useRef(false);
 
-  // Every load first replaces the table with the loading state, so that no
-  // action is offered on rows that the load is about to replace.
+  // Every load first disables the actions, so that none is offered on rows
+  // that the load is about to replace.
   const load = useCallback(async () => {
     loading.current?.abort();
     const controller = new AbortController();
@@ -61,10 +62,11 @@ export function MemberTypesPage() {
     };
   }, [load]);
 
-  const rows = rowsToOffer(list);
+  const rows = shownRows(list);
+  const actions = offersActions(list);
 
   function open(next: NonNullable<OpenForm>) {
-    if (rows === undefined) {
+    if (!actions) {
       return;
     }
     sent.current = false;
@@ -94,12 +96,6 @@ export function MemberTypesPage() {
         Member types
       </h1>
 
-      {list.state === "loading" && (
-        <p className="text-body text-muted-foreground" role="status">
-          Loading…
-        </p>
-      )}
-
       {list.state === "failed" && (
         <div className="flex flex-col items-start gap-4">
           <FailureAlert failure={list.failure} />
@@ -117,17 +113,19 @@ export function MemberTypesPage() {
       {rows !== undefined && (
         <div className="flex flex-col items-start gap-4">
           <Button
+            disabled={!actions}
             onClick={() => {
               open({ mode: "add" });
             }}
           >
             Add member type
           </Button>
-          {rows.length === 0 ? (
+          {list.state === "loaded" && rows.length === 0 ? (
             <p className="text-body">No member types yet.</p>
           ) : (
             <MemberTypesTable
               types={rows}
+              actions={actions}
               onChange={(type) => {
                 open({ mode: "change", type });
               }}
@@ -147,7 +145,7 @@ export function MemberTypesPage() {
         disablePointerDismissal
       >
         <DialogContent
-          // The trigger is gone when the table is loading again; the focus
+          // The trigger is disabled while the list loads again; the focus
           // then goes to the page's heading, where Enter does nothing.
           finalFocus={() => (reloading.current ? heading.current : true)}
         >
@@ -161,11 +159,13 @@ export function MemberTypesPage() {
   );
 }
 
-function MemberTypesTable({
+export function MemberTypesTable({
   types,
+  actions,
   onChange,
 }: {
   types: MemberType[];
+  actions: boolean;
   onChange: (type: MemberType) => void;
 }) {
   const number = "text-right tabular-nums";
@@ -218,6 +218,7 @@ function MemberTypesTable({
               <Button
                 variant="outline"
                 size="sm"
+                disabled={!actions}
                 onClick={() => {
                   onChange(type);
                 }}
