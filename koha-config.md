@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-08
 
 # Koha configuration
 
@@ -77,3 +77,14 @@ These preferences decide what the overdue fine does in Koha. Minioasis works wit
 | `ManualRenewalPeriodBase` | Whether the renewal days of a member type count from the loan's due date or from the day of the renewal. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-04): the service account created the category `SPIKE` with a name, an enrolment fee of 30, a membership length of 12 months, and the category type "Adult" (201); it set and read the seven circulation rules of brief 004 for `SPIKE`, all libraries, and all item types (200); a new patron of `SPIKE`, created directly in Koha, owed 30 at once, and Koha refused a loan with "Checkout not authorized (DEBT)" until a payment of 30 was recorded.
+
+## 4. Edit member
+
+Needed by brief 009 (`docs/briefs/009-edit-member.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| System preference `FeeOnChangePatronCategory` | Administration, System preferences | Don't charge | When staff change a member's type, Koha would otherwise charge the new type's enrolment fee, and nobody would see or record it in Minioasis. The maintainer decided on 2026-12-08 that a change of type charges no fee. |
+| Patron attribute types | Administration, Patron attribute types | `IC` is the only one | An edit replaces all of a member's patron attributes with the IC (brief 009, part 4). A second attribute type would lose its values at each edit. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-08): with `FeeOnChangePatronCategory` on, as the test Koha has it today, moving a member from `FREE` to `SPIKE` left the member owing 30. The maintainer turns it off in the test Koha and in production Koha.
