@@ -8,10 +8,11 @@ namespace Minioasis.Api.Tests.Members.TestDoubles;
 
 /// <summary>
 /// The four gateways of add member, and the read of the circulation rules that the list of member types also makes
-/// since brief 004, answering with what the test sets and recording each call.
+/// since brief 004, and the search of brief 006, answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeMemberGateways
-    : IListPatronCategoriesGateway, IListMemberGroupsGateway, IAddMemberGateway, IGetMemberGateway, IListMemberTypeLimitsGateway
+    : IListPatronCategoriesGateway, IListMemberGroupsGateway, IAddMemberGateway, IGetMemberGateway, IListMemberTypeLimitsGateway,
+    ISearchMembersGateway
 {
     private int calls;
     private int ruleReads;
@@ -48,7 +49,10 @@ internal sealed class FakeMemberGateways
     /// <summary>The rules of the member types, none by default (brief 004).</summary>
     public ListGatewayResult<MemberTypeRuleEntry> Rules { get; set; } = ListGatewayResult<MemberTypeRuleEntry>.Listed([]);
 
-    /// <summary>The number of calls to any of the five gateways, which is 0 when Koha was not called.</summary>
+    /// <summary>The answer to a search (brief 006), no member by default.</summary>
+    public SearchMembersGatewayResult Search { get; set; } = SearchMembersGatewayResult.Listed(0, []);
+
+    /// <summary>The number of calls to any of the gateways, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
 
     /// <summary>The number of reads of the circulation rules.</summary>
@@ -65,6 +69,16 @@ internal sealed class FakeMemberGateways
     }
 
     public decimal? LastPaymentAmount
+    {
+        get; private set;
+    }
+
+    public MemberSearch? LastSearch
+    {
+        get; private set;
+    }
+
+    public IReadOnlyCollection<string>? LastExcludedCategoryCodes
     {
         get; private set;
     }
@@ -110,6 +124,18 @@ internal sealed class FakeMemberGateways
         Interlocked.Increment(ref calls);
         Interlocked.Increment(ref ruleReads);
         return Task.FromResult(Rules);
+    }
+
+    public Task<SearchMembersGatewayResult> SearchMembersAsync(
+        MemberSearch search,
+        IReadOnlyCollection<string> excludedCategoryCodes,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        LastSearch = search;
+        LastExcludedCategoryCodes = excludedCategoryCodes;
+        return Task.FromResult(Search);
     }
 
     public static MemberId Id(int value) =>

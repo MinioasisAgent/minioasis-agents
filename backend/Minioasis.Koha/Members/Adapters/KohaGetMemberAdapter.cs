@@ -31,9 +31,6 @@ internal sealed partial class KohaGetMemberAdapter(
     IOptions<KohaOptions> options,
     ILogger<KohaGetMemberAdapter> logger) : IGetMemberGateway
 {
-    private const string EmbedHeader = "x-koha-embed";
-    private const string ExtendedAttributes = "extended_attributes";
-
     public async Task<GetMemberGatewayResult> GetMemberAsync(MemberId memberId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(memberId);
@@ -43,7 +40,7 @@ internal sealed partial class KohaGetMemberAdapter(
             HttpMethod.Get,
             new Uri(options.Value.ApiBaseAddress, $"patrons/{memberId}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Headers.Add(EmbedHeader, ExtendedAttributes);
+        request.Headers.Add(KohaPatronJson.EmbedHeader, KohaPatronJson.ExtendedAttributes);
 
         try
         {
@@ -51,13 +48,13 @@ internal sealed partial class KohaGetMemberAdapter(
             var status = (int)response.StatusCode;
             if (status == 200)
             {
-                using var patron = await ReadJsonAsync(response, cancellationToken);
+                using var patron = await KohaPatronJson.ReadAsync(response, cancellationToken);
                 return ToResult(patron, memberId);
             }
 
             if (status == 404)
             {
-                using var error = await ReadJsonAsync(response, cancellationToken);
+                using var error = await KohaPatronJson.ReadAsync(response, cancellationToken);
                 if (IsNotFound(error))
                 {
                     return GetMemberGatewayResult.Failed(GetMemberOutcome.NotFound);
@@ -77,24 +74,6 @@ internal sealed partial class KohaGetMemberAdapter(
         catch (TimeoutException)
         {
             return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-    }
-
-    /// <summary>
-    /// The body as JSON, or <c>null</c> when it is not JSON. The deadline handler has already buffered it. The bytes
-    /// are parsed as they are, and not decoded to text first, so that bytes which are not valid UTF-8 make the read of
-    /// that string fail instead of turning into replacement characters that staff would see as the member's data.
-    /// </summary>
-    private static async Task<JsonDocument?> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        try
-        {
-            return await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
-        }
-        catch (JsonException)
-        {
-            return null;
         }
     }
 
@@ -154,32 +133,25 @@ internal sealed partial class KohaGetMemberAdapter(
     private static GetMemberResponse ToMember(JsonElement patron, MemberId memberId) =>
         new(
             memberId.ToString(),
-            CardNumber: Text(patron, "cardnumber"),
-            FirstName: Text(patron, "firstname"),
-            LastName: Text(patron, "surname"),
-            ChineseName: Text(patron, "other_name"),
-            DateEnrolled: Text(patron, "date_enrolled"),
-            ExpiryDate: Text(patron, "expiry_date"),
-            MemberTypeId: Text(patron, "category_id"),
-            GroupId: Text(patron, "statistics_1"),
-            Gender: Gender(Text(patron, "gender")),
-            Ic: Ic(patron),
-            Mobile: Text(patron, "phone"),
-            Email: Text(patron, "email"),
-            AddressLine1: Text(patron, "address"),
-            AddressLine2: Text(patron, "address2"),
-            City: Text(patron, "city"),
-            State: Text(patron, "state"),
-            Postcode: Text(patron, "postal_code"),
-            Country: Text(patron, "country"),
-            Note: Text(patron, "staff_notes"));
-
-    private static string? Text(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value)
-        && value.ValueKind == JsonValueKind.String
-        && value.GetString() is { Length: > 0 } text
-            ? text
-            : null;
+            CardNumber: KohaPatronJson.Text(patron, "cardnumber"),
+            FirstName: KohaPatronJson.Text(patron, "firstname"),
+            LastName: KohaPatronJson.Text(patron, "surname"),
+            ChineseName: KohaPatronJson.Text(patron, "other_name"),
+            DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
+            ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
+            MemberTypeId: KohaPatronJson.Text(patron, "category_id"),
+            GroupId: KohaPatronJson.Text(patron, "statistics_1"),
+            Gender: Gender(KohaPatronJson.Text(patron, "gender")),
+            Ic: KohaPatronJson.Ic(patron),
+            Mobile: KohaPatronJson.Text(patron, "phone"),
+            Email: KohaPatronJson.Text(patron, "email"),
+            AddressLine1: KohaPatronJson.Text(patron, "address"),
+            AddressLine2: KohaPatronJson.Text(patron, "address2"),
+            City: KohaPatronJson.Text(patron, "city"),
+            State: KohaPatronJson.Text(patron, "state"),
+            Postcode: KohaPatronJson.Text(patron, "postal_code"),
+            Country: KohaPatronJson.Text(patron, "country"),
+            Note: KohaPatronJson.Text(patron, "staff_notes"));
 
     private static MemberGender? Gender(string? kohaGender) => kohaGender switch
     {
@@ -187,25 +159,6 @@ internal sealed partial class KohaGetMemberAdapter(
         "F" => MemberGender.Female,
         _ => null,
     };
-
-    /// <summary>The value of the first extended attribute of the type <c>IC</c>, or <c>null</c>.</summary>
-    private static string? Ic(JsonElement patron)
-    {
-        if (!patron.TryGetProperty(ExtendedAttributes, out var attributes) || attributes.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        foreach (var attribute in attributes.EnumerateArray())
-        {
-            if (attribute.ValueKind == JsonValueKind.Object && Text(attribute, "type") == KohaPatronAttributeTypes.Ic)
-            {
-                return Text(attribute, "value");
-            }
-        }
-
-        return null;
-    }
 
     private GetMemberGatewayResult Failed(KohaFailure failure, int? statusCode)
     {
