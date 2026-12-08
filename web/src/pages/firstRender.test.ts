@@ -16,11 +16,13 @@ import {
   AddMemberTypeForm,
   ChangeMemberTypeForm,
 } from "@/memberTypes/MemberTypeForms";
+import { rememberSearch, searchView } from "@/members/memberSearch";
 import {
   AddMemberContent,
   AddMemberFields,
   AddMemberPage,
 } from "./AddMemberPage";
+import { FindMemberPage } from "./FindMemberPage";
 import { MemberPage } from "./MemberPage";
 import { MemberTypesPage, MemberTypesTable } from "./MemberTypesPage";
 
@@ -282,4 +284,96 @@ test("the empty Add member type form is not read-only, and shows no message befo
   expect(html).not.toContain('aria-invalid="true"');
   expect(button(html, "Add")).not.toBe("");
   expectNothingDisabled(html);
+});
+
+test("the find member page draws the box and an enabled Search button at once, with no result", () => {
+  const html = firstRender("/members", "/members", FindMemberPage);
+
+  expect(html).not.toContain("Loading");
+  expect(html).toContain("Card number, name, IC, or mobile");
+  expect(button(html, "Search")).not.toBe("");
+  expect(button(html, "Search")).not.toMatch(/\sdisabled[=\s>]/);
+  expect(openingTags(html, "input")[0]).toMatch(/autofocus/i);
+  expect(html).not.toContain("<table");
+});
+
+test("Back to the find member page shows the same text and result, and a row opens the member", () => {
+  rememberSearch({
+    entry: "back",
+    text: "tan mei",
+    view: searchView({
+      ok: true,
+      data: {
+        total: 51,
+        members: [
+          {
+            id: "42",
+            cardNumber: "123",
+            firstName: "Mei Ling",
+            lastName: "Tan",
+            chineseName: null,
+            ic: "900101-01-1234",
+            mobile: null,
+            memberTypeName: "Adult",
+            expiryDate: "2025-01-31",
+            expired: true,
+          },
+        ],
+      },
+    }),
+  });
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [{ pathname: "/members", key: "back" }] },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, {
+          path: "/members",
+          element: createElement(FindMemberPage),
+        }),
+      ),
+    ),
+  );
+
+  expect(html).toContain('value="tan mei"');
+  expect(html).toContain("Showing the first 1 of 51 members.");
+  expect(html).toContain('href="/members/42"');
+  expect(html).toContain(">0123<");
+  expect(html).toMatch(/2025-01-31<span[^>]*>Expired<\/span>/);
+
+  // A new visit to the page starts empty.
+  expect(firstRender("/members", "/members", FindMemberPage)).not.toContain(
+    "tan mei",
+  );
+});
+
+test("each history entry of the find member page gets its own page, so that choosing it again in the sidebar starts empty", () => {
+  // The test environment has no DOM to click in, so this reads the element the
+  // page returns: a page keyed on the history entry is mounted afresh, with an
+  // empty box, whenever the entry changes at the same address.
+  const keys: (string | null)[] = [];
+  function Probe() {
+    const element = FindMemberPage();
+    keys.push(element.key);
+    return element;
+  }
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [{ pathname: "/members", key: "sidebar" }] },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, {
+          path: "/members",
+          element: createElement(Probe),
+        }),
+      ),
+    ),
+  );
+
+  expect(keys).toEqual(["sidebar"]);
+  expect(html).toContain("Card number, name, IC, or mobile");
 });

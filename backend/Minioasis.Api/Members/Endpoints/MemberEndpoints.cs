@@ -11,6 +11,7 @@ internal static class MemberEndpoints
     public static IEndpointRouteBuilder MapMemberEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/v1/members", AddMemberAsync);
+        endpoints.MapPost("/api/v1/members/search", SearchMembersAsync);
         endpoints.MapGet("/api/v1/members/{id}", GetMemberAsync);
         endpoints.MapGet("/api/v1/member-types", ListMemberTypesAsync);
         endpoints.MapPost("/api/v1/member-types", AddMemberTypeAsync);
@@ -31,6 +32,16 @@ internal static class MemberEndpoints
             context,
             MemberBody.From,
             StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> SearchMembersAsync(
+        ISearchMembersUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonSearchMembersRequestMapper.ReadAsync(context.Request, cancellationToken);
+        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, MemberSearchResultBody.From);
     }
 
     private static async Task<IResult> GetMemberAsync(

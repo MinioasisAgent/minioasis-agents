@@ -3,7 +3,7 @@
 
 # 006 — Find member
 
-- **Status:** draft
+- **Status:** built
 - **Size:** small — it only reads from Koha, adds one route and one page, and changes no data.
 - **Changes data in Koha:** no
 - **Related:** `docs/briefs/003-add-member.md`, which this brief changes in one place: the message after a failed add (this brief, part 2, step 9). `docs/briefs/001-get-item.md` (the Koha connection and the API error contract), `docs/briefs/002-staff-access-control.md` (who may call the API).

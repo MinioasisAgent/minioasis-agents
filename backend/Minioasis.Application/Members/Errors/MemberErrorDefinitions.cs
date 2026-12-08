@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Members.Errors;
 
 /// <summary>
-/// The errors of the member capability that a client can act on (brief 003, part 3).
+/// The errors of the member capability that a client can act on (brief 003, part 3; brief 006, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class MemberErrorDefinitions
@@ -58,4 +58,7 @@ public static class MemberErrorDefinitions
 
     public static readonly ApplicationErrorDefinition NotFound =
         new("members.not_found", ApplicationErrorCategory.NotFound);
+
+    public static readonly ApplicationErrorDefinition InvalidSearch =
+        new("members.invalid_search", ApplicationErrorCategory.Validation);
 }

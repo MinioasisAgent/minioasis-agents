@@ -9,4 +9,5 @@ public static class MemberOperationNames
     public const string Get = "members.get";
     public const string ListTypes = "members.list_types";
     public const string ListGroups = "members.list_groups";
+    public const string Search = "members.search";
 }
