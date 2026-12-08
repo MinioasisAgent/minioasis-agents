@@ -1,0 +1,97 @@
+# Access: Level 2
+# Last Updated: 2026-12-08
+
+# Builds the two images of compose.yaml, the backend and the frontend's nginx,
+# after the Checks workflow has passed on a commit pushed to master, and pushes
+# them to GitHub's container registry (ghcr.io) under the repository's owner:
+#
+#   ghcr.io/<owner>/minioasis-backend
+#   ghcr.io/<owner>/minioasis-web
+#
+# Each image gets the full commit SHA as its tag, which never moves; `latest`
+# is moved to it too while that commit is still master's newest. The owner is read from the repository, so
+# the same file publishes under the production repository's owner after a
+# transfer. tundx chose public packages (2026-12-08): they hold only what
+# this public repository builds, and no secret. Plain docker commands do the
+# work; the job logs in with the workflow's own GITHUB_TOKEN, so no secret has
+# to be added.
+
+name: Publish images
+
+# Every published image comes from a commit on which every job of the Checks
+# workflow (.github/workflows/checks.yml) passed. This workflow starts when a
+# Checks run on master finishes, and publishes only if that run passed and was
+# started by a push, not by a pull request. It builds exactly the commit that
+# the run checked. To publish again, re-run the Checks run of the commit.
+on:
+  workflow_run:
+    workflows:
+      - Checks
+    types:
+      - completed
+    branches:
+      - master
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Publish jobs never overlap. The group is on the job, so a run whose job
+    # is skipped never takes a waiting job's place. With several merges close
+    # together, GitHub keeps only the newest waiting job, so a commit in
+    # between may get no image of its own.
+    concurrency:
+      group: publish-images
+      cancel-in-progress: false
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Log in to the GitHub container registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push the images
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # `latest` moves only while the checked commit is still master's
+          # newest, so that a slower Checks run of an older commit cannot
+          # move it back. The SHA tag is pushed either way.
+          set -o pipefail
+          master_now="$(git ls-remote origin refs/heads/master | cut -f1)"
+          test -n "$master_now"
+
+          # Image names must be lowercase; the owner's name may not be.
+          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/minioasis"
+          for service in backend web; do
+            image="$prefix-$service"
+            # --pull takes the newest base image under each tag, as on the
+            # server (docs/deploying.md, section 8). The source label links
+            # the package to this repository on GitHub.
+            docker build --pull \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$SHA" \
+              --tag "$image:$SHA" \
+              "./$service"
+            docker push "$image:$SHA"
+            if [ "$SHA" = "$master_now" ]; then
+              docker tag "$image:$SHA" "$image:latest"
+              docker push "$image:latest"
+            fi
+          done
+
+      - name: Log out of the registry
+        if: always()
+        run: docker logout ghcr.io
