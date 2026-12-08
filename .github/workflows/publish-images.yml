@@ -1,7 +1,7 @@
 # Access: Level 2
 # Last Updated: 2026-12-08
 
-# Builds the two images of compose.yaml, the backend and the frontend's nginx,
+# Builds the two images of docker-compose.yml, the backend and the frontend's nginx,
 # after the Checks workflow has passed on a commit pushed to master, and pushes
 # them to GitHub's container registry (ghcr.io) under the repository's owner:
 #

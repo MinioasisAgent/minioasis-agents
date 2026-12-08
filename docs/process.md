@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-07
+- **Last Updated:** 2026-12-08
 
 # Process
 
@@ -130,7 +130,7 @@ Run the checks for what you changed before you commit. CI runs the backend and f
 | A Koha contract or the generator configuration | Regenerate the client (`EX-003`), read the generated diff, then run the C# check |
 | Anything under `web/` | In `web/`: `npm ci`, `npm run lint`, `npm run format:check`, `npm run build`, `npm test` |
 | `contracts/minioasis.openapi.json` | `npm run generate:api` in `web/`, then commit the contract and `web/src/api/generated/` together |
-| Dockerfile or Compose | `docker compose config` and `docker compose build`, when Docker is available |
+| Dockerfile or Compose | `docker compose config`, and `docker build` of the changed image's folder, when Docker is available |
 | `scripts/test-koha-machine.sh` | `bash scripts/test-koha-machine.test.sh` |
 | `docs/best-practices/` | `python3 scripts/check-rule-index.py` |
 | Documentation | `git diff --check`, and every path, rule ID, and command you mention exists |

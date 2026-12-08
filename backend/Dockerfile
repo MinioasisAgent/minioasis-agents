@@ -1,9 +1,9 @@
 # Access: Level 2
 # Last Updated: 2026-12-08
 
-# The backend's image: Minioasis.Api, published for Release. compose.yaml
-# builds it on the server; CI also publishes it to ghcr.io
-# (.github/workflows/publish-images.yml). docs/deploying.md describes
+# The backend's image: Minioasis.Api, published for Release. CI builds it
+# and publishes it to ghcr.io (.github/workflows/publish-images.yml), and
+# docker-compose.yml pulls it on the server. docs/deploying.md describes
 # the deployment.
 
 # Build and publish with the .NET 10 SDK.
@@ -19,12 +19,12 @@ COPY --from=build /app .
 
 # The backend listens on 127.0.0.1:5000 only, so that only its own machine
 # reaches it (FE-004, step 6). The container shares the machine's network
-# (compose.yaml), so this is the machine's 127.0.0.1, where nginx calls it.
+# (docker-compose.yml), so this is the machine's 127.0.0.1, where nginx calls it.
 # The image's default port, 8080 on all addresses, is cleared. Without
 # ASPNETCORE_URLS that default would apply to all of the machine's addresses,
 # on a port that many installations choose for Koha's staff interface.
 # ASP.NET Core also reads other settings that can set the address, such as
-# URLS, DOTNET_URLS, and Kestrel__Endpoints__Http__Url. compose.yaml sets
+# URLS, DOTNET_URLS, and Kestrel__Endpoints__Http__Url. docker-compose.yml sets
 # ASPNETCORE_URLS again and passes the container only the seven MINIOASIS_*
 # names from .env, so that no other name in .env reaches the backend.
 ENV ASPNETCORE_URLS=http://127.0.0.1:5000 \
