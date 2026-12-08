@@ -169,7 +169,7 @@ docker compose pull && docker compose up -d
 
 The images are those of `master`'s newest commit that passed the Checks workflow; the branch that is checked out on the server supplies only `docker-compose.yml` and the documentation.
 
-A server set up before 2026-12-08 has no `MINIOASIS_IMAGE_OWNER` in its `.env`: add that line once (section 6) before the first `docker compose pull`, or every `docker compose` command stops with an error that names it.
+A server set up before 2026-12-08 has no `MINIOASIS_IMAGE_OWNER` in its `.env`: add that line once (section 6) before the first `docker compose pull`, or every `docker compose` command stops with an error that names it. If its checkout is detached from an earlier `git switch --detach`, run `git switch master` once, so that `git pull` works.
 
 Each CI build runs `docker build --pull`, which fetches the newest image under each base image's tag, so that the security fixes of that release line reach the next published images: the .NET SDK and the ASP.NET Core runtime 10.0 (`10.0`), Node.js 22 (`22-alpine`), and nginx 1.30 (`1.30-alpine`). A new major version of Node.js, a new minor version of .NET or nginx, and any new major version need a change to the Dockerfile. Docker on the server keeps the old images; `docker image prune` removes those that no container uses.
 
