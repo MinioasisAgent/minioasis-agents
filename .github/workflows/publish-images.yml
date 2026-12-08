@@ -11,7 +11,8 @@
 # Each image gets two tags: the full commit SHA, which never moves, and
 # `latest`, which follows master. The owner is read from the repository, so
 # the same file publishes under the production repository's owner after a
-# transfer. Plain docker commands do the work; the job logs in with the
+# transfer. The packages are public (tundx, 2026-12-08): they hold only what
+# this public repository builds, and no secret. Plain docker commands do the work; the job logs in with the
 # workflow's own GITHUB_TOKEN, so no secret has to be added.
 
 name: Publish images
@@ -26,14 +27,17 @@ permissions:
   contents: read
   packages: write
 
-# Two merges close together publish one after the other, so that `latest`
-# always ends on the newer commit.
+# Runs never overlap, so `latest` always ends on the newest commit. With
+# several merges close together, GitHub keeps only the newest waiting run, so
+# a commit in between may get no SHA tag of its own.
 concurrency:
   group: publish-images
   cancel-in-progress: false
 
 jobs:
   publish:
+    # A manual run on another branch would otherwise move `latest` off master.
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

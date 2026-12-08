@@ -2,7 +2,8 @@
 # Last Updated: 2026-12-08
 
 # The backend's image: Minioasis.Api, published for Release. compose.yaml
-# builds it on the server; CI also publishes it (.github/workflows/publish-images.yml). docs/deploying.md describes
+# builds it on the server; CI also publishes it to ghcr.io
+# (.github/workflows/publish-images.yml). docs/deploying.md describes
 # the deployment.
 
 # Build and publish with the .NET 10 SDK.

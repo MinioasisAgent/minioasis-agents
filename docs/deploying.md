@@ -7,7 +7,7 @@ How the maintainer deploys Minioasis on a server with Docker Compose. The same f
 
 ## 1. What runs where
 
-`compose.yaml`, at the top of the repository, defines two services. The server builds both images itself with `docker compose up -d --build`. Separately, each change that reaches `master` makes CI build the same two images and push them to GitHub's container registry as `ghcr.io/<owner>/minioasis-backend` and `ghcr.io/<owner>/minioasis-web`, tagged with the commit SHA and `latest` (`.github/workflows/publish-images.yml`). The server does not use those images yet.
+`compose.yaml`, at the top of the repository, defines two services. The server builds both images itself with `docker compose up -d --build`. Separately, after changes reach `master`, CI builds the same two images and pushes them to GitHub's container registry, as public packages, as `ghcr.io/<owner>/minioasis-backend` and `ghcr.io/<owner>/minioasis-web`, tagged with the commit SHA and `latest` (`.github/workflows/publish-images.yml`). The server does not use those images yet.
 
 | Service | Image | Listens on | Built from |
 | --- | --- | --- | --- |
