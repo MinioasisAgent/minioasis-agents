@@ -159,7 +159,7 @@ export function MemberTypesPage() {
   );
 }
 
-function MemberTypesTable({
+export function MemberTypesTable({
   types,
   actions,
   onChange,

@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type SyntheticEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { useNavigate } from "react-router";
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -62,40 +55,53 @@ export function AddMemberPage() {
     setAttempt((count) => count + 1);
   }
 
-  let content: ReactNode;
-  if (lists?.kind === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={lists.failure} />
-        <Button variant="outline" onClick={tryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
-  } else if (lists?.kind === "empty") {
-    content = (
+  return (
+    <div className="flex max-w-7xl flex-col gap-4">
+      <h1 className="text-page-title">Add member</h1>
+      <AddMemberContent lists={lists} onTryAgain={tryAgain} />
+    </div>
+  );
+}
+
+/**
+ * What the page shows for the state of its two lists. The form keeps its place
+ * in the tree while the lists load, fail, and load again, so that what staff
+ * typed meanwhile stays.
+ */
+export function AddMemberContent({
+  lists,
+  onTryAgain,
+}: {
+  lists: FormListsState | undefined;
+  onTryAgain: () => void;
+}) {
+  if (lists?.kind === "empty") {
+    return (
       <Alert>
         <AlertTitle>{lists.message}</AlertTitle>
       </Alert>
     );
-  } else {
-    // The form is drawn at once. Until both lists arrive, its two lists are
-    // empty and it cannot be sent; what staff type meanwhile stays.
-    const ready = lists?.kind === "ready" ? lists : undefined;
-    content = (
+  }
+
+  // The form is drawn at once. Until both lists arrive, its two lists are
+  // empty and it cannot be sent; what staff type meanwhile stays.
+  const ready = lists?.kind === "ready" ? lists : undefined;
+  return (
+    <>
+      {lists?.kind === "failed" && (
+        <div className="flex flex-col items-start gap-4">
+          <FailureAlert failure={lists.failure} />
+          <Button variant="outline" onClick={onTryAgain}>
+            Try again
+          </Button>
+        </div>
+      )}
       <AddMemberForm
         memberTypes={ready?.memberTypes ?? []}
         groups={ready?.groups ?? []}
         listsLoaded={ready !== undefined}
       />
-    );
-  }
-
-  return (
-    <div className="flex max-w-7xl flex-col gap-4">
-      <h1 className="text-page-title">Add member</h1>
-      {content}
-    </div>
+    </>
   );
 }
 
