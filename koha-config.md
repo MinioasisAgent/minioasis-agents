@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-08
 
 # Koha configuration
 
@@ -77,3 +77,20 @@ These preferences decide what the overdue fine does in Koha. Minioasis works wit
 | `ManualRenewalPeriodBase` | Whether the renewal days of a member type count from the loan's due date or from the day of the renewal. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-04): the service account created the category `SPIKE` with a name, an enrolment fee of 30, a membership length of 12 months, and the category type "Adult" (201); it set and read the seven circulation rules of brief 004 for `SPIKE`, all libraries, and all item types (200); a new patron of `SPIKE`, created directly in Koha, owed 30 at once, and Koha refused a loan with "Checkout not authorized (DEBT)" until a payment of 30 was recorded.
+
+## 5. Return books
+
+Needed by brief 008 (`docs/briefs/008-return-books.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `circulate: circulate_remaining_permissions`. A superlibrarian has it. | Koha's routes `POST /checkins` and `GET /checkouts` need it. |
+| System preference `HoldsAutoFill` | Administration, System preferences | Do | When a returned book is reserved, Koha sets it aside for the reader in the same return, and Minioasis tells staff whom it is for. With the preference off, Koha leaves the reservation pending, and staff are told to call the maintainer. Koha's default is off. |
+
+These preferences change what Koha does when Minioasis returns a book. Minioasis works with either value, and the maintainer chooses:
+
+| System preference | Effect |
+| --- | --- |
+| `CalculateFinesOnReturn` | Koha adds the overdue fine of a late book to the member's account when the book is returned. Koha's default is on (`installer/data/mysql/mandatory/sysprefs.sql` at `v26.11.00`). Minioasis does not show fines yet. |
+
+Confirmed in Koha's source at `v26.11.00`: `api/v1/swagger/paths/checkins.yaml` (the permission) and `Koha/REST/V1/Checkins.pm` (`HoldsAutoFill`). On the test Koha (Koha 26.11, 2026-12-04), with `HoldsAutoFill` off, a return of a reserved book left the reservation pending. Not yet seen with the preference on.

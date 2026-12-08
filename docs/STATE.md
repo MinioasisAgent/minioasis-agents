@@ -31,7 +31,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 ## Next
 
 - No brief is in work. Briefs 005 and 006 are built, and their `ready/` branches wait for the maintainer's transfer. The maintainer chooses the next capability (`docs/ROADMAP.md`).
-- Check in is set aside (`docs/ROADMAP.md`).
+- Brief 008, return books (`docs/briefs/008-return-books.md`), is a `draft` that waits for the maintainer's acceptance. It is built after brief 007, lend books. Before its test Koha checks run, the maintainer turns on `HoldsAutoFill` in the test Koha (`koha-config.md`, section 5).
 
 ## Recent decisions
 
