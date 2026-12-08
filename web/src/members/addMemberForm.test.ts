@@ -5,27 +5,31 @@ import type { MemberGroup, MemberType } from "./answers";
 import {
   chosenFee,
   emptyForm,
-  emailMessage,
-  expiryDateMessage,
   failureAfterCheckStop,
   fieldOfFailure,
   firstProblemField,
   focusAfterFailedAdd,
   formListsState,
   formOrder,
-  icMessage,
   localDate,
   memberFormProblems,
-  mobileMessage,
   newMemberRequest,
   noGroupsMessage,
   noMemberTypesMessage,
-  noteMessage,
   requiredMessage,
   valuesAfterChange,
   type MemberField,
   type MemberFormValues,
 } from "./addMemberForm";
+
+// The literal texts of brief 005, part 3, so that a change of wording fails.
+const expiryDateMessage =
+  "Expiry Date must be a valid date later than Date Enrolled.";
+const icMessage = "The IC must have from 1 to 32 letters and digits.";
+const emailMessage = "The email must be a valid email address.";
+const noteMessage =
+  "The note must have at most 1000 characters and must not contain < or >.";
+const mobileMessage = "The mobile number must have from 1 to 32 characters.";
 
 const filled: MemberFormValues = {
   firstName: "Mei Ling",
@@ -182,7 +186,8 @@ describe("memberFormProblems", () => {
   });
 
   test.each([
-    ["with spaces and hyphens", "900101-01-1234", true],
+    ["with hyphens", "900101-01-1234", true],
+    ["with a space and a hyphen", "900101 01-1234", true],
     ["in lower case", "a1234567b", true],
     ["of 32 letters and digits", "A".repeat(32), true],
     [

@@ -199,6 +199,19 @@ describe("memberTypeProblems", () => {
       ).toBe(valid ? undefined : messages.finePerDay);
     },
   );
+
+  test.each([
+    ["1.15", true],
+    ["1.005", false],
+  ])(
+    "an enrolment fee has at most two decimal places: %s is valid: %s",
+    (text, valid) => {
+      expect(
+        memberTypeProblems(addFields, { ...filledAdd, enrolmentFee: text })
+          .enrolmentFee,
+      ).toBe(valid ? undefined : messages.enrolmentFee);
+    },
+  );
 });
 
 describe("scaledValue", () => {
