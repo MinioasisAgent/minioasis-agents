@@ -1877,12 +1877,12 @@
         "required": ["barcode", "title", "returnedAt", "dueDate", "member"],
         "properties": {
           "barcode": {
-            "type": "string",
-            "description": "The item's barcode as Koha holds it."
+            "type": ["string", "null"],
+            "description": "The item's barcode as Koha holds it. null when Koha no longer holds the book."
           },
           "title": {
             "type": ["string", "null"],
-            "description": "The title of the book. null when Koha holds none."
+            "description": "The title of the book. null when Koha holds none, or no longer holds the book."
           },
           "returnedAt": {
             "type": "string",

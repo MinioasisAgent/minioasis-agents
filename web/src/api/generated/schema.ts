@@ -429,9 +429,9 @@ export interface components {
         };
         /** @description One returned loan (brief 008). */
         RecentReturn: {
-            /** @description The item's barcode as Koha holds it. */
-            barcode: string;
-            /** @description The title of the book. null when Koha holds none. */
+            /** @description The item's barcode as Koha holds it. null when Koha no longer holds the book. */
+            barcode: string | null;
+            /** @description The title of the book. null when Koha holds none, or no longer holds the book. */
             title: string | null;
             /**
              * Format: date-time
