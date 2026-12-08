@@ -8,10 +8,10 @@
 #   ghcr.io/<owner>/minioasis-backend
 #   ghcr.io/<owner>/minioasis-web
 #
-# Each image gets two tags: the full commit SHA, which never moves, and
-# `latest`, which follows master. The owner is read from the repository, so
+# Each image gets the full commit SHA as its tag, which never moves; `latest`
+# is moved to it too while that commit is still master's newest. The owner is read from the repository, so
 # the same file publishes under the production repository's owner after a
-# transfer. The packages are public (tundx, 2026-12-08): they hold only what
+# transfer. tundx chose public packages (2026-12-08): they hold only what
 # this public repository builds, and no secret. Plain docker commands do the
 # work; the job logs in with the workflow's own GITHUB_TOKEN, so no secret has
 # to be added.
@@ -38,12 +38,6 @@ permissions:
   contents: read
   packages: write
 
-# Runs never overlap. With several merges close together, GitHub keeps only the newest waiting run, so
-# a commit in between may get no SHA tag of its own.
-concurrency:
-  group: publish-images
-  cancel-in-progress: false
-
 jobs:
   publish:
     if: >-
@@ -53,6 +47,13 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Publish jobs never overlap. The group is on the job, so a run whose job
+    # is skipped never takes a waiting job's place. With several merges close
+    # together, GitHub keeps only the newest waiting job, so a commit in
+    # between may get no image of its own.
+    concurrency:
+      group: publish-images
+      cancel-in-progress: false
 
     steps:
       - name: Check out repository
@@ -72,7 +73,9 @@ jobs:
           # `latest` moves only while the checked commit is still master's
           # newest, so that a slower Checks run of an older commit cannot
           # move it back. The SHA tag is pushed either way.
+          set -o pipefail
           master_now="$(git ls-remote origin refs/heads/master | cut -f1)"
+          test -n "$master_now"
 
           # Image names must be lowercase; the owner's name may not be.
           prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/minioasis"
