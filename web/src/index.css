@@ -87,8 +87,7 @@
 }
 
 /*
- * Colour palette: Color Hunt "e3f2fd90caf92196f30d47a1",
- * https://colorhunt.co/palette/e3f2fd90caf92196f30d47a1
+ * Colour palette: four blues.
  *   #E3F2FD  light: --sidebar-accent (active and hovered sidebar entry)
  *   #90CAF9  dark: --brand, --primary
  *   #2196F3  dark: --ring. Not used in light, where it reaches only 2.99:1 on
