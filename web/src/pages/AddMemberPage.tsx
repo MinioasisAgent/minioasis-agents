@@ -63,13 +63,7 @@ export function AddMemberPage() {
   }
 
   let content: ReactNode;
-  if (lists === undefined) {
-    content = (
-      <p role="status" className="text-muted-foreground">
-        Loading…
-      </p>
-    );
-  } else if (lists.kind === "failed") {
+  if (lists?.kind === "failed") {
     content = (
       <div className="flex flex-col items-start gap-4">
         <FailureAlert failure={lists.failure} />
@@ -78,15 +72,22 @@ export function AddMemberPage() {
         </Button>
       </div>
     );
-  } else if (lists.kind === "empty") {
+  } else if (lists?.kind === "empty") {
     content = (
       <Alert>
         <AlertTitle>{lists.message}</AlertTitle>
       </Alert>
     );
   } else {
+    // The form is drawn at once. Until both lists arrive, its two lists are
+    // empty and it cannot be sent; what staff type meanwhile stays.
+    const ready = lists?.kind === "ready" ? lists : undefined;
     content = (
-      <AddMemberForm memberTypes={lists.memberTypes} groups={lists.groups} />
+      <AddMemberForm
+        memberTypes={ready?.memberTypes ?? []}
+        groups={ready?.groups ?? []}
+        listsLoaded={ready !== undefined}
+      />
     );
   }
 
@@ -112,9 +113,11 @@ const mayHaveBeenAdded =
 function AddMemberForm({
   memberTypes,
   groups,
+  listsLoaded,
 }: {
   memberTypes: MemberType[];
   groups: MemberGroup[];
+  listsLoaded: boolean;
 }) {
   const navigate = useNavigate();
   const formId = useId();
@@ -326,6 +329,7 @@ function AddMemberForm({
               onChange={(event) => {
                 change("memberTypeId", event.target.value);
               }}
+              disabled={!listsLoaded}
               aria-required
               {...marks("memberTypeId")}
             >
@@ -362,6 +366,7 @@ function AddMemberForm({
               onChange={(event) => {
                 change("groupId", event.target.value);
               }}
+              disabled={!listsLoaded}
               aria-required
               {...marks("groupId")}
             >
@@ -483,7 +488,7 @@ function AddMemberForm({
           </div>
 
           <div className="col-span-4 flex items-center gap-4">
-            <Button type="submit" disabled={sending}>
+            <Button type="submit" disabled={sending || !listsLoaded}>
               Add member
             </Button>
             {sending && (

@@ -10,7 +10,11 @@ import {
 } from "@/members/display";
 import { loadMember, loadMemberLists } from "@/members/memberApi";
 import { readMemberAdded, type MemberAdded } from "@/members/memberAdded";
-import { memberPageState, type MemberPageState } from "@/members/memberPage";
+import {
+  loadingMemberPage,
+  memberPageState,
+  type MemberPageState,
+} from "@/members/memberPage";
 
 /** The member's page, `/members/{id}` (brief 003, part 2, steps 4 and 8). */
 export function MemberPage() {
@@ -53,7 +57,7 @@ function MemberAddedPanel({ added }: { added: MemberAdded }) {
 
 function MemberRecordView({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<MemberPageState | undefined>(undefined);
+  const [state, setState] = useState<MemberPageState>(loadingMemberPage);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,18 +75,12 @@ function MemberRecordView({ id }: { id: string }) {
   }, [id, attempt]);
 
   function tryAgain() {
-    setState(undefined);
+    setState(loadingMemberPage);
     setAttempt((count) => count + 1);
   }
 
   let content: ReactNode;
-  if (state === undefined) {
-    content = (
-      <p role="status" className="text-muted-foreground">
-        Loading…
-      </p>
-    );
-  } else if (state.kind === "not-found") {
+  if (state.kind === "not-found") {
     content = <FailureAlert failure={state.failure} />;
   } else if (state.kind === "failed") {
     content = (
@@ -94,8 +92,12 @@ function MemberRecordView({ id }: { id: string }) {
       </div>
     );
   } else {
+    // While the record loads, the labels show with no value.
     content = (
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2">
+      <dl
+        aria-busy={state.kind === "loading" || undefined}
+        className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2"
+      >
         {state.rows.map((row) => (
           <div key={row.label} className="contents">
             <dt className="text-label text-muted-foreground">{row.label}</dt>
