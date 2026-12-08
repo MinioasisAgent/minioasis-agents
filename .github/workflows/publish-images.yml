@@ -20,11 +20,9 @@ name: Publish images
 
 # Every published image comes from a commit on which every job of the Checks
 # workflow (.github/workflows/checks.yml) passed. This workflow starts when a
-# Checks run finishes, and the job below runs only when that run passed, was
-# started by a push to master in this repository (not by a pull request, whose
-# branch could also be named master), and builds exactly the commit that the
-# run checked. There is no manual start, because it would skip that gate; to
-# publish again, re-run the Checks run of the commit.
+# Checks run on master finishes, and publishes only if that run passed and was
+# started by a push, not by a pull request. It builds exactly the commit that
+# the run checked. To publish again, re-run the Checks run of the commit.
 on:
   workflow_run:
     workflows:
@@ -42,9 +40,7 @@ jobs:
   publish:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'master' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Publish jobs never overlap. The group is on the job, so a run whose job
