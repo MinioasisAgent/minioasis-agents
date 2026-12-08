@@ -3,16 +3,16 @@ import type { Outcome } from "@/api/settle";
 import type { MemberType } from "@/members/answers";
 
 /**
- * What the member types page shows, and when it offers "Add member type" and
- * "Change" (brief 004, part 2, steps 1, 2, 4, 6, 8, and 9).
+ * What the member types page shows, and what "Change" does while the list
+ * loads (brief 004, part 2, steps 1, 2, 4, 6, 8, and 9, and brief 005, part
+ * 2, step 7).
  *
  * The page draws its button and table at once. While a load runs, the table
  * keeps the rows of the last list that was loaded (none on the first load,
- * or after a failure), and every action is disabled until the answer
- * arrives: the first load, "Try again", and the load after a form that sent a
- * request. So the page never offers an action on rows that a running load is
- * about to replace. A Change form filled from an old row would send the old
- * values of the five limits again, and undo a change that was just saved.
+ * or after a failure). "Change" pressed on such an old row waits for the load
+ * and opens the form with the type's fresh row: a Change form filled from an
+ * old row would send the old values of the five limits again, and undo a
+ * change that was just saved.
  */
 export type MemberTypesList =
   | { state: "loading"; types: MemberType[] }
@@ -45,9 +45,33 @@ export function shownRows(list: MemberTypesList): MemberType[] | undefined {
   return list.state === "failed" ? undefined : list.types;
 }
 
-/** Whether the page offers "Change" on the rows, and "Add member type": only once a load has ended with the list. */
-export function offersActions(list: MemberTypesList): boolean {
-  return list.state === "loaded";
+/** What a press of "Change" does: open the form with the row, or wait for the load that runs. */
+export type ChangePress =
+  { kind: "open"; type: MemberType } | { kind: "wait"; id: string };
+
+export function pressChange(
+  list: MemberTypesList,
+  type: MemberType,
+): ChangePress {
+  return list.state === "loaded"
+    ? { kind: "open", type }
+    : { kind: "wait", id: type.id };
+}
+
+/**
+ * The type whose Change form opens when a load ends: the fresh row of the type
+ * whose "Change" staff pressed last while the load ran. None when no press
+ * waits, when the load failed (the page shows the failure), or when the type
+ * is no longer in the list (its row is gone from the table).
+ */
+export function typeToChangeAfterLoad(
+  waitingId: string | undefined,
+  outcome: Outcome<MemberType[]>,
+): MemberType | undefined {
+  if (waitingId === undefined || !outcome.ok) {
+    return undefined;
+  }
+  return outcome.data.find((type) => type.id === waitingId);
 }
 
 /**

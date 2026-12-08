@@ -5,15 +5,24 @@ import type { MemberGroup, MemberType } from "./answers";
 import {
   chosenFee,
   emptyForm,
-  failureAfterEmptyFieldStop,
+  emailMessage,
+  expiryDateMessage,
+  failureAfterCheckStop,
   fieldOfFailure,
+  firstProblemField,
   focusAfterFailedAdd,
-  firstEmptyRequiredField,
   formListsState,
+  formOrder,
+  icMessage,
   localDate,
+  memberFormProblems,
+  mobileMessage,
   newMemberRequest,
   noGroupsMessage,
   noMemberTypesMessage,
+  noteMessage,
+  requiredMessage,
+  valuesAfterChange,
   type MemberField,
   type MemberFormValues,
 } from "./addMemberForm";
@@ -57,26 +66,41 @@ test("an empty form has Date Enrolled filled in with today's date, and nothing e
   );
 });
 
-describe("firstEmptyRequiredField", () => {
-  test("is undefined when every required field holds a value", () => {
-    expect(firstEmptyRequiredField(filled)).toBeUndefined();
+describe("memberFormProblems", () => {
+  test("a form filled in as staff do has no problem", () => {
+    expect(memberFormProblems(filled)).toEqual({});
+    expect(
+      memberFormProblems({
+        ...filled,
+        ic: " 900101-01-1234 ",
+        email: "mei.ling@example.com",
+        note: "Paid in cash",
+        mobile: "012-345 6789 (home)",
+      }),
+    ).toEqual({});
   });
 
-  test("is the first empty required field in the order of the form", () => {
+  test("names every problem at once, each with its own message", () => {
     expect(
-      firstEmptyRequiredField({ ...filled, mobile: "", lastName: "" }),
-    ).toBe("lastName");
-    expect(
-      firstEmptyRequiredField({ ...filled, gender: "", groupId: "", ic: "" }),
-    ).toBe("groupId");
-    expect(firstEmptyRequiredField(emptyForm("2026-12-04"))).toBe("firstName");
-    expect(
-      firstEmptyRequiredField({
-        ...emptyForm(""),
-        firstName: "a",
-        lastName: "b",
+      memberFormProblems({
+        ...emptyForm("2026-12-04"),
+        firstName: "   ",
+        ic: "9001-01!",
+        email: "mei@",
+        note: "<b>",
       }),
-    ).toBe("dateEnrolled");
+    ).toEqual({
+      firstName: requiredMessage,
+      lastName: requiredMessage,
+      expiryDate: requiredMessage,
+      memberTypeId: requiredMessage,
+      groupId: requiredMessage,
+      gender: requiredMessage,
+      ic: icMessage,
+      mobile: requiredMessage,
+      email: emailMessage,
+      note: noteMessage,
+    });
   });
 
   test.each<MemberField>([
@@ -89,9 +113,20 @@ describe("firstEmptyRequiredField", () => {
     "gender",
     "ic",
     "mobile",
-  ])("names the required field %s when it alone is empty", (field) => {
-    expect(firstEmptyRequiredField({ ...filled, [field]: "" })).toBe(field);
+  ])("the required field %s, when empty, is required", (field) => {
+    expect(memberFormProblems({ ...filled, [field]: "" })).toEqual({
+      [field]: requiredMessage,
+    });
   });
+
+  test.each<MemberField>(["firstName", "lastName", "ic", "mobile"])(
+    "the text field %s of white space only is empty, as in the backend",
+    (field) => {
+      expect(memberFormProblems({ ...filled, [field]: " \t " })).toEqual({
+        [field]: requiredMessage,
+      });
+    },
+  );
 
   test.each<MemberField>([
     "chineseName",
@@ -103,12 +138,172 @@ describe("firstEmptyRequiredField", () => {
     "postcode",
     "country",
     "note",
-  ])("does not name the optional field %s", (field) => {
-    expect(firstEmptyRequiredField({ ...filled, [field]: "" })).toBeUndefined();
+  ])("the optional field %s may be empty", (field) => {
+    expect(memberFormProblems({ ...filled, [field]: "" })).toEqual({});
   });
 
-  test("leaves a field of white space to the backend, which owns that rule", () => {
-    expect(firstEmptyRequiredField({ ...filled, ic: "   " })).toBeUndefined();
+  test("the member type and the group are required while their lists have not arrived (brief 005, step 5)", () => {
+    // Until the lists arrive, the two lists hold only their placeholder, "".
+    const problems = memberFormProblems({
+      ...filled,
+      memberTypeId: "",
+      groupId: "",
+    });
+    expect(problems.memberTypeId).toBe(requiredMessage);
+    expect(problems.groupId).toBe(requiredMessage);
+  });
+
+  test.each([
+    ["on the same day as", "2026-12-04", true],
+    ["a day before", "2026-12-03", true],
+    ["a year before", "2025-12-05", true],
+    ["a day after", "2026-12-05", false],
+  ])(
+    "an Expiry Date %s Date Enrolled is refused: %s",
+    (_, expiryDate, refused) => {
+      expect(
+        memberFormProblems({
+          ...filled,
+          dateEnrolled: "2026-12-04",
+          expiryDate,
+        }).expiryDate,
+      ).toBe(refused ? expiryDateMessage : undefined);
+    },
+  );
+
+  test("Expiry Date is not compared while Date Enrolled is empty", () => {
+    expect(
+      memberFormProblems({
+        ...filled,
+        dateEnrolled: "",
+        expiryDate: "2020-01-01",
+      }),
+    ).toEqual({ dateEnrolled: requiredMessage });
+  });
+
+  test.each([
+    ["with spaces and hyphens", "900101-01-1234", true],
+    ["in lower case", "a1234567b", true],
+    ["of 32 letters and digits", "A".repeat(32), true],
+    [
+      "of 32 letters and digits with hyphens",
+      `${"1".repeat(16)}-${"2".repeat(16)}`,
+      true,
+    ],
+    ["of 33 letters and digits", "A".repeat(33), false],
+    ["of hyphens only", "- -", false],
+    ["with a dot", "900101.01", false],
+    ["with a letter that is not ASCII", "Ä123", false],
+    ["with a non-breaking space", "900101\u00a001", false],
+  ])("an IC %s is valid: %s", (_, ic, valid) => {
+    expect(memberFormProblems({ ...filled, ic }).ic).toBe(
+      valid ? undefined : icMessage,
+    );
+  });
+
+  test("a mobile number of 32 characters is valid, and of 33 is not", () => {
+    expect(memberFormProblems({ ...filled, mobile: "1".repeat(32) })).toEqual(
+      {},
+    );
+    expect(
+      memberFormProblems({ ...filled, mobile: ` ${"1".repeat(32)} ` }),
+    ).toEqual({});
+    expect(memberFormProblems({ ...filled, mobile: "1".repeat(33) })).toEqual({
+      mobile: mobileMessage,
+    });
+  });
+
+  test.each([
+    ["a plain address", "mei@example.com", true],
+    ["white space around it", "  mei@example.com ", true],
+    ["no @", "mei.example.com", false],
+    ["@ first", "@example.com", false],
+    ["@ last", "mei@", false],
+    ["two @", "mei@ling@example.com", false],
+    ["a space inside", "mei ling@example.com", false],
+  ])("an email with %s is valid: %s", (_, email, valid) => {
+    expect(memberFormProblems({ ...filled, email }).email).toBe(
+      valid ? undefined : emailMessage,
+    );
+  });
+
+  test.each([
+    ["<", "a < b", false],
+    [">", "a > b", false],
+    ["neither", "Paid 30.00 & owes nothing", true],
+  ])("a note with %s is valid: %s", (_, note, valid) => {
+    expect(memberFormProblems({ ...filled, note }).note).toBe(
+      valid ? undefined : noteMessage,
+    );
+  });
+
+  test("the first problem in the order of the form takes the focus", () => {
+    const problems = memberFormProblems({
+      ...filled,
+      note: "<",
+      ic: "",
+      email: "x",
+      lastName: "",
+    });
+    expect(firstProblemField(formOrder, problems)).toBe("lastName");
+    expect(
+      firstProblemField(
+        formOrder,
+        memberFormProblems({ ...filled, email: "x", note: "<" }),
+      ),
+    ).toBe("email");
+    expect(firstProblemField(formOrder, {})).toBeUndefined();
+  });
+
+  test("the order of the form is every field, in the order of brief 003, part 2, step 1", () => {
+    expect(formOrder).toEqual(Object.keys(emptyForm("")));
+  });
+});
+
+describe("valuesAfterChange", () => {
+  const twelveMonths: MemberType = {
+    id: "ADULT",
+    name: "Adult",
+    enrolmentFee: 10,
+    membershipMonths: 12,
+    bookLimit: 5,
+    loanDays: 14,
+    renewals: 2,
+    renewalDays: 14,
+    finePerDay: 0.2,
+  };
+
+  test("a change that the form makes itself is checked again at once (brief 005, step 4)", () => {
+    // After the first press, Expiry Date was the same day as Date Enrolled.
+    const before = { ...filled, memberTypeId: "", expiryDate: "2026-12-04" };
+    expect(memberFormProblems(before).expiryDate).toBe(expiryDateMessage);
+
+    // Choosing the member type sets Expiry Date, and its message goes.
+    const after = valuesAfterChange(
+      before,
+      "memberTypeId",
+      "ADULT",
+      [twelveMonths],
+      false,
+    );
+    expect(after.expiryDate).toBe("2027-12-04");
+    expect(memberFormProblems(after)).toEqual({});
+  });
+
+  test("nothing changes while the form waits for an answer (brief 005, step 6)", () => {
+    expect(
+      valuesAfterChange(filled, "memberTypeId", "ADULT", [twelveMonths], true),
+    ).toBe(filled);
+    expect(valuesAfterChange(filled, "firstName", "Ali", [], true)).toBe(
+      filled,
+    );
+  });
+
+  test("a change of a text field changes that field only", () => {
+    expect(valuesAfterChange(filled, "firstName", "Ali", [], false)).toEqual({
+      ...filled,
+      firstName: "Ali",
+    });
   });
 });
 
@@ -351,7 +546,7 @@ describe("focusAfterFailedAdd", () => {
   );
 });
 
-describe("failureAfterEmptyFieldStop", () => {
+describe("failureAfterCheckStop", () => {
   test.each<[string, Failure]>([
     ["a masked failure", { kind: "internal", status: 503, traceId: "t1" }],
     ["no answer", noAnswer],
@@ -362,7 +557,7 @@ describe("failureAfterEmptyFieldStop", () => {
   ])(
     "keeps the panel of %s, whose text stays true until the next request",
     (_, failure) => {
-      expect(failureAfterEmptyFieldStop(failure)).toBe(failure);
+      expect(failureAfterCheckStop(failure)).toBe(failure);
     },
   );
 
@@ -386,10 +581,10 @@ describe("failureAfterEmptyFieldStop", () => {
       },
     ],
   ])("clears the panel of %s", (_, failure) => {
-    expect(failureAfterEmptyFieldStop(failure)).toBeUndefined();
+    expect(failureAfterCheckStop(failure)).toBeUndefined();
   });
 
   test("leaves no panel when there was none", () => {
-    expect(failureAfterEmptyFieldStop(undefined)).toBeUndefined();
+    expect(failureAfterCheckStop(undefined)).toBeUndefined();
   });
 });

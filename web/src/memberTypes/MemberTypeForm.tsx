@@ -15,14 +15,15 @@ import { DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  failureAfterEmptyFieldStop,
-  requiredMessage,
+  failureAfterCheckStop,
+  firstProblemField,
+  type Problems,
 } from "@/members/addMemberForm";
 import { cn } from "@/lib/utils";
 import {
   fieldLabels,
   fieldOfFailure,
-  firstEmptyField,
+  memberTypeProblems,
   type AddField,
   type FormValues,
 } from "./memberTypes";
@@ -53,14 +54,14 @@ export interface MemberTypeFormProps<Field extends AddField> {
 }
 
 /**
- * The Add and the Change form of brief 004, part 2: the rule for an empty
- * field, the waiting state, and the panel that shows a failure. They follow
- * brief 003's add member form: the failure is shown by its FailureAlert,
- * which panel stays after a submit stops on an empty field is its
- * `failureAfterEmptyFieldStop`, and after a failure the focus goes to the
- * field that the answer names, or else to the panel. The difference is the
- * place: these forms are in a modal dialog that scrolls on its own, so the
- * dialog, not the window, is scrolled to show the panel.
+ * The Add and the Change form of brief 004, part 2: the checks of the form
+ * (brief 005), the waiting state, and the panel that shows a failure. They
+ * follow brief 003's add member form: the failure is shown by its
+ * FailureAlert, which panel stays after a submit stops on a check is its
+ * `failureAfterCheckStop`, and after a failure the focus goes to the field
+ * that the answer names, or else to the panel. The difference is the place:
+ * these forms are in a modal dialog that scrolls on its own, so the dialog,
+ * not the window, is scrolled to show the panel.
  */
 export function MemberTypeForm<Field extends AddField>({
   title,
@@ -79,8 +80,9 @@ export function MemberTypeForm<Field extends AddField>({
 }: MemberTypeFormProps<Field>) {
   const formId = useId();
   const [values, setValues] = useState(initialValues);
-  // The first empty field, which shows "This field is required." (step 3).
-  const [emptyField, setEmptyField] = useState<Field>();
+  // Whether staff have pressed the form's button. From then on, the whole
+  // form is checked on every change (brief 005, part 2, step 4).
+  const [pressed, setPressed] = useState(false);
   // The answer of the last request that failed, and the field it names.
   const [failure, setFailure] = useState<Failure>();
   const [invalidField, setInvalidField] = useState<Field>();
@@ -91,7 +93,7 @@ export function MemberTypeForm<Field extends AddField>({
   // a second request at once is what can store a rule twice in Koha (brief
   // 004, part 8).
   const [focusRequest, setFocusRequest] = useState<{
-    kind: "empty" | "failed";
+    kind: "check" | "failed";
     field: Field | undefined;
   }>();
   const inputs = useRef(new Map<Field, HTMLElement>());
@@ -100,8 +102,8 @@ export function MemberTypeForm<Field extends AddField>({
   // Set at once, before React renders, so that one click is one request.
   const sending = useRef(false);
 
-  // Runs after the render that enabled the form again and showed the panel,
-  // so that the field or the panel can take the focus.
+  // Runs after the render that showed the messages or the panel, so that the
+  // field or the panel can take the focus.
   useEffect(() => {
     if (focusRequest === undefined) {
       return;
@@ -136,17 +138,16 @@ export function MemberTypeForm<Field extends AddField>({
       return;
     }
 
-    const empty = firstEmptyField(fields, values);
-    if (empty !== undefined) {
-      setFailure(failureAfterEmptyFieldStop(failure));
+    setPressed(true);
+    const first = firstProblemField(fields, memberTypeProblems(fields, values));
+    if (first !== undefined) {
+      setFailure(failureAfterCheckStop(failure));
       setInvalidField(undefined);
-      setEmptyField(empty);
-      setFocusRequest({ kind: "empty", field: empty });
+      setFocusRequest({ kind: "check", field: first });
       return;
     }
 
     sending.current = true;
-    setEmptyField(undefined);
     setFailure(undefined);
     setInvalidField(undefined);
     onBusyChange(true);
@@ -167,11 +168,16 @@ export function MemberTypeForm<Field extends AddField>({
   }
 
   function change(field: Field, value: string) {
-    setValues((previous) => ({ ...previous, [field]: value }));
-    if (field === emptyField && value !== "") {
-      setEmptyField(undefined);
+    // The fields are read-only while the form waits for an answer.
+    if (sending.current) {
+      return;
     }
+    setValues((previous) => ({ ...previous, [field]: value }));
   }
+
+  const problems: Problems<Field> = pressed
+    ? memberTypeProblems(fields, values)
+    : {};
 
   return (
     <>
@@ -195,14 +201,14 @@ export function MemberTypeForm<Field extends AddField>({
           void submit(event);
         }}
       >
-        <fieldset disabled={busy} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {beforeFields}
 
           <div className="grid grid-cols-2 gap-4">
             {fields.map((field) => {
               const id = `${formId}-${field}`;
               const messageId = `${id}-message`;
-              const empty = field === emptyField;
+              const problem = problems[field];
               return (
                 <div
                   key={field}
@@ -227,16 +233,23 @@ export function MemberTypeForm<Field extends AddField>({
                       ? { type: "text", autoComplete: "off" }
                       : { type: "number", inputMode: "decimal", step: "any" })}
                     value={values[field]}
+                    readOnly={busy}
                     onChange={(event) => {
                       change(field, event.target.value);
                     }}
                     aria-required
-                    aria-invalid={empty || field === invalidField || undefined}
-                    aria-describedby={empty ? messageId : undefined}
+                    aria-invalid={
+                      problem !== undefined ||
+                      field === invalidField ||
+                      undefined
+                    }
+                    aria-describedby={
+                      problem === undefined ? undefined : messageId
+                    }
                   />
-                  {empty && (
+                  {problem !== undefined && (
                     <p id={messageId} className="text-small text-destructive">
-                      {requiredMessage}
+                      {problem}
                     </p>
                   )}
                 </div>
@@ -246,13 +259,18 @@ export function MemberTypeForm<Field extends AddField>({
 
           {noteAboveSubmit}
 
-          <div className="flex flex-row justify-end gap-2">
+          <div className="flex flex-row items-center justify-end gap-2">
+            {busy && (
+              <p role="status" className="mr-2 text-muted-foreground">
+                Saving…
+              </p>
+            )}
             <DialogClose render={<Button variant="outline" />}>
               Close
             </DialogClose>
             <Button type="submit">{submitLabel}</Button>
           </div>
-        </fieldset>
+        </div>
       </form>
 
       {noteBelowForm}
