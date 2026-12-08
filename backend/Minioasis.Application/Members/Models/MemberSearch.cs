@@ -14,12 +14,13 @@ public sealed class MemberSearch
     {
         Text = text;
         CardNumber = text.All(char.IsAsciiDigit) && text.TrimStart('0') is { Length: > 0 } number ? number : null;
+        Ic = text.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal)
+            is { Length: > 0 } ic ? ic : null;
         NameWords = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
     }
 
     /// <summary>
-    /// The text without the white space around it. A member matches when the IC equals it without regard to letter
-    /// case, or when the mobile number contains it.
+    /// The text without the white space around it. A member matches when the mobile number contains it.
     /// </summary>
     public string Text
     {
@@ -31,6 +32,16 @@ public sealed class MemberSearch
     /// <c>null</c> when the text is not, and when it is only zeros, because no card number is empty.
     /// </summary>
     public string? CardNumber
+    {
+        get;
+    }
+
+    /// <summary>
+    /// The IC that matches: the text without its spaces (U+0020) and hyphens (U+002D), because brief 003, part 3,
+    /// stores an IC without them. A member matches when the IC equals it without regard to letter case. <c>null</c>
+    /// when nothing else is left, so that no IC is compared.
+    /// </summary>
+    public string? Ic
     {
         get;
     }
