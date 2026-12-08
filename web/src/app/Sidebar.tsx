@@ -6,7 +6,15 @@ import {
 } from "lucide-react";
 import { NavLink } from "react-router";
 
-/** The sidebar's content: the logo tile and the entries. */
+const entryClassName =
+  "flex h-8 items-center gap-2 rounded-md px-2 text-body text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand";
+
+// A group's heading names its list (aria-labelledby), so a screen reader
+// announces the group, for example "Members, list, 1 item".
+const groupHeadingClassName =
+  "px-2 pt-4 pb-1 text-small font-medium text-muted-foreground";
+
+/** The sidebar's content: the logo tile, Home, and the grouped entries. */
 export function Sidebar() {
   return (
     <div className="flex flex-col gap-0.5 p-3">
@@ -17,28 +25,37 @@ export function Sidebar() {
         Minioasis
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
-        <NavLink
-          to="/"
-          end
-          className="flex h-8 items-center gap-2 rounded-md px-2 text-body text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand"
-        >
+        <NavLink to="/" end className={entryClassName}>
           <LayoutDashboardIcon aria-hidden="true" className="size-4" />
           Home
         </NavLink>
-        <NavLink
-          to="/members/new"
-          className="flex h-8 items-center gap-2 rounded-md px-2 text-body text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand"
+
+        <div id="sidebar-members" className={groupHeadingClassName}>
+          Members
+        </div>
+        <ul aria-labelledby="sidebar-members" className="flex flex-col gap-0.5">
+          <li>
+            <NavLink to="/members/new" className={entryClassName}>
+              <UserPlusIcon aria-hidden="true" className="size-4" />
+              Add member
+            </NavLink>
+          </li>
+        </ul>
+
+        <div id="sidebar-settings" className={groupHeadingClassName}>
+          Settings
+        </div>
+        <ul
+          aria-labelledby="sidebar-settings"
+          className="flex flex-col gap-0.5"
         >
-          <UserPlusIcon aria-hidden="true" className="size-4" />
-          Add member
-        </NavLink>
-        <NavLink
-          to="/member-types"
-          className="flex h-8 items-center gap-2 rounded-md px-2 text-body text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand"
-        >
-          <TagsIcon aria-hidden="true" className="size-4" />
-          Member types
-        </NavLink>
+          <li>
+            <NavLink to="/member-types" className={entryClassName}>
+              <TagsIcon aria-hidden="true" className="size-4" />
+              Member types
+            </NavLink>
+          </li>
+        </ul>
       </nav>
     </div>
   );
