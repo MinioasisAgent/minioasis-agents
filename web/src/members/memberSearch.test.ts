@@ -90,6 +90,8 @@ describe("a result row", () => {
   });
 });
 
+const masked: Failure = { kind: "internal", status: 500 };
+
 describe("what the page shows after a search", () => {
   test("lists the members in the order of the answer, with no line about more", () => {
     const view = searchView({
@@ -134,7 +136,7 @@ describe("what the page shows after a search", () => {
   });
 
   test.each([
-    ["a masked server failure", { kind: "internal", status: 500 }],
+    ["a masked server failure", masked],
     ["no answer", noAnswer],
     ["a refusal", problem(403, "Request refused", "Not allowed.")],
   ])("shows %s with Try again", (_, failure) => {
