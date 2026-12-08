@@ -533,7 +533,7 @@
       "get": {
         "operationId": "listMemberLoans",
         "summary": "List the books a member has on loan",
-        "description": "Brief 007. Reads the member, then the member's current loans from Koha in one call. Returned loans are not listed.",
+        "description": "Brief 007. Reads the member's current loans from Koha in one call. Returned loans are not listed.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"

@@ -93,7 +93,7 @@ export interface paths {
         };
         /**
          * List the books a member has on loan
-         * @description Brief 007. Reads the member, then the member's current loans from Koha in one call. Returned loans are not listed.
+         * @description Brief 007. Reads the member's current loans from Koha in one call. Returned loans are not listed.
          */
         get: operations["listMemberLoans"];
         put?: never;
