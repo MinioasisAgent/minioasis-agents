@@ -3,7 +3,7 @@
 
 # 005 — Instant form checks
 
-- **Status:** draft
+- **Status:** built
 - **Size:** small — the change is in the frontend only; the backend keeps every check it has, so no wrong value can reach Koha through this change.
 - **Changes data in Koha:** no
 - **Related:** `docs/briefs/003-add-member.md` (part 2, steps 2 and 3) and `docs/briefs/004-manage-member-types.md` (part 2, steps 3 and 7), whose wording this pull request changes to point here.

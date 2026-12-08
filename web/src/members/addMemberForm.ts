@@ -1,11 +1,13 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { MemberGroup, MemberType, NewMember } from "./answers";
+import { withMembershipExpiry } from "./membershipExpiry";
 
 /**
- * The logic of the add member form (brief 003, part 2, steps 1 to 5). The
- * form checks one thing itself: that no required field is empty (FE-002).
- * Every other check is the backend's, and the form only shows its answer.
+ * The logic of the add member form (brief 003, part 2, steps 1 to 5, and
+ * brief 005). The form repeats the basic format checks of brief 005, part 3,
+ * so that it can show every problem at once (FE-002, FE-007). The backend
+ * keeps every check, and the form shows its answer too.
  */
 
 /** What staff typed, field by field. An empty field is the empty string. */
@@ -32,10 +34,11 @@ export interface MemberFormValues {
 
 export type MemberField = keyof MemberFormValues;
 
-/** The required fields, in the order of the form. */
-export const requiredFields: readonly MemberField[] = [
+/** Every field, in the order of the form. */
+export const formOrder: readonly MemberField[] = [
   "firstName",
   "lastName",
+  "chineseName",
   "dateEnrolled",
   "expiryDate",
   "memberTypeId",
@@ -43,9 +46,38 @@ export const requiredFields: readonly MemberField[] = [
   "gender",
   "ic",
   "mobile",
+  "email",
+  "addressLine1",
+  "addressLine2",
+  "city",
+  "state",
+  "postcode",
+  "country",
+  "note",
 ];
 
 export const requiredMessage = "This field is required.";
+
+/** The messages of brief 003, part 3, that the form repeats (brief 005, part 3). */
+export const expiryDateMessage =
+  "Expiry Date must be a valid date later than Date Enrolled.";
+export const icMessage = "The IC must have from 1 to 32 letters and digits.";
+export const mobileMessage =
+  "The mobile number must have from 1 to 32 characters.";
+export const emailMessage = "The email must be a valid email address.";
+export const noteMessage =
+  "The note must have at most 1000 characters and must not contain < or >.";
+
+/** The message of each field that fails a check. A field without a problem has no entry. */
+export type Problems<Field extends string> = Partial<Record<Field, string>>;
+
+/** The first field, in `order`, that has a problem: it takes the keyboard focus. */
+export function firstProblemField<Field extends string>(
+  order: readonly Field[],
+  problems: Problems<Field>,
+): Field | undefined {
+  return order.find((field) => problems[field] !== undefined);
+}
 
 /** A date as an `<input type="date">` holds it, `YYYY-MM-DD`, in the browser's own time zone. */
 export function localDate(now: Date): string {
@@ -80,14 +112,97 @@ export function emptyForm(today: string): MemberFormValues {
 }
 
 /**
- * The first required field that is empty, or `undefined`. A field that holds
- * only white space is not empty here: whether it is valid is the backend's
- * rule, and its answer names the field.
+ * Every problem of the form at once (brief 005, part 3). White space around a
+ * text field is ignored, as in the backend. The length limits other than the
+ * mobile number's are left to the backend (brief 005, part 3).
  */
-export function firstEmptyRequiredField(
+export function memberFormProblems(
   values: MemberFormValues,
-): MemberField | undefined {
-  return requiredFields.find((field) => values[field] === "");
+): Problems<MemberField> {
+  const problems: Problems<MemberField> = {};
+  const text = (field: MemberField) => values[field].trim();
+
+  for (const field of [
+    "firstName",
+    "lastName",
+    "dateEnrolled",
+    "expiryDate",
+    "memberTypeId",
+    "groupId",
+    "gender",
+    "ic",
+    "mobile",
+  ] as const) {
+    if (text(field) === "") {
+      problems[field] = requiredMessage;
+    }
+  }
+
+  // An <input type="date"> holds "" or YYYY-MM-DD, so the text order is the
+  // date order.
+  if (
+    problems.expiryDate === undefined &&
+    values.dateEnrolled !== "" &&
+    values.expiryDate <= values.dateEnrolled
+  ) {
+    problems.expiryDate = expiryDateMessage;
+  }
+
+  if (
+    problems.ic === undefined &&
+    !/^[A-Za-z0-9]{1,32}$/.test(text("ic").replace(/[ -]/g, ""))
+  ) {
+    problems.ic = icMessage;
+  }
+
+  if (problems.mobile === undefined && text("mobile").length > 32) {
+    problems.mobile = mobileMessage;
+  }
+
+  const email = text("email");
+  if (email !== "" && !isEmailShape(email)) {
+    problems.email = emailMessage;
+  }
+
+  if (/[<>]/.test(values.note)) {
+    problems.note = noteMessage;
+  }
+
+  return problems;
+}
+
+/** No white space, and exactly one @, which is neither the first nor the last character. */
+function isEmailShape(email: string): boolean {
+  const at = email.indexOf("@");
+  return (
+    !/\s/.test(email) &&
+    at > 0 &&
+    at < email.length - 1 &&
+    email.indexOf("@", at + 1) === -1
+  );
+}
+
+/**
+ * The form's values after staff changed `field`, with Expiry Date set from the
+ * membership length (brief 004, part 2, step 10). While the form waits for an
+ * answer, nothing changes, so that what is on screen is what was sent (brief
+ * 005, part 2, step 6).
+ */
+export function valuesAfterChange<Field extends MemberField>(
+  values: MemberFormValues,
+  field: Field,
+  value: MemberFormValues[Field],
+  memberTypes: readonly MemberType[],
+  sending: boolean,
+): MemberFormValues {
+  if (sending) {
+    return values;
+  }
+  return withMembershipExpiry(
+    { ...values, [field]: value },
+    field,
+    memberTypes,
+  );
 }
 
 /**
@@ -172,13 +287,13 @@ export function focusAfterFailedAdd(failure: Failure): FocusAfterFailedAdd {
 }
 
 /**
- * The failure panel that stays after a later submit stops on an empty
- * required field. The panel of an invalid field or of a conflict is about the
+ * The failure panel that stays after a later submit stops on a check of the
+ * form. The panel of an invalid field or of a conflict is about the
  * values on the form, which staff have changed since, so it goes. The panel of
  * a server failure or of no answer (step 7) says what Koha may already hold,
  * which stays true until the next request is sent, so it stays.
  */
-export function failureAfterEmptyFieldStop(
+export function failureAfterCheckStop(
   failure: Failure | undefined,
 ): Failure | undefined {
   return failure !== undefined && isServerFailureOrNoAnswer(failure)

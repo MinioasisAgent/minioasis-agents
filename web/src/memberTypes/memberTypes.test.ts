@@ -1,15 +1,17 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { Failure } from "@/api/failure";
+import { firstProblemField } from "@/members/addMemberForm";
 import type { MemberType } from "@/members/answers";
 import {
   addFields,
   emptyAddValues,
   fieldOfFailure,
-  firstEmptyField,
   limitFields,
   limitsOf,
   limitValuesOf,
+  memberTypeProblems,
   newMemberTypeOf,
+  scaledValue,
   shownAmount,
   shownCount,
 } from "./memberTypes";
@@ -58,42 +60,184 @@ test("a whole number is shown as it is, 0 included", () => {
   expect(shownCount(21)).toBe("21");
 });
 
-test("the first empty field in the form's order is the one marked", () => {
-  const values = {
-    ...emptyAddValues(),
-    name: "3-book member",
-    bookLimit: "3",
-    enrolmentFee: "10",
-    loanDays: "21",
-  };
-  expect(firstEmptyField(addFields, values)).toBe("membershipMonths");
-});
+const required = "This field is required.";
+const messages = {
+  bookLimit: "The book limit must be a whole number from 1 to 99.",
+  enrolmentFee:
+    "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
+  membershipMonths:
+    "The membership length must be a whole number of months from 1 to 120.",
+  loanDays: "The loan days must be a whole number from 1 to 365.",
+  renewals: "The renewals must be a whole number from 0 to 99.",
+  renewalDays: "The renewal days must be a whole number from 1 to 365.",
+  finePerDay:
+    "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
+};
 
-test("a form whose fields are all filled in has no empty field", () => {
-  expect(firstEmptyField(limitFields, limitValuesOf(threeBook))).toBe(
-    undefined,
+const filledAdd = {
+  name: "3-book member",
+  bookLimit: "3",
+  enrolmentFee: "10",
+  membershipMonths: "12",
+  loanDays: "21",
+  renewals: "0",
+  renewalDays: "14",
+  finePerDay: "0.5",
+};
+
+describe("memberTypeProblems", () => {
+  test("a form filled in with valid values has no problem", () => {
+    expect(memberTypeProblems(addFields, filledAdd)).toEqual({});
+    expect(memberTypeProblems(limitFields, limitValuesOf(threeBook))).toEqual(
+      {},
+    );
+  });
+
+  test("names every problem at once, in the fields of the form only", () => {
+    expect(
+      memberTypeProblems(addFields, {
+        ...emptyAddValues(),
+        name: "   ",
+        bookLimit: "100",
+        loanDays: "21",
+        finePerDay: "1.005",
+      }),
+    ).toEqual({
+      name: required,
+      bookLimit: messages.bookLimit,
+      enrolmentFee: required,
+      membershipMonths: required,
+      renewals: required,
+      renewalDays: required,
+      finePerDay: messages.finePerDay,
+    });
+    expect(
+      memberTypeProblems(limitFields, {
+        ...limitValuesOf(threeBook),
+        loanDays: "0",
+        renewals: "",
+      }),
+    ).toEqual({ loanDays: messages.loanDays, renewals: required });
+  });
+
+  test("a number field that the browser does not read as a number has the value '', so it is required", () => {
+    // The browser gives a number input the value "" when its content is not a
+    // number, such as "1e" or "abc".
+    expect(
+      memberTypeProblems(limitFields, {
+        ...limitValuesOf(threeBook),
+        renewals: "",
+      }),
+    ).toEqual({ renewals: required });
+  });
+
+  test("the first problem in the order of the form takes the focus", () => {
+    const problems = memberTypeProblems(addFields, {
+      ...filledAdd,
+      finePerDay: "",
+      loanDays: "400",
+      enrolmentFee: "-1",
+    });
+    expect(firstProblemField(addFields, problems)).toBe("enrolmentFee");
+  });
+
+  // Each range of brief 004, part 3, at its two ends and just beyond them.
+  test.each<[keyof typeof messages, string, string, string, string]>([
+    ["bookLimit", "1", "99", "0", "100"],
+    ["membershipMonths", "1", "120", "0", "121"],
+    ["loanDays", "1", "365", "0", "366"],
+    ["renewals", "0", "99", "-1", "100"],
+    ["renewalDays", "1", "365", "0", "366"],
+    ["enrolmentFee", "0", "9999.99", "-0.01", "10000"],
+    ["finePerDay", "0", "999.99", "-0.01", "1000"],
+  ])(
+    "%s accepts %s and %s, and refuses %s and %s",
+    (field, lowest, highest, belowRange, aboveRange) => {
+      const check = (value: string) =>
+        memberTypeProblems(addFields, { ...filledAdd, [field]: value })[field];
+      expect(check(lowest)).toBeUndefined();
+      expect(check(highest)).toBeUndefined();
+      expect(check(belowRange)).toBe(messages[field]);
+      expect(check(aboveRange)).toBe(messages[field]);
+    },
+  );
+
+  test.each([
+    ["3", true],
+    ["3.0", true],
+    ["3e0", true],
+    ["30e-1", true],
+    ["0.3e1", true],
+    ["3.5", false],
+    ["0.5", false],
+  ])("a whole number is judged by value: %s is whole: %s", (text, whole) => {
+    expect(
+      memberTypeProblems(limitFields, {
+        ...limitValuesOf(threeBook),
+        loanDays: text,
+      }).loanDays,
+    ).toBe(whole ? undefined : messages.loanDays);
+  });
+
+  test.each([
+    ["1.15", true],
+    ["0.07", true],
+    ["10.50", true],
+    ["10.500", true],
+    ["1e2", true],
+    ["5e-2", true],
+    [".5", true],
+    ["1.005", false],
+    ["0.001", false],
+    ["5e-3", false],
+  ])(
+    "an amount has at most two decimal places, judged on the text: %s is valid: %s",
+    (text, valid) => {
+      expect(
+        memberTypeProblems(addFields, { ...filledAdd, finePerDay: text })
+          .finePerDay,
+      ).toBe(valid ? undefined : messages.finePerDay);
+    },
+  );
+
+  test.each([
+    ["1.15", true],
+    ["1.005", false],
+  ])(
+    "an enrolment fee has at most two decimal places: %s is valid: %s",
+    (text, valid) => {
+      expect(
+        memberTypeProblems(addFields, { ...filledAdd, enrolmentFee: text })
+          .enrolmentFee,
+      ).toBe(valid ? undefined : messages.enrolmentFee);
+    },
   );
 });
 
-test("a field with white space only is not empty: the backend judges it", () => {
-  const values = { ...limitValuesOf(threeBook) };
-  expect(
-    firstEmptyField(addFields, {
-      ...emptyAddValues(),
-      ...values,
-      name: "   ",
-      enrolmentFee: "0",
-      membershipMonths: "12",
-    }),
-  ).toBe(undefined);
-});
+describe("scaledValue", () => {
+  test("reads the exact value, never with floating-point arithmetic", () => {
+    // 1.15 × 100 is 114.99999999999999 in floating point.
+    expect(scaledValue("1.15", 2)).toBe(115n);
+    expect(scaledValue("0.07", 2)).toBe(7n);
+    expect(scaledValue("9999.99", 2)).toBe(999999n);
+    expect(scaledValue("-0", 0)).toBe(0n);
+    expect(scaledValue("0e5", 0)).toBe(0n);
+    expect(scaledValue("-12", 0)).toBe(-12n);
+  });
 
-test("a number field that the browser does not read as a number has the value '', so it is empty", () => {
-  // The browser gives a number input the value "" when its content is not a
-  // number, such as "1e" or "abc".
-  expect(
-    firstEmptyField(limitFields, { ...limitValuesOf(threeBook), renewals: "" }),
-  ).toBe("renewals");
+  test("a value with more decimal places than asked is not whole", () => {
+    expect(scaledValue("1.005", 2)).toBeUndefined();
+    expect(scaledValue("0.5", 0)).toBeUndefined();
+  });
+
+  test("a value far beyond every range, or text that is not a number, has no value", () => {
+    expect(scaledValue("1e13", 0)).toBeUndefined();
+    expect(scaledValue("1e99999999999", 0)).toBeUndefined();
+    expect(scaledValue("1e-99999999999", 0)).toBeUndefined();
+    expect(scaledValue("", 0)).toBeUndefined();
+    expect(scaledValue(".", 0)).toBeUndefined();
+    expect(scaledValue("abc", 0)).toBeUndefined();
+  });
 });
 
 const problem = (code: string | undefined, status = 400): Failure => ({

@@ -1,15 +1,16 @@
 import type { Failure } from "@/api/failure";
 import type { components } from "@/api/generated/schema";
 import type { MemberType } from "@/members/answers";
+import { requiredMessage, type Problems } from "@/members/addMemberForm";
 import { formatFee } from "@/members/display";
 
 /**
  * The logic of the member types page (brief 004, part 2) that the frontend
- * owns: how values are shown, which field is empty, which field a public
- * error code names, and how the form's text becomes a request. The backend
- * checks every value (FE-002), so nothing here checks a range. How a failure
- * is shown is brief 003's (`@/api/failure`), and so is the formatting of an
- * amount (`formatFee`).
+ * owns: how values are shown, the checks of the form that brief 005, part 3,
+ * repeats from the backend (FE-002), which field a public error code names,
+ * and how the form's text becomes a request. The backend keeps every check.
+ * How a failure is shown is brief 003's (`@/api/failure`), and so is the
+ * formatting of an amount (`formatFee`).
  */
 
 export type NewMemberType = components["schemas"]["NewMemberType"];
@@ -66,17 +67,124 @@ export function shownAmount(value: number | null): string {
 }
 
 /**
- * The first field, in the form's order, that is empty: its value is the
- * empty string, as in brief 003's add member form. A field that holds only
- * white space is not empty, because whether it is valid is the backend's
- * rule. A number field whose content the browser does not read as a number
- * has the value "", so it counts as empty too.
+ * The check of each number field (brief 004, part 3): its value, times
+ * 10^`places`, must be a whole number from `min` to `max`. So `places` 0 is a
+ * whole number, and `places` 2 an amount with at most two decimal places,
+ * whose range is in hundredths.
  */
-export function firstEmptyField<Field extends string>(
-  order: readonly Field[],
+const numberChecks: Record<
+  Exclude<AddField, "name">,
+  { places: number; min: bigint; max: bigint; message: string }
+> = {
+  bookLimit: {
+    places: 0,
+    min: 1n,
+    max: 99n,
+    message: "The book limit must be a whole number from 1 to 99.",
+  },
+  enrolmentFee: {
+    places: 2,
+    min: 0n,
+    max: 999999n,
+    message:
+      "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
+  },
+  membershipMonths: {
+    places: 0,
+    min: 1n,
+    max: 120n,
+    message:
+      "The membership length must be a whole number of months from 1 to 120.",
+  },
+  loanDays: {
+    places: 0,
+    min: 1n,
+    max: 365n,
+    message: "The loan days must be a whole number from 1 to 365.",
+  },
+  renewals: {
+    places: 0,
+    min: 0n,
+    max: 99n,
+    message: "The renewals must be a whole number from 0 to 99.",
+  },
+  renewalDays: {
+    places: 0,
+    min: 1n,
+    max: 365n,
+    message: "The renewal days must be a whole number from 1 to 365.",
+  },
+  finePerDay: {
+    places: 2,
+    min: 0n,
+    max: 99999n,
+    message:
+      "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
+  },
+};
+
+/**
+ * Every problem of the form at once (brief 005, part 3), for the fields that
+ * the form shows. A field that is empty, a name of white space only, and a
+ * number field whose content the browser does not read as a number (its
+ * value is then "") show "This field is required.". The name's length is
+ * left to the backend.
+ */
+export function memberTypeProblems<Field extends AddField>(
+  fields: readonly Field[],
   values: FormValues<Field>,
-): Field | undefined {
-  return order.find((field) => values[field] === "");
+): Problems<Field> {
+  const problems: Problems<Field> = {};
+  for (const field of fields) {
+    const text = values[field].trim();
+    const kind: AddField = field;
+    if (text === "") {
+      problems[field] = requiredMessage;
+    } else if (kind !== "name") {
+      const check = numberChecks[kind];
+      const value = scaledValue(text, check.places);
+      if (value === undefined || value < check.min || value > check.max) {
+        problems[field] = check.message;
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * The exact value of a number's text times 10^`places`, when that is a whole
+ * number, and otherwise `undefined`. The text is read digit by digit, never as
+ * a floating-point number, so `1.15` and `0.07` are exact, and `3.0` and `3e0`
+ * are the whole number 3. A value of more than 12 digits before the point is
+ * `undefined`: it is beyond every range of the form.
+ */
+export function scaledValue(text: string, places: number): bigint | undefined {
+  const parts = /^(-?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(text);
+  if (parts === null) {
+    return undefined;
+  }
+  const [, sign = "", whole = "", fraction = "", exponent = "0"] = parts;
+  if (whole === "" && fraction === "") {
+    return undefined;
+  }
+  const digits = (whole + fraction).replace(/^0+/, "");
+  if (digits === "") {
+    return 0n;
+  }
+  // The value is digits × 10^power.
+  const power = Number(exponent) - fraction.length + places;
+  if (power > 12) {
+    return undefined;
+  }
+  let scaled: bigint;
+  if (power >= 0) {
+    scaled = BigInt(digits) * 10n ** BigInt(power);
+  } else if (-power < digits.length && /^0+$/.test(digits.slice(power))) {
+    scaled = BigInt(digits.slice(0, power));
+  } else {
+    return undefined;
+  }
+  return sign === "-" ? -scaled : scaled;
 }
 
 /** The field that each public code of brief 004, part 3, names. */

@@ -3,9 +3,10 @@ import type { MemberType } from "@/members/answers";
 import {
   loadingList,
   nextList,
-  offersActions,
+  pressChange,
   reloadsAfterClose,
   shownRows,
+  typeToChangeAfterLoad,
   type MemberTypesList,
 } from "./memberTypesList";
 
@@ -28,38 +29,33 @@ const failed: MemberTypesList = {
   failure: { kind: "no-answer" },
 };
 
-test("the first load shows the table with no row, and offers no action", () => {
+test("the first load shows the table with no row", () => {
   expect(shownRows(loadingList)).toEqual([]);
-  expect(offersActions(loadingList)).toBe(false);
 });
 
-test("a load after a write keeps the old rows in the table, and offers no action on them", () => {
+test("a load after a write keeps the old rows in the table", () => {
   const list = nextList(loaded, { kind: "load-started" });
   expect(shownRows(list)).toEqual([old]);
-  expect(offersActions(list)).toBe(false);
 });
 
-test("a second load while one runs keeps the rows, and offers no action", () => {
+test("a second load while one runs keeps the rows", () => {
   const loading = nextList(loaded, { kind: "load-started" });
   const list = nextList(loading, { kind: "load-started" });
   expect(shownRows(list)).toEqual([old]);
-  expect(offersActions(list)).toBe(false);
 });
 
-test("Try again after a failure shows the table with no row, and offers no action", () => {
+test("Try again after a failure shows the table with no row", () => {
   const list = nextList(failed, { kind: "load-started" });
   expect(shownRows(list)).toEqual([]);
-  expect(offersActions(list)).toBe(false);
 });
 
-test("the rows offered after a load are the new ones, never the old ones", () => {
+test("the rows shown after a load are the new ones", () => {
   const loading = nextList(loaded, { kind: "load-started" });
   const list = nextList(loading, {
     kind: "load-ended",
     outcome: { ok: true, data: [saved] },
   });
   expect(shownRows(list)).toEqual([saved]);
-  expect(offersActions(list)).toBe(true);
 });
 
 test("a load that fails after a write shows the failure, not the old table", () => {
@@ -73,19 +69,71 @@ test("a load that fails after a write shows the failure, not the old table", () 
     failure: { kind: "internal", status: 503 },
   });
   expect(shownRows(list)).toBeUndefined();
-  expect(offersActions(list)).toBe(false);
 });
 
-test("an empty list is offered, so that Add member type is there", () => {
+test("an empty list shows no row, so that Add member type is there", () => {
   const list = nextList(loadingList, {
     kind: "load-ended",
     outcome: { ok: true, data: [] },
   });
   expect(shownRows(list)).toEqual([]);
-  expect(offersActions(list)).toBe(true);
 });
 
 test("closing a form loads the list again after every request it sent, and only then", () => {
   expect(reloadsAfterClose(true)).toBe(true);
   expect(reloadsAfterClose(false)).toBe(false);
+});
+
+test("Change on a loaded list opens the form with that row at once", () => {
+  expect(pressChange(loaded, old)).toEqual({ kind: "open", type: old });
+});
+
+test("Change while the list loads again waits for the load (brief 005, step 7)", () => {
+  const loading = nextList(loaded, { kind: "load-started" });
+  expect(pressChange(loading, old)).toEqual({ kind: "wait", id: old.id });
+});
+
+test("when the load ends, the form opens with the fresh row, never the old one", () => {
+  expect(typeToChangeAfterLoad(old.id, { ok: true, data: [saved] })).toBe(
+    saved,
+  );
+});
+
+test("when the load ends with no Change waiting, no form opens", () => {
+  expect(
+    typeToChangeAfterLoad(undefined, { ok: true, data: [saved] }),
+  ).toBeUndefined();
+});
+
+test("when the load fails, no form opens", () => {
+  expect(
+    typeToChangeAfterLoad(old.id, {
+      ok: false,
+      failure: { kind: "internal", status: 503 },
+    }),
+  ).toBeUndefined();
+});
+
+test("when the type is no longer in the fresh list, no form opens", () => {
+  expect(
+    typeToChangeAfterLoad(old.id, {
+      ok: true,
+      data: [{ ...saved, id: "CHILD", name: "Child" }],
+    }),
+  ).toBeUndefined();
+});
+
+test("of several presses while the list loads, the last counts", () => {
+  const child: MemberType = { ...saved, id: "CHILD", name: "Child" };
+  const loading = nextList(loaded, { kind: "load-started" });
+  let waiting: string | undefined;
+  for (const type of [old, child]) {
+    const press = pressChange(loading, type);
+    if (press.kind === "wait") {
+      waiting = press.id;
+    }
+  }
+  expect(
+    typeToChangeAfterLoad(waiting, { ok: true, data: [saved, child] }),
+  ).toBe(child);
 });
