@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-08
 
 # 003 — Add member
 
@@ -34,8 +34,8 @@ Staff can add a library member in Minioasis and then see the new member's record
    | Note | no | text, several lines, with the hint "For library internal use" |
 
    The form has no field for the card number, because Koha generates it. When a member type is chosen, the form shows below it "Enrolment fee:" and the fee of that type with two decimal places. When that fee is more than 0, the form shows below it: "Collect this fee from the member. Add member records it as paid."
-2. While the two lists load, the page already shows the form, with the member type and group lists and "Add member" disabled; the form keeps what staff type. If one of the two lists cannot be loaded, the page shows the failure above the form, as step 9 describes it, and a "Try again" button that loads both lists again; the form stays, with those controls disabled, and keeps what staff typed. If a list is empty, the page shows in place of the form "No member types are set up in Koha. Ask the maintainer." or "No groups are set up in Koha. Ask the maintainer." If both are empty, it shows the first.
-3. Staff fill in the form and choose "Add member". The page does not send the form while a required field is empty: it marks the first empty required field with "This field is required." and gives it the keyboard focus. While Minioasis waits for the answer, the form cannot be changed and the button cannot be chosen, so that one click is one request.
+2. While the two lists load, the page already shows the form, and the form keeps what staff type. If one of the two lists cannot be loaded, the page shows the failure above the form, as step 9 describes it, and a "Try again" button that loads both lists again; the form stays and keeps what staff typed. If a list is empty, the page shows in place of the form "No member types are set up in Koha. Ask the maintainer." or "No groups are set up in Koha. Ask the maintainer." If both are empty, it shows the first.
+3. Staff fill in the form and choose "Add member". The page checks the form before it sends it, and handles a press while it waits for the answer, as brief 005, part 2, describes.
 4. **The member was added.** The page goes to the new member's page (step 8), which shows above the record a panel "Member added" with the line "Enrolment fee:" and the fee that the answer holds, with two decimal places. What follows the fee depends on the answer's state of the payment (part 3):
    - The payment was recorded: the line ends with "recorded as paid", for example "Enrolment fee: 30.00, recorded as paid".
    - The member type has no fee: the line is "Enrolment fee: 0.00".

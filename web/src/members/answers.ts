@@ -13,6 +13,8 @@ export type NewMember = components["schemas"]["NewMember"];
 export type AddedMember = components["schemas"]["Member"];
 export type MemberRecord = components["schemas"]["MemberRecord"];
 export type EnrolmentFeePayment = AddedMember["enrolmentFeePayment"];
+export type MemberSearchResult = components["schemas"]["MemberSearchResult"];
+export type MemberSummary = components["schemas"]["MemberSummary"];
 
 const payments: readonly unknown[] = [
   "none",
@@ -71,4 +73,37 @@ export function isAddedMember(data: unknown): data is AddedMember {
 
 export function isMemberRecord(data: unknown): data is MemberRecord {
   return isObject(data) && typeof data.id === "string";
+}
+
+function isTextOrNull(value: unknown): value is string | null {
+  return typeof value === "string" || value === null;
+}
+
+function isMemberSummary(data: unknown): data is MemberSummary {
+  return (
+    isObject(data) &&
+    typeof data.id === "string" &&
+    data.id !== "" &&
+    isTextOrNull(data.cardNumber) &&
+    isTextOrNull(data.firstName) &&
+    isTextOrNull(data.lastName) &&
+    isTextOrNull(data.chineseName) &&
+    isTextOrNull(data.ic) &&
+    isTextOrNull(data.mobile) &&
+    typeof data.memberTypeName === "string" &&
+    isTextOrNull(data.expiryDate) &&
+    typeof data.expired === "boolean"
+  );
+}
+
+export function isMemberSearchResult(
+  data: unknown,
+): data is MemberSearchResult {
+  return (
+    isObject(data) &&
+    typeof data.total === "number" &&
+    Number.isInteger(data.total) &&
+    Array.isArray(data.members) &&
+    data.members.every(isMemberSummary)
+  );
 }
