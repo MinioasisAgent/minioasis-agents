@@ -20,6 +20,766 @@
   ],
   "paths": {
     "/patrons": {
+      "get": {
+        "x-mojo-to": "Patrons#list",
+        "operationId": "listPatrons",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "List patrons",
+        "x-koha-unsortable-embeds": [
+          "overdues+count"
+        ],
+        "parameters": [
+          {
+            "name": "patron_id",
+            "in": "query",
+            "description": "Search on patron_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cardnumber",
+            "in": "query",
+            "description": "Case insensitive search on cardnumber",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "surname",
+            "in": "query",
+            "description": "Case insensitive search on surname",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "firstname",
+            "in": "query",
+            "description": "Case insensitive search on firstname",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "preferred_name",
+            "in": "query",
+            "description": "Case insensitive search on preferred name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Case insensitive search on title",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "other_name",
+            "in": "query",
+            "description": "Case insensitive search on othernames",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "initials",
+            "in": "query",
+            "description": "Case insensitive search on initials",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "street_number",
+            "in": "query",
+            "description": "Case insensitive search on streetnumber",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "street_type",
+            "in": "query",
+            "description": "Case insensitive search on streettype",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "description": "Case insensitive search on address",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "address2",
+            "in": "query",
+            "description": "Case insensitive search on address2",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "description": "Case insensitive search on city",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Case insensitive search on state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "postal_code",
+            "in": "query",
+            "description": "Case insensitive search on zipcode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "description": "Case insensitive search on country",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Case insensitive search on email",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Case insensitive search on phone",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mobile",
+            "in": "query",
+            "description": "Case insensitive search on mobile",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fax",
+            "in": "query",
+            "description": "Case insensitive search on fax",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "secondary_email",
+            "in": "query",
+            "description": "Case insensitive search on secondary_email",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "secondary_phone",
+            "in": "query",
+            "description": "Case insensitive search on secondary_phone",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_street_number",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_street_number",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_street_type",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_street_type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_address",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_address",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_address2",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_address2",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_city",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_city",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_state",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_postal_code",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_postal_code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_country",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_country",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_email",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_email",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_phone",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_phone",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date_of_birth",
+            "in": "query",
+            "description": "Case insensitive search on date_of_birth",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "library_id",
+            "in": "query",
+            "description": "Case insensitive search on library_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "Case insensitive search on category_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date_enrolled",
+            "in": "query",
+            "description": "Case insensitive search on date_enrolled",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expiry_date",
+            "in": "query",
+            "description": "Case insensitive search on expiry_date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "incorrect_address",
+            "in": "query",
+            "description": "Search on incorrect_address",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "patron_card_lost",
+            "in": "query",
+            "description": "Search on patron_card_lost",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "restricted",
+            "in": "query",
+            "description": "Filter search by restricted",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "staff_notes",
+            "in": "query",
+            "description": "Case insensitive search on staff_notes",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "relationship_type",
+            "in": "query",
+            "description": "Case insensitive search on relationship_type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "description": "Case insensitive search on gender",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userid",
+            "in": "query",
+            "description": "Case insensitive search on userid",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "opac_notes",
+            "in": "query",
+            "description": "Case insensitive search on opac_notes",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altaddress_notes",
+            "in": "query",
+            "description": "Case insensitive search on altaddress_notes",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statistics_1",
+            "in": "query",
+            "description": "Case insensitive search on statistics_1",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statistics_2",
+            "in": "query",
+            "description": "Case insensitive search on statistics_2",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "autorenew_checkouts",
+            "in": "query",
+            "description": "Search on autorenew_checkouts",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "altcontact_firstname",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_firstname",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_surname",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_surname",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_address",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_address",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_address2",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_address2",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_city",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_city",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_state",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_postal_code",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_postal_code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_country",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_country",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "altcontact_phone",
+            "in": "query",
+            "description": "Case insensitive search on altcontact_phone",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sms_number",
+            "in": "query",
+            "description": "Case insensitive search on sms_number",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sms_provider_id",
+            "in": "query",
+            "description": "Case insensitive search on sms_provider_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "privacy",
+            "in": "query",
+            "description": "Search on privacy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "privacy_guarantor_checkouts",
+            "in": "query",
+            "description": "Search on privacy_guarantor_checkouts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "check_previous_checkout",
+            "in": "query",
+            "description": "Case insensitive search on check_previous_checkout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_on",
+            "in": "query",
+            "description": "Search on updated_on",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last_seen",
+            "in": "query",
+            "description": "Case insensitive search on last_seen",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Case insensitive search on lang",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "login_attempts",
+            "in": "query",
+            "description": "Search on login_attempts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "protected",
+            "in": "query",
+            "description": "Search on protected status",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "primary_contact_method",
+            "in": "query",
+            "description": "Case insensitive search on primary_contact_method",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "permissions",
+            "in": "query",
+            "description": "Required permissions for returned patrons",
+            "required": false,
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/parameters/match"
+          },
+          {
+            "$ref": "#/components/parameters/order_by"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/q_param"
+          },
+          {
+            "$ref": "#/components/parameters/request_id_header"
+          },
+          {
+            "name": "x-koha-embed",
+            "in": "header",
+            "required": false,
+            "description": "Embed list sent as a request header",
+            "style": "simple",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "extended_attributes",
+                  "checkouts+count",
+                  "overdues+count",
+                  "account_balance",
+                  "notification_summary",
+                  "library"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of patrons",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/patron"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": [
+            {
+              "borrowers": "list_borrowers"
+            }
+          ]
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `list_borrowers`\n\n**Unsortable embeds** (sorting by these +count fields returns a 400 error):\n- `overdues+count`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      },
       "post": {
         "x-mojo-to": "Patrons#add",
         "operationId": "addPatron",
@@ -387,11 +1147,80 @@
           "type": "integer"
         }
       },
+      "match": {
+        "description": "Matching criteria",
+        "in": "query",
+        "name": "_match",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contains",
+            "exact",
+            "starts_with",
+            "ends_with"
+          ]
+        }
+      },
+      "order_by": {
+        "description": "Sorting criteria",
+        "in": "query",
+        "name": "_order_by",
+        "required": false,
+        "style": "form",
+        "explode": false,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "page": {
+        "description": "Page number, for paginated object listing",
+        "in": "query",
+        "name": "_page",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
       "patron_id_pp": {
         "description": "Internal patron identifier",
         "in": "path",
         "name": "patron_id",
         "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "per_page": {
+        "description": "Page size, for paginated object listing",
+        "in": "query",
+        "name": "_per_page",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "q_param": {
+        "description": "Query filter sent as a request parameter",
+        "in": "query",
+        "name": "q",
+        "required": false,
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "request_id_header": {
+        "description": "Request id header",
+        "in": "header",
+        "name": "x-koha-request-id",
+        "required": false,
         "schema": {
           "type": "integer"
         }

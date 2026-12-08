@@ -9,6 +9,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Current work
 
+- Brief 006, find member (`docs/briefs/006-find-member.md`), is `built` (2026-12-08) and waits for the maintainer's transfer from the branch `ready/006-find-member`. It changes no data in Koha, so the maintainer may skip manual acceptance.
 - Brief 004, manage member types (`docs/briefs/004-manage-member-types.md`), is `built` (2026-12-05) and waits for the maintainer's transfer from the branch `ready/004-manage-member-types`. It changes data in Koha, so manual acceptance is required.
 - Brief 003, add member (`docs/briefs/003-add-member.md`), is `built` (2026-12-05) and waits for the maintainer's transfer from the branch `ready/003-add-member`. It changes data in Koha, so manual acceptance is required (`docs/process.md`, section 5).
 - Brief 002, staff access control (`docs/briefs/002-staff-access-control.md`), is `built` (2026-11-26) and waits for the maintainer's transfer from the branch `ready/002-staff-access-control`. It changed no frontend.
@@ -19,8 +20,8 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 Each brief describes what its feature does; the code and `docs/running.md` say how to run it.
 
 - **Backend** (`backend/`): the three projects of `AR-001`, each with a `.Tests` project (xUnit v3), and `scripts/preflight.sh`. The connection to Koha (client-credentials token, deadline, bearer and charset handlers), the API error contract with `backend/Minioasis.Api/Resources/errors.en.json`, and staff access control (Cloudflare Access JWT, one configured email).
-- **Frontend** (`web/`): the tools of `FE-001`, the app shell, the API client (`web/src/api/client.ts`) with the 401 rule of `FE-004`, the add member page, the member page, and the member types page.
-- **Features built:** brief 001 get item, 002 staff access control, 003 add member, 004 manage member types. Each waits for transfer from its `ready/` branch.
+- **Frontend** (`web/`): the tools of `FE-001`, the app shell, the API client (`web/src/api/client.ts`) with the 401 rule of `FE-004`, the add member page, the member page, the member types page, and the find member page.
+- **Features built:** brief 001 get item, 002 staff access control, 003 add member, 004 manage member types, 006 find member. Each waits for transfer from its `ready/` branch.
 - **Deployment** (2026-12-05): `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `web/nginx/minioasis.conf`, and `.env.example`; both containers use the machine's network and listen on `127.0.0.1` only.
 - **Test Koha data:** the categories `FREE` (fee 0) and `SPIKE` (fee 30), and the `Bsort1` value `Family`, which the test Koha checks rely on. `JOINTCHECK` stays until the maintainer deletes it.
 - **Not seen against the test Koha,** because it cannot be made to give these answers (stand-in tests cover them): brief 003's unconfirmed-payment warning, empty lists, and the masked 502; brief 004's empty list, a member type that no longer exists, and a type without a membership length.
@@ -28,7 +29,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- No brief is in work. Brief 004, manage member types, is built, and the branch `ready/004-manage-member-types` waits for the maintainer's transfer. The maintainer chooses the next capability (`docs/ROADMAP.md`).
+- Brief 005, instant form checks and no greyed-out buttons (`docs/briefs/005-instant-form-checks.md`), is accepted and not yet built. Brief 006, find member, is built, and the branch `ready/006-find-member` waits for the maintainer's transfer.
 - Check in is set aside (`docs/ROADMAP.md`).
 
 ## Recent decisions

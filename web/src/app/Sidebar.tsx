@@ -1,6 +1,7 @@
 import {
   BookOpenIcon,
   LayoutDashboardIcon,
+  SearchIcon,
   TagsIcon,
   UserPlusIcon,
 } from "lucide-react";
@@ -34,6 +35,13 @@ export function Sidebar() {
           Members
         </div>
         <ul aria-labelledby="sidebar-members" className="flex flex-col gap-0.5">
+          <li>
+            {/* end: the entry is not marked on the add member page or a member's page. */}
+            <NavLink to="/members" end className={entryClassName}>
+              <SearchIcon aria-hidden="true" className="size-4" />
+              Find member
+            </NavLink>
+          </li>
           <li>
             <NavLink to="/members/new" className={entryClassName}>
               <UserPlusIcon aria-hidden="true" className="size-4" />

@@ -753,8 +753,10 @@ public sealed class MemberEndpointsTests
         Assert.Equal("KohaListMemberGroupsAdapter", services.GetRequiredService<IListMemberGroupsGateway>().GetType().Name);
         Assert.Equal("KohaAddMemberAdapter", services.GetRequiredService<IAddMemberGateway>().GetType().Name);
         Assert.Equal("KohaGetMemberAdapter", services.GetRequiredService<IGetMemberGateway>().GetType().Name);
+        Assert.Equal("KohaSearchMembersAdapter", services.GetRequiredService<ISearchMembersGateway>().GetType().Name);
         Assert.Equal("AddMemberUseCase", services.GetRequiredService<IAddMemberUseCase>().GetType().Name);
         Assert.Equal("GetMemberUseCase", services.GetRequiredService<IGetMemberUseCase>().GetType().Name);
+        Assert.Equal("SearchMembersUseCase", services.GetRequiredService<ISearchMembersUseCase>().GetType().Name);
         Assert.Equal("ListMemberTypesUseCase", services.GetRequiredService<IListMemberTypesUseCase>().GetType().Name);
         Assert.Equal("ListMemberGroupsUseCase", services.GetRequiredService<IListMemberGroupsUseCase>().GetType().Name);
     }

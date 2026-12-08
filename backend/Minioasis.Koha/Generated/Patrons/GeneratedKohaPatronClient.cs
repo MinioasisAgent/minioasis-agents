@@ -75,6 +75,643 @@ namespace Minioasis.Koha.Generated.Patrons
         partial void ProcessResponse(System.Net.Http.HttpClient client, System.Net.Http.HttpResponseMessage response);
 
         /// <summary>
+        /// List patrons
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `list_borrowers`
+        /// <br/>
+        /// <br/>**Unsortable embeds** (sorting by these +count fields returns a 400 error):
+        /// <br/>- `overdues+count`
+        /// <br/>
+        /// <br/>Minioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002).
+        /// </remarks>
+        /// <param name="patron_id">Search on patron_id</param>
+        /// <param name="cardnumber">Case insensitive search on cardnumber</param>
+        /// <param name="surname">Case insensitive search on surname</param>
+        /// <param name="firstname">Case insensitive search on firstname</param>
+        /// <param name="preferred_name">Case insensitive search on preferred name</param>
+        /// <param name="title">Case insensitive search on title</param>
+        /// <param name="other_name">Case insensitive search on othernames</param>
+        /// <param name="initials">Case insensitive search on initials</param>
+        /// <param name="street_number">Case insensitive search on streetnumber</param>
+        /// <param name="street_type">Case insensitive search on streettype</param>
+        /// <param name="address">Case insensitive search on address</param>
+        /// <param name="address2">Case insensitive search on address2</param>
+        /// <param name="city">Case insensitive search on city</param>
+        /// <param name="state">Case insensitive search on state</param>
+        /// <param name="postal_code">Case insensitive search on zipcode</param>
+        /// <param name="country">Case insensitive search on country</param>
+        /// <param name="email">Case insensitive search on email</param>
+        /// <param name="phone">Case insensitive search on phone</param>
+        /// <param name="mobile">Case insensitive search on mobile</param>
+        /// <param name="fax">Case insensitive search on fax</param>
+        /// <param name="secondary_email">Case insensitive search on secondary_email</param>
+        /// <param name="secondary_phone">Case insensitive search on secondary_phone</param>
+        /// <param name="altaddress_street_number">Case insensitive search on altaddress_street_number</param>
+        /// <param name="altaddress_street_type">Case insensitive search on altaddress_street_type</param>
+        /// <param name="altaddress_address">Case insensitive search on altaddress_address</param>
+        /// <param name="altaddress_address2">Case insensitive search on altaddress_address2</param>
+        /// <param name="altaddress_city">Case insensitive search on altaddress_city</param>
+        /// <param name="altaddress_state">Case insensitive search on altaddress_state</param>
+        /// <param name="altaddress_postal_code">Case insensitive search on altaddress_postal_code</param>
+        /// <param name="altaddress_country">Case insensitive search on altaddress_country</param>
+        /// <param name="altaddress_email">Case insensitive search on altaddress_email</param>
+        /// <param name="altaddress_phone">Case insensitive search on altaddress_phone</param>
+        /// <param name="date_of_birth">Case insensitive search on date_of_birth</param>
+        /// <param name="library_id">Case insensitive search on library_id</param>
+        /// <param name="category_id">Case insensitive search on category_id</param>
+        /// <param name="date_enrolled">Case insensitive search on date_enrolled</param>
+        /// <param name="expiry_date">Case insensitive search on expiry_date</param>
+        /// <param name="incorrect_address">Search on incorrect_address</param>
+        /// <param name="patron_card_lost">Search on patron_card_lost</param>
+        /// <param name="restricted">Filter search by restricted</param>
+        /// <param name="staff_notes">Case insensitive search on staff_notes</param>
+        /// <param name="relationship_type">Case insensitive search on relationship_type</param>
+        /// <param name="gender">Case insensitive search on gender</param>
+        /// <param name="userid">Case insensitive search on userid</param>
+        /// <param name="opac_notes">Case insensitive search on opac_notes</param>
+        /// <param name="altaddress_notes">Case insensitive search on altaddress_notes</param>
+        /// <param name="statistics_1">Case insensitive search on statistics_1</param>
+        /// <param name="statistics_2">Case insensitive search on statistics_2</param>
+        /// <param name="autorenew_checkouts">Search on autorenew_checkouts</param>
+        /// <param name="altcontact_firstname">Case insensitive search on altcontact_firstname</param>
+        /// <param name="altcontact_surname">Case insensitive search on altcontact_surname</param>
+        /// <param name="altcontact_address">Case insensitive search on altcontact_address</param>
+        /// <param name="altcontact_address2">Case insensitive search on altcontact_address2</param>
+        /// <param name="altcontact_city">Case insensitive search on altcontact_city</param>
+        /// <param name="altcontact_state">Case insensitive search on altcontact_state</param>
+        /// <param name="altcontact_postal_code">Case insensitive search on altcontact_postal_code</param>
+        /// <param name="altcontact_country">Case insensitive search on altcontact_country</param>
+        /// <param name="altcontact_phone">Case insensitive search on altcontact_phone</param>
+        /// <param name="sms_number">Case insensitive search on sms_number</param>
+        /// <param name="sms_provider_id">Case insensitive search on sms_provider_id</param>
+        /// <param name="privacy">Search on privacy</param>
+        /// <param name="privacy_guarantor_checkouts">Search on privacy_guarantor_checkouts</param>
+        /// <param name="check_previous_checkout">Case insensitive search on check_previous_checkout</param>
+        /// <param name="updated_on">Search on updated_on</param>
+        /// <param name="last_seen">Case insensitive search on last_seen</param>
+        /// <param name="lang">Case insensitive search on lang</param>
+        /// <param name="login_attempts">Search on login_attempts</param>
+        /// <param name="protected">Search on protected status</param>
+        /// <param name="primary_contact_method">Case insensitive search on primary_contact_method</param>
+        /// <param name="permissions">Required permissions for returned patrons</param>
+        /// <param name="_match">Matching criteria</param>
+        /// <param name="_order_by">Sorting criteria</param>
+        /// <param name="_page">Page number, for paginated object listing</param>
+        /// <param name="_per_page">Page size, for paginated object listing</param>
+        /// <param name="q">Query filter sent as a request parameter</param>
+        /// <param name="x_koha_request_id">Request id header</param>
+        /// <returns>A list of patrons</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<System.Collections.ObjectModel.ObservableCollection<Patron>> ListPatronsAsync(string patron_id, string cardnumber, string surname, string firstname, string preferred_name, string title, string other_name, string initials, string street_number, string street_type, string address, string address2, string city, string state, string postal_code, string country, string email, string phone, string mobile, string fax, string secondary_email, string secondary_phone, string altaddress_street_number, string altaddress_street_type, string altaddress_address, string altaddress_address2, string altaddress_city, string altaddress_state, string altaddress_postal_code, string altaddress_country, string altaddress_email, string altaddress_phone, string date_of_birth, string library_id, string category_id, string date_enrolled, string expiry_date, bool? incorrect_address, bool? patron_card_lost, bool? restricted, string staff_notes, string relationship_type, string gender, string userid, string opac_notes, string altaddress_notes, string statistics_1, string statistics_2, bool? autorenew_checkouts, string altcontact_firstname, string altcontact_surname, string altcontact_address, string altcontact_address2, string altcontact_city, string altcontact_state, string altcontact_postal_code, string altcontact_country, string altcontact_phone, string sms_number, string sms_provider_id, string privacy, string privacy_guarantor_checkouts, string check_previous_checkout, string updated_on, string last_seen, string lang, string login_attempts, bool? @protected, string primary_contact_method, System.Collections.Generic.IEnumerable<string> permissions, _match? _match, System.Collections.Generic.IEnumerable<string> _order_by, int? _page, int? _per_page, System.Collections.Generic.IEnumerable<string> q, int? x_koha_request_id)
+        {
+            return ListPatronsAsync(patron_id, cardnumber, surname, firstname, preferred_name, title, other_name, initials, street_number, street_type, address, address2, city, state, postal_code, country, email, phone, mobile, fax, secondary_email, secondary_phone, altaddress_street_number, altaddress_street_type, altaddress_address, altaddress_address2, altaddress_city, altaddress_state, altaddress_postal_code, altaddress_country, altaddress_email, altaddress_phone, date_of_birth, library_id, category_id, date_enrolled, expiry_date, incorrect_address, patron_card_lost, restricted, staff_notes, relationship_type, gender, userid, opac_notes, altaddress_notes, statistics_1, statistics_2, autorenew_checkouts, altcontact_firstname, altcontact_surname, altcontact_address, altcontact_address2, altcontact_city, altcontact_state, altcontact_postal_code, altcontact_country, altcontact_phone, sms_number, sms_provider_id, privacy, privacy_guarantor_checkouts, check_previous_checkout, updated_on, last_seen, lang, login_attempts, @protected, primary_contact_method, permissions, _match, _order_by, _page, _per_page, q, x_koha_request_id, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// List patrons
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `list_borrowers`
+        /// <br/>
+        /// <br/>**Unsortable embeds** (sorting by these +count fields returns a 400 error):
+        /// <br/>- `overdues+count`
+        /// <br/>
+        /// <br/>Minioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002).
+        /// </remarks>
+        /// <param name="patron_id">Search on patron_id</param>
+        /// <param name="cardnumber">Case insensitive search on cardnumber</param>
+        /// <param name="surname">Case insensitive search on surname</param>
+        /// <param name="firstname">Case insensitive search on firstname</param>
+        /// <param name="preferred_name">Case insensitive search on preferred name</param>
+        /// <param name="title">Case insensitive search on title</param>
+        /// <param name="other_name">Case insensitive search on othernames</param>
+        /// <param name="initials">Case insensitive search on initials</param>
+        /// <param name="street_number">Case insensitive search on streetnumber</param>
+        /// <param name="street_type">Case insensitive search on streettype</param>
+        /// <param name="address">Case insensitive search on address</param>
+        /// <param name="address2">Case insensitive search on address2</param>
+        /// <param name="city">Case insensitive search on city</param>
+        /// <param name="state">Case insensitive search on state</param>
+        /// <param name="postal_code">Case insensitive search on zipcode</param>
+        /// <param name="country">Case insensitive search on country</param>
+        /// <param name="email">Case insensitive search on email</param>
+        /// <param name="phone">Case insensitive search on phone</param>
+        /// <param name="mobile">Case insensitive search on mobile</param>
+        /// <param name="fax">Case insensitive search on fax</param>
+        /// <param name="secondary_email">Case insensitive search on secondary_email</param>
+        /// <param name="secondary_phone">Case insensitive search on secondary_phone</param>
+        /// <param name="altaddress_street_number">Case insensitive search on altaddress_street_number</param>
+        /// <param name="altaddress_street_type">Case insensitive search on altaddress_street_type</param>
+        /// <param name="altaddress_address">Case insensitive search on altaddress_address</param>
+        /// <param name="altaddress_address2">Case insensitive search on altaddress_address2</param>
+        /// <param name="altaddress_city">Case insensitive search on altaddress_city</param>
+        /// <param name="altaddress_state">Case insensitive search on altaddress_state</param>
+        /// <param name="altaddress_postal_code">Case insensitive search on altaddress_postal_code</param>
+        /// <param name="altaddress_country">Case insensitive search on altaddress_country</param>
+        /// <param name="altaddress_email">Case insensitive search on altaddress_email</param>
+        /// <param name="altaddress_phone">Case insensitive search on altaddress_phone</param>
+        /// <param name="date_of_birth">Case insensitive search on date_of_birth</param>
+        /// <param name="library_id">Case insensitive search on library_id</param>
+        /// <param name="category_id">Case insensitive search on category_id</param>
+        /// <param name="date_enrolled">Case insensitive search on date_enrolled</param>
+        /// <param name="expiry_date">Case insensitive search on expiry_date</param>
+        /// <param name="incorrect_address">Search on incorrect_address</param>
+        /// <param name="patron_card_lost">Search on patron_card_lost</param>
+        /// <param name="restricted">Filter search by restricted</param>
+        /// <param name="staff_notes">Case insensitive search on staff_notes</param>
+        /// <param name="relationship_type">Case insensitive search on relationship_type</param>
+        /// <param name="gender">Case insensitive search on gender</param>
+        /// <param name="userid">Case insensitive search on userid</param>
+        /// <param name="opac_notes">Case insensitive search on opac_notes</param>
+        /// <param name="altaddress_notes">Case insensitive search on altaddress_notes</param>
+        /// <param name="statistics_1">Case insensitive search on statistics_1</param>
+        /// <param name="statistics_2">Case insensitive search on statistics_2</param>
+        /// <param name="autorenew_checkouts">Search on autorenew_checkouts</param>
+        /// <param name="altcontact_firstname">Case insensitive search on altcontact_firstname</param>
+        /// <param name="altcontact_surname">Case insensitive search on altcontact_surname</param>
+        /// <param name="altcontact_address">Case insensitive search on altcontact_address</param>
+        /// <param name="altcontact_address2">Case insensitive search on altcontact_address2</param>
+        /// <param name="altcontact_city">Case insensitive search on altcontact_city</param>
+        /// <param name="altcontact_state">Case insensitive search on altcontact_state</param>
+        /// <param name="altcontact_postal_code">Case insensitive search on altcontact_postal_code</param>
+        /// <param name="altcontact_country">Case insensitive search on altcontact_country</param>
+        /// <param name="altcontact_phone">Case insensitive search on altcontact_phone</param>
+        /// <param name="sms_number">Case insensitive search on sms_number</param>
+        /// <param name="sms_provider_id">Case insensitive search on sms_provider_id</param>
+        /// <param name="privacy">Search on privacy</param>
+        /// <param name="privacy_guarantor_checkouts">Search on privacy_guarantor_checkouts</param>
+        /// <param name="check_previous_checkout">Case insensitive search on check_previous_checkout</param>
+        /// <param name="updated_on">Search on updated_on</param>
+        /// <param name="last_seen">Case insensitive search on last_seen</param>
+        /// <param name="lang">Case insensitive search on lang</param>
+        /// <param name="login_attempts">Search on login_attempts</param>
+        /// <param name="protected">Search on protected status</param>
+        /// <param name="primary_contact_method">Case insensitive search on primary_contact_method</param>
+        /// <param name="permissions">Required permissions for returned patrons</param>
+        /// <param name="_match">Matching criteria</param>
+        /// <param name="_order_by">Sorting criteria</param>
+        /// <param name="_page">Page number, for paginated object listing</param>
+        /// <param name="_per_page">Page size, for paginated object listing</param>
+        /// <param name="q">Query filter sent as a request parameter</param>
+        /// <param name="x_koha_request_id">Request id header</param>
+        /// <returns>A list of patrons</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<System.Collections.ObjectModel.ObservableCollection<Patron>> ListPatronsAsync(string patron_id, string cardnumber, string surname, string firstname, string preferred_name, string title, string other_name, string initials, string street_number, string street_type, string address, string address2, string city, string state, string postal_code, string country, string email, string phone, string mobile, string fax, string secondary_email, string secondary_phone, string altaddress_street_number, string altaddress_street_type, string altaddress_address, string altaddress_address2, string altaddress_city, string altaddress_state, string altaddress_postal_code, string altaddress_country, string altaddress_email, string altaddress_phone, string date_of_birth, string library_id, string category_id, string date_enrolled, string expiry_date, bool? incorrect_address, bool? patron_card_lost, bool? restricted, string staff_notes, string relationship_type, string gender, string userid, string opac_notes, string altaddress_notes, string statistics_1, string statistics_2, bool? autorenew_checkouts, string altcontact_firstname, string altcontact_surname, string altcontact_address, string altcontact_address2, string altcontact_city, string altcontact_state, string altcontact_postal_code, string altcontact_country, string altcontact_phone, string sms_number, string sms_provider_id, string privacy, string privacy_guarantor_checkouts, string check_previous_checkout, string updated_on, string last_seen, string lang, string login_attempts, bool? @protected, string primary_contact_method, System.Collections.Generic.IEnumerable<string> permissions, _match? _match, System.Collections.Generic.IEnumerable<string> _order_by, int? _page, int? _per_page, System.Collections.Generic.IEnumerable<string> q, int? x_koha_request_id, System.Threading.CancellationToken cancellationToken)
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+
+                    if (x_koha_request_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-koha-request-id", ConvertToString(x_koha_request_id, System.Globalization.CultureInfo.InvariantCulture));
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "patrons"
+                    urlBuilder_.Append("patrons");
+                    urlBuilder_.Append('?');
+                    if (patron_id != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("patron_id")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(patron_id, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (cardnumber != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("cardnumber")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(cardnumber, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (surname != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("surname")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(surname, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (firstname != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("firstname")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(firstname, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (preferred_name != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("preferred_name")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(preferred_name, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (title != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("title")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(title, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (other_name != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("other_name")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(other_name, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (initials != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("initials")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(initials, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (street_number != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("street_number")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(street_number, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (street_type != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("street_type")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(street_type, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (address != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("address")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(address, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (address2 != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("address2")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(address2, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (city != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("city")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(city, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (state != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("state")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(state, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (postal_code != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("postal_code")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(postal_code, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (country != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("country")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(country, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (email != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("email")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(email, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (phone != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("phone")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(phone, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (mobile != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("mobile")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(mobile, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (fax != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("fax")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(fax, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (secondary_email != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("secondary_email")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(secondary_email, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (secondary_phone != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("secondary_phone")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(secondary_phone, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_street_number != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_street_number")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_street_number, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_street_type != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_street_type")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_street_type, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_address != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_address")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_address, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_address2 != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_address2")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_address2, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_city != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_city")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_city, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_state != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_state")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_state, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_postal_code != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_postal_code")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_postal_code, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_country != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_country")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_country, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_email != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_email")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_email, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_phone != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_phone")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_phone, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (date_of_birth != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("date_of_birth")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(date_of_birth, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (library_id != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("library_id")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(library_id, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (category_id != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("category_id")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(category_id, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (date_enrolled != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("date_enrolled")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(date_enrolled, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (expiry_date != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("expiry_date")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(expiry_date, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (incorrect_address != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("incorrect_address")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(incorrect_address, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (patron_card_lost != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("patron_card_lost")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(patron_card_lost, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (restricted != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("restricted")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(restricted, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (staff_notes != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("staff_notes")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(staff_notes, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (relationship_type != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("relationship_type")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(relationship_type, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (gender != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("gender")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(gender, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (userid != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("userid")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(userid, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (opac_notes != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("opac_notes")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(opac_notes, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altaddress_notes != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altaddress_notes")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altaddress_notes, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (statistics_1 != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("statistics_1")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(statistics_1, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (statistics_2 != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("statistics_2")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(statistics_2, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (autorenew_checkouts != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("autorenew_checkouts")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(autorenew_checkouts, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_firstname != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_firstname")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_firstname, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_surname != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_surname")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_surname, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_address != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_address")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_address, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_address2 != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_address2")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_address2, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_city != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_city")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_city, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_state != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_state")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_state, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_postal_code != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_postal_code")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_postal_code, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_country != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_country")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_country, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (altcontact_phone != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("altcontact_phone")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(altcontact_phone, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (sms_number != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("sms_number")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(sms_number, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (sms_provider_id != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("sms_provider_id")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(sms_provider_id, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (privacy != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("privacy")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(privacy, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (privacy_guarantor_checkouts != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("privacy_guarantor_checkouts")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(privacy_guarantor_checkouts, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (check_previous_checkout != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("check_previous_checkout")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(check_previous_checkout, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (updated_on != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("updated_on")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(updated_on, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (last_seen != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("last_seen")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(last_seen, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (lang != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("lang")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(lang, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (login_attempts != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("login_attempts")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(login_attempts, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (@protected != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("protected")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(@protected, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (primary_contact_method != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("primary_contact_method")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(primary_contact_method, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (permissions != null)
+                    {
+                        bool isAfterFirst = false;
+                        foreach (var item_ in permissions)
+                        {
+                            if (!isAfterFirst)
+                            {
+                                urlBuilder_.Append(System.Uri.EscapeDataString("permissions")).Append('=');
+                            }
+                            urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append(',');
+                            isAfterFirst = true;
+                        }
+                        if (isAfterFirst)
+                        {
+                            urlBuilder_.Length--;
+                            urlBuilder_.Append('&');
+                        }
+                    }
+                    if (_match != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_match")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_match, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (_order_by != null)
+                    {
+                        bool isAfterFirst = false;
+                        foreach (var item_ in _order_by)
+                        {
+                            if (!isAfterFirst)
+                            {
+                                urlBuilder_.Append(System.Uri.EscapeDataString("_order_by")).Append('=');
+                            }
+                            urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append(',');
+                            isAfterFirst = true;
+                        }
+                        if (isAfterFirst)
+                        {
+                            urlBuilder_.Length--;
+                            urlBuilder_.Append('&');
+                        }
+                    }
+                    if (_page != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_page")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_page, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (_per_page != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_per_page")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_per_page, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (q != null)
+                    {
+                            foreach (var item_ in q) { urlBuilder_.Append(System.Uri.EscapeDataString("q")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append('&'); }
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<System.Collections.ObjectModel.ObservableCollection<Patron>>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Authentication required", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Access forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Under maintenance", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new KohaServiceException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Add patron
         /// </summary>
         /// <remarks>

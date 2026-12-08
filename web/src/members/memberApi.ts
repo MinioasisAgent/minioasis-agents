@@ -4,15 +4,17 @@ import {
   isAddedMember,
   isMemberGroupList,
   isMemberRecord,
+  isMemberSearchResult,
   isMemberTypeList,
   type AddedMember,
   type MemberGroup,
   type MemberRecord,
+  type MemberSearchResult,
   type MemberType,
   type NewMember,
 } from "./answers";
 
-/** The four calls of brief 003, through the one API client (FE-005). */
+/** The four calls of brief 003 and the search of brief 006, through the one API client (FE-005). */
 
 export function loadMemberLists(
   signal: AbortSignal,
@@ -47,5 +49,16 @@ export function addMember(member: NewMember): Promise<Outcome<AddedMember>> {
   return settle(
     () => api.POST("/api/v1/members", { body: member }),
     isAddedMember,
+  );
+}
+
+/** Searches members by card number, name, IC, or mobile. The text goes in the body, never in the address (brief 006, part 4). */
+export function searchMembers(
+  text: string,
+  signal: AbortSignal,
+): Promise<Outcome<MemberSearchResult>> {
+  return settle(
+    () => api.POST("/api/v1/members/search", { body: { text }, signal }),
+    isMemberSearchResult,
   );
 }

@@ -113,8 +113,9 @@ type FocusRequest =
 /** Marks the element that holds a field's label, control, and message. */
 const fieldAttribute = "data-member-field";
 
+// Brief 003, part 2, step 7, as brief 006, part 2, step 9, changed it.
 const mayHaveBeenAdded =
-  "The member may have been added. Choose Add member again. If the answer is then IC already registered, a member with this IC is in Koha. Ask the maintainer to check that record.";
+  "The member may have been added. Before you choose Add member again, search for the IC in Find member. If the member is listed, the add worked: do not add again, and tell the maintainer to check the enrolment fee. If not, choose Add member again.";
 
 function AddMemberForm({
   memberTypes,
