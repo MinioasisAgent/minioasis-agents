@@ -75,8 +75,9 @@ public sealed class MemberSearchTestKohaChecks
         // Rule 2.1: the card number with a leading zero.
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, "0" + zhiHaoCard)));
 
-        // Rule 2.2: the IC in other letter case.
+        // Rule 2.2: the IC in other letter case, and typed with a hyphen and a space in it.
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, $"mo{unique.ToLowerInvariant()}")));
+        Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, $"mo-{unique[..6]} {unique[6..].ToLowerInvariant()}")));
 
         // Rule 2.3: the last digits of the mobile number; the staff patron with the same number is left out (rule 3).
         Assert.Equal([zhiHao.ToString(CultureInfo.InvariantCulture)], Ids(await SearchAsync(host, digits[3..])));
