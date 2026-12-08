@@ -422,6 +422,113 @@
         }
       }
     },
+      "/api/v1/members/search": {
+        "post": {
+          "operationId": "searchMembers",
+          "summary": "Find members by card number, name, IC, or mobile number",
+          "description": "Brief 006. Reads Koha's patron categories and searches Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are never returned.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/RequestedWith"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberSearch"
+                },
+                "example": {
+                  "text": "tan mei"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The search ran. members holds at most 50 matches, ordered by last name, first name, and Koha number; total counts every match. members is empty and total is 0 when nothing matches.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/MemberSearchResult"
+                  },
+                  "example": {
+                    "total": 1,
+                    "members": [
+                      {
+                        "id": "42",
+                        "cardNumber": "1043",
+                        "firstName": "Mei Ling",
+                        "lastName": "Tan",
+                        "chineseName": "\u9648\u7f8e\u73b2",
+                        "ic": "900101-01-1234",
+                        "mobile": "012-345 6789",
+                        "memberTypeName": "Adult",
+                        "expiryDate": "2027-12-04",
+                        "expired": false
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "The request is not valid, checked without a call to Koha. members.invalid_request: the content type is not application/json, the body is not a JSON object, or text is missing or not a string. members.invalid_search: the text, without the white space around it, is empty or has more than 100 characters.",
+              "content": {
+                "application/problem+json": {
+                  "schema": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Problem"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "status",
+                          "code"
+                        ],
+                        "properties": {
+                          "status": {
+                            "const": 400
+                          },
+                          "code": {
+                            "enum": [
+                              "members.invalid_request",
+                              "members.invalid_search"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "example": {
+                    "status": 400,
+                    "title": "Invalid search",
+                    "detail": "Type from 1 to 100 characters.",
+                    "code": "members.invalid_search"
+                  }
+                }
+              }
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthenticated"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "500": {
+              "$ref": "#/components/responses/ServerFailure"
+            },
+            "502": {
+              "$ref": "#/components/responses/ServerFailure"
+            },
+            "503": {
+              "$ref": "#/components/responses/ServerFailure"
+            }
+          }
+        }
+      },
     "/api/v1/member-types": {
       "get": {
         "operationId": "listMemberTypes",
@@ -1392,7 +1499,122 @@
             "description": "An amount from 0 to 999.99."
           }
         }
-      }
+      },
+        "MemberSearch": {
+          "type": "object",
+          "description": "A member search (brief 006, part 3).",
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest must have 1 to 100 characters."
+            }
+          }
+        },
+        "MemberSearchResult": {
+          "type": "object",
+          "description": "The result of a member search (brief 006, part 3).",
+          "required": [
+            "total",
+            "members"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The number of all members that match, which can be more than the length of members."
+            },
+            "members": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "$ref": "#/components/schemas/MemberSummary"
+              }
+            }
+          }
+        },
+        "MemberSummary": {
+          "type": "object",
+          "description": "One member in a search result (brief 006).",
+          "required": [
+            "id",
+            "cardNumber",
+            "firstName",
+            "lastName",
+            "chineseName",
+            "ic",
+            "mobile",
+            "memberTypeName",
+            "expiryDate",
+            "expired"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Koha's patron_id, as a decimal string. The member's page is /members/{id}."
+            },
+            "cardNumber": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none."
+            },
+            "firstName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when Koha holds none."
+            },
+            "lastName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when Koha holds none."
+            },
+            "chineseName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when Koha holds none."
+            },
+            "ic": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when Koha holds none."
+            },
+            "mobile": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when Koha holds none."
+            },
+            "memberTypeName": {
+              "type": "string",
+              "description": "The name of the member's patron category, or its code when the category has no name in Koha."
+            },
+            "expiryDate": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "YYYY-MM-DD. null when Koha holds none."
+            },
+            "expired": {
+              "type": "boolean",
+              "description": "Koha's own expired value of the patron."
+            }
+          }
+        }
     }
   }
 }
