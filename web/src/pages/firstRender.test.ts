@@ -180,3 +180,32 @@ test("Back to the find member page shows the same text and result, and a row ope
     "tan mei",
   );
 });
+
+test("each history entry of the find member page gets its own page, so that choosing it again in the sidebar starts empty", () => {
+  // The test environment has no DOM to click in, so this reads the element the
+  // page returns: a page keyed on the history entry is mounted afresh, with an
+  // empty box, whenever the entry changes at the same address.
+  const keys: (string | null)[] = [];
+  function Probe() {
+    const element = FindMemberPage();
+    keys.push(element.key);
+    return element;
+  }
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [{ pathname: "/members", key: "sidebar" }] },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, {
+          path: "/members",
+          element: createElement(Probe),
+        }),
+      ),
+    ),
+  );
+
+  expect(keys).toEqual(["sidebar"]);
+  expect(html).toContain("Card number, name, IC, or mobile");
+});

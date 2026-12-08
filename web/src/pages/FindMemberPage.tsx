@@ -24,9 +24,18 @@ import {
   type SearchView,
 } from "@/members/memberSearch";
 
-/** The find member page, `/members` (brief 006, part 2). */
+/**
+ * The find member page, `/members` (brief 006, part 2). Each history entry
+ * gets its own page: choosing "Find member" in the sidebar while the page
+ * shows makes a new entry at the same address, which starts the search over,
+ * and Back to an older entry shows that entry's remembered search (step 8).
+ */
 export function FindMemberPage() {
   const entry = useLocation().key;
+  return <FindMemberSearch key={entry} entry={entry} />;
+}
+
+function FindMemberSearch({ entry }: { entry: string }) {
   const inputId = useId();
   const messageId = `${inputId}-message`;
   // Back from a member's page shows the same text and result again (step 8).
