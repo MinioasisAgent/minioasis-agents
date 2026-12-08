@@ -1,11 +1,13 @@
 # Access: Level 2
-# Last Updated: 2026-12-05
+# Last Updated: 2026-12-08
 
-# The deployment of Minioasis: the backend and the frontend's nginx, built on
-# the server with `docker compose up -d --build` (docs/deploying.md). The same
-# files deploy the testing copy and production. What differs is the machine,
-# the code checked out there, the values in .env, the web address, and its
-# Cloudflare Access application (docs/deploying.md, section 9).
+# The deployment of Minioasis: the backend and the frontend's nginx, pulled as
+# the images that CI published from master (.github/workflows/publish-images.yml)
+# and started with `docker compose pull && docker compose up -d`
+# (docs/deploying.md). The same file deploys the testing copy and production.
+# What differs is the machine, the values in .env (MINIOASIS_IMAGE_OWNER names
+# whose images to pull), the web address, and its Cloudflare Access application
+# (docs/deploying.md, section 9).
 #
 # Both services use the machine's network (network_mode: host). Brief 001
 # accepts plain http to Koha only for localhost, and FE-004 requires nginx and
@@ -26,7 +28,7 @@ name: minioasis
 
 services:
   backend:
-    build: ./backend
+    image: ghcr.io/${MINIOASIS_IMAGE_OWNER:?}/minioasis-backend:latest
     network_mode: host
     # Of the names in .env, the container receives only those named here. The
     # seven MINIOASIS_* settings take their values from .env, which Compose
@@ -55,7 +57,7 @@ services:
         max-file: "5"
 
   web:
-    build: ./web
+    image: ghcr.io/${MINIOASIS_IMAGE_OWNER:?}/minioasis-web:latest
     network_mode: host
     depends_on:
       - backend

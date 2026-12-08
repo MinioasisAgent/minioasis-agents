@@ -1,7 +1,7 @@
 # Access: Level 2
 # Last Updated: 2026-12-08
 
-# Builds the two images of compose.yaml, the backend and the frontend's nginx,
+# Builds the two images of docker-compose.yml, the backend and the frontend's nginx,
 # after the Checks workflow has passed on a commit pushed to master, and pushes
 # them to GitHub's container registry (ghcr.io) under the repository's owner:
 #
@@ -77,8 +77,8 @@ jobs:
           prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/minioasis"
           for service in backend web; do
             image="$prefix-$service"
-            # --pull takes the newest base image under each tag, as on the
-            # server (docs/deploying.md, section 8). The source label links
+            # --pull takes the newest base image under each tag, so that each
+            # image carries its base's security fixes. The source label links
             # the package to this repository on GitHub.
             docker build --pull \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \

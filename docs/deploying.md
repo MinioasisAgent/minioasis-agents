@@ -3,13 +3,13 @@
 
 # Deploying Minioasis
 
-How the maintainer deploys Minioasis on a server with Docker Compose. The same files deploy both copies of Minioasis: the testing copy, on the test Koha's own server, and production, on the server that runs production Koha. What differs between the two is the machine, the code that is checked out there, the values in `.env`, the web address, and that address's Cloudflare Access application (section 9). How to build and run the application on a development machine is in `docs/running.md`.
+How the maintainer deploys Minioasis on a server with Docker Compose. The same files deploy both copies of Minioasis: the testing copy, on the test Koha's own server, and production, on the server that runs production Koha. What differs between the two is the machine, the values in `.env` (which name whose images run), the web address, and that address's Cloudflare Access application (section 9). How to build and run the application on a development machine is in `docs/running.md`.
 
 ## 1. What runs where
 
-`compose.yaml`, at the top of the repository, defines two services. The server builds both images itself with `docker compose up -d --build`. Separately, once the Checks workflow has passed on a commit pushed to `master`, CI builds the same two images and pushes them to GitHub's container registry, as public packages, as `ghcr.io/<owner>/minioasis-backend` and `ghcr.io/<owner>/minioasis-web`, tagged with the commit SHA, and with `latest` while that commit is still `master`'s newest (`.github/workflows/publish-images.yml`). The server does not use those images yet.
+`docker-compose.yml`, at the top of the repository, defines two services. The server does not build them: once the Checks workflow has passed on a commit pushed to `master`, CI builds both images and pushes them to GitHub's container registry as public packages, `ghcr.io/<owner>/minioasis-backend` and `ghcr.io/<owner>/minioasis-web`, tagged with the commit SHA, and with `latest` while that commit is still `master`'s newest (`.github/workflows/publish-images.yml`). The server pulls the `latest` images of the owner that `MINIOASIS_IMAGE_OWNER` in `.env` names: `minioasisagent` for the testing copy, `goldbeluga` for production.
 
-| Service | Image | Listens on | Built from |
+| Service | Image | Listens on | Built by CI from |
 | --- | --- | --- | --- |
 | `backend` | Minioasis.Api on the ASP.NET Core 10 runtime, run as the image's non-root user `app` | `127.0.0.1:5000` | `backend/Dockerfile` |
 | `web` | nginx 1.30, which serves the frontend's built files and passes `/api/` to the backend (`FE-004`) | `127.0.0.1:8090` | `web/Dockerfile`, with `web/nginx/minioasis.conf` |
@@ -20,7 +20,7 @@ Koha runs on the same machine, outside Docker. Cloudflare Tunnel, which already 
 
 - What is decided: neither container gets a network of its own. Each one shares the machine's network, so `127.0.0.1` inside a container is the machine's `127.0.0.1`.
 - Why: brief 001 accepts plain `http` to Koha only for `localhost`, `127.0.0.1`, and `[::1]`, and `FE-004` requires nginx and the backend to listen on localhost only. On Docker's own network, `127.0.0.1` inside a container is the container itself, so neither requirement could be met without a change to brief 001.
-- What follows for the connections: the backend reaches Koha at `http://127.0.0.1:<Koha's port>` with no change to its code, nginx calls the backend at `127.0.0.1:5000`, and Cloudflare Tunnel reaches nginx at `127.0.0.1:8090`. No port is published, because each service binds its own listening address on `127.0.0.1`. `compose.yaml` sets the backend's address, `ASPNETCORE_URLS`, under `environment`, and passes the backend only the seven `MINIOASIS_*` names from `.env`, each named on its own line. Any other name in `.env` does not reach the backend's container. So a name in `.env` that ASP.NET Core would read as a listening address, such as `URLS`, `DOTNET_URLS`, `ASPNETCORE_URLS`, or `Kestrel__Endpoints__Http__Url`, leaves the backend on `127.0.0.1:5000`; this was tested with all four names set to addresses on `0.0.0.0`. Docker Compose also reads its own variables from `.env`, such as `COMPOSE_FILE`, which can add another Compose file and so change any setting; `.env` must hold only the seven settings. The ports 5000 and 8090 must be free on the machine. Koha's packages put both of an instance's sites, the OPAC and the staff interface, on port 80 by default and tell them apart by name, and 8080 is a port that many installations choose for the staff interface; 8090 avoids both.
+- What follows for the connections: the backend reaches Koha at `http://127.0.0.1:<Koha's port>` with no change to its code, nginx calls the backend at `127.0.0.1:5000`, and Cloudflare Tunnel reaches nginx at `127.0.0.1:8090`. No port is published, because each service binds its own listening address on `127.0.0.1`. `docker-compose.yml` sets the backend's address, `ASPNETCORE_URLS`, under `environment`, and passes the backend only the seven `MINIOASIS_*` names from `.env`, each named on its own line. Any other name in `.env` does not reach the backend's container. So a name in `.env` that ASP.NET Core would read as a listening address, such as `URLS`, `DOTNET_URLS`, `ASPNETCORE_URLS`, or `Kestrel__Endpoints__Http__Url`, leaves the backend on `127.0.0.1:5000`; this was tested with all four names set to addresses on `0.0.0.0`. Docker Compose also reads its own variables from `.env`, such as `COMPOSE_FILE`, which can add another Compose file and so change any setting; `.env` must hold only the eight settings of section 6. The ports 5000 and 8090 must be free on the machine. Koha's packages put both of an instance's sites, the OPAC and the staff interface, on port 80 by default and tell them apart by name, and 8080 is a port that many installations choose for the staff interface; 8090 avoids both.
 - What follows for isolation: the containers are less isolated from the machine than on Docker's own network. A process in either container can reach every service that listens on the machine, including Koha's database and memcached, which Koha's packages run on the machine's `127.0.0.1`. This is accepted because the two containers run only two small services, built from code that the maintainer reviews before it reaches production, on a machine that the maintainer controls. The backend needs no access to the database or memcached, and holds no credentials for the database.
 
 ## 2. Install Docker
@@ -57,13 +57,9 @@ sudo chown "$USER": /opt/minioasis
   cd /opt/minioasis
   ```
 
-  The deployment files exist on `master` from the merge of the pull request that added them. No `ready/*` branch that existed before that merge holds them: `ready/001-get-item` to `ready/004-manage-member-types` were cut earlier. So the testing copy runs `master` until the next `ready/*` branch is cut, which will be the first that holds the files. To try such a branch, check it out:
+  The testing copy stays on `master`. The images it runs come from `master` in any case (section 1), so checking out a `ready/*` branch would not change the code that runs.
 
-  ```bash
-  git switch --detach origin/ready/<NNN>-<short-name>
-  ```
-
-Production receives the deployment files with the first transfer after their merge (`docs/transfer.md`), because a transfer carries everything that its `ready/*` branch holds.
+Production receives `docker-compose.yml` and the image workflow with the first transfer after their merge (`docs/transfer.md`). Its images exist only after the production repository's own workflow has published them from its `master`, which is private: set each of its two packages to public once on GitHub, or the server cannot pull them without signing in. In this repository, the very first publish run was refused by the registry for the second, still new package and passed on a re-run; if the production repository's first run fails the same way, re-run it once.
 
 ## 4. Create the Access application
 
@@ -111,7 +107,7 @@ unset KOHA_ID KOHA_SECRET
 
 ## 6. Create `.env` and start
 
-`.env` holds the backend's seven settings, and two of them are secrets. Create it from the example, readable only by its owner:
+`.env` holds the image owner and the backend's seven settings, and two of them are secrets. Create it from the example, readable only by its owner:
 
 ```bash
 cp .env.example .env
@@ -122,6 +118,7 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 
 | Setting | Value |
 | --- | --- |
+| `MINIOASIS_IMAGE_OWNER` | Whose images to pull, in lowercase: `minioasisagent` for the testing copy, `goldbeluga` for production |
 | `MINIOASIS_KOHA_BASE_URL` | `http://127.0.0.1:<port>`, with the port that section 5 found |
 | `MINIOASIS_KOHA_CLIENT_ID`, `MINIOASIS_KOHA_CLIENT_SECRET` | The service account's API key (`koha-config.md`, section 1) |
 | `MINIOASIS_KOHA_LIBRARY_ID` | The code of the library in Koha that new members belong to |
@@ -129,12 +126,13 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of this deployment's Access application, from section 4 |
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one staff email, the same one that the Access application's policy admits |
 
-Put a value in single quotes if it holds a `$` sign, a `#` sign, or a space, for example `MINIOASIS_KOHA_CLIENT_SECRET='a$b#c'`. In an unquoted value, Docker Compose reads `$` as the start of a variable, and cuts the value at a space that is followed by `#`, because it reads the rest as a comment. Write any other value without quotes. `.env` holds only these seven settings: `compose.yaml` passes the backend no other name from it (section 1). If a setting is missing or empty, every `docker compose` command, `ps`, `logs`, and `down` included, stops with an error that names it, so a broken `.env` must be repaired before Compose can show or stop the containers. A variable of the same name that is exported in the shell overrides the value in `.env`, so the shell that runs `docker compose` must export none of the seven settings; `docs/running.md` tells a developer to export them, which is right on a development machine and wrong here. `.env` is never committed: `.gitignore` ignores it. The command `docker compose config` prints the values, secrets included, so do not paste its output anywhere.
+Put a value in single quotes if it holds a `$` sign, a `#` sign, or a space, for example `MINIOASIS_KOHA_CLIENT_SECRET='a$b#c'`. In an unquoted value, Docker Compose reads `$` as the start of a variable, and cuts the value at a space that is followed by `#`, because it reads the rest as a comment. Write any other value without quotes. `.env` holds only these eight settings: `docker-compose.yml` uses `MINIOASIS_IMAGE_OWNER` only in the images' names, and passes the backend only the other seven (section 1). If a setting is missing or empty, every `docker compose` command, `ps`, `logs`, and `down` included, stops with an error that names it, so a broken `.env` must be repaired before Compose can show or stop the containers. A variable of the same name that is exported in the shell overrides the value in `.env`, so the shell that runs `docker compose` must export none of the eight settings; `docs/running.md` tells a developer to export them, which is right on a development machine and wrong here. `.env` is never committed: `.gitignore` ignores it. The command `docker compose config` prints the values, secrets included, so do not paste its output anywhere.
 
-Then build the images and start the containers:
+Then pull the images and start the containers:
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose ps
 ```
 
@@ -162,26 +160,18 @@ Then open the address in a browser. Cloudflare Access asks for the Google sign-i
 
 ## 8. Update, read the logs, and stop
 
-**Update.** Get the new code, then build the images and restart the containers:
+**Update.** Get the newest deployment files, then pull the newest published images and restart the containers whose image changed:
 
-- **Production:**
+```bash
+git pull
+docker compose pull && docker compose up -d
+```
 
-  ```bash
-  git pull
-  docker compose build --pull && docker compose up -d
-  ```
+The images are those of `master`'s newest commit that passed the Checks workflow; the branch that is checked out on the server supplies only `docker-compose.yml` and the documentation.
 
-- **The testing copy,** which checks out a branch of `origin` directly, without a local branch of its own:
+A server set up before 2026-12-08 has no `MINIOASIS_IMAGE_OWNER` in its `.env`: add that line once (section 6) before the first `docker compose pull`, or every `docker compose` command stops with an error that names it. If its checkout is detached from an earlier `git switch --detach`, run `git switch master` once, so that `git pull` works.
 
-  ```bash
-  git fetch origin
-  git switch --detach origin/master
-  docker compose build --pull && docker compose up -d
-  ```
-
-  Once a `ready/*` branch holds the deployment files (section 3), use `origin/ready/<NNN>-<short-name>` in place of `origin/master` to try that branch.
-
-`--pull` fetches the newest image under each base image's tag, so that the security fixes of that release line reach the new images: the .NET SDK and the ASP.NET Core runtime 10.0 (`10.0`), Node.js 22 (`22-alpine`), and nginx 1.30 (`1.30-alpine`). A new major version of Node.js, such as Node.js 24, a new minor version of .NET or nginx, such as nginx 1.31, and any new major version need a change to the Dockerfile; `22-alpine` follows Node.js 22's minor versions by itself. Without `--pull`, Docker builds on the base images that it already holds. Docker keeps the old images; `docker image prune` removes those that no container uses.
+Each CI build runs `docker build --pull`, which fetches the newest image under each base image's tag, so that the security fixes of that release line reach the next published images: the .NET SDK and the ASP.NET Core runtime 10.0 (`10.0`), Node.js 22 (`22-alpine`), and nginx 1.30 (`1.30-alpine`). A new major version of Node.js, a new minor version of .NET or nginx, and any new major version need a change to the Dockerfile. Docker on the server keeps the old images; `docker image prune` removes those that no container uses.
 
 **Read the logs.** Each service writes its log to Docker:
 
@@ -203,7 +193,7 @@ docker compose logs -f
   So the path and query of every API request reach the backend's log. Today the paths of Minioasis's routes hold only Koha's record numbers, such as the number of an item or of a member (`/api/v1/members/{id}`), and member type codes, and no route of Minioasis takes a query parameter. The backend's calls to Koha carry such numbers, and the name of a fixed list of values, in their paths; their queries, which hold only options of a list, such as the number of entries per page, are not logged. So a member's number in Koha can appear in the log, but no name, address, or other contact detail does. Beyond those lines, an accepted request logs nothing about the person (brief 002, part 3). No line holds the Koha client secret, a Koha access token, a whole Cloudflare Access token, a token's email, or the configured email (briefs 001 and 002, part 3 of each). The backend's logging levels are unchanged by the deployment; whether to quiet ASP.NET Core's and the HTTP client's lines is an open question for the maintainer (`docs/STATE.md`).
 - **`web`:** the image's startup lines, nginx's `[notice]` startup lines, and nginx's error log. Nginx keeps no access log (`web/nginx/minioasis.conf`), because the access log line of the nginx image holds the staff member's IP address, which Cloudflare passes in `X-Forwarded-For`. The path and query of each API request still reach the backend's log, as above. An error line, for example when the backend does not answer, holds as its client `127.0.0.1`, which is `cloudflared`, not the staff member; the request line, with its path and query; the address of the backend that nginx called, again with the path and query; the deployment's web address as `host`; and the page that made the request as `referrer`. It does not hold `X-Forwarded-For`.
 
-`compose.yaml` limits each service's log to five files of 10 MB, so that the logs cannot fill the machine's disk. Older lines are lost.
+`docker-compose.yml` limits each service's log to five files of 10 MB, so that the logs cannot fill the machine's disk. Older lines are lost.
 
 **Change a setting.** Edit `.env`, then run `docker compose up -d`. Compose recreates the backend's container with the new values.
 
@@ -211,12 +201,13 @@ docker compose logs -f
 
 ## 9. The testing copy and production
 
-The two deployments use the same `compose.yaml`, the same Dockerfiles, the same nginx configuration, and the same commands. Only these differ:
+The two deployments use the same `docker-compose.yml` and the same commands. Only these differ:
 
 | What | Testing copy | Production |
 | --- | --- | --- |
 | Machine | The test Koha's own server | The server that runs production Koha |
-| Code | This repository, at a `ready/*` branch that holds the deployment files, or at `master` (section 3) | The production repository |
+| Deployment files | This repository, at `master` (section 3) | The production repository |
+| Images (`MINIOASIS_IMAGE_OWNER`) | `minioasisagent`, built from this repository's `master` | `goldbeluga`, built from the production repository's `master` |
 | `.env` | The test Koha's port, API key, and library; the testing copy's team domain and audience tag | Production Koha's port, API key, and library; production's team domain and audience tag |
 | Web address | Its own address | Its own address |
 | Access application | Its own, for the testing copy's address, with its own audience tag | Its own, for production's address, with its own audience tag |
