@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-08
 
 # Koha configuration
 
@@ -77,3 +77,23 @@ These preferences decide what the overdue fine does in Koha. Minioasis works wit
 | `ManualRenewalPeriodBase` | Whether the renewal days of a member type count from the loan's due date or from the day of the renewal. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-04): the service account created the category `SPIKE` with a name, an enrolment fee of 30, a membership length of 12 months, and the category type "Adult" (201); it set and read the seven circulation rules of brief 004 for `SPIKE`, all libraries, and all item types (200); a new patron of `SPIKE`, created directly in Koha, owed 30 at once, and Koha refused a loan with "Checkout not authorized (DEBT)" until a payment of 30 was recorded.
+
+## 4. Lend a book
+
+Needed by brief 007 (`docs/briefs/007-lend-a-book.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `circulate: circulate_remaining_permissions`. A superlibrarian has it. | Minioasis lends a book with Koha's `POST /checkouts`, which needs this permission. |
+
+Minioasis never confirms a loan that Koha wants confirmed; it refuses it (brief 007, part 3, rule 5). These preferences turn a refusal into a question that Koha's own screen would ask, so with Minioasis they decide what is refused. Minioasis works with any value, and the maintainer chooses:
+
+| System preference | Effect when it is on, with Minioasis |
+| --- | --- |
+| `AllowTooManyOverride`, `AllowFineOverride`, `AllFinesNeedOverride` | Over the book limit, or owing money: the loan is refused either way. With `AllFinesNeedOverride` on, a member who owes any amount at all cannot borrow. |
+| `CheckPrevCheckout` | A member who borrowed the same title before cannot borrow it again. |
+| `CircConfirmItemParts` | A book that has accompanying materials recorded cannot be lent. |
+| `AllowMultipleIssuesOnABiblio` (when it is off) | A member cannot borrow a second copy of the same title. |
+| `AutoReturnCheckedOutItems` | A book still on loan to another member is returned from that member and lent, instead of being refused. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-08): the service account lent a book (201, due in 14 days by the default rule) and was refused for an expired member, a book already on loan to the same member, and a book on loan to another member; the same member borrowed two copies of one title. `GET /sysprefs` read the test Koha's values: `AllowTooManyOverride` 1, `AllowFineOverride` 0, `AllFinesNeedOverride` 1, `CheckPrevCheckout` `hardno`, `CircConfirmItemParts` 0, `AllowMultipleIssuesOnABiblio` 1, `AutoReturnCheckedOutItems` 0, `noissuescharge` 5. With `AllFinesNeedOverride` at 1, a member who owes any amount cannot borrow in Minioasis; the maintainer may set it to 0, so that only an amount above `noissuescharge` blocks a loan.
