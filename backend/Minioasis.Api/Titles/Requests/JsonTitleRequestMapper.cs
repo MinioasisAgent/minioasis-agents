@@ -6,11 +6,11 @@ using System.Text.Json;
 namespace Minioasis.Api.Titles.Requests;
 
 /// <summary>
-/// Converts the bodies of <c>addTitle</c> and <c>addCopy</c> into the requests of their use cases. It decides nothing
-/// about a field's value: it reports each field as a string, as absent, or as not valid, and Application applies every
-/// rule of brief 013, part 3 (CD-002). A field is not valid when its value is of the wrong JSON type, or when it is a
-/// JSON string that cannot be read as text, because it holds an unpaired surrogate escape such as <c>"\ud800"</c> or
-/// bytes that are not valid UTF-8.
+/// Converts the bodies of <c>addTitle</c> and <c>updateTitle</c>, and of <c>addCopy</c> and <c>updateCopy</c>, into the
+/// requests of their use cases. It decides nothing about a field's value: it reports each field as a string, as
+/// absent, or as not valid, and Application applies every rule of brief 013, part 3 (CD-002). A field is not valid
+/// when its value is of the wrong JSON type, or when it is a JSON string that cannot be read as text, because it holds
+/// an unpaired surrogate escape such as <c>"\ud800"</c> or bytes that are not valid UTF-8.
 /// </summary>
 internal static class JsonTitleRequestMapper
 {

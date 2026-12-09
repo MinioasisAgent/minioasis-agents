@@ -1,0 +1,225 @@
+import { useEffect, type ReactNode, type RefObject } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import type { Problems } from "@/members/addMemberForm";
+import type { Choice } from "./editTitle";
+import type { TitleFormField, TitleFormValues } from "./titleForm";
+
+/**
+ * The title's fields of brief 013, part 2, step 2, which the add title form
+ * and the edit title form (brief 014, part 2, step 1) share.
+ */
+
+/** Where the focus goes next: the first field that fails a check, a new copy row, or the place that a refused title chose. */
+export type FocusRequest =
+  | { kind: "field"; field: TitleFormField }
+  | { kind: "after-failure"; field: TitleFormField | undefined };
+
+/** Marks the element that holds a field's label, control, and message. */
+const fieldAttribute = "data-title-field";
+
+export type TitleControls = RefObject<
+  Partial<Record<TitleFormField, HTMLElement | null>>
+>;
+
+/**
+ * Moves the focus as `request` says. After a refused title, the panel above
+ * the form is shown first, and the field that the answer names, or else the
+ * panel, takes the focus (brief 003, part 2, step 5).
+ */
+export function useTitleFocus(
+  request: FocusRequest | undefined,
+  controls: TitleControls,
+  failurePanel: RefObject<HTMLDivElement | null>,
+) {
+  useEffect(() => {
+    if (request === undefined) {
+      return;
+    }
+    if (request.kind === "field") {
+      const control = controls.current[request.field];
+      control?.focus();
+      control
+        ?.closest(`[${fieldAttribute}]`)
+        ?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (request.field === undefined) {
+      failurePanel.current?.focus({ preventScroll: true });
+    } else {
+      controls.current[request.field]?.focus({ preventScroll: true });
+    }
+  }, [request, controls, failurePanel]);
+}
+
+/** What each field of a title form needs: its identifiers, its marks, and its box with its message. */
+export interface TitleFieldKit {
+  controlId: (field: TitleFormField) => string;
+  marks: (field: TitleFormField) => {
+    id: string;
+    ref: (element: HTMLElement | null) => void;
+    "aria-invalid": true | undefined;
+    "aria-describedby": string | undefined;
+  };
+  fieldBox: (
+    field: TitleFormField,
+    children: ReactNode,
+    className?: string,
+  ) => ReactNode;
+}
+
+export function titleFieldKit({
+  formId,
+  problems,
+  invalidField,
+  controls,
+}: {
+  formId: string;
+  /** The message of each field that fails a check (FE-007). */
+  problems: Problems<TitleFormField>;
+  /** The field that the backend's answer named (brief 003, part 2, step 5). */
+  invalidField: TitleFormField | undefined;
+  controls: TitleControls;
+}): TitleFieldKit {
+  const controlId = (field: TitleFormField) => `${formId}-${field}`;
+  const messageId = (field: TitleFormField) => `${formId}-${field}-message`;
+  return {
+    controlId,
+    marks: (field) => ({
+      id: controlId(field),
+      ref: (element) => {
+        controls.current[field] = element;
+      },
+      "aria-invalid":
+        problems[field] !== undefined || field === invalidField || undefined,
+      "aria-describedby":
+        problems[field] === undefined ? undefined : messageId(field),
+    }),
+    fieldBox: (field, children, className = "") => (
+      <div
+        className={`flex flex-col gap-1.5 ${className}`}
+        {...{ [fieldAttribute]: field }}
+      >
+        {children}
+        {problems[field] !== undefined && (
+          <p id={messageId(field)} className="text-small text-destructive">
+            {problems[field]}
+          </p>
+        )}
+      </div>
+    ),
+  };
+}
+
+type TitleTextField = Exclude<keyof TitleFormValues, "copies">;
+
+/**
+ * The nine fields of the title, in the order of the form. While the form
+ * waits for an answer, every field keeps its normal look: a text field is
+ * read-only, and a change of a list is ignored by `onChange` (FE-007).
+ * `children` follow the fields in the same grid.
+ */
+export function TitleFields({
+  kit,
+  values,
+  sending,
+  materialTypes,
+  languages,
+  bindings,
+  onChange,
+  children,
+}: {
+  kit: TitleFieldKit;
+  values: TitleFormValues;
+  sending: boolean;
+  materialTypes: readonly Choice[];
+  languages: readonly Choice[];
+  bindings: readonly Choice[];
+  onChange: (field: TitleTextField, value: string) => void;
+  children?: ReactNode;
+}) {
+  const { controlId, marks, fieldBox } = kit;
+
+  const textField = (
+    field: "title" | "isbn" | "classMark" | "author" | "publisher" | "subject",
+    label: string,
+    required = false,
+    className = "",
+  ) =>
+    fieldBox(
+      field,
+      <>
+        <Label htmlFor={controlId(field)}>{label}</Label>
+        <Input
+          type="text"
+          autoComplete="off"
+          value={values[field]}
+          readOnly={sending}
+          onChange={(event) => {
+            onChange(field, event.target.value);
+          }}
+          aria-required={required || undefined}
+          {...marks(field)}
+        />
+      </>,
+      className,
+    );
+
+  const listField = (
+    field: "materialTypeId" | "languageId" | "binding",
+    label: string,
+    placeholder: string,
+    choices: readonly Choice[],
+    required = false,
+  ) =>
+    fieldBox(
+      field,
+      <>
+        <Label htmlFor={controlId(field)}>{label}</Label>
+        {/* A select has no read-only state: a change while the form waits
+            is ignored. */}
+        <NativeSelect
+          value={values[field]}
+          onChange={(event) => {
+            onChange(field, event.target.value);
+          }}
+          aria-readonly={sending || undefined}
+          aria-required={required || undefined}
+          {...marks(field)}
+        >
+          <NativeSelectOption value="">{placeholder}</NativeSelectOption>
+          {choices.map((choice) => (
+            <NativeSelectOption key={choice.id} value={choice.id}>
+              {choice.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </>,
+    );
+
+  return (
+    <div className="grid grid-cols-3 items-start gap-x-6 gap-y-2.5">
+      {textField("title", "Title", true, "col-span-2")}
+      {listField(
+        "materialTypeId",
+        "Material type",
+        "Choose a material type",
+        materialTypes,
+        true,
+      )}
+      {textField("isbn", "ISBN")}
+      {textField("classMark", "Class mark")}
+      {textField("author", "Author")}
+      {textField("publisher", "Publisher")}
+      {textField("subject", "Subject")}
+      {listField("languageId", "Language", "Not given", languages)}
+      {listField("binding", "Binding", "Not given", bindings)}
+      {children}
+    </div>
+  );
+}

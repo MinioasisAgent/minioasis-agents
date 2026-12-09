@@ -1,15 +1,18 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Xunit;
 
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The titles that one check creates on the test Koha through the application, and the handwritten calls that read
-/// their items and remove them (TS-013). The paths come from the official contract: getBiblioItems, deleteItem, and
-/// deleteBiblio. The application never makes the clean-up calls.
+/// The titles that one check creates on the test Koha, through the application or by hand, and the handwritten calls
+/// that create a record, read a record and its items, and remove them (TS-013). The paths come from the official
+/// contract: addBiblio, getBiblio, addBiblioItem, getBiblioItems, deleteItem, and deleteBiblio. The application never
+/// makes the clean-up calls.
 /// </summary>
 internal sealed class TestKohaTitles(HttpClient client) : IAsyncDisposable
 {
@@ -22,6 +25,56 @@ internal sealed class TestKohaTitles(HttpClient client) : IAsyncDisposable
 
     /// <summary>Records a title that the check created, so that it and its items are removed even when an assertion fails.</summary>
     public void Created(string titleId) => created.Add(int.Parse(titleId, CultureInfo.InvariantCulture));
+
+    /// <summary>Forgets a title that the check deleted itself, so that the clean-up does not look for it.</summary>
+    public void Deleted(string titleId) => created.Remove(int.Parse(titleId, CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// Creates a record with the leader of brief 013, rule 7, and <paramref name="fields"/>, a JSON array of
+    /// MARC-in-JSON fields, without the application, and records it for the clean-up.
+    /// </summary>
+    public async Task<string> CreateRecordAsync(string fields)
+    {
+        using var content = new StringContent(
+            $$"""{"leader":"00000nam a22000007a 4500","fields":{{fields}}}""",
+            Encoding.UTF8);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/marc-in-json");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "biblios") { Content = content };
+        request.Headers.Add("x-confirm-not-duplicate", "1");
+        using var response = await client.SendAsync(request, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var titleId = (await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None))
+            .GetProperty("id").GetInt32().ToString(CultureInfo.InvariantCulture);
+        Created(titleId);
+        return titleId;
+    }
+
+    /// <summary>Creates an item of the title without the application, with the given item type, and returns its number.</summary>
+    public async Task<int> CreateItemAsync(string titleId, string itemTypeId)
+    {
+        using var response = await client.PostAsJsonAsync(
+            $"biblios/{titleId}/items",
+            new
+            {
+                external_id = UniqueBarcode(),
+                home_library_id = TestKohaHost.LibraryId,
+                holding_library_id = TestKohaHost.LibraryId,
+                item_type_id = itemTypeId,
+            },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None)).GetProperty("item_id").GetInt32();
+    }
+
+    /// <summary>Koha's own record of the title, as MARC-in-JSON, read without the application.</summary>
+    public async Task<JsonElement> RecordAsync(string titleId)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"biblios/{titleId}");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/marc-in-json"));
+        using var response = await client.SendAsync(request, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
+    }
 
     /// <summary>Koha's own record of the title's items, read without the application.</summary>
     public async Task<IReadOnlyList<JsonElement>> ItemsAsync(string titleId)

@@ -1,0 +1,309 @@
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { expect, test } from "vitest";
+import { noAnswer, type Failure } from "@/api/failure";
+import { changesSavedState } from "@/members/editMember";
+import type { TitleRecord } from "@/titles/answers";
+import { CopyEditFailure } from "@/titles/CopyListRow";
+import { editTitleChoices, titleRemovedState } from "@/titles/editTitle";
+import { EditTitleFailure } from "@/titles/EditTitleForm";
+import { CopyRemovalPanel, TitleCopies } from "@/titles/TitleCopies";
+import { AddTitlePage } from "./AddTitlePage";
+import { EditTitleContent } from "./EditTitlePage";
+import { RemoveTitleFailure, TitlePage } from "./TitlePage";
+
+/**
+ * The pages of brief 014, part 2, as each draws one state. The server
+ * renderer runs no effect and no event, so no load or request starts.
+ */
+
+const record: TitleRecord = {
+  id: "42",
+  title: "光之書",
+  materialType: { id: "MAP", name: "MAP" },
+  isbn: "9789570812345",
+  classMark: "851.486",
+  author: "羅智成",
+  publisher: null,
+  subject: null,
+  language: { id: "chi", name: "Chinese" },
+  binding: "Leather",
+  copies: [],
+};
+
+function inRouter(element: ReactElement, path = "/", state?: unknown) {
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      {
+        initialEntries: [
+          { pathname: path, ...(state === undefined ? {} : { state }) },
+        ],
+      },
+      element,
+    ),
+  );
+}
+
+function page(
+  path: string,
+  pattern: string,
+  element: ReactElement,
+  state?: unknown,
+) {
+  return inRouter(
+    createElement(
+      Routes,
+      null,
+      createElement(Route, { path: pattern, element }),
+    ),
+    path,
+    state,
+  );
+}
+
+const edit = (state: Parameters<typeof EditTitleContent>[0]["state"]) =>
+  inRouter(
+    createElement(EditTitleContent, { state, onTryAgain: () => undefined }),
+  );
+
+const button = (html: string, text: string) =>
+  new RegExp(`(<button\\b[^>]*>)${text}</button>`).exec(html)?.[1] ?? "";
+
+function expectNothingDisabled(html: string) {
+  expect(html).not.toMatch(/\sdisabled[=\s>]/);
+  expect(html).not.toMatch(/aria-disabled="true"|\sdata-disabled[=\s>]/);
+}
+
+const serverFailures: [Failure, string][] = [
+  [{ kind: "internal", status: 500 }, "Internal error"],
+  [{ kind: "internal", status: 502 }, "Internal error"],
+  [{ kind: "internal", status: 503 }, "Internal error"],
+  [noAnswer, "No answer from Minioasis"],
+];
+
+test("the edit page shows Loading… and no form until the title and both lists have loaded (step 1)", () => {
+  const html = edit({ kind: "loading" });
+
+  expect(html).toContain("Loading…");
+  expect(html).not.toContain("<form");
+});
+
+test("a missing title shows Title not found without Try again; another failure offers Try again (step 1)", () => {
+  const missing = edit({
+    kind: "not-found",
+    failure: {
+      kind: "problem",
+      status: 404,
+      title: "Title not found",
+      detail: "No title was found with identifier 42.",
+      code: "titles.not_found",
+    },
+  });
+  expect(missing).toContain("Title not found");
+  expect(missing).not.toContain("Try again");
+
+  const failed = edit({ kind: "failed", failure: noAnswer });
+  expect(failed).toContain("No answer from Minioasis");
+  expect(button(failed, "Try again")).not.toBe("");
+});
+
+test("the edit form holds the title's values, selects a value that is not in its list, and has Save changes and Cancel, but no photo or copies (step 1)", () => {
+  const html = edit({
+    kind: "ready",
+    title: record,
+    choices: editTitleChoices(
+      record,
+      [{ id: "BK", name: "Book" }],
+      [{ id: "chi", name: "Chinese" }],
+    ),
+  });
+
+  expect(html).toMatch(/<input\b[^>]*value="光之書"/);
+  expect(html).toMatch(/<input\b[^>]*value="851.486"/);
+  expect(html).toMatch(
+    /<option\b[^>]*value="MAP" selected="">MAP \(not in the list\)<\/option>/,
+  );
+  expect(html).toMatch(
+    /<option\b[^>]*value="Leather" selected="">Leather \(not in the list\)<\/option>/,
+  );
+  expect(html).toMatch(
+    /<option\b[^>]*value="chi" selected="">Chinese<\/option>/,
+  );
+  expect(html).not.toContain("chi (not in the list)");
+  expect(button(html, "Save changes")).toMatch(/type="submit"/);
+  expect(html).toMatch(/<a\b[^>]*href="\/titles\/42"[^>]*>Cancel<\/a>/);
+  expect(html).not.toContain("Cover photo");
+  expect(html).not.toContain("Copies");
+  expect(html).not.toContain("This field is required.");
+  expectNothingDisabled(html);
+});
+
+test("after a server failure or no usable answer to Save changes, the failure is followed by the line about saving again (step 3)", () => {
+  for (const [failure, shown] of serverFailures) {
+    const html = renderToStaticMarkup(
+      createElement(EditTitleFailure, { failure }),
+    );
+    expect(html).toContain(shown);
+    expect(html).toContain(
+      "The changes may not have been saved. Choose Save changes again: saving the same values twice is safe.",
+    );
+  }
+
+  const refused = renderToStaticMarkup(
+    createElement(EditTitleFailure, {
+      failure: {
+        kind: "problem",
+        status: 400,
+        title: "Invalid ISBN",
+        detail: "The ISBN must have 13 digits.",
+        code: "titles.invalid_isbn",
+      },
+    }),
+  );
+  expect(refused).toContain("Invalid ISBN");
+  expect(refused).not.toContain("may not have been saved");
+});
+
+test("the title's page has Edit and Remove title, and shows Changes saved only after a save (steps 1 and 2)", () => {
+  const plain = page("/titles/42", "/titles/:id", createElement(TitlePage));
+  expect(plain).toMatch(/<a\b[^>]*href="\/titles\/42\/edit"[^>]*>Edit<\/a>/);
+  expect(button(plain, "Remove title")).not.toBe("");
+  expect(plain).not.toContain("Changes saved");
+  expectNothingDisabled(plain);
+
+  const saved = page(
+    "/titles/42",
+    "/titles/:id",
+    createElement(TitlePage),
+    changesSavedState,
+  );
+  expect(saved).toContain("Changes saved");
+});
+
+test("each copy row has Edit and Remove (steps 4 and 5)", () => {
+  const html = renderToStaticMarkup(
+    createElement(TitleCopies, {
+      titleId: "42",
+      copies: [
+        { id: "17", barcode: "B000123", shelfMark: null },
+        { id: "18", barcode: "B000124", shelfMark: "851.486" },
+      ],
+      busy: false,
+      reloadFailure: undefined,
+      onCopiesChanged: () => undefined,
+    }),
+  );
+
+  for (const barcode of ["B000123", "B000124"]) {
+    expect(html).toMatch(
+      new RegExp(
+        `<button\\b[^>]*aria-label="Edit copy ${barcode}"[^>]*>Edit</button>`,
+      ),
+    );
+    expect(html).toMatch(
+      new RegExp(
+        `<button\\b[^>]*aria-label="Remove copy ${barcode}"[^>]*>Remove</button>`,
+      ),
+    );
+  }
+  expectNothingDisabled(html);
+});
+
+test("after a copy's Save, a refusal shows as it is, and a server failure or no usable answer adds 'Choose Save again' (step 4)", () => {
+  const refused = renderToStaticMarkup(
+    createElement(CopyEditFailure, {
+      view: {
+        kind: "refused",
+        failure: {
+          kind: "problem",
+          status: 409,
+          title: "Barcode already in use",
+          code: "titles.barcode_in_use",
+        },
+      },
+    }),
+  );
+  expect(refused).toContain("Barcode already in use");
+  expect(refused).not.toContain("Choose Save again");
+
+  for (const [failure, shown] of serverFailures) {
+    const html = renderToStaticMarkup(
+      createElement(CopyEditFailure, { view: { kind: "unknown", failure } }),
+    );
+    expect(html).toContain(shown);
+    expect(html).toContain(
+      "The change may not have been saved. Choose Save again.",
+    );
+  }
+});
+
+test("above the list, a removal shows Copy removed, a refusal its text, and a server failure the line about removing again (step 5)", () => {
+  const draw = (view: Parameters<typeof CopyRemovalPanel>[0]["view"]) =>
+    renderToStaticMarkup(createElement(CopyRemovalPanel, { view }));
+
+  expect(draw({ kind: "none" })).toBe("");
+  expect(draw({ kind: "removed" })).toContain("Copy removed");
+
+  const onLoan = draw({
+    kind: "refused",
+    reloads: false,
+    failure: {
+      kind: "problem",
+      status: 409,
+      title: "Copy on loan",
+      detail: "This copy is on loan. Return it first.",
+      code: "titles.copy_on_loan",
+    },
+  });
+  expect(onLoan).toContain("This copy is on loan. Return it first.");
+  expect(onLoan).not.toContain("may have been removed");
+
+  for (const [failure, shown] of serverFailures) {
+    const html = draw({ kind: "unknown", failure });
+    expect(html).toContain(shown);
+    expect(html).toContain(
+      "The copy may have been removed. If it is still in the list, choose Remove again.",
+    );
+  }
+});
+
+test("a title with copies shows Remove its copies first; a server failure or no usable answer adds the line about reloading (step 6)", () => {
+  const hasCopies = renderToStaticMarkup(
+    createElement(RemoveTitleFailure, {
+      failure: {
+        kind: "problem",
+        status: 409,
+        title: "Title has copies",
+        detail: "Remove its copies first.",
+        code: "titles.has_copies",
+      },
+    }),
+  );
+  expect(hasCopies).toContain("Remove its copies first.");
+  expect(hasCopies).not.toContain("may have been removed");
+
+  for (const [failure, shown] of serverFailures) {
+    const html = renderToStaticMarkup(
+      createElement(RemoveTitleFailure, { failure }),
+    );
+    expect(html).toContain(shown);
+    expect(html).toContain(
+      "The title may have been removed. Reload the page to see.",
+    );
+  }
+});
+
+test("after a title is removed, the add title page shows Title removed (step 6)", () => {
+  const removed = page(
+    "/titles/new",
+    "/titles/new",
+    createElement(AddTitlePage),
+    titleRemovedState,
+  );
+  expect(removed).toContain("Title removed");
+
+  const plain = page("/titles/new", "/titles/new", createElement(AddTitlePage));
+  expect(plain).not.toContain("Title removed");
+});

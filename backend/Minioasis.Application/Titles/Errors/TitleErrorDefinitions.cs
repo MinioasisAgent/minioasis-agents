@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
-/// The errors of the title capability that a client can act on (brief 013, part 3).
+/// The errors of the title capability that a client can act on (brief 013, part 3; brief 014, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class TitleErrorDefinitions
@@ -52,4 +52,22 @@ public static class TitleErrorDefinitions
 
     public static readonly ApplicationErrorDefinition BarcodeInUse =
         new("titles.barcode_in_use", ApplicationErrorCategory.Conflict);
+
+    public static readonly ApplicationErrorDefinition InvalidCopyIdentifier =
+        new("titles.invalid_copy_identifier", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition CopyNotFound =
+        new("titles.copy_not_found", ApplicationErrorCategory.NotFound);
+
+    public static readonly ApplicationErrorDefinition HasCopies =
+        new("titles.has_copies", ApplicationErrorCategory.Conflict);
+
+    public static readonly ApplicationErrorDefinition CopyOnLoan =
+        new("titles.copy_on_loan", ApplicationErrorCategory.Conflict);
+
+    public static readonly ApplicationErrorDefinition CopyReserved =
+        new("titles.copy_reserved", ApplicationErrorCategory.Conflict);
+
+    public static readonly ApplicationErrorDefinition CopyNotRemoved =
+        new("titles.copy_not_removed", ApplicationErrorCategory.Conflict);
 }

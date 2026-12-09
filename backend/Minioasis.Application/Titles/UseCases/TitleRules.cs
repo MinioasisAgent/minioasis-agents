@@ -1,3 +1,4 @@
+using Minioasis.Application.Items.Models;
 using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Models;
 using System.Globalization;
@@ -34,4 +35,10 @@ internal static class TitleRules
             ["id"] = titleId.Value.ToString(CultureInfo.InvariantCulture)
         };
 
+    /// <summary>The value for the placeholder <c>{copyId}</c> of <c>titles.copy_not_found</c> (brief 014, part 3).</summary>
+    public static Dictionary<string, string> CopyIdentifierMetadata(ItemId copyId) =>
+        new()
+        {
+            ["copyId"] = copyId.ToString()
+        };
 }

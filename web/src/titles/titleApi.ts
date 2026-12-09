@@ -1,5 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
+import { isNoContent } from "@/memberTypes/memberTypeApi";
 import {
   isCopy,
   isLanguageList,
@@ -17,7 +18,7 @@ import {
   type TitleSummary,
 } from "./answers";
 
-/** The six calls of brief 013, through the one API client (FE-005). */
+/** The calls of briefs 013 and 014, through the one API client (FE-005). */
 
 export function loadTitleLists(
   signal: AbortSignal,
@@ -74,5 +75,61 @@ export function addCopy(
         body: copy,
       }),
     isCopy,
+  );
+}
+
+/**
+ * Changes the title `id` (brief 014, part 2, step 2). Like every write, it
+ * takes no abort signal. Sending the same values again is safe.
+ */
+export function updateTitle(
+  id: string,
+  title: NewTitle,
+): Promise<Outcome<undefined>> {
+  return settle(
+    () =>
+      api.PUT("/api/v1/titles/{id}", {
+        params: { path: { id } },
+        body: title,
+      }),
+    isNoContent,
+  );
+}
+
+/** Removes the title `id`, which must have no copies (brief 014, part 2, step 6). */
+export function deleteTitle(id: string): Promise<Outcome<undefined>> {
+  return settle(
+    () => api.DELETE("/api/v1/titles/{id}", { params: { path: { id } } }),
+    isNoContent,
+  );
+}
+
+/** Changes the barcode and shelf mark of the copy `copyId` (brief 014, part 2, step 4). */
+export function updateCopy(
+  titleId: string,
+  copyId: string,
+  copy: NewCopy,
+): Promise<Outcome<undefined>> {
+  return settle(
+    () =>
+      api.PUT("/api/v1/titles/{id}/copies/{copyId}", {
+        params: { path: { id: titleId, copyId } },
+        body: copy,
+      }),
+    isNoContent,
+  );
+}
+
+/** Removes the copy `copyId` from Koha (brief 014, part 2, step 5). */
+export function deleteCopy(
+  titleId: string,
+  copyId: string,
+): Promise<Outcome<undefined>> {
+  return settle(
+    () =>
+      api.DELETE("/api/v1/titles/{id}/copies/{copyId}", {
+        params: { path: { id: titleId, copyId } },
+      }),
+    isNoContent,
   );
 }

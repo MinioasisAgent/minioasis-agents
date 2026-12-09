@@ -324,6 +324,123 @@
         },
         "description": "**Required permissions:**\n- `editcatalogue`: `edit_items`"
       }
+    },
+    "/biblios/{biblio_id}/items/{item_id}": {
+      "put": {
+        "x-mojo-to": "Biblios#update_item",
+        "operationId": "updateBiblioItem",
+        "tags": [
+          "biblios"
+        ],
+        "summary": "Update an item for a biblio",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/biblio_id_pp"
+          },
+          {
+            "$ref": "#/components/parameters/item_id_pp"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/item"
+              }
+            }
+          },
+          "description": "A JSON object containing information about the item",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Item updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/item"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "editcatalogue": "edit_items"
+          }
+        },
+        "description": "**Required permissions:**\n- `editcatalogue`: `edit_items`"
+      }
     }
   },
   "components": {
@@ -402,6 +519,15 @@
         "in": "header",
         "name": "x-koha-request-id",
         "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "item_id_pp": {
+        "description": "Internal item identifier",
+        "in": "path",
+        "name": "item_id",
+        "required": true,
         "schema": {
           "type": "integer"
         }

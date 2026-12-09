@@ -3,6 +3,7 @@ import { AppShell } from "@/app/AppShell";
 import { AddMemberPage } from "@/pages/AddMemberPage";
 import { AddTitlePage } from "@/pages/AddTitlePage";
 import { EditMemberPage } from "@/pages/EditMemberPage";
+import { EditTitlePage } from "@/pages/EditTitlePage";
 import { FindMemberPage } from "@/pages/FindMemberPage";
 import { HomePage } from "@/pages/HomePage";
 import { MemberPage } from "@/pages/MemberPage";
@@ -25,6 +26,7 @@ export function App() {
           <Route path="returns" element={<ReturnBooksPage />} />
           <Route path="titles/new" element={<AddTitlePage />} />
           <Route path="titles/:id" element={<TitlePage />} />
+          <Route path="titles/:id/edit" element={<EditTitlePage />} />
           <Route path="member-types" element={<MemberTypesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

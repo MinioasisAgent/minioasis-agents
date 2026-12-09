@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application;
+using Minioasis.Application.Covers.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Shared.Http;
@@ -13,7 +14,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
 /// The Koha integration as Api registers it, pointed at the test Koha, with the Cloudflare Access headers added
-/// and every exchange recorded.
+/// and every exchange recorded. The cover storage, which removing a title also calls, is a stand-in that holds nothing.
 /// </summary>
 internal sealed class TestKohaHost : IDisposable
 {
@@ -40,6 +41,7 @@ internal sealed class TestKohaHost : IDisposable
         collection.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
         collection.AddApplication();
         collection.AddKohaIntegration(configuration);
+        collection.AddSingleton<ICoverStorageGateway, TestKohaCoverStorage>();
 
         var oauth = collection.AddHttpClient(KohaClientNames.OAuth).AddHttpMessageHandler(() => OAuth);
         if (rewriting is not null)

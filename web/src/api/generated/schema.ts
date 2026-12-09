@@ -793,11 +793,8 @@ export interface components {
             subject?: string | null;
             /** @description The id of a Language. */
             languageId?: string | null;
-            /**
-             * @description The binding, written to MARC 020 $q.
-             * @enum {string|null}
-             */
-            binding?: "paperback" | "hardcover" | "thread-bound" | "spiral" | null;
+            /** @description The binding, written to MARC 020 $q. addTitle accepts paperback, hardcover, thread-bound, or spiral. updateTitle also accepts the binding that the record holds now (brief 014, rule 2). */
+            binding?: string | null;
         };
         /** @description The title that Koha created. */
         TitleCreated: {

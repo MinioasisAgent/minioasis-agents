@@ -121,7 +121,7 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void Resolves_the_six_title_gateways_to_their_koha_adapters()
+    public void Resolves_the_ten_title_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
@@ -132,6 +132,10 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaListRecentTitlesAdapter>(scope.ServiceProvider.GetRequiredService<IListRecentTitlesGateway>());
         Assert.IsType<KohaGetTitleAdapter>(scope.ServiceProvider.GetRequiredService<IGetTitleGateway>());
         Assert.IsType<KohaAddCopyAdapter>(scope.ServiceProvider.GetRequiredService<IAddCopyGateway>());
+        Assert.IsType<KohaUpdateTitleAdapter>(scope.ServiceProvider.GetRequiredService<IUpdateTitleGateway>());
+        Assert.IsType<KohaDeleteTitleAdapter>(scope.ServiceProvider.GetRequiredService<IDeleteTitleGateway>());
+        Assert.IsType<KohaUpdateCopyAdapter>(scope.ServiceProvider.GetRequiredService<IUpdateCopyGateway>());
+        Assert.IsType<KohaDeleteCopyAdapter>(scope.ServiceProvider.GetRequiredService<IDeleteCopyGateway>());
     }
 
     [Fact]

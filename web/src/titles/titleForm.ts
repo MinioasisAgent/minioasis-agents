@@ -37,7 +37,8 @@ export interface TitleFormValues {
   publisher: string;
   subject: string;
   languageId: string;
-  binding: "" | Binding;
+  /** A binding of rule 5, or on the edit form the value that the title holds (brief 014, rule 2). */
+  binding: string;
   copies: CopyRow[];
 }
 
@@ -231,6 +232,8 @@ export function newTitleRequest(values: TitleFormValues): NewTitle {
     }
   }
   if (values.binding !== "") {
+    // On the edit form, the binding may also be a value that the title already
+    // holds, which updateTitle accepts (brief 014, rule 2).
     request.binding = values.binding;
   }
   return request;

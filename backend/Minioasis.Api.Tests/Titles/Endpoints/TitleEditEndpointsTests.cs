@@ -1,0 +1,309 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Minioasis.Api.Tests.Covers.TestDoubles;
+using Minioasis.Api.Tests.Shared;
+using Minioasis.Api.Tests.Shared.TestDoubles;
+using Minioasis.Api.Tests.Titles.TestDoubles;
+using Minioasis.Application.Covers.Abstractions;
+using Minioasis.Application.Covers.Outcomes;
+using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Outcomes;
+using Minioasis.Application.Titles.Results;
+using System.Net;
+using System.Text;
+using Xunit;
+
+namespace Minioasis.Api.Tests.Titles.Endpoints;
+
+/// <summary>
+/// The four routes of brief 014 through the real endpoints, mapper, and use cases, with only the gateways replaced
+/// (TS-005).
+/// </summary>
+public sealed class TitleEditEndpointsTests
+{
+    private const string Title = """
+        { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-5", "binding": "paperback" }
+        """;
+
+    [Fact]
+    public async Task Edits_a_title_answers_204_without_a_body_and_the_route_value_and_the_body_reach_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42", Title);
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(
+            ["readTitleRecord 42", "updateTitle 42", "listCopyMaterialTypes 42", "setCopyMaterialType 42 17 BK"],
+            host.Edit.Calls);
+        Assert.Equal(("光之書", "9789570812345", "paperback"), (host.Edit.SentTitle!.Title, host.Edit.SentTitle.Isbn, host.Edit.SentTitle.Binding));
+    }
+
+    [Theory]
+    [InlineData("""{"title":" ","materialTypeId":"BK"}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","isbn":"12"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X.")]
+    [InlineData("""["x"]""", "titles.invalid_request", "Invalid request", "The request must be a JSON object.")]
+    public async Task Rule_2_an_invalid_body_answers_400_with_its_text_without_calling_koha(string body, string code, string title, string detail)
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42", body);
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, code, title, detail);
+        Assert.Empty(host.Calls);
+    }
+
+    [Fact]
+    public async Task Edit_of_a_title_that_koha_does_not_have_answers_404_with_its_number()
+    {
+        var host = new Gateways();
+        host.Edit.TitleRecordResult = TitleRecordGatewayResult.Failed(GetTitleOutcome.NotFound);
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42", Title);
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.NotFound, "titles.not_found", "Title not found", "No title was found with identifier 42.");
+    }
+
+    [Fact]
+    public async Task Removes_a_title_answers_204_and_deletes_its_cover()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["deleteTitle 42"], host.Edit.Calls);
+        Assert.Equal(["delete standard 42", "delete thumbnail 42"], host.Covers.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_7_a_failure_of_the_storage_still_answers_204()
+    {
+        var host = new Gateways();
+        host.Covers.WriteOutcome = CoverWriteOutcome.Unavailable;
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42");
+
+        await AssertNoContentAsync(response);
+    }
+
+    [Theory]
+    [InlineData(DeleteTitleOutcome.HasCopies, HttpStatusCode.Conflict, "titles.has_copies", "Title has copies", "Remove its copies first.")]
+    [InlineData(DeleteTitleOutcome.NotFound, HttpStatusCode.NotFound, "titles.not_found", "Title not found", "No title was found with identifier 42.")]
+    public async Task Rule_7_a_refused_removal_of_a_title_answers_with_its_text(
+        DeleteTitleOutcome outcome,
+        HttpStatusCode status,
+        string code,
+        string title,
+        string detail)
+    {
+        var host = new Gateways();
+        host.Edit.DeleteTitleResult = outcome;
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42");
+
+        await ProblemAssert.HasShapeAsync(response, status, code, title, detail);
+        Assert.Empty(host.Covers.Calls);
+    }
+
+    [Fact]
+    public async Task Edits_a_copy_answers_204_and_both_route_values_and_the_body_reach_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":" B2 ","shelfMark":""}""");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["updateCopy 42 17"], host.Edit.Calls);
+        Assert.Equal(("B2", null), (host.Edit.SentCopy!.Barcode, host.Edit.SentCopy.ShelfMark));
+    }
+
+    [Theory]
+    [InlineData(UpdateCopyOutcome.BarcodeInUse, HttpStatusCode.Conflict, "titles.barcode_in_use", "Barcode already in use", "Another copy already has the barcode B2.")]
+    [InlineData(UpdateCopyOutcome.CopyNotFound, HttpStatusCode.NotFound, "titles.copy_not_found", "Copy not found", "No copy was found with identifier 17.")]
+    public async Task Rule_5_a_refused_edit_of_a_copy_answers_with_its_text(
+        UpdateCopyOutcome outcome,
+        HttpStatusCode status,
+        string code,
+        string title,
+        string detail)
+    {
+        var host = new Gateways();
+        host.Edit.UpdateCopyResult = outcome;
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2"}""");
+
+        await ProblemAssert.HasShapeAsync(response, status, code, title, detail);
+    }
+
+    [Fact]
+    public async Task Removes_a_copy_answers_204_after_reading_it()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42/copies/17");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["getItem 17", "deleteCopy 17"], host.Edit.Calls);
+    }
+
+    [Theory]
+    [InlineData(DeleteCopyOutcome.OnLoan, "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Return it first.")]
+    [InlineData(DeleteCopyOutcome.Reserved, "titles.copy_reserved", "Copy reserved", "This copy is reserved for a reader. Ask the maintainer.")]
+    [InlineData(DeleteCopyOutcome.Refused, "titles.copy_not_removed", "Copy not removed", "Koha did not remove this copy. Ask the maintainer.")]
+    public async Task Rule_6_a_refused_removal_of_a_copy_answers_409_with_its_text(DeleteCopyOutcome outcome, string code, string title, string detail)
+    {
+        var host = new Gateways();
+        host.Edit.DeleteCopyResult = outcome;
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42/copies/17");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, code, title, detail);
+    }
+
+    public static TheoryData<string, string, string> InvalidNumbers => new()
+    {
+        { "PUT", "/api/v1/titles/042", "titles.invalid_identifier" },
+        { "DELETE", "/api/v1/titles/0", "titles.invalid_identifier" },
+        { "PUT", "/api/v1/titles/x/copies/17", "titles.invalid_identifier" },
+        { "DELETE", "/api/v1/titles/42/copies/2147483648", "titles.invalid_copy_identifier" },
+        { "PUT", "/api/v1/titles/42/copies/017", "titles.invalid_copy_identifier" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidNumbers))]
+    public async Task Rule_1_an_invalid_number_answers_400_without_calling_koha(string method, string path, string code)
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, new HttpMethod(method), path, method == "PUT" ? """{"barcode":"B1"}""" : null);
+
+        var title = code == "titles.invalid_identifier" ? "Invalid title identifier" : "Invalid copy identifier";
+        var detail = code == "titles.invalid_identifier"
+            ? "The title identifier must be a valid positive identifier."
+            : "The copy identifier must be a valid positive identifier.";
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, code, title, detail);
+        Assert.Empty(host.Calls);
+    }
+
+    public static TheoryData<string, HttpStatusCode> KohaFailures()
+    {
+        var data = new TheoryData<string, HttpStatusCode>();
+        foreach (var route in new[] { "update title", "delete title", "update copy", "delete copy" })
+        {
+            data.Add(route, HttpStatusCode.InternalServerError);
+            data.Add(route, HttpStatusCode.BadGateway);
+            data.Add(route, HttpStatusCode.ServiceUnavailable);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(KohaFailures))]
+    public async Task Rule_8_masks_each_koha_failure_of_each_route_and_logs_the_operation(string route, HttpStatusCode status)
+    {
+        var (write, delete, copy, deleteCopy) = status switch
+        {
+            HttpStatusCode.InternalServerError => (UpdateTitleOutcome.AuthenticationFailed, DeleteTitleOutcome.AuthenticationFailed, UpdateCopyOutcome.AuthenticationFailed, DeleteCopyOutcome.AuthenticationFailed),
+            HttpStatusCode.BadGateway => (UpdateTitleOutcome.InvalidResponse, DeleteTitleOutcome.InvalidResponse, UpdateCopyOutcome.InvalidResponse, DeleteCopyOutcome.InvalidResponse),
+            _ => (UpdateTitleOutcome.Unavailable, DeleteTitleOutcome.Unavailable, UpdateCopyOutcome.Unavailable, DeleteCopyOutcome.Unavailable),
+        };
+        var host = new Gateways();
+        host.Edit.UpdateTitleResult = write;
+        host.Edit.DeleteTitleResult = delete;
+        host.Edit.UpdateCopyResult = copy;
+        host.Edit.DeleteCopyResult = deleteCopy;
+        var (method, path, body, operation) = route switch
+        {
+            "update title" => (HttpMethod.Put, "/api/v1/titles/42", Title, "titles.update"),
+            "delete title" => (HttpMethod.Delete, "/api/v1/titles/42", null, "titles.delete"),
+            "update copy" => (HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B1"}""", "titles.update_copy"),
+            _ => (HttpMethod.Delete, "/api/v1/titles/42/copies/17", null, "titles.delete_copy"),
+        };
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, method, path, body);
+
+        await ProblemAssert.IsMaskedAsync(response, status);
+        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains(operation, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Refuses_every_route_without_staff_sign_in_without_calling_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+        var client = factory.CreateClient();
+        var cancellation = TestContext.Current.CancellationToken;
+
+        using var updated = await client.PutAsync("/api/v1/titles/42", Json(Title), cancellation);
+        using var deleted = await client.DeleteAsync("/api/v1/titles/42", cancellation);
+        using var copy = await client.PutAsync("/api/v1/titles/42/copies/17", Json("""{"barcode":"B1"}"""), cancellation);
+        using var deletedCopy = await client.DeleteAsync("/api/v1/titles/42/copies/17", cancellation);
+
+        Assert.All([updated, deleted, copy, deletedCopy], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        Assert.Empty(host.Calls);
+    }
+
+    private static ApiTestHostFactory HostWith(Gateways host) =>
+        new(services =>
+        {
+            services.RemoveAll<IListMaterialTypesGateway>();
+            services.RemoveAll<IListLanguagesGateway>();
+            services.RemoveAll<IUpdateTitleGateway>();
+            services.RemoveAll<IDeleteTitleGateway>();
+            services.RemoveAll<IUpdateCopyGateway>();
+            services.RemoveAll<IDeleteCopyGateway>();
+            services.RemoveAll<IGetItemGateway>();
+            services.RemoveAll<ICoverStorageGateway>();
+            services.AddSingleton<IListMaterialTypesGateway>(host.Lists);
+            services.AddSingleton<IListLanguagesGateway>(host.Lists);
+            services.AddSingleton<IUpdateTitleGateway>(host.Edit);
+            services.AddSingleton<IDeleteTitleGateway>(host.Edit);
+            services.AddSingleton<IUpdateCopyGateway>(host.Edit);
+            services.AddSingleton<IDeleteCopyGateway>(host.Edit);
+            services.AddSingleton<IGetItemGateway>(host.Edit);
+            services.AddSingleton<ICoverStorageGateway>(host.Covers);
+        });
+
+    private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+
+    private static async Task<HttpResponseMessage> SendAsync(ApiTestHostFactory factory, HttpMethod method, string path, string? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : Json(body) };
+        return await factory.CreateStaffClient().SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task AssertNoContentAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The gateways of one test: Koha's two lists, the edit gateways, and the cover storage.</summary>
+    private sealed class Gateways
+    {
+        public FakeTitleGateways Lists { get; } = new();
+
+        public FakeTitleEditGateways Edit { get; } = new();
+
+        public FakeCoverStorageGateway Covers { get; } = new();
+
+        /// <summary>Every call to Koha or the storage.</summary>
+        public IReadOnlyList<string> Calls => [.. Lists.Calls, .. Edit.Calls, .. Covers.Calls];
+    }
+}

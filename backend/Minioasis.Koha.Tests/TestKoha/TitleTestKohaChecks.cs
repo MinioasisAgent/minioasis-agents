@@ -197,7 +197,7 @@ public sealed class TitleTestKohaChecks
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
     /// <summary>Creates a patron of the member type <see cref="MemberType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
-    private static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
+    internal static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
     {
         var body = new
         {
