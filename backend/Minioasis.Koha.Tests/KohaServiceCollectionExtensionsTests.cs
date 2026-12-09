@@ -2,10 +2,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
+using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Members.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
@@ -91,6 +93,16 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaAddPatronCategoryAdapter>(scope.ServiceProvider.GetRequiredService<IAddPatronCategoryGateway>());
         Assert.IsType<KohaMemberTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberTypeLimitsGateway>());
         Assert.IsType<KohaMemberTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<ISetMemberTypeLimitsGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_two_loan_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaLendBookAdapter>(scope.ServiceProvider.GetRequiredService<ILendBookGateway>());
+        Assert.IsType<KohaListMemberLoansAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberLoansGateway>());
     }
 
     [Fact]

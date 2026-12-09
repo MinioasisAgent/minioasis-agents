@@ -108,6 +108,134 @@
         },
         "description": "**Required permissions:**\n- `catalogue`: `1`"
       }
+    },
+    "/items": {
+      "get": {
+        "x-mojo-to": "Items#list",
+        "operationId": "listItems",
+        "tags": [
+          "items"
+        ],
+        "summary": "List items",
+        "parameters": [
+          {
+            "name": "external_id",
+            "in": "query",
+            "description": "Search on the item's barcode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-koha-embed",
+            "in": "header",
+            "required": false,
+            "description": "Embed list sent as a request header",
+            "style": "simple",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "+strings",
+                  "biblio",
+                  "effective_bookable"
+                ]
+              }
+            }
+          },
+          {
+            "$ref": "#/components/parameters/match"
+          },
+          {
+            "$ref": "#/components/parameters/order_by"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/q_param"
+          },
+          {
+            "$ref": "#/components/parameters/request_id_header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/item"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "catalogue": "1"
+          }
+        },
+        "description": "**Required permissions:**\n- `catalogue`: `1`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      }
     }
   },
   "components": {
@@ -119,6 +247,75 @@
         "required": true,
         "schema": {
           "type": "integer"
+        }
+      },
+      "q_param": {
+        "description": "Query filter sent as a request parameter",
+        "in": "query",
+        "name": "q",
+        "required": false,
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "per_page": {
+        "description": "Page size, for paginated object listing",
+        "in": "query",
+        "name": "_per_page",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "page": {
+        "description": "Page number, for paginated object listing",
+        "in": "query",
+        "name": "_page",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "request_id_header": {
+        "description": "Request id header",
+        "in": "header",
+        "name": "x-koha-request-id",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "match": {
+        "description": "Matching criteria",
+        "in": "query",
+        "name": "_match",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contains",
+            "exact",
+            "starts_with",
+            "ends_with"
+          ]
+        }
+      },
+      "order_by": {
+        "description": "Sorting criteria",
+        "in": "query",
+        "name": "_order_by",
+        "required": false,
+        "style": "form",
+        "explode": false,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

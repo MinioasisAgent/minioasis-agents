@@ -56,7 +56,11 @@ export interface paths {
          * @description Brief 003. Returns the member's record.
          */
         get: operations["getMember"];
-        put?: never;
+        /**
+         * Change a library member's record
+         * @description Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 6). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
+         */
+        put: operations["updateMember"];
         post?: never;
         delete?: never;
         options?: never;
@@ -977,6 +981,133 @@ export interface operations {
                         status: 404;
                         /** @enum {unknown} */
                         code: "members.not_found" | "not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    updateMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the rule of getMember's id; otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. An empty id or "." leaves the request PUT /api/v1/members, which matches the route of addMember, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With ".." the request is PUT /api/v1/, which matches no route, and the answer is 404 with the code not_found.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "firstName": "Mei Ling",
+                 *       "lastName": "Tan",
+                 *       "chineseName": "陈美玲",
+                 *       "dateEnrolled": "2026-12-04",
+                 *       "expiryDate": "2027-12-04",
+                 *       "memberTypeId": "M3",
+                 *       "groupId": "FAMILY",
+                 *       "gender": "female",
+                 *       "ic": "900101-01-1234",
+                 *       "mobile": "012-345 6789",
+                 *       "email": "meiling@example.com",
+                 *       "addressLine1": "12 Jalan Example",
+                 *       "addressLine2": "Taman Example",
+                 *       "city": "Kuala Lumpur",
+                 *       "state": "Wilayah Persekutuan",
+                 *       "postcode": "50000",
+                 *       "country": "Malaysia",
+                 *       "note": "Prefers a phone call."
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewMember"];
+            };
+        };
+        responses: {
+            /** @description Koha saved the change. There is no body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description members.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addMember: in the order of the properties of NewMember, without a call to Koha, and the code names the first one that is not valid; members.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the member type exists, and then whether the group exists. Nothing is written. Each title and detail is in brief 003, part 3. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid IC",
+                     *       "detail": "The IC must have from 1 to 32 letters and digits.",
+                     *       "code": "members.invalid_ic",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "members.invalid_identifier" | "members.invalid_request" | "members.invalid_first_name" | "members.invalid_last_name" | "members.invalid_chinese_name" | "members.invalid_date_enrolled" | "members.invalid_expiry_date" | "members.invalid_member_type" | "members.invalid_group" | "members.invalid_gender" | "members.invalid_ic" | "members.invalid_mobile" | "members.invalid_email" | "members.invalid_address" | "members.invalid_note";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description With the code members.not_found, Koha has no patron with this number, or the patron's category has Koha's category type Staff, which is not a member; nothing is written. The title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is "..". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Member not found",
+                     *       "detail": "No member was found with identifier 42.",
+                     *       "code": "members.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "members.not_found" | "not_found";
+                    };
+                };
+            };
+            /** @description Another patron in Koha already has this IC. Nothing was changed: Koha stores the record and the IC in one transaction. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "IC already registered",
+                     *       "detail": "Another member already has this IC.",
+                     *       "code": "members.ic_already_registered",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "members.ic_already_registered";
                     };
                 };
             };

@@ -696,6 +696,24 @@ namespace Minioasis.Koha.Generated.Items.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum _match
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"contains")]
+        Contains = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"exact")]
+        Exact = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"starts_with")]
+        Starts_with = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"ends_with")]
+        Ends_with = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum Module_policyModule
     {
 

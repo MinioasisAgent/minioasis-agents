@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_006()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_007()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -65,6 +65,18 @@ public sealed class ApplicationErrorRegistryTests
             ["koha.authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,
             ["koha.invalid_response"] = ApplicationErrorCategory.DependencyInvalidResponse,
             ["koha.unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
+            ["loans.already_on_loan"] = ApplicationErrorCategory.Conflict,
+            ["loans.invalid_barcode"] = ApplicationErrorCategory.Validation,
+            ["loans.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["loans.item_not_found"] = ApplicationErrorCategory.NotFound,
+            ["loans.member_blocked"] = ApplicationErrorCategory.Conflict,
+            ["loans.member_expired"] = ApplicationErrorCategory.Conflict,
+            ["loans.member_owes"] = ApplicationErrorCategory.Conflict,
+            ["loans.not_for_loan"] = ApplicationErrorCategory.Conflict,
+            ["loans.on_loan_to_another"] = ApplicationErrorCategory.Conflict,
+            ["loans.refused"] = ApplicationErrorCategory.Conflict,
+            ["loans.reserved"] = ApplicationErrorCategory.Conflict,
+            ["loans.too_many"] = ApplicationErrorCategory.Conflict,
             ["members.ic_already_registered"] = ApplicationErrorCategory.Conflict,
             ["members.invalid_address"] = ApplicationErrorCategory.Validation,
             ["members.invalid_chinese_name"] = ApplicationErrorCategory.Validation,
