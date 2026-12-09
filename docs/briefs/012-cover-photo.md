@@ -3,7 +3,7 @@
 
 # 012 — Cover photo of a title
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. The feature changes no data in Koha, so it is not risky. It is not small, because it adds Minioasis's own storage, a new backend project, and four new secrets.
 - **Changes data in Koha:** no
 - **Related briefs:** 001 (error contract), 002 (staff access and the header `X-Requested-With`), and "Find a book", which creates the title's page and must be built first.
