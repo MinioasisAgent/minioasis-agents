@@ -84,6 +84,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/{id}/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the books a member has on loan
+         * @description Brief 007. Reads the member's current loans from Koha in one call. Returned loans are not listed.
+         */
+        get: operations["listMemberLoans"];
+        put?: never;
+        /**
+         * Lend a book to a member
+         * @description Brief 007. Reads the member and the item, asks Koha whether the loan is allowed, and only then lends it with one write. Koha's confirmations are never given: a loan that Koha wants confirmed is refused with 409. Repeating the request after a lost answer is safe: a book already lent to this member answers 409 loans.already_on_loan.
+         */
+        post: operations["lendBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/member-types": {
         parameters: {
             query?: never;
@@ -389,6 +413,38 @@ export interface components {
             expiryDate: string | null;
             /** @description Koha's own expired value of the patron. */
             expired: boolean;
+        };
+        /** @description A loan to make (brief 007, part 3). */
+        NewLoan: {
+            /** @description The item's barcode as scanned or typed. White space around it is removed; the rest must have 1 to 32 characters. */
+            barcode: string;
+        };
+        /** @description A current loan of one book (brief 007, part 3). */
+        Loan: {
+            /** @description Koha's item number. */
+            itemId: string;
+            /** @description Koha's biblio_id of the item's title, as a decimal string, as in Item (brief 001); null when Koha no longer holds the title. */
+            bibliographicRecordId: string | null;
+            /** @description The item's barcode, or null when Koha holds none. */
+            barcode: string | null;
+            /** @description The title of the item's bibliographic record, or null when Koha holds none. */
+            title: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: the calendar date of Koha's checkout date-time, in Koha's time zone.
+             */
+            checkoutDate: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: the calendar date of Koha's due date-time, in Koha's time zone.
+             */
+            dueDate: string;
+            /** @description True when Koha's due date-time is earlier than the current time. */
+            overdue: boolean;
+        };
+        /** @description A member's current loans (brief 007, part 3). */
+        MemberLoans: {
+            loans: components["schemas"]["Loan"][];
         };
     };
     responses: {
@@ -843,6 +899,224 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listMemberLoans: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's current loans, ordered by due date, then checkout date, then item number. loans is empty when the member has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "loans": [
+                     *         {
+                     *           "itemId": "232",
+                     *           "bibliographicRecordId": "233",
+                     *           "barcode": "MO-0001",
+                     *           "title": "The Little Prince",
+                     *           "checkoutDate": "2026-12-09",
+                     *           "dueDate": "2026-12-23",
+                     *           "overdue": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberLoans"];
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid member identifier",
+                     *       "detail": "The member identifier must be a valid positive identifier.",
+                     *       "code": "members.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "members.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. Nothing is read or lent. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Member not found",
+                     *       "detail": "No member was found with identifier 42.",
+                     *       "code": "members.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "members.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    lendBook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "MO-0001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewLoan"];
+            };
+        };
+        responses: {
+            /** @description The book is lent. The answer is the new loan. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "itemId": "232",
+                     *       "bibliographicRecordId": "233",
+                     *       "barcode": "MO-0001",
+                     *       "title": "The Little Prince",
+                     *       "checkoutDate": "2026-12-09",
+                     *       "dueDate": "2026-12-23",
+                     *       "overdue": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. members.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "Scan or type a barcode of 1 to 32 characters.",
+                     *       "code": "loans.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "members.invalid_identifier" | "loans.invalid_request" | "loans.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description members.not_found: Koha has no patron with this number. loans.item_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. Nothing is lent. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Book not found",
+                     *       "detail": "No book has the barcode MO-0001.",
+                     *       "code": "loans.item_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "members.not_found" | "loans.item_not_found";
+                    };
+                };
+            };
+            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "Koha does not allow this loan (BIBLIO_ALREADY_ISSUED). Tell the maintainer." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Membership expired",
+                     *       "detail": "This member's membership has expired, so the member cannot borrow.",
+                     *       "code": "loans.member_expired",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "loans.already_on_loan" | "loans.member_expired" | "loans.member_blocked" | "loans.member_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
