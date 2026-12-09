@@ -247,6 +247,8 @@ export function nextReturns(
 /** One row of Recent returns, with every value as staff see it (step 2). */
 export interface ReturnRow {
   key: string;
+  /** The title's Koha number, for the cover cell (brief 012). */
+  titleId: string | null;
   returnedAt: string;
   title: string;
   barcode: string;
@@ -261,6 +263,7 @@ export function returnRows(
 ): ReturnRow[] {
   return returns.map((recent, index) => ({
     key: `${String(index)}-${recent.returnedAt}-${recent.barcode ?? ""}`,
+    titleId: recent.bibliographicRecordId,
     returnedAt: formatDateTime(recent.returnedAt, timeZone),
     title: shown(recent.title),
     barcode: shown(recent.barcode),
