@@ -3,7 +3,7 @@
 
 # 009 — Edit member
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha in a single request, which Koha saves completely or not at all. Repeating a save is safe.
 - **Changes data in Koha:** yes
 - **Related:** brief 003 (the member form, field rules, member's page, and failure display), brief 005 (form checks), brief 006 (find member).

@@ -67,6 +67,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IListMemberGroupsGateway, KohaListMemberGroupsAdapter>();
         services.AddScoped<IAddMemberGateway, KohaAddMemberAdapter>();
         services.AddScoped<IGetMemberGateway, KohaGetMemberAdapter>();
+        services.AddScoped<IUpdateMemberGateway, KohaUpdateMemberAdapter>();
         services.AddScoped<ISearchMembersGateway, KohaSearchMembersAdapter>();
         services.AddScoped<IAddPatronCategoryGateway, KohaAddPatronCategoryAdapter>();
         services.AddScoped<KohaMemberTypeLimitsAdapter>();

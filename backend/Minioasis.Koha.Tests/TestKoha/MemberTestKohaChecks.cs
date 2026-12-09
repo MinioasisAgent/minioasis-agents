@@ -13,8 +13,8 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 003 against the test Koha (TS-013): behaviors 1, 9, 10, 13, 14, 21, 23, and 25. They run the
-/// use cases of Application with the Koha integration, as Api does. They skip themselves when the five
+/// The checks of brief 003 against the test Koha (TS-013): behaviors 1, 9, 10, 13, 14, 21, 23, and 25; and of brief
+/// 009: rules 4, 5, and 7. They run the use cases of Application with the Koha integration, as Api does. They skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent, and each check deletes the patrons it creates. The checks of behaviors
 /// 1, 9, 10, 13, 14, 21, and 25 need what <c>koha-config.md</c>, section 2, lists. Each demands only what it uses,
 /// and fails with a message that names what is missing when the test Koha does not hold it. Run them alone with
@@ -295,6 +295,110 @@ public sealed partial class MemberTestKohaChecks
         Assert.Equal(0m, await patrons.BalanceAsync(int.Parse(result.Value.Id, CultureInfo.InvariantCulture)));
     }
 
+    /// <summary>
+    /// The edit keeps the member type <c>FREE</c> and the group, so that no enrolment fee can be charged
+    /// (<c>koha-config.md</c>, section 6), and changes every other field; each optional field is emptied.
+    /// </summary>
+    [Fact]
+    public async Task Rule_009_5_an_edit_changes_every_field_clears_the_optional_ones_and_keeps_the_card_number()
+    {
+        using var host = new TestKohaHost(Settings());
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        var freeType = await FreeTypeAsync(client);
+        var group = await GroupAsync(client);
+        var unique = TestKohaPatrons.Unique();
+        var added = await AddAsync(host, patrons, FullRequest(freeType, group, unique));
+        Assert.True(added.IsSuccess, $"Expected the member, got {added.Error?.Definition.Code}.");
+        var edited = EditedRequest(freeType, group, unique);
+
+        var result = await UpdateAsync(host, added.Value.Id, edited);
+
+        Assert.True(result.IsSuccess, $"Expected the change, got {result.Error?.Definition.Code}.");
+        Assert.Equal(
+            new GetMemberResponse(
+                added.Value.Id,
+                added.Value.CardNumber,
+                "Zhi Hao",
+                $"MOEDIT{unique}",
+                null,
+                "2026-12-05",
+                "2028-01-31",
+                freeType,
+                group,
+                MemberGender.Male,
+                $"MOE{unique}",
+                "013-999 0000",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null),
+            await ReadAsync(host, added.Value.Id));
+        var patron = await patrons.GetAsync(int.Parse(added.Value.Id, CultureInfo.InvariantCulture));
+        Assert.Equal("Zhi Hao", patron.GetProperty("preferred_name").GetString());
+        Assert.Equal(TestKohaHost.LibraryId, patron.GetProperty("library_id").GetString());
+        Assert.Matches(UseridPattern(), patron.GetProperty("userid").GetString()!);
+        var change = Assert.Single(host.Api.Exchanges, exchange => exchange.Method == HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.OK, change.Status);
+    }
+
+    [Fact]
+    public async Task Rule_009_7_giving_a_member_another_members_ic_is_refused_and_the_record_is_unchanged()
+    {
+        using var host = new TestKohaHost(Settings());
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        var freeType = await FreeTypeAsync(client);
+        var group = await GroupAsync(client);
+        var first = TestKohaPatrons.Unique();
+        var second = first + "B";
+        var firstMember = await AddAsync(host, patrons, FullRequest(freeType, group, first));
+        var secondMember = await AddAsync(host, patrons, FullRequest(freeType, group, second));
+        Assert.True(firstMember.IsSuccess, $"Expected the first member, got {firstMember.Error?.Definition.Code}.");
+        Assert.True(secondMember.IsSuccess, $"Expected the second member, got {secondMember.Error?.Definition.Code}.");
+        var before = await ReadAsync(host, firstMember.Value.Id);
+        var preferredName = (await patrons.GetAsync(int.Parse(firstMember.Value.Id, CultureInfo.InvariantCulture)))
+            .GetProperty("preferred_name").GetString();
+
+        var result = await UpdateAsync(
+            host,
+            firstMember.Value.Id,
+            EditedRequest(freeType, group, first) with
+            {
+                Ic = SubmittedField.Of(NormalizedIc(second))
+            });
+
+        Assert.False(result.IsSuccess, "Koha accepted a second patron with the same IC.");
+        Assert.Equal("members.ic_already_registered", result.Error.Definition.Code);
+        Assert.Equal(before, await ReadAsync(host, firstMember.Value.Id));
+        Assert.Equal(
+            preferredName,
+            (await patrons.GetAsync(int.Parse(firstMember.Value.Id, CultureInfo.InvariantCulture))).GetProperty("preferred_name").GetString());
+    }
+
+    [Fact]
+    public async Task Rule_009_4_editing_a_patron_number_that_koha_does_not_have_or_a_staff_patron_is_not_found()
+    {
+        using var host = new TestKohaHost(Settings());
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        var freeType = await FreeTypeAsync(client);
+        var group = await GroupAsync(client);
+        var unique = TestKohaPatrons.Unique();
+        var staffPatron = await CreateStaffPatronAsync(client, patrons, unique);
+
+        var absent = await UpdateAsync(host, AbsentPatronNumber.ToString(CultureInfo.InvariantCulture), EditedRequest(freeType, group, unique));
+        var staff = await UpdateAsync(host, staffPatron.ToString(CultureInfo.InvariantCulture), EditedRequest(freeType, group, unique));
+
+        Assert.Equal("members.not_found", absent.Error?.Definition.Code);
+        Assert.Equal("members.not_found", staff.Error?.Definition.Code);
+        Assert.DoesNotContain(host.Api.Exchanges, exchange => exchange.Method == HttpMethod.Put);
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     private TestKohaSettings Settings()
@@ -373,6 +477,66 @@ public sealed partial class MemberTestKohaChecks
         }
 
         return result;
+    }
+
+    /// <summary>The member's record as Minioasis reads it (brief 003).</summary>
+    private static async Task<GetMemberResponse> ReadAsync(TestKohaHost host, string id)
+    {
+        var read = await host.Resolve<IGetMemberUseCase>()
+            .ExecuteAsync(new GetMemberRequest(id), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(read.IsSuccess, $"Expected the member, got {read.Error?.Definition.Code}.");
+        return read.Value;
+    }
+
+    private static async Task<ApplicationResult<UpdateMemberResponse>> UpdateAsync(
+        TestKohaHost host,
+        string id,
+        AddMemberRequest fields) =>
+        await host.Resolve<IUpdateMemberUseCase>()
+            .ExecuteAsync(new UpdateMemberRequest(id, fields), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+    /// <summary>
+    /// The edit of rule 5: every field other than the member type and the group changed, and no optional field. The
+    /// IC is <c>MOE</c> followed by <paramref name="unique"/>.
+    /// </summary>
+    private static AddMemberRequest EditedRequest(string memberType, string group, string unique) => new()
+    {
+        FirstName = SubmittedField.Of("Zhi Hao"),
+        LastName = SubmittedField.Of($"MOEDIT{unique}"),
+        DateEnrolled = SubmittedField.Of("2026-12-05"),
+        ExpiryDate = SubmittedField.Of("2028-01-31"),
+        MemberTypeId = SubmittedField.Of(memberType),
+        GroupId = SubmittedField.Of(group),
+        Gender = SubmittedField.Of("male"),
+        Ic = SubmittedField.Of($"moe-{unique.ToLowerInvariant()}"),
+        Mobile = SubmittedField.Of("013-999 0000"),
+    };
+
+    /// <summary>
+    /// Creates a patron in a category of the type "Staff" with <c>addPatron</c>, and records it for the clean-up. The
+    /// check uses it in place of the service account, so that a fault in rule 4 cannot change the service account.
+    /// </summary>
+    private static async Task<int> CreateStaffPatronAsync(HttpClient client, TestKohaPatrons patrons, string unique)
+    {
+        var categories = await ListRawAsync(client, "patron_categories?_per_page=-1");
+        var staff = categories.FirstOrDefault(category => category.GetProperty("category_type").GetString() == "S");
+        Assert.True(staff.ValueKind == JsonValueKind.Object, "koha-config.md, section 2: the test Koha holds no category of the type Staff.");
+        var body = new
+        {
+            firstname = "Mei Ling",
+            surname = $"MOSTAFF{unique}",
+            category_id = staff.GetProperty("patron_category_id").GetString(),
+            library_id = TestKohaHost.LibraryId,
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };
+        request.Headers.Add("x-confirm-not-duplicate", "1");
+        using var response = await client.SendAsync(request, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var patronId = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("patron_id").GetInt32();
+        patrons.Created(patronId);
+        return patronId;
     }
 
     /// <summary>The IC of <see cref="FullRequest"/> as Minioasis normalizes it.</summary>

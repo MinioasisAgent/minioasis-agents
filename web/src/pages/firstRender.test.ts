@@ -16,11 +16,12 @@ import {
   AddMemberTypeForm,
   ChangeMemberTypeForm,
 } from "@/memberTypes/MemberTypeForms";
+import { MemberFields } from "@/members/MemberForm";
 import { rememberSearch, searchView } from "@/members/memberSearch";
 import {
   AddMemberContent,
-  AddMemberFields,
   AddMemberPage,
+  addMemberKind,
 } from "./AddMemberPage";
 import { FindMemberPage } from "./FindMemberPage";
 import { MemberPage } from "./MemberPage";
@@ -174,7 +175,8 @@ test("the Change button of each row is never disabled, also while the list loads
 
 function addMemberFields(sending: boolean, problems: Problems<MemberField>) {
   return renderToStaticMarkup(
-    createElement(AddMemberFields, {
+    createElement(MemberFields, {
+      kind: addMemberKind,
       values: emptyForm("2026-12-08"),
       problems,
       invalidField: undefined,
