@@ -1017,7 +1017,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The member's current loans, ordered by due date, then checkout date, then item number. loans is empty when the member has none. */
+            /** @description The member's current loans, ordered by checkout date-time, latest first, then by item number. loans is empty when the member has none. */
             200: {
                 headers: {
                     [name: string]: unknown;
