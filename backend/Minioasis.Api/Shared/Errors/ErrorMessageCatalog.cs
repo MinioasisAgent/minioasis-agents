@@ -167,9 +167,11 @@ internal sealed class ErrorMessageCatalog
         }
 
         if (entry.Value.ValueKind != JsonValueKind.Object
-            || entry.Value.EnumerateObject().Any(field => field.Name is not ("title" or "detail")))
+            || entry.Value.EnumerateObject().Any(field => field.Name is not ("title" or "detail" or "defaults")))
         {
-            problems.Add($"The message {entry.Name} is malformed: it must be an object with only a title and a detail.");
+            problems.Add(
+                $"The message {entry.Name} is malformed: it must be an object with only a title, a detail, and " +
+                "optionally the defaults of its placeholders.");
             return null;
         }
 
@@ -181,7 +183,47 @@ internal sealed class ErrorMessageCatalog
             return null;
         }
 
-        return new ErrorMessage(title, detail);
+        var defaults = ReadDefaults(entry.Value, detail);
+        if (defaults is null)
+        {
+            problems.Add(
+                $"The message {entry.Name} has malformed defaults: they must be an object whose every name is a " +
+                "placeholder of the detail and whose every value is text that is not blank.");
+            return null;
+        }
+
+        return new ErrorMessage(title, detail) { Defaults = defaults };
+    }
+
+    /// <summary>
+    /// The defaults of the placeholders: empty when the message has none, and <c>null</c> when they are malformed.
+    /// </summary>
+    private static IReadOnlyDictionary<string, string>? ReadDefaults(JsonElement message, string detail)
+    {
+        if (!message.TryGetProperty("defaults", out var value))
+        {
+            return ErrorMessage.NoDefaults;
+        }
+
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
+        var placeholders = ProblemResponseFactory.PlaceholderNames(detail);
+        foreach (var entry in value.EnumerateObject())
+        {
+            if (!placeholders.Contains(entry.Name)
+                || entry.Value.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(entry.Value.GetString())
+                || !defaults.TryAdd(entry.Name, entry.Value.GetString()!))
+            {
+                return null;
+            }
+        }
+
+        return defaults;
     }
 
     private static string? ReadText(JsonElement message, string field) =>

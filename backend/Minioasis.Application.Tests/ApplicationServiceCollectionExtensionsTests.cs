@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Minioasis.Application.Items.UseCases;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Members.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Xunit;
@@ -36,6 +37,28 @@ public sealed class ApplicationServiceCollectionExtensionsTests
         var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
         Assert.Equal(implementation, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(ILendBookUseCase), typeof(LendBookUseCase))]
+    [InlineData(typeof(IListMemberLoansUseCase), typeof(ListMemberLoansUseCase))]
+    public void Registers_each_loan_use_case_per_request(Type service, Type implementation)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
+        Assert.Equal(implementation, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Fact]
+    public void Registers_the_system_clock_unless_a_clock_is_registered()
+    {
+        var plain = new ServiceCollection().AddApplication();
+        var withClock = new ServiceCollection().AddSingleton<TimeProvider>(new Loans.TestDoubles.FixedTimeProvider(DateTimeOffset.UnixEpoch)).AddApplication();
+
+        Assert.Same(TimeProvider.System, Assert.Single(plain, service => service.ServiceType == typeof(TimeProvider)).ImplementationInstance);
+        Assert.IsType<Loans.TestDoubles.FixedTimeProvider>(Assert.Single(withClock, service => service.ServiceType == typeof(TimeProvider)).ImplementationInstance);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Minioasis.Api.Authentication;
 using Minioasis.Api.Items.Endpoints;
+using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Members.Endpoints;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application;
@@ -22,5 +23,6 @@ app.UseStaffAccess();
 app.UseRouting();
 app.MapItemEndpoints();
 app.MapMemberEndpoints();
+app.MapLoanEndpoints();
 
 app.Run();

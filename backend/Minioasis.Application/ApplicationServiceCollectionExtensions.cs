@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Minioasis.Application.Items.UseCases;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Members.UseCases;
 using Minioasis.Application.Shared.Errors;
 
@@ -16,6 +17,7 @@ public static class ApplicationServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddSingleton(ApplicationErrorRegistry.Default);
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IGetItemUseCase, GetItemUseCase>();
         services.AddScoped<IAddMemberUseCase, AddMemberUseCase>();
         services.AddScoped<IGetMemberUseCase, GetMemberUseCase>();
@@ -24,6 +26,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IListMemberGroupsUseCase, ListMemberGroupsUseCase>();
         services.AddScoped<IAddMemberTypeUseCase, AddMemberTypeUseCase>();
         services.AddScoped<ISetMemberTypeLimitsUseCase, SetMemberTypeLimitsUseCase>();
+        services.AddScoped<ILendBookUseCase, LendBookUseCase>();
+        services.AddScoped<IListMemberLoansUseCase, ListMemberLoansUseCase>();
         return services;
     }
 }

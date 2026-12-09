@@ -18,8 +18,9 @@ internal sealed class TestKohaRecord : IAsyncDisposable
     private bool itemDeleted;
     private bool biblioDeleted;
 
-    private TestKohaRecord(HttpClient client, int biblioId, int itemId, string barcode, string callNumber)
+    private TestKohaRecord(HttpClient client, int biblioId, int itemId, string barcode, string callNumber, string title)
     {
+        Title = title;
         this.client = client;
         BiblioId = biblioId;
         ItemId = itemId;
@@ -47,12 +48,22 @@ internal sealed class TestKohaRecord : IAsyncDisposable
         get;
     }
 
-    public static async Task<TestKohaRecord> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    public string Title
+    {
+        get;
+    }
+
+    /// <summary>
+    /// Creates the record and its item, with <paramref name="barcode"/> when given and otherwise a barcode that no
+    /// earlier run used.
+    /// </summary>
+    public static async Task<TestKohaRecord> CreateAsync(HttpClient client, CancellationToken cancellationToken, string? barcode = null)
     {
         var unique = DateTime.UtcNow.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture)
             + Random.Shared.Next(0x10000).ToString("x4", CultureInfo.InvariantCulture);
-        var barcode = $"MO{unique}";
+        barcode ??= $"MO{unique}";
         var callNumber = $"MO TEST {unique}";
+        var title = $"Minioasis test Koha check {unique}";
 
         var marc = JsonSerializer.Serialize(new
         {
@@ -61,7 +72,7 @@ internal sealed class TestKohaRecord : IAsyncDisposable
             {
                 new Dictionary<string, object>
                 {
-                    ["245"] = new { ind1 = "1", ind2 = "0", subfields = new[] { new { a = $"Minioasis test Koha check {unique}" } } },
+                    ["245"] = new { ind1 = "1", ind2 = "0", subfields = new[] { new { a = title } } },
                 },
             },
         });
@@ -89,7 +100,7 @@ internal sealed class TestKohaRecord : IAsyncDisposable
         }
 
         var itemId = (await itemResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("item_id").GetInt32();
-        return new TestKohaRecord(client, biblioId, itemId, barcode, callNumber);
+        return new TestKohaRecord(client, biblioId, itemId, barcode, callNumber, title);
     }
 
     /// <summary>Deletes the item and returns Koha's status.</summary>
