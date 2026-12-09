@@ -229,5 +229,65 @@
   "request_refused": {
     "title": "Request refused",
     "detail": "This request did not come from Minioasis."
+  },
+  "titles.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "titles.invalid_title": {
+    "title": "Invalid title",
+    "detail": "The title must have from 1 to 255 characters."
+  },
+  "titles.invalid_material_type": {
+    "title": "Invalid material type",
+    "detail": "Choose a material type from the list."
+  },
+  "titles.invalid_isbn": {
+    "title": "Invalid ISBN",
+    "detail": "The ISBN must have 13 digits, or 10 characters of which the last may be X."
+  },
+  "titles.invalid_class_mark": {
+    "title": "Invalid class mark",
+    "detail": "The class mark must be three digits, optionally followed by a point and up to 8 digits."
+  },
+  "titles.invalid_author": {
+    "title": "Invalid author",
+    "detail": "The author must have at most 255 characters."
+  },
+  "titles.invalid_publisher": {
+    "title": "Invalid publisher",
+    "detail": "The publisher must have at most 255 characters."
+  },
+  "titles.invalid_subject": {
+    "title": "Invalid subject",
+    "detail": "The subject must have at most 255 characters."
+  },
+  "titles.invalid_language": {
+    "title": "Invalid language",
+    "detail": "Choose a language from the list."
+  },
+  "titles.invalid_binding": {
+    "title": "Invalid binding",
+    "detail": "Choose a binding from the list."
+  },
+  "titles.invalid_barcode": {
+    "title": "Invalid barcode",
+    "detail": "The barcode must have from 1 to 32 characters."
+  },
+  "titles.invalid_shelf_mark": {
+    "title": "Invalid shelf mark",
+    "detail": "The shelf mark must have at most 255 characters."
+  },
+  "titles.invalid_identifier": {
+    "title": "Invalid title identifier",
+    "detail": "The title identifier must be a valid positive identifier."
+  },
+  "titles.not_found": {
+    "title": "Title not found",
+    "detail": "No title was found with identifier {id}."
+  },
+  "titles.barcode_in_use": {
+    "title": "Barcode already in use",
+    "detail": "Another copy already has the barcode {barcode}."
   }
 }

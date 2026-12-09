@@ -1,5 +1,5 @@
 using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Results;
+using Minioasis.Application.Shared.Results;
 
 namespace Minioasis.Application.Members.Abstractions;
 

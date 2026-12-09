@@ -1,4 +1,5 @@
 using Minioasis.Application.Members.Requests;
+using Minioasis.Application.Shared.Requests;
 
 namespace Minioasis.Application.Tests.Members.TestDoubles;
 

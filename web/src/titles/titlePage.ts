@@ -1,0 +1,141 @@
+import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
+import type { Outcome } from "@/api/settle";
+import { dash } from "@/members/display";
+import type { Copy, TitleRecord } from "./answers";
+import { bindings } from "./titleForm";
+
+/**
+ * What the title's page shows (brief 013, part 2, steps 10 and 11). The page
+ * loads the title and its copies with one call. After a copy is added, it
+ * loads them again and keeps the last title on screen meanwhile.
+ */
+export type TitlePageState =
+  | { kind: "loading" }
+  | { kind: "not-found"; failure: Failure }
+  | { kind: "failed"; failure: Failure }
+  | {
+      kind: "loaded";
+      title: TitleRecord;
+      reloading: boolean;
+      /** The failure of the last reload, shown under "Copies" with "Try again". */
+      reloadFailure?: Failure;
+    };
+
+export type TitlePageEvent =
+  | { kind: "load-started" }
+  | { kind: "load-ended"; outcome: Outcome<TitleRecord> };
+
+export const loadingTitlePage: TitlePageState = { kind: "loading" };
+
+function isNotFound(failure: Failure): boolean {
+  return failure.kind === "problem" && failure.code === "titles.not_found";
+}
+
+export function nextTitlePage(
+  state: TitlePageState,
+  event: TitlePageEvent,
+): TitlePageState {
+  if (event.kind === "load-started") {
+    return state.kind === "loaded"
+      ? { kind: "loaded", title: state.title, reloading: true }
+      : loadingTitlePage;
+  }
+
+  const { outcome } = event;
+  if (outcome.ok) {
+    return { kind: "loaded", title: outcome.data, reloading: false };
+  }
+  if (isNotFound(outcome.failure)) {
+    return { kind: "not-found", failure: outcome.failure };
+  }
+  // A reload that fails keeps the title and its copies on screen.
+  return state.kind === "loaded"
+    ? {
+        kind: "loaded",
+        title: state.title,
+        reloading: false,
+        reloadFailure: outcome.failure,
+      }
+    : { kind: "failed", failure: outcome.failure };
+}
+
+/** One row of the title's fields: a label and its value. A value that Koha does not hold is a dash. */
+export interface TitleRow {
+  label: string;
+  value: string;
+}
+
+export const titleLabels = [
+  "Title",
+  "Material type",
+  "ISBN",
+  "Class mark",
+  "Author",
+  "Publisher",
+  "Subject",
+  "Language",
+  "Binding",
+];
+
+const shown = (value: string | null | undefined) =>
+  value === null || value === undefined || value === "" ? dash : value;
+
+/** The name of a binding of rule 5, or the value as Koha holds it. */
+function bindingName(binding: string | null): string {
+  return bindings.find((entry) => entry.id === binding)?.name ?? shown(binding);
+}
+
+export function titleRows(title: TitleRecord | undefined): TitleRow[] {
+  if (title === undefined) {
+    return titleLabels.map((label) => ({ label, value: "" }));
+  }
+  const values = [
+    shown(title.title),
+    shown(title.materialType?.name),
+    shown(title.isbn),
+    shown(title.classMark),
+    shown(title.author),
+    shown(title.publisher),
+    shown(title.subject),
+    shown(title.language?.name),
+    bindingName(title.binding),
+  ];
+  return titleLabels.map((label, index) => ({
+    label,
+    value: values[index] ?? dash,
+  }));
+}
+
+/** A copy's barcode or shelf mark as the list "Copies" shows it. */
+export function copyCell(value: Copy["barcode"]): string {
+  return shown(value);
+}
+
+/** The text that follows a server failure or no usable answer to "Add copy" (step 10). */
+export const copyMayHaveBeenAddedText =
+  "The copy may have been added. If it is not in the list, choose Add copy again.";
+
+/**
+ * What the form "Add a copy" does after its answer (step 10). After a
+ * success, the list reloads and the form empties. After a refusal, the form
+ * keeps what staff typed. After a server failure or no usable answer, the
+ * list also reloads, because Koha may hold the copy.
+ */
+export type AddCopyView =
+  | { kind: "none" }
+  | { kind: "added" }
+  | { kind: "refused"; failure: Failure }
+  | { kind: "unknown"; failure: Failure };
+
+export function addCopyView(outcome: Outcome<Copy>): AddCopyView {
+  if (outcome.ok) {
+    return { kind: "added" };
+  }
+  return isServerFailureOrNoAnswer(outcome.failure)
+    ? { kind: "unknown", failure: outcome.failure }
+    : { kind: "refused", failure: outcome.failure };
+}
+
+export function reloadsCopies(view: AddCopyView): boolean {
+  return view.kind === "added" || view.kind === "unknown";
+}

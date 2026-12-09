@@ -1,0 +1,59 @@
+using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Errors;
+using Minioasis.Application.Titles.Models;
+using Minioasis.Application.Titles.Outcomes;
+using Minioasis.Application.Titles.Requests;
+using Minioasis.Application.Titles.Responses;
+using System.Globalization;
+
+namespace Minioasis.Application.Titles.UseCases;
+
+/// <summary>
+/// Adds a copy to a title (brief 013, <c>addCopy</c>): checks the title's number, then the fields, then creates the
+/// copy. The copy is sent one time and never again (rule 9).
+/// </summary>
+internal sealed class AddCopyUseCase(IAddCopyGateway copies) : IAddCopyUseCase
+{
+    public async Task<ApplicationResult<CopyResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!TitleId.TryCreate(request.Id, out var titleId))
+        {
+            return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
+        }
+
+        if (!NewCopy.TryCreate(request, out var copy, out var invalid))
+        {
+            return Failure(invalid, TitleRules.NoMetadata);
+        }
+
+        var created = await copies.AddCopyAsync(titleId, copy, cancellationToken);
+        if (created.IsAdded)
+        {
+            return ApplicationResult<CopyResponse>.Success(new CopyResponse(
+                created.Copy.Id.ToString(CultureInfo.InvariantCulture),
+                created.Copy.Barcode,
+                created.Copy.ShelfMark));
+        }
+
+        return created.Outcome switch
+        {
+            AddCopyOutcome.TitleNotFound => Failure(TitleErrorDefinitions.NotFound, TitleRules.IdentifierMetadata(titleId)),
+            AddCopyOutcome.BarcodeInUse => Failure(
+                TitleErrorDefinitions.BarcodeInUse,
+                new Dictionary<string, string> { ["barcode"] = copy.Barcode }),
+            AddCopyOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata),
+            AddCopyOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata),
+            AddCopyOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata),
+            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {created.Outcome}."),
+        };
+    }
+
+    private static ApplicationResult<CopyResponse> Failure(
+        ApplicationErrorDefinition definition,
+        IReadOnlyDictionary<string, string> metadata) =>
+        ApplicationResult<CopyResponse>.Failure(new ApplicationError(definition, TitleOperationNames.AddCopy, metadata));
+}

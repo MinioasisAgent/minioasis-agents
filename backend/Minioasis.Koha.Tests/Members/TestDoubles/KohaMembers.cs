@@ -1,5 +1,6 @@
 using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Requests;
+using Minioasis.Application.Shared.Requests;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json;

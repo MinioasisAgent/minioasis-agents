@@ -88,7 +88,7 @@ The script waits until the test Koha issues a token to the test client, so "read
 
 The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the five variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine.
 
-The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the member types `FREE` and `SPIKE`, and the group `Family`), and they delete what they create. They create no member type, because Koha's API cannot delete one.
+The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the member types `FREE` and `SPIKE`, the group `Family`, the item type `TEST`, and the language `chi` in the category `LANG`), and they delete what they create. They create no member type, because Koha's API cannot delete one.
 
 ## Koha clients
 
@@ -103,6 +103,8 @@ dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=Patron
 dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=AuthorisedValues,FeatureSingular=AuthorisedValue,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=circulation_rules,Feature=CirculationRules,FeatureSingular=CirculationRule,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=checkouts,Feature=Checkouts,FeatureSingular=Checkout,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=item_types,Feature=ItemTypes,FeatureSingular=ItemType,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=biblios,Feature=Biblios,FeatureSingular=Biblio,SerializerOptionsMethod=Minioasis.Koha.Titles.Adapters.KohaCopySerializerSettings.LeaveOutDefaultValues
 ```
 
 Every command must pass `SerializerOptionsMethod`, even empty; without it the generated code does not compile. `nswag.json` leaves out the headers `x-koha-embed` and `x-koha-override`, because NSwag generates code for them that does not compile.

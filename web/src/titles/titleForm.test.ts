@@ -1,0 +1,207 @@
+import { expect, test } from "vitest";
+import { noAnswer, type Failure } from "@/api/failure";
+import { requiredMessage } from "@/members/addMemberForm";
+import {
+  barcodeMessage,
+  classMarkMessage,
+  copiesToSend,
+  copyField,
+  copyFieldOfFailure,
+  copyProblems,
+  emptyCopyRow,
+  emptyTitleForm,
+  firstTitleProblem,
+  isbnMessage,
+  newCopyRequest,
+  newTitleRequest,
+  publisherMessage,
+  shelfMarkMessage,
+  titleFieldOfFailure,
+  titleFormProblems,
+  titleListsState,
+  titleMessage,
+  type TitleFormValues,
+} from "./titleForm";
+
+/** The form checks of brief 013, part 2, step 5, with the rules of part 3. */
+
+const valid: TitleFormValues = {
+  ...emptyTitleForm(),
+  title: "光之書",
+  materialTypeId: "BK",
+};
+
+test("an empty form needs a title and a material type, and its empty copy row is ignored", () => {
+  expect(titleFormProblems(emptyTitleForm())).toEqual({
+    title: requiredMessage,
+    materialTypeId: requiredMessage,
+  });
+  expect(titleFormProblems({ ...valid, title: "   " })).toEqual({
+    title: requiredMessage,
+  });
+  expect(titleFormProblems(valid)).toEqual({});
+});
+
+test("a title longer than 255 characters after trimming is refused", () => {
+  expect(
+    titleFormProblems({ ...valid, title: ` ${"a".repeat(255)} ` }),
+  ).toEqual({});
+  expect(titleFormProblems({ ...valid, title: "a".repeat(256) })).toEqual({
+    title: titleMessage,
+  });
+});
+
+test.each([
+  "9789570812345",
+  "978-957-08-1234-5",
+  " 957 08 1234 x ",
+  "957081234X",
+  "0306406152",
+])("the ISBN %s is accepted (rule 3)", (isbn) => {
+  expect(titleFormProblems({ ...valid, isbn })).toEqual({});
+});
+
+test.each([
+  "978957081234",
+  "97895708123456",
+  "95708123Y4",
+  "X570812345",
+  "978957081234５",
+])("the ISBN %s is refused (rule 3)", (isbn) => {
+  expect(titleFormProblems({ ...valid, isbn })).toEqual({ isbn: isbnMessage });
+});
+
+test("a class mark is three digits, optionally followed by a point and 1 to 8 digits (rule 4)", () => {
+  for (const classMark of ["857", "851.486", " 851.12345678 "]) {
+    expect(titleFormProblems({ ...valid, classMark })).toEqual({});
+  }
+  for (const classMark of ["85", "8571", "851.", "851.123456789", "A51"]) {
+    expect(titleFormProblems({ ...valid, classMark })).toEqual({
+      classMark: classMarkMessage,
+    });
+  }
+});
+
+test("author, publisher, and subject have at most 255 characters", () => {
+  expect(titleFormProblems({ ...valid, publisher: "p".repeat(256) })).toEqual({
+    publisher: publisherMessage,
+  });
+});
+
+test("a copy row needs a barcode once it holds any text, and an empty row is ignored (step 5, rule 6)", () => {
+  const values: TitleFormValues = {
+    ...valid,
+    copies: [
+      { key: 0, barcode: "", shelfMark: " " },
+      { key: 1, barcode: "", shelfMark: "851.486" },
+      { key: 2, barcode: "B".repeat(33), shelfMark: "s".repeat(256) },
+      { key: 3, barcode: " B4 ", shelfMark: "" },
+    ],
+  };
+
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(1, "barcode")]: requiredMessage,
+    [copyField(2, "barcode")]: barcodeMessage,
+    [copyField(2, "shelfMark")]: shelfMarkMessage,
+  });
+  expect(copiesToSend(values)).toEqual([
+    { barcode: "", shelfMark: "851.486" },
+    { barcode: "B".repeat(33), shelfMark: "s".repeat(256) },
+    { barcode: " B4 " },
+  ]);
+});
+
+test("the focus goes to the first problem in the order of the form, the copy rows last", () => {
+  const values: TitleFormValues = {
+    ...emptyTitleForm(),
+    isbn: "123",
+    copies: [emptyCopyRow(0), { key: 5, barcode: "", shelfMark: "x" }],
+  };
+  const problems = titleFormProblems(values);
+
+  expect(firstTitleProblem(values, problems)).toBe("title");
+  expect(
+    firstTitleProblem(values, { [copyField(5, "barcode")]: requiredMessage }),
+  ).toBe(copyField(5, "barcode"));
+});
+
+test("the copy form of the title's page checks the same rules", () => {
+  expect(copyProblems("  ", "")).toEqual({ barcode: requiredMessage });
+  expect(copyProblems("B1", "")).toEqual({});
+  expect(newCopyRequest("B1", " ")).toEqual({ barcode: "B1" });
+  expect(newCopyRequest("B1", "851.486")).toEqual({
+    barcode: "B1",
+    shelfMark: "851.486",
+  });
+});
+
+test("the request leaves out the optional fields that are empty", () => {
+  expect(newTitleRequest({ ...valid, author: " ", binding: "" })).toEqual({
+    title: "光之書",
+    materialTypeId: "BK",
+  });
+  expect(
+    newTitleRequest({
+      ...valid,
+      isbn: "978-957-08-1234-5",
+      classMark: "851.486",
+      author: "羅智成",
+      publisher: "聯經",
+      subject: "現代詩",
+      languageId: "chi",
+      binding: "thread-bound",
+    }),
+  ).toEqual({
+    title: "光之書",
+    materialTypeId: "BK",
+    isbn: "978-957-08-1234-5",
+    classMark: "851.486",
+    author: "羅智成",
+    publisher: "聯經",
+    subject: "現代詩",
+    languageId: "chi",
+    binding: "thread-bound",
+  });
+});
+
+const problem = (status: number, code: string): Failure => ({
+  kind: "problem",
+  status,
+  title: "Title",
+  code,
+});
+
+test("a refused field takes the focus, and other failures leave it to the panel (brief 003, part 2, step 5)", () => {
+  expect(titleFieldOfFailure(problem(400, "titles.invalid_isbn"))).toBe("isbn");
+  expect(titleFieldOfFailure(problem(400, "titles.invalid_language"))).toBe(
+    "languageId",
+  );
+  expect(titleFieldOfFailure(problem(400, "titles.invalid_request"))).toBe(
+    undefined,
+  );
+  expect(titleFieldOfFailure(noAnswer)).toBe(undefined);
+  expect(copyFieldOfFailure(problem(409, "titles.barcode_in_use"))).toBe(
+    "barcode",
+  );
+  expect(copyFieldOfFailure(problem(400, "titles.invalid_shelf_mark"))).toBe(
+    "shelfMark",
+  );
+});
+
+test("the lists: a failure comes first, then no material types; no languages is fine (step 4)", () => {
+  const bk = { id: "BK", name: "Book" };
+  const chi = { id: "chi", name: "Chinese" };
+
+  expect(
+    titleListsState({ ok: true, data: [bk] }, { ok: false, failure: noAnswer }),
+  ).toEqual({ kind: "failed", failure: noAnswer });
+  expect(
+    titleListsState({ ok: true, data: [] }, { ok: true, data: [chi] }),
+  ).toEqual({ kind: "empty" });
+  expect(
+    titleListsState({ ok: false, failure: noAnswer }, { ok: true, data: [] }),
+  ).toEqual({ kind: "failed", failure: noAnswer });
+  expect(
+    titleListsState({ ok: true, data: [bk] }, { ok: true, data: [] }),
+  ).toEqual({ kind: "ready", materialTypes: [bk], languages: [] });
+});

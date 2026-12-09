@@ -1,0 +1,215 @@
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { expect, test } from "vitest";
+import { noAnswer, type Failure } from "@/api/failure";
+import { Sidebar } from "@/app/Sidebar";
+import { titleAddedState } from "@/titles/saveTitle";
+import { TitleSaveFailure } from "@/titles/TitleForm";
+import { AddTitleContent, AddTitlePage } from "./AddTitlePage";
+import { TitlePage } from "./TitlePage";
+
+/**
+ * The pages of brief 013, part 2, as each draws before any answer arrives.
+ * The server renderer runs no effect, so no load starts.
+ */
+
+function page(
+  path: string,
+  pattern: string,
+  element: ReactElement,
+  state?: unknown,
+) {
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      {
+        initialEntries: [
+          { pathname: path, ...(state === undefined ? {} : { state }) },
+        ],
+      },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, { path: pattern, element }),
+      ),
+    ),
+  );
+}
+
+const openingTags = (html: string, tag: string) =>
+  html.match(new RegExp(`<${tag}\\b[^>]*>`, "g")) ?? [];
+
+const button = (html: string, text: string) =>
+  new RegExp(`(<button\\b[^>]*>)${text}</button>`).exec(html)?.[1] ?? "";
+
+function expectNothingDisabled(html: string) {
+  expect(html).not.toMatch(/\sdisabled[=\s>]/);
+  expect(html).not.toMatch(/aria-disabled="true"|\sdata-disabled[=\s>]/);
+}
+
+test("the sidebar has the group Catalogue with Add title, between Circulation and Settings (step 1)", () => {
+  const html = renderToStaticMarkup(
+    createElement(MemoryRouter, null, createElement(Sidebar)),
+  );
+
+  const circulation = html.indexOf(">Circulation<");
+  const catalogue = html.indexOf(">Catalogue<");
+  const settings = html.indexOf(">Settings<");
+  expect(circulation).toBeGreaterThan(-1);
+  expect(catalogue).toBeGreaterThan(circulation);
+  expect(settings).toBeGreaterThan(catalogue);
+  expect(html).toMatch(/<a\b[^>]*href="\/titles\/new"[^>]*>.*Add title<\/a>/);
+});
+
+test("the add title page draws the whole form, one copy row, and the recent list at once, with nothing disabled (steps 2 and 3)", () => {
+  const html = page("/titles/new", "/titles/new", createElement(AddTitlePage));
+
+  expect(html).toContain(">Add title</h1>");
+  for (const label of [
+    "Title",
+    "Material type",
+    "ISBN",
+    "Class mark",
+    "Author",
+    "Publisher",
+    "Subject",
+    "Language",
+    "Binding",
+  ]) {
+    expect(html).toMatch(new RegExp(`<label\\b[^>]*>${label}</label>`));
+  }
+  expect(html).toContain("Cover photo");
+  expect(button(html, "Add cover photo")).not.toBe("");
+  expect(html).toContain(">Copies</legend>");
+  expect(
+    openingTags(html, "input").filter((tag) =>
+      /aria-label="Barcode of copy/.test(tag),
+    ),
+  ).toHaveLength(1);
+  expect(button(html, "Remove")).not.toBe("");
+  expect(button(html, "Add another copy")).not.toBe("");
+  expect(button(html, "Add title")).toMatch(/type="submit"/);
+  // The lists hold only their placeholder until they arrive; Binding is fixed.
+  expect(openingTags(html, "option")).toHaveLength(3 + 4);
+  expect(html).toContain(">Recently added titles</h2>");
+  for (const heading of ["Title", "Author", "ISBN"]) {
+    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}</th>`));
+  }
+  expect(html).not.toContain("Loading");
+  expect(html).not.toContain("This field is required.");
+  expectNothingDisabled(html);
+});
+
+test("no material types shows the message in place of the form; a failed list shows Try again above it (step 4)", () => {
+  const draw = (lists: Parameters<typeof AddTitleContent>[0]["lists"]) =>
+    renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(AddTitleContent, {
+          lists,
+          onTryAgain: () => undefined,
+          onTitleMayHaveBeenAdded: () => undefined,
+        }),
+      ),
+    );
+
+  const empty = draw({ kind: "empty" });
+  expect(empty).toContain(
+    "No material types are set up in Koha. Ask the maintainer.",
+  );
+  expect(empty).not.toContain("<form");
+
+  const failed = draw({ kind: "failed", failure: noAnswer });
+  expect(failed).toContain("No answer from Minioasis");
+  expect(failed.indexOf(">Try again</button>")).toBeLessThan(
+    failed.indexOf("<form"),
+  );
+  expectNothingDisabled(failed);
+});
+
+const mayHaveBeenAdded =
+  "The title may have been added. Look for it in Recently added titles. If it is not there, choose Add title again.";
+
+test("after a server failure or no usable answer to the title, the form's failure is followed by the line about Recently added titles (step 9)", () => {
+  for (const [failure, shown] of [
+    [{ kind: "internal", status: 500 }, "Internal error"],
+    [{ kind: "internal", status: 502 }, "Internal error"],
+    [{ kind: "internal", status: 503 }, "Internal error"],
+    [noAnswer, "No answer from Minioasis"],
+  ] satisfies [Failure, string][]) {
+    const html = renderToStaticMarkup(
+      createElement(TitleSaveFailure, { failure }),
+    );
+
+    expect(html).toContain(shown);
+    expect(html).toContain(mayHaveBeenAdded);
+  }
+});
+
+test("after a refused title, the form's failure has no line about Recently added titles (step 9)", () => {
+  const html = renderToStaticMarkup(
+    createElement(TitleSaveFailure, {
+      failure: {
+        kind: "problem",
+        status: 400,
+        title: "Invalid ISBN",
+        code: "titles.invalid_isbn",
+      },
+    }),
+  );
+
+  expect(html).toContain("Invalid ISBN");
+  expect(html).not.toContain("Recently added titles");
+});
+
+test("the title's page draws its labels, cover box, copies, and Add a copy at once, with nothing disabled (step 10)", () => {
+  const html = page("/titles/42", "/titles/:id", createElement(TitlePage));
+
+  expect(html).toContain(">Title</h1>");
+  expect(openingTags(html, "dt")).toHaveLength(9);
+  expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
+  expect(html).toContain(">Copies</h2>");
+  expect(html).toMatch(/<th\b[^>]*>Barcode<\/th>/);
+  expect(html).toMatch(/<th\b[^>]*>Shelf mark<\/th>/);
+  expect(html).toContain(">Add a copy</h3>");
+  expect(button(html, "Add copy")).toMatch(/type="submit"/);
+  expect(html).not.toContain("Title added");
+  expect(html).not.toContain("Loading");
+  expectNothingDisabled(html);
+});
+
+test("after an add, the title's page shows Title added (step 7)", () => {
+  const html = page(
+    "/titles/42",
+    "/titles/:id",
+    createElement(TitlePage),
+    titleAddedState({ copiesNotSaved: [], photoNotSaved: false }),
+  );
+
+  expect(html).toContain("Title added");
+  expect(html).not.toContain("some parts were not");
+});
+
+test("after a partial save, the panel lists each copy with its reason, and the photo (step 8)", () => {
+  const html = page(
+    "/titles/42",
+    "/titles/:id",
+    createElement(TitlePage),
+    titleAddedState({
+      copiesNotSaved: [
+        { barcode: "B1", reason: "Barcode already in use" },
+        { barcode: "B2", reason: "Internal error" },
+      ],
+      photoNotSaved: true,
+    }),
+  );
+
+  expect(html).toContain("The title was saved, but some parts were not.");
+  expect(html).toContain("<li>B1: Barcode already in use</li>");
+  expect(html).toContain("<li>B2: Internal error</li>");
+  expect(html).toContain("Add them again below.");
+  expect(html).toContain("The photo was not saved. Add it again here.");
+  expect(html).not.toContain(">Title added<");
+});

@@ -6,6 +6,7 @@ using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Members.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Titles.UseCases;
 
 namespace Minioasis.Application;
 
@@ -36,6 +37,12 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeleteTitleCoverUseCase, DeleteTitleCoverUseCase>();
         services.AddScoped<IReturnBookUseCase, ReturnBookUseCase>();
         services.AddScoped<IListRecentReturnsUseCase, ListRecentReturnsUseCase>();
+        services.AddScoped<IListMaterialTypesUseCase, ListMaterialTypesUseCase>();
+        services.AddScoped<IListLanguagesUseCase, ListLanguagesUseCase>();
+        services.AddScoped<IAddTitleUseCase, AddTitleUseCase>();
+        services.AddScoped<IListRecentTitlesUseCase, ListRecentTitlesUseCase>();
+        services.AddScoped<IGetTitleUseCase, GetTitleUseCase>();
+        services.AddScoped<IAddCopyUseCase, AddCopyUseCase>();
         return services;
     }
 }

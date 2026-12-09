@@ -1,0 +1,218 @@
+using Minioasis.Application.Loans.Requests;
+using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Requests;
+using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Errors;
+using Minioasis.Application.Titles.Requests;
+using Minioasis.Application.Titles.Responses;
+using Minioasis.Application.Titles.UseCases;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Xunit;
+
+namespace Minioasis.Koha.Tests.TestKoha;
+
+/// <summary>
+/// The five checks of brief 013, part 3, against the test Koha (TS-013). They run the use cases of Application with
+/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it lent, and
+/// deletes them all. They need the item type <c>TEST</c>, the value <c>chi</c> of the category <c>LANG</c>, and the
+/// member type <c>FREE</c> (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five
+/// MINIOASIS_TEST_KOHA_* variables are absent.
+/// </summary>
+[Trait("Category", "TestKoha")]
+public sealed class TitleTestKohaChecks
+{
+    /// <summary>The one item type of the test Koha (<c>koha-config.md</c>, section 7).</summary>
+    private const string MaterialType = "TEST";
+
+    /// <summary>The member type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>, section 2).</summary>
+    private const string MemberType = "FREE";
+
+    private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
+
+    private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
+
+    [Fact]
+    public async Task Rules_013_7_and_8_every_field_comes_back_unchanged_chinese_included()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        var unique = TestKohaTitles.UniqueBarcode();
+
+        var added = await AddTitleAsync(host, titles, new AddTitleRequest
+        {
+            Title = SubmittedField.Of($" 光之書：測試 {unique} "),
+            MaterialTypeId = SubmittedField.Of(MaterialType),
+            Isbn = SubmittedField.Of("957-08-1234-x"),
+            ClassMark = SubmittedField.Of("851.486"),
+            Author = SubmittedField.Of("羅智成"),
+            Publisher = SubmittedField.Of("聯經出版公司"),
+            Subject = SubmittedField.Of("現代詩"),
+            LanguageId = SubmittedField.Of("chi"),
+            Binding = SubmittedField.Of("thread-bound"),
+        });
+
+        var title = await GetTitleAsync(host, added);
+        Assert.Equal(
+            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", "聯經出版公司", "現代詩", "chi", "thread-bound"),
+            (title.Id, title.Title, title.MaterialType?.Id, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language?.Id, title.Binding));
+        Assert.Equal("Chinese", title.Language?.Name);
+        Assert.Empty(title.Copies);
+
+        // The list of the titles added last holds the new title first, unless another session added one since.
+        var recent = await host.Resolve<IListRecentTitlesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.True(recent.IsSuccess, recent.Error?.Definition.Code);
+        Assert.Contains(recent.Value, entry => entry.Id == added && entry.Title == title.Title && entry.Isbn == "957081234X");
+    }
+
+    [Fact]
+    public async Task Rules_013_6_and_10_a_barcode_that_another_copy_has_is_refused_and_koha_holds_no_second_copy()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        var first = await AddTitleAsync(host, titles, Minimal("first"));
+        var second = await AddTitleAsync(host, titles, Minimal("second"));
+        var barcode = TestKohaTitles.UniqueBarcode();
+
+        var copy = await AddCopyAsync(host, first, barcode, "851.486 8563:2");
+        Assert.True(copy.IsSuccess, copy.Error?.Definition.Code);
+        Assert.Equal((barcode, "851.486 8563:2"), (copy.Value.Barcode, copy.Value.ShelfMark));
+
+        AssertError(await AddCopyAsync(host, first, barcode), TitleErrorDefinitions.BarcodeInUse);
+        AssertError(await AddCopyAsync(host, second, barcode), TitleErrorDefinitions.BarcodeInUse);
+
+        Assert.Single(await titles.ItemsAsync(first));
+        Assert.Empty(await titles.ItemsAsync(second));
+        var read = await GetTitleAsync(host, first);
+        Assert.Equal([new CopyResponse(copy.Value.Id, barcode, "851.486 8563:2")], read.Copies);
+    }
+
+    [Fact]
+    public async Task Part_013_4_a_copy_sent_without_an_item_type_takes_the_titles_material_type_and_the_library()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        var title = await AddTitleAsync(host, titles, Minimal("item type"));
+
+        var copy = await AddCopyAsync(host, title, TestKohaTitles.UniqueBarcode());
+        Assert.True(copy.IsSuccess, copy.Error?.Definition.Code);
+        Assert.Null(copy.Value.ShelfMark);
+
+        var item = Assert.Single(await titles.ItemsAsync(title));
+        Assert.Equal(MaterialType, item.GetProperty("item_type_id").GetString());
+        Assert.Equal(MaterialType, item.GetProperty("effective_item_type_id").GetString());
+        Assert.Equal(TestKohaHost.LibraryId, item.GetProperty("home_library_id").GetString());
+        Assert.Equal(TestKohaHost.LibraryId, item.GetProperty("holding_library_id").GetString());
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("callnumber").ValueKind);
+    }
+
+    [Fact]
+    public async Task Rule_013_10_a_copy_for_a_title_that_koha_does_not_have_is_not_found()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        var absent = int.MaxValue.ToString(CultureInfo.InvariantCulture);
+
+        AssertError(await AddCopyAsync(host, absent, TestKohaTitles.UniqueBarcode()), TitleErrorDefinitions.NotFound);
+        AssertError(
+            await host.Resolve<IGetTitleUseCase>().ExecuteAsync(new GetTitleRequest(absent), Cancellation).WaitAsync(CheckLimit, Cancellation),
+            TitleErrorDefinitions.NotFound);
+    }
+
+    [Fact]
+    public async Task A_copy_added_by_add_copy_can_be_lent()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        await using var patrons = new TestKohaPatrons(client);
+        await using var returns = new TestKohaReturns(client);
+        var title = await AddTitleAsync(host, titles, Minimal("loan"));
+        var barcode = TestKohaTitles.UniqueBarcode();
+        var copy = await AddCopyAsync(host, title, barcode);
+        Assert.True(copy.IsSuccess, copy.Error?.Definition.Code);
+        var copyId = int.Parse(copy.Value.Id, CultureInfo.InvariantCulture);
+        returns.Lent(copyId);
+        var member = await CreatePatronAsync(client, patrons);
+
+        var lent = await host.Resolve<ILendBookUseCase>()
+            .ExecuteAsync(new LendBookRequest(member.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+        Assert.True(lent.IsSuccess, $"Expected a loan, got {lent.Error?.Definition.Code}.");
+        Assert.Equal((copy.Value.Id, title, barcode), (lent.Value.ItemId, lent.Value.BibliographicRecordId, lent.Value.Barcode));
+        await returns.ReturnAsync(copyId);
+    }
+
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    private static AddTitleRequest Minimal(string name) => new()
+    {
+        Title = SubmittedField.Of($"Minioasis test Koha check of brief 013, {name}, {TestKohaTitles.UniqueBarcode()}"),
+        MaterialTypeId = SubmittedField.Of(MaterialType),
+    };
+
+    private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, AddTitleRequest request)
+    {
+        var result = await host.Resolve<IAddTitleUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.True(result.IsSuccess, $"Expected a title, got {result.Error?.Definition.Code}.");
+        titles.Created(result.Value.Id);
+        return result.Value.Id;
+    }
+
+    private static async Task<TitleResponse> GetTitleAsync(TestKohaHost host, string titleId)
+    {
+        var result = await host.Resolve<IGetTitleUseCase>()
+            .ExecuteAsync(new GetTitleRequest(titleId), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(result.IsSuccess, $"Expected the title, got {result.Error?.Definition.Code}.");
+        return result.Value;
+    }
+
+    private static Task<ApplicationResult<CopyResponse>> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null) =>
+        host.Resolve<IAddCopyUseCase>()
+            .ExecuteAsync(
+                new AddCopyRequest(titleId)
+                {
+                    Barcode = SubmittedField.Of(barcode),
+                    ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+                },
+                Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+    private static void AssertError<TResponse>(ApplicationResult<TResponse> result, ApplicationErrorDefinition expected)
+        where TResponse : class =>
+        Assert.True(
+            !result.IsSuccess && ReferenceEquals(expected, result.Error.Definition),
+            $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
+
+    /// <summary>Creates a patron of the member type <see cref="MemberType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
+    private static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
+    {
+        var body = new
+        {
+            firstname = "Title",
+            surname = $"MOTITLE{TestKohaPatrons.Unique()}",
+            category_id = MemberType,
+            library_id = TestKohaHost.LibraryId,
+            expiry_date = "2099-12-31",
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };
+        request.Headers.Add("x-confirm-not-duplicate", "1");
+        using var response = await client.SendAsync(request, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var patronId = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("patron_id").GetInt32();
+        patrons.Created(patronId);
+        return patronId;
+    }
+}

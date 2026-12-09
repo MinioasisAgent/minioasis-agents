@@ -3,6 +3,7 @@ using Minioasis.Application.Members.Errors;
 using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Members.UseCases;
 
@@ -19,13 +20,13 @@ internal sealed class ListMemberGroupsUseCase(IListMemberGroupsGateway gateway) 
         if (!result.IsListed)
         {
             return ApplicationResult<IReadOnlyList<MemberGroupResponse>>.Failure(
-                new ApplicationError(MemberListRules.ErrorOf(result.Outcome), MemberOperationNames.ListGroups, NoMetadata));
+                new ApplicationError(ListRules.ErrorOf(result.Outcome), MemberOperationNames.ListGroups, NoMetadata));
         }
 
         var groups = result.Entries.Select(group => new MemberGroupResponse(
             group.Code,
-            MemberListRules.NameOrCode(group.Description, group.Code)));
+            ListRules.NameOrCode(group.Description, group.Code)));
         return ApplicationResult<IReadOnlyList<MemberGroupResponse>>.Success(
-            MemberListRules.Ordered(groups, group => group.Name, group => group.Id));
+            ListRules.Ordered(groups, group => group.Name, group => group.Id));
     }
 }

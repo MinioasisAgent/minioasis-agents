@@ -10,6 +10,8 @@ using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Members.Results;
 using Minioasis.Application.Members.UseCases;
+using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Results;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;

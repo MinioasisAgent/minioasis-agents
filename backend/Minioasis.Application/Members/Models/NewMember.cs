@@ -1,6 +1,7 @@
 using Minioasis.Application.Members.Errors;
 using Minioasis.Application.Members.Requests;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Requests;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 

@@ -1,5 +1,6 @@
 import {
   BookOpenIcon,
+  BookPlusIcon,
   LayoutDashboardIcon,
   SearchIcon,
   TagsIcon,
@@ -62,6 +63,21 @@ export function Sidebar() {
             <NavLink to="/returns" className={entryClassName}>
               <Undo2Icon aria-hidden="true" className="size-4" />
               Return books
+            </NavLink>
+          </li>
+        </ul>
+
+        <div id="sidebar-catalogue" className={groupHeadingClassName}>
+          Catalogue
+        </div>
+        <ul
+          aria-labelledby="sidebar-catalogue"
+          className="flex flex-col gap-0.5"
+        >
+          <li>
+            <NavLink to="/titles/new" className={entryClassName}>
+              <BookPlusIcon aria-hidden="true" className="size-4" />
+              Add title
             </NavLink>
           </li>
         </ul>

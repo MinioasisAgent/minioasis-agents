@@ -1,11 +1,11 @@
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Members.Errors;
 using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Requests;
 using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Members.UseCases;
 
@@ -45,14 +45,14 @@ internal sealed class SearchMembersUseCase(
         var categories = await categoriesGateway.ListPatronCategoriesAsync(cancellationToken);
         if (!categories.IsListed)
         {
-            return Failure(MemberListRules.ErrorOf(categories.Outcome));
+            return Failure(ListRules.ErrorOf(categories.Outcome));
         }
 
         var staffCodes = categories.Entries.Where(category => category.IsStaff).Select(category => category.Code).ToList();
         var result = await searchGateway.SearchMembersAsync(search, staffCodes, MaximumMembers, cancellationToken);
         if (!result.IsListed)
         {
-            return Failure(MemberListRules.ErrorOf(result.Outcome));
+            return Failure(ListRules.ErrorOf(result.Outcome));
         }
 
         var names = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -74,7 +74,7 @@ internal sealed class SearchMembersUseCase(
             member.ChineseName,
             member.Ic,
             member.Mobile,
-            MemberListRules.NameOrCode(names.GetValueOrDefault(member.CategoryCode), member.CategoryCode),
+            ListRules.NameOrCode(names.GetValueOrDefault(member.CategoryCode), member.CategoryCode),
             member.ExpiryDate,
             member.Expired);
 
