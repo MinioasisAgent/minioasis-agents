@@ -3,7 +3,7 @@
 
 # 014 — Edit a title, and edit or remove a copy
 
-- **Status:** approved
+- **Status:** built
 - **Size:** risky. Saving a title can write to Koha in several steps, because a new material type is also written to each copy, and removing a title deletes it from Koha for good.
 - **Changes data in Koha:** yes
 - **Related:** brief 013 (the title's page, the title form, its fields, and its rules), which is built first.
