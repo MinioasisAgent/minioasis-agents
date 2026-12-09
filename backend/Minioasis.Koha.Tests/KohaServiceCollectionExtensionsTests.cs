@@ -82,6 +82,7 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaListMemberGroupsAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberGroupsGateway>());
         Assert.IsType<KohaAddMemberAdapter>(scope.ServiceProvider.GetRequiredService<IAddMemberGateway>());
         Assert.IsType<KohaGetMemberAdapter>(scope.ServiceProvider.GetRequiredService<IGetMemberGateway>());
+        Assert.IsType<KohaUpdateMemberAdapter>(scope.ServiceProvider.GetRequiredService<IUpdateMemberGateway>());
     }
 
     [Fact]

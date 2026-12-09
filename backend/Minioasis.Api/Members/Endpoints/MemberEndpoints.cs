@@ -13,6 +13,7 @@ internal static class MemberEndpoints
         endpoints.MapPost("/api/v1/members", AddMemberAsync);
         endpoints.MapPost("/api/v1/members/search", SearchMembersAsync);
         endpoints.MapGet("/api/v1/members/{id}", GetMemberAsync);
+        endpoints.MapPut("/api/v1/members/{id}", UpdateMemberAsync);
         endpoints.MapGet("/api/v1/member-types", ListMemberTypesAsync);
         endpoints.MapPost("/api/v1/member-types", AddMemberTypeAsync);
         endpoints.MapPut("/api/v1/member-types/{id}/limits", SetMemberTypeLimitsAsync);
@@ -54,6 +55,17 @@ internal static class MemberEndpoints
             await useCase.ExecuteAsync(new GetMemberRequest(id), cancellationToken),
             context,
             MemberRecordBody.From);
+
+    private static async Task<IResult> UpdateMemberAsync(
+        string id,
+        IUpdateMemberUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var fields = await JsonAddMemberRequestMapper.ReadAsync(context.Request, cancellationToken);
+        return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdateMemberRequest(id, fields), cancellationToken), context);
+    }
 
     private static async Task<IResult> ListMemberTypesAsync(
         IListMemberTypesUseCase useCase,

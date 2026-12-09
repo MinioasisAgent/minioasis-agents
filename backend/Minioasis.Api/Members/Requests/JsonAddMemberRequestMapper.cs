@@ -5,10 +5,11 @@ using System.Text.Json;
 namespace Minioasis.Api.Members.Requests;
 
 /// <summary>
-/// Converts the body of <c>addMember</c> into the request of the use case. It decides nothing about a field's value:
-/// it reports each field as a string, as absent, or as not valid, and Application applies every rule in the order of
-/// brief 003, part 3 (part 7, "The order of the checks"; CD-002). A field is not valid when its value is of the wrong
-/// JSON type, or when it is a JSON string that cannot be read as text (see <see cref="Text"/>).
+/// Converts the body of <c>addMember</c>, which <c>updateMember</c> shares (brief 009, part 3), into the fields of the
+/// request of the use case. It decides nothing about a field's value: it reports each field as a string, as absent, or
+/// as not valid, and Application applies every rule in the order of brief 003, part 3 (part 7, "The order of the
+/// checks"; CD-002). A field is not valid when its value is of the wrong JSON type, or when it is a JSON string that
+/// cannot be read as text (see <see cref="Text"/>).
 /// </summary>
 internal static class JsonAddMemberRequestMapper
 {
