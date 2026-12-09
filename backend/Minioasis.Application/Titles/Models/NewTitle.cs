@@ -76,7 +76,8 @@ public sealed class NewTitle
     /// <summary>
     /// Checks the body as <see cref="TryCreate(AddTitleRequest, out NewTitle?, out ApplicationErrorDefinition?)"/>
     /// does, and also accepts <paramref name="keptBinding"/>, the binding that the record holds now, when it is not in
-    /// the list (brief 014, rule 2). The binding is the last field checked.
+    /// the list (brief 014, rule 2). The kept binding is trimmed before the comparison, so that a value from the data
+    /// migration with outer white space can be saved; the trimmed value is written. The binding is the last field checked.
     /// </summary>
     public static bool TryCreate(
         AddTitleRequest request,
@@ -143,7 +144,7 @@ public sealed class NewTitle
         var binding = TextFields.Optional(request.Binding);
         if (binding is not null
             && !TitleBinding.All.Contains(binding, StringComparer.Ordinal)
-            && !string.Equals(binding, keptBinding, StringComparison.Ordinal))
+            && !string.Equals(binding, keptBinding?.Trim(), StringComparison.Ordinal))
         {
             return TitleErrorDefinitions.InvalidBinding;
         }

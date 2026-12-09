@@ -75,6 +75,23 @@ public sealed class KohaDeleteCopyAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    [Fact]
+    public async Task Rule_8_the_deadline_expiring_is_unavailable_and_the_deletion_is_not_sent_again()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Status(HttpStatusCode.NoContent);
+        });
+
+        var pending = host.Resolve<IDeleteCopyGateway>().DeleteCopyAsync(KohaTitles.CopyId(17), CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(DeleteCopyOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Single(host.Api.Requests);
+    }
+
     [Theory]
     [InlineData("checked_out")]
     [InlineData("item_has_holds")]

@@ -107,10 +107,11 @@ internal sealed class UpdateTitleUseCase(
 
     /// <summary>
     /// The code is in the list, or it is the value that the record holds now (rule 2). Both comparisons are exact, as in
-    /// add title (brief 013, rule 5).
+    /// add title (brief 013, rule 5), except that the held value is trimmed as the code is, so that a value from the data
+    /// migration with outer white space can be saved; the trimmed value is written.
     /// </summary>
     private static bool IsListedOrKept(IEnumerable<CatalogueValue> values, string code, string? kept) =>
-        string.Equals(code, kept, StringComparison.Ordinal)
+        string.Equals(code, kept?.Trim(), StringComparison.Ordinal)
         || values.Any(value => string.Equals(value.Code, code, StringComparison.Ordinal));
 
     private static ApplicationErrorDefinition ErrorOf(GetTitleOutcome outcome) => outcome switch

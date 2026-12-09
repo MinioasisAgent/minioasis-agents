@@ -92,6 +92,16 @@ public sealed class KohaUpdateCopyAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    [Fact]
+    public async Task Rule_8_no_token_is_an_authentication_failure_and_nothing_is_sent()
+    {
+        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
+            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
+
+        Assert.Equal(UpdateCopyOutcome.AuthenticationFailed, await UpdateAsync(host, KohaTitles.Copy("B1")));
+        Assert.Empty(host.Api.Requests);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Conflict)]
     [InlineData(HttpStatusCode.NotFound)]

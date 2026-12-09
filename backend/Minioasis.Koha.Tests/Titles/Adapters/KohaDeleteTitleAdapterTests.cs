@@ -59,6 +59,33 @@ public sealed class KohaDeleteTitleAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    [Fact]
+    public async Task Rule_8_the_deadline_expiring_is_unavailable_and_the_deletion_is_not_sent_again()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Status(HttpStatusCode.NoContent);
+        });
+
+        var pending = host.Resolve<IDeleteTitleGateway>().DeleteTitleAsync(KohaTitles.Id(42), CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(DeleteTitleOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Single(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Rule_8_no_token_is_an_authentication_failure_and_nothing_is_sent()
+    {
+        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
+            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
+
+        Assert.Equal(DeleteTitleOutcome.AuthenticationFailed, await DeleteAsync(host));
+        Assert.Empty(host.Api.Requests);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Conflict)]
     [InlineData(HttpStatusCode.NotFound)]

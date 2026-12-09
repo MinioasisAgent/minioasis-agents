@@ -185,6 +185,48 @@ public sealed class UpdateTitleUseCaseTests
     }
 
     [Fact]
+    public async Task Rule_2_a_held_material_type_with_outer_white_space_is_kept_and_written_trimmed()
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = " OLD " }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            MaterialTypeId = SubmittedField.Of("OLD")
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal("OLD", koha.SentTitle!.MaterialTypeId);
+    }
+
+    [Fact]
+    public async Task Rule_2_a_held_language_with_outer_white_space_is_kept_and_written_trimmed()
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", LanguageId = "tib " }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            LanguageId = SubmittedField.Of("tib")
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal("tib", koha.SentTitle!.LanguageId);
+    }
+
+    [Fact]
+    public async Task Rule_2_a_held_binding_with_outer_white_space_is_kept_and_written_trimmed()
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Binding = "leather " }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Binding = SubmittedField.Of("leather")
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal("leather", koha.SentTitle!.Binding);
+    }
+
+    [Fact]
     public async Task Rule_8_a_title_that_koha_does_not_have_is_not_found_with_its_number_and_nothing_is_written()
     {
         var koha = new FakeTitleKoha { TitleRecordResult = TitleRecordGatewayResult.Failed(GetTitleOutcome.NotFound) };

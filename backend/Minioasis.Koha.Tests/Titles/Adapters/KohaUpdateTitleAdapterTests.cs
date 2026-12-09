@@ -360,6 +360,24 @@ public sealed class KohaUpdateTitleAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    [Fact]
+    public async Task Rule_8_the_deadline_expiring_on_an_item_is_unavailable_and_the_change_is_not_sent_again()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Item(17, 42, "B1", null);
+        });
+
+        var pending = host.Resolve<IUpdateTitleGateway>()
+            .SetCopyMaterialTypeAsync(KohaTitles.Id(42), 17, "MAG", CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(UpdateTitleOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Single(host.Api.Requests);
+    }
+
     private static HttpResponseMessage Saved() => KohaResponses.Json(HttpStatusCode.OK, """{"id":42}""");
 
     private static void AssertRecord(string expected, string? body)
