@@ -1,0 +1,274 @@
+using Microsoft.Extensions.Logging;
+using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Models;
+using Minioasis.Application.Titles.Outcomes;
+using Minioasis.Application.Titles.Results;
+using Minioasis.Koha.Tests.Shared.TestDoubles;
+using Minioasis.Koha.Tests.Titles.TestDoubles;
+using System.Net;
+using Xunit;
+
+namespace Minioasis.Koha.Tests.Titles.Adapters;
+
+public sealed class KohaGetTitleAdapterTests
+{
+    [Fact]
+    public async Task Reads_the_record_as_marc_in_json_then_every_item_of_the_title()
+    {
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.Items()));
+
+        await GetAsync(host);
+
+        Assert.Collection(
+            host.Api.Requests,
+            record =>
+            {
+                Assert.Equal(HttpMethod.Get, record.Method);
+                Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42"), record.Uri);
+                Assert.Equal("application/marc-in-json", Assert.Single(record.Headers.Accept).MediaType);
+                Assert.Null(record.Body);
+            },
+            items =>
+            {
+                Assert.Equal(HttpMethod.Get, items.Method);
+                Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items?_per_page=-1"), items.Uri);
+                Assert.Null(items.Body);
+            });
+    }
+
+    [Fact]
+    public async Task Rule_013_8_reads_each_field_from_the_place_where_rule_7_writes_it()
+    {
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        Assert.True(result.IsFound);
+        Assert.Equal(
+            new StoredTitle
+            {
+                Title = "光之書",
+                MaterialTypeId = "BK",
+                Isbn = "9789570812345",
+                ClassMark = "851.486",
+                Author = "羅智成",
+                Publisher = "聯經",
+                Subject = "現代詩",
+                LanguageId = "chi",
+                Binding = "paperback",
+            },
+            result.Title);
+    }
+
+    [Fact]
+    public async Task Rule_013_8_takes_the_first_occurrence_and_reads_no_other_place()
+    {
+        const string fields = """
+            [
+              {"001":"42"},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"z":"9780000000000"},{"q":"hardcover"}]}},
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"paperback"}]}},
+              {"100":{"ind1":"0","ind2":" ","subfields":[{"a":"First author"},{"a":"Second name"}]}},
+              {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"Second author"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"b":"Subtitle only"}]}},
+              {"260":{"ind1":" ","ind2":" ","subfields":[{"b":"Publisher in 260"}]}},
+              {"650":{"ind1":" ","ind2":"0","subfields":[{"a":"Subject in 650"}]}},
+              {"084":{"ind1":" ","ind2":" ","subfields":[{"a":""}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"MAG"}]}}
+            ]
+            """;
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Record(fields), KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(
+            new StoredTitle { Isbn = "9789570812345", Binding = "hardcover", Author = "First author", MaterialTypeId = "BK" },
+            result.Title);
+    }
+
+    [Fact]
+    public async Task Returns_each_item_with_its_number_barcode_and_call_number_in_kohas_order()
+    {
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.Items(KohaResponses.ItemJson(30, 42, "B3", null), KohaResponses.ItemJson(17, 42, null, "851.486 8563:2"))));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal([new StoredCopy(30, "B3", null), new StoredCopy(17, null, "851.486 8563:2")], result.Copies);
+    }
+
+    [Fact]
+    public async Task A_title_that_koha_does_not_have_is_not_found_and_its_items_are_not_requested()
+    {
+        using var host = new KohaTestHost(api: Answers(KohaTitles.BiblioNotFound()));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(GetTitleOutcome.NotFound, result.Outcome);
+        Assert.Single(host.Api.Requests);
+        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task A_title_removed_between_the_two_reads_is_not_found()
+    {
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.BiblioNotFound()));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(GetTitleOutcome.NotFound, result.Outcome);
+    }
+
+    public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> RecordAnswers => new()
+    {
+        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), GetTitleOutcome.AuthenticationFailed },
+        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), GetTitleOutcome.AuthenticationFailed },
+        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), GetTitleOutcome.Unavailable },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x","error_code":"internal_server_error"}"""), GetTitleOutcome.Unavailable },
+        { "503", () => KohaResponses.Status(HttpStatusCode.ServiceUnavailable), GetTitleOutcome.Unavailable },
+        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, """{"fields":["""), GetTitleOutcome.Unavailable },
+        { "404 without not_found", () => KohaResponses.Json(HttpStatusCode.NotFound, "<html></html>", "text/html"), GetTitleOutcome.InvalidResponse },
+        { "404 with another code", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"x","error_code":"other"}"""), GetTitleOutcome.InvalidResponse },
+        { "406", () => KohaResponses.Json(HttpStatusCode.NotAcceptable, """["application/json"]"""), GetTitleOutcome.InvalidResponse },
+        { "301", () => KohaResponses.Redirect(), GetTitleOutcome.InvalidResponse },
+        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<record/>", "application/marcxml+xml"), GetTitleOutcome.InvalidResponse },
+        { "200 array", () => KohaTitles.Marc("[]"), GetTitleOutcome.InvalidResponse },
+        { "200 without fields", () => KohaTitles.Marc("""{"leader":"x"}"""), GetTitleOutcome.InvalidResponse },
+        { "fields not an array", () => KohaTitles.Record("{}"), GetTitleOutcome.InvalidResponse },
+        { "field not an object", () => KohaTitles.Record("""["245"]"""), GetTitleOutcome.InvalidResponse },
+        { "245 without subfields", () => KohaTitles.Record("""[{"245":{"ind1":"1","ind2":"0"}}]"""), GetTitleOutcome.InvalidResponse },
+        { "245 as text", () => KohaTitles.Record("""[{"245":"title"}]"""), GetTitleOutcome.InvalidResponse },
+        { "subfield not an object", () => KohaTitles.Record("""[{"245":{"subfields":["a"]}}]"""), GetTitleOutcome.InvalidResponse },
+        { "subfield value a number", () => KohaTitles.Record("""[{"245":{"subfields":[{"a":5}]}}]"""), GetTitleOutcome.InvalidResponse },
+        { "subfield value an unpaired surrogate", () => KohaTitles.Record("""[{"245":{"subfields":[{"a":"T\ud800"}]}}]"""), GetTitleOutcome.InvalidResponse },
+    };
+
+    [Theory]
+    [MemberData(nameof(RecordAnswers))]
+    public async Task Rule_013_10_translates_each_answer_to_the_record_as_brief_001_does(
+        string name,
+        Func<HttpResponseMessage> answer,
+        GetTitleOutcome expected)
+    {
+        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(answer()));
+
+        var result = await GetAsync(host);
+
+        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Ignores_a_field_that_rule_7_does_not_write_whatever_its_shape()
+    {
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Record("""[{"005":"20261209161721.0"},{"999":5},{"245":{"subfields":[{"a":"T"}]}}]"""),
+            KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(new StoredTitle { Title = "T" }, result.Title);
+    }
+
+    public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> ItemAnswers => new()
+    {
+        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), GetTitleOutcome.AuthenticationFailed },
+        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), GetTitleOutcome.AuthenticationFailed },
+        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), GetTitleOutcome.Unavailable },
+        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), GetTitleOutcome.Unavailable },
+        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, "[{"), GetTitleOutcome.Unavailable },
+        { "404 without not_found", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"x"}"""), GetTitleOutcome.InvalidResponse },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"x"}"""), GetTitleOutcome.InvalidResponse },
+        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), GetTitleOutcome.InvalidResponse },
+        { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), GetTitleOutcome.InvalidResponse },
+        { "item_id 0", () => KohaTitles.Items(KohaResponses.ItemJson(0, 42, "B1", null)), GetTitleOutcome.InvalidResponse },
+    };
+
+    [Theory]
+    [MemberData(nameof(ItemAnswers))]
+    public async Task Rule_013_10_translates_each_answer_to_the_items_as_brief_001_does(
+        string name,
+        Func<HttpResponseMessage> answer,
+        GetTitleOutcome expected)
+    {
+        var requests = 0;
+        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(
+            Interlocked.Increment(ref requests) == 1 ? KohaTitles.Marc(KohaTitles.CompleteRecord) : answer()));
+
+        var result = await GetAsync(host);
+
+        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+    }
+
+    [Fact]
+    public async Task A_connection_failure_is_unavailable()
+    {
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(GetTitleOutcome.Unavailable, result.Outcome);
+    }
+
+    [Fact]
+    public async Task The_deadline_expiring_is_unavailable()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaTitles.Marc(KohaTitles.CompleteRecord);
+        });
+
+        var pending = host.Resolve<IGetTitleGateway>().GetTitleAsync(KohaTitles.Id(42), CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        Assert.Equal(GetTitleOutcome.Unavailable, result.Outcome);
+    }
+
+    [Fact]
+    public async Task No_token_is_an_authentication_failure()
+    {
+        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
+            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(GetTitleOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Empty(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaTitles.Marc(KohaTitles.CompleteRecord);
+        });
+        using var caller = new CancellationTokenSource();
+
+        var pending = host.Resolve<IGetTitleGateway>().GetTitleAsync(KohaTitles.Id(42), caller.Token);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+    }
+
+    /// <summary>Answers each request with the next answer, in order.</summary>
+    private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answers(params HttpResponseMessage[] answers)
+    {
+        var next = 0;
+        return (_, _) => Task.FromResult(answers[Interlocked.Increment(ref next) - 1]);
+    }
+
+    private static Task<GetTitleGatewayResult> GetAsync(KohaTestHost host) =>
+        host.Resolve<IGetTitleGateway>()
+            .GetTitleAsync(KohaTitles.Id(42), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+}

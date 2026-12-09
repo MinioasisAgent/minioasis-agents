@@ -1,4 +1,4 @@
-namespace Minioasis.Application.Members.Requests;
+namespace Minioasis.Application.Shared.Requests;
 
 /// <summary>
 /// One field of a request as the client sent it, not yet validated: absent (missing or null), a text, or a value of

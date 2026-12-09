@@ -9,6 +9,8 @@ using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Results;
 using Minioasis.Application.Members.UseCases;
+using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Results;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;

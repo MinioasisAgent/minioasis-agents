@@ -1,7 +1,7 @@
-using Minioasis.Application.Covers.Models;
+using Minioasis.Application.Titles.Models;
 using Xunit;
 
-namespace Minioasis.Application.Tests.Covers.Models;
+namespace Minioasis.Application.Tests.Titles.Models;
 
 public sealed class TitleIdTests
 {
@@ -33,6 +33,24 @@ public sealed class TitleIdTests
     public void Rule_1_refuses_anything_else(string? text)
     {
         Assert.False(TitleId.TryCreate(text, out var titleId));
+        Assert.Null(titleId);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(int.MaxValue)]
+    public void Accepts_a_positive_number_that_koha_returned(int value)
+    {
+        Assert.True(TitleId.TryCreate(value, out var titleId));
+        Assert.Equal(value, titleId.Value);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Refuses_a_number_that_is_not_positive(int value)
+    {
+        Assert.False(TitleId.TryCreate(value, out var titleId));
         Assert.Null(titleId);
     }
 }

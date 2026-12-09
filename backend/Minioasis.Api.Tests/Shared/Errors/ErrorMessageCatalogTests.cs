@@ -323,6 +323,39 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal((title, detail), (message.Title, message.Detail));
     }
 
+    /// <summary>The titles and details of brief 013, part 3, word for word.</summary>
+    public static TheoryData<string, string, string> TitleMessages => new()
+    {
+        { "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters." },
+        { "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list." },
+        { "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X." },
+        { "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
+        { "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
+        { "titles.invalid_publisher", "Invalid publisher", "The publisher must have at most 255 characters." },
+        { "titles.invalid_subject", "Invalid subject", "The subject must have at most 255 characters." },
+        { "titles.invalid_language", "Invalid language", "Choose a language from the list." },
+        { "titles.invalid_binding", "Invalid binding", "Choose a binding from the list." },
+        { "titles.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
+        { "titles.invalid_shelf_mark", "Invalid shelf mark", "The shelf mark must have at most 255 characters." },
+        { "titles.invalid_identifier", "Invalid title identifier", "The title identifier must be a valid positive identifier." },
+        { "titles.not_found", "Title not found", "No title was found with identifier {id}." },
+        { "titles.barcode_in_use", "Barcode already in use", "Another copy already has the barcode {barcode}." },
+    };
+
+    [Theory]
+    [MemberData(nameof(TitleMessages))]
+    public void The_shipped_message_file_holds_each_message_of_brief_013(string code, string title, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        var message = catalog.Get(code);
+        Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
     [Fact]
     public void Behavior_003_17_refuses_a_conflict_definition_without_a_message()
     {

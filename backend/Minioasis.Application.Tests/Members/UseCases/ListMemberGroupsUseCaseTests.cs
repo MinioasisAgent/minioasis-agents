@@ -1,8 +1,7 @@
 using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Responses;
-using Minioasis.Application.Members.Results;
 using Minioasis.Application.Members.UseCases;
+using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Members.TestDoubles;
 using Xunit;

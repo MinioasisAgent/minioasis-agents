@@ -6,6 +6,7 @@ using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Returns.Abstractions;
+using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
@@ -15,6 +16,7 @@ using Minioasis.Koha.Returns.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
+using Minioasis.Koha.Titles.Adapters;
 using System.Net.Http.Headers;
 using System.Text;
 
@@ -77,6 +79,12 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IListMemberLoansGateway, KohaListMemberLoansAdapter>();
         services.AddScoped<IReturnBookGateway, KohaReturnBookAdapter>();
         services.AddScoped<IListRecentReturnsGateway, KohaListRecentReturnsAdapter>();
+        services.AddScoped<IListMaterialTypesGateway, KohaListMaterialTypesAdapter>();
+        services.AddScoped<IListLanguagesGateway, KohaListLanguagesAdapter>();
+        services.AddScoped<IAddTitleGateway, KohaAddTitleAdapter>();
+        services.AddScoped<IListRecentTitlesGateway, KohaListRecentTitlesAdapter>();
+        services.AddScoped<IGetTitleGateway, KohaGetTitleAdapter>();
+        services.AddScoped<IAddCopyGateway, KohaAddCopyAdapter>();
         return services;
     }
 

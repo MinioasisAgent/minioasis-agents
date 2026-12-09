@@ -1,6 +1,7 @@
 using Minioasis.Application.Covers.Models;
 using Minioasis.Application.Covers.Outcomes;
 using Minioasis.Application.Covers.Results;
+using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Covers.Abstractions;
 

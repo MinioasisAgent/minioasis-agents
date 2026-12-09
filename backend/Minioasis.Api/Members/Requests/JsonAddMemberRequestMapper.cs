@@ -1,5 +1,6 @@
 using Minioasis.Api.Shared.Requests;
 using Minioasis.Application.Members.Requests;
+using Minioasis.Application.Shared.Requests;
 using System.Text.Json;
 
 namespace Minioasis.Api.Members.Requests;

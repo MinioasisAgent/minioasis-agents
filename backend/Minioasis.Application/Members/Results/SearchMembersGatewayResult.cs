@@ -1,5 +1,5 @@
 using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Outcomes;
+using Minioasis.Application.Shared.Outcomes;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Minioasis.Application.Members.Results;

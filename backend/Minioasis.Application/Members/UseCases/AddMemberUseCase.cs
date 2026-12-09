@@ -6,6 +6,7 @@ using Minioasis.Application.Members.Requests;
 using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Members.UseCases;
 
@@ -34,7 +35,7 @@ internal sealed class AddMemberUseCase(
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
         if (!categoryList.IsListed)
         {
-            return Failure(MemberListRules.ErrorOf(categoryList.Outcome));
+            return Failure(ListRules.ErrorOf(categoryList.Outcome));
         }
 
         var memberType = MemberListRules.MemberTypes(categoryList.Entries)
@@ -47,7 +48,7 @@ internal sealed class AddMemberUseCase(
         var groupList = await groups.ListMemberGroupsAsync(cancellationToken);
         if (!groupList.IsListed)
         {
-            return Failure(MemberListRules.ErrorOf(groupList.Outcome));
+            return Failure(ListRules.ErrorOf(groupList.Outcome));
         }
 
         if (!groupList.Entries.Any(group => string.Equals(group.Code, member.GroupId, StringComparison.Ordinal)))

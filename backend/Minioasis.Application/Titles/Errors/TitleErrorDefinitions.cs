@@ -1,0 +1,55 @@
+using Minioasis.Application.Shared.Errors;
+
+namespace Minioasis.Application.Titles.Errors;
+
+/// <summary>
+/// The errors of the title capability that a client can act on (brief 013, part 3).
+/// </summary>
+[ErrorDefinitions]
+public static class TitleErrorDefinitions
+{
+    public static readonly ApplicationErrorDefinition InvalidRequest =
+        new("titles.invalid_request", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidTitle =
+        new("titles.invalid_title", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidMaterialType =
+        new("titles.invalid_material_type", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidIsbn =
+        new("titles.invalid_isbn", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidClassMark =
+        new("titles.invalid_class_mark", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidAuthor =
+        new("titles.invalid_author", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidPublisher =
+        new("titles.invalid_publisher", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidSubject =
+        new("titles.invalid_subject", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidLanguage =
+        new("titles.invalid_language", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidBinding =
+        new("titles.invalid_binding", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidBarcode =
+        new("titles.invalid_barcode", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidShelfMark =
+        new("titles.invalid_shelf_mark", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidIdentifier =
+        new("titles.invalid_identifier", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition NotFound =
+        new("titles.not_found", ApplicationErrorCategory.NotFound);
+
+    public static readonly ApplicationErrorDefinition BarcodeInUse =
+        new("titles.barcode_in_use", ApplicationErrorCategory.Conflict);
+}

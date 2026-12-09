@@ -5,6 +5,7 @@ using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Members.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Titles.UseCases;
 using Xunit;
 
 namespace Minioasis.Application.Tests;
@@ -61,6 +62,22 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IGetTitleCoverUseCase), typeof(GetTitleCoverUseCase))]
     [InlineData(typeof(IDeleteTitleCoverUseCase), typeof(DeleteTitleCoverUseCase))]
     public void Registers_each_cover_use_case_per_request(Type service, Type implementation)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
+        Assert.Equal(implementation, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(IListMaterialTypesUseCase), typeof(ListMaterialTypesUseCase))]
+    [InlineData(typeof(IListLanguagesUseCase), typeof(ListLanguagesUseCase))]
+    [InlineData(typeof(IAddTitleUseCase), typeof(AddTitleUseCase))]
+    [InlineData(typeof(IListRecentTitlesUseCase), typeof(ListRecentTitlesUseCase))]
+    [InlineData(typeof(IGetTitleUseCase), typeof(GetTitleUseCase))]
+    [InlineData(typeof(IAddCopyUseCase), typeof(AddCopyUseCase))]
+    public void Registers_each_title_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();
 

@@ -1,4 +1,4 @@
-namespace Minioasis.Application.Members.Outcomes;
+namespace Minioasis.Application.Shared.Outcomes;
 
 /// <summary>
 /// What can happen when the gateway is asked for one of the lists that the member capability reads.

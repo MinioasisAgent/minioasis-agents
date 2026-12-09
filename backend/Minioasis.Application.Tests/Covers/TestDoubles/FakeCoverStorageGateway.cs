@@ -2,6 +2,7 @@ using Minioasis.Application.Covers.Abstractions;
 using Minioasis.Application.Covers.Models;
 using Minioasis.Application.Covers.Outcomes;
 using Minioasis.Application.Covers.Results;
+using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Tests.Covers.TestDoubles;
 

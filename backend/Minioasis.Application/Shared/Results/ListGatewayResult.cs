@@ -1,7 +1,7 @@
-using Minioasis.Application.Members.Outcomes;
+using Minioasis.Application.Shared.Outcomes;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Minioasis.Application.Members.Results;
+namespace Minioasis.Application.Shared.Results;
 
 /// <summary>
 /// The answer of a gateway that reads a list: the entries when they were read, otherwise the outcome.

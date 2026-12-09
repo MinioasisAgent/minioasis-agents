@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Results;
+using Minioasis.Application.Shared.Results;
 using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Generated.AuthorisedValues;
 using Minioasis.Koha.Generated.AuthorisedValues.Contracts;

@@ -1,3 +1,5 @@
+using Minioasis.Application.Shared.Requests;
+
 namespace Minioasis.Application.Members.Requests;
 
 /// <summary>
