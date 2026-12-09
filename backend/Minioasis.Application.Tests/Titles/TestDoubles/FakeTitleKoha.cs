@@ -1,12 +1,18 @@
+using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Items.Models;
+using Minioasis.Application.Items.Responses;
+using Minioasis.Application.Items.Results;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
+using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Results;
 
 namespace Minioasis.Application.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The six gateways of the title capability, answering with what the test sets and recording each call.
+/// The gateways of the title capability, and the item gateway that removing a copy reads, answering with what the
+/// test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleKoha :
     IListMaterialTypesGateway,
@@ -14,8 +20,15 @@ internal sealed class FakeTitleKoha :
     IAddTitleGateway,
     IListRecentTitlesGateway,
     IGetTitleGateway,
-    IAddCopyGateway
+    IAddCopyGateway,
+    IUpdateTitleGateway,
+    IDeleteTitleGateway,
+    IUpdateCopyGateway,
+    IDeleteCopyGateway,
+    IGetItemGateway
 {
+    private readonly Queue<UpdateTitleOutcome> copyMaterialTypeOutcomes = new();
+
     public ListGatewayResult<CatalogueValue> MaterialTypes
     {
         get; set;
@@ -36,7 +49,36 @@ internal sealed class FakeTitleKoha :
 
     public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null));
 
+    public TitleRecordGatewayResult TitleRecordResult
+    {
+        get; set;
+    } =
+        TitleRecordGatewayResult.Found(new TitleRecord(new StoredTitle { MaterialTypeId = "BK" }, "the record"));
+
+    public UpdateTitleOutcome UpdateTitleResult { get; set; } = UpdateTitleOutcome.Updated;
+
+    public ListGatewayResult<CopyMaterialType> CopyMaterialTypes { get; set; } = ListGatewayResult<CopyMaterialType>.Listed([]);
+
+    public DeleteTitleOutcome DeleteTitleResult { get; set; } = DeleteTitleOutcome.Deleted;
+
+    public UpdateCopyOutcome UpdateCopyResult { get; set; } = UpdateCopyOutcome.Updated;
+
+    public GetItemGatewayResult GetItemResult { get; set; } = GetItemGatewayResult.Found(new GetItemResponse("17", "42", "B1", null));
+
+    public DeleteCopyOutcome DeleteCopyResult { get; set; } = DeleteCopyOutcome.Deleted;
+
+    /// <summary>Every call, by name; a call that sets a copy's material type also names the copy and the type.</summary>
     public List<string> Calls { get; } = [];
+
+    public TitleRecord? UpdatedRecord
+    {
+        get; private set;
+    }
+
+    public ItemId? RequestedCopyId
+    {
+        get; private set;
+    }
 
     public NewTitle? SentTitle
     {
@@ -100,5 +142,86 @@ internal sealed class FakeTitleKoha :
         RequestedTitleId = titleId;
         SentCopy = copy;
         return Task.FromResult(AddCopyResult);
+    }
+
+    /// <summary>The outcomes of the next calls that set a copy's material type; a call after the last one succeeds.</summary>
+    public FakeTitleKoha ThenSetCopyMaterialType(params UpdateTitleOutcome[] outcomes)
+    {
+        foreach (var outcome in outcomes)
+        {
+            copyMaterialTypeOutcomes.Enqueue(outcome);
+        }
+
+        return this;
+    }
+
+    public Task<TitleRecordGatewayResult> ReadTitleRecordAsync(TitleId titleId, CancellationToken cancellationToken)
+    {
+        Calls.Add("readTitleRecord");
+        RequestedTitleId = titleId;
+        return Task.FromResult(TitleRecordResult);
+    }
+
+    public Task<UpdateTitleOutcome> UpdateTitleAsync(
+        TitleId titleId,
+        TitleRecord current,
+        NewTitle title,
+        CancellationToken cancellationToken)
+    {
+        Calls.Add("updateTitle");
+        RequestedTitleId = titleId;
+        UpdatedRecord = current;
+        SentTitle = title;
+        return Task.FromResult(UpdateTitleResult);
+    }
+
+    public Task<ListGatewayResult<CopyMaterialType>> ListCopyMaterialTypesAsync(TitleId titleId, CancellationToken cancellationToken)
+    {
+        Calls.Add("listCopyMaterialTypes");
+        return Task.FromResult(CopyMaterialTypes);
+    }
+
+    public Task<UpdateTitleOutcome> SetCopyMaterialTypeAsync(
+        TitleId titleId,
+        int copyId,
+        string materialTypeId,
+        CancellationToken cancellationToken)
+    {
+        Calls.Add($"setCopyMaterialType {copyId} {materialTypeId}");
+        return Task.FromResult(copyMaterialTypeOutcomes.TryDequeue(out var outcome) ? outcome : UpdateTitleOutcome.Updated);
+    }
+
+    public Task<DeleteTitleOutcome> DeleteTitleAsync(TitleId titleId, CancellationToken cancellationToken)
+    {
+        Calls.Add("deleteTitle");
+        RequestedTitleId = titleId;
+        return Task.FromResult(DeleteTitleResult);
+    }
+
+    public Task<UpdateCopyOutcome> UpdateCopyAsync(
+        TitleId titleId,
+        ItemId copyId,
+        NewCopy copy,
+        CancellationToken cancellationToken)
+    {
+        Calls.Add("updateCopy");
+        RequestedTitleId = titleId;
+        RequestedCopyId = copyId;
+        SentCopy = copy;
+        return Task.FromResult(UpdateCopyResult);
+    }
+
+    public Task<GetItemGatewayResult> GetItemAsync(ItemId itemId, CancellationToken cancellationToken)
+    {
+        Calls.Add("getItem");
+        RequestedCopyId = itemId;
+        return Task.FromResult(GetItemResult);
+    }
+
+    public Task<DeleteCopyOutcome> DeleteCopyAsync(ItemId copyId, CancellationToken cancellationToken)
+    {
+        Calls.Add("deleteCopy");
+        RequestedCopyId = copyId;
+        return Task.FromResult(DeleteCopyResult);
     }
 }

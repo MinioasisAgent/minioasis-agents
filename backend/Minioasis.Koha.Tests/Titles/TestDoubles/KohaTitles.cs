@@ -1,3 +1,4 @@
+using Minioasis.Application.Items.Models;
 using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Requests;
@@ -56,6 +57,9 @@ internal static class KohaTitles
 
     public static TitleId Id(int value) =>
         TitleId.TryCreate(value, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(value));
+
+    public static ItemId CopyId(int value) =>
+        ItemId.TryCreate(value, out var copyId) ? copyId : throw new ArgumentOutOfRangeException(nameof(value));
 
     /// <summary>An answer with the media type of MARC-in-JSON, as Koha sends <c>getBiblio</c>.</summary>
     public static HttpResponseMessage Marc(string json)

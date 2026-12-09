@@ -6,7 +6,7 @@ using Minioasis.Application.Titles.UseCases;
 namespace Minioasis.Api.Titles.Endpoints;
 
 /// <summary>
-/// The six routes of brief 013, part 3. The use cases' responses have the shapes of the contract's schemas.
+/// The six routes of brief 013, part 3, and the four of brief 014, part 3. The use cases' responses have the shapes of the contract's schemas.
 /// </summary>
 internal static class TitleEndpoints
 {
@@ -18,6 +18,10 @@ internal static class TitleEndpoints
         endpoints.MapGet("/api/v1/titles/recent", ListRecentTitlesAsync);
         endpoints.MapGet("/api/v1/titles/{id}", GetTitleAsync);
         endpoints.MapPost("/api/v1/titles/{id}/copies", AddCopyAsync);
+        endpoints.MapPut("/api/v1/titles/{id}", UpdateTitleAsync);
+        endpoints.MapDelete("/api/v1/titles/{id}", DeleteTitleAsync);
+        endpoints.MapPut("/api/v1/titles/{id}/copies/{copyId}", UpdateCopyAsync);
+        endpoints.MapDelete("/api/v1/titles/{id}/copies/{copyId}", DeleteCopyAsync);
         return endpoints;
     }
 
@@ -78,4 +82,44 @@ internal static class TitleEndpoints
             copy => copy,
             StatusCodes.Status201Created);
     }
+
+    private static async Task<IResult> UpdateTitleAsync(
+        string id,
+        IUpdateTitleUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var fields = await JsonTitleRequestMapper.ReadAddTitleAsync(context.Request, cancellationToken);
+        return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdateTitleRequest(id, fields), cancellationToken), context);
+    }
+
+    private static async Task<IResult> DeleteTitleAsync(
+        string id,
+        IDeleteTitleUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(await useCase.ExecuteAsync(new DeleteTitleRequest(id), cancellationToken), context);
+
+    private static async Task<IResult> UpdateCopyAsync(
+        string id,
+        string copyId,
+        IUpdateCopyUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var fields = await JsonTitleRequestMapper.ReadAddCopyAsync(id, context.Request, cancellationToken);
+        return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdateCopyRequest(copyId, fields), cancellationToken), context);
+    }
+
+    private static async Task<IResult> DeleteCopyAsync(
+        string id,
+        string copyId,
+        IDeleteCopyUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(await useCase.ExecuteAsync(new DeleteCopyRequest(id, copyId), cancellationToken), context);
 }

@@ -323,7 +323,7 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal((title, detail), (message.Title, message.Detail));
     }
 
-    /// <summary>The titles and details of brief 013, part 3, word for word.</summary>
+    /// <summary>The titles and details of briefs 013 and 014, part 3, word for word.</summary>
     public static TheoryData<string, string, string> TitleMessages => new()
     {
         { "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
@@ -341,11 +341,17 @@ public sealed class ErrorMessageCatalogTests
         { "titles.invalid_identifier", "Invalid title identifier", "The title identifier must be a valid positive identifier." },
         { "titles.not_found", "Title not found", "No title was found with identifier {id}." },
         { "titles.barcode_in_use", "Barcode already in use", "Another copy already has the barcode {barcode}." },
+        { "titles.invalid_copy_identifier", "Invalid copy identifier", "The copy identifier must be a valid positive identifier." },
+        { "titles.copy_not_found", "Copy not found", "No copy was found with identifier {copyId}." },
+        { "titles.has_copies", "Title has copies", "Remove its copies first." },
+        { "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Return it first." },
+        { "titles.copy_reserved", "Copy reserved", "This copy is reserved for a reader. Ask the maintainer." },
+        { "titles.copy_not_removed", "Copy not removed", "Koha did not remove this copy. Ask the maintainer." },
     };
 
     [Theory]
     [MemberData(nameof(TitleMessages))]
-    public void The_shipped_message_file_holds_each_message_of_brief_013(string code, string title, string detail)
+    public void The_shipped_message_file_holds_each_message_of_briefs_013_and_014(string code, string title, string detail)
     {
         var catalog = ErrorMessageCatalog.Load(
             ApplicationErrorRegistry.Default,

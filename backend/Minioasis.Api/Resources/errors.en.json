@@ -289,5 +289,29 @@
   "titles.barcode_in_use": {
     "title": "Barcode already in use",
     "detail": "Another copy already has the barcode {barcode}."
+  },
+  "titles.invalid_copy_identifier": {
+    "title": "Invalid copy identifier",
+    "detail": "The copy identifier must be a valid positive identifier."
+  },
+  "titles.copy_not_found": {
+    "title": "Copy not found",
+    "detail": "No copy was found with identifier {copyId}."
+  },
+  "titles.has_copies": {
+    "title": "Title has copies",
+    "detail": "Remove its copies first."
+  },
+  "titles.copy_on_loan": {
+    "title": "Copy on loan",
+    "detail": "This copy is on loan. Return it first."
+  },
+  "titles.copy_reserved": {
+    "title": "Copy reserved",
+    "detail": "This copy is reserved for a reader. Ask the maintainer."
+  },
+  "titles.copy_not_removed": {
+    "title": "Copy not removed",
+    "detail": "Koha did not remove this copy. Ask the maintainer."
   }
 }

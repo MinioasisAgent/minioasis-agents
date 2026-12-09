@@ -70,14 +70,26 @@ public sealed class NewTitle
     public static bool TryCreate(
         AddTitleRequest request,
         [NotNullWhen(true)] out NewTitle? title,
+        [NotNullWhen(false)] out ApplicationErrorDefinition? error) =>
+        TryCreate(request, keptBinding: null, out title, out error);
+
+    /// <summary>
+    /// Checks the body as <see cref="TryCreate(AddTitleRequest, out NewTitle?, out ApplicationErrorDefinition?)"/>
+    /// does, and also accepts <paramref name="keptBinding"/>, the binding that the record holds now, when it is not in
+    /// the list (brief 014, rule 2). The binding is the last field checked.
+    /// </summary>
+    public static bool TryCreate(
+        AddTitleRequest request,
+        string? keptBinding,
+        [NotNullWhen(true)] out NewTitle? title,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
         ArgumentNullException.ThrowIfNull(request);
-        error = Check(request, out title);
+        error = Check(request, keptBinding, out title);
         return error is null;
     }
 
-    private static ApplicationErrorDefinition? Check(AddTitleRequest request, out NewTitle? title)
+    private static ApplicationErrorDefinition? Check(AddTitleRequest request, string? keptBinding, out NewTitle? title)
     {
         title = null;
         SubmittedField[] fields =
@@ -129,7 +141,9 @@ public sealed class NewTitle
         var languageId = TextFields.Optional(request.LanguageId);
 
         var binding = TextFields.Optional(request.Binding);
-        if (binding is not null && !TitleBinding.All.Contains(binding, StringComparer.Ordinal))
+        if (binding is not null
+            && !TitleBinding.All.Contains(binding, StringComparer.Ordinal)
+            && !string.Equals(binding, keptBinding, StringComparison.Ordinal))
         {
             return TitleErrorDefinitions.InvalidBinding;
         }

@@ -107,6 +107,90 @@
           }
         },
         "description": "**Required permissions:**\n- `catalogue`: `1`"
+      },
+      "delete": {
+        "x-mojo-to": "Items#delete",
+        "operationId": "deleteItem",
+        "tags": [
+          "items"
+        ],
+        "summary": "Delete item",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/item_id_pp"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted item"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict. Possible `error_code` attribute values:\n\n  * book_on_loan: The item is checked out\n  * book_reserved: Waiting or in-transit hold for the item\n  * last_item_for_hold: The item is the last one on a record on which a biblio-level hold is placed\n  * linked_analytics: The item has linked analytic records\n  * not_same_branch: The item is blocked by independent branches\n  * item_has_holds: The item has holds\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "editcatalogue": "edit_catalogue"
+          }
+        },
+        "description": "**Required permissions:**\n- `editcatalogue`: `edit_catalogue`"
       }
     },
     "/items": {

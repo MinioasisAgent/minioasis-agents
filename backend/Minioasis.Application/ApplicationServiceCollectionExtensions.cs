@@ -43,6 +43,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IListRecentTitlesUseCase, ListRecentTitlesUseCase>();
         services.AddScoped<IGetTitleUseCase, GetTitleUseCase>();
         services.AddScoped<IAddCopyUseCase, AddCopyUseCase>();
+        services.AddScoped<IUpdateTitleUseCase, UpdateTitleUseCase>();
+        services.AddScoped<IDeleteTitleUseCase, DeleteTitleUseCase>();
+        services.AddScoped<IUpdateCopyUseCase, UpdateCopyUseCase>();
+        services.AddScoped<IDeleteCopyUseCase, DeleteCopyUseCase>();
         return services;
     }
 }

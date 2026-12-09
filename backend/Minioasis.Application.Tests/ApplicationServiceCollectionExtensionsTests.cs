@@ -77,6 +77,10 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IListRecentTitlesUseCase), typeof(ListRecentTitlesUseCase))]
     [InlineData(typeof(IGetTitleUseCase), typeof(GetTitleUseCase))]
     [InlineData(typeof(IAddCopyUseCase), typeof(AddCopyUseCase))]
+    [InlineData(typeof(IUpdateTitleUseCase), typeof(UpdateTitleUseCase))]
+    [InlineData(typeof(IDeleteTitleUseCase), typeof(DeleteTitleUseCase))]
+    [InlineData(typeof(IUpdateCopyUseCase), typeof(UpdateCopyUseCase))]
+    [InlineData(typeof(IDeleteCopyUseCase), typeof(DeleteCopyUseCase))]
     public void Registers_each_title_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();
