@@ -3,7 +3,7 @@
 
 # 008 — Return books
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each return is one Koha call that staff can safely repeat, and the feature handles no money.
 - **Changes data in Koha:** yes
 - **Related:** Brief 001 defines the Koha connection and the error contract. Brief 002 defines staff sign-in. Brief 003 defines how card numbers and failures are shown. Brief 007 (lending) is built before this brief. This brief adds section 5 of `koha-config.md`.
