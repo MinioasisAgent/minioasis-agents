@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-07
+- **Last Updated:** 2026-12-09
 
 # Minioasis rulebook
 
@@ -7,14 +7,14 @@ Every session reads this file. It says what Minioasis is, how much effort its wo
 
 ## 1. What Minioasis is
 
-Minioasis is the one application that the library's staff use for their daily work, such as members, circulation, and the catalogue. Staff never open Koha; only tundx administers it. Koha 26.11 holds the library's records, and Minioasis holds the staff workflows and the library's rules. Minioasis has no storage of its own.
+Minioasis is the one application that the library's staff use for their daily work, such as members, circulation, and the catalogue. Staff never open Koha; only tundx administers it. Koha 26.11 holds the library's records, and Minioasis holds the staff workflows and the library's rules. Minioasis keeps no records of its own; its only storage holds the cover photos of titles, which Koha cannot accept through its API (`docs/briefs/012-cover-photo.md`).
 
 | Component | Folder | Built with | Owns |
 | --- | --- | --- | --- |
-| Backend | `backend/` | C# on .NET 10 | Staff sign-in checks, every library rule and every check of it, and every call to Koha |
+| Backend | `backend/` | C# on .NET 10 | Staff sign-in checks, every library rule and every check of it, every call to Koha, and every call to the file storage |
 | Frontend | `web/` | React and TypeScript, a single-page application served by nginx | What staff see and do, and the calls to the backend |
 
-The two components share only the API contract, `contracts/minioasis.openapi.json`. The frontend holds no library rule. Inside the backend, `Minioasis.Application` holds the rules, `Minioasis.Api` holds HTTP, and `Minioasis.Koha` holds everything about Koha; Application depends on neither of the other two (`AR-001`, `AR-002`).
+The two components share only the API contract, `contracts/minioasis.openapi.json`. The frontend holds no library rule. Inside the backend, `Minioasis.Application` holds the rules, `Minioasis.Api` holds HTTP, `Minioasis.Koha` holds everything about Koha, and `Minioasis.Files` holds everything about the file storage; Application depends on none of the other three (`AR-001`, `AR-002`).
 
 | Repository | Purpose | Who writes |
 | --- | --- | --- |

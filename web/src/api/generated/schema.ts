@@ -128,6 +128,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/titles/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store or replace the cover photo of a title
+         * @description Brief 012. Stores the two JPEG copies that the browser made, replacing any earlier cover of the title. Koha is not called. Sending the same request again is always safe. A storage failure is the masked 503; it may leave one copy changed, and sending the request again completes it.
+         */
+        put: operations["putTitleCover"];
+        post?: never;
+        /**
+         * Remove the cover photo of a title
+         * @description Brief 012. Removes both copies. Koha is not called. It answers 204 when the title has no cover, too, so sending it again is always safe. A storage failure is the masked 503.
+         */
+        delete: operations["deleteTitleCover"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/{id}/cover/large": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the large copy of a title's cover photo
+         * @description Brief 012. The large copy, for the title's page. Koha is not called. The answer carries Cache-Control: no-store. The frontend fetches it with X-Requested-With, as every call (brief 002), and shows it from memory.
+         */
+        get: operations["getTitleCoverLarge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/{id}/cover/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the thumbnail copy of a title's cover photo
+         * @description Brief 012. The thumbnail, for lists. Koha is not called. The answer carries Cache-Control: no-store. The frontend fetches it with X-Requested-With, as every call (brief 002), and shows it from memory.
+         */
+        get: operations["getTitleCoverThumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/member-groups": {
         parameters: {
             query?: never;
@@ -440,7 +504,7 @@ export interface components {
                 };
             };
         };
-        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. */
+        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 503 when the storage fails, times out, or cannot be reached. */
         ServerFailure: {
             headers: {
                 [name: string]: unknown;
@@ -1093,6 +1157,312 @@ export interface operations {
             };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    putTitleCover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The large copy: a JPEG whose first three bytes are FF D8 FF, from 1 to 1,048,576 bytes. The browser makes it with the longer side at most 1,200 pixels.
+                     */
+                    large: string;
+                    /**
+                     * Format: binary
+                     * @description The thumbnail: a JPEG whose first three bytes are FF D8 FF, from 1 to 102,400 bytes. The browser makes it with the longer side at most 200 pixels.
+                     */
+                    thumbnail: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Both copies are stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description With covers.invalid_identifier, the id is not valid. With covers.invalid_request (title "Invalid request", detail "The request must hold the parts large and thumbnail."), the body is not multipart/form-data with exactly the parts large and thumbnail. With covers.invalid_photo (title "Invalid photo", detail "The photo must be a JPEG: at most 1 MB for large and 100 KB for thumbnail."), a part is empty, does not start with FF D8 FF, or is too big. Nothing is stored. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid photo",
+                     *       "detail": "The photo must be a JPEG: at most 1 MB for large and 100 KB for thumbnail.",
+                     *       "code": "covers.invalid_photo",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "covers.invalid_identifier" | "covers.invalid_request" | "covers.invalid_photo";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The body is larger than 2,097,152 bytes. Nothing is stored. Nginx accepts up to 3 MB, so a larger body gets nginx's own 413, which is not Problem Details. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 413,
+                     *       "title": "Photo too large",
+                     *       "detail": "The request must not be larger than 2 MB.",
+                     *       "code": "covers.request_too_large",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 413;
+                        /** @constant */
+                        code: "covers.request_too_large";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deleteTitleCover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The title has no cover photo now. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a valid Koha title number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid title identifier",
+                     *       "detail": "The title identifier must be a valid positive identifier.",
+                     *       "code": "covers.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "covers.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getTitleCoverLarge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored bytes, unchanged. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The id is not a valid Koha title number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid title identifier",
+                     *       "detail": "The title identifier must be a valid positive identifier.",
+                     *       "code": "covers.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "covers.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The title has no cover of this size. The detail holds the id. Staff see "No cover photo". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "No cover photo",
+                     *       "detail": "Title 42 has no cover photo.",
+                     *       "code": "covers.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "covers.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getTitleCoverThumbnail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored bytes, unchanged. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The id is not a valid Koha title number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid title identifier",
+                     *       "detail": "The title identifier must be a valid positive identifier.",
+                     *       "code": "covers.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "covers.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The title has no cover of this size. The detail holds the id. Staff see "No cover photo". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "No cover photo",
+                     *       "detail": "Title 42 has no cover photo.",
+                     *       "code": "covers.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "covers.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
         };
     };
