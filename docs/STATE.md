@@ -22,17 +22,18 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 Each brief describes what its feature does; the code and `docs/running.md` say how to run it.
 
-- **Backend** (`backend/`): the three projects of `AR-001`, each with a `.Tests` project (xUnit v3), and `scripts/preflight.sh`. The connection to Koha (client-credentials token, deadline, bearer and charset handlers), the API error contract with `backend/Minioasis.Api/Resources/errors.en.json`, and staff access control (Cloudflare Access JWT, one configured email).
+- **Backend** (`backend/`): the four projects of `AR-001`, each with a `.Tests` project (xUnit v3), and `scripts/preflight.sh`. Since brief 012, `scripts/preflight.sh` and CI's `backend` job start a throwaway storage with `scripts/test-storage.sh`, because the tests of `Minioasis.Files` run against a real storage. The connection to Koha (client-credentials token, deadline, bearer and charset handlers), the API error contract with `backend/Minioasis.Api/Resources/errors.en.json`, and staff access control (Cloudflare Access JWT, one configured email).
 - **Frontend** (`web/`): the tools of `FE-001`, the app shell, the API client (`web/src/api/client.ts`) with the 401 rule of `FE-004`, the add member page, the member page, the member types page, the find member page, and the return books page (`/returns`, in the sidebar group "Circulation"). Since brief 005, the add member and member type forms check every field at once when staff press their button, and no control on them is ever disabled (`FE-007`).
 - **Features built:** brief 001 get item, 002 staff access control, 003 add member, 004 manage member types, 005 instant form checks, 006 find member, 007 lend a book, 008 return books. Each waits for transfer from its `ready/` branch.
-- **Deployment** (2026-12-05): `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `web/nginx/minioasis.conf`, and `.env.example`; both containers use the machine's network and listen on `127.0.0.1` only.
+- **Deployment** (2026-12-05): `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `web/nginx/minioasis.conf`, and `.env.example`; both containers use the machine's network and listen on `127.0.0.1` only. Since brief 012, Compose also runs the storage (`storage` and `storage-db`) on its own Docker network, published only on `127.0.0.1:5100`, and `.env` needs four more secrets (`docs/deploying.md`).
 - **Test Koha data:** the categories `FREE` (fee 0) and `SPIKE` (fee 30), and the `Bsort1` value `Family`, which the test Koha checks rely on. `JOINTCHECK` stays until the maintainer deletes it.
 - **Not seen against the test Koha,** because it cannot be made to give these answers (stand-in tests cover them): brief 003's unconfirmed-payment warning, empty lists, and the masked 502; brief 004's empty list, a member type that no longer exists, and a type without a membership length.
 - **Rulebook:** `CLAUDE.md`, `docs/process.md`, `docs/best-practices/`, and the roles `coder` and `checker` (2026-12-05).
 
 ## Next
 
-- Briefs 009, edit a member, and 012, cover photo of a title, are accepted and wait to be built.
+- Brief 009, edit a member, is accepted and waits to be built.
+- Brief 012, cover photo of a title, is built except part 2, steps 1 to 6 (the cover on the title's page), which wait for "Find a book".
 
 ## Recent decisions
 
