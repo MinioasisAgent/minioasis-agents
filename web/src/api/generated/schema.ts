@@ -138,13 +138,13 @@ export interface paths {
         get?: never;
         /**
          * Store or replace the cover photo of a title
-         * @description Brief 012. Stores the two JPEG copies that the browser made, replacing any earlier cover of the title. Koha is not called. Sending the same request again is always safe. A storage failure is the masked 503; it may leave one copy changed, and sending the request again completes it.
+         * @description Brief 012. Stores the two JPEG copies that the browser made, replacing any earlier cover of the title. Koha is not called. Sending the same request again is always safe. Nginx refuses a body over 2 MB itself with 413, which is not Problem Details. A storage failure is masked: 500 when the storage refuses the credentials, 503 otherwise; it may leave one copy changed, and sending the request again completes it.
          */
         put: operations["putTitleCover"];
         post?: never;
         /**
          * Remove the cover photo of a title
-         * @description Brief 012. Removes both copies. Koha is not called. It answers 204 when the title has no cover, too, so sending it again is always safe. A storage failure is the masked 503.
+         * @description Brief 012. Removes both copies. Koha is not called. It answers 204 when the title has no cover, or the bucket does not exist yet, so sending it again is always safe. A storage failure is masked: 500 when the storage refuses the credentials, 503 otherwise.
          */
         delete: operations["deleteTitleCover"];
         options?: never;
@@ -504,7 +504,7 @@ export interface components {
                 };
             };
         };
-        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 503 when the storage fails, times out, or cannot be reached. */
+        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 500 when the storage refuses the backend's credentials, and 503 when the storage fails otherwise, times out, or cannot be reached. */
         ServerFailure: {
             headers: {
                 [name: string]: unknown;
@@ -1225,29 +1225,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The body is larger than 2,097,152 bytes. Nothing is stored. Nginx accepts up to 3 MB, so a larger body gets nginx's own 413, which is not Problem Details. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": 413,
-                     *       "title": "Photo too large",
-                     *       "detail": "The request must not be larger than 2 MB.",
-                     *       "code": "covers.request_too_large",
-                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @constant */
-                        status: 413;
-                        /** @constant */
-                        code: "covers.request_too_large";
-                    };
-                };
-            };
             500: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
         };
@@ -1359,7 +1336,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The title has no cover of this size. The detail holds the id. Staff see "No cover photo". */
+            /** @description The title has no cover of this size, or the bucket does not exist yet. The detail holds the id. Staff see "No cover photo". */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1439,7 +1416,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The title has no cover of this size. The detail holds the id. Staff see "No cover photo". */
+            /** @description The title has no cover of this size, or the bucket does not exist yet. The detail holds the id. Staff see "No cover photo". */
             404: {
                 headers: {
                     [name: string]: unknown;
