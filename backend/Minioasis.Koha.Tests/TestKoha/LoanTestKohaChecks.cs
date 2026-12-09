@@ -17,8 +17,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The checks of brief 007 against the test Koha (TS-013): rule 3, with a barcode in other letter case and a text that
 /// is part of two barcodes; rule 4 with <c>already_on_loan</c>, <c>member_expired</c>, and <c>on_loan_to_another</c>;
-/// rule 7; and rule 9, with two books lent on the same day against their item-number order and a returned book left
-/// out. They run the use cases of Application with the Koha integration, as Api does. Each check creates its own patrons
+/// rule 7; and rule 9, with two books lent on the same day listed with the one lent second first, against their
+/// item-number order, and a returned book left out. They run the use cases of Application with the Koha integration, as Api does. Each check creates its own patrons
 /// of the member type <c>FREE</c> and its own items, returns what it lent, and deletes them all. They skip themselves
 /// when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
@@ -40,11 +40,11 @@ public sealed partial class LoanTestKohaChecks
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
         var barcode = $"MOLEND{TestKohaPatrons.Unique()}";
-        // The item lent second is created first, so that the item lent first has the higher item number and rule 9's
-        // lending order is not item-number order.
-        await using var longer = await TestKohaRecord.CreateAsync(client, Cancellation, barcode + "9");
+        // The item lent first is created first, so that the item lent second has the higher item number and rule 9's
+        // order, the latest loan first, is not item-number order.
         await using var first = await TestKohaRecord.CreateAsync(client, Cancellation, barcode);
-        Assert.True(first.ItemId > longer.ItemId, $"Expected item {first.ItemId} to have a higher number than item {longer.ItemId}.");
+        await using var longer = await TestKohaRecord.CreateAsync(client, Cancellation, barcode + "9");
+        Assert.True(longer.ItemId > first.ItemId, $"Expected item {longer.ItemId} to have a higher number than item {first.ItemId}.");
         await using var returns = new TestKohaReturns(client);
         returns.Lent(first.ItemId);
         returns.Lent(longer.ItemId);
@@ -81,13 +81,13 @@ public sealed partial class LoanTestKohaChecks
         var second = await LendAsync(host, member, barcode + "9");
         Assert.True(second.IsSuccess, $"Expected a loan, got {second.Error?.Definition.Code}.");
 
-        // Rule 9: both current loans, lent on the same day with the same due date, in the order in which they were lent
-        // and not in item-number order; once the first book is returned, only the second.
+        // Rule 9: both current loans, lent on the same day, with the one lent second first and not in item-number order;
+        // once the first book is returned, only the second.
         var both = await ListAsync(host, member);
-        Assert.Equal([first.ItemId, longer.ItemId], both.Loans.Select(loan => int.Parse(loan.ItemId, CultureInfo.InvariantCulture)));
+        Assert.Equal([longer.ItemId, first.ItemId], both.Loans.Select(loan => int.Parse(loan.ItemId, CultureInfo.InvariantCulture)));
         Assert.Equal(both.Loans[0].CheckoutDate, both.Loans[1].CheckoutDate);
-        Assert.Equal(both.Loans[0].DueDate, both.Loans[1].DueDate);
-        Assert.Equal(lent.Value, both.Loans[0]);
+        Assert.Equal(second.Value, both.Loans[0]);
+        Assert.Equal(lent.Value, both.Loans[1]);
 
         await returns.ReturnAsync(first.ItemId);
         var current = await ListAsync(host, member);
