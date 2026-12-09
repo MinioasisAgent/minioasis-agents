@@ -1,4 +1,8 @@
-import { failureText, type Failure } from "@/api/failure";
+import {
+  failureText,
+  isServerFailureOrNoAnswer,
+  type Failure,
+} from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { PreparedPhoto } from "@/covers/coverApi";
 import type { Preparation } from "@/covers/preparePhoto";
@@ -117,7 +121,7 @@ export type TitleAdded =
       photoNotSaved: boolean;
     };
 
-interface TitleAddedState {
+export interface TitleAddedState {
   titleAdded: TitleAdded;
 }
 
@@ -132,6 +136,38 @@ export function titleAddedState(result: {
         ? { kind: "all-saved" }
         : { kind: "partly-saved", copiesNotSaved, photoNotSaved },
   };
+}
+
+/** What the add title form does after the answer to its save. */
+export interface TitleSaveFollowUp {
+  /** Opens the title's page, with the panel of step 7 or 8. */
+  openTitle: (path: string, state: TitleAddedState) => void;
+  /** Shows the failure above the form, which keeps what staff typed (step 9). */
+  showFailure: (failure: Failure) => void;
+  /** Loads "Recently added titles" again. */
+  reloadRecentTitles: () => void;
+}
+
+/**
+ * Acts on the answer to a save (steps 7 to 9). After a server failure or no
+ * usable answer to the title, Koha may hold the title, so the list of recent
+ * titles reloads. After a refusal, Koha holds nothing, and the list stays.
+ */
+export function followTitleSave(
+  result: TitleSaveResult,
+  form: TitleSaveFollowUp,
+): void {
+  if (result.kind === "title-saved") {
+    form.openTitle(
+      `/titles/${encodeURIComponent(result.titleId)}`,
+      titleAddedState(result),
+    );
+    return;
+  }
+  form.showFailure(result.failure);
+  if (isServerFailureOrNoAnswer(result.failure)) {
+    form.reloadRecentTitles();
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

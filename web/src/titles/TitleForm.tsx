@@ -1,13 +1,16 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
+  type Ref,
   type SyntheticEvent,
 } from "react";
 import { useNavigate } from "react-router";
-import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
+import type { Failure } from "@/api/failure";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +27,7 @@ import { SaveFailure } from "@/members/MemberForm";
 import type { Language, MaterialType } from "./answers";
 import {
   createTitleSaver,
-  titleAddedState,
+  followTitleSave,
   titleMayHaveBeenAddedText,
 } from "./saveTitle";
 import { addCopy, addTitle } from "./titleApi";
@@ -221,23 +224,19 @@ export function TitleForm({
       return;
     }
 
-    if (result.kind === "title-saved") {
+    followTitleSave(result, {
       // The form stays read-only: the title is never sent twice.
-      void navigate(`/titles/${encodeURIComponent(result.titleId)}`, {
-        state: titleAddedState(result),
-      });
-      return;
-    }
-
-    sendingNow.current = false;
-    setSending(false);
-    setFailure(result.failure);
-    const field = titleFieldOfFailure(result.failure);
-    setInvalidField(field);
-    setFocusRequest({ kind: "after-failure", field });
-    if (isServerFailureOrNoAnswer(result.failure)) {
-      onTitleMayHaveBeenAdded();
-    }
+      openTitle: (path, state) => void navigate(path, { state }),
+      showFailure: (answer) => {
+        sendingNow.current = false;
+        setSending(false);
+        setFailure(answer);
+        const field = titleFieldOfFailure(answer);
+        setInvalidField(field);
+        setFocusRequest({ kind: "after-failure", field });
+      },
+      reloadRecentTitles: onTitleMayHaveBeenAdded,
+    });
   }
 
   const problems: Problems<TitleFormField> = pressed
@@ -315,11 +314,7 @@ export function TitleForm({
   return (
     <div className="flex flex-col gap-4">
       {failure !== undefined && (
-        <SaveFailure
-          ref={failurePanel}
-          failure={failure}
-          afterServerFailure={titleMayHaveBeenAddedText}
-        />
+        <TitleSaveFailure ref={failurePanel} failure={failure} />
       )}
 
       <form
@@ -423,65 +418,70 @@ export function TitleForm({
         <fieldset className="flex flex-col gap-2.5">
           <legend className="mb-1.5 text-section-title">Copies</legend>
           {values.copies.length > 0 && (
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-3 text-label">
-              <span aria-hidden="true">Barcode</span>
-              <span aria-hidden="true">Shelf mark</span>
+            // One grid for the headings and every row, so that each heading
+            // stands above its field.
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5">
+              <span aria-hidden="true" className="text-label">
+                Barcode
+              </span>
+              <span aria-hidden="true" className="text-label">
+                Shelf mark
+              </span>
               <span />
+              {values.copies.map((row, index) => {
+                const barcode = copyField(row.key, "barcode");
+                const shelfMark = copyField(row.key, "shelfMark");
+                return (
+                  <Fragment key={row.key}>
+                    {fieldBox(
+                      barcode,
+                      <Input
+                        type="text"
+                        autoComplete="off"
+                        aria-label={`Barcode of copy ${String(index + 1)}`}
+                        value={row.barcode}
+                        readOnly={sending}
+                        onChange={(event) => {
+                          setRow(row.key, { barcode: event.target.value });
+                        }}
+                        onKeyDown={keepEnterInCopyRow}
+                        {...marks(barcode)}
+                      />,
+                    )}
+                    {fieldBox(
+                      shelfMark,
+                      <Input
+                        type="text"
+                        autoComplete="off"
+                        aria-label={`Shelf mark of copy ${String(index + 1)}`}
+                        value={row.shelfMark}
+                        readOnly={sending}
+                        onChange={(event) => {
+                          setRow(row.key, { shelfMark: event.target.value });
+                        }}
+                        onKeyDown={keepEnterInCopyRow}
+                        {...marks(shelfMark)}
+                      />,
+                    )}
+                    <Button
+                      variant="outline"
+                      aria-label={`Remove copy ${String(index + 1)}`}
+                      onClick={() => {
+                        update((current) => ({
+                          ...current,
+                          copies: current.copies.filter(
+                            (other) => other.key !== row.key,
+                          ),
+                        }));
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </Fragment>
+                );
+              })}
             </div>
           )}
-          {values.copies.map((row, index) => {
-            const barcode = copyField(row.key, "barcode");
-            const shelfMark = copyField(row.key, "shelfMark");
-            return (
-              <div
-                key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-x-3"
-              >
-                {fieldBox(
-                  barcode,
-                  <Input
-                    type="text"
-                    autoComplete="off"
-                    aria-label={`Barcode of copy ${String(index + 1)}`}
-                    value={row.barcode}
-                    readOnly={sending}
-                    onChange={(event) => {
-                      setRow(row.key, { barcode: event.target.value });
-                    }}
-                    {...marks(barcode)}
-                  />,
-                )}
-                {fieldBox(
-                  shelfMark,
-                  <Input
-                    type="text"
-                    autoComplete="off"
-                    aria-label={`Shelf mark of copy ${String(index + 1)}`}
-                    value={row.shelfMark}
-                    readOnly={sending}
-                    onChange={(event) => {
-                      setRow(row.key, { shelfMark: event.target.value });
-                    }}
-                    {...marks(shelfMark)}
-                  />,
-                )}
-                <Button
-                  variant="outline"
-                  aria-label={`Remove copy ${String(index + 1)}`}
-                  onClick={() => {
-                    update((current) => ({
-                      ...current,
-                      copies: current.copies.filter(
-                        (other) => other.key !== row.key,
-                      ),
-                    }));
-                  }}
-                >
-                  Remove
-                </Button>
-              </div>
-            );
-          })}
           <Button variant="outline" className="self-start" onClick={addRow}>
             Add another copy
           </Button>
@@ -493,6 +493,39 @@ export function TitleForm({
       </form>
     </div>
   );
+}
+
+/**
+ * The failure of the last save, above the form (step 9). After a server
+ * failure or no usable answer to the title, a line says where to look for it.
+ */
+export function TitleSaveFailure({
+  failure,
+  ref,
+}: {
+  failure: Failure;
+  ref?: Ref<HTMLDivElement>;
+}) {
+  return (
+    <SaveFailure
+      ref={ref}
+      failure={failure}
+      afterServerFailure={titleMayHaveBeenAddedText}
+    />
+  );
+}
+
+/**
+ * Keeps Enter in a copy's Barcode or Shelf mark field from saving the title.
+ * A barcode scanner sends Enter after each scan, and staff may still have
+ * copies to enter.
+ */
+export function keepEnterInCopyRow(
+  event: Pick<KeyboardEvent, "key" | "preventDefault">,
+) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+  }
 }
 
 /** The optional cover photo of the form (brief 012, part 2, steps 2 and 3, and decision "The Add a title form"). */

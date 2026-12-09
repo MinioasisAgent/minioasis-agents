@@ -6,6 +6,7 @@ import { tooDetailedMessage, type Preparation } from "@/covers/preparePhoto";
 import type { Copy, NewCopy, NewTitle, TitleCreated } from "./answers";
 import {
   createTitleSaver,
+  followTitleSave,
   readTitleAdded,
   saveTitle,
   titleAddedState,
@@ -301,3 +302,51 @@ test("the title's page reads the panel of a partial save from the navigation sta
 function never(): never {
   throw new Error("Not reached.");
 }
+
+/** What the form did after an answer, in order. */
+function followed(result: Parameters<typeof followTitleSave>[0]) {
+  const done: string[] = [];
+  followTitleSave(result, {
+    openTitle: (path, state) => {
+      done.push(`open ${path} ${JSON.stringify(state)}`);
+    },
+    showFailure: (failure) => {
+      done.push(`show ${failure.kind}`);
+    },
+    reloadRecentTitles: () => {
+      done.push("reload recent titles");
+    },
+  });
+  return done;
+}
+
+test("after a server failure or no usable answer to the title, the form shows it and reloads Recently added titles (step 9)", () => {
+  for (const failure of [
+    { kind: "internal", status: 500 },
+    { kind: "internal", status: 502, traceId: "t-2" },
+    internal,
+    noAnswer,
+  ] satisfies Failure[]) {
+    expect(followed({ kind: "title-not-saved", failure })).toEqual([
+      `show ${failure.kind}`,
+      "reload recent titles",
+    ]);
+  }
+});
+
+test("after a refused title, the form shows the refusal and leaves Recently added titles as they are (step 9)", () => {
+  expect(followed({ kind: "title-not-saved", failure: invalidIsbn })).toEqual([
+    "show problem",
+  ]);
+});
+
+test("after the title is saved, the form opens the title's page with its panel (steps 7 and 8)", () => {
+  expect(
+    followed({
+      kind: "title-saved",
+      titleId: "42",
+      copiesNotSaved: [],
+      photoNotSaved: false,
+    }),
+  ).toEqual([`open /titles/42 {"titleAdded":{"kind":"all-saved"}}`]);
+});

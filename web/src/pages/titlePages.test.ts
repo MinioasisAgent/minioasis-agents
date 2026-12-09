@@ -2,10 +2,10 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
-import { noAnswer } from "@/api/failure";
+import { noAnswer, type Failure } from "@/api/failure";
 import { Sidebar } from "@/app/Sidebar";
-import { SaveFailure } from "@/members/MemberForm";
-import { titleAddedState, titleMayHaveBeenAddedText } from "@/titles/saveTitle";
+import { titleAddedState } from "@/titles/saveTitle";
+import { TitleSaveFailure } from "@/titles/TitleForm";
 import { AddTitleContent, AddTitlePage } from "./AddTitlePage";
 import { TitlePage } from "./TitlePage";
 
@@ -129,18 +129,39 @@ test("no material types shows the message in place of the form; a failed list sh
   expectNothingDisabled(failed);
 });
 
-test("after no usable answer to the title, the failure is followed by the line about Recently added titles (step 9)", () => {
+const mayHaveBeenAdded =
+  "The title may have been added. Look for it in Recently added titles. If it is not there, choose Add title again.";
+
+test("after a server failure or no usable answer to the title, the form's failure is followed by the line about Recently added titles (step 9)", () => {
+  for (const [failure, shown] of [
+    [{ kind: "internal", status: 500 }, "Internal error"],
+    [{ kind: "internal", status: 502 }, "Internal error"],
+    [{ kind: "internal", status: 503 }, "Internal error"],
+    [noAnswer, "No answer from Minioasis"],
+  ] satisfies [Failure, string][]) {
+    const html = renderToStaticMarkup(
+      createElement(TitleSaveFailure, { failure }),
+    );
+
+    expect(html).toContain(shown);
+    expect(html).toContain(mayHaveBeenAdded);
+  }
+});
+
+test("after a refused title, the form's failure has no line about Recently added titles (step 9)", () => {
   const html = renderToStaticMarkup(
-    createElement(SaveFailure, {
-      failure: noAnswer,
-      afterServerFailure: titleMayHaveBeenAddedText,
+    createElement(TitleSaveFailure, {
+      failure: {
+        kind: "problem",
+        status: 400,
+        title: "Invalid ISBN",
+        code: "titles.invalid_isbn",
+      },
     }),
   );
 
-  expect(html).toContain("No answer from Minioasis");
-  expect(html).toContain(
-    "The title may have been added. Look for it in Recently added titles. If it is not there, choose Add title again.",
-  );
+  expect(html).toContain("Invalid ISBN");
+  expect(html).not.toContain("Recently added titles");
 });
 
 test("the title's page draws its labels, cover box, copies, and Add a copy at once, with nothing disabled (step 10)", () => {
