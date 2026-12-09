@@ -50,7 +50,7 @@ No route calls Koha. Each storage call has a 10-second timeout. Logs never conta
 
 1. `{id}` follows the rule for `getItem` (brief 001): ASCII digits without a leading zero, from 1 to 2147483647. Otherwise the backend returns 400 without calling the storage.
 2. Each part must be a WebP file: bytes 0 to 3 are `RIFF`, and bytes 8 to 11 are `WEBP`. `standard` may hold at most 204,800 bytes, and `thumbnail` at most 20,480 bytes. Otherwise the backend returns 400 `covers.invalid_photo` and stores nothing. The backend does not decode or modify the image.
-3. The images are stored in the bucket `covers` as `titles/{id}/standard.webp` and `titles/{id}/thumbnail.webp`, with the content type `image/webp`. PUT replaces both. If the bucket is missing, the backend creates it, and "bucket already exists" counts as success.
+3. The images are stored in the bucket `catalogue` as `cover/{id}-standard.webp` and `cover/{id}-thumbnail.webp` (tundx, 2026-12-09), with the content type `image/webp`. PUT replaces both. If the bucket is missing, the backend creates it, and "bucket already exists" counts as success.
 4. DELETE removes both images and returns 204, also when there is no cover or no bucket yet. GET returns 404 `covers.not_found` when the bucket does not exist yet.
 5. GET returns the bytes unchanged with `Cache-Control: no-store`, so that a replaced photo never appears from the browser's cache.
 6. A PUT or DELETE that fails after its first storage call may leave one image changed. Sending the request again completes it (part 2, step 5).
