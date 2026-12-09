@@ -93,7 +93,11 @@ internal sealed partial class KohaSearchMembersAdapter(
             ways.Add(new JsonObject { ["me.cardnumber"] = cardNumber });
         }
 
-        ways.Add(new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = search.Text });
+        if (search.Ic is { } ic)
+        {
+            ways.Add(new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = ic });
+        }
+
         ways.Add(new JsonObject { ["me.phone"] = Contains(search.Text) });
         var words = new JsonArray();
         foreach (var word in search.NameWords)
