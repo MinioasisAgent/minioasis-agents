@@ -31,7 +31,7 @@ Staff can lend a book to a member on the member's page by scanning the book's ba
 | GET | `/api/v1/members/{id}/loans` | 200 | `listMemberLoans` |
 | POST | `/api/v1/members/{id}/loans` | 201 | `lendBook` |
 
-`lendBook` takes one field, `barcode`, and answers with the new loan; `listMemberLoans` answers with the current loans. A loan holds the Koha item number, the barcode, the title, the checkout date, the due date, and whether it is overdue. The fields and their types are written only in the contract.
+`lendBook` takes one field, `barcode`, and answers with the new loan; `listMemberLoans` answers with the current loans. A loan holds the Koha item number, the Koha number of the title (for brief 012's cover thumbnail), the barcode, the title, the checkout date, the due date, and whether it is overdue. The fields and their types are written only in the contract.
 
 | Situation | HTTP status | Public code | Title / detail shown to staff |
 | --- | --- | --- | --- |

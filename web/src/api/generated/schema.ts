@@ -423,6 +423,8 @@ export interface components {
         Loan: {
             /** @description Koha's item number. */
             itemId: string;
+            /** @description Koha's biblio_id of the item's title, as a decimal string, as in Item (brief 001); null when Koha no longer holds the title. */
+            bibliographicRecordId: string | null;
             /** @description The item's barcode, or null when Koha holds none. */
             barcode: string | null;
             /** @description The title of the item's bibliographic record, or null when Koha holds none. */
@@ -931,6 +933,7 @@ export interface operations {
                      *       "loans": [
                      *         {
                      *           "itemId": "232",
+                     *           "bibliographicRecordId": "233",
                      *           "barcode": "MO-0001",
                      *           "title": "The Little Prince",
                      *           "checkoutDate": "2026-12-09",
@@ -1032,6 +1035,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "itemId": "232",
+                     *       "bibliographicRecordId": "233",
                      *       "barcode": "MO-0001",
                      *       "title": "The Little Prince",
                      *       "checkoutDate": "2026-12-09",

@@ -561,6 +561,7 @@
                   "loans": [
                     {
                       "itemId": "232",
+                      "bibliographicRecordId": "233",
                       "barcode": "MO-0001",
                       "title": "The Little Prince",
                       "checkoutDate": "2026-12-09",
@@ -703,6 +704,7 @@
                 },
                 "example": {
                   "itemId": "232",
+                  "bibliographicRecordId": "233",
                   "barcode": "MO-0001",
                   "title": "The Little Prince",
                   "checkoutDate": "2026-12-09",
@@ -1959,6 +1961,7 @@
         "description": "A current loan of one book (brief 007, part 3).",
         "required": [
           "itemId",
+          "bibliographicRecordId",
           "barcode",
           "title",
           "checkoutDate",
@@ -1969,6 +1972,13 @@
           "itemId": {
             "type": "string",
             "description": "Koha's item number."
+          },
+          "bibliographicRecordId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's biblio_id of the item's title, as a decimal string, as in Item (brief 001); null when Koha no longer holds the title."
           },
           "barcode": {
             "type": [
