@@ -232,10 +232,9 @@ export function newTitleRequest(values: TitleFormValues): NewTitle {
     }
   }
   if (values.binding !== "") {
-    // The contract lists only the four bindings of rule 5. On the edit form,
-    // the binding may also be a value that the title already holds, which
-    // updateTitle accepts (brief 014, rule 2), so the value is sent as it is.
-    request.binding = values.binding as Binding;
+    // On the edit form, the binding may also be a value that the title already
+    // holds, which updateTitle accepts (brief 014, rule 2).
+    request.binding = values.binding;
   }
   return request;
 }
