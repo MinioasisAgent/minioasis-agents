@@ -22,8 +22,6 @@ Staff can add, replace, and remove one cover photo for each title, so that they 
 6. **Replace or remove.** A title with a cover has the buttons "Replace photo" and "Remove photo". "Replace photo" follows steps 2 to 5. "Remove photo" asks "Remove the cover photo of this title?" with "Remove" and "Cancel". After removal, the box shows "No cover photo". A failed removal is shown as in step 5 and can be retried safely.
 7. **Lists show thumbnails** in their first column: the search results of "Find a book", and the lists "Books on loan" and "Recent returns" (briefs 007 and 008). A title without a cover shows a small box with "No cover photo", and a thumbnail that cannot be loaded shows "Unavailable". Each row carries `bibliographicRecordId`, the title's Koha number, as in `Item` (brief 001). When it is `null`, the cell shows "No cover photo" without a request. This feature adds the column to the lists that exist when it is built. A list built later adds the column in its own brief.
 
-**Not built yet: steps 1 to 6.** They need the title's page, which brief 013 (add a title) creates. The coordinator set them aside on 2026-12-09 (`docs/process.md`, section 4), and they are built with brief 013 (`docs/ROADMAP.md`). Step 7 and every route and rule of part 3 are built.
-
 ## 3. The API and the rules
 
 | Method | Route | Success | Operation |
