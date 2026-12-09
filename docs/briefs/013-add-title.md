@@ -3,7 +3,7 @@
 
 # 013 — Add a title and its copies
 
-- **Status:** approved
+- **Status:** built
 - **Size:** risky. One save writes to Koha in several steps: the title, then each copy, then the cover photo. The save can stop after any step, so this brief states what staff see and do when it does.
 - **Changes data in Koha:** yes
 - **Related:** brief 012 (cover photos), which needs the title's page that this brief creates. Brief 014 will edit a title and edit or remove a copy. Brief 010, "Find a book", will add the search for titles.
