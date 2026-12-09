@@ -20,7 +20,7 @@ public sealed class ListMemberLoansUseCaseTests
     {
         var gateway = new FakeListMemberLoansGateway(ListMemberLoansGatewayResult.Listed(
         [
-            LoanRecords.Loan(30, "2026-12-02T09:00:00+08:00", "2026-12-23T23:59:00+08:00"),
+            LoanRecords.Loan(5, "2026-12-02T09:00:00+08:00", "2026-12-23T23:59:00+08:00"),
             LoanRecords.Loan(20, "2026-12-01T09:00:00+08:00", "2026-12-23T08:00:00+08:00"),
             LoanRecords.Loan(12, "2026-12-01T10:00:00+08:00", "2026-12-23T23:59:00+08:00"),
             LoanRecords.Loan(11, "2026-12-01T18:00:00+08:00", "2026-12-23T23:59:00+08:00"),
@@ -30,7 +30,7 @@ public sealed class ListMemberLoansUseCaseTests
         var result = await ExecuteAsync(gateway, "42");
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(["40", "11", "12", "20", "30"], result.Value.Loans.Select(loan => loan.ItemId));
+        Assert.Equal(["40", "11", "12", "20", "5"], result.Value.Loans.Select(loan => loan.ItemId));
         Assert.Equal(42, gateway.LastMemberId!.Value);
     }
 

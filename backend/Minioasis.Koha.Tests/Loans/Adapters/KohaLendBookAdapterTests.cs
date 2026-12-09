@@ -162,7 +162,16 @@ public sealed class KohaLendBookAdapterTests
         Assert.DoesNotContain(blocked.Api.Requests.Concat(confirm.Api.Requests), request => request.Method == HttpMethod.Post);
     }
 
+    // One case for each pair of neighbouring rows, the lower row's code first, so that swapping any two neighbouring
+    // rows, or moving a row past its neighbour, makes a case fail.
     [Theory]
+    [InlineData(new[] { "EXPIRED", "RENEW_ISSUE" }, LendBookOutcome.AlreadyOnLoan)]
+    [InlineData(new[] { "DEBARRED", "EXPIRED" }, LendBookOutcome.MemberExpired)]
+    [InlineData(new[] { "DEBT", "GNA" }, LendBookOutcome.MemberBlocked)]
+    [InlineData(new[] { "TOO_MANY", "DEBT_GUARANTEES" }, LendBookOutcome.MemberOwes)]
+    [InlineData(new[] { "ISSUED_TO_ANOTHER", "TOO_MANY" }, LendBookOutcome.TooMany)]
+    [InlineData(new[] { "RESERVED", "RETURN_IMPOSSIBLE" }, LendBookOutcome.OnLoanToAnother)]
+    [InlineData(new[] { "NOT_FOR_LOAN", "RESERVE_WAITING" }, LendBookOutcome.Reserved)]
     [InlineData(new[] { "TOO_MANY", "EXPIRED" }, LendBookOutcome.MemberExpired)]
     [InlineData(new[] { "ISSUED_TO_ANOTHER", "RENEW_ISSUE" }, LendBookOutcome.AlreadyOnLoan)]
     [InlineData(new[] { "ITEM_LOST", "RESERVED", "DEBT" }, LendBookOutcome.MemberOwes)]
