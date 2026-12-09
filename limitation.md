@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-09
 
 # Limitations
 
@@ -62,3 +62,15 @@ On the test Koha (Koha 26.11, 2026-12-04), with the rules of the category `SPIKE
 **Decision (the maintainer, 2026-12-04).** Minioasis takes no measure in its code against this risk. After a failure, the screen tells staff to wait one minute before they save again, so that Koha has finished the first request. The reason is that the fault needs a slow Koha and a quick repeat on a member type without rules, in a library with one staff member at the desk, and that a lock in Minioasis could not see a request that Koha is still working on. The consequence is that a rule can be stored twice, and that the maintainer must then repair it in Koha.
 
 **When to review.** Review this entry when Minioasis is used by several staff members at the same time, when a limit in Minioasis and the limit that Koha applies are found to differ, or when the project moves to a Koha version that stores circulation rules in a transaction or with a unique key that covers these rows.
+
+### Koha marks its check-in routes as experimental
+
+**Risk.** Return books (brief 008, `docs/briefs/008-return-books.md`) uses Koha's `POST /checkins`. Koha 26.11 marks every `/checkins` route "EXPERIMENTAL - DO NOT RELY on this, it is subject to change". A later Koha version may change the request or the answer.
+
+**Evidence.** Koha's source at `v26.11.00`, `api/v1/swagger/paths/checkins.yaml`. Two behaviors that brief 008 relies on are known from Koha's source only (`Koha/REST/V1/Checkins.pm`), not yet from the test Koha: a refused return (`checkin_blocked`), and the message `hold_auto_filled`, which needs `HoldsAutoFill` on in the test Koha (`koha-config.md`, section 5).
+
+**Consequence.** After a Koha upgrade, returning books may stop working. The test Koha checks of brief 008 would then fail before production is upgraded.
+
+**Decision (the maintainer, 2026-12-03).** The maintainer moved the project to Koha 26.11 for this route, because Koha 26.05 has no REST route that returns a book. The alternatives were SIP2, a Koha plugin, and Koha's old check-in script.
+
+**When to review.** Before every Koha upgrade, run the test Koha checks of brief 008 against the new version. Review this entry when Koha removes the "EXPERIMENTAL" mark.

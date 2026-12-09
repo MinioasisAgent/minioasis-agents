@@ -473,8 +473,15 @@ export interface components {
         };
         /** @description A reservation that Koha found when the book was returned (brief 008, part 3, rule 4). */
         Reservation: {
-            /** @description true when Koha set the book aside for the reader (message hold_auto_filled). false when Koha found a reservation and did not set the book aside; staff tell the maintainer. */
+            /** @description true when Koha set the book aside for the reader (message hold_auto_filled). false when Koha found a reservation and did not set the book aside; staff see an internal error and tell the maintainer. */
             setAside: boolean;
+            /**
+             * @description returns.reservation_not_set_aside when setAside is false; the page shows it in bold red with traceId. null when setAside is true.
+             * @enum {string|null}
+             */
+            errorCode: "returns.reservation_not_set_aside" | null;
+            /** @description The request's trace identifier, in the format of Problem.traceId, when setAside is false; the backend logs Koha's message under it. null when setAside is true. */
+            traceId: string | null;
             /** @description The reader the book is set aside for. null when setAside is false, or when Koha's answer holds no reader. */
             reader: components["schemas"]["ReturnPerson"] | null;
         };
@@ -1309,6 +1316,8 @@ export interface operations {
                      *       },
                      *       "reservation": {
                      *         "setAside": true,
+                     *         "errorCode": null,
+                     *         "traceId": null,
                      *         "reader": {
                      *           "id": "57",
                      *           "cardNumber": "219",

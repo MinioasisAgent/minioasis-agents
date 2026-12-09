@@ -19,7 +19,7 @@ Staff return a borrowed book by scanning its barcode, so that Koha records the r
 3. If the box is empty or holds only spaces, the page sends nothing and shows "Scan or type a barcode." The button is never disabled (`FE-007`).
 4. When staff press Enter, the page sends the barcode, empties the box, and keeps the focus there. Until the answer arrives, Enter sends nothing, so staff wait for the result before the next scan.
 5. **Returned.** A result panel above the list shows "Returned", the title, the barcode, the member's name and card number, and the due date. The list then reloads, with this return at the top.
-6. **Reserved.** If Koha set the book aside, the panel also shows in bold: "Reserved for {name} ({card number}). Put it on the reservation shelf." Without a reader's name, it shows "Reserved. Put it on the reservation shelf." If Koha found a reservation but did not set the book aside, it shows: "This book is reserved, but Koha did not set it aside. Tell the maintainer."
+6. **Reserved.** If Koha set the book aside, the panel also shows in bold: "Reserved for {name} ({card number}). Put it on the reservation shelf." Without a reader's name, it shows "Reserved. Put it on the reservation shelf." If Koha found a reservation but did not set the book aside, the panel shows in bold red: "Internal Error: returns.reservation_not_set_aside. Trace ID {trace identifier}. Tell the maintainer."
 7. **Not on loan, not found, or refused.** The panel shows the title and detail from part 3.
 8. **Server failure.** The panel shows the failure as brief 003 describes, followed by: "The book may have been returned. Look for it in Recent returns. If it is not there, scan it again." The list reloads.
 9. Each result replaces the previous one. When the sign-in has ended, `FE-004` applies.
@@ -60,7 +60,7 @@ Card numbers and failures are shown as brief 003, part 2, steps 8 and 9, describ
    - 412 `confirmation_required` with any other key, or 403 `checkin_blocked`: 409 `returns.refused`.
    - 404 with `error_code` `not_found`: 404 `returns.book_not_found`.
    - Anything else as brief 001 defines (500, 502, or 503). A 200 missing `checkout_id`, `checkout`, or `item` is an invalid response (502).
-4. The reservation comes from Koha's `messages`. `hold_auto_filled`, or `hold_found` with payload `status` `waiting`, means set aside, with the reader from `hold.patron`. Otherwise, `hold_found` or `hold_auto_fill_failed` means not set aside, with no reader. None of these means no reservation. Other messages are ignored.
+4. The reservation comes from Koha's `messages`. `hold_auto_filled`, or `hold_found` with payload `status` `waiting`, means set aside, with the reader from `hold.patron`. Otherwise, `hold_found` or `hold_auto_fill_failed` means not set aside, with no reader; the answer then carries the code `returns.reservation_not_set_aside` and the request's trace identifier, and the backend logs Koha's message and `error_code` under that trace identifier. None of these means no reservation. Other messages are ignored.
 5. A name is the first name, a space, and the last name; a missing part is left out. With no patron in Koha's answer, the member is `null`.
 6. `listRecentReturns` keeps Koha's order and returns at most 20 loans. If Koha no longer holds the patron, the member is `null`. If Koha no longer holds the book, the barcode, title, and title's Koha number are `null`.
 7. Dates and times are passed on as Koha sends them, with their UTC offset. The frontend shows the return time as date and time and the due date as a date, in the browser's time zone.
@@ -82,7 +82,7 @@ The test Koha checks (`TS-013`) cover rules 2 to 6: a book on loan, a book not o
 | Trim the barcode; 1 to 32 characters; case left to Koha. Brief 007 uses the same rule. | Refuse surrounding spaces. | Scanners and pastes can add spaces. Koha 26.11 allows 32 characters in `external_id`. Test Koha (2026-12-04): Koha trimmed spaces and ignored case. |
 | No `library_id`. | A library setting. | One branch; Koha uses the service account's library. |
 
-**Least sure of.** Koha marks `/checkins` "EXPERIMENTAL", so a later Koha may change it; the test Koha checks would then fail. A refused return and `hold_auto_filled` are known from Koha's source only; the reservation check will show `hold_auto_filled` once tundx turns on `HoldsAutoFill` in the test Koha.
+**Risk.** Koha marks `/checkins` as experimental. `limitation.md` records this risk.
 
 **Left out.** Fines; Koha's other return messages (for example, a lifted restriction or a refunded lost-item fee), whose effects Koha applies anyway; paging or filtering the list; returning by item number. No new package. Brief 007's `contracts/checkouts.openapi.json` gains `listCheckouts`, and a new `contracts/checkins.openapi.json` holds `addCheckin` (`EX-002`).
 
