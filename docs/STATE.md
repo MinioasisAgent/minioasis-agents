@@ -10,7 +10,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 ## Current work
 
 - Brief 005, instant form checks (`docs/briefs/005-instant-form-checks.md`), is `built` (2026-12-08) and waits for the maintainer's transfer from the branch `ready/005-instant-form-checks`. It changes the add member and member types pages only, and no data in Koha, so the maintainer may skip manual acceptance.
-- Brief 006, find member (`docs/briefs/006-find-member.md`), is `built` (2026-12-08) and waits for the maintainer's transfer from the branch `ready/006-find-member`. It changes no data in Koha, so the maintainer may skip manual acceptance.
+- Brief 006, find member (`docs/briefs/006-find-member.md`), is `built` (2026-12-08) and waits for the maintainer's transfer from the branch `ready/006-find-member-2`, which adds the maintainer's change of rule 2.2 (an IC typed with spaces or hyphens is found) to `ready/006-find-member`. It changes no data in Koha, so the maintainer may skip manual acceptance.
 - Brief 004, manage member types (`docs/briefs/004-manage-member-types.md`), is `built` (2026-12-05) and waits for the maintainer's transfer from the branch `ready/004-manage-member-types`. It changes data in Koha, so manual acceptance is required.
 - Brief 003, add member (`docs/briefs/003-add-member.md`), is `built` (2026-12-05) and waits for the maintainer's transfer from the branch `ready/003-add-member`. It changes data in Koha, so manual acceptance is required (`docs/process.md`, section 5).
 - Brief 002, staff access control (`docs/briefs/002-staff-access-control.md`), is `built` (2026-11-26) and waits for the maintainer's transfer from the branch `ready/002-staff-access-control`. It changed no frontend.

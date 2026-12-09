@@ -42,6 +42,19 @@ public sealed class MemberSearchTests
         Assert.Equal(expected, search.CardNumber);
     }
 
+    [Theory]
+    [InlineData("900101-01-1234", "900101011234")]
+    [InlineData(" 900101 01 - 1234 ", "900101011234")]
+    [InlineData("a9 0-1x", "a901x")]
+    [InlineData("a\tb　c", "a\tb　c")]
+    [InlineData("-", null)]
+    [InlineData("- -", null)]
+    public void Rule_006_2_2_the_ic_is_the_text_without_spaces_and_hyphens(string text, string? expected)
+    {
+        Assert.True(MemberSearch.TryCreate(text, out var search));
+        Assert.Equal(expected, search.Ic);
+    }
+
     [Fact]
     public void Rule_006_2_4_splits_the_name_words_at_any_white_space()
     {

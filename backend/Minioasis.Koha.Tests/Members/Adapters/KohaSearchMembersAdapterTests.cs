@@ -76,6 +76,31 @@ public sealed class KohaSearchMembersAdapterTests
     }
 
     [Fact]
+    public async Task Rule_006_2_2_matches_the_ic_without_the_spaces_and_hyphens_of_the_text_and_the_mobile_with_them()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
+
+        await SearchAsync(host, "900101-01 1234", []);
+
+        var ways = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!["-or"]!.AsArray();
+        Assert.Equal("900101011234", ways[0]!["extended_attributes.attribute"]!.GetValue<string>());
+        Assert.Equal("%900101-01 1234%", ways[1]!["me.phone"]!["-like"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Rule_006_2_2_leaves_out_the_ic_when_the_text_is_only_spaces_and_hyphens()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
+
+        await SearchAsync(host, "- -", []);
+
+        var ways = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!["-or"]!.AsArray();
+        Assert.Equal(2, ways.Count);
+        Assert.Equal("%- -%", ways[0]!["me.phone"]!["-like"]!.GetValue<string>());
+        Assert.NotNull(ways[1]!["-and"]);
+    }
+
+    [Fact]
     public async Task Rule_006_4_returns_the_total_of_koha_and_each_member_in_the_order_of_the_answer()
     {
         using var host = new KohaTestHost(api: Answer(() => Patrons($"[{FullPatron},{EmptyPatron}]", "75")));

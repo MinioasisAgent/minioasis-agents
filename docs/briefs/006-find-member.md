@@ -48,7 +48,7 @@ The request is a JSON object with one field, `text`. The answer holds `total`, t
 1. White space around the text is removed first, as brief 003, part 3, defines white space and a character. The result must have 1 to 100 characters, or the answer is 400 `members.invalid_search`, without a call to Koha.
 2. A member matches when at least one of these holds:
    1. the text is ASCII digits only, and the card number equals the text without its leading zeros, so `0219` finds card `219`;
-   2. the IC equals the text, without regard to letter case;
+   2. the IC equals the text after every space (U+0020) and hyphen (U+002D) in it is removed, without regard to letter case, so `900101-01-1234` finds the IC `900101011234`;
    3. the mobile number (Koha's `phone`, brief 003) contains the text;
    4. the text is split into words at white space, and every word is contained in the first name, the last name, or the Chinese name, without regard to letter case. Each word may be in a different one of the three, so `tan mei` finds Tan Mei Ling.
 3. A patron whose patron category has the category type "Staff" is never returned, so the maintainer's service account never shows (brief 004 uses the same test).
@@ -69,6 +69,7 @@ The test Koha check (`TS-013`) shows rules 2 to 5 against the test Koha: one mem
 | At most 50 results, with the total. | Pages of results. | One staff member looks for one person. When 50 is not enough, typing more is faster than paging. |
 | Name and mobile match any part; card number and IC match whole. | Any part for every field. | Part of a name or the last digits of a phone are what staff remember. A part of a card number or IC would find many wrong members. |
 | The backend returns the member type name and the expired mark. | The frontend looks them up. | The frontend holds no library rule (`CLAUDE.md`, section 1), and the backend reads the categories anyway, for rule 3. |
+| The IC match ignores spaces and hyphens in the text. | Compare the text exactly. | tundx, 2026-12-08. Brief 003, part 3, stores an IC without spaces and hyphens, and step 9 tells staff to search for the IC, which they may type as they did in Add member. |
 | The message after a failed add points to Find member (part 2, step 9). | Keep "ask the maintainer". | Brief 003 named this gap as the reason to build Find member first (brief 003, part 4). |
 
 **Left out:** search by email, group, or member type; filters; paging; editing a member from the list. No new package.
