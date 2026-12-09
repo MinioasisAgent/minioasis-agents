@@ -7,6 +7,7 @@ using Minioasis.Application.Members.Results;
 using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Generated.Patrons;
 using Minioasis.Koha.Generated.Patrons.Contracts;
+using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
 using System.Security.Cryptography;

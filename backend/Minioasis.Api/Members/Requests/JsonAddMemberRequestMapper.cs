@@ -1,5 +1,5 @@
+using Minioasis.Api.Shared.Requests;
 using Minioasis.Application.Members.Requests;
-using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace Minioasis.Api.Members.Requests;
@@ -12,8 +12,6 @@ namespace Minioasis.Api.Members.Requests;
 /// </summary>
 internal static class JsonAddMemberRequestMapper
 {
-    private const string JsonMediaType = "application/json";
-
     /// <summary>
     /// Reads the body. A content type that is not <c>application/json</c>, or a body that is not a JSON object, gives
     /// <see cref="AddMemberRequest.Malformed"/>.
@@ -22,7 +20,7 @@ internal static class JsonAddMemberRequestMapper
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!IsJson(request.ContentType))
+        if (!JsonRequestBody.IsJson(request.ContentType))
         {
             return AddMemberRequest.Malformed;
         }
@@ -44,7 +42,7 @@ internal static class JsonAddMemberRequestMapper
                 return AddMemberRequest.Malformed;
             }
 
-            var body = ReadableProperties(document.RootElement);
+            var body = JsonRequestBody.ReadableProperties(document.RootElement);
 
             return new AddMemberRequest
             {
@@ -68,41 +66,6 @@ internal static class JsonAddMemberRequestMapper
                 Note = Field(body, "note"),
             };
         }
-    }
-
-    /// <summary>
-    /// The media type, compared without regard to letter case; a parameter such as a charset is allowed. The bodies of
-    /// brief 004 use the same rule.
-    /// </summary>
-    internal static bool IsJson(string? contentType) =>
-        MediaTypeHeaderValue.TryParse(contentType, out var mediaType)
-        && string.Equals(mediaType.MediaType, JsonMediaType, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The properties of the body by name, compared exactly. When a name occurs more than once, the last one counts,
-    /// as with System.Text.Json's deserializer. A name that cannot be read as text, because it holds an unpaired
-    /// surrogate escape such as <c>"\ud800"</c>, is none of the contract's names, so that property is ignored like any
-    /// other property that the contract does not name. The bodies of brief 004 are read the same way.
-    /// </summary>
-    internal static Dictionary<string, JsonElement> ReadableProperties(JsonElement body)
-    {
-        var properties = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (var property in body.EnumerateObject())
-        {
-            string name;
-            try
-            {
-                name = property.Name;
-            }
-            catch (InvalidOperationException)
-            {
-                continue;
-            }
-
-            properties[name] = property.Value;
-        }
-
-        return properties;
     }
 
     /// <summary>

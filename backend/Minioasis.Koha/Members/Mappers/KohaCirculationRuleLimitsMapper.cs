@@ -1,5 +1,6 @@
 using Minioasis.Application.Members.Models;
 using Minioasis.Koha.Members.Adapters;
+using Minioasis.Koha.Shared.Json;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;

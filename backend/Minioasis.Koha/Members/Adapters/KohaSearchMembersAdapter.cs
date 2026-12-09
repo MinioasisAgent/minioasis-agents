@@ -4,7 +4,9 @@ using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Results;
 using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
+using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
 using System.Globalization;
 using System.Net.Http.Headers;
@@ -62,7 +64,7 @@ internal sealed partial class KohaSearchMembersAdapter(
                 return Failed(KohaStatusFailureMapper.ToFailure(status), status);
             }
 
-            using var patrons = await KohaPatronJson.ReadAsync(response, cancellationToken);
+            using var patrons = await KohaJsonBody.ReadAsync(response, cancellationToken);
             return ReadMembers(patrons) is { } members && TotalCount(response) is { } total && total >= members.Count
                 ? SearchMembersGatewayResult.Listed(total, members)
                 : Failed(KohaFailure.InvalidResponse, statusCode: 200);

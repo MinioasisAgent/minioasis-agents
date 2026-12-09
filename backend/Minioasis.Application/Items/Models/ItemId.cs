@@ -31,6 +31,15 @@ public sealed record ItemId
         return itemId is not null;
     }
 
+    /// <summary>Accepts a positive number, such as one that Koha returned.</summary>
+    public static bool TryCreate(int value, [NotNullWhen(true)] out ItemId? itemId)
+    {
+        itemId = value > 0 ? new ItemId(value) : null;
+        return itemId is not null;
+    }
+
+    public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
+
     private static bool IsDigitsWithoutLeadingZero([NotNullWhen(true)] string? text) =>
         !string.IsNullOrEmpty(text) && text[0] != '0' && text.All(char.IsAsciiDigit);
 }
