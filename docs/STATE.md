@@ -34,6 +34,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
+- "Find a book" (brief 010) is not written yet. Its title page is where the cover of brief 012, part 2, steps 1 to 6, will be built.
 
 ## Recent decisions
 
