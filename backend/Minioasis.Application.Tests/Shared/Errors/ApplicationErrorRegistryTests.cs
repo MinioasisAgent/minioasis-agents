@@ -112,6 +112,12 @@ public sealed class ApplicationErrorRegistryTests
             ["member_types.invalid_request"] = ApplicationErrorCategory.Validation,
             ["member_types.name_taken"] = ApplicationErrorCategory.Conflict,
             ["member_types.not_found"] = ApplicationErrorCategory.NotFound,
+            ["returns.book_not_found"] = ApplicationErrorCategory.NotFound,
+            ["returns.invalid_barcode"] = ApplicationErrorCategory.Validation,
+            ["returns.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["returns.not_on_loan"] = ApplicationErrorCategory.Conflict,
+            ["returns.refused"] = ApplicationErrorCategory.Conflict,
+            ["returns.reservation_not_set_aside"] = ApplicationErrorCategory.Unexpected,
             ["system.unexpected"] = ApplicationErrorCategory.Unexpected,
         };
 

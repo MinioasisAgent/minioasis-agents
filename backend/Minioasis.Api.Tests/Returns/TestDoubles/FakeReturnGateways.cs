@@ -1,0 +1,59 @@
+using Minioasis.Application.Loans.Models;
+using Minioasis.Application.Members.Models;
+using Minioasis.Application.Returns.Abstractions;
+using Minioasis.Application.Returns.Models;
+using Minioasis.Application.Returns.Results;
+using System.Globalization;
+
+namespace Minioasis.Api.Tests.Returns.TestDoubles;
+
+/// <summary>
+/// The two gateways of the return capability, answering with what the test sets and recording each call.
+/// </summary>
+internal sealed class FakeReturnGateways : IReturnBookGateway, IListRecentReturnsGateway
+{
+    private int calls;
+
+    public ReturnBookGatewayResult Return
+    {
+        get; set;
+    } = ReturnBookGatewayResult.Returned(Book(reservation: null));
+
+    public ListRecentReturnsGatewayResult Recent { get; set; } = ListRecentReturnsGatewayResult.Listed([]);
+
+    /// <summary>The number of calls to either gateway, which is 0 when Koha was not called.</summary>
+    public int Calls => calls;
+
+    public Barcode? LastBarcode
+    {
+        get; private set;
+    }
+
+    public static ReturnPatron Patron(int id, string? cardNumber, string? firstName, string? lastName) =>
+        new(MemberId.TryCreate(id, out var memberId) ? memberId : throw new ArgumentOutOfRangeException(nameof(id)), cardNumber, firstName, lastName);
+
+    public static DateTimeOffset At(string text) => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture);
+
+    public static ReturnedBook Book(FoundReservation? reservation) =>
+        new(
+            12,
+            "30001",
+            "The Little Prince",
+            At("2026-12-08T10:15:00+08:00"),
+            At("2026-12-20T23:59:00+08:00"),
+            Patron(42, "1043", "Mei Ling", "Tan"),
+            reservation);
+
+    public Task<ReturnBookGatewayResult> ReturnBookAsync(Barcode barcode, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        LastBarcode = barcode;
+        return Task.FromResult(Return);
+    }
+
+    public Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        return Task.FromResult(Recent);
+    }
+}

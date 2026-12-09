@@ -3,6 +3,7 @@ using Minioasis.Api.Covers.Endpoints;
 using Minioasis.Api.Items.Endpoints;
 using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Members.Endpoints;
+using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application;
 using Minioasis.Files;
@@ -28,5 +29,6 @@ app.MapItemEndpoints();
 app.MapMemberEndpoints();
 app.MapLoanEndpoints();
 app.MapCoverEndpoints();
+app.MapReturnEndpoints();
 
 app.Run();

@@ -1,0 +1,620 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Koha REST API",
+    "version": "1",
+    "license": {
+      "name": "GPL v3,",
+      "url": "https://www.gnu.org/licenses/gpl.txt"
+    },
+    "contact": {
+      "name": "Koha Development Team",
+      "url": "https://koha-community.org/"
+    },
+    "description": "## Background\n\nThe API supports two sets of endpoints, one targetted at library staff and the other at at library users.\n\nThose endpoints under the `/public` path are aimed at delivering functionality tailored to library users and offer\na more restricted set of functions, overrides and data in thier responses for data privacy and library policy\nreasons. Many of these endpoints do not require authentication for fetching public data, though an authenticated\nsession will expose additional options and allow users to see more data where it is part of their own record.\n\nAll other endpoints are targetted at the staff interface level and allow for additional functionality and a more\nunrestricted view of data.  These endpoints, however, have a level of redaction built in for resources that the\napi consumer should not have access to.  For example, user data for users who do not belong to the same library\nor library group of your api user will be reduced to just minimum neccesary for a valid response. Object keys will\nbe consistent for all responses, but their values may be removed depending on access.\n\n## Authentication\n\nThe API supports the following authentication mechanisms\n\n* HTTP Basic authentication\n* OAuth2 (client credentials grant)\n* Cookie-based\n\nBoth _Basic authentication_ and the _OAuth2_ flow, need to be enabled\nby system preferences.\n\n## Authorization\n\nThe API uses existing user profiles to restrict access to resources based on user permissions and the library the\nAPI user is assigned to.  This may result, at times, in resources being returned in a redacted form with all keys\npresent but sensative values nulled.\n\nWe do not yet support OAuth Scopes or the Authorization Code grant flow.\n\n## Errors\n\nThe API uses standard HTTP status codes to indicate the success or failure\nof the API call. The body of the response will be JSON in the following format:\n\n```\n{\n  \"error\": \"Current settings prevent the passed due date to be applied\",\n  \"error_code\": \"invalid_due_date\"\n}\n```\n\nNote: Some routes might offer additional attributes in their error responses but that\"s\nsubject to change and thus not documented.\n\n## Filtering responses\n\nThe API allows for some advanced response filtering using a JSON based query syntax. The\nquery can be added to the requests:\n\n* as a query parameter `q=`\n* in the request body\n\nFor simple field equality matches we can use `{ \"fieldname\": \"value\" }` where the fieldname\nmatches one of the fields as described in the particular endpoints response object.\n\nWe can refine that with more complex matching clauses by nesting a the clause into the\nobject; `{ \"fieldname\": { \"clause\": \"value\" } }`.\n\nAvailable matching clauses include `=`, `!=`, `<`, `>`, `<=`, `>=` and `-not`. We also support `-like`\nand `-not_like` string comparisons with `%` used to denote wildcards, thus you can pass\n`{ \"fieldname\": { \"-like\": \"value%\" } }` to do a 'starts with' string match for example.\n\nWe can filter on multiple fields by adding them to the JSON respresentation. Adding at `HASH`\nlevel will result in an \"AND\" query, whilst combinding them in an `ARRAY` will result in an\n\"OR\" query: `{ \"field1\": \"value2\", \"field2\": \"value2\" }` will filter the response to only those\nresults with both field1 containing value2 AND field2 containing value2 for example.\n\nThere is a collection of special operators also available to you, including:\n\n* `-in` - Expects an array of values to perform an OR match against\n* `-not_in` - Expects an array of values to perform a NOR match against\n* `-between` - Expects two values which the value of the field is expected to fall between\n* `-not_between` - Expects two values which the value of the field is expected to fall outside of\n* `-ident` - Expects a second field name to match the two field values against\n* `-regexp` - Expects a perl compatible regular expression for which the value should match\n\nLogic and nesting is also supported and you may use `-and` and `-or` to change the logic of an ARRAY\nor HASH as described above.\n\nAdditionally, if you are requesting related data be embedded into the response one can query\non the related data using dot notation in the field names.\n\n### Examples\n\nThe following request would return any patron with firstname \"Henry\" and lastname \"Acevedo\";\n\n`curl -u koha:koha --request GET \"http://127.0.0.1:8081/api/v1/patrons/\" --data-raw '{ \"surname\": \"Acevedo\", \"firstname\": \"Henry\" }'`\n\nThe following request would return any patron whose lastname begins with \"Ace\";\n\n`curl -u koha:koha --request GET \"http://127.0.0.1:8081/api/v1/patrons/\" --data-raw '{ \"surname\": { \"-like\": \"Ace%\" }'`\n\nThe following request would return any patron whose lastname is \"Acevedo\" OR \"Bernardo\"\n\n`curl -u koha:koha --request GET \"http://127.0.0.1:8081/api/v1/patrons/\" --data-raw '{ \"surname\": [ \"Acevedo\", \"Bernardo\" ] }'`\n\nThe following request embeds the related patron extended attributes data and filters on it.\n\n`curl -u koha:koha =--request GET 'http://127.0.0.1:8081/api/v1/patrons/' --header 'x-koha-embed: extended_attributes' --data-raw '{ \"extended_attributes.code\": \"internet\", \"extended_attributes.attribute\": \"1\" }'`\n\n## Special headers\n\n### x-koha-embed\n\nThis optional header allows the api consumer to request additional related data\nto be returned in the api response.  It also allows for cross referencing in the\nqueries as described above. It accepts a comma delimited list of relation names.\n\nRelations may on occasion also support dot delimited nesting to allow traversal.\n\n### x-koha-library\n\nThis optional header should be passed to give your api request a library\ncontext; If it is not included in the request, then the request context\nwill default to using your api comsumer\"s assigned home library.\n"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/checkins": {
+      "post": {
+        "x-mojo-to": "Checkins#add",
+        "operationId": "addCheckin",
+        "tags": [
+          "checkins"
+        ],
+        "summary": "Check in (return) an item",
+        "description": "EXPERIMENTAL - DO NOT RELY on this, it is subject to change!\n\nExactly one of `item_id` or `external_id` must be provided.\nPassing both simultaneously is not allowed.\n\nWhen the check-in needs confirmations, a 412 response is returned with\na `confirmation_token`, to be passed back in the `confirmation` query\nparameter. This is a workflow gate, so staff acknowledge the\nsituation, not an authorization control: any user allowed to check in\nitems can obtain a token from `GET /checkins/availability`.\n\nA check-in of an item that was not checked out is recorded, with a\nnull `checkout_id`.\n\n\n---\n\n**Required permissions:**\n- `circulate`: `circulate_remaining_permissions`",
+        "parameters": [
+          {
+            "name": "confirmation",
+            "in": "query",
+            "description": "A JWT confirmation token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-koha-embed",
+            "in": "header",
+            "required": false,
+            "description": "Embed list sent as a request header",
+            "style": "simple",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "checkout",
+                  "checkout.patron",
+                  "checkout.patron.checkouts+count",
+                  "claim",
+                  "credits",
+                  "debits",
+                  "desk",
+                  "hold",
+                  "hold.patron",
+                  "hold.patron+strings",
+                  "hold.patron.notification_summary",
+                  "item",
+                  "item+strings",
+                  "item.biblio",
+                  "library",
+                  "recall",
+                  "recall.patron",
+                  "recall.patron+strings",
+                  "recall.patron.notification_summary",
+                  "restriction",
+                  "transfer",
+                  "user"
+                ]
+              }
+            }
+          },
+          {
+            "name": "x-koha-override",
+            "in": "header",
+            "required": false,
+            "description": "Overrides list sent as a request header",
+            "style": "simple",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "not_issued"
+                ]
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "item_id": {
+                    "type": "integer",
+                    "description": "Internal item identifier. Mutually exclusive with external_id."
+                  },
+                  "external_id": {
+                    "type": "string",
+                    "description": "Item barcode. Mutually exclusive with item_id."
+                  },
+                  "library_id": {
+                    "type": "string",
+                    "description": "Library where the return takes place. Defaults to the logged in library"
+                  },
+                  "exempt_fine": {
+                    "type": "boolean",
+                    "description": "Exempt fines on this return"
+                  },
+                  "return_date": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Override return date. If no time zone offset is given, the\ntime is in the Koha time zone. Cannot be in the future.\nRequires the SpecifyReturnDate preference.\n"
+                  },
+                  "dropbox_mode": {
+                    "type": "boolean",
+                    "description": "Use book drop mode (calculate return date as last open day)"
+                  },
+                  "verified_bundle_barcodes": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Barcodes of items verified as present in the bundle (only for bundle items)",
+                    "nullable": true,
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "description": "A JSON object containing checkin information",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Item checked in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/checkin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n* `missing_item_identifier` - Neither item_id nor external_id provided\n* `mutually_exclusive_parameters` - Both item_id and external_id provided\n* `invalid_parameter_value` - Unknown library_id, or return_date that cannot be parsed\n* `return_date_in_future` - The return date is in the future\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Checkin blocked or forbidden. Possible `error_code` attribute values:\n\n* `checkin_blocked` - Item has blockers preventing checkin.\n  Possible keys in the `blockers` object:\n  - `blocked_withdrawn` - Item is withdrawn (BlockReturnOfWithdrawnItems enabled)\n  - `blocked_lost` - Item is lost (BlockReturnOfLostItems enabled)\n  - `wrong_branch` - Item cannot be returned at this branch (AllowReturnToBranch policy).\n    Value is an object with `wrong_branch` and `right_branch` keys.\n  The item is not returned, but the check-in is recorded (as are the local\n  use, the date last seen and the location and not for loan updates):\n  its identifier is in the `checkin_id` attribute.\n* `no_permission_for_exempt_fine` - updatecharges.writeoff permission required\n* `return_date_not_allowed` - Return date override requires the SpecifyReturnDate preference\n* `library_not_allowed` - The user cannot act on library_id (IndependentBranches)\n\nThe `no_permission_for_exempt_fine` and `return_date_not_allowed` errors\ninclude the current check-in module policy in the `policy` attribute.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict. Possible `error_code` attribute values:\n\n* `item_without_barcode` - The item has no barcode, it cannot be checked in\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Confirmation required. Possible `error_code` attribute values:\n\n* `confirmation_required` - Staff must confirm before checkin proceeds.\n  Possible keys in the `confirms` object:\n  - `item_parts` - Item has accompanying materials (CircConfirmItemParts enabled).\n    Value is the materials description string.\n  Response includes a `confirmation_token` JWT to pass back on retry.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/checkin_availability"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n* `checkin_failed` - The item could not be checked in because of a\n  problem in the system (e.g. data problems). Details are logged\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "circulate": "circulate_remaining_permissions"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "checkin_availability": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Error message"
+          },
+          "error_code": {
+            "type": "string",
+            "description": "Error code identifier"
+          },
+          "blockers": {
+            "type": "object",
+            "description": "Conditions that prevent the checkin. Possible keys:\n\n* `blocked_withdrawn` - Item is withdrawn (BlockReturnOfWithdrawnItems)\n* `blocked_lost` - Item is lost (BlockReturnOfLostItems)\n* `wrong_branch` - Item cannot be returned here (AllowReturnToBranch).\n  Value is an object with `wrong_branch` and `right_branch` keys.\n"
+          },
+          "confirms": {
+            "type": "object",
+            "description": "Conditions requiring staff confirmation before checkin. Possible keys:\n\n* `not_issued` - Item is not checked out (value is the barcode)\n* `item_parts` - Multi-part item (CircConfirmItemParts); value is the\n  accompanying materials description\n* `items_bundle` - Bundle item requiring content verification\n"
+          },
+          "warnings": {
+            "type": "object",
+            "description": "Informational conditions that do not prevent checkin. Possible keys:\n\n* `withdrawn` - Item is withdrawn (BlockReturnOfWithdrawnItems off)\n"
+          },
+          "confirmation_token": {
+            "description": "JWT token for confirming the checkin",
+            "nullable": true,
+            "type": "string"
+          },
+          "item": {
+            "type": "object",
+            "description": "The item requiring confirmation"
+          }
+        },
+        "additionalProperties": false
+      },
+      "checkin": {
+        "type": "object",
+        "properties": {
+          "checkin_id": {
+            "type": "integer",
+            "description": "Internal checkin identifier"
+          },
+          "item_id": {
+            "type": "integer",
+            "description": "Internal item identifier"
+          },
+          "user_id": {
+            "description": "Staff member who processed the checkin",
+            "nullable": true,
+            "type": "integer"
+          },
+          "library_id": {
+            "type": "string",
+            "description": "Library where the checkin took place"
+          },
+          "desk_id": {
+            "description": "Desk where the checkin took place",
+            "nullable": true,
+            "type": "integer"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "Date and time the checkin was processed"
+          },
+          "exempt_fine": {
+            "type": "boolean",
+            "description": "Whether fines were exempted"
+          },
+          "local_use": {
+            "type": "boolean",
+            "description": "Whether this was recorded as a local use"
+          },
+          "checkout_id": {
+            "description": "The returned checkout",
+            "nullable": true,
+            "type": "integer"
+          },
+          "transfer_id": {
+            "description": "Transfer triggered by this checkin",
+            "nullable": true,
+            "type": "integer"
+          },
+          "hold_id": {
+            "description": "Hold filled by this checkin",
+            "nullable": true,
+            "type": "integer"
+          },
+          "recall_id": {
+            "description": "Recall filled by this checkin",
+            "nullable": true,
+            "type": "integer"
+          },
+          "restriction_id": {
+            "description": "Restriction triggered by this checkin",
+            "nullable": true,
+            "type": "integer"
+          },
+          "claim_id": {
+            "description": "Return claim resolved by this checkin",
+            "nullable": true,
+            "type": "integer"
+          },
+          "interface": {
+            "description": "The interface this checkin was processed from (intranet, api, sip, cron, commandline)",
+            "nullable": true,
+            "type": "string"
+          },
+          "item": {
+            "description": "The checked-in item (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "checkout": {
+            "description": "The returned checkout (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "library": {
+            "description": "The checkin library (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "user": {
+            "description": "The staff member (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "desk": {
+            "description": "The desk (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "transfer": {
+            "description": "The transfer triggered (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "hold": {
+            "description": "The hold filled (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "recall": {
+            "description": "The recall filled (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "restriction": {
+            "description": "The restriction triggered (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "claim": {
+            "description": "The return claim resolved (embeddable)",
+            "nullable": true,
+            "type": "object"
+          },
+          "debits": {
+            "description": "Debit account lines (embeddable)",
+            "nullable": true,
+            "type": "array",
+            "items": {}
+          },
+          "credits": {
+            "description": "Credit account lines (embeddable)",
+            "nullable": true,
+            "type": "array",
+            "items": {}
+          },
+          "action_tokens": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Signed, short-lived tokens for the follow-up actions offered for this\ncheckin, keyed by action name (`hold_confirmation`, `hold_cancellation`,\n`transfer_confirmation`, `transfer_cancellation`, `recall_confirmation`).\nThe matching token must be passed as the `action_token` query parameter\nto the `/checkins/{checkin_id}/<action>` endpoint. Only returned when\nchecking in.\n",
+            "nullable": true,
+            "type": "object"
+          },
+          "messages": {
+            "description": "Post-checkin messages indicating events that occurred during processing.\nEach entry has `message` (lower_snake_case identifier), `type` (info/warning/error),\nand optional `payload` (object with additional context).\n\nPossible message identifiers include:\n\n* `transferred` - Item was transferred (payload: to_library, trigger)\n* `needs_transfer` - Item needs to be transferred (payload: to_library, trigger)\n* `wrong_transfer` - Item arrived at wrong branch (payload: to_library, item_id, trigger)\n* `transfer_arrived` - A pending transfer arrived (payload: from_library)\n* `hold_found` - A hold was found for this item (payload: status, reserve_id, patron_id, library_id)\n* `hold_auto_filled` - The hold found was filled automatically, as HoldsAutoFill is enabled (payload: reserve_id, library_id)\n* `hold_auto_fill_failed` - The hold found could not be filled automatically, the item has been checked in (payload: reserve_id, error_code: hold_not_found or item_checked_out)\n* `recall_found` - A recall was found (payload: recall_id, needs_transfer)\n* `lost_item_fee_refunded` - Lost item fee was refunded to patron\n* `lost_item_fee_charged` - Lost item fee was charged to patron\n* `lost_item_fee_restored` - Lost item fee was restored\n* `lost_item_payment_not_refunded` - Payment was not refunded (too old)\n* `processing_fee_refunded` - Processing fee was refunded\n* `not_issued` - Item was not checked out\n* `local_use` - Recorded as local use\n* `was_returned` - A checkout was cleared (item was actually returned)\n* `was_lost` - Item was previously marked lost\n* `withdrawn` - Item is withdrawn\n* `debarred` - Patron was restricted (payload: until)\n* `previously_debarred` - Patron was already restricted (payload: until)\n* `indefinitely_debarred` - Patron has indefinite restriction\n* `not_for_loan_status_updated` - Item not-for-loan status was changed (payload: from, to)\n* `not_for_loan_status_notice` - Item not-for-loan status to display, it was not changed (payload: status)\n* `item_location_updated` - Item location was updated\n* `return_claim` - A return claim was resolved (payload: claim_id)\n* `claim_auto_resolved` - A return claim was auto-resolved (payload: claim_id)\n* `wrong_branch` - Item cannot be returned at this branch (payload: wrong_branch, right_branch)\n* `recall_placed_at_holding_branch` - Recall placed at the holding branch\n* `in_bundle` - Item belongs to a bundle (payload: host_item_id, host_biblio_id, host_external_id)\n* `bundle_missing_items` - Bundle items not verified, now marked lost (payload: items)\n* `bundle_unexpected_items` - Verified items not in the bundle, now removed from it (payload: items)\n",
+            "items": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "description": "Message identifier (lower_snake_case)"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Message severity (info, warning, error)"
+                },
+                "payload": {
+                  "description": "Additional context for the message",
+                  "nullable": true,
+                  "type": "object"
+                }
+              }
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "additionalProperties": false
+      },
+      "error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "description": "Error message",
+            "type": "string"
+          },
+          "error_code": {
+            "description": "Error code",
+            "type": "string"
+          },
+          "policy": {
+            "description": "Current module policy for the user. Returned when the request was\nrefused because of it, so clients can refresh their view of it.\n",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/module_policy"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "module_policy": {
+        "type": "object",
+        "description": "Policy of a Koha module for the current user and library: what the module\nUI should offer, as the intersection of system preferences, user permissions\nand library context. It is informational, for clients to adapt the UI to it.\nThe server enforces every action regardless of it.\n",
+        "properties": {
+          "module": {
+            "type": "string",
+            "enum": [
+              "checkin"
+            ],
+            "description": "Module the policy applies to. The module-specific policy is returned in the attribute named after it."
+          },
+          "global": {
+            "$ref": "#/components/schemas/module_policy_global"
+          },
+          "checkin": {
+            "$ref": "#/components/schemas/checkin_policy"
+          }
+        },
+        "required": [
+          "module",
+          "global"
+        ],
+        "additionalProperties": false
+      },
+      "checkin_policy": {
+        "type": "object",
+        "description": "Policy of the check-in module, present when the policy `module` is `checkin`",
+        "properties": {
+          "exempt_fine": {
+            "type": "boolean",
+            "description": "Overdue fines can be forgiven on return (fines are charged and the user can write them off)"
+          },
+          "fine_notify_at_checkin": {
+            "type": "boolean",
+            "description": "The patron balance is shown after the check-in"
+          },
+          "forgive_hold_fees": {
+            "type": "boolean",
+            "description": "Charges for manually expired holds can be forgiven (a charge is configured and the user can write it off)"
+          },
+          "specify_return_date": {
+            "type": "boolean",
+            "description": "A return date can be specified for the check-in"
+          },
+          "dropbox_mode": {
+            "type": "boolean",
+            "description": "Book drop mode is available"
+          },
+          "dropbox_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Effective return date used in book drop mode"
+          },
+          "anonymous_patron_id": {
+            "description": "Internal identifier of the anonymous patron, used to recognise anonymized checkouts",
+            "nullable": true,
+            "type": "integer"
+          },
+          "confirm_item_parts": {
+            "type": "boolean",
+            "description": "Items with accompanying materials require a confirmation"
+          },
+          "holds_auto_fill": {
+            "type": "boolean",
+            "description": "Holds are automatically filled on check-in"
+          },
+          "holds_auto_fill_print_slip": {
+            "type": "boolean",
+            "description": "The hold slip is printed when a hold is automatically filled"
+          },
+          "waiting_notify_at_checkin": {
+            "type": "boolean",
+            "description": "Other holds waiting for the patron are shown after the check-in"
+          },
+          "display_hold_groups": {
+            "type": "boolean",
+            "description": "Hold group information is shown for holds found on check-in"
+          },
+          "recalls_enabled": {
+            "type": "boolean",
+            "description": "Recalls are enabled"
+          },
+          "transfers_block": {
+            "type": "boolean",
+            "description": "Transfers must be acted on before checking in other items"
+          },
+          "auto_confirm_transfer": {
+            "type": "boolean",
+            "description": "Transfers are confirmed without asking"
+          },
+          "show_all_checkins": {
+            "type": "boolean",
+            "description": "Items that were not checked out are listed too"
+          },
+          "max_returned_items": {
+            "type": "integer",
+            "description": "Maximum number of checked in items to list"
+          },
+          "block_return_withdrawn": {
+            "type": "boolean",
+            "description": "Withdrawn items cannot be checked in"
+          },
+          "block_return_lost": {
+            "type": "boolean",
+            "description": "Lost items cannot be checked in"
+          }
+        },
+        "required": [
+          "exempt_fine",
+          "fine_notify_at_checkin",
+          "forgive_hold_fees",
+          "specify_return_date",
+          "dropbox_mode",
+          "dropbox_date",
+          "anonymous_patron_id",
+          "confirm_item_parts",
+          "holds_auto_fill",
+          "holds_auto_fill_print_slip",
+          "waiting_notify_at_checkin",
+          "display_hold_groups",
+          "recalls_enabled",
+          "transfers_block",
+          "auto_confirm_transfer",
+          "show_all_checkins",
+          "max_returned_items",
+          "block_return_withdrawn",
+          "block_return_lost"
+        ],
+        "additionalProperties": false
+      },
+      "module_policy_global": {
+        "type": "object",
+        "description": "Policy keys common to all modules",
+        "properties": {
+          "audio_alerts": {
+            "type": "boolean",
+            "description": "Audio alerts are enabled"
+          },
+          "catalog_concerns": {
+            "type": "boolean",
+            "description": "Catalog concerns can be reported"
+          }
+        },
+        "required": [
+          "audio_alerts",
+          "catalog_concerns"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

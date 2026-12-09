@@ -3,6 +3,7 @@ using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Members.UseCases;
+using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Xunit;
 
@@ -43,7 +44,9 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [Theory]
     [InlineData(typeof(ILendBookUseCase), typeof(LendBookUseCase))]
     [InlineData(typeof(IListMemberLoansUseCase), typeof(ListMemberLoansUseCase))]
-    public void Registers_each_loan_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(IReturnBookUseCase), typeof(ReturnBookUseCase))]
+    [InlineData(typeof(IListRecentReturnsUseCase), typeof(ListRecentReturnsUseCase))]
+    public void Registers_each_loan_and_return_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();
 
