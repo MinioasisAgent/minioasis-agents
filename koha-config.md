@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-09
 
 # Koha configuration
 
@@ -129,3 +129,16 @@ Needed by brief 009 (`docs/briefs/009-edit-member.md`).
 | Patron attribute types | Administration, Patron attribute types | `IC` is the only one | An edit replaces all of a member's patron attributes with the IC (brief 009, part 4). A second attribute type would lose its values at each edit. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-08): with `FeeOnChangePatronCategory` on, as the test Koha has it today, moving a member from `FREE` to `SPIKE` left the member owing 30. The maintainer turns it off in the test Koha and in production Koha.
+
+## 7. Add a title and its copies
+
+Needed by brief 013 (`docs/briefs/013-add-title.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `editcatalogue: edit_catalogue` and `editcatalogue: edit_items`. A superlibrarian has both. | Koha's routes `POST /biblios` and `POST /biblios/{biblio_id}/items` require them. |
+| The material types | Administration, Item types | One item type for each material type, such as Book and Magazine | Staff choose a title's material type from this list. With none, staff cannot add a title. |
+| The languages | Administration, Authorized values, category `LANG` | Only the languages that the library holds, each with its MARC language code as the value, such as `chi` with the description "Chinese" | Staff choose a title's language from this list. Koha installs `LANG` with about 490 languages, so the maintainer deletes those that the library does not need. |
+| The library | Administration, Libraries | The library that `MINIOASIS_KOHA_LIBRARY_ID` names | Every new copy belongs to it. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-09): the service account created titles with `POST /biblios` and copies with `POST /biblios/{biblio_id}/items`. The test Koha holds one item type, `TEST`, and the category `LANG` with 487 values, including `chi`, `eng`, and `may`.

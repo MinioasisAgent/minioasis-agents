@@ -3,7 +3,7 @@
   "info": {
     "title": "Minioasis API",
     "version": "1",
-    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), add member (docs/briefs/003-add-member.md), which is not built yet, manage member types (docs/briefs/004-manage-member-types.md), which is not built yet, lend a book (docs/briefs/007-lend-a-book.md), which is not built yet, edit member (docs/briefs/009-edit-member.md), which is not built yet, and the cover photo of a title (docs/briefs/012-cover-photo.md).\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
+    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), add member (docs/briefs/003-add-member.md), which is not built yet, manage member types (docs/briefs/004-manage-member-types.md), which is not built yet, lend a book (docs/briefs/007-lend-a-book.md), which is not built yet, edit member (docs/briefs/009-edit-member.md), which is not built yet, the cover photo of a title (docs/briefs/012-cover-photo.md), and add a title and its copies (docs/briefs/013-add-title.md), which is not built yet.\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
   },
   "paths": {
     "/api/v1/items/{id}": {
@@ -1367,6 +1367,598 @@
                   "title": "Member type not found",
                   "detail": "No member type was found with this identifier.",
                   "code": "member_types.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/material-types": {
+      "get": {
+        "operationId": "listMaterialTypes",
+        "summary": "List the material types",
+        "description": "Brief 013. Every item type that Koha's GET /item_types returns, ordered by name, compared without regard to letter case, then by id. An item type without a description has its id as its name. No paging.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list. It is empty when Koha holds none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialType"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "BK",
+                    "name": "Book"
+                  },
+                  {
+                    "id": "MAG",
+                    "name": "Magazine"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/languages": {
+      "get": {
+        "operationId": "listLanguages",
+        "summary": "List the languages",
+        "description": "Brief 013. Every authorised value of Koha's category LANG, ordered by name, compared without regard to letter case, then by id. An entry without a description has its id as its name. No paging.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list. It is empty when Koha holds none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Language"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "chi",
+                    "name": "Chinese"
+                  },
+                  {
+                    "id": "eng",
+                    "name": "English"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/titles": {
+      "post": {
+        "operationId": "addTitle",
+        "summary": "Add a title",
+        "description": "Brief 013. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageId, then creates one bibliographic record in Koha (brief 013, part 3, rule 7). The write is sent to Koha one time and is never repeated. Copies are added with addCopy.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTitle"
+              },
+              "example": {
+                "title": "光之書",
+                "materialTypeId": "BK",
+                "isbn": "978-957-08-1234-5",
+                "classMark": "851.486",
+                "author": "羅智成",
+                "publisher": "聯經",
+                "subject": "現代詩",
+                "languageId": "chi",
+                "binding": "paperback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Koha created the title.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleCreated"
+                },
+                "example": {
+                  "id": "42"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. titles.invalid_request means that the content type is not application/json, the body is not a JSON object, or a property has the wrong JSON type. Only when every field has passed is Koha asked whether the material type and the language exist; both comparisons are exact.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_request",
+                            "titles.invalid_title",
+                            "titles.invalid_material_type",
+                            "titles.invalid_isbn",
+                            "titles.invalid_class_mark",
+                            "titles.invalid_author",
+                            "titles.invalid_publisher",
+                            "titles.invalid_subject",
+                            "titles.invalid_language",
+                            "titles.invalid_binding"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid class mark",
+                  "detail": "The class mark must be three digits, optionally followed by a point and up to 8 digits.",
+                  "code": "titles.invalid_class_mark",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/titles/recent": {
+      "get": {
+        "operationId": "listRecentTitles",
+        "summary": "List the titles added last",
+        "description": "Brief 013. The 10 bibliographic records with the highest Koha numbers, highest first.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 10 titles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "$ref": "#/components/schemas/TitleSummary"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "42",
+                    "title": "光之書",
+                    "author": "羅智成",
+                    "isbn": "9789570812345"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/titles/{id}": {
+      "get": {
+        "operationId": "getTitle",
+        "summary": "Get a title and its copies",
+        "description": "Brief 013. Reads the bibliographic record as MARC-in-JSON, its items, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber). It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The title.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Title"
+                },
+                "example": {
+                  "id": "42",
+                  "title": "光之書",
+                  "materialType": {
+                    "id": "BK",
+                    "name": "Book"
+                  },
+                  "isbn": "9789570812345",
+                  "classMark": "851.486",
+                  "author": "羅智成",
+                  "publisher": "聯經",
+                  "subject": "現代詩",
+                  "language": {
+                    "id": "chi",
+                    "name": "Chinese"
+                  },
+                  "binding": "paperback",
+                  "copies": [
+                    {
+                      "id": "17",
+                      "barcode": "B000123",
+                      "shelfMark": "851.486 8563:2"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a valid Koha title number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "titles.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid title identifier",
+                  "detail": "The title identifier must be a valid positive identifier.",
+                  "code": "titles.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no title with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Title not found",
+                  "detail": "No title was found with identifier 42.",
+                  "code": "titles.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/titles/{id}/copies": {
+      "post": {
+        "operationId": "addCopy",
+        "summary": "Add a copy to a title",
+        "description": "Brief 013. Creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber). It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCopy"
+              },
+              "example": {
+                "barcode": "B000123",
+                "shelfMark": "851.486 8563:2"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Koha created the copy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Copy"
+                },
+                "example": {
+                  "id": "17",
+                  "barcode": "B000123",
+                  "shelfMark": "851.486 8563:2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_identifier",
+                            "titles.invalid_request",
+                            "titles.invalid_barcode",
+                            "titles.invalid_shelf_mark"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid barcode",
+                  "detail": "The barcode must have from 1 to 32 characters.",
+                  "code": "titles.invalid_barcode",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no title with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Title not found",
+                  "detail": "No title was found with identifier 42.",
+                  "code": "titles.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another copy in Koha already has this barcode. Nothing was created.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "const": "titles.barcode_in_use"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Barcode already in use",
+                  "detail": "Another copy already has the barcode B000123.",
+                  "code": "titles.barcode_in_use",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -3038,6 +3630,316 @@
             "items": {
               "$ref": "#/components/schemas/Loan"
             }
+          }
+        }
+      },
+      "MaterialType": {
+        "type": "object",
+        "description": "One material type, which is a Koha item type (brief 013).",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's item_type_id."
+          },
+          "name": {
+            "type": "string",
+            "description": "Koha's description, or the id when there is none."
+          }
+        }
+      },
+      "Language": {
+        "type": "object",
+        "description": "One language, which is an authorised value of Koha's category LANG (brief 013).",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The MARC language code, such as chi."
+          },
+          "name": {
+            "type": "string",
+            "description": "Koha's description, or the id when there is none."
+          }
+        }
+      },
+      "NewTitle": {
+        "type": "object",
+        "description": "A title to add (brief 013, part 3, rules 2 to 5). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha.",
+        "required": [
+          "title",
+          "materialTypeId"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "1 to 255 characters after trimming."
+          },
+          "materialTypeId": {
+            "type": "string",
+            "description": "The id of a MaterialType."
+          },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without spaces and hyphens: 13 digits, or 9 digits followed by a digit or X. A lower-case x becomes X."
+          },
+          "classMark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits (New Classification Scheme for Chinese Libraries, syntax only)."
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 255 characters."
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 255 characters."
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 255 characters."
+          },
+          "languageId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of a Language."
+          },
+          "binding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "paperback",
+              "hardcover",
+              "thread-bound",
+              "spiral",
+              null
+            ],
+            "description": "The binding, written to MARC 020 $q."
+          }
+        }
+      },
+      "TitleCreated": {
+        "type": "object",
+        "description": "The title that Koha created.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's biblio_id, as a decimal string."
+          }
+        }
+      },
+      "TitleSummary": {
+        "type": "object",
+        "description": "One title in a list (brief 013).",
+        "required": [
+          "id",
+          "title",
+          "author",
+          "isbn"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's biblio_id, as a decimal string."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's title, or null when it has none."
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's author, or null."
+          },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's isbn, or null."
+          }
+        }
+      },
+      "Title": {
+        "type": "object",
+        "description": "One title and its copies (brief 013, part 3, rule 8). A property is null when the record holds no value in the place where addTitle writes it.",
+        "required": [
+          "id",
+          "title",
+          "materialType",
+          "isbn",
+          "classMark",
+          "author",
+          "publisher",
+          "subject",
+          "language",
+          "binding",
+          "copies"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's biblio_id, as a decimal string."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "245 $a."
+          },
+          "materialType": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MaterialType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "942 $c, with its name. The name is the code when Koha has no such item type."
+          },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "020 $a."
+          },
+          "classMark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "084 $a."
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "100 $a."
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "264 $b."
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "653 $a."
+          },
+          "language": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "041 $a, with its name. The name is the code when LANG has no such value."
+          },
+          "binding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "020 $q, as Koha holds it."
+          },
+          "copies": {
+            "type": "array",
+            "description": "Every item of the title, ordered by Koha's item number, lowest first.",
+            "items": {
+              "$ref": "#/components/schemas/Copy"
+            }
+          }
+        }
+      },
+      "NewCopy": {
+        "type": "object",
+        "description": "A copy to add (brief 013, part 3, rule 6). Text is trimmed of white space.",
+        "required": [
+          "barcode"
+        ],
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "1 to 32 characters after trimming."
+          },
+          "shelfMark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 255 characters. Missing, null, or empty after trimming means no shelf mark."
+          }
+        }
+      },
+      "Copy": {
+        "type": "object",
+        "description": "One copy of a title, which is a Koha item.",
+        "required": [
+          "id",
+          "barcode",
+          "shelfMark"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's item_id, as a decimal string."
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's external_id, or null when the item has none."
+          },
+          "shelfMark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's callnumber, or null."
           }
         }
       }

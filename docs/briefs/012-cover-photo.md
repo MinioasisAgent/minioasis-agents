@@ -6,7 +6,7 @@
 - **Status:** built
 - **Size:** normal. The feature changes no data in Koha, so it is not risky. It is not small, because it adds Minioasis's own storage, a new backend project, and four new secrets.
 - **Changes data in Koha:** no
-- **Related briefs:** 001 (error contract), 002 (staff access and the header `X-Requested-With`), and "Find a book", which creates the title's page and must be built first.
+- **Related briefs:** 001 (error contract), 002 (staff access and the header `X-Requested-With`), and 013, which creates the title's page and must be built first.
 
 ## 1. Goal
 
@@ -22,7 +22,7 @@ Staff can add, replace, and remove one cover photo for each title, so that they 
 6. **Replace or remove.** A title with a cover has the buttons "Replace photo" and "Remove photo". "Replace photo" follows steps 2 to 5. "Remove photo" asks "Remove the cover photo of this title?" with "Remove" and "Cancel". After removal, the box shows "No cover photo". A failed removal is shown as in step 5 and can be retried safely.
 7. **Lists show thumbnails** in their first column: the search results of "Find a book", and the lists "Books on loan" and "Recent returns" (briefs 007 and 008). A title without a cover shows a small box with "No cover photo", and a thumbnail that cannot be loaded shows "Unavailable". Each row carries `bibliographicRecordId`, the title's Koha number, as in `Item` (brief 001). When it is `null`, the cell shows "No cover photo" without a request. This feature adds the column to the lists that exist when it is built. A list built later adds the column in its own brief.
 
-**Not built yet: steps 1 to 6.** They need the title's page, which "Find a book" creates, and that brief does not exist yet. The coordinator set them aside on 2026-12-09 (`docs/process.md`, section 4), and they are built with "Find a book" or after it (`docs/ROADMAP.md`). Step 7 and every route and rule of part 3 are built.
+**Not built yet: steps 1 to 6.** They need the title's page, which brief 013 (add a title) creates. The coordinator set them aside on 2026-12-09 (`docs/process.md`, section 4), and they are built with brief 013 (`docs/ROADMAP.md`). Step 7 and every route and rule of part 3 are built.
 
 ## 3. The API and the rules
 
@@ -72,7 +72,7 @@ tundx made decisions 2, 3, 6, 7, 9, and 10 on 2026-12-09, including the image si
 
 **Configuration.** The backend reads `MINIOASIS_STORAGE_URL` (set in `docker-compose.yml` to `http://127.0.0.1:5100/s3`), `MINIOASIS_STORAGE_ACCESS_KEY_ID`, and `MINIOASIS_STORAGE_SECRET_ACCESS_KEY`. The storage uses the same key pair, plus `MINIOASIS_STORAGE_JWT_SECRET`, which it needs to start. Both storage containers read `MINIOASIS_STORAGE_DB_PASSWORD`. tundx generates the four secrets as random strings of at least 32 characters (`docs/deploying.md`). The storage settings `SERVICE_KEY` and `ANON_KEY` stay unset, because an invalid `SERVICE_KEY` makes every S3 request fail with 403. The region is `local`. `docker-compose.yml` adds the services `storage` and `storage-db`, pinned to the versions in decision 3, with the volumes `storage-files` and `storage-db-data`. Nginx rejects request bodies over 2 MB on `/api/` with 413; the two images never exceed 220 KB.
 
-**The "Add a title" form** will offer an optional photo, using steps 2 and 3. It uploads the photo after Koha has saved the title. If the upload fails, the title's page opens with "The title was saved, but the photo was not. Add it again here." The title is never added twice.
+**The "Add a title" form** will offer an optional photo, using steps 2 and 3. It uploads the photo after Koha has saved the title. If the upload fails, the title's page opens with the message of brief 013, part 2, step 8. The title is never added twice.
 
 **Out of scope:** more than one photo per title; photos of copies or members; webcam capture; searching the internet for covers; HEIC files; cropping or rotating by hand; migrating old photos; backup; public access.
 

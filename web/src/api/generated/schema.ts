@@ -156,6 +156,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/material-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the material types
+         * @description Brief 013. Every item type that Koha's GET /item_types returns, ordered by name, compared without regard to letter case, then by id. An item type without a description has its id as its name. No paging.
+         */
+        get: operations["listMaterialTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the languages
+         * @description Brief 013. Every authorised value of Koha's category LANG, ordered by name, compared without regard to letter case, then by id. An entry without a description has its id as its name. No paging.
+         */
+        get: operations["listLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a title
+         * @description Brief 013. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageId, then creates one bibliographic record in Koha (brief 013, part 3, rule 7). The write is sent to Koha one time and is never repeated. Copies are added with addCopy.
+         */
+        post: operations["addTitle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the titles added last
+         * @description Brief 013. The 10 bibliographic records with the highest Koha numbers, highest first.
+         */
+        get: operations["listRecentTitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a title and its copies
+         * @description Brief 013. Reads the bibliographic record as MARC-in-JSON, its items, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).
+         */
+        get: operations["getTitle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/{id}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a copy to a title
+         * @description Brief 013. Creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.
+         */
+        post: operations["addCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/titles/{id}/cover": {
         parameters: {
             query?: never;
@@ -608,6 +728,101 @@ export interface components {
         /** @description A member's current loans (brief 007, part 3). */
         MemberLoans: {
             loans: components["schemas"]["Loan"][];
+        };
+        /** @description One material type, which is a Koha item type (brief 013). */
+        MaterialType: {
+            /** @description Koha's item_type_id. */
+            id: string;
+            /** @description Koha's description, or the id when there is none. */
+            name: string;
+        };
+        /** @description One language, which is an authorised value of Koha's category LANG (brief 013). */
+        Language: {
+            /** @description The MARC language code, such as chi. */
+            id: string;
+            /** @description Koha's description, or the id when there is none. */
+            name: string;
+        };
+        /** @description A title to add (brief 013, part 3, rules 2 to 5). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha. */
+        NewTitle: {
+            /** @description 1 to 255 characters after trimming. */
+            title: string;
+            /** @description The id of a MaterialType. */
+            materialTypeId: string;
+            /** @description Without spaces and hyphens: 13 digits, or 9 digits followed by a digit or X. A lower-case x becomes X. */
+            isbn?: string | null;
+            /** @description Three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits (New Classification Scheme for Chinese Libraries, syntax only). */
+            classMark?: string | null;
+            /** @description At most 255 characters. */
+            author?: string | null;
+            /** @description At most 255 characters. */
+            publisher?: string | null;
+            /** @description At most 255 characters. */
+            subject?: string | null;
+            /** @description The id of a Language. */
+            languageId?: string | null;
+            /**
+             * @description The binding, written to MARC 020 $q.
+             * @enum {string|null}
+             */
+            binding?: "paperback" | "hardcover" | "thread-bound" | "spiral" | null;
+        };
+        /** @description The title that Koha created. */
+        TitleCreated: {
+            /** @description Koha's biblio_id, as a decimal string. */
+            id: string;
+        };
+        /** @description One title in a list (brief 013). */
+        TitleSummary: {
+            /** @description Koha's biblio_id, as a decimal string. */
+            id: string;
+            /** @description Koha's title, or null when it has none. */
+            title: string | null;
+            /** @description Koha's author, or null. */
+            author: string | null;
+            /** @description Koha's isbn, or null. */
+            isbn: string | null;
+        };
+        /** @description One title and its copies (brief 013, part 3, rule 8). A property is null when the record holds no value in the place where addTitle writes it. */
+        Title: {
+            /** @description Koha's biblio_id, as a decimal string. */
+            id: string;
+            /** @description 245 $a. */
+            title: string | null;
+            /** @description 942 $c, with its name. The name is the code when Koha has no such item type. */
+            materialType: components["schemas"]["MaterialType"] | null;
+            /** @description 020 $a. */
+            isbn: string | null;
+            /** @description 084 $a. */
+            classMark: string | null;
+            /** @description 100 $a. */
+            author: string | null;
+            /** @description 264 $b. */
+            publisher: string | null;
+            /** @description 653 $a. */
+            subject: string | null;
+            /** @description 041 $a, with its name. The name is the code when LANG has no such value. */
+            language: components["schemas"]["Language"] | null;
+            /** @description 020 $q, as Koha holds it. */
+            binding: string | null;
+            /** @description Every item of the title, ordered by Koha's item number, lowest first. */
+            copies: components["schemas"]["Copy"][];
+        };
+        /** @description A copy to add (brief 013, part 3, rule 6). Text is trimmed of white space. */
+        NewCopy: {
+            /** @description 1 to 32 characters after trimming. */
+            barcode: string;
+            /** @description At most 255 characters. Missing, null, or empty after trimming means no shelf mark. */
+            shelfMark?: string | null;
+        };
+        /** @description One copy of a title, which is a Koha item. */
+        Copy: {
+            /** @description Koha's item_id, as a decimal string. */
+            id: string;
+            /** @description Koha's external_id, or null when the item has none. */
+            barcode: string | null;
+            /** @description Koha's callnumber, or null. */
+            shelfMark: string | null;
         };
     };
     responses: {
@@ -1652,6 +1867,424 @@ export interface operations {
                         status: 404;
                         /** @enum {unknown} */
                         code: "member_types.not_found" | "not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listMaterialTypes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. It is empty when Koha holds none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "BK",
+                     *         "name": "Book"
+                     *       },
+                     *       {
+                     *         "id": "MAG",
+                     *         "name": "Magazine"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["MaterialType"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listLanguages: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. It is empty when Koha holds none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "chi",
+                     *         "name": "Chinese"
+                     *       },
+                     *       {
+                     *         "id": "eng",
+                     *         "name": "English"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["Language"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addTitle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "光之書",
+                 *       "materialTypeId": "BK",
+                 *       "isbn": "978-957-08-1234-5",
+                 *       "classMark": "851.486",
+                 *       "author": "羅智成",
+                 *       "publisher": "聯經",
+                 *       "subject": "現代詩",
+                 *       "languageId": "chi",
+                 *       "binding": "paperback"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewTitle"];
+            };
+        };
+        responses: {
+            /** @description Koha created the title. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "42"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TitleCreated"];
+                };
+            };
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. titles.invalid_request means that the content type is not application/json, the body is not a JSON object, or a property has the wrong JSON type. Only when every field has passed is Koha asked whether the material type and the language exist; both comparisons are exact. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid class mark",
+                     *       "detail": "The class mark must be three digits, optionally followed by a point and up to 8 digits.",
+                     *       "code": "titles.invalid_class_mark",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_binding";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listRecentTitles: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 10 titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "42",
+                     *         "title": "光之書",
+                     *         "author": "羅智成",
+                     *         "isbn": "9789570812345"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["TitleSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getTitle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber). It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The title. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "42",
+                     *       "title": "光之書",
+                     *       "materialType": {
+                     *         "id": "BK",
+                     *         "name": "Book"
+                     *       },
+                     *       "isbn": "9789570812345",
+                     *       "classMark": "851.486",
+                     *       "author": "羅智成",
+                     *       "publisher": "聯經",
+                     *       "subject": "現代詩",
+                     *       "language": {
+                     *         "id": "chi",
+                     *         "name": "Chinese"
+                     *       },
+                     *       "binding": "paperback",
+                     *       "copies": [
+                     *         {
+                     *           "id": "17",
+                     *           "barcode": "B000123",
+                     *           "shelfMark": "851.486 8563:2"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Title"];
+                };
+            };
+            /** @description The id is not a valid Koha title number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid title identifier",
+                     *       "detail": "The title identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "titles.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no title with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Title not found",
+                     *       "detail": "No title was found with identifier 42.",
+                     *       "code": "titles.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber). It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "B000123",
+                 *       "shelfMark": "851.486 8563:2"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCopy"];
+            };
+        };
+        responses: {
+            /** @description Koha created the copy. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "17",
+                     *       "barcode": "B000123",
+                     *       "shelfMark": "851.486 8563:2"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Copy"];
+                };
+            };
+            /** @description The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "The barcode must have from 1 to 32 characters.",
+                     *       "code": "titles.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no title with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Title not found",
+                     *       "detail": "No title was found with identifier 42.",
+                     *       "code": "titles.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.not_found";
+                    };
+                };
+            };
+            /** @description Another copy in Koha already has this barcode. Nothing was created. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Barcode already in use",
+                     *       "detail": "Another copy already has the barcode B000123.",
+                     *       "code": "titles.barcode_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "titles.barcode_in_use";
                     };
                 };
             };
