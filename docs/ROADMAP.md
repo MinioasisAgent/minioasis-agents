@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-09
 
 # Roadmap
 
@@ -20,14 +20,15 @@ The order below is a proposal. The maintainer decides it.
 | 004 | Manage member types | `docs/briefs/004-manage-member-types.md` | The maintainer's goal of 2026-12-04: staff manage member types and their enrolment fees in Minioasis, so that only the maintainer uses Koha. A member type is a Koha patron category with its circulation rules. Koha 26.11 has routes that list and create a category and set circulation rules, and no route that renames or deletes a category (`limitation.md`). Staff see the types, add a type, and change its book limit, loan days, renewals, renewal days, and fine per day. It is built after brief 003. |
 | 006 | Find member | `docs/briefs/006-find-member.md` | Staff find a member by card number, name, IC, or mobile number and open the member's page. It comes first among the member tasks that brief 003 deferred, because after a lost answer to an add, staff need it to see whether the member was added (brief 003, part 8). |
 | 007 | Lend a book | `docs/briefs/007-lend-a-book.md` | The maintainer's choice of 2026-12-08. On the member's page, staff scan a book's barcode and Koha lends it; the page lists the member's current loans with due dates. No overrides: whatever Koha wants confirmed is refused. |
-| — | Check in | not written yet | The maintainer chose it on 2026-12-03 and set it aside on 2026-12-04 in favor of add member. Staff return a loaned item by scanning its barcode. It needs Koha 26.11, because Koha 26.05 has no REST route that checks an item in. Its number is assigned when its brief is written. |
+| 008 | Return books | `docs/briefs/008-return-books.md` | Staff return a book by scanning its barcode on a page of its own, and see the 20 most recent returns. A reserved book is set aside for its reader by Koha in the same return (`HoldsAutoFill`). Fines wait for a later brief (the maintainer, 2026-12-08). It needs Koha 26.11, because Koha 26.05 has no REST route that checks an item in. It is built after brief 007, lend books. |
 
 ## Ideas not yet scheduled
 
 The maintainer orders these. None is approved.
 
-- **Edit, renew, and delete a member, the final appearance of the member's page, and every payment other than the enrolment fee at the add (recording a payment later, showing what a member owes, fines, and renewal fees).** Deferred from brief 003. Finding a member is brief 006.
+- **Edit, renew, and delete a member, the final appearance of the member's page, and every payment other than the enrolment fee at the add (recording a payment later, showing what a member owes, fines, and renewal fees).** Deferred from brief 003. Brief 008 also leaves fines to this later work: showing, paying, and waiving the overdue fine that Koha charges on return. Finding a member is brief 006.
 - **A member's portrait.** The maintainer decided on 2026-12-04 that the portrait will be stored by the backend of Minioasis itself and not in Koha. The reason is that the maintainer plans a public-facing website, and a portrait that Minioasis holds can be used there with the greatest flexibility. The consequence is that Minioasis gets its first storage of its own, which it does not have today (`CLAUDE.md`, section 1). The brief that adds the portrait is therefore Level 2 under item 4 as well, and it must state the purpose and the owner of that storage, where the files are kept, and how they are backed up.
+- **Stable identification of member data.** The maintainer decided on 2026-12-09 that Minioasis identifies every piece of data that belongs to a member by Koha's patron number, and never by the member's IC. This includes the member's portrait, which `Minioasis.Files` stores. The reason is that the IC is personal data that staff can change (brief 009, edit a member), so it must not name anything that is stored. The consequence is that a change of IC never requires renaming a stored file or updating a reference in another system.
 - **A health endpoint,** for container and infrastructure monitoring.
 - **Item lookup by barcode,** and item status, availability, and location. Deferred from brief 001.
 - **Circulation and catalogue workflows,** for example renew, holds, item search, and record edits.
