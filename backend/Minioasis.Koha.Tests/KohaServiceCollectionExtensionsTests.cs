@@ -4,11 +4,13 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Members.Abstractions;
+using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Members.Adapters;
+using Minioasis.Koha.Returns.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
@@ -103,6 +105,16 @@ public sealed class KohaServiceCollectionExtensionsTests
 
         Assert.IsType<KohaLendBookAdapter>(scope.ServiceProvider.GetRequiredService<ILendBookGateway>());
         Assert.IsType<KohaListMemberLoansAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberLoansGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_two_return_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaReturnBookAdapter>(scope.ServiceProvider.GetRequiredService<IReturnBookGateway>());
+        Assert.IsType<KohaListRecentReturnsAdapter>(scope.ServiceProvider.GetRequiredService<IListRecentReturnsGateway>());
     }
 
     [Fact]

@@ -118,3 +118,14 @@ These preferences change what Koha does when Minioasis returns a book. Minioasis
 | `CalculateFinesOnReturn` | Koha adds the overdue fine of a late book to the member's account when the book is returned. Koha's default is on (`installer/data/mysql/mandatory/sysprefs.sql` at `v26.11.00`). Minioasis does not show fines yet. |
 
 Confirmed in Koha's source at `v26.11.00`: `api/v1/swagger/paths/checkins.yaml` (the permission) and `Koha/REST/V1/Checkins.pm` (`HoldsAutoFill`). On the test Koha (Koha 26.11, 2026-12-04), with `HoldsAutoFill` off, a return of a reserved book left the reservation pending. Not yet seen with the preference on.
+
+## 6. Edit member
+
+Needed by brief 009 (`docs/briefs/009-edit-member.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| System preference `FeeOnChangePatronCategory` | Administration, System preferences | Don't charge | When staff change a member's type, Koha would otherwise charge the new type's enrolment fee, and nobody would see or record it in Minioasis. The maintainer decided on 2026-12-08 that a change of type charges no fee. |
+| Patron attribute types | Administration, Patron attribute types | `IC` is the only one | An edit replaces all of a member's patron attributes with the IC (brief 009, part 4). A second attribute type would lose its values at each edit. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-08): with `FeeOnChangePatronCategory` on, as the test Koha has it today, moving a member from `FREE` to `SPIKE` left the member owing 30. The maintainer turns it off in the test Koha and in production Koha.

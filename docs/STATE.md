@@ -9,6 +9,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Current work
 
+- Brief 008, return books (`docs/briefs/008-return-books.md`), is `built` (2026-12-09) and waits for the maintainer's transfer from the branch `ready/008-return-books`. It changes data in Koha, so manual acceptance is required. Production Koha needs the system preference `HoldsAutoFill` turned on first (`koha-config.md`, section 5).
 - Brief 007, lend a book (`docs/briefs/007-lend-a-book.md`), is `built` (2026-12-09) and waits for the maintainer's transfer from the branch `ready/007-lend-a-book`. It changes data in Koha, so manual acceptance is required.
 - Brief 005, instant form checks (`docs/briefs/005-instant-form-checks.md`), is `built` (2026-12-08) and waits for the maintainer's transfer from the branch `ready/005-instant-form-checks`. It changes the add member and member types pages only, and no data in Koha, so the maintainer may skip manual acceptance.
 - Brief 006, find member (`docs/briefs/006-find-member.md`), is `built` (2026-12-08) and waits for the maintainer's transfer from the branch `ready/006-find-member-2`, which adds the maintainer's change of rule 2.2 (an IC typed with spaces or hyphens is found) to `ready/006-find-member`. It changes no data in Koha, so the maintainer may skip manual acceptance.
@@ -22,8 +23,8 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 Each brief describes what its feature does; the code and `docs/running.md` say how to run it.
 
 - **Backend** (`backend/`): the three projects of `AR-001`, each with a `.Tests` project (xUnit v3), and `scripts/preflight.sh`. The connection to Koha (client-credentials token, deadline, bearer and charset handlers), the API error contract with `backend/Minioasis.Api/Resources/errors.en.json`, and staff access control (Cloudflare Access JWT, one configured email).
-- **Frontend** (`web/`): the tools of `FE-001`, the app shell, the API client (`web/src/api/client.ts`) with the 401 rule of `FE-004`, the add member page, the member page, the member types page, and the find member page. Since brief 005, the add member and member type forms check every field at once when staff press their button, and no control on them is ever disabled (`FE-007`).
-- **Features built:** brief 001 get item, 002 staff access control, 003 add member, 004 manage member types, 005 instant form checks, 006 find member, 007 lend a book. Each waits for transfer from its `ready/` branch.
+- **Frontend** (`web/`): the tools of `FE-001`, the app shell, the API client (`web/src/api/client.ts`) with the 401 rule of `FE-004`, the add member page, the member page, the member types page, the find member page, and the return books page (`/returns`, in the sidebar group "Circulation"). Since brief 005, the add member and member type forms check every field at once when staff press their button, and no control on them is ever disabled (`FE-007`).
+- **Features built:** brief 001 get item, 002 staff access control, 003 add member, 004 manage member types, 005 instant form checks, 006 find member, 007 lend a book, 008 return books. Each waits for transfer from its `ready/` branch.
 - **Deployment** (2026-12-05): `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `web/nginx/minioasis.conf`, and `.env.example`; both containers use the machine's network and listen on `127.0.0.1` only.
 - **Test Koha data:** the categories `FREE` (fee 0) and `SPIKE` (fee 30), and the `Bsort1` value `Family`, which the test Koha checks rely on. `JOINTCHECK` stays until the maintainer deletes it.
 - **Not seen against the test Koha,** because it cannot be made to give these answers (stand-in tests cover them): brief 003's unconfirmed-payment warning, empty lists, and the masked 502; brief 004's empty list, a member type that no longer exists, and a type without a membership length.
@@ -31,7 +32,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- Brief 008, return books (`docs/briefs/008-return-books.md`), was accepted on 2026-12-09 and is being built. Before its test Koha checks run, the maintainer turns on `HoldsAutoFill` in the test Koha (`koha-config.md`, section 5).
+- Briefs 009, edit a member, and 012, cover photo of a title, are accepted and wait to be built.
 
 ## Recent decisions
 
@@ -48,6 +49,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Open questions for the maintainer
 
+- **How the cover photos are backed up (brief 012).** The maintainer decided on 2026-12-09 that the photos have no backup for now. A backup needs the storage's folder and its database together, because the database maps the generated file names on disk. It must be settled before brief 012 reaches production.
 - **The one-time setup** in `docs/transfer.md`, section 2: is the `needs-human` label created, is `GoldBeluga` a collaborator, and is branch protection set?
 - **How the deployment files first reach production.** They are on `master` since their merge, but no existing `ready/*` branch holds them: `ready/001-get-item` to `ready/004-manage-member-types` were cut before it. So production receives them with the transfer of the next `ready/*` branch, which is cut from `master`. Until then, production cannot be deployed with `docs/deploying.md`; after it, the production repository's workflow must also have published its two images, and they must be set to public (`docs/deploying.md`, section 3). Whether the maintainer waits for that transfer or wants the files transferred on their own is the maintainer's decision.
 - **Calling the API in local development.** Vite's development server passes `/api/` to the backend, but after brief 002 the backend refuses every call without a Cloudflare Access token, and nothing in development adds one. So in development every API call gets 401, and a screen that calls the API cannot be tried locally against a real backend. The application holds no development mode (brief 002, part 4). The stand-in for Cloudflare Access in `tools/browser-check/` can supply a token (`docs/running.md`). Whether developers need more is the maintainer's decision.
