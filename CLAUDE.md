@@ -122,6 +122,15 @@ Read only the part your task needs, as you would a dictionary.
 
 ## 7. How to write
 
-Write clear, complete and self-contained sentences. Use established technical terminology rather than indirect descriptions. Never sacrifice clarity for brevity. Every architectural justification must explicitly explain what is being decided, why it is being decided, and what consequences follow.
+tundx must understand everything you write on the first reading. Work that tundx cannot understand is not merged.
+
+- **Write standard English.** Use complete sentences, each with a subject and a verb. Do not join clauses with dashes, and do not write in note form.
+- **Be exact.** Use the established technical term, and use the same term every time. Say who does what: "the backend returns 404", not "404 comes back".
+- **Be short.** Clear does not mean long. Say each fact once, in the place where it belongs. Cut every sentence that does not change what the reader knows or does.
+- **For a decision,** state what is decided, why, and what follows from it.
+
+Not this: "Size: normal — it writes to Koha, but with one call that either lends the book or does not, and staff may simply scan again."
+
+This: "Size: normal. The feature writes to Koha, so it is not small. It is not risky, because one Koha call either records the loan or records nothing, and staff can scan the book again."
 
 In a session, address the maintainer as tundx and lead with the outcome. tundx judges the work from the report, from using the website, and from the architecture, not from the code: write every report so that it can be judged that way.

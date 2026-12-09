@@ -84,6 +84,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/{id}/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the books a member has on loan
+         * @description Brief 007. Reads the member's current loans from Koha in one call. Returned loans are not listed.
+         */
+        get: operations["listMemberLoans"];
+        put?: never;
+        /**
+         * Lend a book to a member
+         * @description Brief 007. Reads the member and the item, asks Koha whether the loan is allowed, and only then lends it with one write. Koha's confirmations are never given: a loan that Koha wants confirmed is refused with 409. Repeating the request after a lost answer is safe: a book already lent to this member answers 409 loans.already_on_loan.
+         */
+        post: operations["lendBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/member-types": {
         parameters: {
             query?: never;
@@ -138,13 +162,13 @@ export interface paths {
         get?: never;
         /**
          * Store or replace the cover photo of a title
-         * @description Brief 012. Stores the two JPEG copies that the browser made, replacing any earlier cover of the title. Koha is not called. Sending the same request again is always safe. Nginx refuses a body over 2 MB itself with 413, which is not Problem Details. A storage failure is masked: 500 when the storage refuses the credentials, 503 otherwise; it may leave one copy changed, and sending the request again completes it.
+         * @description Brief 012. The backend stores the two WebP images that the browser created and replaces any earlier cover of the title. It does not call Koha. Sending the same request again is always safe. Nginx rejects a body larger than 2 MB with its own 413 response, which is not Problem Details. A storage failure returns a masked error: 500 when the storage rejects the credentials, and 503 otherwise. Such a failure may leave one image changed; sending the request again completes the change.
          */
         put: operations["putTitleCover"];
         post?: never;
         /**
          * Remove the cover photo of a title
-         * @description Brief 012. Removes both copies. Koha is not called. It answers 204 when the title has no cover, or the bucket does not exist yet, so sending it again is always safe. A storage failure is masked: 500 when the storage refuses the credentials, 503 otherwise.
+         * @description Brief 012. The backend removes both images and does not call Koha. It returns 204 also when the title has no cover or the bucket does not exist yet, so sending the request again is always safe. A storage failure returns a masked error: 500 when the storage rejects the credentials, and 503 otherwise.
          */
         delete: operations["deleteTitleCover"];
         options?: never;
@@ -152,7 +176,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/titles/{id}/cover/large": {
+    "/api/v1/titles/{id}/cover/standard": {
         parameters: {
             query?: never;
             header?: never;
@@ -160,10 +184,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the large copy of a title's cover photo
-         * @description Brief 012. The large copy, for the title's page. Koha is not called. The answer carries Cache-Control: no-store. The frontend fetches it with X-Requested-With, as every call (brief 002), and shows it from memory.
+         * Get the standard image of a title's cover photo
+         * @description Brief 012. The standard image, for the title's page. The backend does not call Koha. The response carries Cache-Control: no-store. The frontend requests it with X-Requested-With, like every call (brief 002), and displays it from memory.
          */
-        get: operations["getTitleCoverLarge"];
+        get: operations["getTitleCoverStandard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -180,8 +204,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the thumbnail copy of a title's cover photo
-         * @description Brief 012. The thumbnail, for lists. Koha is not called. The answer carries Cache-Control: no-store. The frontend fetches it with X-Requested-With, as every call (brief 002), and shows it from memory.
+         * Get the thumbnail image of a title's cover photo
+         * @description Brief 012. The thumbnail image, for lists. The backend does not call Koha. The response carries Cache-Control: no-store. The frontend requests it with X-Requested-With, like every call (brief 002), and displays it from memory.
          */
         get: operations["getTitleCoverThumbnail"];
         put?: never;
@@ -206,6 +230,30 @@ export interface paths {
         get: operations["listMemberGroups"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the most recent returns
+         * @description Brief 008. Reads Koha's returned loans, newest first. Koha's own order is kept. There is no paging.
+         */
+        get: operations["listRecentReturns"];
+        put?: never;
+        /**
+         * Return a book by its barcode
+         * @description Brief 008. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill).
+         */
+        post: operations["returnBook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -454,6 +502,109 @@ export interface components {
             /** @description Koha's own expired value of the patron. */
             expired: boolean;
         };
+        BookToReturn: {
+            /** @description The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters. */
+            barcode: string;
+        };
+        /** @description A member or a reader in a return (brief 008). */
+        ReturnPerson: {
+            /** @description Koha's patron_id, as a decimal string. The member's page is /members/{id}. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none. */
+            cardNumber: string | null;
+            /** @description The first name, a space, and the last name, as Koha holds them; a part that Koha does not hold is left out. */
+            name: string;
+        };
+        /** @description One returned loan (brief 008). */
+        RecentReturn: {
+            /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). null when Koha no longer holds the title. */
+            bibliographicRecordId: string | null;
+            /** @description The item's barcode as Koha holds it. null when Koha no longer holds the book. */
+            barcode: string | null;
+            /** @description The title of the book. null when Koha holds none, or no longer holds the book. */
+            title: string | null;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the return, as Koha sends it, with its offset.
+             */
+            returnedAt: string;
+            /**
+             * Format: date-time
+             * @description The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date.
+             */
+            dueDate: string;
+            /** @description The member who had borrowed the book. null when Koha no longer holds the member. */
+            member: components["schemas"]["ReturnPerson"] | null;
+        };
+        /** @description The return that returnBook recorded (brief 008). */
+        BookReturn: {
+            /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). */
+            bibliographicRecordId: string;
+            /** @description The item's barcode as Koha holds it. */
+            barcode: string;
+            /** @description The title of the book. null when Koha holds none. */
+            title: string | null;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the return, as Koha sends it, with its offset.
+             */
+            returnedAt: string;
+            /**
+             * Format: date-time
+             * @description The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date.
+             */
+            dueDate: string;
+            /** @description The member who had borrowed the book. null when Koha no longer holds the member. */
+            member: components["schemas"]["ReturnPerson"] | null;
+            /** @description null when Koha found no reservation for the book. */
+            reservation: components["schemas"]["Reservation"] | null;
+        };
+        /** @description A reservation that Koha found when the book was returned (brief 008, part 3, rule 4). */
+        Reservation: {
+            /** @description true when Koha set the book aside for the reader (message hold_auto_filled). false when Koha found a reservation and did not set the book aside; staff see an internal error and tell the maintainer. */
+            setAside: boolean;
+            /**
+             * @description returns.reservation_not_set_aside when setAside is false; the page shows it in bold red with traceId. null when setAside is true.
+             * @enum {string|null}
+             */
+            errorCode: "returns.reservation_not_set_aside" | null;
+            /** @description The request's trace identifier, in the format of Problem.traceId, when setAside is false; the backend logs Koha's message under it. null when setAside is true. */
+            traceId: string | null;
+            /** @description The reader the book is set aside for. null when setAside is false, or when Koha's answer holds no reader. */
+            reader: components["schemas"]["ReturnPerson"] | null;
+        };
+        /** @description A loan to make (brief 007, part 3). */
+        NewLoan: {
+            /** @description The item's barcode as scanned or typed. White space around it is removed; the rest must have 1 to 32 characters. */
+            barcode: string;
+        };
+        /** @description A current loan of one book (brief 007, part 3). */
+        Loan: {
+            /** @description Koha's item number. */
+            itemId: string;
+            /** @description Koha's biblio_id of the item's title, as a decimal string, as in Item (brief 001); null when Koha no longer holds the title. */
+            bibliographicRecordId: string | null;
+            /** @description The item's barcode, or null when Koha holds none. */
+            barcode: string | null;
+            /** @description The title of the item's bibliographic record, or null when Koha holds none. */
+            title: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: the calendar date of Koha's checkout date-time, in Koha's time zone.
+             */
+            checkoutDate: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: the calendar date of Koha's due date-time, in Koha's time zone.
+             */
+            dueDate: string;
+            /** @description True when Koha's due date-time is earlier than the current time. */
+            overdue: boolean;
+        };
+        /** @description A member's current loans (brief 007, part 3). */
+        MemberLoans: {
+            loans: components["schemas"]["Loan"][];
+        };
     };
     responses: {
         /** @description Brief 002. The header Cf-Access-Jwt-Assertion is missing or empty, or its token fails a check. The body never says which check failed. In production, Cloudflare Access can also answer 401 itself, before the request reaches the backend; that answer is not Problem Details (FE-004). */
@@ -504,7 +655,7 @@ export interface components {
                 };
             };
         };
-        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 500 when the storage refuses the backend's credentials, and 503 when the storage fails otherwise, times out, or cannot be reached. */
+        /** @description A masked server failure (ER-006); the server log holds the cause under the same traceId. On every route: 503 when the backend holds no Cloudflare signing keys and cannot fetch them (brief 002), and 500 for an unexpected failure. On every route that calls Koha (briefs 001, 003, and 004): 500 when the backend cannot authenticate to Koha, 502 when Koha's answer cannot be used, and 503 when Koha is unavailable. On every route that calls the file storage (brief 012): 500 when the storage rejects the backend's credentials, and 503 when the storage returns an error, times out, or cannot be reached. */
         ServerFailure: {
             headers: {
                 [name: string]: unknown;
@@ -912,6 +1063,224 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    listMemberLoans: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's current loans, ordered by due date, then checkout date, then item number. loans is empty when the member has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "loans": [
+                     *         {
+                     *           "itemId": "232",
+                     *           "bibliographicRecordId": "233",
+                     *           "barcode": "MO-0001",
+                     *           "title": "The Little Prince",
+                     *           "checkoutDate": "2026-12-09",
+                     *           "dueDate": "2026-12-23",
+                     *           "overdue": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberLoans"];
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid member identifier",
+                     *       "detail": "The member identifier must be a valid positive identifier.",
+                     *       "code": "members.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "members.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. Nothing is read or lent. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Member not found",
+                     *       "detail": "No member was found with identifier 42.",
+                     *       "code": "members.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "members.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    lendBook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "MO-0001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewLoan"];
+            };
+        };
+        responses: {
+            /** @description The book is lent. The answer is the new loan. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "itemId": "232",
+                     *       "bibliographicRecordId": "233",
+                     *       "barcode": "MO-0001",
+                     *       "title": "The Little Prince",
+                     *       "checkoutDate": "2026-12-09",
+                     *       "dueDate": "2026-12-23",
+                     *       "overdue": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. members.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "Scan or type a barcode of 1 to 32 characters.",
+                     *       "code": "loans.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "members.invalid_identifier" | "loans.invalid_request" | "loans.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description members.not_found: Koha has no patron with this number. loans.item_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. Nothing is lent. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Book not found",
+                     *       "detail": "No book has the barcode MO-0001.",
+                     *       "code": "loans.item_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "members.not_found" | "loans.item_not_found";
+                    };
+                };
+            };
+            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "Koha does not allow this loan (BIBLIO_ALREADY_ISSUED). Tell the maintainer." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Membership expired",
+                     *       "detail": "This member's membership has expired, so the member cannot borrow.",
+                     *       "code": "loans.member_expired",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "loans.already_on_loan" | "loans.member_expired" | "loans.member_blocked" | "loans.member_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     listMemberTypes: {
         parameters: {
             query?: never;
@@ -1169,7 +1538,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @description The Koha number of the title (the biblionumber), never the number of a copy. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code covers.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
@@ -1181,26 +1550,26 @@ export interface operations {
                 "multipart/form-data": {
                     /**
                      * Format: binary
-                     * @description The large copy: a JPEG whose first three bytes are FF D8 FF, from 1 to 1,048,576 bytes. The browser makes it with the longer side at most 1,200 pixels.
+                     * @description The standard image: a WebP file of 1 to 1,048,576 bytes whose bytes 0 to 3 are "RIFF" and whose bytes 8 to 11 are "WEBP". The browser creates it with a longer side of at most 800 pixels, at quality 85.
                      */
-                    large: string;
+                    standard: string;
                     /**
                      * Format: binary
-                     * @description The thumbnail: a JPEG whose first three bytes are FF D8 FF, from 1 to 102,400 bytes. The browser makes it with the longer side at most 200 pixels.
+                     * @description The thumbnail: a WebP file of 1 to 102,400 bytes with the same signature. The browser creates it with a longer side of at most 240 pixels, at quality 75.
                      */
                     thumbnail: string;
                 };
             };
         };
         responses: {
-            /** @description Both copies are stored. */
+            /** @description Both images are stored. */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description With covers.invalid_identifier, the id is not valid. With covers.invalid_request (title "Invalid request", detail "The request must hold the parts large and thumbnail."), the body is not multipart/form-data with exactly the parts large and thumbnail. With covers.invalid_photo (title "Invalid photo", detail "The photo must be a JPEG: at most 1 MB for large and 100 KB for thumbnail."), a part is empty, does not start with FF D8 FF, or is too big. Nothing is stored. */
+            /** @description With covers.invalid_identifier, the id is not valid. With covers.invalid_request (title "Invalid request", detail "The request must hold the parts standard and thumbnail."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With covers.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 1 MB for standard and 100 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1210,7 +1579,7 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid photo",
-                     *       "detail": "The photo must be a JPEG: at most 1 MB for large and 100 KB for thumbnail.",
+                     *       "detail": "The photo must be a WebP image: at most 1 MB for standard and 100 KB for thumbnail.",
                      *       "code": "covers.invalid_photo",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
@@ -1238,7 +1607,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @description The Koha number of the title (the biblionumber), never the number of a copy. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code covers.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
@@ -1283,7 +1652,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    getTitleCoverLarge: {
+    getTitleCoverStandard: {
         parameters: {
             query?: never;
             header: {
@@ -1292,7 +1661,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @description The Koha number of the title (the biblionumber), never the number of a copy. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code covers.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
@@ -1308,7 +1677,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "image/jpeg": string;
+                    "image/webp": string;
                 };
             };
             /** @description The id is not a valid Koha title number. */
@@ -1336,7 +1705,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The title has no cover of this size, or the bucket does not exist yet. The detail holds the id. Staff see "No cover photo". */
+            /** @description The title has no image of this size, or the bucket does not exist yet. The detail contains the id. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1372,7 +1741,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description Koha's number of the title (the biblionumber), never the number of a copy. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code covers.invalid_identifier, without a call to the storage.
+                 * @description The Koha number of the title (the biblionumber), never the number of a copy. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code covers.invalid_identifier and does not call the storage.
                  * @example 42
                  */
                 id: string;
@@ -1388,7 +1757,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "image/jpeg": string;
+                    "image/webp": string;
                 };
             };
             /** @description The id is not a valid Koha title number. */
@@ -1416,7 +1785,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The title has no cover of this size, or the bucket does not exist yet. The detail holds the id. Staff see "No cover photo". */
+            /** @description The title has no image of this size, or the bucket does not exist yet. The detail contains the id. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1478,6 +1847,180 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listRecentReturns: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 returns, newest first. Empty when Koha holds no returned loan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "bibliographicRecordId": "12",
+                     *         "barcode": "30001",
+                     *         "title": "The Little Prince",
+                     *         "returnedAt": "2026-12-08T10:15:00+08:00",
+                     *         "dueDate": "2026-12-20T23:59:00+08:00",
+                     *         "member": {
+                     *           "id": "42",
+                     *           "cardNumber": "1043",
+                     *           "name": "Mei Ling Tan"
+                     *         }
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["RecentReturn"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    returnBook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "30001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BookToReturn"];
+            };
+        };
+        responses: {
+            /** @description Koha returned the book. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bibliographicRecordId": "12",
+                     *       "barcode": "30001",
+                     *       "title": "The Little Prince",
+                     *       "returnedAt": "2026-12-08T10:15:00+08:00",
+                     *       "dueDate": "2026-12-20T23:59:00+08:00",
+                     *       "member": {
+                     *         "id": "42",
+                     *         "cardNumber": "1043",
+                     *         "name": "Mei Ling Tan"
+                     *       },
+                     *       "reservation": {
+                     *         "setAside": true,
+                     *         "errorCode": null,
+                     *         "traceId": null,
+                     *         "reader": {
+                     *           "id": "57",
+                     *           "cardNumber": "219",
+                     *           "name": "Zhi Hao Wang"
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BookReturn"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. returns.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string; title "Invalid request", detail "The request must be a JSON object.". returns.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "The barcode must have from 1 to 32 characters.",
+                     *       "code": "returns.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "returns.invalid_request" | "returns.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description With the code returns.book_not_found, Koha has no item with this barcode; the detail holds the barcode, without the white space around it. Nothing changed in Koha. With the code not_found, the path matches no route. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Book not found",
+                     *       "detail": "No book has the barcode 30001.",
+                     *       "code": "returns.book_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "returns.book_not_found" | "not_found";
+                    };
+                };
+            };
+            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Return refused", detail "Koha did not return the book with barcode {barcode}. Tell the maintainer.". The book stays on loan (brief 008, part 5). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Not on loan",
+                     *       "detail": "The book with barcode 30001 is not on loan.",
+                     *       "code": "returns.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "returns.not_on_loan" | "returns.refused";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
