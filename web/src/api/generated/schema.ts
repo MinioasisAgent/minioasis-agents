@@ -775,7 +775,7 @@ export interface components {
             /** @description Koha's description, or the id when there is none. */
             name: string;
         };
-        /** @description A title to add (brief 013, part 3, rules 2 to 5). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha. */
+        /** @description A title to add or change (brief 013, part 3, rules 2 to 5; brief 014, rules 2 and 3). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha by addTitle, and removes the value in updateTitle. */
         NewTitle: {
             /** @description 1 to 255 characters after trimming. */
             title: string;
@@ -2586,7 +2586,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Koha has no such title (titles.not_found), or the title has no copy with this number (titles.copy_not_found). */
+            /** @description Koha has no such title, or the title has no copy with this number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2604,8 +2604,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @constant */
                         status: 404;
-                        /** @enum {unknown} */
-                        code: "titles.not_found" | "titles.copy_not_found";
+                        /** @constant */
+                        code: "titles.copy_not_found";
                     };
                 };
             };
@@ -2692,7 +2692,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Koha has no such title (titles.not_found), or the title has no copy with this number (titles.copy_not_found). */
+            /** @description Koha has no such title, or the title has no copy with this number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2710,8 +2710,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @constant */
                         status: 404;
-                        /** @enum {unknown} */
-                        code: "titles.not_found" | "titles.copy_not_found";
+                        /** @constant */
+                        code: "titles.copy_not_found";
                     };
                 };
             };

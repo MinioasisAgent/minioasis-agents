@@ -2366,7 +2366,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Koha has no such title (titles.not_found), or the title has no copy with this number (titles.copy_not_found).",
+            "description": "Koha has no such title, or the title has no copy with this number.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2385,10 +2385,7 @@
                           "const": 404
                         },
                         "code": {
-                          "enum": [
-                            "titles.not_found",
-                            "titles.copy_not_found"
-                          ]
+                          "const": "titles.copy_not_found"
                         }
                       }
                     }
@@ -2530,7 +2527,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Koha has no such title (titles.not_found), or the title has no copy with this number (titles.copy_not_found).",
+            "description": "Koha has no such title, or the title has no copy with this number.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2549,10 +2546,7 @@
                           "const": 404
                         },
                         "code": {
-                          "enum": [
-                            "titles.not_found",
-                            "titles.copy_not_found"
-                          ]
+                          "const": "titles.copy_not_found"
                         }
                       }
                     }
@@ -4315,7 +4309,7 @@
       },
       "NewTitle": {
         "type": "object",
-        "description": "A title to add (brief 013, part 3, rules 2 to 5). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha.",
+        "description": "A title to add or change (brief 013, part 3, rules 2 to 5; brief 014, rules 2 and 3). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha by addTitle, and removes the value in updateTitle.",
         "required": [
           "title",
           "materialTypeId"
