@@ -51,7 +51,7 @@ internal static class TestStorage
     /// <summary>A plain S3 client for the test's own checks of what the storage holds.</summary>
     public static AmazonS3Client Client() => StorageClientFactory.Create(Options());
 
-    /// <summary>Deletes the bucket <c>covers</c> and everything in it, so that the next call finds no bucket.</summary>
+    /// <summary>Deletes the bucket <c>catalogue</c> and everything in it, so that the next call finds no bucket.</summary>
     public static async Task RemoveBucketAsync()
     {
         using var client = Client();
@@ -73,7 +73,7 @@ internal static class TestStorage
         }
     }
 
-    /// <summary>Creates the bucket <c>covers</c> if it does not exist yet.</summary>
+    /// <summary>Creates the bucket <c>catalogue</c> if it does not exist yet.</summary>
     public static async Task EnsureBucketAsync()
     {
         using var adapter = Adapter();

@@ -31,9 +31,9 @@ public sealed class S3CoverStorageAdapterTests
         Assert.Equal(CoverWriteOutcome.Succeeded, await adapter.StoreAsync(title, thumbnail, Token));
 
         using var client = TestStorage.Client();
-        foreach (var (key, image) in new[] { ("titles/4101/standard.webp", standard), ("titles/4101/thumbnail.webp", thumbnail) })
+        foreach (var (key, image) in new[] { ("cover/4101-standard.webp", standard), ("cover/4101-thumbnail.webp", thumbnail) })
         {
-            using var stored = await client.GetObjectAsync("covers", key, Token);
+            using var stored = await client.GetObjectAsync("catalogue", key, Token);
             using var buffer = new MemoryStream();
             await stored.ResponseStream.CopyToAsync(buffer, Token);
             Assert.Equal("image/webp", stored.Headers.ContentType);
@@ -170,7 +170,7 @@ public sealed class S3CoverStorageAdapterTests
         var options = TestStorage.Options(url: "http://127.0.0.1:5101/not-s3");
         using (var client = StorageClientFactory.Create(options))
         {
-            var answer = await Assert.ThrowsAsync<AmazonS3Exception>(() => client.GetObjectAsync("covers", "titles/4110/standard.webp", Token));
+            var answer = await Assert.ThrowsAsync<AmazonS3Exception>(() => client.GetObjectAsync("catalogue", "cover/4110-standard.webp", Token));
             Assert.Equal((HttpStatusCode.NotFound, "NotFound"), (answer.StatusCode, answer.ErrorCode));
         }
 
@@ -254,7 +254,7 @@ public sealed class S3CoverStorageAdapterTests
     {
         var title = CoverBytes.Title(2147483647);
 
-        Assert.Equal("titles/2147483647/standard.webp", S3CoverStorageAdapter.KeyOf(title, CoverSize.Standard));
-        Assert.Equal("titles/2147483647/thumbnail.webp", S3CoverStorageAdapter.KeyOf(title, CoverSize.Thumbnail));
+        Assert.Equal("cover/2147483647-standard.webp", S3CoverStorageAdapter.KeyOf(title, CoverSize.Standard));
+        Assert.Equal("cover/2147483647-thumbnail.webp", S3CoverStorageAdapter.KeyOf(title, CoverSize.Thumbnail));
     }
 }

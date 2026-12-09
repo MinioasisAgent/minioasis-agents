@@ -12,7 +12,7 @@ using System.Net;
 namespace Minioasis.Files.Covers.Adapters;
 
 /// <summary>
-/// Stores, reads, and deletes the images of a cover in the bucket <c>covers</c> of the storage, over S3, and
+/// Stores, reads, and deletes the images of a cover in the bucket <c>catalogue</c> of the storage, over S3, and
 /// translates the storage's answers into outcomes in one place (brief 012, rules 3 and 4; AR-007, ER-010).
 /// </summary>
 /// <remarks>
@@ -24,13 +24,13 @@ internal sealed partial class S3CoverStorageAdapter(
     TimeProvider timeProvider,
     ILogger<S3CoverStorageAdapter> logger) : ICoverStorageGateway, IDisposable
 {
-    public const string BucketName = "covers";
+    public const string BucketName = "catalogue";
     public const string ImageContentType = "image/webp";
 
     private const string NoSuchBucket = "NoSuchBucket";
     private const string NoSuchKey = "NoSuchKey";
 
-    /// <summary>The key of one image, such as <c>titles/42/standard.webp</c> (rule 3).</summary>
+    /// <summary>The key of one image, such as <c>cover/42-standard.webp</c> (rule 3).</summary>
     public static string KeyOf(TitleId titleId, CoverSize size)
     {
         ArgumentNullException.ThrowIfNull(titleId);
@@ -41,7 +41,7 @@ internal sealed partial class S3CoverStorageAdapter(
             CoverSize.Thumbnail => "thumbnail",
             _ => throw new ArgumentOutOfRangeException(nameof(size), size, "The size is not a cover size."),
         };
-        return $"titles/{titleId}/{name}.webp";
+        return $"cover/{titleId}-{name}.webp";
     }
 
     /// <summary>
