@@ -1,10 +1,10 @@
 - **Access:** Level 1 <!-- The level of an edit to this file: a draft brief is edited freely, but its pull request is Level 2 (CLAUDE.md, section 4, item 1). Once accepted, the copy is Level 2. This template itself is Level 2. -->
-- **Last Updated:** <date> <!-- Template last updated: 2026-12-05 -->
+- **Last Updated:** <date> <!-- Template last updated: 2026-12-09 -->
 
 # <NNN> — <Feature name>
 
 - **Status:** draft <!-- draft, approved, built, transferred, or rejected -->
-- **Size:** small | normal | risky — <one sentence: why> <!-- CLAUDE.md, section 2 -->
+- **Size:** small, normal, or risky. <One sentence: why.> <!-- CLAUDE.md, section 2 -->
 - **Changes data in Koha:** yes | no <!-- yes: part 5 is required -->
 
 <!-- About three pages at most (docs/process.md, section 2). Write what a coder needs and nothing more. -->

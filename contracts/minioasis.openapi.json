@@ -1250,6 +1250,237 @@
           }
         }
       }
+    },
+    "/api/v1/returns": {
+      "get": {
+        "operationId": "listRecentReturns",
+        "summary": "List the most recent returns",
+        "description": "Brief 008. Reads Koha's returned loans, newest first. Koha's own order is kept. There is no paging.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 20 returns, newest first. Empty when Koha holds no returned loan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "$ref": "#/components/schemas/RecentReturn"
+                  }
+                },
+                "example": [
+                  {
+                    "bibliographicRecordId": "12",
+                    "barcode": "30001",
+                    "title": "The Little Prince",
+                    "returnedAt": "2026-12-08T10:15:00+08:00",
+                    "dueDate": "2026-12-20T23:59:00+08:00",
+                    "member": {
+                      "id": "42",
+                      "cardNumber": "1043",
+                      "name": "Mei Ling Tan"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "returnBook",
+        "summary": "Return a book by its barcode",
+        "description": "Brief 008. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookToReturn"
+              },
+              "example": {
+                "barcode": "30001"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Koha returned the book.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookReturn"
+                },
+                "example": {
+                  "bibliographicRecordId": "12",
+                  "barcode": "30001",
+                  "title": "The Little Prince",
+                  "returnedAt": "2026-12-08T10:15:00+08:00",
+                  "dueDate": "2026-12-20T23:59:00+08:00",
+                  "member": {
+                    "id": "42",
+                    "cardNumber": "1043",
+                    "name": "Mei Ling Tan"
+                  },
+                  "reservation": {
+                    "setAside": true,
+                    "errorCode": null,
+                    "traceId": null,
+                    "reader": {
+                      "id": "57",
+                      "cardNumber": "219",
+                      "name": "Zhi Hao Wang"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. returns.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string; title \"Invalid request\", detail \"The request must be a JSON object.\". returns.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "returns.invalid_request",
+                            "returns.invalid_barcode"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid barcode",
+                  "detail": "The barcode must have from 1 to 32 characters.",
+                  "code": "returns.invalid_barcode",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "With the code returns.book_not_found, Koha has no item with this barcode; the detail holds the barcode, without the white space around it. Nothing changed in Koha. With the code not_found, the path matches no route.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": ["returns.book_not_found", "not_found"]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Book not found",
+                  "detail": "No book has the barcode 30001.",
+                  "code": "returns.book_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title \"Return refused\", detail \"Koha did not return the book with barcode {barcode}. Tell the maintainer.\". The book stays on loan (brief 008, part 5).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": ["returns.not_on_loan", "returns.refused"]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Not on loan",
+                  "detail": "The book with barcode 30001 is not on loan.",
+                  "code": "returns.not_on_loan",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1943,6 +2174,165 @@
             }
           }
         },
+      "BookToReturn": {
+        "type": "object",
+        "required": ["barcode"],
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters."
+          }
+        }
+      },
+      "ReturnPerson": {
+        "type": "object",
+        "required": ["id", "cardNumber", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's patron_id, as a decimal string. The member's page is /members/{id}."
+          },
+          "cardNumber": {
+            "type": ["string", "null"],
+            "description": "The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none."
+          },
+          "name": {
+            "type": "string",
+            "description": "The first name, a space, and the last name, as Koha holds them; a part that Koha does not hold is left out."
+          }
+        },
+        "description": "A member or a reader in a return (brief 008)."
+      },
+      "RecentReturn": {
+        "type": "object",
+        "description": "One returned loan (brief 008).",
+        "required": ["barcode", "title", "returnedAt", "dueDate", "member", "bibliographicRecordId"],
+        "properties": {
+          "bibliographicRecordId": {
+            "type": ["string", "null"],
+            "description": "Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). null when Koha no longer holds the title."
+          },
+          "barcode": {
+            "type": ["string", "null"],
+            "description": "The item's barcode as Koha holds it. null when Koha no longer holds the book."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "The title of the book. null when Koha holds none, or no longer holds the book."
+          },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Koha recorded the return, as Koha sends it, with its offset."
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date."
+          },
+          "member": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReturnPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who had borrowed the book. null when Koha no longer holds the member."
+          }
+        }
+      },
+      "BookReturn": {
+        "type": "object",
+        "description": "The return that returnBook recorded (brief 008).",
+        "required": [
+          "barcode",
+          "title",
+          "returnedAt",
+          "dueDate",
+          "member",
+          "reservation",
+          "bibliographicRecordId"
+        ],
+        "properties": {
+          "bibliographicRecordId": {
+            "type": "string",
+            "description": "Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001)."
+          },
+          "barcode": {
+            "type": "string",
+            "description": "The item's barcode as Koha holds it."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "The title of the book. null when Koha holds none."
+          },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Koha recorded the return, as Koha sends it, with its offset."
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date."
+          },
+          "member": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReturnPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member who had borrowed the book. null when Koha no longer holds the member."
+          },
+          "reservation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reservation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when Koha found no reservation for the book."
+          }
+        }
+      },
+      "Reservation": {
+        "type": "object",
+        "description": "A reservation that Koha found when the book was returned (brief 008, part 3, rule 4).",
+        "required": ["setAside", "reader", "errorCode", "traceId"],
+        "properties": {
+          "setAside": {
+            "type": "boolean",
+            "description": "true when Koha set the book aside for the reader (message hold_auto_filled). false when Koha found a reservation and did not set the book aside; staff see an internal error and tell the maintainer."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "enum": ["returns.reservation_not_set_aside", null],
+            "description": "returns.reservation_not_set_aside when setAside is false; the page shows it in bold red with traceId. null when setAside is true."
+          },
+          "traceId": {
+            "type": ["string", "null"],
+            "description": "The request's trace identifier, in the format of Problem.traceId, when setAside is false; the backend logs Koha's message under it. null when setAside is true."
+          },
+          "reader": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReturnPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reader the book is set aside for. null when setAside is false, or when Koha's answer holds no reader."
+          }
+        }
+      },
       "NewLoan": {
         "type": "object",
         "description": "A loan to make (brief 007, part 3).",
