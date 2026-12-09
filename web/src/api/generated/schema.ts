@@ -58,7 +58,7 @@ export interface paths {
         get: operations["getMember"];
         /**
          * Change a library member's record
-         * @description Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 5). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
+         * @description Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 6). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
          */
         put: operations["updateMember"];
         post?: never;
@@ -170,6 +170,30 @@ export interface paths {
         get: operations["listMemberGroups"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the most recent returns
+         * @description Brief 008. Reads Koha's returned loans, newest first. Koha's own order is kept. There is no paging.
+         */
+        get: operations["listRecentReturns"];
+        put?: never;
+        /**
+         * Return a book by its barcode
+         * @description Brief 008. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill).
+         */
+        post: operations["returnBook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -417,6 +441,77 @@ export interface components {
             expiryDate: string | null;
             /** @description Koha's own expired value of the patron. */
             expired: boolean;
+        };
+        BookToReturn: {
+            /** @description The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters. */
+            barcode: string;
+        };
+        /** @description A member or a reader in a return (brief 008). */
+        ReturnPerson: {
+            /** @description Koha's patron_id, as a decimal string. The member's page is /members/{id}. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none. */
+            cardNumber: string | null;
+            /** @description The first name, a space, and the last name, as Koha holds them; a part that Koha does not hold is left out. */
+            name: string;
+        };
+        /** @description One returned loan (brief 008). */
+        RecentReturn: {
+            /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). null when Koha no longer holds the title. */
+            bibliographicRecordId: string | null;
+            /** @description The item's barcode as Koha holds it. null when Koha no longer holds the book. */
+            barcode: string | null;
+            /** @description The title of the book. null when Koha holds none, or no longer holds the book. */
+            title: string | null;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the return, as Koha sends it, with its offset.
+             */
+            returnedAt: string;
+            /**
+             * Format: date-time
+             * @description The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date.
+             */
+            dueDate: string;
+            /** @description The member who had borrowed the book. null when Koha no longer holds the member. */
+            member: components["schemas"]["ReturnPerson"] | null;
+        };
+        /** @description The return that returnBook recorded (brief 008). */
+        BookReturn: {
+            /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). */
+            bibliographicRecordId: string;
+            /** @description The item's barcode as Koha holds it. */
+            barcode: string;
+            /** @description The title of the book. null when Koha holds none. */
+            title: string | null;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the return, as Koha sends it, with its offset.
+             */
+            returnedAt: string;
+            /**
+             * Format: date-time
+             * @description The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date.
+             */
+            dueDate: string;
+            /** @description The member who had borrowed the book. null when Koha no longer holds the member. */
+            member: components["schemas"]["ReturnPerson"] | null;
+            /** @description null when Koha found no reservation for the book. */
+            reservation: components["schemas"]["Reservation"] | null;
+        };
+        /** @description A reservation that Koha found when the book was returned (brief 008, part 3, rule 4). */
+        Reservation: {
+            /** @description true when Koha set the book aside for the reader (message hold_auto_filled). false when Koha found a reservation and did not set the book aside; staff see an internal error and tell the maintainer. */
+            setAside: boolean;
+            /**
+             * @description returns.reservation_not_set_aside when setAside is false; the page shows it in bold red with traceId. null when setAside is true.
+             * @enum {string|null}
+             */
+            errorCode: "returns.reservation_not_set_aside" | null;
+            /** @description The request's trace identifier, in the format of Problem.traceId, when setAside is false; the backend logs Koha's message under it. null when setAside is true. */
+            traceId: string | null;
+            /** @description The reader the book is set aside for. null when setAside is false, or when Koha's answer holds no reader. */
+            reader: components["schemas"]["ReturnPerson"] | null;
         };
         /** @description A loan to make (brief 007, part 3). */
         NewLoan: {
@@ -1536,6 +1631,180 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listRecentReturns: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 returns, newest first. Empty when Koha holds no returned loan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "bibliographicRecordId": "12",
+                     *         "barcode": "30001",
+                     *         "title": "The Little Prince",
+                     *         "returnedAt": "2026-12-08T10:15:00+08:00",
+                     *         "dueDate": "2026-12-20T23:59:00+08:00",
+                     *         "member": {
+                     *           "id": "42",
+                     *           "cardNumber": "1043",
+                     *           "name": "Mei Ling Tan"
+                     *         }
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["RecentReturn"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    returnBook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "30001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BookToReturn"];
+            };
+        };
+        responses: {
+            /** @description Koha returned the book. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bibliographicRecordId": "12",
+                     *       "barcode": "30001",
+                     *       "title": "The Little Prince",
+                     *       "returnedAt": "2026-12-08T10:15:00+08:00",
+                     *       "dueDate": "2026-12-20T23:59:00+08:00",
+                     *       "member": {
+                     *         "id": "42",
+                     *         "cardNumber": "1043",
+                     *         "name": "Mei Ling Tan"
+                     *       },
+                     *       "reservation": {
+                     *         "setAside": true,
+                     *         "errorCode": null,
+                     *         "traceId": null,
+                     *         "reader": {
+                     *           "id": "57",
+                     *           "cardNumber": "219",
+                     *           "name": "Zhi Hao Wang"
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BookReturn"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. returns.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string; title "Invalid request", detail "The request must be a JSON object.". returns.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "The barcode must have from 1 to 32 characters.",
+                     *       "code": "returns.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "returns.invalid_request" | "returns.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description With the code returns.book_not_found, Koha has no item with this barcode; the detail holds the barcode, without the white space around it. Nothing changed in Koha. With the code not_found, the path matches no route. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Book not found",
+                     *       "detail": "No book has the barcode 30001.",
+                     *       "code": "returns.book_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "returns.book_not_found" | "not_found";
+                    };
+                };
+            };
+            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Return refused", detail "Koha did not return the book with barcode {barcode}. Tell the maintainer.". The book stays on loan (brief 008, part 5). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Not on loan",
+                     *       "detail": "The book with barcode 30001 is not on loan.",
+                     *       "code": "returns.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "returns.not_on_loan" | "returns.refused";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

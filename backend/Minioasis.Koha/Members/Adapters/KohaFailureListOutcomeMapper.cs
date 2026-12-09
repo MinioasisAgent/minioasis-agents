@@ -1,4 +1,5 @@
 using Minioasis.Application.Members.Outcomes;
+using Minioasis.Koha.Shared.Failures;
 
 namespace Minioasis.Koha.Members.Adapters;
 

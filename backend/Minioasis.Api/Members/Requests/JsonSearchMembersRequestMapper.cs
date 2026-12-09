@@ -1,3 +1,4 @@
+using Minioasis.Api.Shared.Requests;
 using Minioasis.Application.Members.Requests;
 using System.Text.Json;
 
@@ -19,7 +20,7 @@ internal static class JsonSearchMembersRequestMapper
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!JsonAddMemberRequestMapper.IsJson(request.ContentType))
+        if (!JsonRequestBody.IsJson(request.ContentType))
         {
             return SearchMembersRequest.Malformed;
         }
@@ -37,7 +38,7 @@ internal static class JsonSearchMembersRequestMapper
         using (document)
         {
             if (document.RootElement.ValueKind != JsonValueKind.Object
-                || !JsonAddMemberRequestMapper.ReadableProperties(document.RootElement).TryGetValue("text", out var text)
+                || !JsonRequestBody.ReadableProperties(document.RootElement).TryGetValue("text", out var text)
                 || text.ValueKind != JsonValueKind.String)
             {
                 return SearchMembersRequest.Malformed;

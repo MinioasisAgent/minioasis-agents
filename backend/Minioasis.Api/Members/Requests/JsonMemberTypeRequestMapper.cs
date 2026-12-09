@@ -1,3 +1,4 @@
+using Minioasis.Api.Shared.Requests;
 using Minioasis.Application.Members.Requests;
 using System.Text.Json;
 
@@ -20,7 +21,7 @@ internal static class JsonMemberTypeRequestMapper
             return AddMemberTypeRequest.Malformed;
         }
 
-        var body = JsonAddMemberRequestMapper.ReadableProperties(document.RootElement);
+        var body = JsonRequestBody.ReadableProperties(document.RootElement);
         return new AddMemberTypeRequest(
             Text(body, "name"),
             Number(body, "bookLimit"),
@@ -43,7 +44,7 @@ internal static class JsonMemberTypeRequestMapper
             return SetMemberTypeLimitsRequest.Malformed(id);
         }
 
-        var body = JsonAddMemberRequestMapper.ReadableProperties(document.RootElement);
+        var body = JsonRequestBody.ReadableProperties(document.RootElement);
         return new SetMemberTypeLimitsRequest(
             id,
             Number(body, "bookLimit"),
@@ -61,7 +62,7 @@ internal static class JsonMemberTypeRequestMapper
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!JsonAddMemberRequestMapper.IsJson(request.ContentType))
+        if (!JsonRequestBody.IsJson(request.ContentType))
         {
             return null;
         }

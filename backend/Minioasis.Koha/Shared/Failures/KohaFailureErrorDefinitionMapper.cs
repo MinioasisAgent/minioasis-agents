@@ -1,6 +1,6 @@
 using Minioasis.Application.Shared.Errors;
 
-namespace Minioasis.Koha.Members.Adapters;
+namespace Minioasis.Koha.Shared.Failures;
 
 /// <summary>
 /// Converts a <see cref="KohaFailure"/> into the error definition whose internal code the log names (brief 001;
