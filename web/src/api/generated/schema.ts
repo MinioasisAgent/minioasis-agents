@@ -429,6 +429,8 @@ export interface components {
         };
         /** @description One returned loan (brief 008). */
         RecentReturn: {
+            /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). null when Koha no longer holds the title. */
+            bibliographicRecordId: string | null;
             /** @description The item's barcode as Koha holds it. null when Koha no longer holds the book. */
             barcode: string | null;
             /** @description The title of the book. null when Koha holds none, or no longer holds the book. */
@@ -448,6 +450,8 @@ export interface components {
         };
         /** @description The return that returnBook recorded (brief 008). */
         BookReturn: {
+            /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). */
+            bibliographicRecordId: string;
             /** @description The item's barcode as Koha holds it. */
             barcode: string;
             /** @description The title of the book. null when Koha holds none. */
@@ -1241,6 +1245,7 @@ export interface operations {
                     /**
                      * @example [
                      *       {
+                     *         "bibliographicRecordId": "12",
                      *         "barcode": "30001",
                      *         "title": "The Little Prince",
                      *         "returnedAt": "2026-12-08T10:15:00+08:00",
@@ -1292,6 +1297,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
+                     *       "bibliographicRecordId": "12",
                      *       "barcode": "30001",
                      *       "title": "The Little Prince",
                      *       "returnedAt": "2026-12-08T10:15:00+08:00",

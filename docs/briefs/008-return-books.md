@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-09
 
 # 008 — Return books
 
@@ -31,7 +31,7 @@ Staff can return a borrowed book by scanning its barcode in Minioasis, so that K
 | POST | `/api/v1/returns` | 200 | `returnBook` |
 | GET | `/api/v1/returns` | 200 | `listRecentReturns` |
 
-`returnBook` takes the barcode and answers with the return: the title, the barcode, when it was returned, the due date, the member, and the reservation, if any. `listRecentReturns` takes nothing and answers with at most 20 returns in the same shape, without the reservation. The fields are written only in the contract.
+`returnBook` takes the barcode and answers with the return: the title and its Koha number, the barcode, when it was returned, the due date, the member, and the reservation, if any. `listRecentReturns` takes nothing and answers with at most 20 returns in the same shape, without the reservation. The fields are written only in the contract.
 
 | Situation | Status | Public code | Title / detail shown to staff |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ The 409 uses the existing category "Conflict" (`ER-004`).
    - Every other answer, as brief 001 translates it: authentication failure (500), unavailable (503), or invalid response (502). A 200 without a positive `checkout_id`, `checkout`, or `item` is an invalid response.
 4. The reservation is taken from Koha's `messages`: `hold_auto_filled`, or `hold_found` whose payload `status` is `waiting`, means set aside, with the reader from the embedded `hold.patron`; `hold_found` or `hold_auto_fill_failed` without `hold_auto_filled` means not set aside, without a reader; none of them means no reservation. Every other message is ignored.
 5. A member's or reader's name is the first name, a space, and the last name, as Koha holds them; a part that Koha does not hold is left out. When Koha's answer has no patron, the member is `null`.
-6. `listRecentReturns` returns Koha's returned loans in Koha's order, at most 20. A loan whose patron Koha no longer holds is listed, with the member `null`. A loan whose book Koha no longer holds (Koha then has no item for it) is listed, with the barcode and the title `null`, shown as a dash.
+6. `listRecentReturns` returns Koha's returned loans in Koha's order, at most 20. A loan whose patron Koha no longer holds is listed, with the member `null`. A loan whose book Koha no longer holds (Koha then has no item for it) is listed, with the barcode, the title, and the title's Koha number `null`; the page shows a dash.
 7. Dates and times are passed on as Koha sends them, with their offset. The frontend shows the return as date and time and the due date as a date, in the browser's time zone.
 8. When Koha fails, times out, or cannot be reached, the answer is brief 001's masked failure.
 
