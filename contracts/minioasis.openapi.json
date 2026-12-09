@@ -3,7 +3,7 @@
   "info": {
     "title": "Minioasis API",
     "version": "1",
-    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), add member (docs/briefs/003-add-member.md), which is not built yet, manage member types (docs/briefs/004-manage-member-types.md), which is not built yet, and edit member (docs/briefs/009-edit-member.md), which is not built yet.\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
+    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), add member (docs/briefs/003-add-member.md), which is not built yet, manage member types (docs/briefs/004-manage-member-types.md), which is not built yet, lend a book (docs/briefs/007-lend-a-book.md), which is not built yet, and edit member (docs/briefs/009-edit-member.md), which is not built yet.\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
   },
   "paths": {
     "/api/v1/items/{id}": {
@@ -424,7 +424,7 @@
       "put": {
         "operationId": "updateMember",
         "summary": "Change a library member's record",
-        "description": "Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 4). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.",
+        "description": "Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 5). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -714,6 +714,334 @@
           }
         }
       },
+    "/api/v1/members/{id}/loans": {
+      "get": {
+        "operationId": "listMemberLoans",
+        "summary": "List the books a member has on loan",
+        "description": "Brief 007. Reads the member's current loans from Koha in one call. Returned loans are not listed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's current loans, ordered by due date, then checkout date, then item number. loans is empty when the member has none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberLoans"
+                },
+                "example": {
+                  "loans": [
+                    {
+                      "itemId": "232",
+                      "bibliographicRecordId": "233",
+                      "barcode": "MO-0001",
+                      "title": "The Little Prince",
+                      "checkoutDate": "2026-12-09",
+                      "dueDate": "2026-12-23",
+                      "overdue": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a valid Koha patron number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "members.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid member identifier",
+                  "detail": "The member identifier must be a valid positive identifier.",
+                  "code": "members.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Koha has no patron with this number; the title is \"Member not found\" and the detail \"No member was found with identifier {id}.\", with the number. Nothing is read or lent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "members.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Member not found",
+                  "detail": "No member was found with identifier 42.",
+                  "code": "members.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "lendBook",
+        "summary": "Lend a book to a member",
+        "description": "Brief 007. Reads the member and the item, asks Koha whether the loan is allowed, and only then lends it with one write. Koha's confirmations are never given: a loan that Koha wants confirmed is refused with 409. Repeating the request after a lost answer is safe: a book already lent to this member answers 409 loans.already_on_loan.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLoan"
+              },
+              "example": {
+                "barcode": "MO-0001"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The book is lent. The answer is the new loan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Loan"
+                },
+                "example": {
+                  "itemId": "232",
+                  "bibliographicRecordId": "233",
+                  "barcode": "MO-0001",
+                  "title": "The Little Prince",
+                  "checkoutDate": "2026-12-09",
+                  "dueDate": "2026-12-23",
+                  "overdue": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. members.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "members.invalid_identifier",
+                            "loans.invalid_request",
+                            "loans.invalid_barcode"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid barcode",
+                  "detail": "Scan or type a barcode of 1 to 32 characters.",
+                  "code": "loans.invalid_barcode",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "members.not_found: Koha has no patron with this number. loans.item_not_found: no item has the barcode; the detail is \"No book has the barcode {barcode}.\", with the barcode without the white space around it. Nothing is lent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": [
+                            "members.not_found",
+                            "loans.item_not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Book not found",
+                  "detail": "No book has the barcode MO-0001.",
+                  "code": "loans.item_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example \"Koha does not allow this loan (BIBLIO_ALREADY_ISSUED). Tell the maintainer.\"",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "loans.already_on_loan",
+                            "loans.member_expired",
+                            "loans.member_blocked",
+                            "loans.member_owes",
+                            "loans.too_many",
+                            "loans.on_loan_to_another",
+                            "loans.reserved",
+                            "loans.not_for_loan",
+                            "loans.refused"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Membership expired",
+                  "detail": "This member's membership has expired, so the member cannot borrow.",
+                  "code": "loans.member_expired",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/member-types": {
       "get": {
         "operationId": "listMemberTypes",
@@ -1799,7 +2127,89 @@
               "description": "Koha's own expired value of the patron."
             }
           }
+        },
+      "NewLoan": {
+        "type": "object",
+        "description": "A loan to make (brief 007, part 3).",
+        "required": [
+          "barcode"
+        ],
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "The item's barcode as scanned or typed. White space around it is removed; the rest must have 1 to 32 characters."
+          }
         }
+      },
+      "Loan": {
+        "type": "object",
+        "description": "A current loan of one book (brief 007, part 3).",
+        "required": [
+          "itemId",
+          "bibliographicRecordId",
+          "barcode",
+          "title",
+          "checkoutDate",
+          "dueDate",
+          "overdue"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "Koha's item number."
+          },
+          "bibliographicRecordId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's biblio_id of the item's title, as a decimal string, as in Item (brief 001); null when Koha no longer holds the title."
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The item's barcode, or null when Koha holds none."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of the item's bibliographic record, or null when Koha holds none."
+          },
+          "checkoutDate": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD: the calendar date of Koha's checkout date-time, in Koha's time zone."
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD: the calendar date of Koha's due date-time, in Koha's time zone."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "True when Koha's due date-time is earlier than the current time."
+          }
+        }
+      },
+      "MemberLoans": {
+        "type": "object",
+        "description": "A member's current loans (brief 007, part 3).",
+        "required": [
+          "loans"
+        ],
+        "properties": {
+          "loans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Loan"
+            }
+          }
+        }
+      }
     }
   }
 }
