@@ -27,11 +27,14 @@ internal static class LoanRules
             loan.DueAt < now);
     }
 
-    /// <summary>Orders by due date, then checkout date, then item number (rule 9).</summary>
+    /// <summary>
+    /// Orders by due date, then by the exact checkout date-time, so that books lent on the same day keep the order in
+    /// which they were lent, then by item number (rule 9).
+    /// </summary>
     public static IEnumerable<CurrentLoan> Ordered(IEnumerable<CurrentLoan> loans) =>
         loans
             .OrderBy(loan => CalendarDate(loan.DueAt))
-            .ThenBy(loan => CalendarDate(loan.CheckedOutAt))
+            .ThenBy(loan => loan.CheckedOutAt)
             .ThenBy(loan => loan.ItemId.Value);
 
     /// <summary>

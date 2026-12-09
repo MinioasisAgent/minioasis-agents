@@ -16,13 +16,18 @@ public sealed class ListMemberLoansUseCaseTests
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-09T04:00:00Z", CultureInfo.InvariantCulture);
 
     [Fact]
-    public async Task Rule_007_9_orders_the_loans_by_due_date_then_checkout_date_then_item_number()
+    public async Task Rule_007_9_orders_the_loans_by_due_date_then_exact_checkout_date_time_then_item_number()
     {
+        // Same due date and checkout day: 12 and 11 come in the order they were lent, against their item numbers;
+        // 31 and 30 were lent in the same second and come in item-number order; 20 is due earlier that day but was
+        // lent last, so only the due date's calendar date counts.
         var gateway = new FakeListMemberLoansGateway(ListMemberLoansGatewayResult.Listed(
         [
             LoanRecords.Loan(5, "2026-12-02T09:00:00+08:00", "2026-12-23T23:59:00+08:00"),
-            LoanRecords.Loan(20, "2026-12-01T09:00:00+08:00", "2026-12-23T08:00:00+08:00"),
+            LoanRecords.Loan(20, "2026-12-01T19:00:00+08:00", "2026-12-23T08:00:00+08:00"),
+            LoanRecords.Loan(31, "2026-12-01T18:30:00+08:00", "2026-12-23T23:59:00+08:00"),
             LoanRecords.Loan(12, "2026-12-01T10:00:00+08:00", "2026-12-23T23:59:00+08:00"),
+            LoanRecords.Loan(30, "2026-12-01T18:30:00+08:00", "2026-12-23T23:59:00+08:00"),
             LoanRecords.Loan(11, "2026-12-01T18:00:00+08:00", "2026-12-23T23:59:00+08:00"),
             LoanRecords.Loan(40, "2026-12-09T09:00:00+08:00", "2026-12-16T23:59:00+08:00"),
         ]));
@@ -30,7 +35,7 @@ public sealed class ListMemberLoansUseCaseTests
         var result = await ExecuteAsync(gateway, "42");
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(["40", "11", "12", "20", "5"], result.Value.Loans.Select(loan => loan.ItemId));
+        Assert.Equal(["40", "12", "11", "30", "31", "20", "5"], result.Value.Loans.Select(loan => loan.ItemId));
         Assert.Equal(42, gateway.LastMemberId!.Value);
     }
 
