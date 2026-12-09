@@ -3,7 +3,7 @@
 
 # 007 — Lend a book
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, but each loan is one Koha request, and staff can safely repeat it (part 5).
 - **Changes data in Koha:** yes
 - **Related briefs:** 001 (Koha connection, error contract), 002 (staff access), 003 (the member's page), 004 (book limit and loan period).
