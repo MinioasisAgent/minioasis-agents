@@ -104,6 +104,8 @@ export function loansHeading(list: LoansList): string {
 /** One row of the table, with every value as staff see it. */
 export interface LoanRow {
   key: string;
+  /** The title's Koha number, for the cover cell (brief 012). */
+  titleId: string | null;
   number: number;
   title: string;
   barcode: string;
@@ -117,6 +119,7 @@ export interface LoanRow {
 export function loanRows(loans: Loan[]): LoanRow[] {
   return loans.map((loan, index) => ({
     key: loan.itemId,
+    titleId: loan.bibliographicRecordId,
     number: index + 1,
     title: shown(loan.title),
     barcode: shown(loan.barcode),

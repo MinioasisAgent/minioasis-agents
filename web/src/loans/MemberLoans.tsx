@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import type { Loan } from "./answers";
 import { lendBook, loadMemberLoans } from "./loanApi";
 import {
@@ -235,6 +236,7 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
     <Table aria-busy={busy || undefined}>
       <TableHeader>
         <TableRow>
+          <TableHead>Cover</TableHead>
           <TableHead className="text-right">#</TableHead>
           <TableHead>Title</TableHead>
           <TableHead>Barcode</TableHead>
@@ -246,6 +248,9 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
       <TableBody>
         {loanRows(loans).map((row) => (
           <TableRow key={row.key}>
+            <TableCell>
+              <CoverThumbnail titleId={row.titleId} />
+            </TableCell>
             <TableCell className="text-right tabular-nums">
               {row.number}
             </TableCell>
