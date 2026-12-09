@@ -51,8 +51,8 @@ public sealed class LoanEndpointsTests
         {
             Loans = ListMemberLoansGatewayResult.Listed(
             [
-                FakeLoanGateways.Loan(300, "2099-01-02T10:00:00+08:00", "2099-01-16T23:59:00+08:00"),
                 FakeLoanGateways.Loan(232, "2020-01-01T09:00:00+08:00", "2020-01-15T23:59:00+08:00", barcode: null, title: null),
+                FakeLoanGateways.Loan(300, "2099-01-02T10:00:00+08:00", "2099-01-16T23:59:00+08:00"),
             ]),
         };
         await using var factory = HostWith(koha);
@@ -65,10 +65,10 @@ public sealed class LoanEndpointsTests
             JsonNode.Parse("""
                 {
                   "loans": [
-                    { "itemId": "232", "bibliographicRecordId": "233", "barcode": null, "title": null,
-                      "checkoutDate": "2020-01-01", "dueDate": "2020-01-15", "overdue": true },
                     { "itemId": "300", "bibliographicRecordId": "301", "barcode": "MO-0001", "title": "The Little Prince",
-                      "checkoutDate": "2099-01-02", "dueDate": "2099-01-16", "overdue": false }
+                      "checkoutDate": "2099-01-02", "dueDate": "2099-01-16", "overdue": false },
+                    { "itemId": "232", "bibliographicRecordId": "233", "barcode": null, "title": null,
+                      "checkoutDate": "2020-01-01", "dueDate": "2020-01-15", "overdue": true }
                   ]
                 }
                 """),
