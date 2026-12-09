@@ -58,7 +58,7 @@ export interface paths {
         get: operations["getMember"];
         /**
          * Change a library member's record
-         * @description Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 4). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
+         * @description Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 5). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
          */
         put: operations["updateMember"];
         post?: never;
