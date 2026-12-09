@@ -1,4 +1,4 @@
-namespace Minioasis.Koha.Members.Adapters;
+namespace Minioasis.Koha.Shared.Failures;
 
 /// <summary>
 /// Converts a status of Koha that is not a usable answer into a <see cref="KohaFailure"/> (brief 003, part 3).

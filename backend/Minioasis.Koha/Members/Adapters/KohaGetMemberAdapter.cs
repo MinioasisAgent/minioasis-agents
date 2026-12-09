@@ -6,7 +6,9 @@ using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Members.Results;
 using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
+using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -48,13 +50,13 @@ internal sealed partial class KohaGetMemberAdapter(
             var status = (int)response.StatusCode;
             if (status == 200)
             {
-                using var patron = await KohaPatronJson.ReadAsync(response, cancellationToken);
+                using var patron = await KohaJsonBody.ReadAsync(response, cancellationToken);
                 return ToResult(patron, memberId);
             }
 
             if (status == 404)
             {
-                using var error = await KohaPatronJson.ReadAsync(response, cancellationToken);
+                using var error = await KohaJsonBody.ReadAsync(response, cancellationToken);
                 if (IsNotFound(error))
                 {
                     return GetMemberGatewayResult.Failed(GetMemberOutcome.NotFound);

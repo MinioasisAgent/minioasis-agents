@@ -4,6 +4,7 @@ import { useLocation, useParams } from "react-router";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { MemberLoans } from "@/loans/MemberLoans";
 import {
   enrolmentFeeLine,
   paymentNotConfirmedWarning,
@@ -16,7 +17,11 @@ import {
   type MemberPageState,
 } from "@/members/memberPage";
 
-/** The member's page, `/members/{id}` (brief 003, part 2, steps 4 and 8). */
+/**
+ * The member's page, `/members/{id}` (brief 003, part 2, steps 4 and 8), with
+ * the sections "Lend a book" and "Books on loan" below the member's details
+ * (brief 007, part 2).
+ */
 export function MemberPage() {
   const { id = "" } = useParams();
   const added = readMemberAdded(useLocation().state);
@@ -114,5 +119,13 @@ function MemberRecordView({ id }: { id: string }) {
     );
   }
 
-  return content;
+  // Without a member there is nothing to lend to, so the two sections of
+  // brief 007 show only while the record loads, after it loaded, and after a
+  // failure that "Try again" may resolve.
+  return (
+    <>
+      {content}
+      {state.kind !== "not-found" && <MemberLoans memberId={id} />}
+    </>
+  );
 }

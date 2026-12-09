@@ -123,6 +123,57 @@
     "title": "Member type not found",
     "detail": "No member type was found with this identifier."
   },
+  "loans.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "loans.invalid_barcode": {
+    "title": "Invalid barcode",
+    "detail": "Scan or type a barcode of 1 to 32 characters."
+  },
+  "loans.item_not_found": {
+    "title": "Book not found",
+    "detail": "No book has the barcode {barcode}."
+  },
+  "loans.already_on_loan": {
+    "title": "Already on loan",
+    "detail": "This book is already on loan to this member."
+  },
+  "loans.member_expired": {
+    "title": "Membership expired",
+    "detail": "This member's membership has expired, so the member cannot borrow."
+  },
+  "loans.member_blocked": {
+    "title": "Member cannot borrow",
+    "detail": "Koha does not allow this member to borrow now, for example because of overdue books or a restriction."
+  },
+  "loans.member_owes": {
+    "title": "Member owes money",
+    "detail": "This member owes more than Koha allows for borrowing."
+  },
+  "loans.too_many": {
+    "title": "Book limit reached",
+    "detail": "This member already has as many books as the member type allows."
+  },
+  "loans.on_loan_to_another": {
+    "title": "On loan to another member",
+    "detail": "This book is on loan to another member. Record its return first."
+  },
+  "loans.reserved": {
+    "title": "Reserved",
+    "detail": "This book is reserved for another member."
+  },
+  "loans.not_for_loan": {
+    "title": "Not for loan",
+    "detail": "This book cannot be lent: Koha marks it as not for loan, withdrawn, or lost."
+  },
+  "loans.refused": {
+    "title": "Loan refused",
+    "detail": "Koha does not allow this loan ({reasons}). Tell the maintainer.",
+    "defaults": {
+      "reasons": "no reason given"
+    }
+  },
   "not_found": {
     "title": "Not found",
     "detail": "The requested resource does not exist."

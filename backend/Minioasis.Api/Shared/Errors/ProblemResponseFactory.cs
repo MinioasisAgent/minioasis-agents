@@ -49,7 +49,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
         return Write(new ProblemResponse(
             status,
             message.Title,
-            FillPlaceholders(message.Detail, error.Metadata),
+            FillPlaceholders(message, error.Metadata),
             error.Definition.Code,
             TraceIdOf(context)));
     }
@@ -63,7 +63,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
         return Write(new ProblemResponse(
             error.Status,
             message.Title,
-            FillPlaceholders(message.Detail, NoValues),
+            FillPlaceholders(message, NoValues),
             error.Code,
             TraceIdOf(context)));
     }
@@ -75,10 +75,18 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     private static IResult Write(ProblemResponse body) =>
         Results.Json(body, options: null, contentType: ContentType, statusCode: body.Status);
 
-    private static string FillPlaceholders(string text, IReadOnlyDictionary<string, string> values) =>
-        Placeholder().Replace(text, match => values.TryGetValue(match.Groups[1].Value, out var value)
-            ? value
-            : throw new InvalidOperationException($"No value was supplied for the placeholder {match.Value}."));
+    /// <summary>The names of the placeholders of a detail, such as <c>id</c> for <c>{id}</c>.</summary>
+    public static IReadOnlySet<string> PlaceholderNames(string detail) =>
+        Placeholder().Matches(detail).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Fills each placeholder with the error's value, or else with the message's default (ER-011).
+    /// </summary>
+    private static string FillPlaceholders(ErrorMessage message, IReadOnlyDictionary<string, string> values) =>
+        Placeholder().Replace(message.Detail, match =>
+            values.TryGetValue(match.Groups[1].Value, out var value) || message.Defaults.TryGetValue(match.Groups[1].Value, out value)
+                ? value
+                : throw new InvalidOperationException($"No value was supplied for the placeholder {match.Value}."));
 
     [GeneratedRegex(@"\{([A-Za-z0-9_]+)\}")]
     private static partial Regex Placeholder();

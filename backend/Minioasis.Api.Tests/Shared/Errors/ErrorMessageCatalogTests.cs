@@ -233,7 +233,72 @@ public sealed class ErrorMessageCatalogTests
         { "blank title", WithSecondMessage("""{ "title": " ", "detail": "D" }"""), Incomplete },
         { "blank detail", WithSecondMessage("""{ "title": "T", "detail": "" }"""), Incomplete },
         { "null title", WithSecondMessage("""{ "title": null, "detail": "D" }"""), Incomplete },
+        { "defaults that are not an object", WithSecondMessage("""{ "title": "T", "detail": "D {x}", "defaults": "v" }"""), MalformedDefaults },
+        { "default of no placeholder", WithSecondMessage("""{ "title": "T", "detail": "D {x}", "defaults": { "y": "v" } }"""), MalformedDefaults },
+        { "default that is not a string", WithSecondMessage("""{ "title": "T", "detail": "D {x}", "defaults": { "x": 1 } }"""), MalformedDefaults },
+        { "null default", WithSecondMessage("""{ "title": "T", "detail": "D {x}", "defaults": { "x": null } }"""), MalformedDefaults },
+        { "blank default", WithSecondMessage("""{ "title": "T", "detail": "D {x}", "defaults": { "x": " " } }"""), MalformedDefaults },
+        { "duplicate default", WithSecondMessage("""{ "title": "T", "detail": "D {x}", "defaults": { "x": "a", "x": "b" } }"""), MalformedDefaults },
     };
+
+    [Fact]
+    public void Loads_the_defaults_of_a_messages_placeholders()
+    {
+        const string json = """
+            {
+              "things.not_found": { "title": "Thing not found", "detail": "No thing {id} ({why}).", "defaults": { "why": "no reason" } },
+              "teapot": { "title": "Teapot", "detail": "I am a teapot." }
+            }
+            """;
+
+        var catalog = ErrorMessageCatalog.Load(Registry(Visible), [Teapot], json);
+
+        var message = catalog.Get("things.not_found");
+        Assert.Equal("No thing {id} ({why}).", message.Detail);
+        Assert.Equal(new Dictionary<string, string> { ["why"] = "no reason" }, message.Defaults);
+        Assert.Empty(catalog.Get("teapot").Defaults);
+    }
+
+    /// <summary>The titles and details of brief 007, part 3, word for word.</summary>
+    public static TheoryData<string, string, string> LoanMessages => new()
+    {
+        { "loans.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "loans.invalid_barcode", "Invalid barcode", "Scan or type a barcode of 1 to 32 characters." },
+        { "loans.item_not_found", "Book not found", "No book has the barcode {barcode}." },
+        { "loans.already_on_loan", "Already on loan", "This book is already on loan to this member." },
+        { "loans.member_expired", "Membership expired", "This member's membership has expired, so the member cannot borrow." },
+        { "loans.member_blocked", "Member cannot borrow", "Koha does not allow this member to borrow now, for example because of overdue books or a restriction." },
+        { "loans.member_owes", "Member owes money", "This member owes more than Koha allows for borrowing." },
+        { "loans.too_many", "Book limit reached", "This member already has as many books as the member type allows." },
+        { "loans.on_loan_to_another", "On loan to another member", "This book is on loan to another member. Record its return first." },
+        { "loans.reserved", "Reserved", "This book is reserved for another member." },
+        { "loans.not_for_loan", "Not for loan", "This book cannot be lent: Koha marks it as not for loan, withdrawn, or lost." },
+        { "loans.refused", "Loan refused", "Koha does not allow this loan ({reasons}). Tell the maintainer." },
+    };
+
+    [Theory]
+    [MemberData(nameof(LoanMessages))]
+    public void The_shipped_message_file_holds_each_message_of_brief_007(string code, string title, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        var message = catalog.Get(code);
+        Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
+    [Fact]
+    public void Rule_007_6_the_shipped_message_file_holds_no_reason_given_for_a_refusal_without_reasons()
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        Assert.Equal(new Dictionary<string, string> { ["reasons"] = "no reason given" }, catalog.Get("loans.refused").Defaults);
+    }
 
     [Fact]
     public void Behavior_003_17_refuses_a_conflict_definition_without_a_message()
@@ -274,7 +339,12 @@ public sealed class ErrorMessageCatalogTests
     private const string HttpBlankCode = "The errors of HTTP itself hold a definition with a blank code.";
 
     private const string Malformed =
-        "The message things.other is malformed: it must be an object with only a title and a detail.";
+        "The message things.other is malformed: it must be an object with only a title, a detail, and optionally the " +
+        "defaults of its placeholders.";
+
+    private const string MalformedDefaults =
+        "The message things.other has malformed defaults: they must be an object whose every name is a placeholder of " +
+        "the detail and whose every value is text that is not blank.";
 
     private const string Incomplete =
         "The message things.other is incomplete: it needs a title and a detail that are not blank.";

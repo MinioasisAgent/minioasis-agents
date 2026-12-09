@@ -8,6 +8,7 @@ using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Generated.CirculationRules;
 using Minioasis.Koha.Generated.CirculationRules.Contracts;
 using Minioasis.Koha.Members.Mappers;
+using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
 using System.Net;
