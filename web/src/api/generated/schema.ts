@@ -1550,12 +1550,12 @@ export interface operations {
                 "multipart/form-data": {
                     /**
                      * Format: binary
-                     * @description The standard image: a WebP file of 1 to 1,048,576 bytes whose bytes 0 to 3 are "RIFF" and whose bytes 8 to 11 are "WEBP". The browser creates it with a longer side of at most 800 pixels, at quality 85.
+                     * @description The standard image: a WebP file of 1 to 204,800 bytes whose bytes 0 to 3 are "RIFF" and whose bytes 8 to 11 are "WEBP". The browser creates it with a longer side of at most 800 pixels, at quality 85.
                      */
                     standard: string;
                     /**
                      * Format: binary
-                     * @description The thumbnail: a WebP file of 1 to 102,400 bytes with the same signature. The browser creates it with a longer side of at most 240 pixels, at quality 75.
+                     * @description The thumbnail: a WebP file of 1 to 20,480 bytes with the same signature. The browser creates it with a longer side of at most 240 pixels, at quality 75.
                      */
                     thumbnail: string;
                 };
@@ -1569,7 +1569,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description With covers.invalid_identifier, the id is not valid. With covers.invalid_request (title "Invalid request", detail "The request must hold the parts standard and thumbnail."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With covers.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 1 MB for standard and 100 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
+            /** @description With covers.invalid_identifier, the id is not valid. With covers.invalid_request (title "Invalid request", detail "The request must hold the parts standard and thumbnail."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With covers.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1579,7 +1579,7 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid photo",
-                     *       "detail": "The photo must be a WebP image: at most 1 MB for standard and 100 KB for thumbnail.",
+                     *       "detail": "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail.",
                      *       "code": "covers.invalid_photo",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
