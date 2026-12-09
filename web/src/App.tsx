@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AppShell } from "@/app/AppShell";
 import { AddMemberPage } from "@/pages/AddMemberPage";
+import { AddTitlePage } from "@/pages/AddTitlePage";
 import { EditMemberPage } from "@/pages/EditMemberPage";
 import { FindMemberPage } from "@/pages/FindMemberPage";
 import { HomePage } from "@/pages/HomePage";
@@ -8,6 +9,7 @@ import { MemberPage } from "@/pages/MemberPage";
 import { MemberTypesPage } from "@/pages/MemberTypesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { ReturnBooksPage } from "@/pages/ReturnBooksPage";
+import { TitlePage } from "@/pages/TitlePage";
 
 /** Maps each address to its screen. React Router is used as a library (FE-001, FE-003). */
 export function App() {
@@ -21,6 +23,8 @@ export function App() {
           <Route path="members/:id" element={<MemberPage />} />
           <Route path="members/:id/edit" element={<EditMemberPage />} />
           <Route path="returns" element={<ReturnBooksPage />} />
+          <Route path="titles/new" element={<AddTitlePage />} />
+          <Route path="titles/:id" element={<TitlePage />} />
           <Route path="member-types" element={<MemberTypesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

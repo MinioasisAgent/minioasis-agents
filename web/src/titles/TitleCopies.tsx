@@ -1,0 +1,236 @@
+import { useId, useRef, useState, type SyntheticEvent } from "react";
+import type { Failure } from "@/api/failure";
+import { FailureAlert } from "@/components/FailureAlert";
+import { AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { Copy } from "./answers";
+import { addCopy } from "./titleApi";
+import {
+  addCopyView,
+  copyCell,
+  copyMayHaveBeenAddedText,
+  reloadsCopies,
+  type AddCopyView,
+} from "./titlePage";
+import { copyFieldOfFailure, copyProblems, newCopyRequest } from "./titleForm";
+
+export const noCopiesText = "No copies yet.";
+
+/**
+ * The section "Copies" of the title's page: the list of copies and, below it,
+ * the form "Add a copy" (brief 013, part 2, step 10). `copies` is
+ * `undefined` until the title has loaded.
+ */
+export function TitleCopies({
+  titleId,
+  copies,
+  busy,
+  reloadFailure,
+  onCopiesChanged,
+}: {
+  titleId: string;
+  copies: Copy[] | undefined;
+  busy: boolean;
+  reloadFailure: Failure | undefined;
+  onCopiesChanged: () => void;
+}) {
+  const headingId = useId();
+
+  let list;
+  if (reloadFailure !== undefined) {
+    list = (
+      <div className="flex flex-col items-start gap-4">
+        <FailureAlert failure={reloadFailure} />
+        <Button variant="outline" onClick={onCopiesChanged}>
+          Try again
+        </Button>
+      </div>
+    );
+  } else if (copies !== undefined && copies.length === 0) {
+    list = <p className="text-body">{noCopiesText}</p>;
+  } else {
+    // Before the title arrives, the table shows its headings and no row.
+    list = (
+      <Table aria-busy={busy || undefined}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Barcode</TableHead>
+            <TableHead>Shelf mark</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {(copies ?? []).map((copy) => (
+            <TableRow key={copy.id}>
+              <TableCell>{copyCell(copy.barcode)}</TableCell>
+              <TableCell className="whitespace-normal">
+                {copyCell(copy.shelfMark)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    );
+  }
+
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+      <h2 id={headingId} className="text-section-title">
+        Copies
+      </h2>
+      {list}
+      <AddCopyForm titleId={titleId} onCopiesChanged={onCopiesChanged} />
+    </section>
+  );
+}
+
+type CopyField = "barcode" | "shelfMark";
+
+function AddCopyForm({
+  titleId,
+  onCopiesChanged,
+}: {
+  titleId: string;
+  onCopiesChanged: () => void;
+}) {
+  const headingId = useId();
+  const formId = useId();
+  const [values, setValues] = useState({ barcode: "", shelfMark: "" });
+  // Whether staff have pressed "Add copy": from then on, the form is checked
+  // on every change (brief 005, FE-007).
+  const [pressed, setPressed] = useState(false);
+  const [view, setView] = useState<AddCopyView>({ kind: "none" });
+  const [sending, setSending] = useState(false);
+  const controls = useRef<Partial<Record<CopyField, HTMLInputElement | null>>>(
+    {},
+  );
+  // Set at once, so that one press is one request (FE-007).
+  const sendingNow = useRef(false);
+
+  const problems = pressed
+    ? copyProblems(values.barcode, values.shelfMark)
+    : {};
+  const invalidField =
+    view.kind === "refused" ? copyFieldOfFailure(view.failure) : undefined;
+
+  async function submit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sendingNow.current) {
+      return;
+    }
+    setPressed(true);
+    const found = copyProblems(values.barcode, values.shelfMark);
+    const first = (["barcode", "shelfMark"] as const).find(
+      (field) => found[field] !== undefined,
+    );
+    if (first !== undefined) {
+      controls.current[first]?.focus();
+      return;
+    }
+
+    sendingNow.current = true;
+    setSending(true);
+    setView({ kind: "none" });
+    const outcome = await addCopy(
+      titleId,
+      newCopyRequest(values.barcode, values.shelfMark),
+    );
+    sendingNow.current = false;
+    setSending(false);
+
+    const next = addCopyView(outcome);
+    setView(next);
+    if (next.kind === "added") {
+      // The form empties, and Barcode keeps the focus for the next copy.
+      setValues({ barcode: "", shelfMark: "" });
+      setPressed(false);
+      controls.current.barcode?.focus();
+    } else {
+      const field =
+        next.kind === "refused" ? copyFieldOfFailure(next.failure) : undefined;
+      controls.current[field ?? "barcode"]?.focus();
+    }
+    if (reloadsCopies(next)) {
+      onCopiesChanged();
+    }
+  }
+
+  const field = (name: CopyField, label: string) => {
+    const id = `${formId}-${name}`;
+    const messageId = `${id}-message`;
+    const problem = problems[name];
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={id}>{label}</Label>
+        <Input
+          ref={(element) => {
+            controls.current[name] = element;
+          }}
+          id={id}
+          type="text"
+          autoComplete="off"
+          value={values[name]}
+          // While a request runs, the field keeps what was sent.
+          readOnly={sending}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (!sendingNow.current) {
+              setValues((current) => ({ ...current, [name]: value }));
+            }
+          }}
+          aria-required={name === "barcode" || undefined}
+          aria-invalid={
+            problem !== undefined || name === invalidField || undefined
+          }
+          aria-describedby={problem === undefined ? undefined : messageId}
+        />
+        {problem !== undefined && (
+          <p id={messageId} className="text-small text-destructive">
+            {problem}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-3">
+      <h3 id={headingId} className="text-label">
+        Add a copy
+      </h3>
+      <form
+        noValidate
+        aria-labelledby={headingId}
+        onSubmit={(event) => void submit(event)}
+        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5"
+      >
+        {field("barcode", "Barcode")}
+        {field("shelfMark", "Shelf mark")}
+        {/* The label's height, so that the button lines up with the fields. */}
+        <Button type="submit" className="mt-[1.625rem]">
+          Add copy
+        </Button>
+      </form>
+      {sending && (
+        <p role="status" className="text-muted-foreground">
+          Adding the copy…
+        </p>
+      )}
+      {view.kind === "refused" && <FailureAlert failure={view.failure} />}
+      {view.kind === "unknown" && (
+        <FailureAlert failure={view.failure}>
+          <AlertDescription>{copyMayHaveBeenAddedText}</AlertDescription>
+        </FailureAlert>
+      )}
+    </div>
+  );
+}
