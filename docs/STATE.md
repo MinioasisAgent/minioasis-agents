@@ -34,7 +34,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- Brief 013, add a title and its copies, is `approved` (2026-12-09, GoldBeluga's approving review) and is to be built. It creates the title's page, where the cover of brief 012, part 2, steps 1 to 6, will be built. Brief 014 (edit a title, and edit or remove a copy) follows it.
+- Brief 013, add a title and its copies, is `approved` (2026-12-09, GoldBeluga's approving review) and is to be built. It creates the title's page, where the cover of brief 012, part 2, steps 1 to 6, will be built. Brief 014, edit a title and edit or remove a copy, is `approved` (2026-12-09, GoldBeluga's approving review) and is built after brief 013.
 - "Find a book" (brief 010) is not written yet. It will add the search for titles.
 
 ## Recent decisions
