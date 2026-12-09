@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import { emptyBarcodeMessage, isEmptyBarcode } from "@/loans/loans";
 import type { BookReturn, RecentReturn } from "@/returns/answers";
 import { loadRecentReturns, returnBook } from "@/returns/returnApi";
@@ -249,6 +250,7 @@ function ReturnsTable({
     <Table aria-busy={busy || undefined}>
       <TableHeader>
         <TableRow>
+          <TableHead>Cover</TableHead>
           <TableHead>Returned</TableHead>
           <TableHead>Title</TableHead>
           <TableHead>Barcode</TableHead>
@@ -259,6 +261,9 @@ function ReturnsTable({
       <TableBody>
         {returnRows(returns).map((row) => (
           <TableRow key={row.key}>
+            <TableCell>
+              <CoverThumbnail titleId={row.titleId} />
+            </TableCell>
             <TableCell className="tabular-nums">{row.returnedAt}</TableCell>
             <TableCell className="font-medium whitespace-normal">
               {row.title}

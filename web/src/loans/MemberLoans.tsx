@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import type { Loan } from "./answers";
 import { lendBook, loadMemberLoans } from "./loanApi";
 import {
@@ -131,7 +132,10 @@ function LendBook({
   const empty = view.kind === "empty";
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section
+      aria-labelledby={headingId}
+      className="flex max-w-2xl flex-col gap-4"
+    >
       <h2 id={headingId} className="text-section-title">
         Lend a book
       </h2>
@@ -235,6 +239,7 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
     <Table aria-busy={busy || undefined}>
       <TableHeader>
         <TableRow>
+          <TableHead>Cover</TableHead>
           <TableHead className="text-right">#</TableHead>
           <TableHead>Title</TableHead>
           <TableHead>Barcode</TableHead>
@@ -246,6 +251,9 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
       <TableBody>
         {loanRows(loans).map((row) => (
           <TableRow key={row.key}>
+            <TableCell>
+              <CoverThumbnail titleId={row.titleId} />
+            </TableCell>
             <TableCell className="text-right tabular-nums">
               {row.number}
             </TableCell>

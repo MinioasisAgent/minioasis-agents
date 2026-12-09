@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-12-07
+# Last Updated: 2026-12-09
 
 name: Checks
 
@@ -30,7 +30,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Run the preflight checks
+      # The runner's Docker runs the throwaway storage that the tests of
+      # Minioasis.Files need; the preflight script starts and stops it.
+      - name: Run the preflight checks, with a throwaway storage
         run: bash scripts/preflight.sh
 
   rulebook:

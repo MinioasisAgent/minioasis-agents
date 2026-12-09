@@ -44,6 +44,29 @@ public sealed class StartupTests
     }
 
     [Theory]
+    [InlineData("MINIOASIS_STORAGE_URL", null)]
+    [InlineData("MINIOASIS_STORAGE_URL", "http://storage.internal/s3")]
+    [InlineData("MINIOASIS_STORAGE_URL", "http://localhost:5100/s3")]
+    [InlineData("MINIOASIS_STORAGE_ACCESS_KEY_ID", "")]
+    [InlineData("MINIOASIS_STORAGE_SECRET_ACCESS_KEY", " ")]
+    public async Task Behavior_012_refuses_to_start_with_a_bad_storage_setting_and_names_it_without_its_value(
+        string setting,
+        string? value)
+    {
+        await using var factory = new ApiTestHostFactory(settings: new Dictionary<string, string?> { [setting] = value });
+
+        var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
+
+        var cause = Assert.Single(factory.Logs.Entries, entry => entry.Exception is OptionsValidationException).Exception!;
+        Assert.Contains(setting, cause.Message, StringComparison.Ordinal);
+        foreach (var text in new[] { cause.ToString(), exception.ToString() })
+        {
+            Assert.DoesNotContain("storage.internal", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("test-storage-secret", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
     [InlineData("MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN", null)]
     [InlineData("MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN", "")]
     [InlineData("MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN", "  ")]

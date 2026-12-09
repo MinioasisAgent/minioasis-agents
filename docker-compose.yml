@@ -1,25 +1,32 @@
 # Access: Level 2
-# Last Updated: 2026-12-08
+# Last Updated: 2026-12-09
 
 # The deployment of Minioasis: the backend and the frontend's nginx, pulled as
-# the images that CI published from master (.github/workflows/publish-images.yml)
-# and started with `docker compose pull && docker compose up -d`
-# (docs/deploying.md). The same file deploys the testing copy and production.
-# What differs is the machine, the values in .env (MINIOASIS_IMAGE_OWNER names
-# whose images to pull), the web address, and its Cloudflare Access application
-# (docs/deploying.md, section 9).
+# the images that CI published from master (.github/workflows/publish-images.yml),
+# and the file storage that holds the cover photos (brief 012), started with
+# `docker compose pull && docker compose up -d` (docs/deploying.md). The same
+# file deploys the testing copy and production. What differs is the machine,
+# the values in .env (MINIOASIS_IMAGE_OWNER names whose images to pull), the
+# web address, and its Cloudflare Access application (docs/deploying.md,
+# section 9).
 #
-# Both services use the machine's network (network_mode: host). Brief 001
-# accepts plain http to Koha only for localhost, and FE-004 requires nginx and
-# the backend to listen on localhost only. With the machine's network, the
+# The backend and nginx use the machine's network (network_mode: host). Brief
+# 001 accepts plain http to Koha only for localhost, and FE-004 requires nginx
+# and the backend to listen on localhost only. With the machine's network, the
 # backend reaches Koha at http://127.0.0.1:<Koha's port>, nginx calls the
 # backend at 127.0.0.1:5000, and Cloudflare Tunnel reaches nginx at
-# 127.0.0.1:8090. No port is published: each service binds its own listening
+# 127.0.0.1:8090. Neither publishes a port: each binds its own listening
 # address on 127.0.0.1 (backend/Dockerfile, web/nginx/minioasis.conf). The
-# consequence is that the containers are less isolated from the machine than
-# on Docker's own network: a process in either container can reach every
+# consequence is that these two containers are less isolated from the machine
+# than on Docker's own network: a process in either container can reach every
 # service that listens on the machine, Koha's database and memcached included
 # (docs/deploying.md, section 1).
+#
+# The storage and its database have their own Docker network, "storage"
+# (brief 012, decision 4). The storage publishes one port, on the machine's
+# 127.0.0.1:5100, because the backend already uses port 5000, the storage's
+# own port. The backend reaches it there. The database publishes no port, so
+# only the storage reaches it. Nothing outside the machine reaches either.
 #
 # Docker keeps each container's log in a file. Each service limits it to five
 # files of 10 MB, so that the log cannot fill the machine's disk.
@@ -30,10 +37,12 @@ services:
   backend:
     image: ghcr.io/${MINIOASIS_IMAGE_OWNER:?}/minioasis-backend:latest
     network_mode: host
-    # Of the names in .env, the container receives only those named here. The
-    # seven MINIOASIS_* settings take their values from .env, which Compose
-    # reads to fill in each ${NAME}, and `:?` stops Compose with an error when
-    # a name is missing or empty in .env (.env.example, docs/running.md).
+    # Of the names in .env, the container receives only those named here. Nine
+    # MINIOASIS_* settings take their values from .env, which Compose reads to
+    # fill in each ${NAME}, and `:?` stops Compose with an error when a name is
+    # missing or empty in .env (.env.example, docs/running.md). The tenth,
+    # MINIOASIS_STORAGE_URL, is fixed here, because the storage's address is
+    # fixed in this file.
     # Compose passes no other name from .env to the container, so a name such
     # as URLS, DOTNET_URLS, ASPNETCORE_URLS, or Kestrel__Endpoints__Http__Url
     # in .env does not change the backend's listening address, which stays
@@ -48,7 +57,12 @@ services:
       MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN: ${MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN:?}
       MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE: ${MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE:?}
       MINIOASIS_CLOUDFLARE_ACCESS_EMAIL: ${MINIOASIS_CLOUDFLARE_ACCESS_EMAIL:?}
+      MINIOASIS_STORAGE_URL: http://127.0.0.1:5100/s3
+      MINIOASIS_STORAGE_ACCESS_KEY_ID: ${MINIOASIS_STORAGE_ACCESS_KEY_ID:?}
+      MINIOASIS_STORAGE_SECRET_ACCESS_KEY: ${MINIOASIS_STORAGE_SECRET_ACCESS_KEY:?}
       ASPNETCORE_URLS: http://127.0.0.1:5000
+    depends_on:
+      - storage
     restart: unless-stopped
     logging:
       driver: json-file
@@ -67,3 +81,67 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+  # Supabase's storage service alone, without the rest of Supabase (brief 012,
+  # decision 3). It keeps the files in the volume storage-files and their names
+  # in its database. A backup must copy both together (brief 012, decision 10).
+  # SERVICE_KEY and ANON_KEY stay unset, because an invalid SERVICE_KEY makes
+  # every S3 request fail with 403.
+  storage:
+    image: supabase/storage-api:v1.106.0
+    networks:
+      - storage
+    ports:
+      - "127.0.0.1:5100:5000"
+    environment:
+      DATABASE_URL: postgres://postgres:${MINIOASIS_STORAGE_DB_PASSWORD:?}@storage-db:5432/postgres
+      DB_INSTALL_ROLES: "true"
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      # The folder in the volume storage-files that holds the files. Without
+      # it, the storage names the folder "undefined".
+      GLOBAL_S3_BUCKET: minioasis
+      REGION: local
+      S3_PROTOCOL_ACCESS_KEY_ID: ${MINIOASIS_STORAGE_ACCESS_KEY_ID:?}
+      S3_PROTOCOL_ACCESS_KEY_SECRET: ${MINIOASIS_STORAGE_SECRET_ACCESS_KEY:?}
+      AUTH_JWT_SECRET: ${MINIOASIS_STORAGE_JWT_SECRET:?}
+    volumes:
+      - storage-files:/var/lib/storage
+    depends_on:
+      storage-db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  storage-db:
+    image: postgres:17
+    networks:
+      - storage
+    environment:
+      POSTGRES_PASSWORD: ${MINIOASIS_STORAGE_DB_PASSWORD:?}
+    volumes:
+      - storage-db-data:/var/lib/postgresql/data
+    # Over TCP, because the database's first start runs a temporary server
+    # that listens on no port.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  storage:
+
+volumes:
+  storage-files:
+  storage-db-data:

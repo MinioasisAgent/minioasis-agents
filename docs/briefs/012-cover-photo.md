@@ -3,7 +3,7 @@
 
 # 012 — Cover photo of a title
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature changes no data in Koha, so it is not risky. It is not small, because it adds Minioasis's own storage, a new backend project, and four new secrets.
 - **Changes data in Koha:** no
 - **Related briefs:** 001 (error contract), 002 (staff access and the header `X-Requested-With`), and "Find a book", which creates the title's page and must be built first.
@@ -21,6 +21,8 @@ Staff can add, replace, and remove one cover photo for each title, so that they 
 5. **A failed save** is shown as in brief 003, part 2, step 9, with a "Try again" button that sends the same images again. Retrying is always safe, because each upload replaces what an earlier attempt stored.
 6. **Replace or remove.** A title with a cover has the buttons "Replace photo" and "Remove photo". "Replace photo" follows steps 2 to 5. "Remove photo" asks "Remove the cover photo of this title?" with "Remove" and "Cancel". After removal, the box shows "No cover photo". A failed removal is shown as in step 5 and can be retried safely.
 7. **Lists show thumbnails** in their first column: the search results of "Find a book", and the lists "Books on loan" and "Recent returns" (briefs 007 and 008). A title without a cover shows a small box with "No cover photo", and a thumbnail that cannot be loaded shows "Unavailable". Each row carries `bibliographicRecordId`, the title's Koha number, as in `Item` (brief 001). When it is `null`, the cell shows "No cover photo" without a request. This feature adds the column to the lists that exist when it is built. A list built later adds the column in its own brief.
+
+**Not built yet: steps 1 to 6.** They need the title's page, which "Find a book" creates, and that brief does not exist yet. The coordinator set them aside on 2026-12-09 (`docs/process.md`, section 4), and they are built with "Find a book" or after it (`docs/ROADMAP.md`). Step 7 and every route and rule of part 3 are built.
 
 ## 3. The API and the rules
 
@@ -48,7 +50,7 @@ No route calls Koha. Each storage call has a 10-second timeout. Logs never conta
 
 1. `{id}` follows the rule for `getItem` (brief 001): ASCII digits without a leading zero, from 1 to 2147483647. Otherwise the backend returns 400 without calling the storage.
 2. Each part must be a WebP file: bytes 0 to 3 are `RIFF`, and bytes 8 to 11 are `WEBP`. `standard` may hold at most 204,800 bytes, and `thumbnail` at most 20,480 bytes. Otherwise the backend returns 400 `covers.invalid_photo` and stores nothing. The backend does not decode or modify the image.
-3. The images are stored in the bucket `covers` as `titles/{id}/standard.webp` and `titles/{id}/thumbnail.webp`, with the content type `image/webp`. PUT replaces both. If the bucket is missing, the backend creates it, and "bucket already exists" counts as success.
+3. The images are stored in the bucket `catalogue` as `cover/{id}-standard.webp` and `cover/{id}-thumbnail.webp` (tundx, 2026-12-09), with the content type `image/webp`. PUT replaces both. If the bucket is missing, the backend creates it, and "bucket already exists" counts as success.
 4. DELETE removes both images and returns 204, also when there is no cover or no bucket yet. GET returns 404 `covers.not_found` when the bucket does not exist yet.
 5. GET returns the bytes unchanged with `Cache-Control: no-store`, so that a replaced photo never appears from the browser's cache.
 6. A PUT or DELETE that fails after its first storage call may leave one image changed. Sending the request again completes it (part 2, step 5).

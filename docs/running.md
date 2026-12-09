@@ -3,13 +3,14 @@
 
 # Running Minioasis
 
-The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, and the backend refuses to start without seven settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
+The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, the tests of the file storage need a throwaway storage running, and the backend refuses to start without ten settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
 
 ## Prerequisites
 
 - Linux, Debian or Ubuntu. No other system is supported.
 - The .NET 10 SDK, for the backend.
 - Node.js 22.22 or later, with its npm, for the frontend.
+- Docker, for the throwaway file storage that `bash scripts/preflight.sh` and the tests of `Minioasis.Files` need.
 - For the test Koha only: the AWS CLI (`pip install awscli`), Python 3 with the package `cryptography`, and the variables that `TS-013` and "The test Koha" below name. The ordinary tests need no Koha and no credentials (`TS-008`).
 
 ## Backend
@@ -18,9 +19,9 @@ Run every `dotnet` command from `backend/`.
 
 | To | Run |
 | --- | --- |
-| Run every check (restore, formatting, tests, publish build) | `bash scripts/preflight.sh`, from the repository root |
+| Run every check (restore, formatting, tests, publish build) | `bash scripts/preflight.sh`, from the repository root. It starts the throwaway storage before the tests and stops it after them. |
 | Build | `dotnet build minioasis.slnx` |
-| Test | `dotnet test minioasis.slnx` |
+| Test | `dotnet test minioasis.slnx`, with the throwaway storage running (below) |
 | Start the API | `dotnet run --project Minioasis.Api` |
 
 Each test run warns that `VSTEST_ARTIFACTS_DIRECTORY` was not found and that `Microsoft.NET.Test.Sdk` may be outdated. The warning is harmless; do not downgrade the package to silence it.
@@ -37,8 +38,30 @@ The API refuses to start when a setting is missing or malformed, and names the s
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team's `https` address at Cloudflare Access. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of the Access application. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one email address that may use Minioasis. Never written in the repository. |
+| `MINIOASIS_STORAGE_URL` | The address of the file storage's S3 endpoint, such as `http://127.0.0.1:5100/s3`. `http` only for `127.0.0.1`. |
+| `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair that the storage accepts. |
 
-The API fetches a Koha token and the Cloudflare signing keys on the first request, so it starts even when Koha or Cloudflare is down.
+The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo, so it starts even when Koha, Cloudflare, or the storage is down.
+
+### The throwaway file storage
+
+The tests of `Minioasis.Files` run against a real storage (brief 012, decision 9), and they fail when it is not running; they never skip. `scripts/test-storage.sh` starts one in Docker, with the images of `docker-compose.yml`, the throwaway credentials written in the script, and no stored files, on `http://127.0.0.1:5101/s3`. Port 5101 keeps it apart from a deployment's storage on port 5100.
+
+```bash
+scripts/test-storage.sh start   # waits until the storage answers; removes an earlier throwaway storage first
+dotnet test minioasis.slnx      # in backend/
+scripts/test-storage.sh stop    # removes the containers and everything they stored
+```
+
+In the agents' cloud containers, Docker is installed but its daemon does not start by itself. If `docker info` cannot connect, start the daemon once with `sudo dockerd > /tmp/dockerd.log 2>&1 &`.
+
+To run the API by hand against the same storage, set the three storage settings to the script's values:
+
+```bash
+export MINIOASIS_STORAGE_URL=http://127.0.0.1:5101/s3
+export MINIOASIS_STORAGE_ACCESS_KEY_ID=minioasis-test-storage-key-id
+export MINIOASIS_STORAGE_SECRET_ACCESS_KEY=minioasis-test-storage-secret-not-a-real-secret
+```
 
 ### Calling the API by hand
 

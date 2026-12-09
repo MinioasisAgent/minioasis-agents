@@ -247,6 +247,8 @@ export function nextReturns(
 /** One row of Recent returns, with every value as staff see it (step 2). */
 export interface ReturnRow {
   key: string;
+  /** The title's Koha number, for the cover cell (brief 012). */
+  titleId: string | null;
   returnedAt: string;
   title: string;
   barcode: string;
@@ -254,17 +256,43 @@ export interface ReturnRow {
   dueDate: string;
 }
 
-/** The rows in the order of the answer, newest first as the backend gives them. */
+/**
+ * The rows in the order of the answer, newest first as the backend gives them.
+ * A return has no identifier in the answer, so its key is made from its own
+ * values, and stays the same when newer returns are added on top: React then
+ * keeps the earlier rows and their covers. Two returns with the same values
+ * are told apart by a count.
+ */
 export function returnRows(
   returns: RecentReturn[],
   timeZone?: string,
 ): ReturnRow[] {
-  return returns.map((recent, index) => ({
-    key: `${String(index)}-${recent.returnedAt}-${recent.barcode ?? ""}`,
+  const seen = new Map<string, number>();
+  return returns.map((recent) => {
+    const values = [
+      recent.returnedAt,
+      recent.barcode ?? "",
+      recent.bibliographicRecordId ?? "",
+      recent.member?.id ?? "",
+    ].join("|");
+    const count = seen.get(values) ?? 0;
+    seen.set(values, count + 1);
+    return returnRow(recent, `${values}|${String(count)}`, timeZone);
+  });
+}
+
+function returnRow(
+  recent: RecentReturn,
+  key: string,
+  timeZone: string | undefined,
+): ReturnRow {
+  return {
+    key,
+    titleId: recent.bibliographicRecordId,
     returnedAt: formatDateTime(recent.returnedAt, timeZone),
     title: shown(recent.title),
     barcode: shown(recent.barcode),
     member: personText(recent.member),
     dueDate: formatDate(recent.dueDate, timeZone),
-  }));
+  };
 }

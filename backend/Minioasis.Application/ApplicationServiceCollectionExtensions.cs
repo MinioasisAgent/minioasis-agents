@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Members.UseCases;
@@ -30,6 +31,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISetMemberTypeLimitsUseCase, SetMemberTypeLimitsUseCase>();
         services.AddScoped<ILendBookUseCase, LendBookUseCase>();
         services.AddScoped<IListMemberLoansUseCase, ListMemberLoansUseCase>();
+        services.AddScoped<IStoreTitleCoverUseCase, StoreTitleCoverUseCase>();
+        services.AddScoped<IGetTitleCoverUseCase, GetTitleCoverUseCase>();
+        services.AddScoped<IDeleteTitleCoverUseCase, DeleteTitleCoverUseCase>();
         services.AddScoped<IReturnBookUseCase, ReturnBookUseCase>();
         services.AddScoped<IListRecentReturnsUseCase, ListRecentReturnsUseCase>();
         return services;

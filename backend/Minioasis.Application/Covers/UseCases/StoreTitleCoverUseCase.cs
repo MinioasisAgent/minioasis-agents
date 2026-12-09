@@ -1,0 +1,62 @@
+using Minioasis.Application.Covers.Abstractions;
+using Minioasis.Application.Covers.Errors;
+using Minioasis.Application.Covers.Models;
+using Minioasis.Application.Covers.Outcomes;
+using Minioasis.Application.Covers.Requests;
+using Minioasis.Application.Covers.Responses;
+using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Results;
+
+namespace Minioasis.Application.Covers.UseCases;
+
+/// <summary>
+/// Stores or replaces the cover photo of a title (brief 012, <c>putTitleCover</c>).
+/// </summary>
+/// <remarks>
+/// Both images are checked before the first storage call, so an invalid part stores nothing (rule 2). The standard
+/// image is stored first, then the thumbnail. If the second call fails, the standard image is already replaced, and
+/// sending the request again completes the change (rule 6).
+/// </remarks>
+internal sealed class StoreTitleCoverUseCase(ICoverStorageGateway gateway) : IStoreTitleCoverUseCase
+{
+    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
+    public const string Operation = "covers.store";
+
+    public async Task<ApplicationResult<TitleCoverChangedResponse>> ExecuteAsync(
+        StoreTitleCoverRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!TitleId.TryCreate(request.Id, out var titleId))
+        {
+            return Failure(CoverErrorDefinitions.InvalidIdentifier);
+        }
+
+        if (request.Standard is null || request.Thumbnail is null)
+        {
+            return Failure(CoverErrorDefinitions.InvalidRequest);
+        }
+
+        if (!CoverImage.TryCreate(CoverSize.Standard, request.Standard, out var standard)
+            || !CoverImage.TryCreate(CoverSize.Thumbnail, request.Thumbnail, out var thumbnail))
+        {
+            return Failure(CoverErrorDefinitions.InvalidPhoto);
+        }
+
+        foreach (var image in new[] { standard, thumbnail })
+        {
+            var outcome = await gateway.StoreAsync(titleId, image, cancellationToken);
+            if (outcome != CoverWriteOutcome.Succeeded)
+            {
+                return Failure(CoverFailures.For(outcome));
+            }
+        }
+
+        return ApplicationResult<TitleCoverChangedResponse>.Success(new TitleCoverChangedResponse(titleId.ToString()));
+    }
+
+    private static ApplicationResult<TitleCoverChangedResponse> Failure(ApplicationErrorDefinition definition) =>
+        ApplicationResult<TitleCoverChangedResponse>.Failure(
+            new ApplicationError(definition, Operation, CoverFailures.NoMetadata));
+}

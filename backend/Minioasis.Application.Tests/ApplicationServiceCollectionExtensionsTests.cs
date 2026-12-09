@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Members.UseCases;
@@ -47,6 +48,19 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IReturnBookUseCase), typeof(ReturnBookUseCase))]
     [InlineData(typeof(IListRecentReturnsUseCase), typeof(ListRecentReturnsUseCase))]
     public void Registers_each_loan_and_return_use_case_per_request(Type service, Type implementation)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
+        Assert.Equal(implementation, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(IStoreTitleCoverUseCase), typeof(StoreTitleCoverUseCase))]
+    [InlineData(typeof(IGetTitleCoverUseCase), typeof(GetTitleCoverUseCase))]
+    [InlineData(typeof(IDeleteTitleCoverUseCase), typeof(DeleteTitleCoverUseCase))]
+    public void Registers_each_cover_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();
 

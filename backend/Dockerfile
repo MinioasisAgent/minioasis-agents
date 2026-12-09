@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-12-08
+# Last Updated: 2026-12-09
 
 # The backend's image: Minioasis.Api, published for Release. CI builds it
 # and publishes it to ghcr.io (.github/workflows/publish-images.yml), and
@@ -25,8 +25,8 @@ COPY --from=build /app .
 # on a port that many installations choose for Koha's staff interface.
 # ASP.NET Core also reads other settings that can set the address, such as
 # URLS, DOTNET_URLS, and Kestrel__Endpoints__Http__Url. docker-compose.yml sets
-# ASPNETCORE_URLS again and passes the container only the seven MINIOASIS_*
-# names from .env, so that no other name in .env reaches the backend.
+# ASPNETCORE_URLS again and passes the container only the MINIOASIS_* names
+# that it lists, so that no other name in .env reaches the backend.
 ENV ASPNETCORE_URLS=http://127.0.0.1:5000 \
     ASPNETCORE_HTTP_PORTS=
 

@@ -262,10 +262,11 @@ describe("names, card numbers, and dates", () => {
 });
 
 describe("Recent returns", () => {
-  test("each row shows the date and time, title, barcode, member, and due date", () => {
+  test("each row carries the title's number for the cover, and shows the date and time, title, barcode, member, and due date", () => {
     expect(returnRows([recent], "Asia/Kuala_Lumpur")).toEqual([
       {
         key: expect.any(String) as string,
+        titleId: "12",
         returnedAt: "2026-12-08 10:15",
         title: "The Little Prince",
         barcode: "30001",
@@ -289,13 +290,32 @@ describe("Recent returns", () => {
       "UTC",
     );
 
-    expect(row).toMatchObject({ title: dash, barcode: dash, member: dash });
+    expect(row).toMatchObject({
+      titleId: null,
+      title: dash,
+      barcode: dash,
+      member: dash,
+    });
   });
 
   test("rows keep the order of the answer and have distinct keys", () => {
     const rows = returnRows([recent, recent], "UTC");
 
     expect(new Set(rows.map((row) => row.key)).size).toBe(2);
+  });
+
+  test("a new return on top leaves the keys of the earlier rows unchanged, so that their covers are not loaded again", () => {
+    const earlier = returnRows([recent], "UTC");
+    const newer: RecentReturn = {
+      ...recent,
+      barcode: "30002",
+      returnedAt: "2026-12-08T10:20:00+08:00",
+    };
+
+    const after = returnRows([newer, recent], "UTC");
+
+    expect(after[1]?.key).toBe(earlier[0]?.key);
+    expect(after[0]?.key).not.toBe(earlier[0]?.key);
   });
 
   test("a reload keeps the rows shown until the new list arrives", () => {

@@ -22,6 +22,10 @@ import {
  * The member's page, `/members/{id}` (brief 003, part 2, steps 4 and 8), with
  * the sections "Lend a book" and "Books on loan" below the member's details
  * (brief 007, part 2), and the button "Edit" (brief 009, part 2, step 1).
+ *
+ * The page is as wide as the other list pages, so that every column of
+ * "Books on loan" fits (brief 012 added the column "Cover"). The panels, the
+ * member's details, and "Lend a book" keep the narrow column `max-w-2xl`.
  */
 export function MemberPage() {
   const { id = "" } = useParams();
@@ -29,11 +33,11 @@ export function MemberPage() {
   const added = readMemberAdded(state);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex max-w-7xl flex-col gap-6">
       <h1 className="text-page-title">Member</h1>
       {added !== undefined && <MemberAddedPanel added={added} />}
       {readChangesSaved(state) && (
-        <Alert role="status" variant="success">
+        <Alert role="status" variant="success" className="max-w-2xl">
           <CircleCheckIcon aria-hidden="true" />
           <AlertTitle>Changes saved</AlertTitle>
         </Alert>
@@ -49,7 +53,11 @@ function MemberAddedPanel({ added }: { added: MemberAdded }) {
   const notConfirmed = added.enrolmentFeePayment === "not_confirmed";
 
   return (
-    <Alert role="status" variant={notConfirmed ? "warning" : "success"}>
+    <Alert
+      role="status"
+      variant={notConfirmed ? "warning" : "success"}
+      className="max-w-2xl"
+    >
       {notConfirmed ? (
         <TriangleAlertIcon aria-hidden="true" />
       ) : (
@@ -143,7 +151,7 @@ function MemberRecordView({ id }: { id: string }) {
   // failure that "Try again" may resolve.
   return (
     <>
-      {content}
+      <div className="flex max-w-2xl flex-col gap-6">{content}</div>
       {state.kind !== "not-found" && <MemberLoans memberId={id} />}
     </>
   );

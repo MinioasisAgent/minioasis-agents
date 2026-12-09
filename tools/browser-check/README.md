@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-09
 
 # Browser-check helpers
 
@@ -14,7 +14,7 @@ Both use Python 3; `access_standin.py` also needs the package `cryptography`. Ne
 
 ## Start order
 
-Start the test Koha machine first (`scripts/test-koha-machine.sh start`), and stop it when the check is done.
+Start the test Koha machine first (`scripts/test-koha-machine.sh start`) and the throwaway file storage (`scripts/test-storage.sh start`, `docs/running.md`), and stop both when the check is done.
 
 1. `python3 -I tools/browser-check/cf_forwarder.py 8099`
 2. `STANDIN_WORK_DIR=/tmp/standin STANDIN_AUDIENCE=check-audience STANDIN_EMAIL=staff@example.org python3 -I tools/browser-check/access_standin.py`
@@ -31,6 +31,9 @@ Start the test Koha machine first (`scripts/test-koha-machine.sh start`), and st
    MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN=https://localhost:8443 \
    MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE=check-audience \
    MINIOASIS_CLOUDFLARE_ACCESS_EMAIL=staff@example.org \
+   MINIOASIS_STORAGE_URL=http://127.0.0.1:5101/s3 \
+   MINIOASIS_STORAGE_ACCESS_KEY_ID=minioasis-test-storage-key-id \
+   MINIOASIS_STORAGE_SECRET_ACCESS_KEY=minioasis-test-storage-secret-not-a-real-secret \
    dotnet run --project Minioasis.Api --no-launch-profile
    ```
 

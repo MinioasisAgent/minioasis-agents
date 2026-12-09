@@ -134,6 +134,7 @@ describe("Books on loan", () => {
     const later = {
       ...loan,
       itemId: "7",
+      bibliographicRecordId: null,
       title: "Animal Farm",
       barcode: "MO-0002",
       checkoutDate: "2026-11-01",
@@ -144,6 +145,7 @@ describe("Books on loan", () => {
     expect(loanRows([loan, later])).toEqual([
       {
         key: "232",
+        titleId: "233",
         number: 1,
         title: "The Little Prince",
         barcode: "MO-0001",
@@ -154,6 +156,7 @@ describe("Books on loan", () => {
       },
       {
         key: "7",
+        titleId: null,
         number: 2,
         title: "Animal Farm",
         barcode: "MO-0002",
