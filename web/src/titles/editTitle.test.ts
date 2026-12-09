@@ -1,0 +1,312 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { noAnswer, type Failure } from "@/api/failure";
+import type { Outcome } from "@/api/settle";
+import type { Language, MaterialType, TitleRecord } from "./answers";
+import { copyEditEnter } from "./CopyListRow";
+import {
+  choicesWithHeldValue,
+  copyEditProblems,
+  copyEditView,
+  copyRemovalView,
+  editTitlePageState,
+  formValuesOfTitle,
+  readTitleRemoved,
+  removalReloadsCopies,
+  removeCopyQuestion,
+  scanOrTypeBarcodeMessage,
+  titleRemovedState,
+} from "./editTitle";
+import { deleteCopy, deleteTitle, updateCopy, updateTitle } from "./titleApi";
+import {
+  barcodeMessage,
+  newCopyRequest,
+  newTitleRequest,
+  shelfMarkMessage,
+  titleFormProblems,
+} from "./titleForm";
+
+/** Brief 014, part 2: the edit title page, and the edit and remove of a copy and of a title. */
+
+// The API client is replaced, so that each test gives the answer that the
+// backend would give.
+const client = vi.hoisted(() => ({ PUT: vi.fn(), DELETE: vi.fn() }));
+vi.mock("@/api/api", () => ({ api: client }));
+
+beforeEach(() => {
+  client.PUT.mockReset();
+  client.DELETE.mockReset();
+});
+
+const book: MaterialType = { id: "BK", name: "Book" };
+const chinese: Language = { id: "chi", name: "Chinese" };
+
+const record: TitleRecord = {
+  id: "42",
+  title: "光之書",
+  materialType: book,
+  isbn: "9789570812345",
+  classMark: null,
+  author: "羅智成",
+  publisher: null,
+  subject: "",
+  language: chinese,
+  binding: "thread-bound",
+  copies: [{ id: "17", barcode: "B000123", shelfMark: null }],
+};
+
+const failed = (failure: Failure): Outcome<never> => ({ ok: false, failure });
+const ok = <T>(data: T): Outcome<T> => ({ ok: true, data });
+
+const problem = (status: number, code: string, title: string): Failure => ({
+  kind: "problem",
+  status,
+  title,
+  code,
+});
+const notFound = problem(404, "titles.not_found", "Title not found");
+const serverFailures: Failure[] = [
+  { kind: "internal", status: 500, traceId: "trace" },
+  { kind: "internal", status: 502 },
+  { kind: "internal", status: 503 },
+  noAnswer,
+];
+
+const noContent = () => ({
+  data: undefined,
+  response: new Response(null, { status: 204 }),
+});
+
+test("the form is filled in with the title's values, and a value that Koha does not hold is empty (step 1)", () => {
+  expect(formValuesOfTitle(record)).toEqual({
+    title: "光之書",
+    materialTypeId: "BK",
+    isbn: "9789570812345",
+    classMark: "",
+    author: "羅智成",
+    publisher: "",
+    subject: "",
+    languageId: "chi",
+    binding: "thread-bound",
+    copies: [],
+  });
+  expect(
+    formValuesOfTitle({
+      ...record,
+      title: null,
+      materialType: null,
+      language: null,
+      binding: null,
+    }),
+  ).toMatchObject({
+    title: "",
+    materialTypeId: "",
+    languageId: "",
+    binding: "",
+  });
+});
+
+test("a value that is not in its list is an extra choice '{code} (not in the list)'; a value in the list adds none (rule 3)", () => {
+  expect(choicesWithHeldValue([book], "BK")).toEqual([book]);
+  expect(choicesWithHeldValue([book], null)).toEqual([book]);
+  expect(choicesWithHeldValue([book], "MAP")).toEqual([
+    book,
+    { id: "MAP", name: "MAP (not in the list)" },
+  ]);
+});
+
+test("the page loads until all three arrive; a missing title shows without Try again; no material types shows the message (step 1)", () => {
+  const lists = [ok([book]), ok([chinese])] as const;
+
+  expect(editTitlePageState(failed(notFound), ...lists)).toEqual({
+    kind: "not-found",
+    failure: notFound,
+  });
+  expect(editTitlePageState(failed(noAnswer), ...lists)).toEqual({
+    kind: "failed",
+    failure: noAnswer,
+  });
+  expect(editTitlePageState(ok(record), ok([book]), failed(noAnswer))).toEqual({
+    kind: "failed",
+    failure: noAnswer,
+  });
+  expect(editTitlePageState(ok(record), ok([]), ok([chinese]))).toEqual({
+    kind: "empty",
+  });
+
+  const migrated: TitleRecord = {
+    ...record,
+    materialType: { id: "MAP", name: "MAP" },
+    language: { id: "tib", name: "tib" },
+    binding: "Leather",
+  };
+  const ready = editTitlePageState(ok(migrated), ...lists);
+  expect(ready.kind === "ready" && ready.choices).toEqual({
+    materialTypes: [book, { id: "MAP", name: "MAP (not in the list)" }],
+    languages: [chinese, { id: "tib", name: "tib (not in the list)" }],
+    bindings: [
+      { id: "paperback", name: "Paperback" },
+      { id: "hardcover", name: "Hardcover" },
+      { id: "thread-bound", name: "Thread-bound" },
+      { id: "spiral", name: "Spiral" },
+      { id: "Leather", name: "Leather (not in the list)" },
+    ],
+  });
+});
+
+test("a title with values that are not in their lists passes the form's checks and is sent with them, so that they are kept (rule 2)", () => {
+  const values = formValuesOfTitle({
+    ...record,
+    materialType: { id: "MAP", name: "MAP" },
+    language: { id: "tib", name: "tib" },
+    binding: "Leather",
+  });
+
+  expect(titleFormProblems(values)).toEqual({});
+  expect(newTitleRequest(values)).toMatchObject({
+    materialTypeId: "MAP",
+    languageId: "tib",
+    binding: "Leather",
+  });
+});
+
+test("Save changes sends the form to PUT /api/v1/titles/{id}; an emptied field is left out, which removes it (step 2)", async () => {
+  client.PUT.mockResolvedValue(noContent());
+  const values = { ...formValuesOfTitle(record), isbn: "  " };
+
+  expect(await updateTitle("42", newTitleRequest(values))).toEqual({
+    ok: true,
+    data: undefined,
+  });
+  expect(client.PUT).toHaveBeenCalledTimes(1);
+  const [route, options] = client.PUT.mock.calls[0] as [
+    string,
+    { params: unknown; body: Record<string, unknown> },
+  ];
+  expect(route).toBe("/api/v1/titles/{id}");
+  expect(options.params).toEqual({ path: { id: "42" } });
+  expect(options.body).not.toHaveProperty("isbn");
+  expect(options.body).toMatchObject({
+    title: "光之書",
+    binding: "thread-bound",
+  });
+});
+
+test("an empty Barcode of a copy's edit shows 'Scan or type a barcode.'; the other checks are those of a copy (step 4)", () => {
+  expect(copyEditProblems("  ", "")).toEqual({
+    barcode: scanOrTypeBarcodeMessage,
+  });
+  expect(copyEditProblems("B".repeat(33), "S".repeat(256))).toEqual({
+    barcode: barcodeMessage,
+    shelfMark: shelfMarkMessage,
+  });
+  expect(copyEditProblems("B000124", "")).toEqual({});
+});
+
+test("a copy's Save sends the barcode and shelf mark to PUT .../copies/{copyId}; an empty shelf mark is left out (step 4)", async () => {
+  client.PUT.mockResolvedValue(noContent());
+
+  expect(await updateCopy("42", "17", newCopyRequest("B000124", " "))).toEqual({
+    ok: true,
+    data: undefined,
+  });
+  expect(client.PUT).toHaveBeenCalledWith(
+    "/api/v1/titles/{id}/copies/{copyId}",
+    {
+      params: { path: { id: "42", copyId: "17" } },
+      body: { barcode: "B000124" },
+    },
+  );
+});
+
+test("after a copy's Save, a success leaves the edit; a refusal keeps it; a server failure or no usable answer may not have saved (step 4)", () => {
+  expect(copyEditView(ok(undefined))).toEqual({ kind: "saved" });
+
+  const inUse = problem(409, "titles.barcode_in_use", "Barcode already in use");
+  expect(copyEditView(failed(inUse))).toEqual({
+    kind: "refused",
+    failure: inUse,
+  });
+  for (const failure of serverFailures) {
+    expect(copyEditView(failed(failure))).toEqual({
+      kind: "unknown",
+      failure,
+    });
+  }
+});
+
+test("Enter in a copy's Barcode moves to Shelf mark, so that a scanner's Enter saves nothing; Enter in Shelf mark saves", () => {
+  expect(copyEditEnter("barcode")).toBe("move-to-shelf-mark");
+  expect(copyEditEnter("shelfMark")).toBe("save");
+});
+
+test("Remove asks with the copy's barcode, and sends DELETE .../copies/{copyId} (step 5)", async () => {
+  client.DELETE.mockResolvedValue(noContent());
+
+  expect(removeCopyQuestion("B000123")).toBe(
+    "Remove the copy with barcode B000123?",
+  );
+  expect(await deleteCopy("42", "17")).toEqual({ ok: true, data: undefined });
+  expect(client.DELETE).toHaveBeenCalledWith(
+    "/api/v1/titles/{id}/copies/{copyId}",
+    { params: { path: { id: "42", copyId: "17" } } },
+  );
+});
+
+test("after a removal, and after a server failure or no usable answer, the list reloads; a refusal keeps it (step 5)", () => {
+  const removed = copyRemovalView(ok(undefined));
+  expect(removed).toEqual({ kind: "removed" });
+  expect(removalReloadsCopies(removed)).toBe(true);
+
+  for (const failure of serverFailures) {
+    const view = copyRemovalView(failed(failure));
+    expect(view).toEqual({ kind: "unknown", failure });
+    expect(removalReloadsCopies(view)).toBe(true);
+  }
+
+  const onLoan = problem(409, "titles.copy_on_loan", "Copy on loan");
+  const refused = copyRemovalView(failed(onLoan));
+  expect(refused).toMatchObject({ kind: "refused", failure: onLoan });
+  expect(removalReloadsCopies(refused)).toBe(false);
+
+  // A copy that Koha no longer has goes from the list.
+  const gone = problem(404, "titles.copy_not_found", "Copy not found");
+  expect(removalReloadsCopies(copyRemovalView(failed(gone)))).toBe(true);
+});
+
+test("Remove title sends DELETE /api/v1/titles/{id}, and only a removal opens the add title page with Title removed (step 6)", async () => {
+  client.DELETE.mockResolvedValue(noContent());
+
+  expect(await deleteTitle("42")).toEqual({ ok: true, data: undefined });
+  expect(client.DELETE).toHaveBeenCalledWith("/api/v1/titles/{id}", {
+    params: { path: { id: "42" } },
+  });
+  expect(readTitleRemoved(titleRemovedState)).toBe(true);
+  expect(readTitleRemoved(undefined)).toBe(false);
+  expect(readTitleRemoved({ titleRemoved: "yes" })).toBe(false);
+});
+
+test("a refused removal of a title is a failure with the backend's text (step 6)", async () => {
+  const body = {
+    title: "Title has copies",
+    detail: "Remove its copies first.",
+    code: "titles.has_copies",
+  };
+  client.DELETE.mockResolvedValue({
+    error: body,
+    response: new Response(JSON.stringify(body), {
+      status: 409,
+      headers: { "Content-Type": "application/problem+json" },
+    }),
+  });
+
+  expect(await deleteTitle("42")).toEqual({
+    ok: false,
+    failure: { kind: "problem", status: 409, ...body },
+  });
+});
+
+test("a removal whose answer is lost has no answer", async () => {
+  client.DELETE.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  expect(await deleteTitle("42")).toEqual({ ok: false, failure: noAnswer });
+});
