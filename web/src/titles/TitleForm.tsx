@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
   type Ref,
   type SyntheticEvent,
 } from "react";
@@ -13,11 +12,6 @@ import { useNavigate } from "react-router";
 import type { Failure } from "@/api/failure";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { putCover, type PreparedPhoto } from "@/covers/coverApi";
 import { PhotoFileInput } from "@/covers/PhotoFileInput";
 import { preparePhotoInBrowser, type Preparation } from "@/covers/preparePhoto";
@@ -31,6 +25,12 @@ import {
   titleMayHaveBeenAddedText,
 } from "./saveTitle";
 import { addCopy, addTitle } from "./titleApi";
+import {
+  TitleFields,
+  titleFieldKit,
+  useTitleFocus,
+  type FocusRequest,
+} from "./TitleFields";
 import {
   bindings,
   copiesToSend,
@@ -52,14 +52,6 @@ type PhotoChoice =
   | { kind: "preparing"; preparation: Promise<Preparation> }
   | { kind: "ready"; photo: PreparedPhoto }
   | { kind: "failed"; message: string };
-
-/** Where the focus goes next: the first field that fails a check, a new copy row, or the place that a refused title chose. */
-type FocusRequest =
-  | { kind: "field"; field: TitleFormField }
-  | { kind: "after-failure"; field: TitleFormField | undefined };
-
-/** Marks the element that holds a field's label, control, and message. */
-const fieldAttribute = "data-title-field";
 
 /**
  * The add title form with its failure panel (brief 013, part 2, steps 2, 5,
@@ -111,26 +103,7 @@ export function TitleForm({
     };
   }, []);
 
-  useEffect(() => {
-    if (focusRequest === undefined) {
-      return;
-    }
-    if (focusRequest.kind === "field") {
-      const control = controls.current[focusRequest.field];
-      control?.focus();
-      control
-        ?.closest(`[${fieldAttribute}]`)
-        ?.scrollIntoView({ block: "nearest" });
-      return;
-    }
-    // After a refused title, the panel above the form is shown first.
-    window.scrollTo({ top: 0, behavior: "instant" });
-    if (focusRequest.field === undefined) {
-      failurePanel.current?.focus({ preventScroll: true });
-    } else {
-      controls.current[focusRequest.field]?.focus({ preventScroll: true });
-    }
-  }, [focusRequest]);
+  useTitleFocus(focusRequest, controls, failurePanel);
 
   /** Changes the form, unless it waits for an answer: what is on screen is what was sent. */
   function update(change: (current: TitleFormValues) => TitleFormValues) {
@@ -242,65 +215,8 @@ export function TitleForm({
   const problems: Problems<TitleFormField> = pressed
     ? titleFormProblems(values)
     : {};
-  const controlId = (field: TitleFormField) => `${formId}-${field}`;
-  const messageId = (field: TitleFormField) => `${formId}-${field}-message`;
-  const marks = (field: TitleFormField) => ({
-    id: controlId(field),
-    ref: (element: HTMLElement | null) => {
-      controls.current[field] = element;
-    },
-    "aria-invalid":
-      problems[field] !== undefined || field === invalidField || undefined,
-    "aria-describedby":
-      problems[field] === undefined ? undefined : messageId(field),
-  });
-  const message = (field: TitleFormField) =>
-    problems[field] === undefined ? null : (
-      <p id={messageId(field)} className="text-small text-destructive">
-        {problems[field]}
-      </p>
-    );
-  const fieldBox = (
-    field: TitleFormField,
-    children: ReactNode,
-    className = "",
-  ) => (
-    <div
-      className={`flex flex-col gap-1.5 ${className}`}
-      {...{ [fieldAttribute]: field }}
-    >
-      {children}
-      {message(field)}
-    </div>
-  );
-
-  type TextField =
-    "title" | "isbn" | "classMark" | "author" | "publisher" | "subject";
-  const textField = (
-    field: TextField,
-    label: string,
-    required = false,
-    className = "",
-  ) =>
-    fieldBox(
-      field,
-      <>
-        <Label htmlFor={controlId(field)}>{label}</Label>
-        <Input
-          type="text"
-          autoComplete="off"
-          value={values[field]}
-          readOnly={sending}
-          onChange={(event) => {
-            const value = event.target.value;
-            update((current) => ({ ...current, [field]: value }));
-          }}
-          aria-required={required || undefined}
-          {...marks(field)}
-        />
-      </>,
-      className,
-    );
+  const kit = titleFieldKit({ formId, problems, invalidField, controls });
+  const { marks, fieldBox } = kit;
 
   const setRow = (key: number, change: Partial<CopyRow>) => {
     update((current) => ({
@@ -323,86 +239,17 @@ export function TitleForm({
         onSubmit={(event) => void submit(event)}
         className="flex flex-col gap-6"
       >
-        <div className="grid grid-cols-3 items-start gap-x-6 gap-y-2.5">
-          {textField("title", "Title", true, "col-span-2")}
-          {fieldBox(
-            "materialTypeId",
-            <>
-              <Label htmlFor={controlId("materialTypeId")}>Material type</Label>
-              {/* A select has no read-only state: a change while the form
-                  waits is ignored. */}
-              <NativeSelect
-                value={values.materialTypeId}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  update((current) => ({ ...current, materialTypeId: value }));
-                }}
-                aria-readonly={sending || undefined}
-                aria-required
-                {...marks("materialTypeId")}
-              >
-                <NativeSelectOption value="">
-                  Choose a material type
-                </NativeSelectOption>
-                {materialTypes.map((type) => (
-                  <NativeSelectOption key={type.id} value={type.id}>
-                    {type.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </>,
-          )}
-          {textField("isbn", "ISBN")}
-          {textField("classMark", "Class mark")}
-          {textField("author", "Author")}
-          {textField("publisher", "Publisher")}
-          {textField("subject", "Subject")}
-          {fieldBox(
-            "languageId",
-            <>
-              <Label htmlFor={controlId("languageId")}>Language</Label>
-              <NativeSelect
-                value={values.languageId}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  update((current) => ({ ...current, languageId: value }));
-                }}
-                aria-readonly={sending || undefined}
-                {...marks("languageId")}
-              >
-                <NativeSelectOption value="">Not given</NativeSelectOption>
-                {languages.map((language) => (
-                  <NativeSelectOption key={language.id} value={language.id}>
-                    {language.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </>,
-          )}
-          {fieldBox(
-            "binding",
-            <>
-              <Label htmlFor={controlId("binding")}>Binding</Label>
-              <NativeSelect
-                value={values.binding}
-                onChange={(event) => {
-                  const value = bindings.find(
-                    (binding) => binding.id === event.target.value,
-                  )?.id;
-                  update((current) => ({ ...current, binding: value ?? "" }));
-                }}
-                aria-readonly={sending || undefined}
-                {...marks("binding")}
-              >
-                <NativeSelectOption value="">Not given</NativeSelectOption>
-                {bindings.map((binding) => (
-                  <NativeSelectOption key={binding.id} value={binding.id}>
-                    {binding.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </>,
-          )}
+        <TitleFields
+          kit={kit}
+          values={values}
+          sending={sending}
+          materialTypes={materialTypes}
+          languages={languages}
+          bindings={bindings}
+          onChange={(field, value) => {
+            update((current) => ({ ...current, [field]: value }));
+          }}
+        >
           <CoverPhotoField
             photo={photo}
             onChoose={() => {
@@ -413,7 +260,7 @@ export function TitleForm({
             onRemove={removePhoto}
           />
           <PhotoFileInput ref={fileInput} onFile={choosePhoto} />
-        </div>
+        </TitleFields>
 
         <fieldset className="flex flex-col gap-2.5">
           <legend className="mb-1.5 text-section-title">Copies</legend>

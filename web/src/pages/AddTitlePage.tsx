@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { CircleCheckIcon } from "lucide-react";
+import { useLocation } from "react-router";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { readTitleRemoved, titleRemovedText } from "@/titles/editTitle";
 import { RecentTitles } from "@/titles/RecentTitles";
 import { TitleForm } from "@/titles/TitleForm";
 import { loadTitleLists } from "@/titles/titleApi";
@@ -11,8 +14,13 @@ import {
   type TitleListsState,
 } from "@/titles/titleForm";
 
-/** The add title page, `/titles/new` (brief 013, part 2, steps 2 to 9). */
+/**
+ * The add title page, `/titles/new` (brief 013, part 2, steps 2 to 9). After
+ * a title is removed, it shows the panel "Title removed" (brief 014, part 2,
+ * step 6).
+ */
 export function AddTitlePage() {
+  const removed = readTitleRemoved(useLocation().state);
   const [attempt, setAttempt] = useState(0);
   const [lists, setLists] = useState<TitleListsState | undefined>(undefined);
   // A new number loads "Recently added titles" again (step 9).
@@ -40,6 +48,12 @@ export function AddTitlePage() {
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <h1 className="text-page-title">Add title</h1>
+      {removed && (
+        <Alert role="status" variant="success" className="max-w-2xl">
+          <CircleCheckIcon aria-hidden="true" />
+          <AlertTitle>{titleRemovedText}</AlertTitle>
+        </Alert>
+      )}
       <AddTitleContent
         lists={lists}
         onTryAgain={tryAgain}

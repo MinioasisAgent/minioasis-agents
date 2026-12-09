@@ -1,20 +1,37 @@
 import { useId, useRef, useState, type SyntheticEvent } from "react";
+import { CircleCheckIcon } from "lucide-react";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
-import { AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import type { Copy } from "./answers";
-import { addCopy } from "./titleApi";
+import { CopyListRow } from "./CopyListRow";
+import {
+  copyMayHaveBeenRemovedText,
+  copyRemovalView,
+  copyRemovedText,
+  removalReloadsCopies,
+  removeCopyQuestion,
+  type CopyRemovalView,
+} from "./editTitle";
+import { addCopy, deleteCopy } from "./titleApi";
 import {
   addCopyView,
   copyCell,
@@ -28,8 +45,9 @@ export const noCopiesText = "No copies yet.";
 
 /**
  * The section "Copies" of the title's page: the list of copies and, below it,
- * the form "Add a copy" (brief 013, part 2, step 10). `copies` is
- * `undefined` until the title has loaded.
+ * the form "Add a copy" (brief 013, part 2, step 10). Each row has "Edit"
+ * and "Remove" (brief 014, part 2, steps 4 and 5). `copies` is `undefined`
+ * until the title has loaded.
  */
 export function TitleCopies({
   titleId,
@@ -45,6 +63,29 @@ export function TitleCopies({
   onCopiesChanged: () => void;
 }) {
   const headingId = useId();
+  // The copy that staff chose to remove, while the question shows.
+  const [toRemove, setToRemove] = useState<Copy | undefined>();
+  const [removal, setRemoval] = useState<CopyRemovalView>({ kind: "none" });
+  const [removing, setRemoving] = useState(false);
+  // Set at once, so that one press is one request (FE-007).
+  const removingNow = useRef(false);
+
+  async function remove(copy: Copy) {
+    if (removingNow.current) {
+      return;
+    }
+    removingNow.current = true;
+    setRemoving(true);
+    setRemoval({ kind: "none" });
+    const outcome = await deleteCopy(titleId, copy.id);
+    removingNow.current = false;
+    setRemoving(false);
+    const next = copyRemovalView(outcome);
+    setRemoval(next);
+    if (removalReloadsCopies(next)) {
+      onCopiesChanged();
+    }
+  }
 
   let list;
   if (reloadFailure !== undefined) {
@@ -66,16 +107,24 @@ export function TitleCopies({
           <TableRow>
             <TableHead>Barcode</TableHead>
             <TableHead>Shelf mark</TableHead>
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {(copies ?? []).map((copy) => (
-            <TableRow key={copy.id}>
-              <TableCell>{copyCell(copy.barcode)}</TableCell>
-              <TableCell className="whitespace-normal">
-                {copyCell(copy.shelfMark)}
-              </TableCell>
-            </TableRow>
+            <CopyListRow
+              key={copy.id}
+              titleId={titleId}
+              copy={copy}
+              onSaved={onCopiesChanged}
+              onRemove={() => {
+                if (!removingNow.current) {
+                  setToRemove(copy);
+                }
+              }}
+            />
           ))}
         </TableBody>
       </Table>
@@ -87,10 +136,72 @@ export function TitleCopies({
       <h2 id={headingId} className="text-section-title">
         Copies
       </h2>
+      {removing && (
+        <p role="status" className="text-muted-foreground">
+          Removing the copy…
+        </p>
+      )}
+      <CopyRemovalPanel view={removal} />
       {list}
+      <Dialog
+        open={toRemove !== undefined}
+        onOpenChange={(open) => {
+          if (!open) {
+            setToRemove(undefined);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {removeCopyQuestion(copyCell(toRemove?.barcode ?? null))}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const copy = toRemove;
+                setToRemove(undefined);
+                if (copy !== undefined) {
+                  void remove(copy);
+                }
+              }}
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AddCopyForm titleId={titleId} onCopiesChanged={onCopiesChanged} />
     </section>
   );
+}
+
+/** What the last removal of a copy left above the list (brief 014, part 2, step 5). */
+export function CopyRemovalPanel({ view }: { view: CopyRemovalView }) {
+  switch (view.kind) {
+    case "none":
+      return null;
+    case "removed":
+      return (
+        <Alert role="status" variant="success" className="max-w-2xl">
+          <CircleCheckIcon aria-hidden="true" />
+          <AlertTitle>{copyRemovedText}</AlertTitle>
+        </Alert>
+      );
+    case "refused":
+      return <FailureAlert failure={view.failure} />;
+    case "unknown":
+      return (
+        <FailureAlert failure={view.failure}>
+          <AlertDescription>{copyMayHaveBeenRemovedText}</AlertDescription>
+        </FailureAlert>
+      );
+  }
 }
 
 type CopyField = "barcode" | "shelfMark";
