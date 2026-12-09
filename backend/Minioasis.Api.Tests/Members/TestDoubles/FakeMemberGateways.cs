@@ -8,11 +8,12 @@ namespace Minioasis.Api.Tests.Members.TestDoubles;
 
 /// <summary>
 /// The four gateways of add member, and the read of the circulation rules that the list of member types also makes
-/// since brief 004, and the search of brief 006, answering with what the test sets and recording each call.
+/// since brief 004, the search of brief 006, and the read and the change of brief 009, answering with what the test sets
+/// and recording each call.
 /// </summary>
 internal sealed class FakeMemberGateways
     : IListPatronCategoriesGateway, IListMemberGroupsGateway, IAddMemberGateway, IGetMemberGateway, IListMemberTypeLimitsGateway,
-    ISearchMembersGateway
+    ISearchMembersGateway, IUpdateMemberGateway
 {
     private int calls;
     private int ruleReads;
@@ -51,6 +52,21 @@ internal sealed class FakeMemberGateways
 
     /// <summary>The answer to a search (brief 006), no member by default.</summary>
     public SearchMembersGatewayResult Search { get; set; } = SearchMembersGatewayResult.Listed(0, []);
+
+    /// <summary>The patron that the read before an edit finds (brief 009), a member of the type M3 by default.</summary>
+    public StoredMemberGatewayResult Stored
+    {
+        get; set;
+    } = StoredMemberGatewayResult.Found(new StoredMember("M3", "MAIN"));
+
+    /// <summary>The outcome of the change of a member (brief 009).</summary>
+    public UpdateMemberOutcome Updated { get; set; } = UpdateMemberOutcome.Updated;
+
+    /// <summary>The member, the number, and the library of the last change.</summary>
+    public (MemberId Id, NewMember Member, string LibraryCode)? LastUpdate
+    {
+        get; private set;
+    }
 
     /// <summary>The number of calls to any of the gateways, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
@@ -136,6 +152,24 @@ internal sealed class FakeMemberGateways
         LastSearch = search;
         LastExcludedCategoryCodes = excludedCategoryCodes;
         return Task.FromResult(Search);
+    }
+
+    public Task<StoredMemberGatewayResult> ReadMemberAsync(MemberId memberId, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        LastMemberId = memberId;
+        return Task.FromResult(Stored);
+    }
+
+    public Task<UpdateMemberOutcome> UpdateMemberAsync(
+        MemberId memberId,
+        NewMember member,
+        string libraryCode,
+        CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        LastUpdate = (memberId, member, libraryCode);
+        return Task.FromResult(Updated);
     }
 
     public static MemberId Id(int value) =>
