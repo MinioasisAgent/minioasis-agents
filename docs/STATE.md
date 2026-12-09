@@ -30,7 +30,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- No brief is in work. Briefs 005 and 006 are built, and their `ready/` branches wait for the maintainer's transfer. The maintainer chooses the next capability (`docs/ROADMAP.md`).
+- Brief 007, lend a book (`docs/briefs/007-lend-a-book.md`), is a `draft` and waits for the maintainer's acceptance. Briefs 005 and 006 are built, and their `ready/` branches wait for the maintainer's transfer.
 - Check in is set aside (`docs/ROADMAP.md`).
 
 ## Recent decisions

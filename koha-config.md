@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-08
 
 # Koha configuration
 
@@ -77,3 +77,27 @@ These preferences decide what the overdue fine does in Koha. Minioasis works wit
 | `ManualRenewalPeriodBase` | Whether the renewal days of a member type count from the loan's due date or from the day of the renewal. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-04): the service account created the category `SPIKE` with a name, an enrolment fee of 30, a membership length of 12 months, and the category type "Adult" (201); it set and read the seven circulation rules of brief 004 for `SPIKE`, all libraries, and all item types (200); a new patron of `SPIKE`, created directly in Koha, owed 30 at once, and Koha refused a loan with "Checkout not authorized (DEBT)" until a payment of 30 was recorded.
+
+## 4. Lend a book
+
+Needed by brief 007 (`docs/briefs/007-lend-a-book.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `circulate: circulate_remaining_permissions`, which a superlibrarian has. | `POST /checkouts` requires it. |
+
+Minioasis refuses every loan that Koha would allow only after a confirmation (brief 007, part 3, rule 5). These preferences decide which loans need a confirmation, and therefore which loans Minioasis refuses. Minioasis works with any value; the maintainer chooses.
+
+| System preference | Effect in Minioasis |
+| --- | --- |
+| `AllFinesNeedOverride` | On: a member who owes any amount is refused. Off: only a debt above `noissuescharge` is refused. |
+| `CheckPrevCheckout` | On: a member who borrowed the same title before is refused. |
+| `CircConfirmItemParts` | On: a book with accompanying materials is refused. |
+| `AllowMultipleIssuesOnABiblio` | Off: a member cannot borrow a second copy of a title. |
+| `AutoReturnCheckedOutItems` | On: a book on loan to another member is returned from them and lent. Off: it is refused. |
+| `IssueLostItem` | `alert` or `nothing`: a lost book is lent. `confirm` or `block`: it is refused. |
+| `OverduesBlockCirc` | `noblock`: a member with overdue books may borrow. `block` or `confirmation`: the member is refused. |
+
+`AllowTooManyOverride` and `AllowFineOverride` make no difference: a member over the book limit or over `noissuescharge` is refused either way.
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-08): the service account lent a book (201, due in 14 days), and was refused for an expired member, a book already on loan to the same member, and a book on loan to another member. `GET /sysprefs` read: `AllowTooManyOverride` 1, `AllowFineOverride` 0, `AllFinesNeedOverride` 1, `CheckPrevCheckout` `hardno`, `CircConfirmItemParts` 0, `AllowMultipleIssuesOnABiblio` 1, `AutoReturnCheckedOutItems` 0, `IssueLostItem` `alert`, `OverduesBlockCirc` `noblock`, `noissuescharge` 5. So on the test Koha, a member who owes any amount cannot borrow; setting `AllFinesNeedOverride` to 0 changes that.
