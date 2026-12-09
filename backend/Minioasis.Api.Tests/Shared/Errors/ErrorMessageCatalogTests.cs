@@ -300,6 +300,29 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal(new Dictionary<string, string> { ["reasons"] = "no reason given" }, catalog.Get("loans.refused").Defaults);
     }
 
+    /// <summary>The titles and details of brief 008, part 3, word for word.</summary>
+    public static TheoryData<string, string, string> ReturnMessages => new()
+    {
+        { "returns.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "returns.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
+        { "returns.book_not_found", "Book not found", "No book has the barcode {barcode}." },
+        { "returns.not_on_loan", "Not on loan", "The book with barcode {barcode} is not on loan." },
+        { "returns.refused", "Return refused", "Koha did not return the book with barcode {barcode}. Tell the maintainer." },
+    };
+
+    [Theory]
+    [MemberData(nameof(ReturnMessages))]
+    public void The_shipped_message_file_holds_each_message_of_brief_008(string code, string title, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        var message = catalog.Get(code);
+        Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
     [Fact]
     public void Behavior_003_17_refuses_a_conflict_definition_without_a_message()
     {

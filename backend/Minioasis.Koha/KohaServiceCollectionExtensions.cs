@@ -5,11 +5,13 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Members.Abstractions;
+using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Members.Adapters;
+using Minioasis.Koha.Returns.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
@@ -72,6 +74,8 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<ISetMemberTypeLimitsGateway>(provider => provider.GetRequiredService<KohaMemberTypeLimitsAdapter>());
         services.AddScoped<ILendBookGateway, KohaLendBookAdapter>();
         services.AddScoped<IListMemberLoansGateway, KohaListMemberLoansAdapter>();
+        services.AddScoped<IReturnBookGateway, KohaReturnBookAdapter>();
+        services.AddScoped<IListRecentReturnsGateway, KohaListRecentReturnsAdapter>();
         return services;
     }
 

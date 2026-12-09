@@ -3,6 +3,7 @@ import {
   LayoutDashboardIcon,
   SearchIcon,
   TagsIcon,
+  Undo2Icon,
   UserPlusIcon,
 } from "lucide-react";
 import { NavLink } from "react-router";
@@ -46,6 +47,21 @@ export function Sidebar() {
             <NavLink to="/members/new" className={entryClassName}>
               <UserPlusIcon aria-hidden="true" className="size-4" />
               Add member
+            </NavLink>
+          </li>
+        </ul>
+
+        <div id="sidebar-circulation" className={groupHeadingClassName}>
+          Circulation
+        </div>
+        <ul
+          aria-labelledby="sidebar-circulation"
+          className="flex flex-col gap-0.5"
+        >
+          <li>
+            <NavLink to="/returns" className={entryClassName}>
+              <Undo2Icon aria-hidden="true" className="size-4" />
+              Return books
             </NavLink>
           </li>
         </ul>

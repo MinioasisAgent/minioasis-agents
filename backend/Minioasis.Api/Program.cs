@@ -2,6 +2,7 @@ using Minioasis.Api.Authentication;
 using Minioasis.Api.Items.Endpoints;
 using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Members.Endpoints;
+using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application;
 using Minioasis.Koha;
@@ -24,5 +25,6 @@ app.UseRouting();
 app.MapItemEndpoints();
 app.MapMemberEndpoints();
 app.MapLoanEndpoints();
+app.MapReturnEndpoints();
 
 app.Run();

@@ -240,6 +240,140 @@
       }
     },
     "/checkouts": {
+      "get": {
+        "x-mojo-to": "Checkouts#list",
+        "operationId": "listCheckouts",
+        "tags": [
+          "checkouts"
+        ],
+        "summary": "List checkouts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_qp"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/match"
+          },
+          {
+            "$ref": "#/components/parameters/order_by"
+          },
+          {
+            "$ref": "#/components/parameters/q_param"
+          },
+          {
+            "$ref": "#/components/parameters/request_id_header"
+          },
+          {
+            "name": "checked_in",
+            "in": "query",
+            "description": "By default, current checkouts are returned, when this is true then checked in checkouts are returned as result.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "x-koha-embed",
+            "in": "header",
+            "required": false,
+            "description": "Embed list sent as a request header",
+            "style": "simple",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "booking",
+                  "issuer",
+                  "item",
+                  "item.biblio",
+                  "library",
+                  "patron",
+                  "renewals"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of checkouts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/checkouts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Patron not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": [
+            {
+              "circulate": "circulate_remaining_permissions"
+            },
+            {
+              "circulate": "manage_bookings"
+            }
+          ]
+        },
+        "description": "**Required permissions:**\n- `circulate`: `circulate_remaining_permissions`\n- `circulate`: `manage_bookings`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      },
       "post": {
         "x-mojo-to": "Checkouts#add",
         "operationId": "addCheckout",
@@ -681,6 +815,13 @@
           "audio_alerts",
           "catalog_concerns"
         ],
+        "additionalProperties": false
+      },
+      "checkouts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/checkout"
+        },
         "additionalProperties": false
       }
     },

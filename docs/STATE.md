@@ -31,7 +31,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- Brief 008, return books (`docs/briefs/008-return-books.md`), was accepted on 2026-12-09 and is being built. Before its test Koha checks run, the maintainer turns on `HoldsAutoFill` in the test Koha (`koha-config.md`, section 5).
+- Brief 008, return books (`docs/briefs/008-return-books.md`), was accepted on 2026-12-09 and is being built. `HoldsAutoFill` is on in the test Koha since 2026-12-09.
 
 ## Recent decisions
 
