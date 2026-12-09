@@ -2,6 +2,7 @@ using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Requests;
 using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Members.UseCases;
+using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using System.Globalization;
 using System.Net;

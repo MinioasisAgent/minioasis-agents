@@ -1,10 +1,11 @@
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Members.Errors;
 using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Responses;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Members.UseCases;
 
@@ -44,13 +45,13 @@ internal sealed class ListMemberTypesUseCase(
         var memberTypes = MemberListRules.MemberTypes(result.Entries)
             .Select(category => ToResponse(category, limitsByCode.GetValueOrDefault(category.Code, StoredMemberTypeLimits.NotSet)));
         return ApplicationResult<IReadOnlyList<MemberTypeResponse>>.Success(
-            MemberListRules.Ordered(memberTypes, type => type.Name, type => type.Id));
+            ListRules.Ordered(memberTypes, type => type.Name, type => type.Id));
     }
 
     private static MemberTypeResponse ToResponse(PatronCategory category, StoredMemberTypeLimits limits) =>
         new(
             category.Code,
-            MemberListRules.NameOrCode(category.Name, category.Code),
+            ListRules.NameOrCode(category.Name, category.Code),
             category.EnrolmentFee,
             category.MembershipMonths,
             limits.BookLimit,
@@ -61,5 +62,5 @@ internal sealed class ListMemberTypesUseCase(
 
     private static ApplicationResult<IReadOnlyList<MemberTypeResponse>> Failure(ListOutcome outcome) =>
         ApplicationResult<IReadOnlyList<MemberTypeResponse>>.Failure(
-            new ApplicationError(MemberListRules.ErrorOf(outcome), MemberOperationNames.ListTypes, NoMetadata));
+            new ApplicationError(ListRules.ErrorOf(outcome), MemberOperationNames.ListTypes, NoMetadata));
 }

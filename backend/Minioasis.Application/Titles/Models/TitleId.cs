@@ -1,10 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
-namespace Minioasis.Application.Covers.Models;
+namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
-/// The Koha number of a title (the biblionumber): a whole number from 1 to 2147483647 (brief 012, rule 1).
+/// The Koha number of a title (the biblionumber): a whole number from 1 to 2147483647 (brief 012, rule 1; brief 013,
+/// rule 1). It also names the title's cover.
 /// </summary>
 public sealed record TitleId
 {
@@ -29,6 +30,13 @@ public sealed record TitleId
             && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
                 ? new TitleId(value)
                 : null;
+        return titleId is not null;
+    }
+
+    /// <summary>Accepts a positive number, such as one that Koha returned.</summary>
+    public static bool TryCreate(int value, [NotNullWhen(true)] out TitleId? titleId)
+    {
+        titleId = value > 0 ? new TitleId(value) : null;
         return titleId is not null;
     }
 

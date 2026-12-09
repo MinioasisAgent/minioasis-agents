@@ -1,6 +1,7 @@
 using Minioasis.Application.Members.Errors;
 using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Requests;
+using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Tests.Members.TestDoubles;
 using Xunit;
 

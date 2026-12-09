@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Outcomes;
 using Minioasis.Application.Members.Results;
+using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json.Nodes;

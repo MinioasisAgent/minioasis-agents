@@ -1,4 +1,5 @@
 using Minioasis.Application.Covers.Models;
+using Minioasis.Application.Titles.Models;
 using Xunit;
 
 namespace Minioasis.Files.Tests.Shared.TestDoubles;

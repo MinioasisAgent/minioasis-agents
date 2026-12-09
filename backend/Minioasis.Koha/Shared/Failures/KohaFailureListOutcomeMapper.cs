@@ -1,7 +1,6 @@
-using Minioasis.Application.Members.Outcomes;
-using Minioasis.Koha.Shared.Failures;
+using Minioasis.Application.Shared.Outcomes;
 
-namespace Minioasis.Koha.Members.Adapters;
+namespace Minioasis.Koha.Shared.Failures;
 
 /// <summary>
 /// Converts a <see cref="KohaFailure"/> into the outcome of a list gateway.

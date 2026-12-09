@@ -1,0 +1,81 @@
+using Minioasis.Api.Shared.Errors;
+using Minioasis.Api.Titles.Requests;
+using Minioasis.Application.Titles.Requests;
+using Minioasis.Application.Titles.UseCases;
+
+namespace Minioasis.Api.Titles.Endpoints;
+
+/// <summary>
+/// The six routes of brief 013, part 3. The use cases' responses have the shapes of the contract's schemas.
+/// </summary>
+internal static class TitleEndpoints
+{
+    public static IEndpointRouteBuilder MapTitleEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/v1/material-types", ListMaterialTypesAsync);
+        endpoints.MapGet("/api/v1/languages", ListLanguagesAsync);
+        endpoints.MapPost("/api/v1/titles", AddTitleAsync);
+        endpoints.MapGet("/api/v1/titles/recent", ListRecentTitlesAsync);
+        endpoints.MapGet("/api/v1/titles/{id}", GetTitleAsync);
+        endpoints.MapPost("/api/v1/titles/{id}/copies", AddCopyAsync);
+        return endpoints;
+    }
+
+    private static async Task<IResult> ListMaterialTypesAsync(
+        IListMaterialTypesUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
+
+    private static async Task<IResult> ListLanguagesAsync(
+        IListLanguagesUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
+
+    private static async Task<IResult> AddTitleAsync(
+        IAddTitleUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonTitleRequestMapper.ReadAddTitleAsync(context.Request, cancellationToken);
+        return mapper.Map(
+            await useCase.ExecuteAsync(request, cancellationToken),
+            context,
+            created => created,
+            StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> ListRecentTitlesAsync(
+        IListRecentTitlesUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
+
+    private static async Task<IResult> GetTitleAsync(
+        string id,
+        IGetTitleUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(new GetTitleRequest(id), cancellationToken), context);
+
+    private static async Task<IResult> AddCopyAsync(
+        string id,
+        IAddCopyUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonTitleRequestMapper.ReadAddCopyAsync(id, context.Request, cancellationToken);
+        return mapper.Map(
+            await useCase.ExecuteAsync(request, cancellationToken),
+            context,
+            copy => copy,
+            StatusCodes.Status201Created);
+    }
+}

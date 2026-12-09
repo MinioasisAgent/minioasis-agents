@@ -1,7 +1,7 @@
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Members.Models;
 using Minioasis.Application.Members.Outcomes;
-using Minioasis.Application.Members.Results;
+using Minioasis.Application.Shared.Results;
 using System.Collections.Concurrent;
 
 namespace Minioasis.Api.Tests.Members.TestDoubles;

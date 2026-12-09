@@ -1,10 +1,10 @@
 using Minioasis.Application.Covers.Abstractions;
 using Minioasis.Application.Covers.Errors;
-using Minioasis.Application.Covers.Models;
 using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Covers.UseCases;
 

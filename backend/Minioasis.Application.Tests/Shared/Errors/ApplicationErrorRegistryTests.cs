@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_012()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_013()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -119,6 +119,21 @@ public sealed class ApplicationErrorRegistryTests
             ["returns.refused"] = ApplicationErrorCategory.Conflict,
             ["returns.reservation_not_set_aside"] = ApplicationErrorCategory.Unexpected,
             ["system.unexpected"] = ApplicationErrorCategory.Unexpected,
+            ["titles.barcode_in_use"] = ApplicationErrorCategory.Conflict,
+            ["titles.invalid_author"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_barcode"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_binding"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_class_mark"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_identifier"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_isbn"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_language"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_material_type"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_publisher"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_shelf_mark"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_subject"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_title"] = ApplicationErrorCategory.Validation,
+            ["titles.not_found"] = ApplicationErrorCategory.NotFound,
         };
 
         Assert.Equal(

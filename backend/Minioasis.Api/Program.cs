@@ -5,6 +5,7 @@ using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Members.Endpoints;
 using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Errors;
+using Minioasis.Api.Titles.Endpoints;
 using Minioasis.Application;
 using Minioasis.Files;
 using Minioasis.Koha;
@@ -30,5 +31,6 @@ app.MapMemberEndpoints();
 app.MapLoanEndpoints();
 app.MapCoverEndpoints();
 app.MapReturnEndpoints();
+app.MapTitleEndpoints();
 
 app.Run();

@@ -5,6 +5,7 @@ using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Members.Abstractions;
 using Minioasis.Application.Returns.Abstractions;
+using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
@@ -14,6 +15,7 @@ using Minioasis.Koha.Returns.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
+using Minioasis.Koha.Titles.Adapters;
 using Xunit;
 
 namespace Minioasis.Koha.Tests;
@@ -116,6 +118,20 @@ public sealed class KohaServiceCollectionExtensionsTests
 
         Assert.IsType<KohaReturnBookAdapter>(scope.ServiceProvider.GetRequiredService<IReturnBookGateway>());
         Assert.IsType<KohaListRecentReturnsAdapter>(scope.ServiceProvider.GetRequiredService<IListRecentReturnsGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_six_title_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaListMaterialTypesAdapter>(scope.ServiceProvider.GetRequiredService<IListMaterialTypesGateway>());
+        Assert.IsType<KohaListLanguagesAdapter>(scope.ServiceProvider.GetRequiredService<IListLanguagesGateway>());
+        Assert.IsType<KohaAddTitleAdapter>(scope.ServiceProvider.GetRequiredService<IAddTitleGateway>());
+        Assert.IsType<KohaListRecentTitlesAdapter>(scope.ServiceProvider.GetRequiredService<IListRecentTitlesGateway>());
+        Assert.IsType<KohaGetTitleAdapter>(scope.ServiceProvider.GetRequiredService<IGetTitleGateway>());
+        Assert.IsType<KohaAddCopyAdapter>(scope.ServiceProvider.GetRequiredService<IAddCopyGateway>());
     }
 
     [Fact]
