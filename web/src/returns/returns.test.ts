@@ -304,6 +304,20 @@ describe("Recent returns", () => {
     expect(new Set(rows.map((row) => row.key)).size).toBe(2);
   });
 
+  test("a new return on top leaves the keys of the earlier rows unchanged, so that their covers are not loaded again", () => {
+    const earlier = returnRows([recent], "UTC");
+    const newer: RecentReturn = {
+      ...recent,
+      barcode: "30002",
+      returnedAt: "2026-12-08T10:20:00+08:00",
+    };
+
+    const after = returnRows([newer, recent], "UTC");
+
+    expect(after[1]?.key).toBe(earlier[0]?.key);
+    expect(after[0]?.key).not.toBe(earlier[0]?.key);
+  });
+
   test("a reload keeps the rows shown until the new list arrives", () => {
     const loaded: ReturnsList = { state: "loaded", returns: [recent] };
 

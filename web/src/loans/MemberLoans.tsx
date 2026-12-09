@@ -132,7 +132,10 @@ function LendBook({
   const empty = view.kind === "empty";
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section
+      aria-labelledby={headingId}
+      className="flex max-w-2xl flex-col gap-4"
+    >
       <h2 id={headingId} className="text-section-title">
         Lend a book
       </h2>

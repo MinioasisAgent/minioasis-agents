@@ -73,6 +73,7 @@ start() {
     -e DB_INSTALL_ROLES=true \
     -e STORAGE_BACKEND=file \
     -e FILE_STORAGE_BACKEND_PATH=/var/lib/storage \
+    -e GLOBAL_S3_BUCKET=minioasis \
     -e REGION=local \
     -e S3_PROTOCOL_ACCESS_KEY_ID="$access_key_id" \
     -e S3_PROTOCOL_ACCESS_KEY_SECRET="$secret_access_key" \
