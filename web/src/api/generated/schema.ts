@@ -248,9 +248,17 @@ export interface paths {
          * @description Brief 013. Reads the bibliographic record as MARC-in-JSON, its items, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).
          */
         get: operations["getTitle"];
-        put?: never;
+        /**
+         * Change a title
+         * @description Brief 014. Validates the body as addTitle does, reads the record as MARC-in-JSON, changes only the places that brief 013, rule 7, names, and writes the whole record back. Then sets the item type of every copy whose type differs from the title's material type. Sending the same body again is safe and completes copies that a failure left out (brief 014, rules 3 and 4).
+         */
+        put: operations["updateTitle"];
         post?: never;
-        delete?: never;
+        /**
+         * Remove a title that has no copies
+         * @description Brief 014. Deletes the bibliographic record in Koha, then the title's cover photo. A failure to delete the cover is logged and does not change the response (brief 014, rule 7).
+         */
+        delete: operations["deleteTitle"];
         options?: never;
         head?: never;
         patch?: never;
@@ -271,6 +279,30 @@ export interface paths {
          */
         post: operations["addCopy"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/{id}/copies/{copyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a copy's barcode and shelf mark
+         * @description Brief 014. Sends only the barcode and the shelf mark to Koha, which keeps every other value of the copy. Sending the same body again is safe.
+         */
+        put: operations["updateCopy"];
+        post?: never;
+        /**
+         * Remove a copy
+         * @description Brief 014. Reads the copy to confirm that it belongs to the title, then deletes it in Koha. Koha refuses a copy that is on loan or reserved (brief 014, rule 6).
+         */
+        delete: operations["deleteCopy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2173,6 +2205,202 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    updateTitle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "光之書",
+                 *       "materialTypeId": "BK",
+                 *       "isbn": "9789570812345",
+                 *       "classMark": "851.486",
+                 *       "author": "羅智成",
+                 *       "publisher": "聯經",
+                 *       "subject": "現代詩",
+                 *       "languageId": "chi",
+                 *       "binding": "hardcover"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewTitle"];
+            };
+        };
+        responses: {
+            /** @description The title and its copies hold the new values. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not valid (checked first), or a field is not valid, as for addTitle. Each title and detail is in brief 013, part 3. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid title",
+                     *       "detail": "The title must have from 1 to 255 characters.",
+                     *       "code": "titles.invalid_title",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_binding";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no title with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Title not found",
+                     *       "detail": "No title was found with identifier 42.",
+                     *       "code": "titles.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deleteTitle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha no longer holds the title. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a valid Koha title number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid title identifier",
+                     *       "detail": "The title identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "titles.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no title with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Title not found",
+                     *       "detail": "No title was found with identifier 42.",
+                     *       "code": "titles.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.not_found";
+                    };
+                };
+            };
+            /** @description The title still has copies. Nothing was deleted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Title has copies",
+                     *       "detail": "Remove its copies first.",
+                     *       "code": "titles.has_copies",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "titles.has_copies";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     addCopy: {
         parameters: {
             query?: never;
@@ -2285,6 +2513,228 @@ export interface operations {
                         status: 409;
                         /** @constant */
                         code: "titles.barcode_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    updateCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.
+                 * @example 17
+                 */
+                copyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "B000124",
+                 *       "shelfMark": "851.486 8563:2"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCopy"];
+            };
+        };
+        responses: {
+            /** @description The copy holds the new values. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id or a field is not valid. The ids are checked first, then the fields in the order of the properties of NewCopy. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "The barcode must have from 1 to 32 characters.",
+                     *       "code": "titles.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no such title (titles.not_found), or the title has no copy with this number (titles.copy_not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy was found with identifier 17.",
+                     *       "code": "titles.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "titles.not_found" | "titles.copy_not_found";
+                    };
+                };
+            };
+            /** @description Another copy already has this barcode. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Barcode already in use",
+                     *       "detail": "Another copy already has the barcode B000124.",
+                     *       "code": "titles.barcode_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "titles.barcode_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deleteCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.
+                 * @example 17
+                 */
+                copyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha no longer holds the copy. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid copy identifier",
+                     *       "detail": "The copy identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_copy_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no such title (titles.not_found), or the title has no copy with this number (titles.copy_not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy was found with identifier 17.",
+                     *       "code": "titles.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "titles.not_found" | "titles.copy_not_found";
+                    };
+                };
+            };
+            /** @description Koha refused to delete the copy. Nothing was deleted. Each title and detail is in brief 014, part 3. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Copy on loan",
+                     *       "detail": "This copy is on loan. Return it first.",
+                     *       "code": "titles.copy_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "titles.copy_on_loan" | "titles.copy_reserved" | "titles.copy_not_removed";
                     };
                 };
             };

@@ -24,7 +24,7 @@ The order below is a proposal. The maintainer decides it.
 | 009 | Edit member | `docs/briefs/009-edit-member.md` | Staff change a member's record, member type and IC included, from the member's page, with the add member form. The maintainer's choice of 2026-12-08. A change of member type charges no fee. |
 | 012 | Cover photo of a title | `docs/briefs/012-cover-photo.md` | Staff add, replace, and remove one cover photo per title, and lists show its thumbnail. The maintainer's design of 2026-12-09: Minioasis's first own storage, a new project `Minioasis.Files` over the S3 protocol, and self-hosted Supabase Storage. The storage, the four routes, and the thumbnails in "Books on loan" and "Recent returns" are built (2026-12-09). Not built yet: the cover on the title's page, with add, replace, and remove (part 2, steps 1 to 6), because the title's page comes from brief 013. |
 | 013 | Add a title and its copies | `docs/briefs/013-add-title.md` | Staff add a title, with or without copies, and add copies to an existing title on the title's page. The maintainer's choice of 2026-12-09. The title's page also completes the cover photo of brief 012, part 2, steps 1 to 6. |
-| 014 | Edit a title, and edit or remove a copy | none yet | The maintainer asked on 2026-12-09 that staff edit a title independently of its copies, and edit or remove each copy. It is built after brief 013. |
+| 014 | Edit a title, and edit or remove a copy | `docs/briefs/014-edit-title.md` | The maintainer asked on 2026-12-09 that staff edit a title independently of its copies, edit or remove each copy, and remove a title that has no copies. A new material type is also written to the title's copies. It is built after brief 013. |
 
 ## Ideas not yet scheduled
 
