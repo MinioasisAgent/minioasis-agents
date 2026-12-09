@@ -1029,6 +1029,126 @@
           ]
         },
         "description": "**Required permissions:**\n- `borrowers`: `list_borrowers`\n- `borrowers`: `edit_borrowers`"
+      },
+      "put": {
+        "x-mojo-to": "Patrons#update",
+        "operationId": "updatePatron",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "Update patron",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          },
+          {
+            "name": "x-koha-embed",
+            "in": "header",
+            "required": false,
+            "description": "Embed list sent as a request header",
+            "style": "simple",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "extended_attributes"
+                ]
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/patron"
+              }
+            }
+          },
+          "description": "A JSON object containing new information about existing patron",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A successfully updated patron",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/patron"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n  * `invalid_attribute_type`\n  * `attribute_not_unique`\n  * `non_repeatable_attribute`\n  * `missing_mandatory_attribute`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict in updating resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "borrowers": "edit_borrowers"
+          }
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`"
       }
     },
     "/patrons/{patron_id}/account/credits": {

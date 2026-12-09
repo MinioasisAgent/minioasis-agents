@@ -28,6 +28,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [Theory]
     [InlineData(typeof(IAddMemberUseCase), typeof(AddMemberUseCase))]
     [InlineData(typeof(IGetMemberUseCase), typeof(GetMemberUseCase))]
+    [InlineData(typeof(IUpdateMemberUseCase), typeof(UpdateMemberUseCase))]
     [InlineData(typeof(IListMemberTypesUseCase), typeof(ListMemberTypesUseCase))]
     [InlineData(typeof(IListMemberGroupsUseCase), typeof(ListMemberGroupsUseCase))]
     [InlineData(typeof(IAddMemberTypeUseCase), typeof(AddMemberTypeUseCase))]
