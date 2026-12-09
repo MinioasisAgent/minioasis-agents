@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
-import { useLocation, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { MemberLoans } from "@/loans/MemberLoans";
 import {
   enrolmentFeeLine,
   paymentNotConfirmedWarning,
 } from "@/members/display";
+import { readChangesSaved } from "@/members/editMember";
 import { loadMember, loadMemberLists } from "@/members/memberApi";
 import { readMemberAdded, type MemberAdded } from "@/members/memberAdded";
 import {
@@ -20,16 +21,23 @@ import {
 /**
  * The member's page, `/members/{id}` (brief 003, part 2, steps 4 and 8), with
  * the sections "Lend a book" and "Books on loan" below the member's details
- * (brief 007, part 2).
+ * (brief 007, part 2), and the button "Edit" (brief 009, part 2, step 1).
  */
 export function MemberPage() {
   const { id = "" } = useParams();
-  const added = readMemberAdded(useLocation().state);
+  const state: unknown = useLocation().state;
+  const added = readMemberAdded(state);
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <h1 className="text-page-title">Member</h1>
       {added !== undefined && <MemberAddedPanel added={added} />}
+      {readChangesSaved(state) && (
+        <Alert role="status" variant="success">
+          <CircleCheckIcon aria-hidden="true" />
+          <AlertTitle>Changes saved</AlertTitle>
+        </Alert>
+      )}
       {/* A new key for each member, so that nothing of another member stays. */}
       <MemberRecordView key={id} id={id} />
     </div>
@@ -99,23 +107,34 @@ function MemberRecordView({ id }: { id: string }) {
   } else {
     // While the record loads, the labels show with no value.
     content = (
-      <dl
-        aria-busy={state.kind === "loading" || undefined}
-        className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2"
-      >
-        {state.rows.map((row) => (
-          <div key={row.label} className="contents">
-            <dt className="text-label text-muted-foreground">{row.label}</dt>
-            <dd className="break-words whitespace-pre-wrap">
-              {row.lines.map((line, index) => (
-                <span key={index} className="block">
-                  {line}
-                </span>
-              ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <>
+        <dl
+          aria-busy={state.kind === "loading" || undefined}
+          className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2"
+        >
+          {state.rows.map((row) => (
+            <div key={row.label} className="contents">
+              <dt className="text-label text-muted-foreground">{row.label}</dt>
+              <dd className="break-words whitespace-pre-wrap">
+                {row.lines.map((line, index) => (
+                  <span key={index} className="block">
+                    {line}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <Link
+          to={`/members/${encodeURIComponent(id)}/edit`}
+          className={buttonVariants({
+            variant: "outline",
+            className: "self-start",
+          })}
+        >
+          Edit
+        </Link>
+      </>
     );
   }
 

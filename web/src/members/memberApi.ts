@@ -1,5 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
+import { isNoContent } from "@/memberTypes/memberTypeApi";
 import {
   isAddedMember,
   isMemberGroupList,
@@ -14,7 +15,7 @@ import {
   type NewMember,
 } from "./answers";
 
-/** The four calls of brief 003 and the search of brief 006, through the one API client (FE-005). */
+/** The four calls of brief 003, the search of brief 006, and the edit of brief 009, through the one API client (FE-005). */
 
 export function loadMemberLists(
   signal: AbortSignal,
@@ -49,6 +50,25 @@ export function addMember(member: NewMember): Promise<Outcome<AddedMember>> {
   return settle(
     () => api.POST("/api/v1/members", { body: member }),
     isAddedMember,
+  );
+}
+
+/**
+ * Sends the edit of a member (brief 009). The answer, a 204, has no body. Like
+ * the add, it takes no abort signal, so that a request that Koha may already
+ * be working on always runs to its end.
+ */
+export function updateMember(
+  id: string,
+  member: NewMember,
+): Promise<Outcome<undefined>> {
+  return settle(
+    () =>
+      api.PUT("/api/v1/members/{id}", {
+        params: { path: { id } },
+        body: member,
+      }),
+    isNoContent,
   );
 }
 
