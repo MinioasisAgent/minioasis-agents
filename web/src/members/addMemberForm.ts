@@ -184,25 +184,29 @@ function isEmailShape(email: string): boolean {
 
 /**
  * The form's values after staff changed `field`, with Expiry Date set from the
- * membership length (brief 004, part 2, step 10). While the form waits for an
- * answer, nothing changes, so that what is on screen is what was sent (brief
- * 005, part 2, step 6).
+ * membership length (brief 004, part 2, step 10). On the edit member form,
+ * choosing a member type leaves Expiry Date as it is (brief 009, part 2,
+ * step 2). While the form waits for an answer, nothing changes, so that what
+ * is on screen is what was sent (brief 005, part 2, step 6).
  */
 export function valuesAfterChange<Field extends MemberField>(
   values: MemberFormValues,
   field: Field,
   value: MemberFormValues[Field],
   memberTypes: readonly MemberType[],
-  sending: boolean,
+  {
+    sending,
+    memberTypeSetsExpiry,
+  }: { sending: boolean; memberTypeSetsExpiry: boolean },
 ): MemberFormValues {
   if (sending) {
     return values;
   }
-  return withMembershipExpiry(
-    { ...values, [field]: value },
-    field,
-    memberTypes,
-  );
+  const changed = { ...values, [field]: value };
+  if (field === "memberTypeId" && !memberTypeSetsExpiry) {
+    return changed;
+  }
+  return withMembershipExpiry(changed, field, memberTypes);
 }
 
 /**

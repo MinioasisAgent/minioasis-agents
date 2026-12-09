@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AppShell } from "@/app/AppShell";
 import { AddMemberPage } from "@/pages/AddMemberPage";
+import { EditMemberPage } from "@/pages/EditMemberPage";
 import { FindMemberPage } from "@/pages/FindMemberPage";
 import { HomePage } from "@/pages/HomePage";
 import { MemberPage } from "@/pages/MemberPage";
@@ -17,6 +18,7 @@ export function App() {
           <Route path="members" element={<FindMemberPage />} />
           <Route path="members/new" element={<AddMemberPage />} />
           <Route path="members/:id" element={<MemberPage />} />
+          <Route path="members/:id/edit" element={<EditMemberPage />} />
           <Route path="member-types" element={<MemberTypesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

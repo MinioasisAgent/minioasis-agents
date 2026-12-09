@@ -289,7 +289,7 @@ describe("valuesAfterChange", () => {
       "memberTypeId",
       "ADULT",
       [twelveMonths],
-      false,
+      { sending: false, memberTypeSetsExpiry: true },
     );
     expect(after.expiryDate).toBe("2027-12-04");
     expect(memberFormProblems(after)).toEqual({});
@@ -297,15 +297,26 @@ describe("valuesAfterChange", () => {
 
   test("nothing changes while the form waits for an answer (brief 005, step 6)", () => {
     expect(
-      valuesAfterChange(filled, "memberTypeId", "ADULT", [twelveMonths], true),
+      valuesAfterChange(filled, "memberTypeId", "ADULT", [twelveMonths], {
+        sending: true,
+        memberTypeSetsExpiry: true,
+      }),
     ).toBe(filled);
-    expect(valuesAfterChange(filled, "firstName", "Ali", [], true)).toBe(
-      filled,
-    );
+    expect(
+      valuesAfterChange(filled, "firstName", "Ali", [], {
+        sending: true,
+        memberTypeSetsExpiry: true,
+      }),
+    ).toBe(filled);
   });
 
   test("a change of a text field changes that field only", () => {
-    expect(valuesAfterChange(filled, "firstName", "Ali", [], false)).toEqual({
+    expect(
+      valuesAfterChange(filled, "firstName", "Ali", [], {
+        sending: false,
+        memberTypeSetsExpiry: true,
+      }),
+    ).toEqual({
       ...filled,
       firstName: "Ali",
     });
