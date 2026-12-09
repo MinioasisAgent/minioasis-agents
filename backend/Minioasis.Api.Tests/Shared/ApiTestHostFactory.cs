@@ -10,7 +10,7 @@ using Minioasis.Api.Tests.Shared.TestDoubles;
 namespace Minioasis.Api.Tests.Shared;
 
 /// <summary>
-/// The one way Api tests start the application (TS-009): dummy Koha and Cloudflare Access settings, Cloudflare's key
+/// The one way Api tests start the application (TS-009): dummy Koha, Cloudflare Access, and storage settings, Cloudflare's key
 /// address answered by <see cref="KeySet"/>, settings and service overrides for this host only, the environment name,
 /// and a log the test can read.
 /// </summary>
@@ -36,6 +36,9 @@ internal sealed class ApiTestHostFactory(
         ["MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN"] = StaffTokens.TeamDomain,
         ["MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE"] = StaffTokens.Audience,
         ["MINIOASIS_CLOUDFLARE_ACCESS_EMAIL"] = StaffTokens.Email,
+        ["MINIOASIS_STORAGE_URL"] = "https://storage.test/s3",
+        ["MINIOASIS_STORAGE_ACCESS_KEY_ID"] = "test-storage-key-id",
+        ["MINIOASIS_STORAGE_SECRET_ACCESS_KEY"] = "test-storage-secret",
     };
 
     public CapturingLoggerProvider Logs { get; } = new();

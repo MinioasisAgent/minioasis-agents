@@ -47,6 +47,22 @@ internal sealed partial class ApplicationResultHttpMapper(
         return result.IsSuccess ? Results.NoContent() : MapFailure(result.Error, context);
     }
 
+    /// <summary>
+    /// Maps a success to the result that <paramref name="toResult"/> makes from the use case's response, for an
+    /// operation whose success is not JSON, such as an image, and a failure as <see cref="Map{TResponse}"/> does.
+    /// </summary>
+    public IResult MapToResult<TResponse>(
+        ApplicationResult<TResponse> result,
+        HttpContext context,
+        Func<TResponse, IResult> toResult)
+        where TResponse : class
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(toResult);
+
+        return result.IsSuccess ? toResult(result.Value) : MapFailure(result.Error, context);
+    }
+
     private IResult MapFailure(ApplicationError error, HttpContext context)
     {
         if (!error.Definition.IsClientVisible)

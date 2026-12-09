@@ -55,11 +55,17 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_007()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_012()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
             ["access.keys_unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
+            ["covers.invalid_identifier"] = ApplicationErrorCategory.Validation,
+            ["covers.invalid_photo"] = ApplicationErrorCategory.Validation,
+            ["covers.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["covers.not_found"] = ApplicationErrorCategory.NotFound,
+            ["covers.storage_authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,
+            ["covers.storage_unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
             ["items.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["items.not_found"] = ApplicationErrorCategory.NotFound,
             ["koha.authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,

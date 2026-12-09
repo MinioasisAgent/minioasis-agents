@@ -1,9 +1,11 @@
 using Minioasis.Api.Authentication;
+using Minioasis.Api.Covers.Endpoints;
 using Minioasis.Api.Items.Endpoints;
 using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Members.Endpoints;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application;
+using Minioasis.Files;
 using Minioasis.Koha;
 
 // First, because the library reads the switch once (brief 002, part 7).
@@ -13,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddKohaIntegration(builder.Configuration);
+builder.Services.AddFileStorage(builder.Configuration);
 builder.Services.AddApiErrorContract();
 builder.Services.AddStaffAccess(builder.Configuration);
 
@@ -24,5 +27,6 @@ app.UseRouting();
 app.MapItemEndpoints();
 app.MapMemberEndpoints();
 app.MapLoanEndpoints();
+app.MapCoverEndpoints();
 
 app.Run();

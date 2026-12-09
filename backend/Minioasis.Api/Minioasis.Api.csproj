@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Minioasis.Application/Minioasis.Application.csproj" />
+    <ProjectReference Include="../Minioasis.Files/Minioasis.Files.csproj" />
     <ProjectReference Include="../Minioasis.Koha/Minioasis.Koha.csproj" />
   </ItemGroup>
 
