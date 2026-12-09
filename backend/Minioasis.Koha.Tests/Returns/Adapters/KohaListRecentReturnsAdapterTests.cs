@@ -1,0 +1,147 @@
+using Microsoft.Extensions.Logging;
+using Minioasis.Application.Returns.Abstractions;
+using Minioasis.Application.Returns.Outcomes;
+using Minioasis.Application.Returns.Results;
+using Minioasis.Koha.Tests.Returns.TestDoubles;
+using Minioasis.Koha.Tests.Shared.TestDoubles;
+using System.Globalization;
+using System.Net;
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace Minioasis.Koha.Tests.Returns.Adapters;
+
+public sealed class KohaListRecentReturnsAdapterTests
+{
+    [Fact]
+    public async Task Rule_008_6_asks_for_the_20_newest_returned_loans_with_the_book_and_the_patron()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Checkouts()));
+
+        await ListAsync(host);
+
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(new Uri("https://koha.test/api/v1/checkouts?checked_in=true&_order_by=-checkin_date&_per_page=20"), request.Uri);
+        Assert.Equal(["item.biblio,patron"], request.Headers.GetValues("x-koha-embed"));
+        Assert.Null(request.Body);
+    }
+
+    [Fact]
+    public async Task Rule_008_6_keeps_kohas_order_and_reads_each_loan()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Checkouts(
+            Returned(KohaReturns.Item(232, 233, "MO-0001", "The Little Prince"), KohaReturns.Patron(42), "2026-12-09T16:52:11+08:00"),
+            Returned(KohaReturns.Item(300, 301, "MO-0002", "Emil"), KohaReturns.Patron(43, null, null, "Lim"), "2026-12-09T16:00:00+08:00"))));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(["MO-0001", "MO-0002"], result.Loans.Select(loan => loan.Barcode));
+        var first = result.Loans[0];
+        Assert.Equal((233, "The Little Prince"), (first.BibliographicRecordId, first.Title));
+        Assert.Equal(DateTimeOffset.Parse("2026-12-09T16:52:11+08:00", CultureInfo.InvariantCulture), first.ReturnedAt);
+        Assert.Equal(TimeSpan.FromHours(8), first.ReturnedAt.Offset);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-23T23:59:00+08:00", CultureInfo.InvariantCulture), first.DueAt);
+        Assert.Equal((42, KohaReturns.MemberCardNumber, KohaReturns.MemberFirstName, "Tan"), (first.Member!.Id.Value, first.Member.CardNumber, first.Member.FirstName, first.Member.LastName));
+        var second = result.Loans[1].Member!;
+        Assert.Equal((43, (string?)null, (string?)null, "Lim"), (second.Id.Value, second.CardNumber, second.FirstName, second.LastName));
+    }
+
+    [Fact]
+    public async Task Rule_008_6_a_loan_whose_book_and_patron_koha_no_longer_holds_is_kept_without_them()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Checkouts(Returned(item: null, patron: null))));
+
+        var result = await ListAsync(host);
+
+        var loan = Assert.Single(result.Loans!);
+        Assert.Null(loan.Barcode);
+        Assert.Null(loan.Title);
+        Assert.Null(loan.BibliographicRecordId);
+        Assert.Null(loan.Member);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-09T16:52:11+08:00", CultureInfo.InvariantCulture), loan.ReturnedAt);
+    }
+
+    public static TheoryData<string, string> UnusableAnswers => new()
+    {
+        { "not an array", "{}" },
+        { "not JSON", "<html>" },
+        { "a loan that is not an object", "[1]" },
+        { "a loan without a return date-time", """[{"checkout_id":1,"due_date":"2026-12-23T23:59:00+08:00","item":null,"patron":null}]""" },
+        { "a due date-time without an offset", """[{"checkout_id":1,"checkin_date":"2026-12-09T16:52:11+08:00","due_date":"2026-12-23 23:59:00","item":null,"patron":null}]""" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnusableAnswers))]
+    public async Task An_answer_that_cannot_be_used_is_an_invalid_response_with_no_loans(string name, string json)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.Outcome == ListRecentReturnsOutcome.InvalidResponse, $"{name}: {result.Outcome}");
+        Assert.Null(result.Loans);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, ListRecentReturnsOutcome.Unavailable)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, ListRecentReturnsOutcome.Unavailable)]
+    [InlineData(HttpStatusCode.Forbidden, ListRecentReturnsOutcome.AuthenticationFailed)]
+    [InlineData(HttpStatusCode.BadRequest, ListRecentReturnsOutcome.InvalidResponse)]
+    public async Task Each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, ListRecentReturnsOutcome outcome)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(outcome, result.Outcome);
+        var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Equal((int)status, logged.Values["KohaStatus"]);
+    }
+
+    [Fact]
+    public async Task A_connection_failure_is_unavailable()
+    {
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(ListRecentReturnsOutcome.Unavailable, result.Outcome);
+    }
+
+    [Fact]
+    public async Task The_deadline_expiring_is_unavailable()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return Checkouts();
+        });
+
+        var pending = host.Resolve<IListRecentReturnsGateway>().ListRecentReturnsAsync(CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        Assert.Equal(ListRecentReturnsOutcome.Unavailable, result.Outcome);
+    }
+
+    private static JsonObject Returned(JsonObject? item, JsonObject? patron, string checkinDate = "2026-12-09T16:52:11+08:00")
+    {
+        var checkout = KohaReturns.Checkout(patron, checkinDate);
+        checkout["item"] = item;
+        return checkout;
+    }
+
+    private static HttpResponseMessage Checkouts(params JsonObject[] checkouts) =>
+        KohaResponses.Json(HttpStatusCode.OK, new JsonArray([.. checkouts]).ToJsonString());
+
+    private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
+        (_, _) => Task.FromResult(answer());
+
+    private static Task<ListRecentReturnsGatewayResult> ListAsync(KohaTestHost host) =>
+        host.Resolve<IListRecentReturnsGateway>()
+            .ListRecentReturnsAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+}
