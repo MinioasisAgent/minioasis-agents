@@ -1,0 +1,95 @@
+import { useId, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { PhotoFileInput } from "@/photos/PhotoFileInput";
+import { useObjectUrl } from "@/photos/useObjectUrl";
+import type { PhotoChoice } from "@/photos/usePhotoChoice";
+import { noPortraitText } from "./portraitApi";
+
+/**
+ * The optional portrait of Add patron, beside its fields (brief 018, part 2,
+ * steps 1 to 3): a 120 × 160 pixel box, and the buttons to choose a photo.
+ * Nothing is stored until the patron is added, so "Remove" only clears the
+ * choice. While the form waits for its answer, a press does nothing.
+ */
+export function PortraitField({
+  choice,
+  sending,
+  onFile,
+  onRemove,
+}: {
+  choice: PhotoChoice;
+  sending: boolean;
+  onFile: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const messageId = useId();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const preview = useObjectUrl(
+    choice.kind === "ready" ? choice.photo.standard : undefined,
+  );
+
+  function chooseFile() {
+    if (!sending) {
+      fileInput.current?.click();
+    }
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label="Portrait"
+      className="flex w-40 shrink-0 flex-col items-start gap-2"
+    >
+      <div className="flex h-40 w-30 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+        {preview === undefined ? (
+          <span className="px-2 text-center text-small text-muted-foreground">
+            {noPortraitText}
+          </span>
+        ) : (
+          <img
+            src={preview}
+            alt="Chosen portrait"
+            className="h-full w-full object-cover"
+          />
+        )}
+      </div>
+      <PhotoFileInput ref={fileInput} onFile={onFile} />
+      {choice.kind === "ready" ? (
+        <>
+          <Button variant="outline" onClick={chooseFile}>
+            Replace portrait
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!sending) {
+                onRemove();
+              }
+            }}
+          >
+            Remove
+          </Button>
+        </>
+      ) : (
+        <Button
+          variant="outline"
+          onClick={chooseFile}
+          aria-describedby={choice.kind === "failed" ? messageId : undefined}
+        >
+          Upload portrait
+        </Button>
+      )}
+      {choice.kind === "preparing" && (
+        <p role="status" className="text-small text-muted-foreground">
+          Preparing the portrait…
+        </p>
+      )}
+      {choice.kind === "failed" && (
+        <p id={messageId} role="alert" className="text-small text-destructive">
+          {choice.message}
+        </p>
+      )}
+      <p className="text-small text-muted-foreground">Optional</p>
+    </div>
+  );
+}

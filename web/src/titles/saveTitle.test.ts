@@ -1,8 +1,11 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import type { PreparedPhoto } from "@/covers/coverApi";
-import { tooDetailedMessage, type Preparation } from "@/covers/preparePhoto";
+import {
+  tooDetailedMessage,
+  type Preparation,
+  type PreparedPhoto,
+} from "@/photos/preparePhoto";
 import type { Copy, NewCopy, NewTitle, TitleCreated } from "./answers";
 import {
   createTitleSaver,
