@@ -45,11 +45,14 @@ export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
  * so a reload of the list leaves the edits of other rows as they are.
  */
 export function CopyListRow({
+  number,
   titleId,
   copy,
   onSaved,
   onRemove,
 }: {
+  /** The row's number in the list, shown under "#" (brief 019, part 2, step 11). */
+  number: number;
   titleId: string;
   copy: Copy;
   /** Called after a save, so that the list reloads. */
@@ -148,6 +151,7 @@ export function CopyListRow({
   if (!editing) {
     return (
       <TableRow>
+        <TableCell>{number}</TableCell>
         <TableCell>{copyCell(copy.barcode)}</TableCell>
         <TableCell className="whitespace-normal">
           {copyCell(copy.shelfMark)}
@@ -238,6 +242,7 @@ export function CopyListRow({
   return (
     <>
       <TableRow>
+        <TableCell className="pt-3.5 align-top">{number}</TableCell>
         <TableCell className="align-top">
           {field("barcode", "Barcode")}
         </TableCell>
@@ -265,7 +270,7 @@ export function CopyListRow({
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (
         <TableRow>
-          <TableCell colSpan={3} className="whitespace-normal">
+          <TableCell colSpan={4} className="whitespace-normal">
             <CopyEditFailure view={view} />
           </TableCell>
         </TableRow>

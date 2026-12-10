@@ -45,6 +45,20 @@ const openingTags = (html: string, tag: string) =>
 const button = (html: string, text: string) =>
   new RegExp(`(<button\\b[^>]*>)${text}</button>`).exec(html)?.[1] ?? "";
 
+/**
+ * Besides Add title, the add title page disables only "Remove selected"
+ * while no row is selected (brief 019, part 2, step 3).
+ */
+function expectOnlyAddTitleDisabled(html: string) {
+  const remove = button(html, "Remove selected");
+  expect(remove).toMatch(/\sdisabled[=\s>]/);
+  expectOnlySaveDisabled(
+    html.replace(`${remove}Remove selected</button>`, ""),
+    "Add title",
+    fillInFieldsReason,
+  );
+}
+
 test("the sidebar has the group Catalogue with Add title, between Circulation and Settings (step 1)", () => {
   const html = renderToStaticMarkup(
     createElement(MemoryRouter, null, createElement(Sidebar)),
@@ -81,14 +95,21 @@ test("the add title page draws the whole form, one copy row, and the recent list
   }
   expect(html).toContain("Cover photo");
   expect(button(html, "Add cover photo")).not.toBe("");
-  expect(html).toContain(">Copies</legend>");
+  // The bordered section "Copies" with one empty row (brief 019, step 1).
+  expect(html).toMatch(/<h2\b[^>]*>Copies \(0\)<\/h2>/);
+  expect(html.indexOf(">Remove selected</button>")).toBeLessThan(
+    html.indexOf(">Add copy</button>"),
+  );
+  for (const heading of ["#", "Barcode", "Shelf mark", "Status"]) {
+    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}</th>`));
+  }
   expect(
     openingTags(html, "input").filter((tag) =>
       /aria-label="Barcode of copy/.test(tag),
     ),
   ).toHaveLength(1);
-  expect(button(html, "Remove")).not.toBe("");
-  expect(button(html, "Add another copy")).not.toBe("");
+  expect(html).toContain('aria-label="Select copy 1"');
+  expect(html).toContain('aria-label="Select every copy that is not saved"');
   expect(button(html, "Add title")).toMatch(/type="submit"/);
   // The lists hold only their placeholder until they arrive; Binding is fixed.
   expect(openingTags(html, "option")).toHaveLength(3 + 4);
@@ -98,7 +119,7 @@ test("the add title page draws the whole form, one copy row, and the recent list
   }
   expect(html).not.toContain("Loading");
   expect(html).not.toContain("This field is required.");
-  expectOnlySaveDisabled(html, "Add title", fillInFieldsReason);
+  expectOnlyAddTitleDisabled(html);
 });
 
 test("no material types shows the message in place of the form; a failed list shows Try again above it (step 4)", () => {
@@ -126,7 +147,7 @@ test("no material types shows the message in place of the form; a failed list sh
   expect(failed.indexOf(">Try again</button>")).toBeLessThan(
     failed.indexOf("<form"),
   );
-  expectOnlySaveDisabled(failed, "Add title", fillInFieldsReason);
+  expectOnlyAddTitleDisabled(failed);
 });
 
 const mayHaveBeenAdded =
@@ -171,45 +192,40 @@ test("the title's page draws its labels, cover box, copies, and Add a copy at on
   expect(openingTags(html, "dt")).toHaveLength(9);
   expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(html).toContain(">Copies</h2>");
+  expect(html).toMatch(/<th\b[^>]*>#<\/th>/);
   expect(html).toMatch(/<th\b[^>]*>Barcode<\/th>/);
   expect(html).toMatch(/<th\b[^>]*>Shelf mark<\/th>/);
   expect(html).toContain(">Add a copy</h3>");
+  // The form "Add a copy" stands above the copies (brief 019, step 11).
+  expect(html.indexOf(">Add a copy</h3>")).toBeLessThan(html.indexOf("<table"));
   expect(button(html, "Add copy")).toMatch(/type="submit"/);
   expect(html).not.toContain("Title added");
   expect(html).not.toContain("Loading");
   expectOnlySaveDisabled(html, "Add copy", fillInFieldsReason);
 });
 
-test("after an add, the title's page shows Title added (step 7)", () => {
+test("after an add, the title's page shows Title added (brief 019, step 6)", () => {
   const html = page(
     "/titles/42",
     "/titles/:id",
     createElement(TitlePage),
-    titleAddedState({ copiesNotSaved: [], photoNotSaved: false }),
+    titleAddedState(false),
   );
 
   expect(html).toContain("Title added");
-  expect(html).not.toContain("some parts were not");
+  expect(html).not.toContain("The photo was not saved.");
 });
 
-test("after a partial save, the panel lists each copy with its reason, and the photo (step 8)", () => {
+test("after an add whose photo was not saved, Title added says so (brief 019, step 9)", () => {
   const html = page(
     "/titles/42",
     "/titles/:id",
     createElement(TitlePage),
-    titleAddedState({
-      copiesNotSaved: [
-        { barcode: "B1", reason: "Barcode already in use" },
-        { barcode: "B2", reason: "Internal error" },
-      ],
-      photoNotSaved: true,
-    }),
+    titleAddedState(true),
   );
 
-  expect(html).toContain("The title was saved, but some parts were not.");
-  expect(html).toContain("<li>B1: Barcode already in use</li>");
-  expect(html).toContain("<li>B2: Internal error</li>");
-  expect(html).toContain("Add them again below.");
-  expect(html).toContain("The photo was not saved. Add it again here.");
-  expect(html).not.toContain(">Title added<");
+  expect(html).toContain(">Title added<");
+  expect(html).toContain(
+    "The photo was not saved. Add it again on the title&#x27;s page.",
+  );
 });

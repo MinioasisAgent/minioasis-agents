@@ -4,20 +4,23 @@ import { requiredMessage } from "@/patrons/addPatronForm";
 import {
   barcodeMessage,
   classMarkMessage,
-  copiesToSend,
   copyField,
   copyFieldOfFailure,
   copyProblems,
+  emptyCopyRow,
   emptyTitleForm,
   isbnMessage,
   newCopyRequest,
   newTitleRequest,
   publisherMessage,
+  rowsToSend,
+  sameBarcodeMessage,
   shelfMarkMessage,
   titleFieldOfFailure,
   titleFormProblems,
   titleListsState,
   titleMessage,
+  type CopyRow,
   type TitleFormValues,
 } from "./titleForm";
 
@@ -90,10 +93,10 @@ test("a copy row needs a barcode once it holds any text, and an empty row is ign
   const values: TitleFormValues = {
     ...valid,
     copies: [
-      { key: 0, barcode: "", shelfMark: " " },
-      { key: 1, barcode: "", shelfMark: "851.486" },
-      { key: 2, barcode: "B".repeat(33), shelfMark: "s".repeat(256) },
-      { key: 3, barcode: " B4 ", shelfMark: "" },
+      copyRow(0, "", " "),
+      copyRow(1, "", "851.486"),
+      copyRow(2, "B".repeat(33), "s".repeat(256)),
+      copyRow(3, " B4 ", ""),
     ],
   };
 
@@ -102,11 +105,71 @@ test("a copy row needs a barcode once it holds any text, and an empty row is ign
     [copyField(2, "barcode")]: barcodeMessage,
     [copyField(2, "shelfMark")]: shelfMarkMessage,
   });
-  expect(copiesToSend(values)).toEqual([
-    { barcode: "", shelfMark: "851.486" },
-    { barcode: "B".repeat(33), shelfMark: "s".repeat(256) },
-    { barcode: " B4 " },
-  ]);
+  expect(rowsToSend(values.copies).map((row) => row.key)).toEqual([1, 2, 3]);
+});
+
+function copyRow(
+  key: number,
+  barcode: string,
+  shelfMark = "",
+  status: CopyRow["status"] = { kind: "not-sent" },
+): CopyRow {
+  return { ...emptyCopyRow(key), barcode, shelfMark, status };
+}
+
+test("two rows may not hold the same barcode: each names the first other row that holds it (brief 019, step 4)", () => {
+  const values: TitleFormValues = {
+    ...valid,
+    copies: [
+      copyRow(10, "B1"),
+      copyRow(11, "B2"),
+      copyRow(12, " B1 "),
+      copyRow(13, ""),
+      copyRow(14, "B1", "851.486"),
+      copyRow(15, "b2"),
+    ],
+  };
+
+  // The letter case is left to Koha, so "b2" is not the same as "B2".
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(10, "barcode")]: sameBarcodeMessage(3),
+    [copyField(12, "barcode")]: sameBarcodeMessage(1),
+    [copyField(14, "barcode")]: sameBarcodeMessage(1),
+  });
+  expect(sameBarcodeMessage(3)).toBe("Copy 3 has the same barcode.");
+});
+
+test("a saved row shows no message, but a row not yet saved may not repeat its barcode (brief 019, steps 4 and 7)", () => {
+  const values: TitleFormValues = {
+    ...valid,
+    copies: [
+      copyRow(0, "B1", "", { kind: "saved" }),
+      copyRow(1, "B1"),
+      copyRow(2, "B2", "", {
+        kind: "refused",
+        reason: "Barcode already in use.",
+      }),
+    ],
+  };
+
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(1, "barcode")]: sameBarcodeMessage(1),
+  });
+  // Save remaining copies sends only the rows not saved (step 7).
+  expect(rowsToSend(values.copies).map((row) => row.key)).toEqual([1, 2]);
+});
+
+test("a too long barcode shows its own message before a repeated one", () => {
+  const long = "B".repeat(33);
+  const values: TitleFormValues = {
+    ...valid,
+    copies: [copyRow(0, long), copyRow(1, long)],
+  };
+
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(0, "barcode")]: barcodeMessage,
+    [copyField(1, "barcode")]: barcodeMessage,
+  });
 });
 
 test("the copy form of the title's page checks the same rules", () => {
