@@ -70,7 +70,7 @@ internal sealed partial class KohaListRecentReturnsAdapter(
     /// <summary>
     /// A JSON array of checkouts, each an object with a <c>checkin_date</c> and a <c>due_date</c> in Koha's format, in
     /// Koha's order. An item that Koha no longer holds is embedded as <c>null</c>, and so is a deleted patron (test
-    /// Koha, 26.11, 2026-12-04): the loan is kept, without the book or the member (rule 6). Anything else is an invalid
+    /// Koha, 26.11, 2026-12-04): the loan is kept, without the book or the patron (rule 6). Anything else is an invalid
     /// response (<c>null</c>).
     /// </summary>
     private static List<ReturnedLoan>? ReadLoans(JsonDocument? answer)

@@ -7,11 +7,11 @@ namespace Minioasis.Application.Returns.Models;
 /// <param name="BibliographicRecordId">The number of the book's title, or <c>null</c> when the book or its title is gone.</param>
 /// <param name="Barcode">The book's barcode, or <c>null</c> when the book is gone.</param>
 /// <param name="Title">The title, or <c>null</c> when the book is gone or its record has none.</param>
-/// <param name="Member">The member who had borrowed the book, or <c>null</c> when the member is gone.</param>
+/// <param name="Patron">The patron who had borrowed the book, or <c>null</c> when the patron is gone.</param>
 public sealed record ReturnedLoan(
     int? BibliographicRecordId,
     string? Barcode,
     string? Title,
     DateTimeOffset ReturnedAt,
     DateTimeOffset DueAt,
-    ReturnPatron? Member);
+    ReturnPatron? Patron);

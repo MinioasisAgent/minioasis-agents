@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Minioasis.Koha.Loans.Adapters;
 
 /// <summary>
-/// The reads of Koha's item and checkout JSON that lending a book and listing a member's loans share (brief 007,
+/// The reads of Koha's item and checkout JSON that checking out a book and listing a patron's loans share (brief 007,
 /// part 3). Every read goes through <see cref="ReadableJson"/>, so no read throws.
 /// </summary>
 internal static class KohaLoanJson

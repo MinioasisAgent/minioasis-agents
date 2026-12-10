@@ -165,7 +165,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -173,7 +173,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Account_line FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Account_line>(data, options);
 
@@ -304,7 +304,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -312,7 +312,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Checkin_policy FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Checkin_policy>(data, options);
 
@@ -355,7 +355,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -363,7 +363,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Error FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Error>(data, options);
 
@@ -397,7 +397,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -405,7 +405,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Module_policy FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Module_policy>(data, options);
 
@@ -434,7 +434,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -442,7 +442,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Module_policy_global FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Module_policy_global>(data, options);
 
@@ -966,7 +966,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -974,7 +974,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Patron FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Patron>(data, options);
 
@@ -1036,7 +1036,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -1044,7 +1044,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Patron_account_credit FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Patron_account_credit>(data, options);
 
@@ -1076,7 +1076,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -1084,7 +1084,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Patron_extended_attribute FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Patron_extended_attribute>(data, options);
 

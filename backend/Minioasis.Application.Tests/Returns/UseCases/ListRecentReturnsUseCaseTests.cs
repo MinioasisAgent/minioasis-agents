@@ -33,7 +33,7 @@ public sealed class ListRecentReturnsUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_008_6_a_loan_whose_book_and_member_koha_no_longer_holds_has_nulls()
+    public async Task Rule_008_6_a_loan_whose_book_and_patron_koha_no_longer_holds_has_nulls()
     {
         var gateway = new FakeListRecentReturnsGateway(ListRecentReturnsGatewayResult.Listed(
         [
@@ -43,7 +43,7 @@ public sealed class ListRecentReturnsUseCaseTests
         var result = await new ListRecentReturnsUseCase(gateway).ExecuteAsync(TestContext.Current.CancellationToken);
 
         var item = Assert.Single(result.Value!.Returns);
-        Assert.Equal((null, null, null, null), (item.BibliographicRecordId, item.Barcode, item.Title, item.Member));
+        Assert.Equal((null, null, null, null), (item.BibliographicRecordId, item.Barcode, item.Title, item.Patron));
     }
 
     [Fact]

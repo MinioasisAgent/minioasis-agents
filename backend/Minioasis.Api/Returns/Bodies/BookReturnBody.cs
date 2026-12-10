@@ -13,7 +13,7 @@ internal sealed record BookReturnBody(
     string? Title,
     DateTimeOffset ReturnedAt,
     DateTimeOffset DueDate,
-    ReturnPersonResponse? Member,
+    ReturnPersonResponse? Patron,
     ReservationBody? Reservation)
 {
     public static BookReturnBody From(BookReturnResponse response, string traceId)
@@ -25,7 +25,7 @@ internal sealed record BookReturnBody(
             response.Title,
             response.ReturnedAt,
             response.DueDate,
-            response.Member,
+            response.Patron,
             response.Reservation is null ? null : ReservationBody.From(response.Reservation, traceId));
     }
 }

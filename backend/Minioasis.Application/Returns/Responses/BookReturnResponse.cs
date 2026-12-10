@@ -9,5 +9,5 @@ public sealed record BookReturnResponse(
     string? Title,
     DateTimeOffset ReturnedAt,
     DateTimeOffset DueDate,
-    ReturnPersonResponse? Member,
+    ReturnPersonResponse? Patron,
     ReservationResponse? Reservation);

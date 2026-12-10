@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
-using Minioasis.Application.Members.UseCases;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.UseCases;
@@ -27,14 +27,14 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     }
 
     [Theory]
-    [InlineData(typeof(IAddMemberUseCase), typeof(AddMemberUseCase))]
-    [InlineData(typeof(IGetMemberUseCase), typeof(GetMemberUseCase))]
-    [InlineData(typeof(IUpdateMemberUseCase), typeof(UpdateMemberUseCase))]
-    [InlineData(typeof(IListMemberTypesUseCase), typeof(ListMemberTypesUseCase))]
-    [InlineData(typeof(IListMemberGroupsUseCase), typeof(ListMemberGroupsUseCase))]
-    [InlineData(typeof(IAddMemberTypeUseCase), typeof(AddMemberTypeUseCase))]
-    [InlineData(typeof(ISetMemberTypeLimitsUseCase), typeof(SetMemberTypeLimitsUseCase))]
-    public void Registers_each_member_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(IAddPatronUseCase), typeof(AddPatronUseCase))]
+    [InlineData(typeof(IGetPatronUseCase), typeof(GetPatronUseCase))]
+    [InlineData(typeof(IUpdatePatronUseCase), typeof(UpdatePatronUseCase))]
+    [InlineData(typeof(IListPatronTypesUseCase), typeof(ListPatronTypesUseCase))]
+    [InlineData(typeof(IListPatronGroupsUseCase), typeof(ListPatronGroupsUseCase))]
+    [InlineData(typeof(IAddPatronTypeUseCase), typeof(AddPatronTypeUseCase))]
+    [InlineData(typeof(ISetPatronTypeLimitsUseCase), typeof(SetPatronTypeLimitsUseCase))]
+    public void Registers_each_patron_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();
 
@@ -44,8 +44,8 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     }
 
     [Theory]
-    [InlineData(typeof(ILendBookUseCase), typeof(LendBookUseCase))]
-    [InlineData(typeof(IListMemberLoansUseCase), typeof(ListMemberLoansUseCase))]
+    [InlineData(typeof(ICheckOutBookUseCase), typeof(CheckOutBookUseCase))]
+    [InlineData(typeof(IListPatronLoansUseCase), typeof(ListPatronLoansUseCase))]
     [InlineData(typeof(IReturnBookUseCase), typeof(ReturnBookUseCase))]
     [InlineData(typeof(IListRecentReturnsUseCase), typeof(ListRecentReturnsUseCase))]
     public void Registers_each_loan_and_return_use_case_per_request(Type service, Type implementation)

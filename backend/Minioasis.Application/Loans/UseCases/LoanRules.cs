@@ -28,8 +28,8 @@ internal static class LoanRules
     }
 
     /// <summary>
-    /// Orders by the exact checkout date-time, the latest first, so that the book lent last is at the top, also among
-    /// books lent on the same day; loans with the same checkout date-time are ordered by item number (rule 9). The due
+    /// Orders by the exact checkout date-time, the latest first, so that the book checked out last is at the top, also among
+    /// books checked out on the same day; loans with the same checkout date-time are ordered by item number (rule 9). The due
     /// date does not count.
     /// </summary>
     public static IEnumerable<CurrentLoan> Ordered(IEnumerable<CurrentLoan> loans) =>

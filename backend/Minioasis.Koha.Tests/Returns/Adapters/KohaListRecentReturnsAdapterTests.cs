@@ -43,8 +43,8 @@ public sealed class KohaListRecentReturnsAdapterTests
         Assert.Equal(DateTimeOffset.Parse("2026-12-09T16:52:11+08:00", CultureInfo.InvariantCulture), first.ReturnedAt);
         Assert.Equal(TimeSpan.FromHours(8), first.ReturnedAt.Offset);
         Assert.Equal(DateTimeOffset.Parse("2026-12-23T23:59:00+08:00", CultureInfo.InvariantCulture), first.DueAt);
-        Assert.Equal((42, KohaReturns.MemberCardNumber, KohaReturns.MemberFirstName, "Tan"), (first.Member!.Id.Value, first.Member.CardNumber, first.Member.FirstName, first.Member.LastName));
-        var second = result.Loans[1].Member!;
+        Assert.Equal((42, KohaReturns.PatronCardNumber, KohaReturns.PatronFirstName, "Tan"), (first.Patron!.Id.Value, first.Patron.CardNumber, first.Patron.FirstName, first.Patron.LastName));
+        var second = result.Loans[1].Patron!;
         Assert.Equal((43, (string?)null, (string?)null, "Lim"), (second.Id.Value, second.CardNumber, second.FirstName, second.LastName));
     }
 
@@ -59,7 +59,7 @@ public sealed class KohaListRecentReturnsAdapterTests
         Assert.Null(loan.Barcode);
         Assert.Null(loan.Title);
         Assert.Null(loan.BibliographicRecordId);
-        Assert.Null(loan.Member);
+        Assert.Null(loan.Patron);
         Assert.Equal(DateTimeOffset.Parse("2026-12-09T16:52:11+08:00", CultureInfo.InvariantCulture), loan.ReturnedAt);
     }
 
