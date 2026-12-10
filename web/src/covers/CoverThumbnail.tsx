@@ -10,8 +10,9 @@ type View =
 
 /**
  * The cover cell of a list's row (brief 012, part 2, step 7): the title's
- * thumbnail in a small box of fixed size, which keeps the photo's aspect
- * ratio. `titleId` is the row's `bibliographicRecordId`. Each cell loads its
+ * thumbnail in a small box at most 40px high (brief 015, part 2, step 2),
+ * which keeps the photo's aspect ratio. Without a photo, the box widens to
+ * fit its line of text. `titleId` is the row's `bibliographicRecordId`. Each cell loads its
  * own thumbnail, so a failure affects only its own cell.
  */
 export function CoverThumbnail({ titleId }: { titleId: string | null }) {
@@ -50,12 +51,12 @@ export function CoverThumbnail({ titleId }: { titleId: string | null }) {
     loaded?.titleId === titleId ? loaded.view : { kind: "loading" };
 
   return (
-    <div className="flex h-24 w-20 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+    <div className="inline-flex h-10 min-w-8 items-center justify-center overflow-hidden rounded-sm border border-border bg-muted">
       {view.kind === "photo" && (
         <img
           src={view.url}
           alt="Cover photo"
-          className="h-full w-full object-contain"
+          className="h-full w-8 object-contain"
           // Bytes that the browser cannot show count as a failed load.
           onError={() => {
             setLoaded({ titleId, view: { kind: "unavailable" } });
@@ -70,7 +71,7 @@ export function CoverThumbnail({ titleId }: { titleId: string | null }) {
 
 function BoxText({ children }: { children: string }) {
   return (
-    <span className="px-1 text-center text-small whitespace-normal text-muted-foreground">
+    <span className="px-1.5 text-small whitespace-nowrap text-muted-foreground">
       {children}
     </span>
   );

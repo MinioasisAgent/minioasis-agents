@@ -36,7 +36,7 @@ public sealed class ReturnEndpointsTests
             JsonNode.Parse("""
                 { "bibliographicRecordId": "12", "barcode": "30001", "title": "The Little Prince",
                   "returnedAt": "2026-12-08T10:15:00+08:00", "dueDate": "2026-12-20T23:59:00+08:00",
-                  "member": { "id": "42", "cardNumber": "1043", "name": "Mei Ling Tan" },
+                  "patron": { "id": "42", "cardNumber": "1043", "name": "Mei Ling Tan" },
                   "reservation": null }
                 """),
             body), body?.ToJsonString());
@@ -87,7 +87,7 @@ public sealed class ReturnEndpointsTests
         Assert.Null(reservation["reader"]);
         var traceId = reservation["traceId"]!.GetValue<string>();
         Assert.False(string.IsNullOrWhiteSpace(traceId));
-        Assert.Equal("Mei Ling Tan", body["member"]!["name"]!.GetValue<string>());
+        Assert.Equal("Mei Ling Tan", body["patron"]!["name"]!.GetValue<string>());
 
         var logged = Assert.Single(factory.Logs.Entries, entry => entry.Level == LogLevel.Error);
         Assert.Equal(traceId, logged.Values["TraceId"]);
@@ -120,10 +120,10 @@ public sealed class ReturnEndpointsTests
                 [
                   { "bibliographicRecordId": "12", "barcode": "30001", "title": "The Little Prince",
                     "returnedAt": "2026-12-08T10:15:00+08:00", "dueDate": "2026-12-20T23:59:00+08:00",
-                    "member": { "id": "42", "cardNumber": null, "name": "Tan" } },
+                    "patron": { "id": "42", "cardNumber": null, "name": "Tan" } },
                   { "bibliographicRecordId": null, "barcode": null, "title": null,
                     "returnedAt": "2026-12-07T09:00:00+00:00", "dueDate": "2026-12-19T23:59:00+00:00",
-                    "member": null }
+                    "patron": null }
                 ]
                 """),
             body), body?.ToJsonString());

@@ -1,0 +1,273 @@
+import type { Failure } from "@/api/failure";
+import type { components } from "@/api/generated/schema";
+import type { PatronType } from "@/patrons/answers";
+import type { Problems } from "@/lib/saveButton";
+import { requiredMessage } from "@/patrons/addPatronForm";
+import { formatFee } from "@/patrons/display";
+
+/**
+ * The logic of the patron types page (brief 004, part 2) that the frontend
+ * owns: how values are shown, the checks of the form that brief 005, part 3,
+ * repeats from the backend (FE-002), which field a public error code names,
+ * and how the form's text becomes a request. The backend keeps every check.
+ * How a failure is shown is brief 003's (`@/api/failure`), and so is the
+ * formatting of an amount (`formatFee`).
+ */
+
+export type NewPatronType = components["schemas"]["NewPatronType"];
+export type PatronTypeLimits = components["schemas"]["PatronTypeLimits"];
+
+/** The fields of the Add form, in the order of brief 004, part 2, step 3. */
+export const addFields = [
+  "name",
+  "bookLimit",
+  "enrolmentFee",
+  "membershipMonths",
+  "loanDays",
+  "renewals",
+  "renewalDays",
+  "finePerDay",
+] as const;
+
+/** The fields of the Change form that staff can change, in the same order. */
+export const limitFields = [
+  "bookLimit",
+  "loanDays",
+  "renewals",
+  "renewalDays",
+  "finePerDay",
+] as const;
+
+export type AddField = (typeof addFields)[number];
+export type LimitField = (typeof limitFields)[number];
+
+/** What staff typed, one string for each field. A number field holds the browser's value. */
+export type FormValues<Field extends string> = Record<Field, string>;
+
+export const fieldLabels: Record<AddField, string> = {
+  name: "Name",
+  bookLimit: "Book limit",
+  enrolmentFee: "Enrolment fee",
+  membershipMonths: "Membership (months)",
+  loanDays: "Loan days",
+  renewals: "Renewals",
+  renewalDays: "Renewal days",
+  finePerDay: "Fine per day",
+};
+
+export const notSet = "Not set";
+
+/** A whole-number value of the table, or "Not set". */
+export function shownCount(value: number | null): string {
+  return value === null ? notSet : String(value);
+}
+
+/** An amount of the table, with two decimal places, or "Not set". */
+export function shownAmount(value: number | null): string {
+  return value === null ? notSet : formatFee(value);
+}
+
+/**
+ * The check of each number field (brief 004, part 3): its value, times
+ * 10^`places`, must be a whole number from `min` to `max`. So `places` 0 is a
+ * whole number, and `places` 2 an amount with at most two decimal places,
+ * whose range is in hundredths.
+ */
+const numberChecks: Record<
+  Exclude<AddField, "name">,
+  { places: number; min: bigint; max: bigint; message: string }
+> = {
+  bookLimit: {
+    places: 0,
+    min: 1n,
+    max: 99n,
+    message: "The book limit must be a whole number from 1 to 99.",
+  },
+  enrolmentFee: {
+    places: 2,
+    min: 0n,
+    max: 999999n,
+    message:
+      "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
+  },
+  membershipMonths: {
+    places: 0,
+    min: 1n,
+    max: 120n,
+    message:
+      "The membership length must be a whole number of months from 1 to 120.",
+  },
+  loanDays: {
+    places: 0,
+    min: 1n,
+    max: 365n,
+    message: "The loan days must be a whole number from 1 to 365.",
+  },
+  renewals: {
+    places: 0,
+    min: 0n,
+    max: 99n,
+    message: "The renewals must be a whole number from 0 to 99.",
+  },
+  renewalDays: {
+    places: 0,
+    min: 1n,
+    max: 365n,
+    message: "The renewal days must be a whole number from 1 to 365.",
+  },
+  finePerDay: {
+    places: 2,
+    min: 0n,
+    max: 99999n,
+    message:
+      "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
+  },
+};
+
+/**
+ * Every problem of the form at once (brief 005, part 3), for the fields that
+ * the form shows. A field that is empty, a name of white space only, and a
+ * number field whose content the browser does not read as a number (its
+ * value is then "") show "This field is required.". The name's length is
+ * left to the backend.
+ */
+export function patronTypeProblems<Field extends AddField>(
+  fields: readonly Field[],
+  values: FormValues<Field>,
+): Problems<Field> {
+  const problems: Problems<Field> = {};
+  for (const field of fields) {
+    const text = values[field].trim();
+    const kind: AddField = field;
+    if (text === "") {
+      problems[field] = requiredMessage;
+    } else if (kind !== "name") {
+      const check = numberChecks[kind];
+      const value = scaledValue(text, check.places);
+      if (value === undefined || value < check.min || value > check.max) {
+        problems[field] = check.message;
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * The exact value of a number's text times 10^`places`, when that is a whole
+ * number, and otherwise `undefined`. The text is read digit by digit, never as
+ * a floating-point number, so `1.15` and `0.07` are exact, and `3.0` and `3e0`
+ * are the whole number 3. A value of more than 12 digits before the point is
+ * `undefined`: it is beyond every range of the form.
+ */
+export function scaledValue(text: string, places: number): bigint | undefined {
+  const parts = /^(-?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(text);
+  if (parts === null) {
+    return undefined;
+  }
+  const [, sign = "", whole = "", fraction = "", exponent = "0"] = parts;
+  if (whole === "" && fraction === "") {
+    return undefined;
+  }
+  const digits = (whole + fraction).replace(/^0+/, "");
+  if (digits === "") {
+    return 0n;
+  }
+  // The value is digits × 10^power.
+  const power = Number(exponent) - fraction.length + places;
+  if (power > 12) {
+    return undefined;
+  }
+  let scaled: bigint;
+  if (power >= 0) {
+    scaled = BigInt(digits) * 10n ** BigInt(power);
+  } else if (-power < digits.length && /^0+$/.test(digits.slice(power))) {
+    scaled = BigInt(digits.slice(0, power));
+  } else {
+    return undefined;
+  }
+  return sign === "-" ? -scaled : scaled;
+}
+
+/** The field that each public code of brief 004, part 3, names. */
+const fieldOfCode: Readonly<Record<string, AddField>> = {
+  "patron_types.invalid_name": "name",
+  "patron_types.name_taken": "name",
+  "patron_types.invalid_book_limit": "bookLimit",
+  "patron_types.invalid_enrolment_fee": "enrolmentFee",
+  "patron_types.invalid_membership_months": "membershipMonths",
+  "patron_types.invalid_loan_days": "loanDays",
+  "patron_types.invalid_renewals": "renewals",
+  "patron_types.invalid_renewal_days": "renewalDays",
+  "patron_types.invalid_fine_per_day": "finePerDay",
+};
+
+/** The field of the form that a failed request names, which then gets the keyboard focus, or `undefined`. */
+export function fieldOfFailure<Field extends string>(
+  failure: Failure,
+  order: readonly Field[],
+): Field | undefined {
+  if (
+    failure.kind !== "problem" ||
+    failure.code === undefined ||
+    !Object.hasOwn(fieldOfCode, failure.code)
+  ) {
+    return undefined;
+  }
+  const field = fieldOfCode[failure.code];
+  return order.find((candidate) => candidate === field);
+}
+
+/** The values of the Add form when it opens. */
+export function emptyAddValues(): FormValues<AddField> {
+  return {
+    name: "",
+    bookLimit: "",
+    enrolmentFee: "",
+    membershipMonths: "",
+    loanDays: "",
+    renewals: "",
+    renewalDays: "",
+    finePerDay: "",
+  };
+}
+
+/** The values of the Change form when it opens: the type's present limits, and "" for "Not set". */
+export function limitValuesOf(type: PatronType): FormValues<LimitField> {
+  const text = (value: number | null) => (value === null ? "" : String(value));
+  return {
+    bookLimit: text(type.bookLimit),
+    loanDays: text(type.loanDays),
+    renewals: text(type.renewals),
+    renewalDays: text(type.renewalDays),
+    finePerDay: text(type.finePerDay),
+  };
+}
+
+/**
+ * The request of the Add form. The name is sent as staff typed it, because
+ * the backend removes the white space around it. Each number field holds a
+ * value that the browser read as a number, so it is sent as that number.
+ */
+export function newPatronTypeOf(values: FormValues<AddField>): NewPatronType {
+  return {
+    name: values.name,
+    bookLimit: Number(values.bookLimit),
+    enrolmentFee: Number(values.enrolmentFee),
+    membershipMonths: Number(values.membershipMonths),
+    loanDays: Number(values.loanDays),
+    renewals: Number(values.renewals),
+    renewalDays: Number(values.renewalDays),
+    finePerDay: Number(values.finePerDay),
+  };
+}
+
+/** The request of the Change form. */
+export function limitsOf(values: FormValues<LimitField>): PatronTypeLimits {
+  return {
+    bookLimit: Number(values.bookLimit),
+    loanDays: Number(values.loanDays),
+    renewals: Number(values.renewals),
+    renewalDays: Number(values.renewalDays),
+    finePerDay: Number(values.finePerDay),
+  };
+}

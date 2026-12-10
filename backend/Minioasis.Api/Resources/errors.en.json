@@ -7,121 +7,121 @@
     "title": "Item not found",
     "detail": "No item was found with identifier {id}."
   },
-  "members.invalid_request": {
+  "patrons.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
   },
-  "members.invalid_first_name": {
+  "patrons.invalid_first_name": {
     "title": "Invalid first name",
     "detail": "The first name must have from 1 to 255 characters."
   },
-  "members.invalid_last_name": {
+  "patrons.invalid_last_name": {
     "title": "Invalid last name",
     "detail": "The last name must have from 1 to 255 characters."
   },
-  "members.invalid_chinese_name": {
+  "patrons.invalid_chinese_name": {
     "title": "Invalid Chinese name",
     "detail": "The Chinese name must have at most 255 characters."
   },
-  "members.invalid_date_enrolled": {
-    "title": "Invalid Date Enrolled",
-    "detail": "Date Enrolled must be a valid date."
+  "patrons.invalid_date_enrolled": {
+    "title": "Invalid date enrolled",
+    "detail": "Date enrolled must be a valid date."
   },
-  "members.invalid_expiry_date": {
-    "title": "Invalid Expiry Date",
-    "detail": "Expiry Date must be a valid date later than Date Enrolled."
+  "patrons.invalid_expiry_date": {
+    "title": "Invalid expiry date",
+    "detail": "Expiry date must be a valid date later than Date enrolled."
   },
-  "members.invalid_member_type": {
-    "title": "Invalid member type",
-    "detail": "Choose a member type from the list."
+  "patrons.invalid_patron_type": {
+    "title": "Invalid patron type",
+    "detail": "Choose a patron type from the list."
   },
-  "members.invalid_group": {
+  "patrons.invalid_group": {
     "title": "Invalid group",
     "detail": "Choose a group from the list."
   },
-  "members.invalid_gender": {
+  "patrons.invalid_gender": {
     "title": "Invalid gender",
     "detail": "Choose Male or Female."
   },
-  "members.invalid_ic": {
+  "patrons.invalid_ic": {
     "title": "Invalid IC",
     "detail": "The IC must have from 1 to 32 letters and digits."
   },
-  "members.invalid_mobile": {
+  "patrons.invalid_mobile": {
     "title": "Invalid mobile number",
     "detail": "The mobile number must have from 1 to 32 characters."
   },
-  "members.invalid_email": {
+  "patrons.invalid_email": {
     "title": "Invalid email",
     "detail": "The email must be a valid email address."
   },
-  "members.invalid_address": {
+  "patrons.invalid_address": {
     "title": "Invalid address",
     "detail": "Each part of the address must have at most 255 characters, and the postcode at most 32."
   },
-  "members.invalid_note": {
+  "patrons.invalid_note": {
     "title": "Invalid note",
     "detail": "The note must have at most 1000 characters and must not contain < or >."
   },
-  "members.ic_already_registered": {
+  "patrons.ic_already_registered": {
     "title": "IC already registered",
-    "detail": "Another member already has this IC."
+    "detail": "Another patron already has this IC."
   },
-  "members.invalid_identifier": {
-    "title": "Invalid member identifier",
-    "detail": "The member identifier must be a valid positive identifier."
+  "patrons.invalid_identifier": {
+    "title": "Invalid patron identifier",
+    "detail": "The patron identifier must be a valid positive identifier."
   },
-  "members.not_found": {
-    "title": "Member not found",
-    "detail": "No member was found with identifier {id}."
+  "patrons.not_found": {
+    "title": "Patron not found",
+    "detail": "No patron was found with identifier {id}."
   },
-  "members.invalid_search": {
+  "patrons.invalid_search": {
     "title": "Invalid search",
     "detail": "Type from 1 to 100 characters."
   },
-  "member_types.invalid_request": {
+  "patron_types.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
   },
-  "member_types.invalid_name": {
+  "patron_types.invalid_name": {
     "title": "Invalid name",
     "detail": "The name must have from 1 to 50 characters."
   },
-  "member_types.invalid_book_limit": {
+  "patron_types.invalid_book_limit": {
     "title": "Invalid book limit",
     "detail": "The book limit must be a whole number from 1 to 99."
   },
-  "member_types.invalid_enrolment_fee": {
+  "patron_types.invalid_enrolment_fee": {
     "title": "Invalid enrolment fee",
     "detail": "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places."
   },
-  "member_types.invalid_membership_months": {
+  "patron_types.invalid_membership_months": {
     "title": "Invalid membership length",
     "detail": "The membership length must be a whole number of months from 1 to 120."
   },
-  "member_types.invalid_loan_days": {
+  "patron_types.invalid_loan_days": {
     "title": "Invalid loan days",
     "detail": "The loan days must be a whole number from 1 to 365."
   },
-  "member_types.invalid_renewals": {
+  "patron_types.invalid_renewals": {
     "title": "Invalid renewals",
     "detail": "The renewals must be a whole number from 0 to 99."
   },
-  "member_types.invalid_renewal_days": {
+  "patron_types.invalid_renewal_days": {
     "title": "Invalid renewal days",
     "detail": "The renewal days must be a whole number from 1 to 365."
   },
-  "member_types.invalid_fine_per_day": {
+  "patron_types.invalid_fine_per_day": {
     "title": "Invalid fine per day",
     "detail": "The fine per day must be an amount from 0 to 999.99, with at most two decimal places."
   },
-  "member_types.name_taken": {
+  "patron_types.name_taken": {
     "title": "Name already used",
-    "detail": "Another member type already has this name."
+    "detail": "Another patron type already has this name."
   },
-  "member_types.not_found": {
-    "title": "Member type not found",
-    "detail": "No member type was found with this identifier."
+  "patron_types.not_found": {
+    "title": "Patron type not found",
+    "detail": "No patron type was found with this identifier."
   },
   "loans.invalid_request": {
     "title": "Invalid request",
@@ -137,35 +137,35 @@
   },
   "loans.already_on_loan": {
     "title": "Already on loan",
-    "detail": "This book is already on loan to this member."
+    "detail": "This book is already on loan to this patron."
   },
-  "loans.member_expired": {
+  "loans.patron_expired": {
     "title": "Membership expired",
-    "detail": "This member's membership has expired, so the member cannot borrow."
+    "detail": "This patron's membership has expired, so the patron cannot borrow."
   },
-  "loans.member_blocked": {
-    "title": "Member cannot borrow",
-    "detail": "Koha does not allow this member to borrow now, for example because of overdue books or a restriction."
+  "loans.patron_blocked": {
+    "title": "Patron cannot borrow",
+    "detail": "Koha does not allow this patron to borrow now, for example because of overdue books or a restriction."
   },
-  "loans.member_owes": {
-    "title": "Member owes money",
-    "detail": "This member owes more than Koha allows for borrowing."
+  "loans.patron_owes": {
+    "title": "Patron owes money",
+    "detail": "This patron owes more than Koha allows for borrowing."
   },
   "loans.too_many": {
     "title": "Book limit reached",
-    "detail": "This member already has as many books as the member type allows."
+    "detail": "This patron already has as many books as the patron type allows."
   },
   "loans.on_loan_to_another": {
-    "title": "On loan to another member",
-    "detail": "This book is on loan to another member. Record its return first."
+    "title": "On loan to another patron",
+    "detail": "This book is on loan to another patron. Record its return first."
   },
   "loans.reserved": {
     "title": "Reserved",
-    "detail": "This book is reserved for another member."
+    "detail": "This book is reserved for another patron."
   },
   "loans.not_for_loan": {
     "title": "Not for loan",
-    "detail": "This book cannot be lent: Koha marks it as not for loan, withdrawn, or lost."
+    "detail": "This book cannot be checked out: Koha marks it as not for loan, withdrawn, or lost."
   },
   "loans.refused": {
     "title": "Loan refused",

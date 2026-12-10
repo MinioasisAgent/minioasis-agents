@@ -3,7 +3,7 @@
 
 # 015 — Layout, and the word "patron"
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. No Koha call changes, so the feature is not risky. It is not small, because it renames every route and screen of five built features, and a missed rename breaks one of them.
 - **Changes data in Koha:** no
 - **Related:** The demo that tundx approved on 2026-12-10 shows the result. This brief changes the wording, addresses, and routes of briefs 003, 004, 006, 007, 008, 009, 013, and 014. Step 6 also replaces how forms check their fields: brief 005, part 2, steps 1 to 5, and the form checks that brief 009, step 4, brief 013, step 5, and brief 014, steps 2 and 4, take from it. `FE-007` and `FE-008` change in the same pull request.

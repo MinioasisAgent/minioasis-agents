@@ -1,0 +1,194 @@
+using Minioasis.Application.Patrons.Requests;
+using Minioasis.Application.Patrons.Responses;
+using Minioasis.Application.Patrons.UseCases;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Xunit;
+
+namespace Minioasis.Koha.Tests.TestKoha;
+
+/// <summary>
+/// The checks of brief 004 against the test Koha (TS-013) for behaviors 1 and 12, through the use cases, the
+/// adapters, and the application's handlers, as Api resolves them.
+/// </summary>
+/// <remarks>
+/// The checks create no category, because Koha's REST API cannot delete one (brief 004, part 4). They change only the
+/// rules of the category <c>SPIKE</c>, which the maintainer keeps for them, and set them back to the values that
+/// <c>koha-config.md</c>, section 3, records. They send their requests one after another and never remove a rule, so
+/// that they cannot store a rule twice (brief 004, part 6). They skip themselves when the five MINIOASIS_TEST_KOHA_*
+/// variables are absent.
+/// </remarks>
+[Trait("Category", "TestKoha")]
+public sealed class PatronTypeTestKohaChecks
+{
+    /// <summary>The category that the maintainer keeps in the test Koha for these checks.</summary>
+    private const string Category = "SPIKE";
+
+    private const string RulesPath = "circulation_rules?effective=false";
+
+    private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(60);
+
+    /// <summary>The rules of <c>SPIKE</c> that <c>koha-config.md</c>, section 3, records.</summary>
+    private static readonly SetPatronTypeLimitsRequest Recorded = new(Category, "3", "21", "2", "14", "0.5");
+
+    private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
+
+    [Fact]
+    public async Task Behaviors_004_01_and_004_12_set_the_seven_rules_list_them_and_a_second_identical_change_leaves_them_unchanged()
+    {
+        using var host = new TestKohaHost(Settings());
+        using var client = host.CreateApiClient();
+        var changed = new SetPatronTypeLimitsRequest(Category, "4", "7", "1", "5", "1.25");
+
+        try
+        {
+            var first = await RecordAsync(host, () => SetAsync(host, changed));
+            Assert.True(first.Result.IsSuccess, $"Expected the change, got {first.Result.Error?.Definition.Code}.");
+            AssertChangeExchanges(first.Exchanges);
+            var stored = await StoredRuleAsync(client);
+            AssertStored(stored, "4", "7", "1", "5", 1.25m);
+
+            var listed = await RecordAsync(host, () => ListAsync(host));
+            AssertListExchanges(listed.Exchanges);
+            Assert.True(listed.Result.IsSuccess, $"Expected the list, got {listed.Result.Error?.Definition.Code}.");
+            var spike = Assert.Single(listed.Result.Value, type => type.Id == Category);
+            Assert.Equal((4, 7, 1, 5, 1.25m), (spike.BookLimit, spike.LoanDays, spike.Renewals, spike.RenewalDays, spike.FinePerDay));
+            Assert.Equal(12, spike.MembershipMonths);
+            await AssertTypesWithoutRulesHaveNoLimitsAsync(client, listed.Result.Value);
+
+            var second = await RecordAsync(host, () => SetAsync(host, changed));
+            Assert.True(second.Result.IsSuccess, $"Expected the second change, got {second.Result.Error?.Definition.Code}.");
+            Assert.Equal(stored.GetRawText(), (await StoredRuleAsync(client)).GetRawText());
+            var listedAgain = await ListAsync(host);
+            Assert.Equal(spike, Assert.Single(listedAgain.Value!, type => type.Id == Category));
+        }
+        finally
+        {
+            var restored = await SetAsync(host, Recorded);
+            Assert.True(restored.IsSuccess, $"Restoring the rules of {Category} failed: {restored.Error?.Definition.Code}.");
+        }
+
+        AssertStored(await StoredRuleAsync(client), "3", "21", "2", "14", 0.5m);
+        Assert.All(host.Api.Exchanges, exchange => Assert.Equal(HttpStatusCode.OK, exchange.Status));
+    }
+
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    private TestKohaSettings Settings()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        return settings!;
+    }
+
+    private static Task<Minioasis.Application.Shared.Results.ApplicationResult<SetPatronTypeLimitsResponse>> SetAsync(
+        TestKohaHost host,
+        SetPatronTypeLimitsRequest request) =>
+        host.Resolve<ISetPatronTypeLimitsUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+
+    private static Task<Minioasis.Application.Shared.Results.ApplicationResult<IReadOnlyList<PatronTypeResponse>>> ListAsync(
+        TestKohaHost host) =>
+        host.Resolve<IListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+
+    /// <summary>Runs <paramref name="action"/> and returns its result with the exchanges with Koha that it made.</summary>
+    private static async Task<(T Result, IReadOnlyList<RecordingHandler.Exchange> Exchanges)> RecordAsync<T>(
+        TestKohaHost host,
+        Func<Task<T>> action)
+    {
+        var before = host.Api.Exchanges.Count;
+        var result = await action();
+        return (result, [.. host.Api.Exchanges.Skip(before)]);
+    }
+
+    /// <summary>A change reads the categories, then sends the seven rules with the context of the category.</summary>
+    private static void AssertChangeExchanges(IReadOnlyList<RecordingHandler.Exchange> exchanges)
+    {
+        Assert.Equal(["GET", "PUT"], exchanges.Select(exchange => exchange.Method.Method));
+        Assert.EndsWith("/patron_categories", exchanges[0].Uri.AbsolutePath, StringComparison.Ordinal);
+        Assert.EndsWith("/circulation_rules", exchanges[1].Uri.AbsolutePath, StringComparison.Ordinal);
+        using var body = JsonDocument.Parse(exchanges[1].Body!);
+        Assert.Equal(
+            ["chargeperiod", "context", "fine", "issuelength", "lengthunit", "maxissueqty", "renewalperiod", "renewalsallowed"],
+            body.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["item_type_id:*", "library_id:*", $"patron_category_id:{Category}"],
+            body.RootElement.GetProperty("context").EnumerateObject()
+                .Select(property => $"{property.Name}:{property.Value.GetString()}")
+                .Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>The list reads the categories, then all rules with <c>effective=false</c>, no paging, and no body.</summary>
+    private static void AssertListExchanges(IReadOnlyList<RecordingHandler.Exchange> exchanges)
+    {
+        Assert.Equal(["GET", "GET"], exchanges.Select(exchange => exchange.Method.Method));
+        Assert.EndsWith("/patron_categories", exchanges[0].Uri.AbsolutePath, StringComparison.Ordinal);
+        Assert.EndsWith("/circulation_rules", exchanges[1].Uri.AbsolutePath, StringComparison.Ordinal);
+        Assert.Equal("?effective=false", exchanges[1].Uri.Query);
+        Assert.Null(exchanges[1].Body);
+    }
+
+    /// <summary>
+    /// A patron type for which Koha holds no rule entry of its own, for all libraries and all item types, has
+    /// <c>null</c> for its five limits, whatever Koha's default rule holds.
+    /// </summary>
+    private static async Task AssertTypesWithoutRulesHaveNoLimitsAsync(HttpClient client, IReadOnlyList<PatronTypeResponse> types)
+    {
+        var entries = await RawRulesAsync(client);
+        var withRules = entries
+            .Select(entry => entry.GetProperty("context"))
+            .Where(context => Text(context, "library_id") == "*" && Text(context, "item_type_id") == "*")
+            .Select(context => Text(context, "patron_category_id"))
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("*", withRules);
+        Assert.All(
+            types.Where(type => !withRules.Contains(type.Id)),
+            type => Assert.Equal(
+                (null, null, null, null, null),
+                (type.BookLimit, type.LoanDays, type.Renewals, type.RenewalDays, type.FinePerDay)));
+    }
+
+    /// <summary>The rule entry of <c>SPIKE</c> for all libraries and all item types, as Koha holds it.</summary>
+    private static async Task<JsonElement> StoredRuleAsync(HttpClient client)
+    {
+        var entries = await RawRulesAsync(client);
+        return Assert.Single(entries, entry =>
+        {
+            var context = entry.GetProperty("context");
+            return Text(context, "patron_category_id") == Category
+                && Text(context, "library_id") == "*"
+                && Text(context, "item_type_id") == "*";
+        });
+    }
+
+    private static void AssertStored(JsonElement entry, string bookLimit, string loanDays, string renewals, string renewalDays, decimal fine)
+    {
+        Assert.Equal(bookLimit, Text(entry, "maxissueqty"));
+        Assert.Equal(loanDays, Text(entry, "issuelength"));
+        Assert.Equal("days", Text(entry, "lengthunit"));
+        Assert.Equal(renewals, Text(entry, "renewalsallowed"));
+        Assert.Equal(renewalDays, Text(entry, "renewalperiod"));
+        Assert.Equal(fine, decimal.Parse(Text(entry, "fine")!, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture));
+        Assert.Equal("1", Text(entry, "chargeperiod"));
+    }
+
+    private static async Task<IReadOnlyList<JsonElement>> RawRulesAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync(RulesPath, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var list = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        return [.. list.EnumerateArray()];
+    }
+
+    /// <summary>A value as text: a string as it is, a number by its JSON text, anything else null.</summary>
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value)
+            ? value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number => value.GetRawText(),
+                _ => null,
+            }
+            : null;
+}

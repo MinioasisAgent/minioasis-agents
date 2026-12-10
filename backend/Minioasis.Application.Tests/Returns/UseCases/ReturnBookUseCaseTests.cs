@@ -57,7 +57,7 @@ public sealed class ReturnBookUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_008_3_and_7_a_returned_book_keeps_kohas_date_times_and_names_the_member()
+    public async Task Rule_008_3_and_7_a_returned_book_keeps_kohas_date_times_and_names_the_patron()
     {
         var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book(ReturnRecords.Patron())));
 
@@ -92,17 +92,17 @@ public sealed class ReturnBookUseCaseTests
 
         var result = await ExecuteAsync(gateway, "30001");
 
-        Assert.Equal(name, result.Value!.Member!.Name);
+        Assert.Equal(name, result.Value!.Patron!.Name);
     }
 
     [Fact]
-    public async Task Rule_008_5_a_return_without_a_patron_has_no_member()
+    public async Task Rule_008_5_a_return_without_a_patron_has_no_patron()
     {
-        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book(member: null)));
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book(patron: null)));
 
         var result = await ExecuteAsync(gateway, "30001");
 
-        Assert.Null(result.Value!.Member);
+        Assert.Null(result.Value!.Patron);
     }
 
     [Fact]

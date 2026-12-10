@@ -4,6 +4,13 @@ import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { SaveBlockedLine } from "@/components/FormParts";
+import {
+  changedFields,
+  saveBlockedReason,
+  shownProblems,
+  type FormKind,
+} from "@/lib/saveButton";
 import type { Copy } from "./answers";
 import {
   copyChangeMayNotHaveBeenSavedText,
@@ -16,6 +23,8 @@ import { copyCell } from "./titlePage";
 import { copyFieldOfFailure, newCopyRequest } from "./titleForm";
 
 type CopyField = "barcode" | "shelfMark";
+
+const copyFields: readonly CopyField[] = ["barcode", "shelfMark"];
 
 /**
  * What Enter does in a copy's edit (brief 014, part 2, step 4). A barcode
@@ -30,7 +39,8 @@ export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
 /**
  * One row of the list "Copies" (brief 013, part 2, step 10), with "Edit" and
  * "Remove" (brief 014, part 2, steps 4 and 5). "Edit" turns the row into
- * Barcode and Shelf mark fields with "Save" and "Cancel". A failure is shown
+ * Barcode and Shelf mark fields with "Save" and "Cancel", which follow FE-007
+ * as an edit form (brief 015, part 2, step 6). A failure is shown
  * under the row, which keeps what staff typed. Each row keeps its own edit,
  * so a reload of the list leaves the edits of other rows as they are.
  */
@@ -48,10 +58,13 @@ export function CopyListRow({
   onRemove: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [values, setValues] = useState({ barcode: "", shelfMark: "" });
-  // Whether staff have pressed "Save": from then on, the fields are checked
-  // on every change (FE-007).
-  const [pressed, setPressed] = useState(false);
+  // The copy's values when the edit started, and what staff typed since.
+  const [saved, setSaved] = useState({ barcode: "", shelfMark: "" });
+  const [values, setValues] = useState(saved);
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
+    () => new Set(),
+  );
   const [view, setView] = useState<CopyEditView>({ kind: "none" });
   const [sending, setSending] = useState(false);
   const controls = useRef<Partial<Record<CopyField, HTMLInputElement | null>>>(
@@ -75,11 +88,13 @@ export function CopyListRow({
   }, [editing]);
 
   function startEdit() {
-    setValues({
+    const start = {
       barcode: copy.barcode ?? "",
       shelfMark: copy.shelfMark ?? "",
-    });
-    setPressed(false);
+    };
+    setSaved(start);
+    setValues(start);
+    setChangedByStaff(new Set());
     setView({ kind: "none" });
     setEditing(true);
   }
@@ -89,21 +104,18 @@ export function CopyListRow({
       return;
     }
     setEditing(false);
-    setPressed(false);
     setView({ kind: "none" });
   }
 
+  const allProblems = copyEditProblems(values.barcode, values.shelfMark);
+  const changed = changedFields(copyFields, values, saved);
+  const formKind: FormKind = { kind: "edit", changed: changed.size > 0 };
+  const blockedReason = saveBlockedReason(formKind, allProblems);
+
   async function save() {
-    if (sendingNow.current) {
-      return;
-    }
-    setPressed(true);
-    const found = copyEditProblems(values.barcode, values.shelfMark);
-    const first = (["barcode", "shelfMark"] as const).find(
-      (field) => found[field] !== undefined,
-    );
-    if (first !== undefined) {
-      controls.current[first]?.focus();
+    // Save is disabled while the row cannot save, and then Enter in Shelf
+    // mark saves nothing either.
+    if (sendingNow.current || blockedReason !== undefined) {
       return;
     }
 
@@ -125,7 +137,6 @@ export function CopyListRow({
     setView(next);
     if (next.kind === "saved") {
       setEditing(false);
-      setPressed(false);
       onSaved();
       return;
     }
@@ -165,9 +176,8 @@ export function CopyListRow({
     );
   }
 
-  const problems = pressed
-    ? copyEditProblems(values.barcode, values.shelfMark)
-    : {};
+  const problems = shownProblems(allProblems, changedByStaff, formKind);
+  const blockedLineId = `copy-${copy.id}-blocked`;
   const invalidField =
     view.kind === "refused" ? copyFieldOfFailure(view.failure) : undefined;
   const messageId = (field: CopyField) => `copy-${copy.id}-${field}-message`;
@@ -183,6 +193,8 @@ export function CopyListRow({
           type="text"
           autoComplete="off"
           aria-label={label}
+          // A barcode field keeps 320px (brief 015, part 2, step 2).
+          className={name === "barcode" ? "w-80" : undefined}
           value={values[name]}
           // While a request runs, the field keeps what was sent.
           readOnly={sending}
@@ -190,6 +202,7 @@ export function CopyListRow({
             const value = event.target.value;
             if (!sendingNow.current) {
               setValues((current) => ({ ...current, [name]: value }));
+              setChangedByStaff((current) => new Set([...current, name]));
             }
           }}
           onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
@@ -204,6 +217,7 @@ export function CopyListRow({
             }
           }}
           aria-required={name === "barcode" || undefined}
+          data-changed={changed.has(name) || undefined}
           aria-invalid={
             problem !== undefined || name === invalidField || undefined
           }
@@ -232,13 +246,21 @@ export function CopyListRow({
         </TableCell>
         <TableCell className="text-right align-top">
           <div className="inline-flex gap-2">
-            <Button size="sm" onClick={() => void save()}>
+            <Button
+              size="sm"
+              disabled={blockedReason !== undefined}
+              aria-describedby={
+                blockedReason === undefined ? undefined : blockedLineId
+              }
+              onClick={() => void save()}
+            >
               {sending ? "Saving…" : "Save"}
             </Button>
             <Button variant="outline" size="sm" onClick={cancel}>
               Cancel
             </Button>
           </div>
+          <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
         </TableCell>
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (

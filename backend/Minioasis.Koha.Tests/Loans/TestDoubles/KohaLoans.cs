@@ -1,5 +1,5 @@
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Members.Models;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json;
@@ -16,8 +16,8 @@ internal static class KohaLoans
     /// <summary>A name that a log line cannot hold by chance: Koha's availability answer names the other borrower.</summary>
     public const string OtherBorrowerName = "Zhi Hao Lim-Distinctive";
 
-    public static MemberId Member(int value) =>
-        MemberId.TryCreate(value, out var memberId) ? memberId : throw new ArgumentOutOfRangeException(nameof(value));
+    public static PatronId Patron(int value) =>
+        PatronId.TryCreate(value, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(value));
 
     public static Barcode Barcode(string text) =>
         Application.Loans.Models.Barcode.TryCreate(text, out var barcode) ? barcode : throw new ArgumentOutOfRangeException(nameof(text));
@@ -91,7 +91,7 @@ internal static class KohaLoans
     /// A transport that answers <c>listItems</c>, <c>availabilityCheckouts</c>, and <c>addCheckout</c> each with its
     /// own answer, and fails the test on any other request.
     /// </summary>
-    public static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Lending(
+    public static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> CheckingOut(
         Func<HttpResponseMessage>? items = null,
         Func<HttpResponseMessage>? availability = null,
         Func<HttpResponseMessage>? checkout = null) =>

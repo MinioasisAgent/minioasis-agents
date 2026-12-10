@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { requiredMessage } from "@/members/addMemberForm";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import {
   barcodeMessage,
   classMarkMessage,
@@ -8,9 +8,7 @@ import {
   copyField,
   copyFieldOfFailure,
   copyProblems,
-  emptyCopyRow,
   emptyTitleForm,
-  firstTitleProblem,
   isbnMessage,
   newCopyRequest,
   newTitleRequest,
@@ -109,20 +107,6 @@ test("a copy row needs a barcode once it holds any text, and an empty row is ign
     { barcode: "B".repeat(33), shelfMark: "s".repeat(256) },
     { barcode: " B4 " },
   ]);
-});
-
-test("the focus goes to the first problem in the order of the form, the copy rows last", () => {
-  const values: TitleFormValues = {
-    ...emptyTitleForm(),
-    isbn: "123",
-    copies: [emptyCopyRow(0), { key: 5, barcode: "", shelfMark: "x" }],
-  };
-  const problems = titleFormProblems(values);
-
-  expect(firstTitleProblem(values, problems)).toBe("title");
-  expect(
-    firstTitleProblem(values, { [copyField(5, "barcode")]: requiredMessage }),
-  ).toBe(copyField(5, "barcode"));
 });
 
 test("the copy form of the title's page checks the same rules", () => {

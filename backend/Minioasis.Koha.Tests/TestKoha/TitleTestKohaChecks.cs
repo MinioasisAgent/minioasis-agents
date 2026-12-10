@@ -17,9 +17,9 @@ namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
 /// The five checks of brief 013, part 3, against the test Koha (TS-013). They run the use cases of Application with
-/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it lent, and
+/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
 /// deletes them all. They need the item type <c>TEST</c>, the value <c>chi</c> of the category <c>LANG</c>, and the
-/// member type <c>FREE</c> (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five
+/// patron type <c>FREE</c> (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
@@ -28,8 +28,8 @@ public sealed class TitleTestKohaChecks
     /// <summary>The one item type of the test Koha (<c>koha-config.md</c>, section 7).</summary>
     private const string MaterialType = "TEST";
 
-    /// <summary>The member type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>, section 2).</summary>
-    private const string MemberType = "FREE";
+    /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>, section 2).</summary>
+    private const string PatronType = "FREE";
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
 
@@ -129,7 +129,7 @@ public sealed class TitleTestKohaChecks
     }
 
     [Fact]
-    public async Task A_copy_added_by_add_copy_can_be_lent()
+    public async Task A_copy_added_by_add_copy_can_be_checked_out()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -142,15 +142,15 @@ public sealed class TitleTestKohaChecks
         var copy = await AddCopyAsync(host, title, barcode);
         Assert.True(copy.IsSuccess, copy.Error?.Definition.Code);
         var copyId = int.Parse(copy.Value.Id, CultureInfo.InvariantCulture);
-        returns.Lent(copyId);
-        var member = await CreatePatronAsync(client, patrons);
+        returns.CheckedOut(copyId);
+        var patron = await CreatePatronAsync(client, patrons);
 
-        var lent = await host.Resolve<ILendBookUseCase>()
-            .ExecuteAsync(new LendBookRequest(member.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
+        var checkedOut = await host.Resolve<ICheckOutBookUseCase>()
+            .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
-        Assert.True(lent.IsSuccess, $"Expected a loan, got {lent.Error?.Definition.Code}.");
-        Assert.Equal((copy.Value.Id, title, barcode), (lent.Value.ItemId, lent.Value.BibliographicRecordId, lent.Value.Barcode));
+        Assert.True(checkedOut.IsSuccess, $"Expected a loan, got {checkedOut.Error?.Definition.Code}.");
+        Assert.Equal((copy.Value.Id, title, barcode), (checkedOut.Value.ItemId, checkedOut.Value.BibliographicRecordId, checkedOut.Value.Barcode));
         await returns.ReturnAsync(copyId);
     }
 
@@ -196,14 +196,14 @@ public sealed class TitleTestKohaChecks
             !result.IsSuccess && ReferenceEquals(expected, result.Error.Definition),
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
-    /// <summary>Creates a patron of the member type <see cref="MemberType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
+    /// <summary>Creates a patron of the patron type <see cref="PatronType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
     internal static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
     {
         var body = new
         {
             firstname = "Title",
             surname = $"MOTITLE{TestKohaPatrons.Unique()}",
-            category_id = MemberType,
+            category_id = PatronType,
             library_id = TestKohaHost.LibraryId,
             expiry_date = "2099-12-31",
         };

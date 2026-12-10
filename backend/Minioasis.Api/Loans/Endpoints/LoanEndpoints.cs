@@ -9,27 +9,27 @@ internal static class LoanEndpoints
 {
     public static IEndpointRouteBuilder MapLoanEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/v1/members/{id}/loans", ListMemberLoansAsync);
-        endpoints.MapPost("/api/v1/members/{id}/loans", LendBookAsync);
+        endpoints.MapGet("/api/v1/patrons/{id}/loans", ListPatronLoansAsync);
+        endpoints.MapPost("/api/v1/patrons/{id}/loans", CheckOutBookAsync);
         return endpoints;
     }
 
-    private static async Task<IResult> ListMemberLoansAsync(
+    private static async Task<IResult> ListPatronLoansAsync(
         string id,
-        IListMemberLoansUseCase useCase,
+        IListPatronLoansUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        mapper.Map(await useCase.ExecuteAsync(new ListMemberLoansRequest(id), cancellationToken), context);
+        mapper.Map(await useCase.ExecuteAsync(new ListPatronLoansRequest(id), cancellationToken), context);
 
-    private static async Task<IResult> LendBookAsync(
+    private static async Task<IResult> CheckOutBookAsync(
         string id,
-        ILendBookUseCase useCase,
+        ICheckOutBookUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = await JsonLendBookRequestMapper.ReadAsync(id, context.Request, cancellationToken);
+        var request = await JsonCheckOutBookRequestMapper.ReadAsync(id, context.Request, cancellationToken);
         return mapper.Map(
             await useCase.ExecuteAsync(request, cancellationToken),
             context,

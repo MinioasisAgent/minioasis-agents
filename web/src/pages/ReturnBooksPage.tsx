@@ -63,7 +63,7 @@ export function ReturnBooksPage() {
   }
 
   return (
-    <div className="flex max-w-7xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-page-title">Return books</h1>
       <ReturnForm onReturnsChanged={reload} />
       <RecentReturns list={list} onTryAgain={reload} />
@@ -116,12 +116,14 @@ function ReturnForm({ onReturnsChanged }: { onReturnsChanged: () => void }) {
         onSubmit={(event) => {
           void submit(event);
         }}
-        className="flex max-w-xl flex-col gap-1.5"
+        className="flex flex-col gap-1.5"
       >
         <Label htmlFor={inputId}>Barcode</Label>
         <div className="flex items-center gap-3">
           <Input
             ref={input}
+            // A barcode field keeps 320px (brief 015, part 2, step 2).
+            className="w-80"
             id={inputId}
             type="text"
             autoFocus
@@ -254,7 +256,7 @@ function ReturnsTable({
           <TableHead>Returned</TableHead>
           <TableHead>Title</TableHead>
           <TableHead>Barcode</TableHead>
-          <TableHead>Member</TableHead>
+          <TableHead>Patron</TableHead>
           <TableHead>Due date</TableHead>
         </TableRow>
       </TableHeader>
@@ -269,7 +271,7 @@ function ReturnsTable({
               {row.title}
             </TableCell>
             <TableCell>{row.barcode}</TableCell>
-            <TableCell>{row.member}</TableCell>
+            <TableCell>{row.patron}</TableCell>
             <TableCell className="tabular-nums">{row.dueDate}</TableCell>
           </TableRow>
         ))}

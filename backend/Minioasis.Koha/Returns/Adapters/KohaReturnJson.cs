@@ -1,4 +1,4 @@
-using Minioasis.Application.Members.Models;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Koha.Shared.Json;
 using System.Text.Json;
@@ -27,8 +27,8 @@ internal static class KohaReturnJson
         return properties.TryGetValue("patron_id", out var id)
             && id.ValueKind == JsonValueKind.Number
             && id.TryGetInt32(out var number)
-            && MemberId.TryCreate(number, out var memberId)
-                ? new ReturnPatron(memberId, TextOrNull(properties, "cardnumber"), TextOrNull(properties, "firstname"), TextOrNull(properties, "surname"))
+            && PatronId.TryCreate(number, out var patronId)
+                ? new ReturnPatron(patronId, TextOrNull(properties, "cardnumber"), TextOrNull(properties, "firstname"), TextOrNull(properties, "surname"))
                 : null;
     }
 

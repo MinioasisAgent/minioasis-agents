@@ -30,7 +30,7 @@ internal sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway
                     loan.Title,
                     loan.ReturnedAt,
                     loan.DueAt,
-                    ReturnRules.ToResponse(loan.Member))),
+                    ReturnRules.ToResponse(loan.Patron))),
             ]));
         }
 

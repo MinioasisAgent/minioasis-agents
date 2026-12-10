@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { dash } from "@/members/display";
-import { isLoan, isMemberLoans, type Loan } from "./answers";
+import { dash } from "@/patrons/display";
+import { isLoan, isPatronLoans, type Loan } from "./answers";
 import {
   isEmptyBarcode,
   keepsBarcode,
-  lendView,
-  lentLine,
+  checkOutView,
+  checkedOutLine,
   loadingLoans,
   loanRows,
   loansHeading,
@@ -43,36 +43,36 @@ describe("the barcode field", () => {
   });
 });
 
-describe("the answer to Lend", () => {
+describe("the answer to Check out", () => {
   test("a loan shows its line, clears the field, and reloads the table", () => {
-    const view = lendView({ ok: true, data: loan });
+    const view = checkOutView({ ok: true, data: loan });
 
     expect(view).toEqual({
-      kind: "lent",
-      line: "Lent: The Little Prince (MO-0001), due 2026-12-23.",
+      kind: "checked-out",
+      line: "Checked out: The Little Prince (MO-0001), due 2026-12-23.",
     });
     expect(keepsBarcode(view)).toBe(false);
     expect(reloadsLoans(view)).toBe(true);
   });
 
   test("the line shows a dash for a title or barcode that Koha does not hold", () => {
-    expect(lentLine({ ...loan, title: null, barcode: null })).toBe(
-      `Lent: ${dash} (${dash}), due 2026-12-23.`,
+    expect(checkedOutLine({ ...loan, title: null, barcode: null })).toBe(
+      `Checked out: ${dash} (${dash}), due 2026-12-23.`,
     );
   });
 
   test.each([
     [400, "loans.invalid_barcode"],
-    [400, "members.invalid_identifier"],
+    [400, "patrons.invalid_identifier"],
     [404, "loans.item_not_found"],
-    [404, "members.not_found"],
+    [404, "patrons.not_found"],
     [409, "loans.already_on_loan"],
     [409, "loans.refused"],
   ])(
     "a %i %s is shown as it is, keeps the barcode, and does not reload the table",
     (status, code) => {
       const failure = problem(status, code);
-      const view = lendView({ ok: false, failure });
+      const view = checkOutView({ ok: false, failure });
 
       expect(view).toEqual({ kind: "refused", failure });
       expect(keepsBarcode(view)).toBe(true);
@@ -87,9 +87,9 @@ describe("the answer to Lend", () => {
     ],
     ["no answer", noAnswer],
   ])(
-    "after %s the book may have been lent, so the table reloads and the barcode stays",
+    "after %s the book may have been checked out, so the table reloads and the barcode stays",
     (_, failure) => {
-      const view = lendView({ ok: false, failure });
+      const view = checkOutView({ ok: false, failure });
 
       expect(view).toEqual({ kind: "failed", failure });
       expect(keepsBarcode(view)).toBe(true);
@@ -185,10 +185,10 @@ describe("Books on loan", () => {
 
 describe("the answers of the contract", () => {
   test("a list of loans and a new loan are usable answers", () => {
-    expect(isMemberLoans({ loans: [loan, { ...loan, title: null }] })).toBe(
+    expect(isPatronLoans({ loans: [loan, { ...loan, title: null }] })).toBe(
       true,
     );
-    expect(isMemberLoans({ loans: [] })).toBe(true);
+    expect(isPatronLoans({ loans: [] })).toBe(true);
     expect(isLoan({ ...loan, bibliographicRecordId: null })).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-10
 
 # Deploying Minioasis
 
@@ -127,7 +127,7 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | `MINIOASIS_IMAGE_OWNER` | Whose images to pull, in lowercase: `minioasisagent` for the testing copy, `goldbeluga` for production |
 | `MINIOASIS_KOHA_BASE_URL` | `http://127.0.0.1:<port>`, with the port that section 5 found |
 | `MINIOASIS_KOHA_CLIENT_ID`, `MINIOASIS_KOHA_CLIENT_SECRET` | The service account's API key (`koha-config.md`, section 1) |
-| `MINIOASIS_KOHA_LIBRARY_ID` | The code of the library in Koha that new members belong to |
+| `MINIOASIS_KOHA_LIBRARY_ID` | The code of the library in Koha that new patrons belong to |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team domain from section 4 |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of this deployment's Access application, from section 4 |
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one staff email, the same one that the Access application's policy admits |
@@ -179,7 +179,7 @@ Write `127.0.0.1`, not `localhost`: `localhost` can resolve to `::1`, on which n
 
 `cloudflared` reaches nginx only if it runs on the machine's network. A `cloudflared` that runs as a service on the machine does. A `cloudflared` that runs in a container on Docker's own network does not, because `127.0.0.1` in that container is the container itself; run that container with `--network host` instead.
 
-Then open the address in a browser. Cloudflare Access asks for the Google sign-in, and after it Minioasis shows its start page. Last, open the member types page, `https://<address>/member-types`. It reads the member types from Koha, so a list of member types shows that the whole path works: the sign-in, the tunnel, nginx, the backend's validation of the token, and the backend's calls to Koha with the service account's key.
+Then open the address in a browser. Cloudflare Access asks for the Google sign-in, and after it Minioasis shows its start page. Last, open the patron types page, `https://<address>/patron-types`. It reads the patron types from Koha, so a list of patron types shows that the whole path works: the sign-in, the tunnel, nginx, the backend's validation of the token, and the backend's calls to Koha with the service account's key.
 
 ## 8. Update, read the logs, and stop
 
@@ -208,12 +208,12 @@ docker compose logs -f
 
 - **`backend`:**
   - ASP.NET Core's lines at startup, such as the address it listens on.
-  - ASP.NET Core's other lines for each request: the endpoint that runs, with its route template and handler name (`Executing endpoint 'HTTP: GET /api/v1/members/{id} => GetMemberAsync'`); the status and the .NET type of each JSON answer; for a refused token, the JWT library's `Failed to validate the token.` with its exception and stack trace, the token's key ID, and its values hidden; and, for an unknown path, a line that names the path.
+  - ASP.NET Core's other lines for each request: the endpoint that runs, with its route template and handler name (`Executing endpoint 'HTTP: GET /api/v1/patrons/{id} => GetPatronAsync'`); the status and the .NET type of each JSON answer; for a refused token, the JWT library's `Failed to validate the token.` with its exception and stack trace, the token's key ID, and its values hidden; and, for an unknown path, a line that names the path.
   - For every API request, ASP.NET Core's line `Request starting` with the method and the whole address, path and query included, and its line `Request finished` with the status and the duration. The address names `127.0.0.1:5000`, because nginx sends that as the request's host. In the sandbox these lines were seen for accepted and refused requests.
   - For every call that the backend makes, lines of the categories `System.Net.Http.HttpClient.*` with the method and the address of the call up to its path, with `?*` in place of any query, and, when the call fails, its exception. In the sandbox these lines named the address of Cloudflare's signing keys and, with a stand-in for Koha, the addresses of the calls to Koha, for example `GET http://127.0.0.1:<port>/api/v1/patron_categories?*`.
   - Each refused request, with the reason and the `traceId`; and each failure, with its cause and the `traceId` that the client also receives (briefs 001 and 002).
 
-  So the path and query of every API request reach the backend's log. Today the paths of Minioasis's routes hold only Koha's record numbers, such as the number of an item or of a member (`/api/v1/members/{id}`), and member type codes, and no route of Minioasis takes a query parameter. The backend's calls to Koha carry such numbers, and the name of a fixed list of values, in their paths; their queries, which hold only options of a list, such as the number of entries per page, are not logged. So a member's number in Koha can appear in the log, but no name, address, or other contact detail does. Beyond those lines, an accepted request logs nothing about the person (brief 002, part 3). No line holds the Koha client secret, a Koha access token, a whole Cloudflare Access token, a token's email, or the configured email (briefs 001 and 002, part 3 of each). The backend's logging levels are unchanged by the deployment; whether to quiet ASP.NET Core's and the HTTP client's lines is an open question for the maintainer (`docs/STATE.md`).
+  So the path and query of every API request reach the backend's log. Today the paths of Minioasis's routes hold only Koha's record numbers, such as the number of an item or of a patron (`/api/v1/patrons/{id}`), and patron type codes, and no route of Minioasis takes a query parameter. The backend's calls to Koha carry such numbers, and the name of a fixed list of values, in their paths; their queries, which hold only options of a list, such as the number of entries per page, are not logged. So a patron's number in Koha can appear in the log, but no name, address, or other contact detail does. Beyond those lines, an accepted request logs nothing about the person (brief 002, part 3). No line holds the Koha client secret, a Koha access token, a whole Cloudflare Access token, a token's email, or the configured email (briefs 001 and 002, part 3 of each). The backend's logging levels are unchanged by the deployment; whether to quiet ASP.NET Core's and the HTTP client's lines is an open question for the maintainer (`docs/STATE.md`).
 - **`storage`:** one line in JSON for each request of the backend, with the method, the path, which holds the bucket and the key, such as `/s3/catalogue/cover/42-standard.webp`, the status, and the address of Docker's network as the client. In the sandbox these lines held no credential and no photo content. The key names only a title's number in Koha.
 - **`storage-db`:** Postgres's startup lines and its errors.
 - **`web`:** the image's startup lines, nginx's `[notice]` startup lines, and nginx's error log. Nginx keeps no access log (`web/nginx/minioasis.conf`), because the access log line of the nginx image holds the staff member's IP address, which Cloudflare passes in `X-Forwarded-For`. The path and query of each API request still reach the backend's log, as above. An error line, for example when the backend does not answer, holds as its client `127.0.0.1`, which is `cloudflared`, not the staff member; the request line, with its path and query; the address of the backend that nginx called, again with the path and query; the deployment's web address as `host`; and the page that made the request as `referrer`. It does not hold `X-Forwarded-For`.

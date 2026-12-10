@@ -2,7 +2,7 @@ import { api } from "@/api/api";
 import type { ApiClient } from "@/api/client";
 import { failureFromAnswer } from "@/api/failure";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/memberTypes/memberTypeApi";
+import { isNoContent } from "@/patronTypes/patronTypeApi";
 
 /**
  * Loads, stores, and removes the cover photo of a title (brief 012, part 2).

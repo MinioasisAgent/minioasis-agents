@@ -46,7 +46,7 @@ export function AddTitlePage() {
   }
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-page-title">Add title</h1>
       {removed && (
         <Alert role="status" variant="success" className="max-w-2xl">

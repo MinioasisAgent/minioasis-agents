@@ -1,10 +1,7 @@
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import {
-  firstProblemField,
-  requiredMessage,
-  type Problems,
-} from "@/members/addMemberForm";
+import type { Problems } from "@/lib/saveButton";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import type {
   Binding,
   Language,
@@ -16,7 +13,7 @@ import type {
 /**
  * The logic of the add title form (brief 013, part 2, steps 2 to 5) and of
  * the form "Add a copy" (step 10). The forms repeat the basic format checks
- * of part 3, so that they can show every problem at once (brief 005, FE-002,
+ * of part 3, so that they can show each problem as staff type (FE-002,
  * FE-007). The backend keeps every check, and the forms show its answer too.
  */
 
@@ -42,7 +39,7 @@ export interface TitleFormValues {
   copies: CopyRow[];
 }
 
-type TitleTextField = Exclude<keyof TitleFormValues, "copies">;
+export type TitleTextField = Exclude<keyof TitleFormValues, "copies">;
 
 /** A field of the form: a field of the title, or the barcode or shelf mark of one copy row. */
 export type TitleFormField =
@@ -54,7 +51,7 @@ export const copyField = (
 ): TitleFormField => `copy-${String(key)}-${part}`;
 
 /** The fields of the title, in the order of the form. */
-const titleFieldOrder: readonly TitleTextField[] = [
+export const titleFieldOrder: readonly TitleTextField[] = [
   "title",
   "materialTypeId",
   "isbn",
@@ -65,17 +62,6 @@ const titleFieldOrder: readonly TitleTextField[] = [
   "languageId",
   "binding",
 ];
-
-/** Every field, in the order of the form: the title's fields, then each copy row. */
-export function titleFormOrder(values: TitleFormValues): TitleFormField[] {
-  return [
-    ...titleFieldOrder,
-    ...values.copies.flatMap((row) => [
-      copyField(row.key, "barcode"),
-      copyField(row.key, "shelfMark"),
-    ]),
-  ];
-}
 
 /** The bindings of rule 5, with the names that staff see. */
 export const bindings: readonly { id: Binding; name: string }[] = [
@@ -200,14 +186,6 @@ export function titleFormProblems(
   }
 
   return problems;
-}
-
-/** The first field, in the order of the form, that has a problem: it takes the keyboard focus. */
-export function firstTitleProblem(
-  values: TitleFormValues,
-  problems: Problems<TitleFormField>,
-): TitleFormField | undefined {
-  return firstProblemField(titleFormOrder(values), problems);
 }
 
 /**

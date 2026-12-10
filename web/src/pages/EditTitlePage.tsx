@@ -17,7 +17,7 @@ export function EditTitlePage() {
   const { id = "" } = useParams();
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-page-title">Edit title</h1>
       {/* A new key for each title, so that nothing of another title stays. */}
       <EditTitleLoader key={id} id={id} />

@@ -1,5 +1,5 @@
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Members.Models;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Results;
@@ -30,7 +30,7 @@ internal sealed class FakeReturnGateways : IReturnBookGateway, IListRecentReturn
     }
 
     public static ReturnPatron Patron(int id, string? cardNumber, string? firstName, string? lastName) =>
-        new(MemberId.TryCreate(id, out var memberId) ? memberId : throw new ArgumentOutOfRangeException(nameof(id)), cardNumber, firstName, lastName);
+        new(PatronId.TryCreate(id, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(id)), cardNumber, firstName, lastName);
 
     public static DateTimeOffset At(string text) => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture);
 

@@ -62,7 +62,7 @@ internal sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IReturnBoo
             book.Title,
             book.ReturnedAt,
             book.DueAt,
-            ReturnRules.ToResponse(book.Member),
+            ReturnRules.ToResponse(book.Patron),
             ToResponse(book.Reservation));
 
     /// <summary>
