@@ -13,6 +13,11 @@ import type { PatronGroup, PatronType } from "@/patrons/answers";
 import { addPatron, loadPatronLists } from "@/patrons/patronApi";
 import { patronAddedState } from "@/patrons/patronAdded";
 import { PatronForm, type PatronFormKind } from "@/patrons/PatronForm";
+import { portraitPhoto } from "@/photos/preparePhoto";
+import { usePhotoChoice } from "@/photos/usePhotoChoice";
+import { addPatronWithPortrait } from "@/portraits/addPatronWithPortrait";
+import { putPortrait } from "@/portraits/portraitApi";
+import { PortraitField } from "@/portraits/PortraitField";
 
 /** The add patron form of brief 003, part 2, and brief 005, part 2. */
 export const addPatronKind: PatronFormKind = {
@@ -107,6 +112,8 @@ function AddPatronForm({
   groups: PatronGroup[];
 }) {
   const navigate = useNavigate();
+  // The optional portrait (brief 018, part 2, steps 1 to 4).
+  const portrait = usePhotoChoice(portraitPhoto);
 
   return (
     <PatronForm
@@ -114,10 +121,28 @@ function AddPatronForm({
       initialValues={() => emptyForm(localDate(new Date()))}
       patronTypes={patronTypes}
       groups={groups}
-      save={addPatron}
-      onSaved={(added) => {
-        void navigate(`/patrons/${encodeURIComponent(added.id)}`, {
-          state: patronAddedState(added),
+      beside={(sending) => (
+        <PortraitField
+          choice={portrait.choice}
+          sending={sending}
+          onFile={(file) => {
+            if (!sending) {
+              portrait.choose(file);
+            }
+          }}
+          onRemove={portrait.clear}
+        />
+      )}
+      save={(patron) =>
+        addPatronWithPortrait(
+          { addPatron, putPortrait: (id, photo) => putPortrait(id, photo) },
+          patron,
+          portrait.toSend(),
+        )
+      }
+      onSaved={({ patron, portraitNotSaved }) => {
+        void navigate(`/patrons/${encodeURIComponent(patron.id)}`, {
+          state: patronAddedState(patron, portraitNotSaved),
         });
       }}
     />

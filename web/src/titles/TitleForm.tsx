@@ -12,10 +12,11 @@ import { useNavigate } from "react-router";
 import type { Failure } from "@/api/failure";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { putCover, type PreparedPhoto } from "@/covers/coverApi";
-import { PhotoFileInput } from "@/covers/PhotoFileInput";
-import { preparePhotoInBrowser, type Preparation } from "@/covers/preparePhoto";
-import { useObjectUrl } from "@/covers/TitleCover";
+import { putCover } from "@/covers/coverApi";
+import { PhotoFileInput } from "@/photos/PhotoFileInput";
+import { coverPhoto } from "@/photos/preparePhoto";
+import { useObjectUrl } from "@/photos/useObjectUrl";
+import { usePhotoChoice, type PhotoChoice } from "@/photos/usePhotoChoice";
 import { SaveBlockedLine } from "@/components/FormParts";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { SaveFailure } from "@/patrons/PatronForm";
@@ -46,13 +47,6 @@ import {
   type TitleFormValues,
 } from "./titleForm";
 
-/** The cover photo that staff chose on the form, and how far its preparation is (brief 012, part 2, step 3). */
-type PhotoChoice =
-  | { kind: "none" }
-  | { kind: "preparing"; preparation: Promise<Preparation> }
-  | { kind: "ready"; photo: PreparedPhoto }
-  | { kind: "failed"; message: string };
-
 /**
  * The add title form with its failure panel (brief 013, part 2, steps 2, 5,
  * and 6 to 9). While the material types and the languages load, their lists
@@ -80,7 +74,8 @@ export function TitleForm({
     TitleFormField | undefined
   >();
   const [sending, setSending] = useState(false);
-  const [photo, setPhoto] = useState<PhotoChoice>({ kind: "none" });
+  // The cover photo that staff chose (brief 012, part 2, step 3).
+  const photo = usePhotoChoice(coverPhoto);
   // A new object for each request, so that the same target can be focused again.
   const [focusRequest, setFocusRequest] = useState<FocusRequest | undefined>();
 
@@ -93,8 +88,6 @@ export function TitleForm({
   // Set at once, before React renders, so that one press is one save.
   const sendingNow = useRef(false);
   const nextRowKey = useRef(1);
-  // The number of the latest photo that staff chose; an older preparation is ignored.
-  const photoChoice = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const failurePanel = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
@@ -139,41 +132,14 @@ export function TitleForm({
   }
 
   function choosePhoto(file: File) {
-    if (sendingNow.current) {
-      return;
+    if (!sendingNow.current) {
+      photo.choose(file);
     }
-    photoChoice.current += 1;
-    const choice = photoChoice.current;
-    const preparation = preparePhotoInBrowser(file);
-    setPhoto({ kind: "preparing", preparation });
-    void preparation.then((prepared) => {
-      if (mounted.current && photoChoice.current === choice) {
-        setPhoto(
-          prepared.ok
-            ? { kind: "ready", photo: prepared.photo }
-            : { kind: "failed", message: prepared.message },
-        );
-      }
-    });
   }
 
   function removePhoto() {
-    if (sendingNow.current) {
-      return;
-    }
-    photoChoice.current += 1;
-    setPhoto({ kind: "none" });
-  }
-
-  /** The photo to send: one that is ready, or one whose preparation still runs. */
-  function photoToSend(): Promise<Preparation> | undefined {
-    switch (photo.kind) {
-      case "preparing":
-        return photo.preparation;
-      case "ready":
-        return Promise.resolve({ ok: true, photo: photo.photo });
-      default:
-        return undefined;
+    if (!sendingNow.current) {
+      photo.clear();
     }
   }
 
@@ -188,7 +154,7 @@ export function TitleForm({
     const running = saver.save({
       title: newTitleRequest(values),
       copies: copiesToSend(values),
-      photo: photoToSend(),
+      photo: photo.toSend(),
     });
     if (running === undefined) {
       return;
@@ -267,7 +233,7 @@ export function TitleForm({
           }}
         >
           <CoverPhotoField
-            photo={photo}
+            photo={photo.choice}
             onChoose={() => {
               if (!sendingNow.current) {
                 fileInput.current?.click();
