@@ -18,7 +18,7 @@ using Xunit;
 namespace Minioasis.Api.Tests.Titles.Endpoints;
 
 /// <summary>
-/// The six routes of brief 013 through the real endpoints, mapper, and use cases, with only the gateways replaced
+/// The five routes of brief 013 that brief 010 keeps, through the real endpoints, mapper, and use cases, with only the gateways replaced
 /// (TS-005).
 /// </summary>
 public sealed class TitleEndpointsTests
@@ -127,31 +127,6 @@ public sealed class TitleEndpointsTests
 
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, code, title, detail);
         Assert.DoesNotContain("addTitle", koha.Calls);
-    }
-
-    [Fact]
-    public async Task Lists_the_recent_titles_and_the_route_is_not_taken_for_a_title_number()
-    {
-        var koha = new FakeTitleGateways
-        {
-            RecentTitles = ListGatewayResult<RecentTitle>.Listed(
-            [
-                new(FakeTitleGateways.Title(41), null, null, null),
-                new(FakeTitleGateways.Title(42), "光之書", "羅智成", "9789570812345"),
-            ]),
-        };
-        await using var factory = HostWith(koha);
-
-        using var response = await GetAsync(factory, "/api/v1/titles/recent");
-
-        await AssertJsonAsync(
-            response,
-            HttpStatusCode.OK,
-            """
-            [ { "id": "42", "title": "光之書", "author": "羅智成", "isbn": "9789570812345" },
-              { "id": "41", "title": null, "author": null, "isbn": null } ]
-            """);
-        Assert.Equal(["listRecentTitles"], koha.Calls);
     }
 
     [Fact]
@@ -286,7 +261,7 @@ public sealed class TitleEndpointsTests
     public static TheoryData<string, HttpStatusCode> KohaFailures()
     {
         var data = new TheoryData<string, HttpStatusCode>();
-        foreach (var route in new[] { "material types", "languages", "add title", "recent titles", "get title", "add copy" })
+        foreach (var route in new[] { "material types", "languages", "add title", "get title", "add copy" })
         {
             data.Add(route, HttpStatusCode.InternalServerError);
             data.Add(route, HttpStatusCode.BadGateway);
@@ -312,13 +287,11 @@ public sealed class TitleEndpointsTests
             "material types" => (HttpMethod.Get, "/api/v1/material-types", null, "titles.list_material_types"),
             "languages" => (HttpMethod.Get, "/api/v1/languages", null, "titles.list_languages"),
             "add title" => (HttpMethod.Post, "/api/v1/titles", """{"title":"x","materialTypeId":"BK"}""", "titles.add"),
-            "recent titles" => (HttpMethod.Get, "/api/v1/titles/recent", null, "titles.list_recent"),
             "get title" => (HttpMethod.Get, "/api/v1/titles/42", null, "titles.get"),
             _ => (HttpMethod.Post, "/api/v1/titles/42/copies", """{"barcode":"B1"}""", "titles.add_copy"),
         };
         koha.MaterialTypes = route == "material types" ? ListGatewayResult<CatalogueValue>.Failed(list) : koha.MaterialTypes;
         koha.Languages = route == "languages" ? ListGatewayResult<CatalogueValue>.Failed(list) : koha.Languages;
-        koha.RecentTitles = ListGatewayResult<RecentTitle>.Failed(list);
         koha.AddTitleResult = AddTitleGatewayResult.Failed(addTitle);
         koha.GetTitleResult = GetTitleGatewayResult.Failed(getTitle);
         koha.AddCopyResult = AddCopyGatewayResult.Failed(addCopy);
@@ -340,12 +313,11 @@ public sealed class TitleEndpointsTests
 
         using var materialTypes = await client.GetAsync("/api/v1/material-types", cancellation);
         using var languages = await client.GetAsync("/api/v1/languages", cancellation);
-        using var recent = await client.GetAsync("/api/v1/titles/recent", cancellation);
         using var title = await client.GetAsync("/api/v1/titles/42", cancellation);
         using var added = await client.PostAsync("/api/v1/titles", Json("""{"title":"x","materialTypeId":"BK"}"""), cancellation);
         using var copy = await client.PostAsync("/api/v1/titles/42/copies", Json("""{"barcode":"B1"}"""), cancellation);
 
-        Assert.All([materialTypes, languages, recent, title, added, copy], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        Assert.All([materialTypes, languages, title, added, copy], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
         Assert.Empty(koha.Calls);
     }
 
@@ -355,13 +327,13 @@ public sealed class TitleEndpointsTests
             services.RemoveAll<IListMaterialTypesGateway>();
             services.RemoveAll<IListLanguagesGateway>();
             services.RemoveAll<IAddTitleGateway>();
-            services.RemoveAll<IListRecentTitlesGateway>();
+            services.RemoveAll<ISearchTitlesGateway>();
             services.RemoveAll<IGetTitleGateway>();
             services.RemoveAll<IAddCopyGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(koha);
             services.AddSingleton<IListLanguagesGateway>(koha);
             services.AddSingleton<IAddTitleGateway>(koha);
-            services.AddSingleton<IListRecentTitlesGateway>(koha);
+            services.AddSingleton<ISearchTitlesGateway>(koha);
             services.AddSingleton<IGetTitleGateway>(koha);
             services.AddSingleton<IAddCopyGateway>(koha);
         });

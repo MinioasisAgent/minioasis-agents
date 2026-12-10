@@ -59,7 +59,7 @@ function expectOnlyAddTitleDisabled(html: string) {
   );
 }
 
-test("the sidebar has the group Catalogue with Add title, between Circulation and Settings (step 1)", () => {
+test("the sidebar has the group Catalogue with Titles above Add title, between Circulation and Settings (step 1, and brief 010, step 1)", () => {
   const html = renderToStaticMarkup(
     createElement(MemoryRouter, null, createElement(Sidebar)),
   );
@@ -71,9 +71,12 @@ test("the sidebar has the group Catalogue with Add title, between Circulation an
   expect(catalogue).toBeGreaterThan(circulation);
   expect(settings).toBeGreaterThan(catalogue);
   expect(html).toMatch(/<a\b[^>]*href="\/titles\/new"[^>]*>.*Add title<\/a>/);
+  const titles = html.search(/<a\b[^>]*href="\/titles"[^>]*>.*?Titles<\/a>/);
+  expect(titles).toBeGreaterThan(catalogue);
+  expect(titles).toBeLessThan(html.indexOf('href="/titles/new"'));
 });
 
-test("the add title page draws the whole form, one copy row, and the recent list at once, with only Add title disabled (steps 2 and 3)", () => {
+test("the add title page draws the whole form and one copy row at once, without a list of titles, with only Add title disabled (step 2, and brief 010, step 8)", () => {
   const html = page("/titles/new", "/titles/new", createElement(AddTitlePage));
 
   expect(html).toContain(">Add title</h1>");
@@ -113,10 +116,7 @@ test("the add title page draws the whole form, one copy row, and the recent list
   expect(button(html, "Add title")).toMatch(/type="submit"/);
   // The lists hold only their placeholder until they arrive; Binding is fixed.
   expect(openingTags(html, "option")).toHaveLength(3 + 4);
-  expect(html).toContain(">Recently added titles</h2>");
-  for (const heading of ["Title", "Author", "ISBN"]) {
-    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}</th>`));
-  }
+  expect(html).not.toContain("Recently added titles");
   expect(html).not.toContain("Loading");
   expect(html).not.toContain("This field is required.");
   expectOnlyAddTitleDisabled(html);
@@ -131,7 +131,6 @@ test("no material types shows the message in place of the form; a failed list sh
         createElement(AddTitleContent, {
           lists,
           onTryAgain: () => undefined,
-          onTitleMayHaveBeenAdded: () => undefined,
         }),
       ),
     );
@@ -151,9 +150,9 @@ test("no material types shows the message in place of the form; a failed list sh
 });
 
 const mayHaveBeenAdded =
-  "The title may have been added. Look for it in Recently added titles. If it is not there, choose Add title again.";
+  "The title may have been added. Look for it at the top of Titles. If it is not there, choose Add title again.";
 
-test("after a server failure or no usable answer to the title, the form's failure is followed by the line about Recently added titles (step 9)", () => {
+test("after a server failure or no usable answer to the title, the form's failure is followed by the line about Titles (step 9, as brief 010, step 8, changes it)", () => {
   for (const [failure, shown] of [
     [{ kind: "internal", status: 500 }, "Internal error"],
     [{ kind: "internal", status: 502 }, "Internal error"],
@@ -169,7 +168,7 @@ test("after a server failure or no usable answer to the title, the form's failur
   }
 });
 
-test("after a refused title, the form's failure has no line about Recently added titles (step 9)", () => {
+test("after a refused title, the form's failure has no line about Titles (step 9)", () => {
   const html = renderToStaticMarkup(
     createElement(TitleSaveFailure, {
       failure: {
@@ -182,7 +181,7 @@ test("after a refused title, the form's failure has no line about Recently added
   );
 
   expect(html).toContain("Invalid ISBN");
-  expect(html).not.toContain("Recently added titles");
+  expect(html).not.toContain("The title may have been added.");
 });
 
 test("the title's page draws its labels, cover box, copies, and Add a copy at once, with only Add copy disabled (step 10)", () => {

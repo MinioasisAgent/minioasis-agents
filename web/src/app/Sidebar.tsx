@@ -1,6 +1,7 @@
 import {
   BookOpenIcon,
   BookPlusIcon,
+  LibraryIcon,
   LayoutDashboardIcon,
   TagsIcon,
   Undo2Icon,
@@ -74,6 +75,13 @@ export function Sidebar() {
           aria-labelledby="sidebar-catalogue"
           className="flex flex-col gap-0.5"
         >
+          <li>
+            {/* end: the entry is not marked on the add title page or a title's page. */}
+            <NavLink to="/titles" end className={entryClassName}>
+              <LibraryIcon aria-hidden="true" className="size-4" />
+              Titles
+            </NavLink>
+          </li>
           <li>
             <NavLink to="/titles/new" className={entryClassName}>
               <BookPlusIcon aria-hidden="true" className="size-4" />

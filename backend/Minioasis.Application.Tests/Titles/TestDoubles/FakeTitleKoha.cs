@@ -2,6 +2,7 @@ using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Items.Responses;
 using Minioasis.Application.Items.Results;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
@@ -18,7 +19,7 @@ internal sealed class FakeTitleKoha :
     IListMaterialTypesGateway,
     IListLanguagesGateway,
     IAddTitleGateway,
-    IListRecentTitlesGateway,
+    ISearchTitlesGateway,
     IGetTitleGateway,
     IAddCopyGateway,
     IUpdateTitleGateway,
@@ -43,7 +44,11 @@ internal sealed class FakeTitleKoha :
 
     public AddTitleGatewayResult AddTitleResult { get; set; } = AddTitleGatewayResult.Added(Title(42));
 
-    public ListGatewayResult<RecentTitle> RecentTitles { get; set; } = ListGatewayResult<RecentTitle>.Listed([]);
+    /// <summary>The answers to the searches, in order. A search after the last one is answered with no titles.</summary>
+    public Queue<ListGatewayResult<FoundTitle>> SearchResults { get; } = new();
+
+    /// <summary>The search and the page of every search, in order.</summary>
+    public List<(TitleSearch Search, ListPage Page)> Searches { get; } = [];
 
     public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), []);
 
@@ -95,11 +100,6 @@ internal sealed class FakeTitleKoha :
         get; private set;
     }
 
-    public int? RequestedCount
-    {
-        get; private set;
-    }
-
     public static TitleId Title(int id) =>
         TitleId.TryCreate(id, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(id));
 
@@ -122,11 +122,11 @@ internal sealed class FakeTitleKoha :
         return Task.FromResult(AddTitleResult);
     }
 
-    public Task<ListGatewayResult<RecentTitle>> ListRecentTitlesAsync(int count, CancellationToken cancellationToken)
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
     {
-        Calls.Add("listRecentTitles");
-        RequestedCount = count;
-        return Task.FromResult(RecentTitles);
+        Calls.Add("searchTitles");
+        Searches.Add((search, page));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
     }
 
     public Task<GetTitleGatewayResult> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)

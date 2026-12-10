@@ -129,7 +129,7 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaListMaterialTypesAdapter>(scope.ServiceProvider.GetRequiredService<IListMaterialTypesGateway>());
         Assert.IsType<KohaListLanguagesAdapter>(scope.ServiceProvider.GetRequiredService<IListLanguagesGateway>());
         Assert.IsType<KohaAddTitleAdapter>(scope.ServiceProvider.GetRequiredService<IAddTitleGateway>());
-        Assert.IsType<KohaListRecentTitlesAdapter>(scope.ServiceProvider.GetRequiredService<IListRecentTitlesGateway>());
+        Assert.IsType<KohaSearchTitlesAdapter>(scope.ServiceProvider.GetRequiredService<ISearchTitlesGateway>());
         Assert.IsType<KohaGetTitleAdapter>(scope.ServiceProvider.GetRequiredService<IGetTitleGateway>());
         Assert.IsType<KohaAddCopyAdapter>(scope.ServiceProvider.GetRequiredService<IAddCopyGateway>());
         Assert.IsType<KohaUpdateTitleAdapter>(scope.ServiceProvider.GetRequiredService<IUpdateTitleGateway>());

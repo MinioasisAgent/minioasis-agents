@@ -82,7 +82,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IListMaterialTypesGateway, KohaListMaterialTypesAdapter>();
         services.AddScoped<IListLanguagesGateway, KohaListLanguagesAdapter>();
         services.AddScoped<IAddTitleGateway, KohaAddTitleAdapter>();
-        services.AddScoped<IListRecentTitlesGateway, KohaListRecentTitlesAdapter>();
+        services.AddScoped<ISearchTitlesGateway, KohaSearchTitlesAdapter>();
         services.AddScoped<IGetTitleGateway, KohaGetTitleAdapter>();
         services.AddScoped<IAddCopyGateway, KohaAddCopyAdapter>();
         services.AddScoped<IUpdateTitleGateway, KohaUpdateTitleAdapter>();

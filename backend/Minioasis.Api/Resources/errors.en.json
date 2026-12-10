@@ -258,6 +258,14 @@
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
   },
+  "titles.invalid_search": {
+    "title": "Invalid search",
+    "detail": "Type at most 100 characters."
+  },
+  "titles.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
   "titles.invalid_title": {
     "title": "Invalid title",
     "detail": "The title must have from 1 to 255 characters."

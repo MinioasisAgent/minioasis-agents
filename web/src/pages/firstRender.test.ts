@@ -21,7 +21,7 @@ import {
   ChangePatronTypeForm,
 } from "@/patronTypes/PatronTypeForms";
 import { PatronFields } from "@/patrons/PatronForm";
-import { patronsView, rememberPatrons } from "@/patrons/patronsList";
+import { patronsMemory, patronsView } from "@/patrons/patronsList";
 import {
   AddPatronContent,
   AddPatronPage,
@@ -330,7 +330,7 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
       },
     },
   );
-  rememberPatrons({
+  patronsMemory.remember({
     entry: "back",
     text: "tan",
     list: view.kind === "list" ? view.list : undefined,
@@ -416,7 +416,7 @@ function emptyPatronsList(text: string) {
     { text, page: 1, pageSize: 20 },
     { ok: true, data: { total: 0, patrons: [] } },
   );
-  rememberPatrons({
+  patronsMemory.remember({
     entry,
     text,
     list: view.kind === "list" ? view.list : undefined,

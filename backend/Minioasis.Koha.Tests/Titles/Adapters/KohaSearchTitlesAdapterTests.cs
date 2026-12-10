@@ -1,0 +1,184 @@
+using Microsoft.Extensions.Logging;
+using Minioasis.Application.Shared.Models;
+using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Models;
+using Minioasis.Koha.Tests.Shared.TestDoubles;
+using System.Net;
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace Minioasis.Koha.Tests.Titles.Adapters;
+
+/// <summary><c>searchTitles</c>'s read of Koha's titles, brief 010, part 3.</summary>
+public sealed class KohaSearchTitlesAdapterTests
+{
+    /// <summary>Two entries shaped as the test Koha (26.11) returned them to <c>listBiblio</c> with <c>x-koha-embed: items</c> on 2026-12-10, shortened.</summary>
+    private const string Biblios = """
+        [
+          {"abstract":null,"author":"羅智成","biblio_id":352,"copyright_date":null,"creation_date":"2026-12-10","isbn":"9789570812345","item_type":"BK","items":[{"item_id":7,"external_id":"B1"},{"item_id":8,"external_id":"B2"}],"publisher":"聯經","serial":false,"timestamp":"2026-12-10T00:17:21+08:00","title":"光之書"},
+          {"abstract":null,"author":"","biblio_id":90,"creation_date":null,"isbn":null,"item_type":null,"items":[],"serial":false,"title":null}
+        ]
+        """;
+
+    [Fact]
+    public async Task Rules_3_and_4_ask_for_the_page_newest_first_as_json_with_the_items()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        await SearchAsync(host, "", Page(3, 25));
+
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(new Uri("https://koha.test/api/v1/biblios?_page=3&_per_page=25&_order_by=-biblio_id"), request.Uri);
+        Assert.Equal("application/json", Assert.Single(request.Headers.Accept).MediaType);
+        Assert.Equal(["items"], request.Headers.GetValues("x-koha-embed"));
+        Assert.Null(request.Body);
+    }
+
+    [Fact]
+    public async Task Rule_1_every_word_must_be_in_the_title_the_author_or_the_isbn_without_its_hyphens()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        await SearchAsync(host, " Prince  978-0-15 ", Page(1, 20));
+
+        var query = Query(Assert.Single(host.Api.Requests).Uri);
+        Assert.Equal(("1", "20", "-biblio_id"), (query["_page"], query["_per_page"], query["_order_by"]));
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [
+                      { "-or": [ { "title": { "-like": "%Prince%" } }, { "author": { "-like": "%Prince%" } }, { "isbn": { "-like": "%Prince%" } } ] },
+                      { "-or": [ { "title": { "-like": "%978-0-15%" } }, { "author": { "-like": "%978-0-15%" } }, { "isbn": { "-like": "%978015%" } } ] }
+                    ] }
+                    """),
+                JsonNode.Parse(query["q"])),
+            query["q"]);
+    }
+
+    [Fact]
+    public async Task Rule_1_takes_percent_underscore_and_backslash_literally()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        await SearchAsync(host, @"5%_\", Page(1, 20));
+
+        var word = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!["-and"]![0]!["-or"]!;
+        Assert.Equal(@"%5\%\_\\%", word[0]!["title"]!["-like"]!.GetValue<string>());
+        Assert.Equal(@"%5\%\_\\%", word[2]!["isbn"]!["-like"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Rule_5_returns_each_title_with_its_material_type_code_copy_count_and_date_added()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
+
+        var result = await SearchAsync(host, "", Page(1, 20));
+
+        Assert.True(result.IsListed);
+        Assert.Equal(
+            [
+                new FoundTitle(Title(352), "光之書", "羅智成", "9789570812345", "BK", 2, new DateOnly(2026, 12, 10)),
+                new FoundTitle(Title(90), null, null, null, null, 0, null),
+            ],
+            result.Entries);
+    }
+
+    public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> KohaAnswers => new()
+    {
+        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
+        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
+        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), ListOutcome.Unavailable },
+        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), ListOutcome.Unavailable },
+        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), ListOutcome.Unavailable },
+        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, "[{"), ListOutcome.Unavailable },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid query"}"""), ListOutcome.InvalidResponse },
+        { "414", () => KohaResponses.Json(HttpStatusCode.RequestUriTooLong, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
+        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), ListOutcome.InvalidResponse },
+        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
+        { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), ListOutcome.InvalidResponse },
+        { "without biblio_id", () => KohaResponses.Json(HttpStatusCode.OK, """[{"title":"T","items":[]}]"""), ListOutcome.InvalidResponse },
+        { "biblio_id 0", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":0,"items":[]}]"""), ListOutcome.InvalidResponse },
+        { "biblio_id text", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":"5","items":[]}]"""), ListOutcome.InvalidResponse },
+        { "without items", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5}]"""), ListOutcome.InvalidResponse },
+        { "items null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":null}]"""), ListOutcome.InvalidResponse },
+        { "title a number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"title":5}]"""), ListOutcome.InvalidResponse },
+        { "item_type a number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"item_type":5}]"""), ListOutcome.InvalidResponse },
+        { "creation_date not a date", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"creation_date":"2026-12-10T08:00:00"}]"""), ListOutcome.InvalidResponse },
+        { "author an unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"author":"\ud800"}]"""), ListOutcome.InvalidResponse },
+        { "isbn invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"isbn":"97#"}]""", "#"), ListOutcome.InvalidResponse },
+    };
+
+    [Theory]
+    [MemberData(nameof(KohaAnswers))]
+    public async Task Translates_each_failure_answer_of_koha_as_brief_001_does(string name, Func<HttpResponseMessage> answer, ListOutcome expected)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var result = await SearchAsync(host, "prince", Page(1, 20));
+
+        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task A_connection_failure_is_unavailable()
+    {
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
+
+        Assert.Equal(ListOutcome.Unavailable, (await SearchAsync(host, "", Page(1, 20))).Outcome);
+    }
+
+    [Fact]
+    public async Task The_deadline_expiring_is_unavailable()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Json(HttpStatusCode.OK, "[]");
+        });
+
+        var pending = host.Resolve<ISearchTitlesGateway>().SearchTitlesAsync(Search(""), Page(1, 20), CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+    }
+
+    [Fact]
+    public async Task No_token_is_an_authentication_failure()
+    {
+        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
+            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
+
+        Assert.Equal(ListOutcome.AuthenticationFailed, (await SearchAsync(host, "", Page(1, 20))).Outcome);
+        Assert.Empty(host.Api.Requests);
+    }
+
+    private static TitleId Title(int id) =>
+        TitleId.TryCreate(id, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(id));
+
+    private static ListPage Page(int number, int size) =>
+        ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number));
+
+    private static TitleSearch Search(string text) =>
+        TitleSearch.TryCreate(text, out var search) ? search : throw new ArgumentException("Not a valid search.", nameof(text));
+
+    private static Dictionary<string, string> Query(Uri uri) =>
+        uri.Query.TrimStart('?').Split('&').Select(pair => pair.Split('=', 2)).ToDictionary(
+            pair => pair[0],
+            pair => Uri.UnescapeDataString(pair[1]),
+            StringComparer.Ordinal);
+
+    private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
+        Func<HttpResponseMessage> answer) =>
+        (_, _) => Task.FromResult(answer());
+
+    private static Task<ListGatewayResult<FoundTitle>> SearchAsync(KohaTestHost host, string text, ListPage page) =>
+        host.Resolve<ISearchTitlesGateway>()
+            .SearchTitlesAsync(Search(text), page, TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+}

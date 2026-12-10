@@ -70,4 +70,25 @@ describe("where staff are", () => {
       pagingButtons({ page: 1, pageSize: 20, total: 20, rowCount: 20 }),
     ).toEqual({ previous: false, next: false });
   });
+
+  test("a list without a total shows only the page number (brief 010, decision 1)", () => {
+    expect(
+      pagingLine({ page: 2, pageSize: 20, hasMore: true, rowCount: 20 }),
+    ).toBe("Page 2");
+    expect(
+      pagingLine({ page: 1234, pageSize: 20, hasMore: false, rowCount: 3 }),
+    ).toBe("Page 1,234");
+  });
+
+  test("in a list without a total, Next is on while the backend reports more rows", () => {
+    expect(
+      pagingButtons({ page: 1, pageSize: 20, hasMore: true, rowCount: 20 }),
+    ).toEqual({ previous: false, next: true });
+    expect(
+      pagingButtons({ page: 2, pageSize: 20, hasMore: false, rowCount: 20 }),
+    ).toEqual({ previous: true, next: false });
+    expect(
+      pagingButtons({ page: 1, pageSize: 20, hasMore: false, rowCount: 7 }),
+    ).toEqual({ previous: false, next: false });
+  });
 });

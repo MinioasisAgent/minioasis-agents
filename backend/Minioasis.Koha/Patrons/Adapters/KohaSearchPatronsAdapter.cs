@@ -134,7 +134,7 @@ internal sealed partial class KohaSearchPatronsAdapter(
             ways.Add(new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = ic });
         }
 
-        ways.Add(new JsonObject { ["me.phone"] = Contains(search.Text) });
+        ways.Add(new JsonObject { ["me.phone"] = KohaQuery.Contains(search.Text) });
         var words = new JsonArray();
         foreach (var word in search.NameWords)
         {
@@ -142,28 +142,15 @@ internal sealed partial class KohaSearchPatronsAdapter(
             {
                 ["-or"] = new JsonArray
                 {
-                    new JsonObject { ["me.firstname"] = Contains(word) },
-                    new JsonObject { ["me.surname"] = Contains(word) },
-                    new JsonObject { ["me.other_name"] = Contains(word) },
+                    new JsonObject { ["me.firstname"] = KohaQuery.Contains(word) },
+                    new JsonObject { ["me.surname"] = KohaQuery.Contains(word) },
+                    new JsonObject { ["me.other_name"] = KohaQuery.Contains(word) },
                 },
             });
         }
 
         ways.Add(new JsonObject { ["-and"] = words });
         return ways;
-    }
-
-    /// <summary>
-    /// A <c>-like</c> condition that the value contains <paramref name="text"/>. The backslash, <c>%</c>, and <c>_</c> of
-    /// the text are escaped with a backslash, so that each matches only itself (test Koha, 26.11, 2026-12-08).
-    /// </summary>
-    private static JsonObject Contains(string text)
-    {
-        var escaped = text
-            .Replace(@"\", @"\\", StringComparison.Ordinal)
-            .Replace("%", @"\%", StringComparison.Ordinal)
-            .Replace("_", @"\_", StringComparison.Ordinal);
-        return new JsonObject { ["-like"] = $"%{escaped}%" };
     }
 
     /// <summary>
