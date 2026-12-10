@@ -16,8 +16,8 @@ import { putCover, type PreparedPhoto } from "@/covers/coverApi";
 import { PhotoFileInput } from "@/covers/PhotoFileInput";
 import { preparePhotoInBrowser, type Preparation } from "@/covers/preparePhoto";
 import { useObjectUrl } from "@/covers/TitleCover";
-import { failureAfterCheckStop, type Problems } from "@/members/addMemberForm";
-import { SaveFailure } from "@/members/MemberForm";
+import { failureAfterCheckStop, type Problems } from "@/patrons/addPatronForm";
+import { SaveFailure } from "@/patrons/PatronForm";
 import type { Language, MaterialType } from "./answers";
 import {
   createTitleSaver,

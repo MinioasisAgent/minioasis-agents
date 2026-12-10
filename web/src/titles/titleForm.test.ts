@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { requiredMessage } from "@/members/addMemberForm";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import {
   barcodeMessage,
   classMarkMessage,

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { changesSavedState } from "@/members/editMember";
+import { changesSavedState } from "@/patrons/editPatron";
 import type { TitleRecord } from "@/titles/answers";
 import { CopyEditFailure } from "@/titles/CopyListRow";
 import { editTitleChoices, titleRemovedState } from "@/titles/editTitle";

@@ -9,9 +9,9 @@ import {
 import { Link, useNavigate } from "react-router";
 import type { Failure } from "@/api/failure";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { failureAfterCheckStop, type Problems } from "@/members/addMemberForm";
-import { changesSavedState } from "@/members/editMember";
-import { SaveFailure } from "@/members/MemberForm";
+import { failureAfterCheckStop, type Problems } from "@/patrons/addPatronForm";
+import { changesSavedState } from "@/patrons/editPatron";
+import { SaveFailure } from "@/patrons/PatronForm";
 import type { TitleRecord } from "./answers";
 import {
   changesMayNotHaveBeenSavedText,

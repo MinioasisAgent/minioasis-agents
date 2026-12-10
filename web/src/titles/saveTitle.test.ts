@@ -296,7 +296,7 @@ test("the title's page reads the panel of a partial save from the navigation sta
   expect(
     readTitleAdded({ titleAdded: { kind: "partly-saved" } }),
   ).toBeUndefined();
-  expect(readTitleAdded({ memberAdded: {} })).toBeUndefined();
+  expect(readTitleAdded({ patronAdded: {} })).toBeUndefined();
 });
 
 function never(): never {

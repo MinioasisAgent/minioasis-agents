@@ -1,13 +1,13 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AppShell } from "@/app/AppShell";
-import { AddMemberPage } from "@/pages/AddMemberPage";
+import { AddPatronPage } from "@/pages/AddPatronPage";
 import { AddTitlePage } from "@/pages/AddTitlePage";
-import { EditMemberPage } from "@/pages/EditMemberPage";
+import { EditPatronPage } from "@/pages/EditPatronPage";
 import { EditTitlePage } from "@/pages/EditTitlePage";
-import { FindMemberPage } from "@/pages/FindMemberPage";
+import { FindPatronPage } from "@/pages/FindPatronPage";
 import { HomePage } from "@/pages/HomePage";
-import { MemberPage } from "@/pages/MemberPage";
-import { MemberTypesPage } from "@/pages/MemberTypesPage";
+import { PatronPage } from "@/pages/PatronPage";
+import { PatronTypesPage } from "@/pages/PatronTypesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { ReturnBooksPage } from "@/pages/ReturnBooksPage";
 import { TitlePage } from "@/pages/TitlePage";
@@ -19,15 +19,15 @@ export function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
-          <Route path="members" element={<FindMemberPage />} />
-          <Route path="members/new" element={<AddMemberPage />} />
-          <Route path="members/:id" element={<MemberPage />} />
-          <Route path="members/:id/edit" element={<EditMemberPage />} />
+          <Route path="patrons" element={<FindPatronPage />} />
+          <Route path="patrons/new" element={<AddPatronPage />} />
+          <Route path="patrons/:id" element={<PatronPage />} />
+          <Route path="patrons/:id/edit" element={<EditPatronPage />} />
           <Route path="returns" element={<ReturnBooksPage />} />
           <Route path="titles/new" element={<AddTitlePage />} />
           <Route path="titles/:id" element={<TitlePage />} />
           <Route path="titles/:id/edit" element={<EditTitlePage />} />
-          <Route path="member-types" element={<MemberTypesPage />} />
+          <Route path="patron-types" element={<PatronTypesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

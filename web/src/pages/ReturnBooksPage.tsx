@@ -254,7 +254,7 @@ function ReturnsTable({
           <TableHead>Returned</TableHead>
           <TableHead>Title</TableHead>
           <TableHead>Barcode</TableHead>
-          <TableHead>Member</TableHead>
+          <TableHead>Patron</TableHead>
           <TableHead>Due date</TableHead>
         </TableRow>
       </TableHeader>
@@ -269,7 +269,7 @@ function ReturnsTable({
               {row.title}
             </TableCell>
             <TableCell>{row.barcode}</TableCell>
-            <TableCell>{row.member}</TableCell>
+            <TableCell>{row.patron}</TableCell>
             <TableCell className="tabular-nums">{row.dueDate}</TableCell>
           </TableRow>
         ))}

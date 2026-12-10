@@ -4,7 +4,7 @@ import {
   firstProblemField,
   requiredMessage,
   type Problems,
-} from "@/members/addMemberForm";
+} from "@/patrons/addPatronForm";
 import type {
   Binding,
   Language,

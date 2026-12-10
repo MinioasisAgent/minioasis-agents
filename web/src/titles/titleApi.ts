@@ -1,6 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/memberTypes/memberTypeApi";
+import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
   isCopy,
   isLanguageList,

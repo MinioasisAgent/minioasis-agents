@@ -5,7 +5,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import type { Problems } from "@/members/addMemberForm";
+import type { Problems } from "@/patrons/addPatronForm";
 import type { Choice } from "./editTitle";
 import type { TitleFormField, TitleFormValues } from "./titleForm";
 

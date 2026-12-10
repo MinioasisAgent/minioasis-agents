@@ -14,8 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TitleCover } from "@/covers/TitleCover";
-import { readChangesSaved } from "@/members/editMember";
-import { SaveFailure } from "@/members/MemberForm";
+import { readChangesSaved } from "@/patrons/editPatron";
+import { SaveFailure } from "@/patrons/PatronForm";
 import {
   removeTitleQuestion,
   titleMayHaveBeenRemovedText,
