@@ -40,11 +40,15 @@ import {
 } from "./loans";
 
 /**
- * The sections "Check out" and "Books on loan" of the patron's page
- * (brief 007, part 2). The page gives each patron a new instance, so that
- * nothing of another patron stays.
+ * The current loans of a patron, for "Books on loan" and the count at the top
+ * of the patron's page (brief 017, part 2, steps 1 and 11). `reload` loads
+ * them again. The page gives each patron a new instance, so that nothing of
+ * another patron stays.
  */
-export function PatronLoans({ patronId }: { patronId: string }) {
+export function usePatronLoans(patronId: string): {
+  list: LoansList;
+  reload: () => void;
+} {
   const [list, dispatch] = useReducer(nextLoans, loadingLoans);
   // Each load of "Books on loan" has its own number; a new number loads again.
   const [load, setLoad] = useState(0);
@@ -68,22 +72,20 @@ export function PatronLoans({ patronId }: { patronId: string }) {
     setLoad((count) => count + 1);
   }
 
-  return (
-    <>
-      <CheckOutBook patronId={patronId} onLoansChanged={reload} />
-      <BooksOnLoan list={list} onTryAgain={reload} />
-    </>
-  );
+  return { list, reload };
 }
 
-function CheckOutBook({
+/**
+ * The barcode form of brief 007, part 2, with brief 015's wording, which the
+ * tab "Check out" of the patron's page holds (brief 017, part 2, step 10).
+ */
+export function CheckOutBook({
   patronId,
   onLoansChanged,
 }: {
   patronId: string;
   onLoansChanged: () => void;
 }) {
-  const headingId = useId();
   const inputId = useId();
   const messageId = `${inputId}-message`;
   const [barcode, setBarcode] = useState("");
@@ -132,10 +134,7 @@ function CheckOutBook({
   const empty = view.kind === "empty";
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-section-title">
-        Check out
-      </h2>
+    <div className="flex flex-col gap-4">
       <form noValidate onSubmit={submit} className="flex flex-col gap-1.5">
         <Label htmlFor={inputId}>Barcode</Label>
         <div className="flex items-center gap-3">
@@ -186,11 +185,15 @@ function CheckOutBook({
           <AlertDescription>{mayHaveBeenCheckedOutSentence}</AlertDescription>
         </FailureAlert>
       )}
-    </section>
+    </div>
   );
 }
 
-/** "Books on loan": the patron's current loans, in the order of the answer (step 8). */
+/**
+ * "Books on loan": the patron's current loans, in the order of the answer
+ * (brief 007, part 2, step 8). The loan limit bounds the list, so it is shown
+ * whole (FE-008, brief 017, part 2, step 11).
+ */
 export function BooksOnLoan({
   list,
   onTryAgain,
@@ -234,8 +237,8 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
     <Table aria-busy={busy || undefined}>
       <TableHeader>
         <TableRow>
-          <TableHead>Cover</TableHead>
           <TableHead className="text-right">#</TableHead>
+          <TableHead>Cover</TableHead>
           <TableHead>Title</TableHead>
           <TableHead>Barcode</TableHead>
           <TableHead>Checkout date</TableHead>
@@ -246,11 +249,11 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
       <TableBody>
         {loanRows(loans).map((row) => (
           <TableRow key={row.key}>
-            <TableCell>
-              <CoverThumbnail titleId={row.titleId} />
-            </TableCell>
             <TableCell className="text-right tabular-nums">
               {row.number}
+            </TableCell>
+            <TableCell>
+              <CoverThumbnail titleId={row.titleId} />
             </TableCell>
             <TableCell className="font-medium whitespace-normal">
               {row.title}

@@ -607,7 +607,7 @@ export interface components {
             /** @description The authorised value's description. */
             name: string;
         };
-        /** @description One patron's record (brief 003, part 3). Every property except id is null when Koha holds no value for it or holds an empty string. */
+        /** @description One patron's record (brief 003, part 3, and brief 017, part 3). Every property except id and expired is null when Koha holds no value for it or holds an empty string. */
         PatronRecord: {
             /** @description Koha's patron_id, as a decimal string. */
             id: string;
@@ -652,6 +652,8 @@ export interface components {
             country: string | null;
             /** @description Koha's staff_notes, as Koha returns it. It is plain text for the frontend. */
             note: string | null;
+            /** @description Koha's own expired value of the patron, as Koha reports it. The backend never computes it from the expiry date (brief 017, rule 1). */
+            expired: boolean;
         };
         /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         NewPatronType: {
@@ -1257,7 +1259,8 @@ export interface operations {
                      *       "state": null,
                      *       "postcode": "50000",
                      *       "country": "Malaysia",
-                     *       "note": null
+                     *       "note": null,
+                     *       "expired": false
                      *     }
                      */
                     "application/json": components["schemas"]["PatronRecord"];

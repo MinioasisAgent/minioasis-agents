@@ -14,8 +14,8 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 003 against the test Koha (TS-013): behaviors 1, 9, 10, 13, 14, 21, 23, and 25; and of brief
-/// 009: rules 4, 5, and 7. They run the use cases of Application with the Koha integration, as Api does. They skip themselves when the five
+/// The checks of brief 003 against the test Koha (TS-013): behaviors 1, 9, 10, 13, 14, 21, 23, and 25; of brief
+/// 009: rules 4, 5, and 7; and of brief 017: rule 1. They run the use cases of Application with the Koha integration, as Api does. They skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent, and each check deletes the patrons it creates. The checks of behaviors
 /// 1, 9, 10, 13, 14, 21, and 25 need what <c>koha-config.md</c>, section 2, lists. Each demands only what it uses,
 /// and fails with a message that names what is missing when the test Koha does not hold it. Run them alone with
@@ -248,10 +248,38 @@ public sealed partial class PatronTestKohaChecks
                 "Wilayah Persekutuan",
                 "50000",
                 "Malaysia",
-                "Prefers a phone call."),
+                "Prefers a phone call.",
+                Expired: false),
             result.Value);
         var read = Assert.Single(host.Api.Exchanges, exchange => exchange.Method == HttpMethod.Get && exchange.Uri.AbsolutePath.EndsWith($"/patrons/{added.Value.Id}", StringComparison.Ordinal));
         Assert.Equal("extended_attributes", read.KohaHeaders["x-koha-embed"]);
+    }
+
+    /// <summary>
+    /// Brief 017, rule 1: Koha's <c>getPatron</c> reports <c>expired</c> as a JSON boolean, <c>true</c> for an expiry
+    /// date in the past and <c>false</c> for one in the future, and Minioasis returns exactly that value.
+    /// </summary>
+    [Fact]
+    public async Task Rule_017_1_returns_kohas_own_expired_value_for_an_expired_and_a_current_patron()
+    {
+        using var host = new TestKohaHost(Settings());
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        var freeType = await FreeTypeAsync(client);
+        var unique = TestKohaPatrons.Unique();
+        var expired = await CreatePatronAsync(client, patrons, $"CHECK017 Expired {unique}", freeType, "2020-01-01");
+        var current = await CreatePatronAsync(client, patrons, $"CHECK017 Current {unique}", freeType, "2099-12-31");
+
+        foreach (var (patronId, expiryDate, expected) in new[] { (expired, "2020-01-01", true), (current, "2099-12-31", false) })
+        {
+            var koha = await patrons.GetAsync(patronId);
+            Assert.Equal(expiryDate, koha.GetProperty("expiry_date").GetString());
+            Assert.Equal(expected ? JsonValueKind.True : JsonValueKind.False, koha.GetProperty("expired").ValueKind);
+
+            var record = await ReadAsync(host, patronId.ToString(CultureInfo.InvariantCulture));
+            Assert.Equal(expiryDate, record.ExpiryDate);
+            Assert.Equal(expected, record.Expired);
+        }
     }
 
     [Fact]
@@ -337,7 +365,8 @@ public sealed partial class PatronTestKohaChecks
                 null,
                 null,
                 null,
-                null),
+                null,
+                Expired: false),
             await ReadAsync(host, added.Value.Id));
         var patron = await patrons.GetAsync(int.Parse(added.Value.Id, CultureInfo.InvariantCulture));
         Assert.Equal("Zhi Hao", patron.GetProperty("preferred_name").GetString());
@@ -530,6 +559,35 @@ public sealed partial class PatronTestKohaChecks
             surname = $"MOSTAFF{unique}",
             category_id = staff.GetProperty("patron_category_id").GetString(),
             library_id = TestKohaHost.LibraryId,
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };
+        request.Headers.Add("x-confirm-not-duplicate", "1");
+        using var response = await client.SendAsync(request, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var patronId = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("patron_id").GetInt32();
+        patrons.Created(patronId);
+        return patronId;
+    }
+
+    /// <summary>
+    /// Creates a patron of the patron type <paramref name="patronType"/> with <c>addPatron</c>, and records it for the
+    /// clean-up. The check calls Koha directly, so that the patron needs no group and no IC.
+    /// </summary>
+    private static async Task<int> CreatePatronAsync(
+        HttpClient client,
+        TestKohaPatrons patrons,
+        string lastName,
+        string patronType,
+        string expiryDate)
+    {
+        var body = new
+        {
+            firstname = "Mei Ling",
+            surname = lastName,
+            category_id = patronType,
+            library_id = TestKohaHost.LibraryId,
+            date_enrolled = "2019-01-01",
+            expiry_date = expiryDate,
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };
         request.Headers.Add("x-confirm-not-duplicate", "1");

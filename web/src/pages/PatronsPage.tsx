@@ -33,6 +33,7 @@ import {
   type PatronsPage as ListPage,
 } from "@/patrons/patronsList";
 import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
+import { StatusMark } from "@/patrons/StatusMark";
 
 /**
  * The height of one row: two lines of text, or a 40px thumbnail, with 6px
@@ -290,26 +291,5 @@ function PatronsTable({
         ))}
       </TableBody>
     </Table>
-  );
-}
-
-/** A dot and "Active" in green, or "Expired" in red (step 4). */
-function StatusMark({ expired }: { expired: boolean }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 font-medium",
-        expired ? "text-destructive" : "text-success",
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-2 rounded-full",
-          expired ? "bg-destructive" : "bg-success",
-        )}
-      />
-      {expired ? "Expired" : "Active"}
-    </span>
   );
 }

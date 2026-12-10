@@ -3,8 +3,13 @@ using Minioasis.Application.Patrons.Models;
 namespace Minioasis.Application.Patrons.Responses;
 
 /// <summary>
-/// One patron's record. Every value except the Koha number is null when the library system holds none.
+/// One patron's record. Every value except the Koha number and <paramref name="Expired"/> is null when the library
+/// system holds none.
 /// </summary>
+/// <param name="Expired">
+/// The library system's own value of whether the membership has expired, never computed from the expiry date (brief
+/// 017, rule 1).
+/// </param>
 public sealed record GetPatronResponse(
     string Id,
     string? CardNumber,
@@ -25,4 +30,5 @@ public sealed record GetPatronResponse(
     string? State,
     string? Postcode,
     string? Country,
-    string? Note);
+    string? Note,
+    bool Expired);
