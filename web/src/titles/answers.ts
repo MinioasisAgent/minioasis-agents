@@ -11,7 +11,9 @@ export type MaterialType = components["schemas"]["MaterialType"];
 export type Language = components["schemas"]["Language"];
 export type NewTitle = components["schemas"]["NewTitle"];
 export type TitleCreated = components["schemas"]["TitleCreated"];
-export type TitleSummary = components["schemas"]["TitleSummary"];
+export type TitleSearch = components["schemas"]["TitleSearch"];
+export type TitleSearchResult = components["schemas"]["TitleSearchResult"];
+export type TitleListEntry = components["schemas"]["TitleListEntry"];
 export type TitleRecord = components["schemas"]["Title"];
 export type NewCopy = components["schemas"]["NewCopy"];
 export type Copy = components["schemas"]["Copy"];
@@ -50,17 +52,25 @@ export function isTitleCreated(data: unknown): data is TitleCreated {
   return isObject(data) && isId(data.id);
 }
 
-export function isTitleSummaryList(data: unknown): data is TitleSummary[] {
+function isTitleListEntry(data: unknown): data is TitleListEntry {
   return (
-    Array.isArray(data) &&
-    data.every(
-      (entry) =>
-        isObject(entry) &&
-        isId(entry.id) &&
-        isTextOrNull(entry.title) &&
-        isTextOrNull(entry.author) &&
-        isTextOrNull(entry.isbn),
-    )
+    isObject(data) &&
+    isId(data.id) &&
+    isTextOrNull(data.title) &&
+    isTextOrNull(data.author) &&
+    isTextOrNull(data.isbn) &&
+    isTextOrNull(data.materialTypeName) &&
+    Number.isInteger(data.copyCount) &&
+    isTextOrNull(data.dateAdded)
+  );
+}
+
+export function isTitleSearchResult(data: unknown): data is TitleSearchResult {
+  return (
+    isObject(data) &&
+    typeof data.hasMore === "boolean" &&
+    Array.isArray(data.titles) &&
+    data.titles.every(isTitleListEntry)
   );
 }
 

@@ -88,12 +88,9 @@ import {
 export function TitleForm({
   materialTypes,
   languages,
-  onTitleMayHaveBeenAdded,
 }: {
   materialTypes: MaterialType[];
   languages: Language[];
-  /** Called after a server failure or no usable answer to the title, so that the list of recent titles reloads (step 9). */
-  onTitleMayHaveBeenAdded: () => void;
 }) {
   const navigate = useNavigate();
   const formId = useId();
@@ -251,9 +248,6 @@ export function TitleForm({
         const field = titleFieldOfFailure(next.failure);
         setInvalidField(field);
         setFocusRequest({ kind: "after-failure", field });
-        if (next.reloadRecentTitles) {
-          onTitleMayHaveBeenAdded();
-        }
         return;
       }
       case "open-title":

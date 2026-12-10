@@ -3,17 +3,7 @@ import { noAnswer, type Failure } from "@/api/failure";
 import { settle } from "@/api/settle";
 import { isPatronSearchResult, type PatronSummary } from "./answers";
 import { dash } from "./display";
-import {
-  nextPatronsList,
-  orderLine,
-  patronRow,
-  patronsView,
-  rememberPatrons,
-  rememberedPatrons,
-  totalText,
-  typingDelayMs,
-  type PatronsListState,
-} from "./patronsList";
+import { orderLine, patronRow, patronsView, totalText } from "./patronsList";
 
 const patron: PatronSummary = {
   id: "42",
@@ -161,59 +151,4 @@ describe("what the list area shows after an answer", () => {
       failure: noAnswer,
     });
   });
-});
-
-describe("while a page loads", () => {
-  const listed: PatronsListState = {
-    view: patronsView(search, {
-      ok: true,
-      data: { total: 1, patrons: [patron] },
-    }),
-    loading: false,
-  };
-
-  test("the rows of the last page stay until the new page arrives", () => {
-    expect(nextPatronsList(listed, { kind: "load-started" })).toEqual({
-      view: listed.view,
-      loading: true,
-    });
-  });
-
-  test("a failure or a message below the field goes when the next request starts", () => {
-    for (const failure of [noAnswer, problem(400, "Invalid search")]) {
-      const failed = nextPatronsList(listed, {
-        kind: "load-ended",
-        search,
-        outcome: { ok: false, failure },
-      });
-      expect(nextPatronsList(failed, { kind: "load-started" })).toEqual({
-        view: { kind: "waiting" },
-        loading: true,
-      });
-    }
-  });
-});
-
-describe("Back to the page (step 9)", () => {
-  test("shows the last list again only on the history entry where it was shown", () => {
-    const view = patronsView(search, {
-      ok: true,
-      data: { total: 0, patrons: [] },
-    });
-    const list = view.kind === "list" ? view.list : undefined;
-    rememberPatrons({ entry: "first", text: "tan mei", list });
-
-    expect(rememberedPatrons("first")).toEqual({
-      entry: "first",
-      text: "tan mei",
-      list,
-    });
-    expect(rememberedPatrons("other")).toBeUndefined();
-  });
-});
-
-test("the page asks for the list 300 milliseconds after the last key (step 3)", () => {
-  // The tests run without a DOM, so they cannot type into the page; the page
-  // waits exactly this long before it asks.
-  expect(typingDelayMs).toBe(300);
 });

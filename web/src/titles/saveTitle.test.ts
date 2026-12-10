@@ -394,16 +394,11 @@ test("a title that is not saved sends no copy and no photo (brief 013, step 9)",
   }
 });
 
-test("after a server failure or no usable answer to the title, the form shows it and reloads Recently added titles; after a refusal it does not reload", () => {
-  for (const [failure, reload] of [
-    [{ kind: "internal", status: 500 }, true],
-    [internal, true],
-    [noAnswer, true],
-    [invalidIsbn, false],
-  ] satisfies [Failure, boolean][]) {
+test("a title that is not saved shows its failure", () => {
+  for (const failure of [internal, noAnswer, invalidIsbn]) {
     expect(
       afterSave([row("B1")], undefined, { kind: "title-not-saved", failure }),
-    ).toEqual({ kind: "show-failure", failure, reloadRecentTitles: reload });
+    ).toEqual({ kind: "show-failure", failure });
   }
 });
 
