@@ -3,7 +3,7 @@
   "info": {
     "title": "Minioasis API",
     "version": "1",
-    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), add member (docs/briefs/003-add-member.md), which is not built yet, manage member types (docs/briefs/004-manage-member-types.md), which is not built yet, lend a book (docs/briefs/007-lend-a-book.md), which is not built yet, edit member (docs/briefs/009-edit-member.md), which is not built yet, the cover photo of a title (docs/briefs/012-cover-photo.md), add a title and its copies (docs/briefs/013-add-title.md), which is not built yet, and edit a title and edit or remove a copy (docs/briefs/014-edit-title.md), which is not built yet.\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
+    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), add patron (docs/briefs/003-add-member.md), which is not built yet, manage patron types (docs/briefs/004-manage-member-types.md), which is not built yet, lend a book (docs/briefs/007-lend-a-book.md), which is not built yet, edit patron (docs/briefs/009-edit-member.md), which is not built yet, the cover photo of a title (docs/briefs/012-cover-photo.md), add a title and its copies (docs/briefs/013-add-title.md), which is not built yet, and edit a title and edit or remove a copy (docs/briefs/014-edit-title.md), which is not built yet.\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
   },
   "paths": {
     "/api/v1/items/{id}": {
@@ -127,11 +127,11 @@
         }
       }
     },
-    "/api/v1/members": {
+    "/api/v1/patrons": {
       "post": {
-        "operationId": "addMember",
-        "summary": "Add a library member",
-        "description": "Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the member type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).",
+        "operationId": "addPatron",
+        "summary": "Add a library patron",
+        "description": "Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the patron type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -142,7 +142,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewMember"
+                "$ref": "#/components/schemas/NewPatron"
               },
               "example": {
                 "firstName": "Mei Ling",
@@ -150,7 +150,7 @@
                 "chineseName": "陈美玲",
                 "dateEnrolled": "2026-12-04",
                 "expiryDate": "2027-12-04",
-                "memberTypeId": "M3",
+                "patronTypeId": "M3",
                 "groupId": "FAMILY",
                 "gender": "female",
                 "ic": "900101-01-1234",
@@ -173,7 +173,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Member"
+                  "$ref": "#/components/schemas/Patron"
                 },
                 "example": {
                   "id": "42",
@@ -187,7 +187,7 @@
             }
           },
           "400": {
-            "description": "A field is not valid. The fields are checked in the order of the properties of NewMember, without a call to Koha, and the code names the first one that is not valid; members.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the member type exists, and then whether the group exists; both comparisons are exact and distinguish letter case. Each title and detail is in brief 003, part 3.",
+            "description": "A field is not valid. The fields are checked in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and then whether the group exists; both comparisons are exact and distinguish letter case. Each title and detail is in brief 003, part 3.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -204,20 +204,20 @@
                         },
                         "code": {
                           "enum": [
-                            "members.invalid_request",
-                            "members.invalid_first_name",
-                            "members.invalid_last_name",
-                            "members.invalid_chinese_name",
-                            "members.invalid_date_enrolled",
-                            "members.invalid_expiry_date",
-                            "members.invalid_member_type",
-                            "members.invalid_group",
-                            "members.invalid_gender",
-                            "members.invalid_ic",
-                            "members.invalid_mobile",
-                            "members.invalid_email",
-                            "members.invalid_address",
-                            "members.invalid_note"
+                            "patrons.invalid_request",
+                            "patrons.invalid_first_name",
+                            "patrons.invalid_last_name",
+                            "patrons.invalid_chinese_name",
+                            "patrons.invalid_date_enrolled",
+                            "patrons.invalid_expiry_date",
+                            "patrons.invalid_patron_type",
+                            "patrons.invalid_group",
+                            "patrons.invalid_gender",
+                            "patrons.invalid_ic",
+                            "patrons.invalid_mobile",
+                            "patrons.invalid_email",
+                            "patrons.invalid_address",
+                            "patrons.invalid_note"
                           ]
                         }
                       }
@@ -227,8 +227,8 @@
                 "example": {
                   "status": 400,
                   "title": "Invalid Expiry Date",
-                  "detail": "Expiry Date must be a valid date later than Date Enrolled.",
-                  "code": "members.invalid_expiry_date",
+                  "detail": "Expiry date must be a valid date later than Date enrolled.",
+                  "code": "patrons.invalid_expiry_date",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -257,7 +257,7 @@
                           "const": 409
                         },
                         "code": {
-                          "const": "members.ic_already_registered"
+                          "const": "patrons.ic_already_registered"
                         }
                       }
                     }
@@ -266,8 +266,8 @@
                 "example": {
                   "status": 409,
                   "title": "IC already registered",
-                  "detail": "Another member already has this IC.",
-                  "code": "members.ic_already_registered",
+                  "detail": "Another patron already has this IC.",
+                  "code": "patrons.ic_already_registered",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -285,11 +285,11 @@
         }
       }
     },
-    "/api/v1/members/{id}": {
+    "/api/v1/patrons/{id}": {
       "get": {
-        "operationId": "getMember",
-        "summary": "Get one member by the Koha patron number",
-        "description": "Brief 003. Returns the member's record.",
+        "operationId": "getPatron",
+        "summary": "Get one patron by the Koha patron number",
+        "description": "Brief 003. Returns the patron's record.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -298,7 +298,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. The exception that getItem's id describes for U+0000 applies here too. An empty id or \".\" leaves the request GET /api/v1/members, which matches the route of addMember, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With \"..\" the request is GET /api/v1/, which matches no route, and the answer is 404 with the code not_found.",
+            "description": "The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha. The exception that getItem's id describes for U+0000 applies here too. An empty id or \".\" leaves the request GET /api/v1/patrons, which matches the route of addPatron, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With \"..\" the request is GET /api/v1/, which matches no route, and the answer is 404 with the code not_found.",
             "schema": {
               "type": "string"
             },
@@ -307,11 +307,11 @@
         ],
         "responses": {
           "200": {
-            "description": "The member exists in Koha.",
+            "description": "The patron exists in Koha.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberRecord"
+                  "$ref": "#/components/schemas/PatronRecord"
                 },
                 "example": {
                   "id": "42",
@@ -321,7 +321,7 @@
                   "chineseName": "陈美玲",
                   "dateEnrolled": "2026-12-04",
                   "expiryDate": "2027-12-04",
-                  "memberTypeId": "M3",
+                  "patronTypeId": "M3",
                   "groupId": "FAMILY",
                   "gender": "female",
                   "ic": "900101011234",
@@ -355,7 +355,7 @@
                           "const": 400
                         },
                         "code": {
-                          "const": "members.invalid_identifier"
+                          "const": "patrons.invalid_identifier"
                         }
                       }
                     }
@@ -363,9 +363,9 @@
                 },
                 "example": {
                   "status": 400,
-                  "title": "Invalid member identifier",
-                  "detail": "The member identifier must be a valid positive identifier.",
-                  "code": "members.invalid_identifier",
+                  "title": "Invalid patron identifier",
+                  "detail": "The patron identifier must be a valid positive identifier.",
+                  "code": "patrons.invalid_identifier",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -378,7 +378,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "With the code members.not_found, Koha has no patron with this number; the title is \"Member not found\" and the detail \"No member was found with identifier {id}.\", with the number. With the code not_found, the path matches no route, which happens when the id is \"..\".",
+            "description": "With the code patrons.not_found, Koha has no patron with this number; the title is \"Patron not found\" and the detail \"No patron was found with identifier {id}.\", with the number. With the code not_found, the path matches no route, which happens when the id is \"..\".",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -394,7 +394,7 @@
                           "const": 404
                         },
                         "code": {
-                          "enum": ["members.not_found", "not_found"]
+                          "enum": ["patrons.not_found", "not_found"]
                         }
                       }
                     }
@@ -402,9 +402,9 @@
                 },
                 "example": {
                   "status": 404,
-                  "title": "Member not found",
-                  "detail": "No member was found with identifier 42.",
-                  "code": "members.not_found",
+                  "title": "Patron not found",
+                  "detail": "No patron was found with identifier 42.",
+                  "code": "patrons.not_found",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -422,9 +422,9 @@
         }
       },
       "put": {
-        "operationId": "updateMember",
-        "summary": "Change a library member's record",
-        "description": "Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 6). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.",
+        "operationId": "updatePatron",
+        "summary": "Change a library patron's record",
+        "description": "Brief 009. Replaces the patron's record in Koha with the fields of the body: every field of NewPatron is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of patron type charges no enrolment fee (koha-config.md, section 6). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -433,7 +433,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "The Koha patron number, valid by the rule of getMember's id; otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. An empty id or \".\" leaves the request PUT /api/v1/members, which matches the route of addMember, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With \"..\" the request is PUT /api/v1/, which matches no route, and the answer is 404 with the code not_found.",
+            "description": "The Koha patron number, valid by the rule of getPatron's id; otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha. An empty id or \".\" leaves the request PUT /api/v1/patrons, which matches the route of addPatron, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With \"..\" the request is PUT /api/v1/, which matches no route, and the answer is 404 with the code not_found.",
             "schema": {
               "type": "string"
             },
@@ -445,7 +445,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewMember"
+                "$ref": "#/components/schemas/NewPatron"
               },
               "example": {
                 "firstName": "Mei Ling",
@@ -453,7 +453,7 @@
                 "chineseName": "陈美玲",
                 "dateEnrolled": "2026-12-04",
                 "expiryDate": "2027-12-04",
-                "memberTypeId": "M3",
+                "patronTypeId": "M3",
                 "groupId": "FAMILY",
                 "gender": "female",
                 "ic": "900101-01-1234",
@@ -475,7 +475,7 @@
             "description": "Koha saved the change. There is no body."
           },
           "400": {
-            "description": "members.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addMember: in the order of the properties of NewMember, without a call to Koha, and the code names the first one that is not valid; members.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the member type exists, and then whether the group exists. Nothing is written. Each title and detail is in brief 003, part 3.",
+            "description": "patrons.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addPatron: in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and then whether the group exists. Nothing is written. Each title and detail is in brief 003, part 3.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -492,21 +492,21 @@
                         },
                         "code": {
                           "enum": [
-                            "members.invalid_identifier",
-                            "members.invalid_request",
-                            "members.invalid_first_name",
-                            "members.invalid_last_name",
-                            "members.invalid_chinese_name",
-                            "members.invalid_date_enrolled",
-                            "members.invalid_expiry_date",
-                            "members.invalid_member_type",
-                            "members.invalid_group",
-                            "members.invalid_gender",
-                            "members.invalid_ic",
-                            "members.invalid_mobile",
-                            "members.invalid_email",
-                            "members.invalid_address",
-                            "members.invalid_note"
+                            "patrons.invalid_identifier",
+                            "patrons.invalid_request",
+                            "patrons.invalid_first_name",
+                            "patrons.invalid_last_name",
+                            "patrons.invalid_chinese_name",
+                            "patrons.invalid_date_enrolled",
+                            "patrons.invalid_expiry_date",
+                            "patrons.invalid_patron_type",
+                            "patrons.invalid_group",
+                            "patrons.invalid_gender",
+                            "patrons.invalid_ic",
+                            "patrons.invalid_mobile",
+                            "patrons.invalid_email",
+                            "patrons.invalid_address",
+                            "patrons.invalid_note"
                           ]
                         }
                       }
@@ -517,7 +517,7 @@
                   "status": 400,
                   "title": "Invalid IC",
                   "detail": "The IC must have from 1 to 32 letters and digits.",
-                  "code": "members.invalid_ic",
+                  "code": "patrons.invalid_ic",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -530,7 +530,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "With the code members.not_found, Koha has no patron with this number, or the patron's category has Koha's category type Staff, which is not a member; nothing is written. The title is \"Member not found\" and the detail \"No member was found with identifier {id}.\", with the number. With the code not_found, the path matches no route, which happens when the id is \"..\".",
+            "description": "With the code patrons.not_found, Koha has no patron with this number, or the patron's category has Koha's category type Staff, which is not a patron; nothing is written. The title is \"Patron not found\" and the detail \"No patron was found with identifier {id}.\", with the number. With the code not_found, the path matches no route, which happens when the id is \"..\".",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -546,7 +546,7 @@
                           "const": 404
                         },
                         "code": {
-                          "enum": ["members.not_found", "not_found"]
+                          "enum": ["patrons.not_found", "not_found"]
                         }
                       }
                     }
@@ -554,9 +554,9 @@
                 },
                 "example": {
                   "status": 404,
-                  "title": "Member not found",
-                  "detail": "No member was found with identifier 42.",
-                  "code": "members.not_found",
+                  "title": "Patron not found",
+                  "detail": "No patron was found with identifier 42.",
+                  "code": "patrons.not_found",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -579,7 +579,7 @@
                           "const": 409
                         },
                         "code": {
-                          "const": "members.ic_already_registered"
+                          "const": "patrons.ic_already_registered"
                         }
                       }
                     }
@@ -588,8 +588,8 @@
                 "example": {
                   "status": 409,
                   "title": "IC already registered",
-                  "detail": "Another member already has this IC.",
-                  "code": "members.ic_already_registered",
+                  "detail": "Another patron already has this IC.",
+                  "code": "patrons.ic_already_registered",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -607,10 +607,10 @@
         }
       }
     },
-      "/api/v1/members/search": {
+      "/api/v1/patrons/search": {
         "post": {
-          "operationId": "searchMembers",
-          "summary": "Find members by card number, name, IC, or mobile number",
+          "operationId": "searchPatrons",
+          "summary": "Find patrons by card number, name, IC, or mobile number",
           "description": "Brief 006. Reads Koha's patron categories and searches Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are never returned.",
           "parameters": [
             {
@@ -622,7 +622,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberSearch"
+                  "$ref": "#/components/schemas/PatronSearch"
                 },
                 "example": {
                   "text": "tan mei"
@@ -632,15 +632,15 @@
           },
           "responses": {
             "200": {
-              "description": "The search ran. members holds at most 50 matches, ordered by last name, first name, and Koha number; total counts every match. members is empty and total is 0 when nothing matches.",
+              "description": "The search ran. patrons holds at most 50 matches, ordered by last name, first name, and Koha number; total counts every match. patrons is empty and total is 0 when nothing matches.",
               "content": {
                 "application/json": {
                   "schema": {
-                    "$ref": "#/components/schemas/MemberSearchResult"
+                    "$ref": "#/components/schemas/PatronSearchResult"
                   },
                   "example": {
                     "total": 1,
-                    "members": [
+                    "patrons": [
                       {
                         "id": "42",
                         "cardNumber": "1043",
@@ -649,7 +649,7 @@
                         "chineseName": "\u9648\u7f8e\u73b2",
                         "ic": "900101-01-1234",
                         "mobile": "012-345 6789",
-                        "memberTypeName": "Adult",
+                        "patronTypeName": "Adult",
                         "expiryDate": "2027-12-04",
                         "expired": false
                       }
@@ -659,7 +659,7 @@
               }
             },
             "400": {
-              "description": "The request is not valid, checked without a call to Koha. members.invalid_request: the content type is not application/json, the body is not a JSON object, or text is missing or not a string. members.invalid_search: the text, without the white space around it, is empty or has more than 100 characters.",
+              "description": "The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, or text is missing or not a string. patrons.invalid_search: the text, without the white space around it, is empty or has more than 100 characters.",
               "content": {
                 "application/problem+json": {
                   "schema": {
@@ -679,8 +679,8 @@
                           },
                           "code": {
                             "enum": [
-                              "members.invalid_request",
-                              "members.invalid_search"
+                              "patrons.invalid_request",
+                              "patrons.invalid_search"
                             ]
                           }
                         }
@@ -691,7 +691,7 @@
                     "status": 400,
                     "title": "Invalid search",
                     "detail": "Type from 1 to 100 characters.",
-                    "code": "members.invalid_search"
+                    "code": "patrons.invalid_search"
                   }
                 }
               }
@@ -714,11 +714,11 @@
           }
         }
       },
-    "/api/v1/members/{id}/loans": {
+    "/api/v1/patrons/{id}/loans": {
       "get": {
-        "operationId": "listMemberLoans",
-        "summary": "List the books a member has on loan",
-        "description": "Brief 007. Reads the member's current loans from Koha in one call. Returned loans are not listed.",
+        "operationId": "listPatronLoans",
+        "summary": "List the books a patron has on loan",
+        "description": "Brief 007. Reads the patron's current loans from Koha in one call. Returned loans are not listed.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -727,7 +727,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.",
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
             "schema": {
               "type": "string"
             },
@@ -736,11 +736,11 @@
         ],
         "responses": {
           "200": {
-            "description": "The member's current loans, ordered by checkout date-time, latest first, then by item number. loans is empty when the member has none.",
+            "description": "The patron's current loans, ordered by checkout date-time, latest first, then by item number. loans is empty when the patron has none.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberLoans"
+                  "$ref": "#/components/schemas/PatronLoans"
                 },
                 "example": {
                   "loans": [
@@ -778,7 +778,7 @@
                           "const": 400
                         },
                         "code": {
-                          "const": "members.invalid_identifier"
+                          "const": "patrons.invalid_identifier"
                         }
                       }
                     }
@@ -786,16 +786,16 @@
                 },
                 "example": {
                   "status": 400,
-                  "title": "Invalid member identifier",
-                  "detail": "The member identifier must be a valid positive identifier.",
-                  "code": "members.invalid_identifier",
+                  "title": "Invalid patron identifier",
+                  "detail": "The patron identifier must be a valid positive identifier.",
+                  "code": "patrons.invalid_identifier",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
             }
           },
           "404": {
-            "description": "Koha has no patron with this number; the title is \"Member not found\" and the detail \"No member was found with identifier {id}.\", with the number. Nothing is read or lent.",
+            "description": "Koha has no patron with this number; the title is \"Patron not found\" and the detail \"No patron was found with identifier {id}.\", with the number. Nothing is read or lent.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -814,7 +814,7 @@
                           "const": 404
                         },
                         "code": {
-                          "const": "members.not_found"
+                          "const": "patrons.not_found"
                         }
                       }
                     }
@@ -822,9 +822,9 @@
                 },
                 "example": {
                   "status": 404,
-                  "title": "Member not found",
-                  "detail": "No member was found with identifier 42.",
-                  "code": "members.not_found",
+                  "title": "Patron not found",
+                  "detail": "No patron was found with identifier 42.",
+                  "code": "patrons.not_found",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -848,9 +848,9 @@
         }
       },
       "post": {
-        "operationId": "lendBook",
-        "summary": "Lend a book to a member",
-        "description": "Brief 007. Reads the member and the item, asks Koha whether the loan is allowed, and only then lends it with one write. Koha's confirmations are never given: a loan that Koha wants confirmed is refused with 409. Repeating the request after a lost answer is safe: a book already lent to this member answers 409 loans.already_on_loan.",
+        "operationId": "checkOutBook",
+        "summary": "Check out a book to a patron",
+        "description": "Brief 007. Reads the patron and the item, asks Koha whether the loan is allowed, and only then lends it with one write. Koha's confirmations are never given: a loan that Koha wants confirmed is refused with 409. Repeating the request after a lost answer is safe: a book already lent to this patron answers 409 loans.already_on_loan.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -859,7 +859,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.",
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
             "schema": {
               "type": "string"
             },
@@ -900,7 +900,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid, checked without a call to Koha. members.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters.",
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -920,7 +920,7 @@
                         },
                         "code": {
                           "enum": [
-                            "members.invalid_identifier",
+                            "patrons.invalid_identifier",
                             "loans.invalid_request",
                             "loans.invalid_barcode"
                           ]
@@ -940,7 +940,7 @@
             }
           },
           "404": {
-            "description": "members.not_found: Koha has no patron with this number. loans.item_not_found: no item has the barcode; the detail is \"No book has the barcode {barcode}.\", with the barcode without the white space around it. Nothing is lent.",
+            "description": "patrons.not_found: Koha has no patron with this number. loans.item_not_found: no item has the barcode; the detail is \"No book has the barcode {barcode}.\", with the barcode without the white space around it. Nothing is lent.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -960,7 +960,7 @@
                         },
                         "code": {
                           "enum": [
-                            "members.not_found",
+                            "patrons.not_found",
                             "loans.item_not_found"
                           ]
                         }
@@ -1000,9 +1000,9 @@
                         "code": {
                           "enum": [
                             "loans.already_on_loan",
-                            "loans.member_expired",
-                            "loans.member_blocked",
-                            "loans.member_owes",
+                            "loans.patron_expired",
+                            "loans.patron_blocked",
+                            "loans.patron_owes",
                             "loans.too_many",
                             "loans.on_loan_to_another",
                             "loans.reserved",
@@ -1017,8 +1017,8 @@
                 "example": {
                   "status": 409,
                   "title": "Membership expired",
-                  "detail": "This member's membership has expired, so the member cannot borrow.",
-                  "code": "loans.member_expired",
+                  "detail": "This patron's membership has expired, so the patron cannot borrow.",
+                  "code": "loans.patron_expired",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -1042,10 +1042,10 @@
         }
       }
     },
-    "/api/v1/member-types": {
+    "/api/v1/patron-types": {
       "get": {
-        "operationId": "listMemberTypes",
-        "summary": "List the member types",
+        "operationId": "listPatronTypes",
+        "summary": "List the patron types",
         "description": "Briefs 003 and 004. Every patron category that Koha's list returns and whose category type in Koha is not Staff, with the limits that Koha's circulation rules hold for that category, every library, and every item type. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging. The backend makes two requests to Koha, one for the categories and one for the circulation rules. Until brief 004 is built, the backend makes only the request for the categories, and each of the six values after enrolmentFee is null.",
         "parameters": [
           {
@@ -1054,19 +1054,19 @@
         ],
         "responses": {
           "200": {
-            "description": "The member types. The array is empty when Koha holds none.",
+            "description": "The patron types. The array is empty when Koha holds none.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/MemberType"
+                    "$ref": "#/components/schemas/PatronType"
                   }
                 },
                 "example": [
                   {
                     "id": "3BOOKMEMBE",
-                    "name": "3-book member",
+                    "name": "3-book patron",
                     "enrolmentFee": 10,
                     "membershipMonths": 12,
                     "bookLimit": 3,
@@ -1077,7 +1077,7 @@
                   },
                   {
                     "id": "M5",
-                    "name": "5-book member",
+                    "name": "5-book patron",
                     "enrolmentFee": 20,
                     "membershipMonths": null,
                     "bookLimit": null,
@@ -1108,9 +1108,9 @@
         }
       },
       "post": {
-        "operationId": "addMemberType",
-        "summary": "Add a member type",
-        "description": "Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setMemberTypeLimits sets them (brief 004, part 8).",
+        "operationId": "addPatronType",
+        "summary": "Add a patron type",
+        "description": "Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -1121,10 +1121,10 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewMemberType"
+                "$ref": "#/components/schemas/NewPatronType"
               },
               "example": {
-                "name": "3-book member",
+                "name": "3-book patron",
                 "enrolmentFee": 10,
                 "membershipMonths": 12,
                 "bookLimit": 3,
@@ -1142,11 +1142,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberType"
+                  "$ref": "#/components/schemas/PatronType"
                 },
                 "example": {
                   "id": "3BOOKMEMBE",
-                  "name": "3-book member",
+                  "name": "3-book patron",
                   "enrolmentFee": 10,
                   "membershipMonths": 12,
                   "bookLimit": 3,
@@ -1159,7 +1159,7 @@
             }
           },
           "400": {
-            "description": "A field is not valid. The fields are checked in the order of the properties of NewMemberType, without a call to Koha, and the code names the first one that is not valid; member_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3.",
+            "description": "A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1176,15 +1176,15 @@
                         },
                         "code": {
                           "enum": [
-                            "member_types.invalid_request",
-                            "member_types.invalid_name",
-                            "member_types.invalid_book_limit",
-                            "member_types.invalid_enrolment_fee",
-                            "member_types.invalid_membership_months",
-                            "member_types.invalid_loan_days",
-                            "member_types.invalid_renewals",
-                            "member_types.invalid_renewal_days",
-                            "member_types.invalid_fine_per_day"
+                            "patron_types.invalid_request",
+                            "patron_types.invalid_name",
+                            "patron_types.invalid_book_limit",
+                            "patron_types.invalid_enrolment_fee",
+                            "patron_types.invalid_membership_months",
+                            "patron_types.invalid_loan_days",
+                            "patron_types.invalid_renewals",
+                            "patron_types.invalid_renewal_days",
+                            "patron_types.invalid_fine_per_day"
                           ]
                         }
                       }
@@ -1195,7 +1195,7 @@
                   "status": 400,
                   "title": "Invalid book limit",
                   "detail": "The book limit must be a whole number from 1 to 99.",
-                  "code": "member_types.invalid_book_limit",
+                  "code": "patron_types.invalid_book_limit",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -1208,7 +1208,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "Another member type already has this name, compared without regard to letter case and to white space around it. Nothing was created.",
+            "description": "Another patron type already has this name, compared without regard to letter case and to white space around it. Nothing was created.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1224,7 +1224,7 @@
                           "const": 409
                         },
                         "code": {
-                          "const": "member_types.name_taken"
+                          "const": "patron_types.name_taken"
                         }
                       }
                     }
@@ -1233,8 +1233,8 @@
                 "example": {
                   "status": 409,
                   "title": "Name already used",
-                  "detail": "Another member type already has this name.",
-                  "code": "member_types.name_taken",
+                  "detail": "Another patron type already has this name.",
+                  "code": "patron_types.name_taken",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -1252,11 +1252,11 @@
         }
       }
     },
-    "/api/v1/member-types/{id}/limits": {
+    "/api/v1/patron-types/{id}/limits": {
       "put": {
-        "operationId": "setMemberTypeLimits",
-        "summary": "Set the limits of a member type",
-        "description": "Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, and the fine per day of one member type, as Koha circulation rules for that category, every library, and every item type. All five are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all five.",
+        "operationId": "setPatronTypeLimits",
+        "summary": "Set the limits of a patron type",
+        "description": "Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, and the fine per day of one patron type, as Koha circulation rules for that category, every library, and every item type. All five are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all five.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -1265,7 +1265,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "The id of the member type, as listMemberTypes returns it. Its form is not checked: an id that no member type has gives 404 with the code member_types.not_found. An empty id leaves the request PUT /api/v1/member-types/limits, which matches no route, so the answer is 404 with the code not_found; the same holds for \".\" and \"..\".",
+            "description": "The id of the patron type, as listPatronTypes returns it. Its form is not checked: an id that no patron type has gives 404 with the code patron_types.not_found. An empty id leaves the request PUT /api/v1/patron-types/limits, which matches no route, so the answer is 404 with the code not_found; the same holds for \".\" and \"..\".",
             "schema": {
               "type": "string"
             },
@@ -1277,7 +1277,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MemberTypeLimits"
+                "$ref": "#/components/schemas/PatronTypeLimits"
               },
               "example": {
                 "bookLimit": 3,
@@ -1294,7 +1294,7 @@
             "description": "The five limits are set in Koha. There is no body."
           },
           "400": {
-            "description": "A field is not valid. The fields are checked in the order of the properties of MemberTypeLimits, without a call to Koha, and the code names the first one that is not valid; member_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3.",
+            "description": "A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1311,12 +1311,12 @@
                         },
                         "code": {
                           "enum": [
-                            "member_types.invalid_request",
-                            "member_types.invalid_book_limit",
-                            "member_types.invalid_loan_days",
-                            "member_types.invalid_renewals",
-                            "member_types.invalid_renewal_days",
-                            "member_types.invalid_fine_per_day"
+                            "patron_types.invalid_request",
+                            "patron_types.invalid_book_limit",
+                            "patron_types.invalid_loan_days",
+                            "patron_types.invalid_renewals",
+                            "patron_types.invalid_renewal_days",
+                            "patron_types.invalid_fine_per_day"
                           ]
                         }
                       }
@@ -1327,7 +1327,7 @@
                   "status": 400,
                   "title": "Invalid loan days",
                   "detail": "The loan days must be a whole number from 1 to 365.",
-                  "code": "member_types.invalid_loan_days",
+                  "code": "patron_types.invalid_loan_days",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -1340,7 +1340,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "With the code member_types.not_found, no member type has exactly this id; the comparison distinguishes letter case, and a patron category of Koha's type Staff is not a member type. With the code not_found, the path matches no route, which happens when the id is empty, \".\", or \"..\".",
+            "description": "With the code patron_types.not_found, no patron type has exactly this id; the comparison distinguishes letter case, and a patron category of Koha's type Staff is not a patron type. With the code not_found, the path matches no route, which happens when the id is empty, \".\", or \"..\".",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1356,7 +1356,7 @@
                           "const": 404
                         },
                         "code": {
-                          "enum": ["member_types.not_found", "not_found"]
+                          "enum": ["patron_types.not_found", "not_found"]
                         }
                       }
                     }
@@ -1364,9 +1364,9 @@
                 },
                 "example": {
                   "status": 404,
-                  "title": "Member type not found",
-                  "detail": "No member type was found with this identifier.",
-                  "code": "member_types.not_found",
+                  "title": "Patron type not found",
+                  "detail": "No patron type was found with this identifier.",
+                  "code": "patron_types.not_found",
                   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                 }
               }
@@ -3055,10 +3055,10 @@
         }
       }
     },
-    "/api/v1/member-groups": {
+    "/api/v1/patron-groups": {
       "get": {
-        "operationId": "listMemberGroups",
-        "summary": "List the member groups",
+        "operationId": "listPatronGroups",
+        "summary": "List the patron groups",
         "description": "Brief 003. Every authorised value of Koha's category Bsort1 that Koha's list returns. An entry without a description in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.",
         "parameters": [
           {
@@ -3073,7 +3073,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/MemberGroup"
+                    "$ref": "#/components/schemas/PatronGroup"
                   }
                 },
                 "example": [
@@ -3136,7 +3136,7 @@
                     "title": "The Little Prince",
                     "returnedAt": "2026-12-08T10:15:00+08:00",
                     "dueDate": "2026-12-20T23:59:00+08:00",
-                    "member": {
+                    "patron": {
                       "id": "42",
                       "cardNumber": "1043",
                       "name": "Mei Ling Tan"
@@ -3199,7 +3199,7 @@
                   "title": "The Little Prince",
                   "returnedAt": "2026-12-08T10:15:00+08:00",
                   "dueDate": "2026-12-20T23:59:00+08:00",
-                  "member": {
+                  "patron": {
                     "id": "42",
                     "cardNumber": "1043",
                     "name": "Mei Ling Tan"
@@ -3521,15 +3521,15 @@
           }
         }
       },
-      "NewMember": {
+      "NewPatron": {
         "type": "object",
-        "description": "The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit.",
+        "description": "The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit.",
         "required": [
           "firstName",
           "lastName",
           "dateEnrolled",
           "expiryDate",
-          "memberTypeId",
+          "patronTypeId",
           "groupId",
           "gender",
           "ic",
@@ -3556,13 +3556,13 @@
             "type": "string",
             "description": "A calendar date written as YYYY-MM-DD, later than dateEnrolled."
           },
-          "memberTypeId": {
+          "patronTypeId": {
             "type": "string",
-            "description": "The id of an entry of listMemberTypes, 1 to 10 characters. White space around the value is removed before it is checked."
+            "description": "The id of an entry of listPatronTypes, 1 to 10 characters. White space around the value is removed before it is checked."
           },
           "groupId": {
             "type": "string",
-            "description": "The id of an entry of listMemberGroups, 1 to 80 characters. White space around the value is removed before it is checked."
+            "description": "The id of an entry of listPatronGroups, 1 to 80 characters. White space around the value is removed before it is checked."
           },
           "gender": {
             "type": "string",
@@ -3570,7 +3570,7 @@
           },
           "ic": {
             "type": "string",
-            "description": "The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member."
+            "description": "The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another patron."
           },
           "mobile": {
             "type": "string",
@@ -3582,27 +3582,27 @@
           },
           "addressLine1": {
             "type": ["string", "null"],
-            "description": "Optional. The first line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+            "description": "Optional. The first line of the address, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked."
           },
           "addressLine2": {
             "type": ["string", "null"],
-            "description": "Optional. The second line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+            "description": "Optional. The second line of the address, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked."
           },
           "city": {
             "type": ["string", "null"],
-            "description": "Optional. The city, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+            "description": "Optional. The city, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked."
           },
           "state": {
             "type": ["string", "null"],
-            "description": "Optional. The state, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+            "description": "Optional. The state, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked."
           },
           "postcode": {
             "type": ["string", "null"],
-            "description": "Optional. The postcode, at most 32 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+            "description": "Optional. The postcode, at most 32 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked."
           },
           "country": {
             "type": ["string", "null"],
-            "description": "Optional. The country, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked."
+            "description": "Optional. The country, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked."
           },
           "note": {
             "type": ["string", "null"],
@@ -3610,9 +3610,9 @@
           }
         }
       },
-      "Member": {
+      "Patron": {
         "type": "object",
-        "description": "The member that was added (brief 003, part 3).",
+        "description": "The patron that was added (brief 003, part 3).",
         "required": [
           "id",
           "cardNumber",
@@ -3641,7 +3641,7 @@
           "enrolmentFee": {
             "type": "number",
             "minimum": 0,
-            "description": "The enrolment fee of the member type, which Koha charges to the new member. 0 when the type has none."
+            "description": "The enrolment fee of the patron type, which Koha charges to the new patron. 0 when the type has none."
           },
           "enrolmentFeePayment": {
             "type": "string",
@@ -3650,9 +3650,9 @@
           }
         }
       },
-      "MemberType": {
+      "PatronType": {
         "type": "object",
-        "description": "One member type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the six values after enrolmentFee is null when Koha holds no usable value for it.",
+        "description": "One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the six values after enrolmentFee is null when Koha holds no usable value for it.",
         "required": [
           "id",
           "name",
@@ -3685,7 +3685,7 @@
           },
           "bookLimit": {
             "type": ["integer", "null"],
-            "description": "How many items a member of this type may have on loan at once, counted over all item types: Koha's rule maxissueqty.",
+            "description": "How many items a patron of this type may have on loan at once, counted over all item types: Koha's rule maxissueqty.",
             "minimum": 0
           },
           "loanDays": {
@@ -3710,7 +3710,7 @@
           }
         }
       },
-      "MemberGroup": {
+      "PatronGroup": {
         "type": "object",
         "description": "One group, which is an authorised value of Koha's category Bsort1.",
         "required": ["id", "name"],
@@ -3725,9 +3725,9 @@
           }
         }
       },
-      "MemberRecord": {
+      "PatronRecord": {
         "type": "object",
-        "description": "One member's record (brief 003, part 3). Every property except id is null when Koha holds no value for it or holds an empty string.",
+        "description": "One patron's record (brief 003, part 3). Every property except id is null when Koha holds no value for it or holds an empty string.",
         "required": [
           "id",
           "cardNumber",
@@ -3736,7 +3736,7 @@
           "chineseName",
           "dateEnrolled",
           "expiryDate",
-          "memberTypeId",
+          "patronTypeId",
           "groupId",
           "gender",
           "ic",
@@ -3779,13 +3779,13 @@
             "type": ["string", "null"],
             "description": "Koha's expiry_date, written as YYYY-MM-DD."
           },
-          "memberTypeId": {
+          "patronTypeId": {
             "type": ["string", "null"],
-            "description": "Koha's category_id, which is the id of an entry of listMemberTypes."
+            "description": "Koha's category_id, which is the id of an entry of listPatronTypes."
           },
           "groupId": {
             "type": ["string", "null"],
-            "description": "Koha's statistics_1, which is the id of an entry of listMemberGroups."
+            "description": "Koha's statistics_1, which is the id of an entry of listPatronGroups."
           },
           "gender": {
             "type": ["string", "null"],
@@ -3834,9 +3834,9 @@
           }
         }
       },
-      "NewMemberType": {
+      "NewPatronType": {
         "type": "object",
-        "description": "The fields of the add member type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
+        "description": "The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
         "required": [
           "name",
           "bookLimit",
@@ -3882,9 +3882,9 @@
           }
         }
       },
-      "MemberTypeLimits": {
+      "PatronTypeLimits": {
         "type": "object",
-        "description": "The five limits of a member type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
+        "description": "The five limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
         "required": [
           "bookLimit",
           "loanDays",
@@ -3915,9 +3915,9 @@
           }
         }
       },
-        "MemberSearch": {
+        "PatronSearch": {
           "type": "object",
-          "description": "A member search (brief 006, part 3).",
+          "description": "A patron search (brief 006, part 3).",
           "required": [
             "text"
           ],
@@ -3928,31 +3928,31 @@
             }
           }
         },
-        "MemberSearchResult": {
+        "PatronSearchResult": {
           "type": "object",
-          "description": "The result of a member search (brief 006, part 3).",
+          "description": "The result of a patron search (brief 006, part 3).",
           "required": [
             "total",
-            "members"
+            "patrons"
           ],
           "properties": {
             "total": {
               "type": "integer",
               "minimum": 0,
-              "description": "The number of all members that match, which can be more than the length of members."
+              "description": "The number of all patrons that match, which can be more than the length of patrons."
             },
-            "members": {
+            "patrons": {
               "type": "array",
               "maxItems": 50,
               "items": {
-                "$ref": "#/components/schemas/MemberSummary"
+                "$ref": "#/components/schemas/PatronSummary"
               }
             }
           }
         },
-        "MemberSummary": {
+        "PatronSummary": {
           "type": "object",
-          "description": "One member in a search result (brief 006).",
+          "description": "One patron in a search result (brief 006).",
           "required": [
             "id",
             "cardNumber",
@@ -3961,14 +3961,14 @@
             "chineseName",
             "ic",
             "mobile",
-            "memberTypeName",
+            "patronTypeName",
             "expiryDate",
             "expired"
           ],
           "properties": {
             "id": {
               "type": "string",
-              "description": "Koha's patron_id, as a decimal string. The member's page is /members/{id}."
+              "description": "Koha's patron_id, as a decimal string. The patron's page is /patrons/{id}."
             },
             "cardNumber": {
               "type": [
@@ -4012,9 +4012,9 @@
               ],
               "description": "null when Koha holds none."
             },
-            "memberTypeName": {
+            "patronTypeName": {
               "type": "string",
-              "description": "The name of the member's patron category, or its code when the category has no name in Koha."
+              "description": "The name of the patron's patron category, or its code when the category has no name in Koha."
             },
             "expiryDate": {
               "type": [
@@ -4046,7 +4046,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Koha's patron_id, as a decimal string. The member's page is /members/{id}."
+            "description": "Koha's patron_id, as a decimal string. The patron's page is /patrons/{id}."
           },
           "cardNumber": {
             "type": ["string", "null"],
@@ -4057,12 +4057,12 @@
             "description": "The first name, a space, and the last name, as Koha holds them; a part that Koha does not hold is left out."
           }
         },
-        "description": "A member or a reader in a return (brief 008)."
+        "description": "A patron or a reader in a return (brief 008)."
       },
       "RecentReturn": {
         "type": "object",
         "description": "One returned loan (brief 008).",
-        "required": ["barcode", "title", "returnedAt", "dueDate", "member", "bibliographicRecordId"],
+        "required": ["barcode", "title", "returnedAt", "dueDate", "patron", "bibliographicRecordId"],
         "properties": {
           "bibliographicRecordId": {
             "type": ["string", "null"],
@@ -4086,7 +4086,7 @@
             "format": "date-time",
             "description": "The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date."
           },
-          "member": {
+          "patron": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ReturnPerson"
@@ -4095,7 +4095,7 @@
                 "type": "null"
               }
             ],
-            "description": "The member who had borrowed the book. null when Koha no longer holds the member."
+            "description": "The patron who had borrowed the book. null when Koha no longer holds the patron."
           }
         }
       },
@@ -4107,7 +4107,7 @@
           "title",
           "returnedAt",
           "dueDate",
-          "member",
+          "patron",
           "reservation",
           "bibliographicRecordId"
         ],
@@ -4134,7 +4134,7 @@
             "format": "date-time",
             "description": "The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date."
           },
-          "member": {
+          "patron": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ReturnPerson"
@@ -4143,7 +4143,7 @@
                 "type": "null"
               }
             ],
-            "description": "The member who had borrowed the book. null when Koha no longer holds the member."
+            "description": "The patron who had borrowed the book. null when Koha no longer holds the patron."
           },
           "reservation": {
             "oneOf": [
@@ -4256,9 +4256,9 @@
           }
         }
       },
-      "MemberLoans": {
+      "PatronLoans": {
         "type": "object",
-        "description": "A member's current loans (brief 007, part 3).",
+        "description": "A patron's current loans (brief 007, part 3).",
         "required": [
           "loans"
         ],
