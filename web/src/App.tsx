@@ -7,7 +7,6 @@ import {
 import { AppShell } from "@/app/AppShell";
 import { AddPatronPage } from "@/pages/AddPatronPage";
 import { AddTitlePage } from "@/pages/AddTitlePage";
-import { EditPatronPage } from "@/pages/EditPatronPage";
 import { EditTitlePage } from "@/pages/EditTitlePage";
 import { HomePage } from "@/pages/HomePage";
 import { PatronPage } from "@/pages/PatronPage";
@@ -20,7 +19,8 @@ import { TitlesPage } from "@/pages/TitlesPage";
 
 /**
  * Each address and its screen. An address that no route names, such as the
- * old /members, shows "Page not found" (brief 015, part 2, step 5).
+ * old /members or /patrons/{id}/edit, shows "Page not found" (brief 015,
+ * part 2, step 5, and brief 017, part 2, step 12).
  */
 export const pageRoutes = (
   <>
@@ -28,7 +28,6 @@ export const pageRoutes = (
     <Route path="patrons" element={<PatronsPage />} />
     <Route path="patrons/new" element={<AddPatronPage />} />
     <Route path="patrons/:id" element={<PatronPage />} />
-    <Route path="patrons/:id/edit" element={<EditPatronPage />} />
     <Route path="returns" element={<ReturnBooksPage />} />
     <Route path="titles" element={<TitlesPage />} />
     <Route path="titles/new" element={<AddTitlePage />} />

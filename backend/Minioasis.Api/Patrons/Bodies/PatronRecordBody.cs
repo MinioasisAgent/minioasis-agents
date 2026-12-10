@@ -5,7 +5,7 @@ namespace Minioasis.Api.Patrons.Bodies;
 
 /// <summary>
 /// The JSON body of <c>getPatron</c>'s 200, the schema <c>PatronRecord</c> of <c>contracts/minioasis.openapi.json</c>.
-/// Every property except <see cref="Id"/> may be <c>null</c>.
+/// Every property except <see cref="Id"/> and <see cref="Expired"/> may be <c>null</c>.
 /// </summary>
 internal sealed record PatronRecordBody(
     string Id,
@@ -27,7 +27,8 @@ internal sealed record PatronRecordBody(
     string? State,
     string? Postcode,
     string? Country,
-    string? Note)
+    string? Note,
+    bool Expired)
 {
     public static PatronRecordBody From(GetPatronResponse response)
     {
@@ -57,6 +58,7 @@ internal sealed record PatronRecordBody(
             response.State,
             response.Postcode,
             response.Country,
-            response.Note);
+            response.Note,
+            response.Expired);
     }
 }

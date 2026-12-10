@@ -543,7 +543,7 @@ public sealed class PatronEndpointsTests
             Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
                 "42", "1043", "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "M3", "FAMILY", PatronGender.Female,
                 "900101011234", "012-345 6789", "meiling@example.com", "12 Jalan Example", "Taman Example", "Kuala Lumpur",
-                "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call.")),
+                "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call.", Expired: false)),
         };
         await using var factory = HostWith(koha);
 
@@ -559,7 +559,8 @@ public sealed class PatronEndpointsTests
                   "dateEnrolled": "2026-12-04", "expiryDate": "2027-12-04", "patronTypeId": "M3", "groupId": "FAMILY",
                   "gender": "female", "ic": "900101011234", "mobile": "012-345 6789", "email": "meiling@example.com",
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
-                  "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call."
+                  "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
+                  "expired": false
                 }
                 """),
             JsonNode.Parse(body.GetRawText())));
@@ -574,18 +575,40 @@ public sealed class PatronEndpointsTests
         await using var factory = HostWith(new FakePatronGateways
         {
             Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
-                "42", null, null, "Tan", null, null, null, null, null, gender, null, null, null, null, null, null, null, null, null, null)),
+                "42", null, null, "Tan", null, null, null, null, null, gender, null, null, null, null, null, null, null, null, null, null,
+                Expired: false)),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadJsonAsync(response);
-        Assert.Equal(20, body.EnumerateObject().Count());
+        Assert.Equal(21, body.EnumerateObject().Count());
         Assert.Equal(expected, body.GetProperty("gender").GetString());
         Assert.All(
-            body.EnumerateObject().Where(property => property.Name is not ("id" or "lastName" or "gender")),
+            body.EnumerateObject().Where(property => property.Name is not ("id" or "lastName" or "gender" or "expired")),
             property => Assert.Equal(JsonValueKind.Null, property.Value.ValueKind));
+    }
+
+    /// <summary>Brief 017, rule 1: the record's <c>expired</c> is the gateway's value, whatever the expiry date says.</summary>
+    [Theory]
+    [InlineData("2020-01-01", false)]
+    [InlineData("2099-12-31", true)]
+    public async Task Rule_017_1_returns_the_expired_value_that_koha_reported(string expiryDate, bool expired)
+    {
+        await using var factory = HostWith(new FakePatronGateways
+        {
+            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+                "42", null, null, "Tan", null, null, expiryDate, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, Expired: expired)),
+        });
+
+        using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await ReadJsonAsync(response);
+        Assert.Equal(expired, body.GetProperty("expired").GetBoolean());
+        Assert.Equal(expiryDate, body.GetProperty("expiryDate").GetString());
     }
 
     [Theory]
@@ -776,7 +799,7 @@ public sealed class PatronEndpointsTests
             "42", cardNumber, "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "1987-03-29", "2093-11-17", "M3",
             "Zqx18Group", PatronGender.Female, "ZQX18IC907315", "Zqx18 Mobile 6127", "zqx18.email@zqx18.example",
             "Zqx18 Address One", "Zqx18 Address Two", "Zqx18City", "Zqx18State", "Zqx18Postcode", "Zqx18Country",
-            "Zqx18 Note"));
+            "Zqx18 Note", Expired: false));
         var added = AddPatronGatewayResult.Added(
             new AddedPatron(FakePatronGateways.Id(42), cardNumber, "Zqx18FirstName", "Zqx18LastName"));
         var groups = ListGatewayResult<GroupValue>.Listed([new GroupValue("Zqx18Group", "Zqx18GroupName")]);

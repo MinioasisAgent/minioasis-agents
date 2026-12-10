@@ -333,7 +333,8 @@
                   "state": null,
                   "postcode": "50000",
                   "country": "Malaysia",
-                  "note": null
+                  "note": null,
+                  "expired": false
                 }
               }
             }
@@ -4282,7 +4283,7 @@
       },
       "PatronRecord": {
         "type": "object",
-        "description": "One patron's record (brief 003, part 3). Every property except id is null when Koha holds no value for it or holds an empty string.",
+        "description": "One patron's record (brief 003, part 3, and brief 017, part 3). Every property except id and expired is null when Koha holds no value for it or holds an empty string.",
         "required": [
           "id",
           "cardNumber",
@@ -4303,7 +4304,8 @@
           "state",
           "postcode",
           "country",
-          "note"
+          "note",
+          "expired"
         ],
         "properties": {
           "id": {
@@ -4386,6 +4388,10 @@
           "note": {
             "type": ["string", "null"],
             "description": "Koha's staff_notes, as Koha returns it. It is plain text for the frontend."
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "Koha's own expired value of the patron, as Koha reports it. The backend never computes it from the expiry date (brief 017, rule 1)."
           }
         }
       },

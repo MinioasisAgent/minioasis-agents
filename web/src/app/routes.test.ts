@@ -19,7 +19,6 @@ test.each([
   ["/patrons", ">Patrons</h1>"],
   ["/patrons/new", ">Add patron</h1>"],
   ["/patrons/42", ">Patron</h1>"],
-  ["/patrons/42/edit", ">Edit patron</h1>"],
   ["/patron-types", ">Patron types</h1>"],
   ["/titles", ">Titles</h1>"],
 ])("%s shows its page (brief 015, part 2, step 5)", (path, heading) => {
@@ -32,6 +31,7 @@ test.each([
   "/members/42",
   "/members/42/edit",
   "/member-types",
+  "/patrons/42/edit",
 ])("the old address %s shows Page not found", (path) => {
   expect(pageAt(path)).toContain(">Page not found</h1>");
 });
