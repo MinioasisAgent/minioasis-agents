@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-10
 
 # Roadmap
 
@@ -25,13 +25,18 @@ The order below is a proposal. The maintainer decides it.
 | 012 | Cover photo of a title | `docs/briefs/012-cover-photo.md` | Staff add, replace, and remove one cover photo per title, and lists show its thumbnail. The maintainer's design of 2026-12-09: Minioasis's first own storage, a new project `Minioasis.Files` over the S3 protocol, and self-hosted Supabase Storage. The storage, the four routes, and the thumbnails in "Books on loan" and "Recent returns" are built (2026-12-09). The cover on the title's page (part 2, steps 1 to 6) is built with brief 013. |
 | 013 | Add a title and its copies | `docs/briefs/013-add-title.md` | Staff add a title, with or without copies, and add copies to an existing title on the title's page. The maintainer's choice of 2026-12-09. The title's page also completes the cover photo of brief 012, part 2, steps 1 to 6. |
 | 014 | Edit a title, and edit or remove a copy | `docs/briefs/014-edit-title.md` | The maintainer asked on 2026-12-09 that staff edit a title independently of its copies, edit or remove each copy, and remove a title that has no copies. A new material type is also written to the title's copies. Built on 2026-12-09. |
+| 015 | Layout, and the word "patron" | `docs/briefs/015-layout-and-patron.md` | The maintainer's requests of 2026-12-10, shown in an approved demo: a sidebar that can be resized and closed, pages that use the whole width, compact rows, "patron" in place of "member" in the screen, the code, and the API, "Check out" in place of "Lend a book", and save buttons that `FE-007` enables only for a valid form. |
+| 018 | A patron's portrait | `docs/briefs/018-patron-portrait.md` | An optional portrait on Add patron, and add, replace, or remove on the patron's page, in the storage of brief 012, cut to 3:4 around its centre. |
+| 016 | Patrons list, and paged recent returns | `docs/briefs/016-patrons-list.md` | One paged list of every patron, newest first, that follows the typing; expired patrons in red rows. Recent returns are paged too (`FE-008`, `EX-014`). |
+| 017 | The patron's page, edited in place | `docs/briefs/017-patron-page.md` | The details are always open for editing, with a check-out tab and the books on loan below. It replaces the edit page of brief 009. |
+| 019 | The copies list of "Add title" | `docs/briefs/019-copies-list.md` | Tick boxes, "Add copy", and each refused copy's reason on its own row; the form stays open after a partial save. |
+| 010 | Titles list | `docs/briefs/010-titles-list.md` | The "Find a book" that briefs 012 and 013 wait for: one paged list of titles, newest first, without a total because Koha's list of titles sends none. It replaces "Recently added titles". |
 
 ## Ideas not yet scheduled
 
 The maintainer orders these. None is approved.
 
 - **Renew and delete a member, the final appearance of the member's page, and every payment other than the enrolment fee at the add (recording a payment later, showing what a member owes, fines, and renewal fees).** Deferred from brief 003. Brief 008 also leaves fines to this later work: showing, paying, and waiving the overdue fine that Koha charges on return. Finding a member is brief 006, and editing a member is brief 009.
-- **A member's portrait.** The maintainer decided on 2026-12-04 that the portrait will be stored by the backend of Minioasis itself and not in Koha. The reason is that the maintainer plans a public-facing website, and a portrait that Minioasis holds can be used there with the greatest flexibility. The consequence is that Minioasis gets its first storage of its own, which it does not have today (`CLAUDE.md`, section 1). Brief 012 creates that storage for the covers of titles, and the portrait's brief reuses it. The maintainer's image rules of 2026-12-09 for portraits: a standard image of 480 × 640 pixels and a thumbnail of 120 × 160 pixels, both WebP, at quality 85 and 70, with target sizes of 50 KB and 5 KB and a maximum of twice the target, never enlarged, without metadata, and private. Each portrait is named by the member's Koha patron number, as the next entry requires. The portrait's brief must settle how a photo with another shape or a smaller size reaches 480 × 640 without enlarging it.
 - **Stable identification of member data.** The maintainer decided on 2026-12-09 that Minioasis identifies every piece of data that belongs to a member by Koha's patron number, and never by the member's IC. This includes the member's portrait, which `Minioasis.Files` stores. The reason is that the IC is personal data that staff can change (brief 009, edit a member), so it must not name anything that is stored. The consequence is that a change of IC never requires renaming a stored file or updating a reference in another system.
 - **Expiry Date on the edit member page** (noted in the build of brief 009). On the edit page, as on the add page, changing Date Enrolled sets Expiry Date again from the member type's membership length. Staff see the new date before they save, but a correction of the enrolment date can overwrite an Expiry Date that staff extended by hand. Whether the edit page should leave Expiry Date unchanged is the maintainer's decision.
 - **A health endpoint,** for container and infrastructure monitoring.

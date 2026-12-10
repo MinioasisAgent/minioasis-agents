@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-07
+- **Last Updated:** 2026-12-10
 
 # External systems
 
@@ -26,3 +26,4 @@ Read the "When to use it" column, and open only the rule files that apply to you
 | [`EX-011`](EX-011.md) | Put one deadline on all external work | When you add or change any call to an external system, or its timeout. |
 | [`EX-012`](EX-012.md) | Pass cancellation through every layer | When you write an async method in an endpoint, use case, gateway, or HTTP call. |
 | [`EX-013`](EX-013.md) | Report a failure to get a token as an authentication failure | When you handle a failure while getting a Koha token. |
+| [`EX-014`](EX-014.md) | Read a list that can grow from Koha one page at a time | When an endpoint returns a list of Koha records that has no fixed upper limit, such as patrons, titles, or checkouts. |
