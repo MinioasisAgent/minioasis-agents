@@ -7,7 +7,7 @@ Every session reads this file. It says what Minioasis is, how much effort its wo
 
 ## 1. What Minioasis is
 
-Minioasis is the one application that the library's staff use for their daily work, such as members, circulation, and the catalogue. Staff never open Koha; only tundx administers it. Koha 26.11 holds the library's records, and Minioasis holds the staff workflows and the library's rules. Minioasis keeps no library records of its own. Its only storage holds the cover photos of titles and the portraits of patrons, because the API of Koha cannot accept them (`docs/briefs/012-cover-photo.md`, `docs/briefs/018-patron-portrait.md`).
+Minioasis is the one application that the library's staff use for their daily work, such as patrons, circulation, and the catalogue. Staff never open Koha; only tundx administers it. Koha 26.11 holds the library's records, and Minioasis holds the staff workflows and the library's rules. Minioasis keeps no library records of its own. Its only storage holds the cover photos of titles and the portraits of patrons, because the API of Koha cannot accept them (`docs/briefs/012-cover-photo.md`, `docs/briefs/018-patron-portrait.md`).
 
 | Component | Folder | Built with | Owns |
 | --- | --- | --- | --- |

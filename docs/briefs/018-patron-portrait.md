@@ -19,9 +19,10 @@ Staff can give a patron an optional portrait when they add the patron, and add, 
 3. Once prepared, the box shows the portrait, and the buttons become "Replace portrait" and "Remove". "Remove" only clears the choice, because nothing is stored yet.
 4. **"Add patron"** saves the patron as brief 003 says. When Koha has saved the patron, the browser uploads the portrait. The patron is never sent twice.
 5. **The portrait was not saved.** The patron's page opens with the panel "The patron was added, but the portrait was not saved. Upload it again here." The patron's page offers "Upload portrait" as step 6 says.
-6. **The patron's page** (brief 017) shows the portrait, 96 × 128 pixels, at the top left, or a box with "No portrait". Below it, a patron without a portrait has "Upload portrait"; a patron with one has "Replace portrait" and "Remove portrait". Upload and replace follow steps 2 and 3, then save at once, with "Saving portrait…" beside the button. "Remove portrait" asks "Remove the portrait of this patron?" with "Remove" and "Cancel".
+6. **The patron's page** shows the portrait, 96 × 128 pixels, at the top left, or a box with "No portrait". Below it, a patron without a portrait has "Upload portrait"; a patron with one has "Replace portrait" and "Remove portrait". Upload and replace follow steps 2 and 3, then save at once, with "Saving portrait…" beside the button. "Remove portrait" asks "Remove the portrait of this patron?" with "Remove" and "Cancel".
 7. **A failed save or removal** on the patron's page is shown as brief 003, part 2, step 9, with "Try again", as brief 012, part 2, step 5, says. Retrying is always safe. If the storage is unavailable, the box shows "Portrait unavailable", and the rest of the page works.
-8. **The patrons list** (brief 016) shows each thumbnail in its column "Portrait": a grey tile "No portrait" when there is none, and "Unavailable" when it cannot be loaded.
+8. **The patrons list** shows each thumbnail in its column "Portrait": a grey tile "No portrait" when there is none, and "Unavailable" when it cannot be loaded. This step is built with brief 016, which adds the column, as brief 012, step 7, did for later lists. Step 6 places the portrait on the patron's page as that page stands when this brief is built, and brief 017 moves it to its final place.
+9. **The answer to the add is lost.** Koha may hold the patron, but no portrait is uploaded. The failure and the text of brief 006, step 9, apply. If the patron was added, staff add the portrait on the patron's page.
 
 ## 3. The API and the rules
 
@@ -53,12 +54,14 @@ No route calls Koha. **Patron data:** a portrait is personal data. Only signed-i
 
 ## 4. Decisions
 
-1. **Portraits are optional, added on Add patron, and changed on the patron's page** (tundx, 2026-12-10, decision card). Reason: migrated patrons have no portrait, so staff need a way to add one later.
-2. **A photo of another shape is cut to 3:4 around its centre** (tundx, 2026-12-10, decision card). Reason: a portrait shows a face, and a centre crop fills the frame with it. Consequence: staff take the photo with the face in the middle. There is no cropping by hand.
-3. **The bucket `patrons`, beside `catalogue`.** Reason: patron photos are personal data, and a bucket of their own can later get its own backup and access rules. This name is a one-way decision and is settled here.
-4. **The file is named by the Koha patron number** (tundx, 2026-12-09, `docs/ROADMAP.md`), never by the IC, because staff can change an IC.
-5. **The backend does not check in Koha that the patron exists,** as brief 012, decision 8, says for titles. Only a hand-made request can send an unknown number, and it stores an unused photo that only staff can see.
-6. **No new package or service.** `Minioasis.Files` and the photo preparation of brief 012 gain what portraits need. `CLAUDE.md`, section 1, now names portraits beside covers.
+1. **Minioasis stores the portraits, not Koha** (tundx, 2026-12-04). Reason: tundx plans a public website, and a portrait that Minioasis holds can be used there with the greatest freedom.
+2. **Portraits are optional, added on Add patron, and changed on the patron's page** (tundx, 2026-12-10, decision card). Reason: migrated patrons have no portrait, so staff need a way to add one later.
+3. **A photo of another shape is cut to 3:4 around its centre** (tundx, 2026-12-10, decision card). Reason: a portrait shows a face, and a centre crop fills the frame with it. Consequence: staff take the photo with the face in the middle. There is no cropping by hand.
+4. **The bucket `patrons`, beside `catalogue`.** Reason: patron photos are personal data, and a bucket of their own can later get its own backup and access rules. This name is a one-way decision and is settled here.
+5. **The file is named by the Koha patron number** (tundx, 2026-12-09, `docs/ROADMAP.md`), never by the IC, because staff can change an IC.
+6. **The backend does not check in Koha that the patron exists,** as brief 012, decision 8, says for titles. Only a hand-made request can send an unknown number, and it stores an unused photo that only staff can see.
+7. **Each list row asks for its thumbnail,** as covers do. A patron without a portrait answers 404, so a page of migrated patrons makes up to one failed request per row. This is accepted: the requests are small, they go to Minioasis's own storage, and only one staff member works at a time. Knowing in advance which patrons have a portrait would need a list of the storage on every page.
+8. **No new package or service.** `Minioasis.Files` and the photo preparation of brief 012 gain what portraits need. `CLAUDE.md`, section 1, now names portraits beside covers.
 
 Out of scope: a webcam capture; cropping or rotating by hand; removing the portrait when Koha deletes a patron; migrating the old system's portraits, which is tundx's own later work.
 

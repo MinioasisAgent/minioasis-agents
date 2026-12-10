@@ -29,9 +29,9 @@ Staff see every title in one paged list, newest first, and find a title by typin
    | Added | The date on which Koha created the title, as `YYYY-MM-DD` |
 
    A value that Koha does not hold is shown as a dash.
-5. Below the table: "Page {p}" with "Previous" and "Next", without a total (decision 1). "Next" is enabled while more titles follow. The page size fits the window (`FE-008`).
-6. **No title matches:** "No title matches this search." **Koha holds no title:** "No titles yet."
-7. **The text is not valid:** the title and detail of the answer appear below the field. **A failure:** shown as brief 003, part 2, step 9, with "Try again". **Back** from a title's page shows the same text and page again.
+5. Below the table, the page shows "Page {p}" with "Previous" and "Next", without a total (decision 1). "Next" is enabled while more titles follow. The page size fits the window (`FE-008`).
+6. When no title matches the text, the page shows "No title matches this search." When Koha holds no title, it shows "No titles yet."
+7. When the text is not valid, the title and detail of the answer appear below the field. A failure is shown as brief 003, part 2, step 9, describes, with "Try again". Back from a title's page shows the same text and page again.
 8. **The add title page loses "Recently added titles".** After a server failure or no usable response to the title, brief 013, step 9, now says: "The title may have been added. Look for it at the top of Titles. If it is not there, choose Add title again."
 
 ## 3. The API and the rules
@@ -41,23 +41,23 @@ Staff see every title in one paged list, newest first, and find a title by typin
 | POST | `/api/v1/titles/search` | 200 | `searchTitles` (new) |
 | GET | `/api/v1/titles/recent` | removed | `listRecentTitles` (removed) |
 
-`searchTitles` receives `text`, `page`, and `pageSize`. It returns `hasMore`, which is true when at least one more title follows this page, and `titles`, one page of entries. Each entry holds the title's Koha number, title, author, ISBN, material type name, number of copies, and creation date. The build pull request writes these shapes into `contracts/minioasis.openapi.json` (brief 015, decision 6).
+`searchTitles` receives `text`, `page`, and `pageSize`. The request schema is `TitleSearch` (`text`, `page`, and `pageSize`, all required). The answer, `TitleSearchResult`, holds `hasMore`, which is true when at least one more title follows this page, and `titles`, one page of `TitleListEntry`. Each entry holds `id` (the Koha number, a string as in `TitleSummary`), `title`, `author`, and `isbn` (each a string or `null`), `materialTypeName` (a string or `null`), `copyCount` (a whole number), and `dateAdded` (a date, `YYYY-MM-DD`, or `null`). The build pull request writes these shapes into `contracts/minioasis.openapi.json` (brief 015, decision 6).
 
 | Situation | Status | Code | Title / detail |
 | --- | --- | --- | --- |
 | The body is not a JSON object, or a field is missing or has the wrong type | 400 | `titles.invalid_request` | "Invalid request" / "The request must be a JSON object." |
 | The text, without white space around it, is longer than 100 characters | 400 | `titles.invalid_search` | "Invalid search" / "Type at most 100 characters." |
-| `page` is less than 1, or `pageSize` is outside 1 to 100 | 400 | `titles.invalid_page` | "Invalid page" / "The page must be at least 1, and the page size from 1 to 100." |
+| `page` or `pageSize` is not a whole number, `page` is less than 1, or `pageSize` is outside 1 to 100 | 400 | `titles.invalid_page` | "Invalid page" / "The page must be at least 1, and the page size from 1 to 100." |
 | Koha fails, times out, or cannot be reached | as brief 001 | as brief 001 | masked, with the trace identifier |
 
 **Koha operations, both reads:** `GET /item_types` for the material type names, as `listMaterialTypes` reads them, and `GET /biblios` with `Accept: application/json`, `x-koha-embed: items`, `q`, `_page`, `_per_page`, and `_order_by=-biblio_id`. The test Koha (2026-12-10) returned `title`, `author`, `isbn`, `item_type`, `creation_date`, and the embedded `items` in this form, filtered with `q` and `-like`, and sent no `X-Total-Count`.
 
 **Rules the backend enforces:**
 
-1. The text, without white space around it, has 0 to 100 characters. An empty text matches every title. A text that is not empty is split into words at white space, and a title matches when every word is contained in its title, its author, or its ISBN, without regard to letter case. Each word may match a different field.
+1. The text, without white space around it, has 0 to 100 characters. An empty text matches every title. A text that is not empty is split into words at white space, and a title matches when every word is contained in its title, its author, or its ISBN, without regard to letter case. Each word may match a different field. For the ISBN, hyphens in the word are ignored, because brief 013 stores an ISBN without them.
 2. `page` and `pageSize` follow brief 016, rule 2.
 3. The order is always the Koha number, highest first.
-4. The backend asks Koha for `pageSize + 1` titles of the page's range and returns at most `pageSize`. `hasMore` is true when Koha returned more than `pageSize` (`EX-014`).
+4. The backend reads the page with `_page={page}` and `_per_page={pageSize}`. If Koha returns fewer than `pageSize` titles, `hasMore` is false. Otherwise the backend reads one more title with `_page={page × pageSize + 1}` and `_per_page=1`, which is the first title of the next page, and `hasMore` is true when Koha returns one (`EX-014`).
 5. The number of copies is the number of embedded items. The material type name is the name of the title's item type from the same list as `listMaterialTypes`; an item type without a name gives its code.
 
 The test Koha check (`TS-013`) shows rules 1, 3, and 4, including a search of two words that match different fields.
