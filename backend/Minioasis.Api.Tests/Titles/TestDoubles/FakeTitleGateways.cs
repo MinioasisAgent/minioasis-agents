@@ -1,3 +1,4 @@
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
@@ -7,13 +8,13 @@ using System.Collections.Concurrent;
 namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The six gateways of the title capability, answering with what the test sets and recording each call.
+/// The six gateways of the title capability that briefs 010 and 013 read or write, answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleGateways :
     IListMaterialTypesGateway,
     IListLanguagesGateway,
     IAddTitleGateway,
-    IListRecentTitlesGateway,
+    ISearchTitlesGateway,
     IGetTitleGateway,
     IAddCopyGateway
 {
@@ -33,7 +34,11 @@ internal sealed class FakeTitleGateways :
 
     public AddTitleGatewayResult AddTitleResult { get; set; } = AddTitleGatewayResult.Added(Title(42));
 
-    public ListGatewayResult<RecentTitle> RecentTitles { get; set; } = ListGatewayResult<RecentTitle>.Listed([]);
+    /// <summary>The answers to the searches, in order. A search after the last one is answered with no titles.</summary>
+    public ConcurrentQueue<ListGatewayResult<FoundTitle>> SearchResults { get; } = new();
+
+    /// <summary>The search and the page of every search, in order.</summary>
+    public ConcurrentQueue<(TitleSearch Search, ListPage Page)> Searches { get; } = new();
 
     public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), []);
 
@@ -79,10 +84,11 @@ internal sealed class FakeTitleGateways :
         return Task.FromResult(AddTitleResult);
     }
 
-    public Task<ListGatewayResult<RecentTitle>> ListRecentTitlesAsync(int count, CancellationToken cancellationToken)
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
     {
-        calls.Enqueue("listRecentTitles");
-        return Task.FromResult(RecentTitles);
+        calls.Enqueue("searchTitles");
+        Searches.Enqueue((search, page));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
     }
 
     public Task<GetTitleGatewayResult> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)

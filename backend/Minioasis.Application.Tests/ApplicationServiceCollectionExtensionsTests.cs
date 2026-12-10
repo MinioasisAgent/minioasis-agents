@@ -88,7 +88,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IListMaterialTypesUseCase), typeof(ListMaterialTypesUseCase))]
     [InlineData(typeof(IListLanguagesUseCase), typeof(ListLanguagesUseCase))]
     [InlineData(typeof(IAddTitleUseCase), typeof(AddTitleUseCase))]
-    [InlineData(typeof(IListRecentTitlesUseCase), typeof(ListRecentTitlesUseCase))]
+    [InlineData(typeof(ISearchTitlesUseCase), typeof(SearchTitlesUseCase))]
     [InlineData(typeof(IGetTitleUseCase), typeof(GetTitleUseCase))]
     [InlineData(typeof(IAddCopyUseCase), typeof(AddCopyUseCase))]
     [InlineData(typeof(IUpdateTitleUseCase), typeof(UpdateTitleUseCase))]

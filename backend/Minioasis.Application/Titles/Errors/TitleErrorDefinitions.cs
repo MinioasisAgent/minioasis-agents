@@ -3,13 +3,19 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
-/// The errors of the title capability that a client can act on (brief 013, part 3; brief 014, part 3).
+/// The errors of the title capability that a client can act on (brief 010, part 3; brief 013, part 3; brief 014, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class TitleErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidRequest =
         new("titles.invalid_request", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidSearch =
+        new("titles.invalid_search", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidPage =
+        new("titles.invalid_page", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidTitle =
         new("titles.invalid_title", ApplicationErrorCategory.Validation);

@@ -10,9 +10,6 @@ namespace Minioasis.Application.Titles.UseCases;
 /// </summary>
 internal static class TitleRules
 {
-    /// <summary>The number of titles in the list of the titles added last (part 2, step 3).</summary>
-    public const int RecentTitleCount = 10;
-
     public static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
     /// <summary>

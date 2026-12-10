@@ -9,7 +9,7 @@ using Xunit;
 namespace Minioasis.Application.Tests.Titles.UseCases;
 
 /// <summary>
-/// <c>listMaterialTypes</c>, <c>listLanguages</c>, and <c>listRecentTitles</c>.
+/// <c>listMaterialTypes</c> and <c>listLanguages</c>.
 /// </summary>
 public sealed class TitleListUseCaseTests
 {
@@ -66,38 +66,15 @@ public sealed class TitleListUseCaseTests
         {
             MaterialTypes = ListGatewayResult<CatalogueValue>.Failed(outcome),
             Languages = ListGatewayResult<CatalogueValue>.Failed(outcome),
-            RecentTitles = ListGatewayResult<RecentTitle>.Failed(outcome),
         };
         var cancellation = TestContext.Current.CancellationToken;
 
         var materialTypes = await new ListMaterialTypesUseCase(koha).ExecuteAsync(cancellation);
         var languages = await new ListLanguagesUseCase(koha).ExecuteAsync(cancellation);
-        var recent = await new ListRecentTitlesUseCase(koha).ExecuteAsync(cancellation);
 
         Assert.Equal(
-            ((code, "titles.list_material_types"), (code, "titles.list_languages"), (code, "titles.list_recent")),
+            ((code, "titles.list_material_types"), (code, "titles.list_languages")),
             ((materialTypes.Error?.Definition.Code, materialTypes.Error?.Operation),
-             (languages.Error?.Definition.Code, languages.Error?.Operation),
-             (recent.Error?.Definition.Code, recent.Error?.Operation)));
-    }
-
-    [Fact]
-    public async Task Lists_the_10_titles_with_the_highest_numbers_newest_first()
-    {
-        var koha = new FakeTitleKoha
-        {
-            RecentTitles = ListGatewayResult<RecentTitle>.Listed(
-            [
-                .. Enumerable.Range(1, 11).Select(id => new RecentTitle(FakeTitleKoha.Title(id), $"T{id}", null, null)),
-                new RecentTitle(FakeTitleKoha.Title(40), "光之書", "羅智成", "9789570812345"),
-            ]),
-        };
-
-        var result = await new ListRecentTitlesUseCase(koha).ExecuteAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(10, koha.RequestedCount);
-        Assert.Equal(["40", "11", "10", "9", "8", "7", "6", "5", "4", "3"], result.Value!.Select(title => title.Id));
-        Assert.Equal(new RecentTitleResponse("40", "光之書", "羅智成", "9789570812345"), result.Value![0]);
-        Assert.Equal(new RecentTitleResponse("11", "T11", null, null), result.Value![1]);
+             (languages.Error?.Definition.Code, languages.Error?.Operation)));
     }
 }

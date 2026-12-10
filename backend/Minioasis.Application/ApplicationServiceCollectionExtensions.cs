@@ -44,7 +44,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IListMaterialTypesUseCase, ListMaterialTypesUseCase>();
         services.AddScoped<IListLanguagesUseCase, ListLanguagesUseCase>();
         services.AddScoped<IAddTitleUseCase, AddTitleUseCase>();
-        services.AddScoped<IListRecentTitlesUseCase, ListRecentTitlesUseCase>();
+        services.AddScoped<ISearchTitlesUseCase, SearchTitlesUseCase>();
         services.AddScoped<IGetTitleUseCase, GetTitleUseCase>();
         services.AddScoped<IAddCopyUseCase, AddCopyUseCase>();
         services.AddScoped<IUpdateTitleUseCase, UpdateTitleUseCase>();

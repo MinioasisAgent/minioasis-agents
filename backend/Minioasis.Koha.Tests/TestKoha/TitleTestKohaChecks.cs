@@ -64,10 +64,13 @@ public sealed class TitleTestKohaChecks
         Assert.Equal("Chinese", title.Language?.Name);
         Assert.Empty(title.Copies);
 
-        // The list of the titles added last holds the new title first, unless another session added one since.
-        var recent = await host.Resolve<IListRecentTitlesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
-        Assert.True(recent.IsSuccess, recent.Error?.Definition.Code);
-        Assert.Contains(recent.Value, entry => entry.Id == added && entry.Title == title.Title && entry.Isbn == "957081234X");
+        // The titles list finds the new title by its unique part, with the ISBN as it was stored (brief 010).
+        var found = await host.Resolve<ISearchTitlesUseCase>()
+            .ExecuteAsync(new SearchTitlesRequest(unique, 1, 20), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(found.IsSuccess, found.Error?.Definition.Code);
+        var entry = Assert.Single(found.Value.Titles);
+        Assert.Equal((added, title.Title, "羅智成", "957081234X", 0), (entry.Id, entry.Title, entry.Author, entry.Isbn, entry.CopyCount));
     }
 
     [Fact]
