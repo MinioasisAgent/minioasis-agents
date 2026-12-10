@@ -36,7 +36,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- Briefs 015, 018, 016, 017, 019, and 010 (the staff UI changes of 2026-12-10) are `draft`, with the rules `FE-007` (changed), `FE-008`, and `EX-014`. They are built in this order once the maintainer accepts them. Their contract changes are made in each build (brief 015, decision 6).
+- Briefs 015, 018, 016, 017, 019, and 010 (the staff UI changes of 2026-12-10) are `approved` (2026-12-10), with the rules `FE-007` (changed), `FE-008`, and `EX-014`. They are built in this order, each in its own thread and branch. Their contract changes are made in each build (brief 015, decision 6).
 
 ## Recent decisions
 

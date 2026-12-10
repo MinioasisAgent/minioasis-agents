@@ -3,7 +3,7 @@
 
 # 010 — Titles list
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature only reads from Koha, and a mistake shows a wrong list, which staff can load again.
 - **Changes data in Koha:** no
 - **Related:** Built last, after brief 019. It is the "Find a book" that briefs 012 and 013 wait for. It removes "Recently added titles" of brief 013, part 2, step 3. It follows `FE-008` and `EX-014`.

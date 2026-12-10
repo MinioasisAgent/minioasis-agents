@@ -3,7 +3,7 @@
 
 # 019 — The copies list of "Add title"
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** risky. One save still writes to Koha in several steps (the title, each copy, then the cover photo), and this brief changes what staff see and do when the save stops after a step.
 - **Changes data in Koha:** yes
 - **Related:** Built after brief 015. It changes brief 013, part 2, steps 2 and 5 to 10, and part 5. The routes, rules, and texts of brief 013 that this brief does not name stay as they are.

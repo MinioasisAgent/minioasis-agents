@@ -3,7 +3,7 @@
 
 # 018 — A patron's portrait
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. The feature writes no data to Koha, but it stores patron personal data in Minioasis's own storage, and adding a patron with a portrait is a save in two steps that can stop half-way.
 - **Changes data in Koha:** no
 - **Related:** Built after brief 015 and before briefs 016 and 017. It reuses the storage and the photo preparation of brief 012. Step 2 holds tundx's image rules of 2026-12-09, which `docs/ROADMAP.md` held until now. `docs/ROADMAP.md` keeps the decision to name every patron file by the Koha patron number.
