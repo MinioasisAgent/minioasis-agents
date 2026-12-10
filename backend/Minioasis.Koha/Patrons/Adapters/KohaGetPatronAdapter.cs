@@ -17,7 +17,7 @@ namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
 /// Reads one patron with its extended attributes from Koha (<c>getPatron</c>), and translates Koha's answer into an
-/// outcome (brief 003, part 3; ER-010).
+/// outcome (brief 003, part 3; brief 017, part 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, for two reasons. The generated method cannot send
@@ -26,7 +26,8 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// type, so a field whose JSON type differs from Koha's contract would fail the whole read; brief 003, part 3, instead
 /// passes each field on when it is a string that is not empty and as <c>null</c> otherwise, so that a record that
 /// lacks a field is still shown. The path, the method, and the header come from <c>getPatron</c> in
-/// <c>contracts/patrons.openapi.json</c> (EX-001), and only the fields that part 3 names are read from the answer.
+/// <c>contracts/patrons.openapi.json</c> (EX-001), and only the fields that part 3 and brief 017 name are read from the
+/// answer.
 /// </remarks>
 internal sealed partial class KohaGetPatronAdapter(
     IHttpClientFactory httpClientFactory,
@@ -101,8 +102,11 @@ internal sealed partial class KohaGetPatronAdapter(
     }
 
     /// <summary>
-    /// A JSON object whose <c>patron_id</c> is the requested number is the patron. Each field is passed on when it is
-    /// a string that is not empty, and is <c>null</c> otherwise, so that a record that lacks a field is still shown.
+    /// A JSON object whose <c>patron_id</c> is the requested number and whose <c>expired</c> is a boolean is the
+    /// patron. <c>expired</c> is passed on as Koha reports it and never computed from the expiry date (brief 017, rule
+    /// 1); without it the answer is an invalid response, as in the search of brief 006, because the page cannot show
+    /// the status. Each other field is passed on when it is a string that is not empty, and is <c>null</c> otherwise,
+    /// so that a record that lacks a field is still shown.
     /// When a property name or a string value that this read meets cannot be read, the answer is an invalid response,
     /// and not a field that is <c>null</c>: <c>null</c> would show staff a dash for text that Koha holds.
     /// </summary>
@@ -120,7 +124,9 @@ internal sealed partial class KohaGetPatronAdapter(
                 && idProperty.ValueKind == JsonValueKind.Number
                 && idProperty.TryGetInt32(out var number)
                 && number == patronId.Value
-                    ? ToPatron(patron, patronId)
+                && patron.TryGetProperty("expired", out var expired)
+                && expired.ValueKind is (JsonValueKind.True or JsonValueKind.False)
+                    ? ToPatron(patron, patronId, expired.GetBoolean())
                     : null;
         }
         catch (InvalidOperationException)
@@ -132,7 +138,7 @@ internal sealed partial class KohaGetPatronAdapter(
         }
     }
 
-    private static GetPatronResponse ToPatron(JsonElement patron, PatronId patronId) =>
+    private static GetPatronResponse ToPatron(JsonElement patron, PatronId patronId, bool expired) =>
         new(
             patronId.ToString(),
             CardNumber: KohaPatronJson.Text(patron, "cardnumber"),
@@ -153,7 +159,8 @@ internal sealed partial class KohaGetPatronAdapter(
             State: KohaPatronJson.Text(patron, "state"),
             Postcode: KohaPatronJson.Text(patron, "postal_code"),
             Country: KohaPatronJson.Text(patron, "country"),
-            Note: KohaPatronJson.Text(patron, "staff_notes"));
+            Note: KohaPatronJson.Text(patron, "staff_notes"),
+            Expired: expired);
 
     private GetPatronGatewayResult Failed(KohaFailure failure, int? statusCode)
     {

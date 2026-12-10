@@ -42,7 +42,8 @@ public sealed class KohaGetPatronAdapterTests
                 "Wilayah Persekutuan",
                 "50000",
                 "Malaysia",
-                "Prefers a phone call."),
+                "Prefers a phone call.",
+                Expired: false),
             result.Patron);
     }
 
@@ -60,6 +61,34 @@ public sealed class KohaGetPatronAdapterTests
         Assert.Null(request.Body);
         Assert.Equal("Bearer", request.Authorization?.Scheme);
     }
+
+    /// <summary>
+    /// Brief 017, rule 1: the value is Koha's own <c>expired</c>, whatever the expiry date says. Koha computes it from
+    /// the expiry date itself, so the first two cases can only come from a test double; they show that Minioasis does
+    /// not compute it again.
+    /// </summary>
+    [Theory]
+    [InlineData("2020-01-01", false)]
+    [InlineData("2099-12-31", true)]
+    [InlineData(null, true)]
+    [InlineData("2020-01-01", true)]
+    [InlineData("2099-12-31", false)]
+    public async Task Rule_017_1_returns_kohas_own_expired_value_and_never_one_computed_from_the_expiry_date(
+        string? expiryDate,
+        bool kohaExpired)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["expiry_date"] = expiryDate;
+        patron["expired"] = kohaExpired;
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.True(result.IsFound);
+        Assert.Equal(kohaExpired, result.Patron.Expired);
+        Assert.Equal(expiryDate, result.Patron.ExpiryDate);
+    }
+
 
     [Theory]
     [InlineData("M", PatronGender.Male)]
@@ -143,6 +172,7 @@ public sealed class KohaGetPatronAdapterTests
             ["statistics_1"] = new object[] { "FAMILY" },
             ["date_enrolled"] = "2026-12-04",
             ["expiry_date"] = null,
+            ["expired"] = false,
             ["self_renewal_available"] = 0,
             ["extended_attributes"] = Array.Empty<object>(),
         })));
@@ -171,7 +201,8 @@ public sealed class KohaGetPatronAdapterTests
                 State: null,
                 Postcode: null,
                 Country: null,
-                Note: null),
+                Note: null,
+                Expired: false),
             result.Patron);
     }
 
@@ -253,6 +284,10 @@ public sealed class KohaGetPatronAdapterTests
         { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html>maintenance</html>", "text/html"), GetPatronOutcome.InvalidResponse },
         { "200 truncated JSON", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_id":51,"surn"""), GetPatronOutcome.InvalidResponse },
         { "200 empty", () => KohaResponses.Status(HttpStatusCode.OK), GetPatronOutcome.InvalidResponse },
+        { "200 expired missing", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_id":51,"surname":"Tan"}"""), GetPatronOutcome.InvalidResponse },
+        { "200 expired null", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_id":51,"expired":null}"""), GetPatronOutcome.InvalidResponse },
+        { "200 expired number", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_id":51,"expired":1}"""), GetPatronOutcome.InvalidResponse },
+        { "200 expired string", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_id":51,"expired":"false"}"""), GetPatronOutcome.InvalidResponse },
     };
 
     [Theory]
