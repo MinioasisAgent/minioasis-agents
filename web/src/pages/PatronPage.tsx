@@ -10,7 +10,6 @@ import { loansCount } from "@/loans/loans";
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import {
   emptyForm,
-  focusAfterFailedAdd,
   formOrder,
   newPatronRequest,
   patronFormProblems,
@@ -30,7 +29,6 @@ import {
   type EditPageState,
 } from "@/patrons/editPatron";
 import { PatronDetailsFields } from "@/patrons/PatronDetails";
-import { SaveFailure } from "@/patrons/PatronForm";
 import { loadPatron, loadPatronLists, updatePatron } from "@/patrons/patronApi";
 import {
   portraitNotSavedTitle,
@@ -43,11 +41,10 @@ import {
   canDiscard,
   canSave,
   cardLine,
-  fieldMessageOfFailure,
   leaveWithUnsavedChangesQuestion,
-  mayNotHaveBeenSavedLine,
   membershipLine,
   patronTitle,
+  saveAnswerView,
   saveLine,
   type SaveState,
 } from "@/patrons/patronPage";
@@ -153,8 +150,11 @@ function PatronView({
   const [changedByStaff, setChangedByStaff] = useState<
     ReadonlySet<PatronField>
   >(() => new Set());
-  // The answer of the last save that failed, and the field it names (step 7).
-  const [failure, setFailure] = useState<Failure | undefined>();
+  // The answer of the last save that failed, with the line that follows it
+  // after a server failure, and the field it names (step 7).
+  const [failure, setFailure] = useState<
+    { failure: Failure; afterFailure: string | undefined } | undefined
+  >();
   const [fieldMessage, setFieldMessage] = useState<
     { field: PatronField; message: string } | undefined
   >();
@@ -293,6 +293,7 @@ function PatronView({
     }
     setValues(saved);
     setChangedByStaff(new Set());
+    setFailure(undefined);
     setFieldMessage(undefined);
   }
 
@@ -311,17 +312,24 @@ function PatronView({
     setFailure(undefined);
     setFieldMessage(undefined);
 
-    const outcome = await updatePatron(id, newPatronRequest(values));
+    const answer = saveAnswerView(
+      await updatePatron(id, newPatronRequest(values)),
+      values,
+    );
     if (left()) {
       return;
     }
-    if (!outcome.ok) {
-      // The fields keep what staff typed (step 7).
+    if (answer.kind !== "saved") {
       savingNow.current = false;
       setSaving(false);
-      setFailure(outcome.failure);
-      setFieldMessage(fieldMessageOfFailure(outcome.failure));
-      setFocusRequest(focusAfterFailedAdd(outcome.failure));
+      setJustSaved(answer.saved);
+      setValues(answer.values);
+      setFailure({
+        failure: answer.failure,
+        afterFailure: answer.afterFailure,
+      });
+      setFieldMessage(answer.fieldMessage);
+      setFocusRequest(answer.focus);
       return;
     }
 
@@ -333,7 +341,7 @@ function PatronView({
     }
     savingNow.current = false;
     setSaving(false);
-    setJustSaved(true);
+    setJustSaved(answer.saved);
     show(
       editPageState(
         patron,
@@ -348,8 +356,10 @@ function PatronView({
     setAttempt((count) => count + 1);
   }
 
-  // A patron that Koha does not have, or the service account: there is
-  // nothing to show, change, or check out to.
+  // A patron that Koha does not have: there is nothing to show, change, or
+  // check out to. The load does not hide the service account, so its page
+  // shows as any patron's, as before; only a save of it is refused, with 404
+  // (brief 009, part 3, rule 4).
   if (record.kind === "not-found") {
     return (
       <div className="flex flex-col gap-6">
@@ -449,11 +459,15 @@ function PatronView({
 
       {panels}
       {failure !== undefined && (
-        <SaveFailure
+        <FailureAlert
           ref={failurePanel}
-          failure={failure}
-          afterServerFailure={mayNotHaveBeenSavedLine}
-        />
+          tabIndex={-1}
+          failure={failure.failure}
+        >
+          {failure.afterFailure !== undefined && (
+            <AlertDescription>{failure.afterFailure}</AlertDescription>
+          )}
+        </FailureAlert>
       )}
 
       <section

@@ -1,5 +1,16 @@
-import { failureText, type Failure } from "@/api/failure";
-import { fieldOfFailure, type PatronField } from "./addPatronForm";
+import {
+  failureText,
+  isServerFailureOrNoAnswer,
+  type Failure,
+} from "@/api/failure";
+import type { Outcome } from "@/api/settle";
+import {
+  fieldOfFailure,
+  focusAfterFailedAdd,
+  type FocusAfterFailedAdd,
+  type PatronField,
+  type PatronFormValues,
+} from "./addPatronForm";
 import type { PatronRecord } from "./answers";
 import { dash, formatCardNumber } from "./display";
 
@@ -117,4 +128,49 @@ export function fieldMessageOfFailure(
   }
   const { title, detail } = failureText(failure);
   return { field, message: detail ?? title };
+}
+
+/**
+ * What the page does with the answer to a save (steps 6 and 7):
+ * - `saved`: the page reads the patron again, the fields take the values
+ *   that Koha now holds, and the line says "Changes saved.".
+ * - `refused`: the backend refused the save, for an invalid field, an IC
+ *   that another patron has, or a patron that no longer exists. The panel
+ *   shows the failure, and a field that it names shows the backend's text.
+ * - `failed`: a server failure or no answer. The save may have been done, so
+ *   the panel adds the line of brief 009, step 8.
+ *
+ * After a refusal or a failure, `saved` is false, so the line does not say
+ * "Changes saved.", and the fields keep what staff typed.
+ */
+export type SaveAnswerView =
+  | { kind: "saved"; saved: true }
+  | {
+      kind: "refused" | "failed";
+      saved: false;
+      values: PatronFormValues;
+      failure: Failure;
+      afterFailure: string | undefined;
+      fieldMessage: { field: PatronField; message: string } | undefined;
+      focus: FocusAfterFailedAdd;
+    };
+
+export function saveAnswerView(
+  answer: Outcome<undefined>,
+  typed: PatronFormValues,
+): SaveAnswerView {
+  if (answer.ok) {
+    return { kind: "saved", saved: true };
+  }
+  const { failure } = answer;
+  const failed = isServerFailureOrNoAnswer(failure);
+  return {
+    kind: failed ? "failed" : "refused",
+    saved: false,
+    values: typed,
+    failure,
+    afterFailure: failed ? mayNotHaveBeenSavedLine : undefined,
+    fieldMessage: fieldMessageOfFailure(failure),
+    focus: focusAfterFailedAdd(failure),
+  };
 }
