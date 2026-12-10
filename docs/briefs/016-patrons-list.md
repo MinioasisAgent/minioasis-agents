@@ -3,7 +3,7 @@
 
 # 016 — Patrons list, and paged recent returns
 
-- **Status:** approved
+- **Status:** built
 - **Size:** small. The feature only reads from Koha, and a mistake shows a wrong list, which staff can load again.
 - **Changes data in Koha:** no
 - **Related:** Built after briefs 015 and 018. It replaces the page "Find member" of brief 006 and extends "Recent returns" of brief 008. It follows `FE-008` and `EX-014`.
