@@ -79,7 +79,7 @@ export interface paths {
         put?: never;
         /**
          * Find patrons by card number, name, IC, or mobile number
-         * @description Brief 006. Reads Koha's patron categories and searches Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are never returned.
+         * @description Briefs 006 and 016. Reads Koha's patron categories and reads one page of Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are excluded inside Koha's query, so total and every page count only the other patrons.
          */
         post: operations["searchPatrons"];
         delete?: never;
@@ -465,7 +465,7 @@ export interface paths {
         };
         /**
          * List the most recent returns
-         * @description Brief 008. Reads Koha's returned loans, newest first. Koha's own order is kept. There is no paging.
+         * @description Briefs 008 and 016. Reads one page of Koha's returned loans, newest first. Koha's own order is kept.
          */
         get: operations["listRecentReturns"];
         put?: never;
@@ -685,18 +685,22 @@ export interface components {
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
         };
-        /** @description A patron search (brief 006, part 3). */
+        /** @description A patron search for one page (briefs 006 and 016, part 3). */
         PatronSearch: {
-            /** @description What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest must have 1 to 100 characters. */
+            /** @description What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest may have at most 100 characters. An empty text matches every patron. */
             text: string;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of patrons on one page, from 1 to 100. */
+            pageSize: number;
         };
-        /** @description The result of a patron search (brief 006, part 3). */
+        /** @description One page of the result of a patron search (briefs 006 and 016, part 3). */
         PatronSearchResult: {
             /** @description The number of all patrons that match, which can be more than the length of patrons. */
             total: number;
             patrons: components["schemas"]["PatronSummary"][];
         };
-        /** @description One patron in a search result (brief 006). */
+        /** @description One patron in a search result (briefs 006 and 016). */
         PatronSummary: {
             /** @description Koha's patron_id, as a decimal string. The patron's page is /patrons/{id}. */
             id: string;
@@ -721,6 +725,21 @@ export interface components {
             expiryDate: string | null;
             /** @description Koha's own expired value of the patron. */
             expired: boolean;
+            /**
+             * @description As in PatronRecord: male for Koha's M, female for Koha's F, and null for every other value.
+             * @enum {string|null}
+             */
+            gender: "male" | "female" | null;
+            /** @description As in PatronRecord: Koha's date_enrolled, written as YYYY-MM-DD. null when Koha holds none. */
+            dateEnrolled: string | null;
+            /** @description As in PatronRecord: Koha's staff_notes, as Koha returns it. It is plain text for the frontend. null when Koha holds none or holds an empty string. */
+            note: string | null;
+        };
+        /** @description One page of recent returns (brief 016, part 3). */
+        RecentReturnPage: {
+            /** @description The number of all returned loans that Koha holds, from Koha's X-Total-Count header. */
+            total: number;
+            returns: components["schemas"]["RecentReturn"][];
         };
         BookToReturn: {
             /** @description The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters. */
@@ -1438,14 +1457,16 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "text": "tan mei"
+                 *       "text": "tan mei",
+                 *       "page": 1,
+                 *       "pageSize": 20
                  *     }
                  */
                 "application/json": components["schemas"]["PatronSearch"];
             };
         };
         responses: {
-            /** @description The search ran. patrons holds at most 50 matches, ordered by last name, first name, and Koha number; total counts every match. patrons is empty and total is 0 when nothing matches. */
+            /** @description The search ran. patrons holds the requested page of matches. With an empty text, every patron matches and the order is the Koha number, highest first. With a text, the order is last name, first name, and Koha number. total counts every match. patrons is empty when nothing matches, and also for a page past the end, where total is still the true count. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1464,8 +1485,11 @@ export interface operations {
                      *           "ic": "900101-01-1234",
                      *           "mobile": "012-345 6789",
                      *           "patronTypeName": "Adult",
+                     *           "gender": "female",
+                     *           "dateEnrolled": "2026-12-05",
                      *           "expiryDate": "2027-12-04",
-                     *           "expired": false
+                     *           "expired": false,
+                     *           "note": null
                      *         }
                      *       ]
                      *     }
@@ -1473,7 +1497,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronSearchResult"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, or text is missing or not a string. patrons.invalid_search: the text, without the white space around it, is empty or has more than 100 characters. */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." patrons.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1483,7 +1507,7 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid search",
-                     *       "detail": "Type from 1 to 100 characters.",
+                     *       "detail": "Type at most 100 characters.",
                      *       "code": "patrons.invalid_search"
                      *     }
                      */
@@ -1491,7 +1515,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_request" | "patrons.invalid_search";
+                        code: "patrons.invalid_request" | "patrons.invalid_search" | "patrons.invalid_page";
                     };
                 };
             };
@@ -3412,7 +3436,12 @@ export interface operations {
     };
     listRecentReturns: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of returns on one page, from 1 to 100. */
+                pageSize: number;
+            };
             header: {
                 /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
@@ -3422,29 +3451,54 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description At most 20 returns, newest first. Empty when Koha holds no returned loan. */
+            /** @description One page of returns, newest first, and the number of all returned loans that Koha holds. returns is empty when Koha holds no returned loan, and also for a page past the end, where total is still the true count. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example [
-                     *       {
-                     *         "bibliographicRecordId": "12",
-                     *         "barcode": "30001",
-                     *         "title": "The Little Prince",
-                     *         "returnedAt": "2026-12-08T10:15:00+08:00",
-                     *         "dueDate": "2026-12-20T23:59:00+08:00",
-                     *         "patron": {
-                     *           "id": "42",
-                     *           "cardNumber": "1043",
-                     *           "name": "Mei Ling Tan"
+                     * @example {
+                     *       "total": 1,
+                     *       "returns": [
+                     *         {
+                     *           "bibliographicRecordId": "12",
+                     *           "barcode": "30001",
+                     *           "title": "The Little Prince",
+                     *           "returnedAt": "2026-12-08T10:15:00+08:00",
+                     *           "dueDate": "2026-12-20T23:59:00+08:00",
+                     *           "patron": {
+                     *             "id": "42",
+                     *             "cardNumber": "1043",
+                     *             "name": "Mei Ling Tan"
+                     *           }
                      *         }
-                     *       }
-                     *     ]
+                     *       ]
+                     *     }
                      */
-                    "application/json": components["schemas"]["RecentReturn"][];
+                    "application/json": components["schemas"]["RecentReturnPage"];
+                };
+            };
+            /** @description The query is not valid, checked without a call to Koha. returns.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "returns.invalid_page"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "returns.invalid_page";
+                    };
                 };
             };
             401: components["responses"]["Unauthenticated"];

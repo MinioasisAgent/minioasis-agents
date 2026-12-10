@@ -1,0 +1,73 @@
+import { describe, expect, test } from "vitest";
+import {
+  formatCount,
+  pageCount,
+  pagingButtons,
+  pagingLine,
+  rowNumber,
+  rowsThatFit,
+} from "./paging";
+
+describe("the page size that fits the window (FE-008)", () => {
+  test("is the number of whole rows between the list's top and the window's bottom", () => {
+    expect(rowsThatFit(300, 1000, 53)).toBe(13);
+    expect(rowsThatFit(300, 300 + 53 * 10, 53)).toBe(10);
+  });
+
+  test("is at least 5 in a short window", () => {
+    expect(rowsThatFit(600, 700, 53)).toBe(5);
+    expect(rowsThatFit(800, 700, 53)).toBe(5);
+  });
+
+  test("is at most 100 in a very tall window", () => {
+    expect(rowsThatFit(0, 53 * 150, 53)).toBe(100);
+  });
+});
+
+describe("where staff are", () => {
+  test("a count has a comma for thousands", () => {
+    expect(formatCount(1284)).toBe("1,284");
+    expect(formatCount(7)).toBe("7");
+  });
+
+  test("the pages hold every row, and an empty list has one page", () => {
+    expect(pageCount(1284, 20)).toBe(65);
+    expect(pageCount(40, 20)).toBe(2);
+    expect(pageCount(0, 20)).toBe(1);
+  });
+
+  test("the paging line names the rows and the page", () => {
+    expect(
+      pagingLine({ page: 2, pageSize: 20, total: 1284, rowCount: 20 }),
+    ).toBe("Showing 21 to 40 of 1,284. Page 2 of 65.");
+    expect(
+      pagingLine({ page: 65, pageSize: 20, total: 1284, rowCount: 4 }),
+    ).toBe("Showing 1,281 to 1,284 of 1,284. Page 65 of 65.");
+  });
+
+  test("a page past the end, which holds no row, says only which page it is", () => {
+    expect(pagingLine({ page: 3, pageSize: 20, total: 40, rowCount: 0 })).toBe(
+      "Page 3 of 2.",
+    );
+  });
+
+  test("# counts the rows of the whole list, from 1", () => {
+    expect(rowNumber({ page: 1, pageSize: 20 }, 0)).toBe(1);
+    expect(rowNumber({ page: 3, pageSize: 20 }, 4)).toBe(45);
+  });
+
+  test("Previous is off on the first page, and Next is off on the last", () => {
+    expect(
+      pagingButtons({ page: 1, pageSize: 20, total: 41, rowCount: 20 }),
+    ).toEqual({ previous: false, next: true });
+    expect(
+      pagingButtons({ page: 2, pageSize: 20, total: 41, rowCount: 20 }),
+    ).toEqual({ previous: true, next: true });
+    expect(
+      pagingButtons({ page: 3, pageSize: 20, total: 41, rowCount: 1 }),
+    ).toEqual({ previous: true, next: false });
+    expect(
+      pagingButtons({ page: 1, pageSize: 20, total: 20, rowCount: 20 }),
+    ).toEqual({ previous: false, next: false });
+  });
+});

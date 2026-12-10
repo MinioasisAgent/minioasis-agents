@@ -2,6 +2,7 @@ using Minioasis.Api.Returns.Bodies;
 using Minioasis.Api.Returns.Requests;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application.Returns.Errors;
+using Minioasis.Application.Returns.Requests;
 using Minioasis.Application.Returns.UseCases;
 
 namespace Minioasis.Api.Returns.Endpoints;
@@ -15,12 +16,20 @@ internal static partial class ReturnEndpoints
         return endpoints;
     }
 
+    /// <summary>
+    /// Lists one page of the recent returns. The query parameters reach Application as text, which decides whether
+    /// they are whole numbers in range (brief 016, part 3, rule 6; CD-002). A parameter that occurs more than once is
+    /// passed on joined with commas, so it is not a whole number.
+    /// </summary>
     private static async Task<IResult> ListRecentReturnsAsync(
         IListRecentReturnsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken) =>
-        mapper.Map(await useCase.ExecuteAsync(cancellationToken), context, response => response.Returns);
+        CancellationToken cancellationToken)
+    {
+        var request = new ListRecentReturnsRequest(context.Request.Query["page"], context.Request.Query["pageSize"]);
+        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, response => response);
+    }
 
     /// <summary>
     /// Returns the book. When Koha found a reservation and did not set the book aside, the answer carries the request's

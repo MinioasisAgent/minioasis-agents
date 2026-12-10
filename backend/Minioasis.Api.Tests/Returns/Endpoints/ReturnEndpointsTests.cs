@@ -99,11 +99,12 @@ public sealed class ReturnEndpointsTests
     }
 
     [Fact]
-    public async Task Rule_008_6_lists_the_recent_returns_with_null_for_what_koha_no_longer_holds()
+    public async Task Rule_016_6_lists_one_page_of_the_recent_returns_with_kohas_total_and_null_for_what_koha_no_longer_holds()
     {
         var koha = new FakeReturnGateways
         {
             Recent = ListRecentReturnsGatewayResult.Listed(
+            47,
             [
                 new(12, "30001", "The Little Prince", FakeReturnGateways.At("2026-12-08T10:15:00+08:00"), FakeReturnGateways.At("2026-12-20T23:59:00+08:00"), FakeReturnGateways.Patron(42, null, null, "Tan")),
                 new(null, null, null, FakeReturnGateways.At("2026-12-07T09:00:00+00:00"), FakeReturnGateways.At("2026-12-19T23:59:00+00:00"), null),
@@ -111,33 +112,60 @@ public sealed class ReturnEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns", TestContext.Current.CancellationToken);
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns?page=2&pageSize=30", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((2, 30), (koha.LastPage!.Number, koha.LastPage.Size));
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
-                [
+                { "total": 47, "returns": [
                   { "bibliographicRecordId": "12", "barcode": "30001", "title": "The Little Prince",
                     "returnedAt": "2026-12-08T10:15:00+08:00", "dueDate": "2026-12-20T23:59:00+08:00",
                     "patron": { "id": "42", "cardNumber": null, "name": "Tan" } },
                   { "bibliographicRecordId": null, "barcode": null, "title": null,
                     "returnedAt": "2026-12-07T09:00:00+00:00", "dueDate": "2026-12-19T23:59:00+00:00",
                     "patron": null }
-                ]
+                ] }
                 """),
             body), body?.ToJsonString());
     }
 
     [Fact]
-    public async Task Lists_no_returns_as_an_empty_array()
+    public async Task Lists_no_returns_as_an_empty_array_with_a_total_of_0()
     {
         await using var factory = HostWith(new FakeReturnGateways());
 
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns", TestContext.Current.CancellationToken);
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns?page=1&pageSize=20", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("[]", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"total":0,"returns":[]}""", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?pageSize=20")]
+    [InlineData("?page=1")]
+    [InlineData("?page=0&pageSize=20")]
+    [InlineData("?page=1&pageSize=0")]
+    [InlineData("?page=1&pageSize=101")]
+    [InlineData("?page=one&pageSize=20")]
+    [InlineData("?page=1.5&pageSize=20")]
+    [InlineData("?page=1&page=2&pageSize=20")]
+    public async Task Rule_016_6_returns_400_invalid_page_without_calling_koha(string query)
+    {
+        var koha = new FakeReturnGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().GetAsync($"/api/v1/returns{query}", TestContext.Current.CancellationToken);
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "returns.invalid_page",
+            "Invalid page",
+            "The page must be at least 1, and the page size from 1 to 100.");
+        Assert.Equal(0, koha.Calls);
     }
 
     public static TheoryData<string, string?, string?> MalformedBodies => new()
@@ -231,7 +259,7 @@ public sealed class ReturnEndpointsTests
     {
         await using var factory = HostWith(new FakeReturnGateways { Recent = ListRecentReturnsGatewayResult.Failed(outcome) });
 
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns", TestContext.Current.CancellationToken);
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns?page=1&pageSize=20", TestContext.Current.CancellationToken);
 
         await ProblemAssert.IsMaskedAsync(response, status);
         Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("returns.list", StringComparison.Ordinal));
@@ -245,7 +273,7 @@ public sealed class ReturnEndpointsTests
         using var content = new StringContent("""{"barcode":"30001"}""", Encoding.UTF8, "application/json");
 
         using var returned = await factory.CreateClient().PostAsync("/api/v1/returns", content, TestContext.Current.CancellationToken);
-        using var listed = await factory.CreateClient().GetAsync("/api/v1/returns", TestContext.Current.CancellationToken);
+        using var listed = await factory.CreateClient().GetAsync("/api/v1/returns?page=1&pageSize=20", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, returned.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, listed.StatusCode);

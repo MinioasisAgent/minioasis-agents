@@ -21,6 +21,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
+[Collection(WholeListCollection.Name)]
 public sealed class ReturnTestKohaChecks
 {
     private const string PatronType = "FREE";
@@ -61,9 +62,24 @@ public sealed class ReturnTestKohaChecks
         AssertError(await ReturnAsync(host, record.Barcode), ReturnErrorDefinitions.NotOnLoan);
 
         // Rule 6: the return is in the list, with the patron.
-        var listed = Assert.Single((await ListAsync(host)).Returns, entry => entry.Barcode == record.Barcode);
+        var recent = await ListAsync(host);
+        var listed = Assert.Single(recent.Returns, entry => entry.Barcode == record.Barcode);
         Assert.Equal(book.Patron, listed.Patron);
         Assert.Equal((book.BibliographicRecordId, book.Title, book.ReturnedAt, book.DueDate), (listed.BibliographicRecordId, listed.Title, listed.ReturnedAt, listed.DueDate));
+
+        // Brief 016, rules 5 and 6: Koha's total counts every returned loan, a page continues the one before it, and a
+        // page past the end is empty with the same total.
+        var everyReturn = await ListRawAsync(client, "checkouts?checked_in=true&_per_page=-1");
+        Assert.Equal(everyReturn, recent.Total);
+        var secondOfOne = await ListAsync(host, page: 2, pageSize: 1);
+        Assert.Equal(recent.Total, secondOfOne.Total);
+        if (recent.Total >= 2)
+        {
+            Assert.Equal(recent.Returns[1], Assert.Single(secondOfOne.Returns));
+        }
+
+        var pastTheEnd = await ListAsync(host, page: recent.Total + 1, pageSize: 1);
+        Assert.Equal((recent.Total, 0), (pastTheEnd.Total, pastTheEnd.Returns.Count));
 
         // Rule 6: once Koha no longer holds the patron, the loan stays in the list without the patron.
         using (var deleted = await client.DeleteAsync($"patrons/{patronId}", Cancellation))
@@ -138,11 +154,20 @@ public sealed class ReturnTestKohaChecks
             .ExecuteAsync(new ReturnBookRequest(barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
-    private static async Task<RecentReturnsResponse> ListAsync(TestKohaHost host)
+    private static async Task<RecentReturnsResponse> ListAsync(TestKohaHost host, int page = 1, int pageSize = 20)
     {
-        var result = await host.Resolve<IListRecentReturnsUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var request = new ListRecentReturnsRequest(page.ToString(CultureInfo.InvariantCulture), pageSize.ToString(CultureInfo.InvariantCulture));
+        var result = await host.Resolve<IListRecentReturnsUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the returns, got {result.Error?.Definition.Code}.");
         return result.Value;
+    }
+
+    /// <summary>The number of entries of a list that Koha returns whole, read without the application.</summary>
+    private static async Task<int> ListRawAsync(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetArrayLength();
     }
 
     /// <summary>Checks out the item with <c>addCheckout</c> from the official contract, without the application.</summary>

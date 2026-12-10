@@ -21,20 +21,21 @@ public sealed class SearchPatronEndpointsTests
     private const string SearchRoute = "/api/v1/patrons/search";
 
     [Fact]
-    public async Task Returns_200_with_the_total_and_each_patron_and_the_trimmed_text_reaches_koha_without_staff_categories()
+    public async Task Returns_200_with_the_total_and_each_patron_and_the_trimmed_text_and_the_page_reach_koha_without_staff_categories()
     {
         var koha = new FakePatronGateways
         {
             Search = SearchPatronsGatewayResult.Listed(
                 73,
                 [
-                    new FoundPatron("42", "1043", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "M3", "2027-12-04", Expired: false),
-                    new FoundPatron("43", null, null, null, null, null, null, "NONE", null, Expired: true),
+                    new FoundPatron("42", "1043", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "M3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: false, "Pays in cash"),
+                    new FoundPatron("43", null, null, null, null, null, null, "NONE", PatronGender.Male, null, null, Expired: true, null),
+                    new FoundPatron("44", null, null, null, null, null, null, "NONE", null, null, null, Expired: false, null),
                 ]),
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, """{"text":"  tan mei  ","other":1}""");
+        using var response = await PostAsync(factory, """{"text":"  tan mei  ","page":3,"pageSize":25,"other":1}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
@@ -45,15 +46,38 @@ public sealed class SearchPatronEndpointsTests
                   "total": 73,
                   "patrons": [
                     { "id": "42", "cardNumber": "1043", "firstName": "Mei Ling", "lastName": "Tan", "chineseName": "陈美玲",
-                      "ic": "900101011234", "mobile": "012-345 6789", "patronTypeName": "Patron 3", "expiryDate": "2027-12-04",
-                      "expired": false },
+                      "ic": "900101011234", "mobile": "012-345 6789", "patronTypeName": "Patron 3", "gender": "female",
+                      "dateEnrolled": "2026-12-05", "expiryDate": "2027-12-04", "expired": false, "note": "Pays in cash" },
                     { "id": "43", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
-                      "mobile": null, "patronTypeName": "NONE", "expiryDate": null, "expired": true }
+                      "mobile": null, "patronTypeName": "NONE", "gender": "male", "dateEnrolled": null, "expiryDate": null,
+                      "expired": true, "note": null },
+                    { "id": "44", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
+                      "mobile": null, "patronTypeName": "NONE", "gender": null, "dateEnrolled": null, "expiryDate": null,
+                      "expired": false, "note": null }
                   ]
                 }
                 """),
             body), body?.ToJsonString());
         Assert.Equal("tan mei", koha.LastSearch!.Text);
+        Assert.Equal(["STAFF"], koha.LastExcludedCategoryCodes);
+        Assert.Equal(PatronOrder.ByName, koha.LastOrder);
+        Assert.Equal((3, 25), (koha.LastPage!.Number, koha.LastPage.Size));
+    }
+
+    [Fact]
+    public async Task Rule_016_1_and_3_an_empty_text_lists_every_patron_newest_first()
+    {
+        var koha = new FakePatronGateways { Search = SearchPatronsGatewayResult.Listed(240, []) };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"text":"  ","page":13,"pageSize":20}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        Assert.Equal(240, body["total"]!.GetValue<int>());
+        Assert.Empty(body["patrons"]!.AsArray());
+        Assert.True(koha.LastSearch!.MatchesEveryPatron);
+        Assert.Equal(PatronOrder.NewestFirst, koha.LastOrder);
         Assert.Equal(["STAFF"], koha.LastExcludedCategoryCodes);
     }
 
@@ -62,11 +86,16 @@ public sealed class SearchPatronEndpointsTests
         { "no body", null, null },
         { "array", "[]", "application/json" },
         { "not JSON", "text=tan", "application/json" },
-        { "text/plain", """{"text":"tan"}""", "text/plain" },
-        { "text missing", """{"query":"tan"}""", "application/json" },
-        { "text null", """{"text":null}""", "application/json" },
-        { "text number", """{"text":219}""", "application/json" },
-        { "text unpaired surrogate", """{"text":"tan\ud800"}""", "application/json" },
+        { "text/plain", """{"text":"tan","page":1,"pageSize":20}""", "text/plain" },
+        { "text missing", """{"query":"tan","page":1,"pageSize":20}""", "application/json" },
+        { "text null", """{"text":null,"page":1,"pageSize":20}""", "application/json" },
+        { "text number", """{"text":219,"page":1,"pageSize":20}""", "application/json" },
+        { "text unpaired surrogate", """{"text":"tan\ud800","page":1,"pageSize":20}""", "application/json" },
+        { "page missing", """{"text":"tan","pageSize":20}""", "application/json" },
+        { "pageSize missing", """{"text":"tan","page":1}""", "application/json" },
+        { "page a string", """{"text":"tan","page":"1","pageSize":20}""", "application/json" },
+        { "page null", """{"text":"tan","page":null,"pageSize":20}""", "application/json" },
+        { "pageSize a fraction", """{"text":"tan","page":1,"pageSize":20.5}""", "application/json" },
     };
 
     [Theory]
@@ -93,23 +122,41 @@ public sealed class SearchPatronEndpointsTests
         Assert.True(koha.Calls == 0, name);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData(" \\t\\u3000 ")]
-    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
-    public async Task Rule_006_1_returns_400_invalid_search_without_calling_koha(string text)
+    [Fact]
+    public async Task Rule_016_1_returns_400_invalid_search_for_more_than_100_characters_without_calling_koha()
     {
         var koha = new FakePatronGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, $$"""{"text":"{{text}}"}""");
+        using var response = await PostAsync(factory, $$"""{"text":" {{new string('a', 101)}} ","page":1,"pageSize":20}""");
 
         await ProblemAssert.HasShapeAsync(
             response,
             HttpStatusCode.BadRequest,
             "patrons.invalid_search",
             "Invalid search",
-            "Type from 1 to 100 characters.");
+            "Type at most 100 characters.");
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(-1, 20)]
+    [InlineData(1, 0)]
+    [InlineData(1, 101)]
+    public async Task Rule_016_2_returns_400_invalid_page_without_calling_koha(int page, int pageSize)
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, $$"""{"text":"tan","page":{{page}},"pageSize":{{pageSize}}}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "patrons.invalid_page",
+            "Invalid page",
+            "The page must be at least 1, and the page size from 1 to 100.");
         Assert.Equal(0, koha.Calls);
     }
 
@@ -124,7 +171,7 @@ public sealed class SearchPatronEndpointsTests
 
         foreach (var factory in new[] { categories, search })
         {
-            using var response = await PostAsync(factory, """{"text":"tan"}""");
+            using var response = await PostAsync(factory, """{"text":"tan","page":1,"pageSize":20}""");
 
             await ProblemAssert.IsMaskedAsync(response, status);
             Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("patrons.search", StringComparison.Ordinal));
@@ -136,7 +183,7 @@ public sealed class SearchPatronEndpointsTests
     {
         var koha = new FakePatronGateways();
         await using var factory = HostWith(koha);
-        using var content = new StringContent("""{"text":"tan"}""", Encoding.UTF8, "application/json");
+        using var content = new StringContent("""{"text":"tan","page":1,"pageSize":20}""", Encoding.UTF8, "application/json");
 
         using var response = await factory.CreateClient().PostAsync(SearchRoute, content, TestContext.Current.CancellationToken);
 
@@ -149,13 +196,13 @@ public sealed class SearchPatronEndpointsTests
     {
         var found = new FakePatronGateways
         {
-            Search = SearchPatronsGatewayResult.Listed(1, [new FoundPatron("42", "88123456789012", "FirstZqx06", "LastZqx06", "ChineseZqx06", "ICZqx06", "PhoneZqx06", "M3", "2091-03-17", false)]),
+            Search = SearchPatronsGatewayResult.Listed(1, [new FoundPatron("42", "88123456789012", "FirstZqx06", "LastZqx06", "ChineseZqx06", "ICZqx06", "PhoneZqx06", "M3", PatronGender.Female, "2090-01-02", "2091-03-17", false, "NoteZqx06")]),
         };
         await using var success = HostWith(found);
         await using var failure = HostWith(new FakePatronGateways { Search = SearchPatronsGatewayResult.Failed(ListOutcome.Unavailable) });
 
-        using var ok = await PostAsync(success, """{"text":"SearchZqx06"}""");
-        using var masked = await PostAsync(failure, """{"text":"SearchZqx06"}""");
+        using var ok = await PostAsync(success, """{"text":"SearchZqx06","page":1,"pageSize":20}""");
+        using var masked = await PostAsync(failure, """{"text":"SearchZqx06","page":1,"pageSize":20}""");
 
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, masked.StatusCode);
@@ -164,6 +211,7 @@ public sealed class SearchPatronEndpointsTests
         Assert.DoesNotContain("Zqx06", text, StringComparison.Ordinal);
         Assert.DoesNotContain("88123456789012", text, StringComparison.Ordinal);
         Assert.DoesNotContain("2091-03-17", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("2090-01-02", text, StringComparison.Ordinal);
     }
 
     private static ApiTestHostFactory HostWith(FakePatronGateways koha) =>

@@ -1,15 +1,17 @@
 using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Shared.Models;
 
 namespace Minioasis.Application.Returns.Abstractions;
 
 /// <summary>
-/// Reads the most recent returns from the library system.
+/// Reads the recent returns from the library system, one page at a time.
 /// </summary>
 public interface IListRecentReturnsGateway
 {
     /// <summary>
-    /// Returns the returned loans, newest return first, in the library system's order, or the outcome that prevented
-    /// it (brief 008, part 3, rule 6). Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns the returned loans of <paramref name="page"/>, newest return first, in the library system's order, and
+    /// the number of all returned loans, or the outcome that prevented it (brief 008, part 3, rule 6; brief 016,
+    /// part 3, rule 6). Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(CancellationToken cancellationToken);
+    Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken);
 }

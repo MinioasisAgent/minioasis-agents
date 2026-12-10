@@ -19,6 +19,8 @@ import {
 
 export const noPortraitText = "No portrait";
 export const portraitUnavailableText = "Portrait unavailable";
+/** What a list's portrait cell shows when the thumbnail cannot be loaded (step 8). */
+export const thumbnailUnavailableText = "Unavailable";
 
 /**
  * The standard image of the portrait of the patron `patronId`, which the
@@ -78,5 +80,27 @@ export function deletePortrait(
         params: { path: { id: patronId } },
       }),
     isNoContent,
+  );
+}
+
+/**
+ * The thumbnail of the portrait of the patron `patronId`, which the patrons
+ * list shows in its column "Portrait" (step 8). A 404 `portraits.not_found`
+ * means that the patron has no portrait. Any other failure makes the
+ * thumbnail unavailable.
+ */
+export function loadPortraitThumbnail(
+  patronId: string,
+  signal: AbortSignal,
+  client: ApiClient = api,
+): Promise<StoredImage> {
+  return loadStoredImage(
+    () =>
+      client.GET("/api/v1/patrons/{id}/portrait/thumbnail", {
+        params: { path: { id: patronId } },
+        parseAs: "blob",
+        signal,
+      }),
+    "portraits.not_found",
   );
 }

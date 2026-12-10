@@ -2,10 +2,10 @@ import {
   BookOpenIcon,
   BookPlusIcon,
   LayoutDashboardIcon,
-  SearchIcon,
   TagsIcon,
   Undo2Icon,
   UserPlusIcon,
+  UsersIcon,
 } from "lucide-react";
 import { NavLink } from "react-router";
 
@@ -40,8 +40,8 @@ export function Sidebar() {
           <li>
             {/* end: the entry is not marked on the add patron page or a patron's page. */}
             <NavLink to="/patrons" end className={entryClassName}>
-              <SearchIcon aria-hidden="true" className="size-4" />
-              Find patron
+              <UsersIcon aria-hidden="true" className="size-4" />
+              Patrons
             </NavLink>
           </li>
           <li>

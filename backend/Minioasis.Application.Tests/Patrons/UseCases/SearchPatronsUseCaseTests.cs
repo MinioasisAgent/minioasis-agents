@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
@@ -23,7 +24,7 @@ public sealed class SearchPatronsUseCaseTests
     ];
 
     private static FoundPatron Patron(string id, string categoryCode, bool expired = false) =>
-        new(id, "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", categoryCode, "2027-12-04", expired);
+        new(id, "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", categoryCode, PatronGender.Female, "2026-12-05", "2027-12-04", expired, "Pays in cash");
 
     [Fact]
     public async Task Returns_the_total_and_each_patron_with_its_patron_type_name_in_the_order_of_the_gateway()
@@ -38,25 +39,92 @@ public sealed class SearchPatronsUseCaseTests
         Assert.Equal(120, result.Value.Total);
         Assert.Equal(
             [
-                new PatronSummaryResponse("7", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "Patron 3", "2027-12-04", Expired: true),
-                new PatronSummaryResponse("3", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "Patron 3", "2027-12-04", Expired: false),
+                new PatronSummaryResponse("7", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "Patron 3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: true, "Pays in cash"),
+                new PatronSummaryResponse("3", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "Patron 3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: false, "Pays in cash"),
             ],
             result.Value.Patrons);
         Assert.Equal("tan mei", search.LastSearch!.Text);
     }
 
-    [Fact]
-    public async Task Rule_006_3_excludes_every_category_of_the_type_staff_and_rule_4_asks_for_at_most_50()
+    [Theory]
+    [InlineData("tan")]
+    [InlineData("")]
+    public async Task Rule_016_4_asks_koha_to_exclude_every_category_of_the_type_staff(string text)
     {
         var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
 
-        var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "tan");
+        var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, text);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(0, result.Value.Total);
-        Assert.Empty(result.Value.Patrons);
         Assert.Equal(["S1", "S2"], search.LastExcludedCategoryCodes!.Order(StringComparer.Ordinal));
-        Assert.Equal(50, search.LastLimit);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \t　")]
+    public async Task Rule_016_1_and_3_an_empty_text_matches_every_patron_newest_first(string text)
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+
+        var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, text);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(search.LastSearch!.MatchesEveryPatron);
+        Assert.Equal(PatronOrder.NewestFirst, search.LastOrder);
+    }
+
+    [Fact]
+    public async Task Rule_016_3_a_text_is_ordered_by_name()
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+
+        await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "tan");
+
+        Assert.False(search.LastSearch!.MatchesEveryPatron);
+        Assert.Equal(PatronOrder.ByName, search.LastOrder);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(3, 20)]
+    [InlineData(int.MaxValue, 100)]
+    public async Task Rule_016_2_passes_a_valid_page_to_koha(int page, int pageSize)
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+
+        var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "tan", page, pageSize);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal((page, pageSize), (search.LastPage!.Number, search.LastPage.Size));
+    }
+
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(-1, 20)]
+    [InlineData(1, 0)]
+    [InlineData(1, -5)]
+    [InlineData(1, 101)]
+    public async Task Rule_016_2_refuses_an_invalid_page_without_calling_koha(int page, int pageSize)
+    {
+        var categories = new FakeListPatronCategoriesGateway(Categories);
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+
+        var result = await ExecuteAsync(categories, search, "tan", page, pageSize);
+
+        Assert.Same(PatronErrorDefinitions.InvalidPage, result.Error!.Definition);
+        Assert.Equal("patrons.search", result.Error.Operation);
+        Assert.Equal(0, categories.Calls + search.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_016_5_a_page_past_the_end_has_no_patrons_and_the_true_total()
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(41, []));
+
+        var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "", 9, 20);
+
+        Assert.Equal(41, result.Value!.Total);
+        Assert.Empty(result.Value.Patrons);
     }
 
     [Theory]
@@ -72,12 +140,10 @@ public sealed class SearchPatronsUseCaseTests
         Assert.Equal(categoryCode, Assert.Single(result.Value!.Patrons).PatronTypeName);
     }
 
-    [Theory]
-    [InlineData(" ")]
-    [InlineData("")]
-    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
-    public async Task Rule_006_1_refuses_an_invalid_text_without_calling_koha(string text)
+    [Fact]
+    public async Task Rule_016_1_refuses_a_text_of_more_than_100_characters_without_calling_koha()
     {
+        var text = new string('a', 101);
         var categories = new FakeListPatronCategoriesGateway(Categories);
         var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
 
@@ -137,6 +203,10 @@ public sealed class SearchPatronsUseCaseTests
     private static Task<ApplicationResult<PatronSearchResponse>> ExecuteAsync(
         FakeListPatronCategoriesGateway categories,
         FakeSearchPatronsGateway search,
-        string text) =>
-        new SearchPatronsUseCase(categories, search).ExecuteAsync(new SearchPatronsRequest(text), TestContext.Current.CancellationToken);
+        string text,
+        int page = 1,
+        int pageSize = 20) =>
+        new SearchPatronsUseCase(categories, search).ExecuteAsync(
+            new SearchPatronsRequest(text, page, pageSize),
+            TestContext.Current.CancellationToken);
 }

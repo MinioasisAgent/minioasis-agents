@@ -21,14 +21,14 @@ import {
   ChangePatronTypeForm,
 } from "@/patronTypes/PatronTypeForms";
 import { PatronFields } from "@/patrons/PatronForm";
-import { rememberSearch, searchView } from "@/patrons/patronSearch";
+import { patronsView, rememberPatrons } from "@/patrons/patronsList";
 import {
   AddPatronContent,
   AddPatronPage,
   addPatronKind,
 } from "./AddPatronPage";
-import { FindPatronPage } from "./FindPatronPage";
 import { PatronPage } from "./PatronPage";
+import { PatronsPage } from "./PatronsPage";
 import { expectOnlySaveDisabled } from "@/test/saveButtonHtml";
 import { PatronTypesPage, PatronTypesTable } from "./PatronTypesPage";
 
@@ -327,25 +327,28 @@ test("the empty Add patron type form is not read-only, shows no message, and its
   expectOnlySaveDisabled(html, "Add", fillInFieldsReason);
 });
 
-test("the find patron page draws the box and an enabled Search button at once, with no result", () => {
-  const html = firstRender("/patrons", "/patrons", FindPatronPage);
+test("the patrons list draws the field, Add patron, and the table's headings at once, with no row", () => {
+  const html = firstRender("/patrons", "/patrons", PatronsPage);
 
   expect(html).not.toContain("Loading");
-  expect(html).toContain("Card number, name, IC, or mobile");
-  expect(button(html, "Search")).not.toBe("");
-  expect(button(html, "Search")).not.toMatch(/\sdisabled[=\s>]/);
+  expect(html).toContain(">Patrons</h1>");
+  expect(html).toMatch(/<a[^>]*href="\/patrons\/new"[^>]*>.*Add patron<\/a>/);
+  expect(html).toContain("Card number, name, IC or mobile");
   expect(openingTags(html, "input")[0]).toMatch(/autofocus/i);
-  expect(html).not.toContain("<table");
+  expect(html).toContain(">Name, gender and IC</th>");
+  expect(openingTags(html, "tbody")).toHaveLength(1);
+  expect(html).not.toContain("<td");
+  expect(html).not.toContain("Total:");
+  expectNothingDisabled(html);
 });
 
-test("Back to the find patron page shows the same text and result, and a row opens the patron", () => {
-  rememberSearch({
-    entry: "back",
-    text: "tan mei",
-    view: searchView({
+test("Back to the patrons list shows the same text, page, and rows, and the name opens the patron", () => {
+  const view = patronsView(
+    { text: "tan", page: 2, pageSize: 20 },
+    {
       ok: true,
       data: {
-        total: 51,
+        total: 41,
         patrons: [
           {
             id: "42",
@@ -358,10 +361,18 @@ test("Back to the find patron page shows the same text and result, and a row ope
             patronTypeName: "Adult",
             expiryDate: "2025-01-31",
             expired: true,
+            gender: "female",
+            dateEnrolled: "2024-01-31",
+            note: "A very long note about this patron.",
           },
         ],
       },
-    }),
+    },
+  );
+  rememberPatrons({
+    entry: "back",
+    text: "tan",
+    list: view.kind === "list" ? view.list : undefined,
   });
   const html = renderToStaticMarkup(
     createElement(
@@ -372,31 +383,49 @@ test("Back to the find patron page shows the same text and result, and a row ope
         null,
         createElement(Route, {
           path: "/patrons",
-          element: createElement(FindPatronPage),
+          element: createElement(PatronsPage),
         }),
       ),
     ),
   );
 
-  expect(html).toContain('value="tan mei"');
-  expect(html).toContain("Showing the first 1 of 51 patrons.");
+  expect(html).toContain('value="tan"');
+  expect(html).toContain("Total: 41 patrons");
+  expect(html).toContain("In name order.");
   expect(html).toContain('href="/patrons/42"');
-  expect(html).toContain(">0123<");
-  expect(html).toMatch(/2025-01-31<span[^>]*>Expired<\/span>/);
+  // The row is the 21st of the list, on page 2 of 3.
+  expect(html).toMatch(/>21<\/td>/);
+  expect(html).toContain("Showing 21 to 21 of 41. Page 2 of 3.");
+  expect(html).toContain("Female · 900101-01-1234");
+  expect(html).toContain("2024-01-31 to 2025-01-31");
+  // The cell that holds the note carries the whole note, to show on hover.
+  expect(html).toMatch(
+    /title="A very long note about this patron."[^>]*>A very long note about this patron.<\//,
+  );
+  // Nothing covers the row, so the note's title is under the pointer and the
+  // row's text can be selected.
+  expect(html).not.toMatch(/\safter:|\sbefore:/);
+  expect(html).toContain(">Expired</span>");
+  // Every cell of an expired patron's row is light red.
+  expect(
+    openingTags(html, "tr").filter((tag) => tag.includes("bg-destructive/10")),
+  ).toHaveLength(1);
+  expect(button(html, "Previous")).not.toMatch(/\sdisabled[=\s>]/);
+  expect(button(html, "Next")).not.toMatch(/\sdisabled[=\s>]/);
 
   // A new visit to the page starts empty.
-  expect(firstRender("/patrons", "/patrons", FindPatronPage)).not.toContain(
-    "tan mei",
+  expect(firstRender("/patrons", "/patrons", PatronsPage)).not.toContain(
+    'value="tan"',
   );
 });
 
-test("each history entry of the find patron page gets its own page, so that choosing it again in the sidebar starts empty", () => {
+test("each history entry of the patrons list gets its own page, so that choosing it again in the sidebar starts empty", () => {
   // The test environment has no DOM to click in, so this reads the element the
   // page returns: a page keyed on the history entry is mounted afresh, with an
   // empty box, whenever the entry changes at the same address.
   const keys: (string | null)[] = [];
   function Probe() {
-    const element = FindPatronPage();
+    const element = PatronsPage();
     keys.push(element.key);
     return element;
   }
@@ -416,5 +445,45 @@ test("each history entry of the find patron page gets its own page, so that choo
   );
 
   expect(keys).toEqual(["sidebar"]);
-  expect(html).toContain("Card number, name, IC, or mobile");
+  expect(html).toContain("Card number, name, IC or mobile");
+});
+
+/** The patrons page, shown again with a remembered list of no patrons for `text`. */
+function emptyPatronsList(text: string) {
+  const entry = `empty-${text}`;
+  const view = patronsView(
+    { text, page: 1, pageSize: 20 },
+    { ok: true, data: { total: 0, patrons: [] } },
+  );
+  rememberPatrons({
+    entry,
+    text,
+    list: view.kind === "list" ? view.list : undefined,
+  });
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [{ pathname: "/patrons", key: entry }] },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, {
+          path: "/patrons",
+          element: createElement(PatronsPage),
+        }),
+      ),
+    ),
+  );
+}
+
+test("a search that matches no patron and a library without patrons show different messages in place of the table (step 6)", () => {
+  const noMatch = emptyPatronsList("zzz");
+  expect(noMatch).toContain("No patron matches this search.");
+  expect(noMatch).not.toContain("No patrons yet.");
+  expect(noMatch).not.toContain("<table");
+
+  const noPatrons = emptyPatronsList("");
+  expect(noPatrons).toContain("No patrons yet.");
+  expect(noPatrons).not.toContain("No patron matches this search.");
+  expect(noPatrons).not.toContain("<table");
 });

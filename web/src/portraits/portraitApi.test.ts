@@ -2,7 +2,12 @@ import { expect, test, vi } from "vitest";
 import { createApiClient } from "@/api/client";
 import { createSignInRecovery } from "@/api/signInRecovery";
 import { fakeStorage } from "@/test/fakeStorage";
-import { deletePortrait, loadPortrait, putPortrait } from "./portraitApi";
+import {
+  deletePortrait,
+  loadPortrait,
+  loadPortraitThumbnail,
+  putPortrait,
+} from "./portraitApi";
 
 /** The portrait routes of brief 018, part 3, as the patron's page uses them. */
 
@@ -165,3 +170,51 @@ test("a failed save or removal is a failure to show, with no answer when the net
     failure: { kind: "no-answer" },
   });
 });
+
+test("a row of the patrons list requests the thumbnail with X-Requested-With and shows it (step 8)", async () => {
+  const bytes = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
+  const { client, requests } = clientAnswering(() =>
+    Promise.resolve(
+      new Response(bytes, {
+        status: 200,
+        headers: { "Content-Type": "image/webp" },
+      }),
+    ),
+  );
+
+  const thumbnail = await loadPortraitThumbnail("42", signal(), client);
+
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.url).toBe(
+    `${origin}/api/v1/patrons/42/portrait/thumbnail`,
+  );
+  expect(requests[0]?.headers.get("X-Requested-With")).toBe("XMLHttpRequest");
+  expect(thumbnail.kind).toBe("photo");
+});
+
+test.each([
+  [
+    "a 404 portraits.not_found",
+    () => Promise.resolve(problem(404, "portraits.not_found")),
+    "none",
+  ],
+  [
+    "a masked 503",
+    () => Promise.resolve(problem(503, "internal_error")),
+    "unavailable",
+  ],
+  [
+    "no answer",
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    "unavailable",
+  ],
+])(
+  "%s shows the list's portrait cell as %s (step 8)",
+  async (_, answer, kind) => {
+    const { client } = clientAnswering(answer);
+
+    expect(await loadPortraitThumbnail("42", signal(), client)).toEqual({
+      kind,
+    });
+  },
+);

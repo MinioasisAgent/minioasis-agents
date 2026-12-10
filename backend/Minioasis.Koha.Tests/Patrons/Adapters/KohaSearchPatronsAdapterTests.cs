@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -15,19 +16,20 @@ public sealed class KohaSearchPatronsAdapterTests
     private const string FullPatron = """
         {
           "patron_id": 51, "cardnumber": "219", "firstname": "Mei Ling", "surname": "Tan", "other_name": "陈美玲",
-          "phone": "012-345 6789", "category_id": "M3", "expiry_date": "2027-12-04", "expired": false,
+          "phone": "012-345 6789", "category_id": "M3", "gender": "F", "date_enrolled": "2026-12-05",
+          "expiry_date": "2027-12-04", "expired": false, "staff_notes": "Pays in cash",
           "extended_attributes": [ { "type": "GRP", "value": "x" }, { "type": "IC", "value": "900101011234" } ]
         }
         """;
 
-    private const string EmptyPatron = """{ "patron_id": 52, "cardnumber": "", "firstname": null, "category_id": "OLD", "expired": true }""";
+    private const string EmptyPatron = """{ "patron_id": 52, "cardnumber": "", "firstname": null, "category_id": "OLD", "gender": "O", "staff_notes": "", "expired": true }""";
 
     [Fact]
-    public async Task Rule_006_2_sends_one_query_that_joins_the_four_ways_with_or_and_leaves_out_the_staff_categories()
+    public async Task Rule_016_4_sends_one_query_for_the_page_that_joins_the_four_ways_with_or_and_leaves_out_the_staff_categories()
     {
         using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
 
-        await SearchAsync(host, " 0219 ", ["S1", "S2"]);
+        await SearchAsync(host, " 0219 ", ["S1", "S2"], PatronOrder.ByName, Page(2, 30));
 
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
@@ -35,7 +37,8 @@ public sealed class KohaSearchPatronsAdapterTests
         Assert.Equal(["extended_attributes"], request.Headers.GetValues("x-koha-embed"));
         Assert.Null(request.Body);
         var query = Query(request.Uri);
-        Assert.Equal("50", query["_per_page"]);
+        Assert.Equal("2", query["_page"]);
+        Assert.Equal("30", query["_per_page"]);
         Assert.Equal("+me.surname,+me.firstname,+me.patron_id", query["_order_by"]);
         Assert.True(
             JsonNode.DeepEquals(
@@ -55,6 +58,29 @@ public sealed class KohaSearchPatronsAdapterTests
                     """),
                 JsonNode.Parse(query["q"])),
             query["q"]);
+    }
+
+    [Fact]
+    public async Task Rule_016_1_3_and_4_an_empty_search_asks_for_every_patron_but_the_staff_categories_newest_first()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
+
+        await SearchAsync(host, "  ", ["S1"], PatronOrder.NewestFirst, Page(1, 100));
+
+        var query = Query(Assert.Single(host.Api.Requests).Uri);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "me.category_id": { "-not_in": [ "S1" ] } }"""), JsonNode.Parse(query["q"])), query["q"]);
+        Assert.Equal("-me.patron_id", query["_order_by"]);
+        Assert.Equal(("1", "100"), (query["_page"], query["_per_page"]));
+    }
+
+    [Fact]
+    public async Task Rule_016_1_an_empty_search_without_staff_categories_sends_no_query()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
+
+        await SearchAsync(host, "", [], PatronOrder.NewestFirst, Page(1, 20));
+
+        Assert.False(Query(Assert.Single(host.Api.Requests).Uri).ContainsKey("q"));
     }
 
     [Fact]
@@ -101,7 +127,7 @@ public sealed class KohaSearchPatronsAdapterTests
     }
 
     [Fact]
-    public async Task Rule_006_4_returns_the_total_of_koha_and_each_patron_in_the_order_of_the_answer()
+    public async Task Rule_016_returns_the_total_of_koha_and_each_patron_with_gender_date_enrolled_and_note_in_the_order_of_the_answer()
     {
         using var host = new KohaTestHost(api: Answer(() => Patrons($"[{FullPatron},{EmptyPatron}]", "75")));
 
@@ -111,8 +137,8 @@ public sealed class KohaSearchPatronsAdapterTests
         Assert.Equal(75, result.Total);
         Assert.Equal(
             [
-                new FoundPatron("51", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "M3", "2027-12-04", Expired: false),
-                new FoundPatron("52", null, null, null, null, null, null, "OLD", null, Expired: true),
+                new FoundPatron("51", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "M3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: false, "Pays in cash"),
+                new FoundPatron("52", null, null, null, null, null, null, "OLD", null, null, null, Expired: true, null),
             ],
             result.Patrons);
     }
@@ -126,7 +152,9 @@ public sealed class KohaSearchPatronsAdapterTests
         { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error_code":"invalid_query"}"""), ListOutcome.InvalidResponse },
         { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
         { "200 object", () => Patrons("{}", "0"), ListOutcome.InvalidResponse },
-        { "200 no total", () => Patrons("[]", null), ListOutcome.InvalidResponse },
+        { "200 no total", () => Patrons("[]"), ListOutcome.InvalidResponse },
+        { "200 total not a number", () => Patrons("[]", "many"), ListOutcome.InvalidResponse },
+        { "200 total twice", () => Patrons("[]", "1", "1"), ListOutcome.InvalidResponse },
         { "200 total below the patrons", () => Patrons($"[{FullPatron}]", "0"), ListOutcome.InvalidResponse },
         { "200 patron_id missing", () => Patrons("""[{"category_id":"M3","expired":false}]""", "1"), ListOutcome.InvalidResponse },
         { "200 category_id missing", () => Patrons("""[{"patron_id":51,"expired":false}]""", "1"), ListOutcome.InvalidResponse },
@@ -136,7 +164,7 @@ public sealed class KohaSearchPatronsAdapterTests
 
     [Theory]
     [MemberData(nameof(KohaAnswers))]
-    public async Task Rule_006_7_translates_each_failure_answer_of_koha(string name, Func<HttpResponseMessage> answer, ListOutcome expected)
+    public async Task Rule_016_7_and_006_7_translate_each_failure_answer_of_koha(string name, Func<HttpResponseMessage> answer, ListOutcome expected)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
@@ -165,7 +193,7 @@ public sealed class KohaSearchPatronsAdapterTests
             return Patrons("[]", "0");
         });
 
-        var pending = host.Resolve<ISearchPatronsGateway>().SearchPatronsAsync(Search("tan"), [], 50, CancellationToken.None);
+        var pending = host.Resolve<ISearchPatronsGateway>().SearchPatronsAsync(Search("tan"), [], PatronOrder.ByName, Page(1, 20), CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -184,6 +212,7 @@ public sealed class KohaSearchPatronsAdapterTests
         const string Patron = """
             [{ "patron_id": 51, "cardnumber": "88123456789012", "firstname": "FirstZqx06", "surname": "LastZqx06",
                "other_name": "ChineseZqx06", "phone": "PhoneZqx06", "category_id": "M3", "expired": false,
+               "staff_notes": "NoteZqx06", "date_enrolled": "1999-01-02",
                "extended_attributes": [ { "type": "IC", "value": "ICZqx06" } ] }]
             """;
         using var found = new KohaTestHost(api: Answer(() => Patrons(Patron, "1")));
@@ -196,18 +225,22 @@ public sealed class KohaSearchPatronsAdapterTests
         Assert.Contains("/api/v1/patrons", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Zqx06", text, StringComparison.Ordinal);
         Assert.DoesNotContain("88123456789012", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("1999-01-02", text, StringComparison.Ordinal);
     }
 
-    private static HttpResponseMessage Patrons(string json, string? total)
+    private static HttpResponseMessage Patrons(string json, params string?[] totals)
     {
         var response = KohaResponses.Json(HttpStatusCode.OK, json);
-        if (total is not null)
+        foreach (var total in totals.OfType<string>())
         {
             response.Headers.Add("X-Total-Count", total);
         }
 
         return response;
     }
+
+    private static ListPage Page(int number, int size) =>
+        ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number));
 
     private static Dictionary<string, string> Query(Uri uri) =>
         uri.Query.TrimStart('?').Split('&').Select(pair => pair.Split('=', 2)).ToDictionary(
@@ -221,8 +254,13 @@ public sealed class KohaSearchPatronsAdapterTests
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<SearchPatronsGatewayResult> SearchAsync(KohaTestHost host, string text, string[] excluded) =>
+    private static Task<SearchPatronsGatewayResult> SearchAsync(
+        KohaTestHost host,
+        string text,
+        string[] excluded,
+        PatronOrder order = PatronOrder.ByName,
+        ListPage? page = null) =>
         host.Resolve<ISearchPatronsGateway>()
-            .SearchPatronsAsync(Search(text), excluded, 50, TestContext.Current.CancellationToken)
+            .SearchPatronsAsync(Search(text), excluded, order, page ?? Page(1, 50), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 }

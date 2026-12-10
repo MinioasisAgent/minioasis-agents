@@ -143,7 +143,7 @@ internal sealed partial class KohaGetPatronAdapter(
             ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
             PatronTypeId: KohaPatronJson.Text(patron, "category_id"),
             GroupId: KohaPatronJson.Text(patron, "statistics_1"),
-            Gender: Gender(KohaPatronJson.Text(patron, "gender")),
+            Gender: KohaPatronJson.Gender(patron),
             Ic: KohaPatronJson.Ic(patron),
             Mobile: KohaPatronJson.Text(patron, "phone"),
             Email: KohaPatronJson.Text(patron, "email"),
@@ -154,13 +154,6 @@ internal sealed partial class KohaGetPatronAdapter(
             Postcode: KohaPatronJson.Text(patron, "postal_code"),
             Country: KohaPatronJson.Text(patron, "country"),
             Note: KohaPatronJson.Text(patron, "staff_notes"));
-
-    private static PatronGender? Gender(string? kohaGender) => kohaGender switch
-    {
-        "M" => PatronGender.Male,
-        "F" => PatronGender.Female,
-        _ => null,
-    };
 
     private GetPatronGatewayResult Failed(KohaFailure failure, int? statusCode)
     {

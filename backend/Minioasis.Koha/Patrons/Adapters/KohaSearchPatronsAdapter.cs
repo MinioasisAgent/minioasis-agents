@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
@@ -16,8 +17,8 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Searches Koha's patrons with one <c>listPatrons</c> request, and translates Koha's answer into an outcome (brief
-/// 006, part 3; ER-010).
+/// Reads one page of Koha's patrons with one <c>listPatrons</c> request, and translates Koha's answer into an outcome
+/// (brief 006, part 3; brief 016, part 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, for the reasons of <see cref="KohaGetPatronAdapter"/>:
@@ -25,33 +26,45 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// also does not return the header <c>X-Total-Count</c>. The path and the parameters come from <c>listPatrons</c> in
 /// <c>contracts/patrons.openapi.json</c> (EX-001). The query joins the four ways of a match with "or" and leaves out
 /// the excluded categories with <c>-not_in</c>; brief 006, part 4, records how the test Koha (26.11) answered it.
-/// The URL holds the search text, so no log line of this class holds the URL.
+/// Because the categories are left out inside Koha's query, Koha's <c>X-Total-Count</c> and its pages count only the
+/// other patrons (brief 016, rule 4). With <c>x-koha-embed</c>, a column of the patron is named with <c>me.</c>, the
+/// order included (test Koha, 26.11, 2026-12-10). The URL holds the search text, so no log line of this class holds
+/// the URL.
 /// </remarks>
 internal sealed partial class KohaSearchPatronsAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaSearchPatronsAdapter> logger) : ISearchPatronsGateway
 {
-    private const string TotalCountHeader = "X-Total-Count";
-    private const string Order = "+me.surname,+me.firstname,+me.patron_id";
+    private const string NameOrder = "+me.surname,+me.firstname,+me.patron_id";
+    private const string NewestFirstOrder = "-me.patron_id";
 
     public async Task<SearchPatronsGatewayResult> SearchPatronsAsync(
         PatronSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
-        int limit,
+        PatronOrder order,
+        ListPage page,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(search);
         ArgumentNullException.ThrowIfNull(excludedCategoryCodes);
+        ArgumentNullException.ThrowIfNull(page);
 
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
-        var query = Query(search, excludedCategoryCodes).ToJsonString();
+        var query = Query(search, excludedCategoryCodes);
+        var orderBy = order switch
+        {
+            PatronOrder.NewestFirst => NewestFirstOrder,
+            PatronOrder.ByName => NameOrder,
+            _ => throw new ArgumentOutOfRangeException(nameof(order), order, "An unknown order."),
+        };
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
             new Uri(
                 options.Value.ApiBaseAddress,
-                $"patrons?q={Uri.EscapeDataString(query)}&_per_page={limit.ToString(CultureInfo.InvariantCulture)}"
-                + $"&_order_by={Uri.EscapeDataString(Order)}"));
+                "patrons?"
+                + (query.Count > 0 ? $"q={Uri.EscapeDataString(query.ToJsonString())}&" : string.Empty)
+                + $"{KohaPaging.Query(page)}&_order_by={Uri.EscapeDataString(orderBy)}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaPatronJson.EmbedHeader, KohaPatronJson.ExtendedAttributes);
 
@@ -65,7 +78,7 @@ internal sealed partial class KohaSearchPatronsAdapter(
             }
 
             using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return ReadPatrons(answer) is { } patrons && TotalCount(response) is { } total && total >= patrons.Count
+            return ReadPatrons(answer) is { } patrons && KohaPaging.TotalCount(response) is { } total && total >= patrons.Count
                 ? SearchPatronsGatewayResult.Listed(total, patrons)
                 : Failed(KohaFailure.InvalidResponse, statusCode: 200);
         }
@@ -85,9 +98,30 @@ internal sealed partial class KohaSearchPatronsAdapter(
 
     /// <summary>
     /// The query of brief 006, part 3, rule 2, without the excluded categories (rule 3). The IC condition is one object,
-    /// because Koha found nothing when its two parts were joined with <c>-and</c> (brief 006, part 4).
+    /// because Koha found nothing when its two parts were joined with <c>-and</c> (brief 006, part 4). A search that
+    /// matches every patron has no condition on the four ways (brief 016, rule 1), so the query can be empty.
     /// </summary>
     private static JsonObject Query(PatronSearch search, IReadOnlyCollection<string> excludedCategoryCodes)
+    {
+        var query = new JsonObject();
+        if (!search.MatchesEveryPatron)
+        {
+            query["-or"] = Ways(search);
+        }
+
+        if (excludedCategoryCodes.Count > 0)
+        {
+            query["me.category_id"] = new JsonObject
+            {
+                ["-not_in"] = new JsonArray([.. excludedCategoryCodes.Select(code => JsonValue.Create(code))]),
+            };
+        }
+
+        return query;
+    }
+
+    /// <summary>The four ways of a match, of which a patron must match one.</summary>
+    private static JsonArray Ways(PatronSearch search)
     {
         var ways = new JsonArray();
         if (search.CardNumber is { } cardNumber)
@@ -116,17 +150,7 @@ internal sealed partial class KohaSearchPatronsAdapter(
         }
 
         ways.Add(new JsonObject { ["-and"] = words });
-
-        var query = new JsonObject { ["-or"] = ways };
-        if (excludedCategoryCodes.Count > 0)
-        {
-            query["me.category_id"] = new JsonObject
-            {
-                ["-not_in"] = new JsonArray([.. excludedCategoryCodes.Select(code => JsonValue.Create(code))]),
-            };
-        }
-
-        return query;
+        return ways;
     }
 
     /// <summary>
@@ -142,18 +166,10 @@ internal sealed partial class KohaSearchPatronsAdapter(
         return new JsonObject { ["-like"] = $"%{escaped}%" };
     }
 
-    /// <summary>The number of all matches, or <c>null</c> when the header is missing or not a number of 0 or more.</summary>
-    private static int? TotalCount(HttpResponseMessage response) =>
-        response.Headers.TryGetValues(TotalCountHeader, out var values)
-        && values.SingleOrDefault() is { } value
-        && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var total)
-            ? total
-            : null;
-
     /// <summary>
     /// A JSON array of patrons, each with a <c>patron_id</c> above 0, a <c>category_id</c> that is a string that is not
-    /// empty, and a boolean <c>expired</c>. Every other field is passed on when it is a string that is not empty and
-    /// as <c>null</c> otherwise. Anything else, or a string that cannot be read, is an invalid response (<c>null</c>).
+    /// empty, and a boolean <c>expired</c>. The gender is read as <see cref="KohaPatronJson.Gender"/> does. Every
+    /// other field is passed on when it is a string that is not empty and as <c>null</c> otherwise. Anything else, or a string that cannot be read, is an invalid response (<c>null</c>).
     /// </summary>
     private static List<FoundPatron>? ReadPatrons(JsonDocument? document)
     {
@@ -188,8 +204,11 @@ internal sealed partial class KohaSearchPatronsAdapter(
                     Ic: KohaPatronJson.Ic(patron),
                     Mobile: KohaPatronJson.Text(patron, "phone"),
                     CategoryCode: categoryCode,
+                    Gender: KohaPatronJson.Gender(patron),
+                    DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
                     ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
-                    Expired: expired.GetBoolean()));
+                    Expired: expired.GetBoolean(),
+                    Note: KohaPatronJson.Text(patron, "staff_notes")));
             }
 
             return patrons;

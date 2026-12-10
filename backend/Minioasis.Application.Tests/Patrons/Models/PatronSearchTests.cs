@@ -9,8 +9,20 @@ public sealed class PatronSearchTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("\t 　")]
-    public void Rule_006_1_refuses_a_text_that_is_empty_after_the_white_space_around_it_is_removed(string text) =>
-        Assert.False(PatronSearch.TryCreate(text, out _));
+    public void Rule_016_1_accepts_a_text_that_is_empty_after_the_white_space_is_removed_and_matches_every_patron(string text)
+    {
+        Assert.True(PatronSearch.TryCreate(text, out var search));
+        Assert.True(search.MatchesEveryPatron);
+        Assert.Equal((string.Empty, null, null), (search.Text, search.CardNumber, search.Ic));
+        Assert.Empty(search.NameWords);
+    }
+
+    [Fact]
+    public void A_text_that_is_not_empty_does_not_match_every_patron()
+    {
+        Assert.True(PatronSearch.TryCreate(" a ", out var search));
+        Assert.False(search.MatchesEveryPatron);
+    }
 
     [Fact]
     public void Rule_006_1_accepts_100_characters_after_the_white_space_is_removed_and_refuses_101()

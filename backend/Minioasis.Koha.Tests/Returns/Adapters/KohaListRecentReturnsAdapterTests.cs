@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Koha.Tests.Returns.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
@@ -14,29 +15,31 @@ namespace Minioasis.Koha.Tests.Returns.Adapters;
 public sealed class KohaListRecentReturnsAdapterTests
 {
     [Fact]
-    public async Task Rule_008_6_asks_for_the_20_newest_returned_loans_with_the_book_and_the_patron()
+    public async Task Rule_016_6_asks_for_one_page_of_the_newest_returned_loans_with_the_book_and_the_patron()
     {
         using var host = new KohaTestHost(api: Answer(() => Checkouts()));
 
-        await ListAsync(host);
+        await ListAsync(host, Page(3, 25));
 
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal(new Uri("https://koha.test/api/v1/checkouts?checked_in=true&_order_by=-checkin_date&_per_page=20"), request.Uri);
+        Assert.Equal(new Uri("https://koha.test/api/v1/checkouts?checked_in=true&_order_by=-checkin_date&_page=3&_per_page=25"), request.Uri);
         Assert.Equal(["item.biblio,patron"], request.Headers.GetValues("x-koha-embed"));
         Assert.Null(request.Body);
     }
 
     [Fact]
-    public async Task Rule_008_6_keeps_kohas_order_and_reads_each_loan()
+    public async Task Rule_008_6_keeps_kohas_order_and_reads_each_loan_and_rule_016_6_returns_kohas_total()
     {
         using var host = new KohaTestHost(api: Answer(() => Checkouts(
+            "130",
             Returned(KohaReturns.Item(232, 233, "MO-0001", "The Little Prince"), KohaReturns.Patron(42), "2026-12-09T16:52:11+08:00"),
             Returned(KohaReturns.Item(300, 301, "MO-0002", "Emil"), KohaReturns.Patron(43, null, null, "Lim"), "2026-12-09T16:00:00+08:00"))));
 
         var result = await ListAsync(host);
 
         Assert.True(result.IsListed);
+        Assert.Equal(130, result.Total);
         Assert.Equal(["MO-0001", "MO-0002"], result.Loans.Select(loan => loan.Barcode));
         var first = result.Loans[0];
         Assert.Equal((233, "The Little Prince"), (first.BibliographicRecordId, first.Title));
@@ -51,7 +54,7 @@ public sealed class KohaListRecentReturnsAdapterTests
     [Fact]
     public async Task Rule_008_6_a_loan_whose_book_and_patron_koha_no_longer_holds_is_kept_without_them()
     {
-        using var host = new KohaTestHost(api: Answer(() => Checkouts(Returned(item: null, patron: null))));
+        using var host = new KohaTestHost(api: Answer(() => Checkouts("1", Returned(item: null, patron: null))));
 
         var result = await ListAsync(host);
 
@@ -63,20 +66,36 @@ public sealed class KohaListRecentReturnsAdapterTests
         Assert.Equal(DateTimeOffset.Parse("2026-12-09T16:52:11+08:00", CultureInfo.InvariantCulture), loan.ReturnedAt);
     }
 
-    public static TheoryData<string, string> UnusableAnswers => new()
+    [Fact]
+    public async Task Rule_016_5_a_page_past_the_end_has_no_loans_and_kohas_total()
     {
-        { "not an array", "{}" },
-        { "not JSON", "<html>" },
-        { "a loan that is not an object", "[1]" },
-        { "a loan without a return date-time", """[{"checkout_id":1,"due_date":"2026-12-23T23:59:00+08:00","item":null,"patron":null}]""" },
-        { "a due date-time without an offset", """[{"checkout_id":1,"checkin_date":"2026-12-09T16:52:11+08:00","due_date":"2026-12-23 23:59:00","item":null,"patron":null}]""" },
+        using var host = new KohaTestHost(api: Answer(() => Checkouts("12")));
+
+        var result = await ListAsync(host, Page(5, 20));
+
+        Assert.True(result.IsListed);
+        Assert.Equal(12, result.Total);
+        Assert.Empty(result.Loans);
+    }
+
+    public static TheoryData<string, string, string?> UnusableAnswers => new()
+    {
+        { "not an array", "{}", "0" },
+        { "not JSON", "<html>", "0" },
+        { "a loan that is not an object", "[1]", "1" },
+        { "a loan without a return date-time", """[{"checkout_id":1,"due_date":"2026-12-23T23:59:00+08:00","item":null,"patron":null}]""", "1" },
+        { "a due date-time without an offset", """[{"checkout_id":1,"checkin_date":"2026-12-09T16:52:11+08:00","due_date":"2026-12-23 23:59:00","item":null,"patron":null}]""", "1" },
+        { "no total", "[]", null },
+        { "a total that is not a number", "[]", "many" },
+        { "a negative total", "[]", "-1" },
+        { "a total below the loans", """[{"checkout_id":1,"checkin_date":"2026-12-09T16:52:11+08:00","due_date":"2026-12-23T23:59:00+08:00","item":null,"patron":null}]""", "0" },
     };
 
     [Theory]
     [MemberData(nameof(UnusableAnswers))]
-    public async Task An_answer_that_cannot_be_used_is_an_invalid_response_with_no_loans(string name, string json)
+    public async Task Rule_016_7_an_answer_that_cannot_be_used_is_an_invalid_response_with_no_loans(string name, string json, string? total)
     {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+        using var host = new KohaTestHost(api: Answer(() => WithTotal(KohaResponses.Json(HttpStatusCode.OK, json), total)));
 
         var result = await ListAsync(host);
 
@@ -119,7 +138,7 @@ public sealed class KohaListRecentReturnsAdapterTests
             return Checkouts();
         });
 
-        var pending = host.Resolve<IListRecentReturnsGateway>().ListRecentReturnsAsync(CancellationToken.None);
+        var pending = host.Resolve<IListRecentReturnsGateway>().ListRecentReturnsAsync(Page(1, 20), CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -134,14 +153,27 @@ public sealed class KohaListRecentReturnsAdapterTests
         return checkout;
     }
 
-    private static HttpResponseMessage Checkouts(params JsonObject[] checkouts) =>
-        KohaResponses.Json(HttpStatusCode.OK, new JsonArray([.. checkouts]).ToJsonString());
+    private static HttpResponseMessage Checkouts(string total = "0", params JsonObject[] checkouts) =>
+        WithTotal(KohaResponses.Json(HttpStatusCode.OK, new JsonArray([.. checkouts]).ToJsonString()), total);
+
+    private static HttpResponseMessage WithTotal(HttpResponseMessage response, string? total)
+    {
+        if (total is not null)
+        {
+            response.Headers.Add("X-Total-Count", total);
+        }
+
+        return response;
+    }
+
+    private static ListPage Page(int number, int size) =>
+        ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number));
 
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<ListRecentReturnsGatewayResult> ListAsync(KohaTestHost host) =>
+    private static Task<ListRecentReturnsGatewayResult> ListAsync(KohaTestHost host, ListPage? page = null) =>
         host.Resolve<IListRecentReturnsGateway>()
-            .ListRecentReturnsAsync(TestContext.Current.CancellationToken)
+            .ListRecentReturnsAsync(page ?? Page(1, 20), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 }

@@ -13,6 +13,7 @@ export type NewPatron = components["schemas"]["NewPatron"];
 export type AddedPatron = components["schemas"]["Patron"];
 export type PatronRecord = components["schemas"]["PatronRecord"];
 export type EnrolmentFeePayment = AddedPatron["enrolmentFeePayment"];
+export type PatronSearch = components["schemas"]["PatronSearch"];
 export type PatronSearchResult = components["schemas"]["PatronSearchResult"];
 export type PatronSummary = components["schemas"]["PatronSummary"];
 
@@ -92,7 +93,12 @@ function isPatronSummary(data: unknown): data is PatronSummary {
     isTextOrNull(data.mobile) &&
     typeof data.patronTypeName === "string" &&
     isTextOrNull(data.expiryDate) &&
-    typeof data.expired === "boolean"
+    typeof data.expired === "boolean" &&
+    (data.gender === "male" ||
+      data.gender === "female" ||
+      data.gender === null) &&
+    isTextOrNull(data.dateEnrolled) &&
+    isTextOrNull(data.note)
   );
 }
 

@@ -1,3 +1,4 @@
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
 
 namespace Minioasis.Api.Patrons.Bodies;
@@ -14,8 +15,11 @@ internal sealed record PatronSummaryBody(
     string? Ic,
     string? Mobile,
     string PatronTypeName,
+    string? Gender,
+    string? DateEnrolled,
     string? ExpiryDate,
-    bool Expired)
+    bool Expired,
+    string? Note)
 {
     public static PatronSummaryBody From(PatronSummaryResponse response)
     {
@@ -29,7 +33,15 @@ internal sealed record PatronSummaryBody(
             response.Ic,
             response.Mobile,
             response.PatronTypeName,
+            response.Gender switch
+            {
+                PatronGender.Male => "male",
+                PatronGender.Female => "female",
+                _ => null,
+            },
+            response.DateEnrolled,
             response.ExpiryDate,
-            response.Expired);
+            response.Expired,
+            response.Note);
     }
 }

@@ -10,12 +10,13 @@ import {
   type AddedPatron,
   type PatronGroup,
   type PatronRecord,
+  type PatronSearch,
   type PatronSearchResult,
   type PatronType,
   type NewPatron,
 } from "./answers";
 
-/** The four calls of brief 003, the search of brief 006, and the edit of brief 009, through the one API client (FE-005). */
+/** The four calls of brief 003, the search of briefs 006 and 016, and the edit of brief 009, through the one API client (FE-005). */
 
 export function loadPatronLists(
   signal: AbortSignal,
@@ -72,13 +73,17 @@ export function updatePatron(
   );
 }
 
-/** Searches patrons by card number, name, IC, or mobile. The text goes in the body, never in the address (brief 006, part 4). */
+/**
+ * Reads one page of the patrons whose card number, name, IC, or mobile
+ * matches the text; an empty text lists every patron (brief 016). The text
+ * goes in the body, never in the address (brief 006, part 4).
+ */
 export function searchPatrons(
-  text: string,
+  search: PatronSearch,
   signal: AbortSignal,
 ): Promise<Outcome<PatronSearchResult>> {
   return settle(
-    () => api.POST("/api/v1/patrons/search", { body: { text }, signal }),
+    () => api.POST("/api/v1/patrons/search", { body: search, signal }),
     isPatronSearchResult,
   );
 }

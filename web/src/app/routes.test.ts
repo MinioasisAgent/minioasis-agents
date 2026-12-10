@@ -16,7 +16,7 @@ function pageAt(path: string): string {
 }
 
 test.each([
-  ["/patrons", ">Find patron</h1>"],
+  ["/patrons", ">Patrons</h1>"],
   ["/patrons/new", ">Add patron</h1>"],
   ["/patrons/42", ">Patron</h1>"],
   ["/patrons/42/edit", ">Edit patron</h1>"],

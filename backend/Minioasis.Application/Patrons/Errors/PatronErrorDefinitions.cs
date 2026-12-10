@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Patrons.Errors;
 
 /// <summary>
-/// The errors of the patron capability that a client can act on (brief 003, part 3; brief 006, part 3).
+/// The errors of the patron capability that a client can act on (brief 003, part 3; brief 006, part 3; brief 016, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class PatronErrorDefinitions
@@ -61,4 +61,7 @@ public static class PatronErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidSearch =
         new("patrons.invalid_search", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidPage =
+        new("patrons.invalid_page", ApplicationErrorCategory.Validation);
 }

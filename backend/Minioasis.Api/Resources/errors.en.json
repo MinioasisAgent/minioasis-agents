@@ -77,7 +77,11 @@
   },
   "patrons.invalid_search": {
     "title": "Invalid search",
-    "detail": "Type from 1 to 100 characters."
+    "detail": "Type at most 100 characters."
+  },
+  "patrons.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
   },
   "patron_types.invalid_request": {
     "title": "Invalid request",
@@ -209,6 +213,10 @@
   "returns.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
+  },
+  "returns.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
   },
   "returns.invalid_barcode": {
     "title": "Invalid barcode",
