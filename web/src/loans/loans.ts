@@ -101,6 +101,19 @@ export function loansHeading(list: LoansList): string {
     : `Books on loan (${String(list.loans.length)})`;
 }
 
+/**
+ * "{N} books on loan", for the line at the top of the patron's page (brief
+ * 017, part 2, step 1), once a list has been loaded; `undefined` before that,
+ * and after a failure, when "Books on loan" shows the failure.
+ */
+export function loansCount(list: LoansList): string | undefined {
+  if (list.state === "failed" || list.loans === undefined) {
+    return undefined;
+  }
+  const count = list.loans.length;
+  return count === 1 ? "1 book on loan" : `${String(count)} books on loan`;
+}
+
 /** One row of the table, with every value as staff see it. */
 export interface LoanRow {
   key: string;
