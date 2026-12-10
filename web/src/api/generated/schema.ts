@@ -280,20 +280,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/titles/recent": {
+    "/api/v1/titles/search": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List the titles added last
-         * @description Brief 013. The 10 bibliographic records with the highest Koha numbers, highest first.
-         */
-        get: operations["listRecentTitles"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * List titles, newest first, or find titles by title, author, or ISBN
+         * @description Brief 010. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons.
+         */
+        post: operations["searchTitles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -884,9 +884,24 @@ export interface components {
             /** @description Koha's biblio_id, as a decimal string. */
             id: string;
         };
-        /** @description One title in a list (brief 013). */
-        TitleSummary: {
-            /** @description Koha's biblio_id, as a decimal string. */
+        /** @description A title search for one page (brief 010, part 3). */
+        TitleSearch: {
+            /** @description What staff typed: words of a title, an author, or an ISBN. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
+            text: string;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of titles on one page, from 1 to 100. */
+            pageSize: number;
+        };
+        /** @description One page of the result of a title search (brief 010, part 3). It holds no total, because Koha's list of titles sends none (brief 010, decision 1). */
+        TitleSearchResult: {
+            /** @description true when at least one more title follows this page. */
+            hasMore: boolean;
+            titles: components["schemas"]["TitleListEntry"][];
+        };
+        /** @description One title in the titles list (brief 010). */
+        TitleListEntry: {
+            /** @description Koha's biblio_id, as a decimal string. The title's page is /titles/{id}. */
             id: string;
             /** @description Koha's title, or null when it has none. */
             title: string | null;
@@ -894,6 +909,15 @@ export interface components {
             author: string | null;
             /** @description Koha's isbn, or null. */
             isbn: string | null;
+            /** @description The name of the title's item type, from the same list as listMaterialTypes, or its code when the item type has no name in Koha. null when the title has no item type. */
+            materialTypeName: string | null;
+            /** @description The number of the title's items in Koha. */
+            copyCount: number;
+            /**
+             * Format: date
+             * @description The date on which Koha created the title, YYYY-MM-DD. null when Koha holds none.
+             */
+            dateAdded: string | null;
         };
         /** @description One title and its copies (brief 013, part 3, rule 8). A property is null when the record holds no value in the place where addTitle writes it. */
         Title: {
@@ -2428,7 +2452,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    listRecentTitles: {
+    searchTitles: {
         parameters: {
             query?: never;
             header: {
@@ -2438,25 +2462,64 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "little prince",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["TitleSearch"];
+            };
+        };
         responses: {
-            /** @description Up to 10 titles. */
+            /** @description The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, or its ISBN, without regard to letter case; hyphens in a word are ignored for the ISBN. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example [
-                     *       {
-                     *         "id": "42",
-                     *         "title": "光之書",
-                     *         "author": "羅智成",
-                     *         "isbn": "9789570812345"
-                     *       }
-                     *     ]
+                     * @example {
+                     *       "hasMore": false,
+                     *       "titles": [
+                     *         {
+                     *           "id": "42",
+                     *           "title": "The Little Prince",
+                     *           "author": "Antoine de Saint-Exupéry",
+                     *           "isbn": "9780156012195",
+                     *           "materialTypeName": "Book",
+                     *           "copyCount": 2,
+                     *           "dateAdded": "2026-12-09"
+                     *         }
+                     *       ]
+                     *     }
                      */
-                    "application/json": components["schemas"]["TitleSummary"][];
+                    "application/json": components["schemas"]["TitleSearchResult"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. titles.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." titles.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "titles.invalid_search"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_request" | "titles.invalid_search" | "titles.invalid_page";
+                    };
                 };
             };
             401: components["responses"]["Unauthenticated"];
