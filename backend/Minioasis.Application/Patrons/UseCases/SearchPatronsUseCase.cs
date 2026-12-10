@@ -4,26 +4,25 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// Finds patrons by card number, name, IC, or mobile number (brief 006, part 3).
+/// Lists one page of the patrons, all of them or those found by card number, name, IC, or mobile number (brief 006,
+/// part 3; brief 016, part 3).
 /// </summary>
 /// <remarks>
 /// The patron categories are read first, because a patron of a category of the category type "Staff" is never
-/// returned (rule 3) and the patron type name comes from the same list (rule 6). When that read fails, the search is
-/// not made, and nothing is returned in part (rule 7).
+/// returned (brief 006, rule 3; brief 016, rule 4) and the patron type name comes from the same list (brief 006,
+/// rule 6). When that read fails, the search is not made, and nothing is returned in part (brief 006, rule 7).
 /// </remarks>
 internal sealed class SearchPatronsUseCase(
     IListPatronCategoriesGateway categoriesGateway,
     ISearchPatronsGateway searchGateway) : ISearchPatronsUseCase
 {
-    /// <summary>The most patrons that one answer returns (rule 4).</summary>
-    public const int MaximumPatrons = 50;
-
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
     public async Task<ApplicationResult<PatronSearchResponse>> ExecuteAsync(
@@ -42,6 +41,11 @@ internal sealed class SearchPatronsUseCase(
             return Failure(PatronErrorDefinitions.InvalidSearch);
         }
 
+        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        {
+            return Failure(PatronErrorDefinitions.InvalidPage);
+        }
+
         var categories = await categoriesGateway.ListPatronCategoriesAsync(cancellationToken);
         if (!categories.IsListed)
         {
@@ -49,7 +53,8 @@ internal sealed class SearchPatronsUseCase(
         }
 
         var staffCodes = categories.Entries.Where(category => category.IsStaff).Select(category => category.Code).ToList();
-        var result = await searchGateway.SearchPatronsAsync(search, staffCodes, MaximumPatrons, cancellationToken);
+        var order = search.MatchesEveryPatron ? PatronOrder.NewestFirst : PatronOrder.ByName;
+        var result = await searchGateway.SearchPatronsAsync(search, staffCodes, order, page, cancellationToken);
         if (!result.IsListed)
         {
             return Failure(ListRules.ErrorOf(result.Outcome));
@@ -75,8 +80,11 @@ internal sealed class SearchPatronsUseCase(
             patron.Ic,
             patron.Mobile,
             ListRules.NameOrCode(names.GetValueOrDefault(patron.CategoryCode), patron.CategoryCode),
+            patron.Gender,
+            patron.DateEnrolled,
             patron.ExpiryDate,
-            patron.Expired);
+            patron.Expired,
+            patron.Note);
 
     private static ApplicationResult<PatronSearchResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<PatronSearchResponse>.Failure(

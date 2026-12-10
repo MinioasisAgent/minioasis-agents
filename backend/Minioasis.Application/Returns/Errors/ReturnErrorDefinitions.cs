@@ -3,13 +3,16 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Returns.Errors;
 
 /// <summary>
-/// The errors of the return capability (brief 008, part 3).
+/// The errors of the return capability (brief 008, part 3; brief 016, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class ReturnErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidRequest =
         new("returns.invalid_request", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidPage =
+        new("returns.invalid_page", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidBarcode =
         new("returns.invalid_barcode", ApplicationErrorCategory.Validation);

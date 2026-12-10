@@ -3,7 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace Minioasis.Application.Patrons.Models;
 
 /// <summary>
-/// A valid patron search and the four ways in which a patron matches it (brief 006, part 3, rules 1 and 2).
+/// A valid patron search and the four ways in which a patron matches it (brief 006, part 3, rules 1 and 2). An empty
+/// text matches every patron (brief 016, part 3, rule 1).
 /// </summary>
 public sealed class PatronSearch
 {
@@ -26,6 +27,9 @@ public sealed class PatronSearch
     {
         get;
     }
+
+    /// <summary>Whether the text is empty, so that every patron matches and none of the four ways applies.</summary>
+    public bool MatchesEveryPatron => Text.Length == 0;
 
     /// <summary>
     /// The card number that matches: the text without its leading zeros, when the text is ASCII digits only.
@@ -57,14 +61,14 @@ public sealed class PatronSearch
 
     /// <summary>
     /// Removes the white space around the text, as <see cref="string.Trim()"/> does (brief 003, part 3), and accepts
-    /// the result when it has 1 to <see cref="MaximumLength"/> characters, counted as UTF-16 code units.
+    /// the result when it has at most <see cref="MaximumLength"/> characters, counted as UTF-16 code units.
     /// </summary>
     public static bool TryCreate(string text, [NotNullWhen(true)] out PatronSearch? search)
     {
         ArgumentNullException.ThrowIfNull(text);
 
         var trimmed = text.Trim();
-        search = trimmed.Length is >= 1 and <= MaximumLength ? new PatronSearch(trimmed) : null;
+        search = trimmed.Length <= MaximumLength ? new PatronSearch(trimmed) : null;
         return search is not null;
     }
 }

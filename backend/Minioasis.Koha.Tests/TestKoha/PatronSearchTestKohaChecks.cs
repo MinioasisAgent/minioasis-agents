@@ -3,6 +3,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Models;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -12,20 +13,23 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The check of brief 006 against the test Koha (TS-013): rules 2 to 5 with one patron found by each of the four
-/// ways, a patron without an IC found by name, and no patron of a category of the type "Staff" returned, the service
-/// account included. It runs the use case of Application with the Koha integration, as Api does. It creates three
-/// patrons with a unique last name and deletes them. It needs a patron type and a category of the type "Staff" in the
-/// test Koha (<c>koha-config.md</c>, section 2, and the service account's own category). It skips itself when the five
-/// MINIOASIS_TEST_KOHA_* variables are absent.
+/// The checks of briefs 006 and 016 against the test Koha (TS-013). They run the use case of Application with the Koha
+/// integration, as Api does, create patrons with a unique last name, and delete them. They need a patron type and a
+/// category of the type "Staff" in the test Koha (<c>koha-config.md</c>, section 2, and the service account's own
+/// category). They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
+[Collection(WholeListCollection.Name)]
 public sealed class PatronSearchTestKohaChecks
 {
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
 
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
+    /// <summary>
+    /// Brief 006, rules 2 to 5: one patron found by each of the four ways, a patron without an IC found by name, and no
+    /// patron of a category of the type "Staff" returned, the service account included.
+    /// </summary>
     [Fact]
     public async Task Rules_006_2_to_5_find_each_patron_by_each_way_and_never_a_staff_patron()
     {
@@ -52,6 +56,9 @@ public sealed class PatronSearchTestKohaChecks
             phone = $"+60 12-{digits}",
             category_id = patronTypeCode,
             expiry_date = "2099-12-31",
+            gender = "M",
+            date_enrolled = "2026-12-05",
+            staff_notes = "Pays in cash",
             extended_attributes = new[] { new { type = "IC", value = $"MO{unique}" } },
         });
         var meiLing = await CreateAsync(client, patrons, new
@@ -99,13 +106,14 @@ public sealed class PatronSearchTestKohaChecks
         Assert.Equal(
             new PatronSummaryResponse(
                 zhiHao.ToString(CultureInfo.InvariantCulture), zhiHaoCard, "Zhi Hao", lastName, $"王志豪{unique}", $"MO{unique}",
-                $"+60 12-{digits}", NameOrCode(patronType), "2099-12-31", Expired: false),
+                $"+60 12-{digits}", NameOrCode(patronType), PatronGender.Male, "2026-12-05", "2099-12-31", Expired: false,
+                "Pays in cash"),
             both.Patrons[1]);
         Assert.Null(both.Patrons[0].Ic);
 
         Assert.True(PatronSearch.TryCreate(lastName, out var search));
         var firstOnly = await host.Resolve<ISearchPatronsGateway>()
-            .SearchPatronsAsync(search, [staffTypeCode], 1, TestContext.Current.CancellationToken)
+            .SearchPatronsAsync(search, [staffTypeCode], PatronOrder.ByName, Page(1, 1), TestContext.Current.CancellationToken)
             .WaitAsync(CheckLimit, TestContext.Current.CancellationToken);
         Assert.Equal(2, firstOnly.Total);
         Assert.Equal(meiLing.ToString(CultureInfo.InvariantCulture), Assert.Single(firstOnly.Patrons!).Id);
@@ -132,6 +140,92 @@ public sealed class PatronSearchTestKohaChecks
         Assert.DoesNotContain(staff.ToString(CultureInfo.InvariantCulture), Ids(both));
     }
 
+    /// <summary>
+    /// Brief 016, rules 1 and 3 to 5, against the test Koha: the pages of a search and of the list of every patron,
+    /// with Koha's total, while the Staff categories are left out inside Koha's query and the extended attributes are
+    /// embedded. It creates three patrons and one staff patron with a unique last name, and deletes them.
+    /// </summary>
+    [Fact]
+    public async Task Rules_016_1_and_3_to_5_page_a_search_and_the_list_of_every_patron_with_kohas_total()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        var categories = await ListAsync(client, "patron_categories?_per_page=-1");
+        var staffCodes = categories.Where(category => category.GetProperty("category_type").GetString() == "S")
+            .Select(category => category.GetProperty("patron_category_id").GetString()!).ToHashSet(StringComparer.Ordinal);
+        var patronTypeCode = categories.Select(category => category.GetProperty("patron_category_id").GetString()!)
+            .First(code => !staffCodes.Contains(code));
+        Assert.NotEmpty(staffCodes);
+
+        var unique = TestKohaPatrons.Unique();
+        var lastName = $"MOPAGE{unique}";
+        var first = await CreateAsync(client, patrons, new
+        {
+            firstname = "Ann",
+            surname = lastName,
+            category_id = patronTypeCode,
+            expiry_date = "2099-12-31",
+            extended_attributes = new[] { new { type = "IC", value = $"MA{unique}" } },
+        });
+        var second = await CreateAsync(client, patrons, new
+        {
+            firstname = "Ben",
+            surname = lastName,
+            category_id = patronTypeCode,
+            expiry_date = "2099-12-31",
+            extended_attributes = new[] { new { type = "IC", value = $"MB{unique}" } },
+        });
+        var third = await CreateAsync(client, patrons, new
+        {
+            firstname = "Cai",
+            surname = lastName,
+            category_id = patronTypeCode,
+            expiry_date = "2099-12-31"
+        });
+        var staff = await CreateAsync(client, patrons, new
+        {
+            firstname = "Ann",
+            surname = lastName,
+            category_id = staffCodes.First(),
+            expiry_date = "2099-12-31"
+        });
+
+        // Rules 3 to 5 with a text: name order across pages, Koha's total without the staff patron, an empty page past the end.
+        var pageOne = await SearchAsync(host, lastName, page: 1, pageSize: 2);
+        var pageTwo = await SearchAsync(host, lastName, page: 2, pageSize: 2);
+        var pastTheEnd = await SearchAsync(host, lastName, page: 3, pageSize: 2);
+        Assert.Equal((3, 3, 3), (pageOne.Total, pageTwo.Total, pastTheEnd.Total));
+        Assert.Equal([Id(first), Id(second), Id(third)], Ids(pageOne).Concat(Ids(pageTwo)));
+        Assert.Empty(pastTheEnd.Patrons);
+
+        // Rules 1, 3, and 4 with an empty text: the newest patrons first, the staff patron, though newest, left out.
+        var newest = await SearchAsync(host, "  ", page: 1, pageSize: 2);
+        Assert.Equal([Id(third), Id(second)], Ids(newest));
+
+        // Rule 4: Koha's total and the pages count exactly the patrons outside the Staff categories, each once.
+        var everyPatron = await ListAsync(client, "patrons?_per_page=-1");
+        var visible = everyPatron.Where(patron => !staffCodes.Contains(patron.GetProperty("category_id").GetString()!))
+            .Select(patron => patron.GetProperty("patron_id").GetInt32()).OrderDescending()
+            .Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(visible.Count, newest.Total);
+        Assert.True(visible.Count <= 2000, $"The test Koha holds {visible.Count} patrons; this check reads at most 2000.");
+        var paged = new List<string>();
+        for (var page = 1; (page - 1) * 100 < newest.Total; page++)
+        {
+            var result = await SearchAsync(host, string.Empty, page, pageSize: 100);
+            Assert.Equal(newest.Total, result.Total);
+            paged.AddRange(Ids(result));
+        }
+
+        Assert.Equal(visible, paged);
+        Assert.DoesNotContain(Id(staff), paged);
+        Assert.Empty((await SearchAsync(host, string.Empty, page: newest.Total + 1, pageSize: 1)).Patrons);
+    }
+
+    private static string Id(int patronId) => patronId.ToString(CultureInfo.InvariantCulture);
+
     private static string NameOrCode(JsonElement category) =>
         category.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } text
             ? text
@@ -139,10 +233,13 @@ public sealed class PatronSearchTestKohaChecks
 
     private static IReadOnlyList<string> Ids(PatronSearchResponse response) => [.. response.Patrons.Select(patron => patron.Id)];
 
-    private static async Task<PatronSearchResponse> SearchAsync(TestKohaHost host, string text)
+    private static ListPage Page(int number, int size) =>
+        ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number));
+
+    private static async Task<PatronSearchResponse> SearchAsync(TestKohaHost host, string text, int page = 1, int pageSize = 50)
     {
         var result = await host.Resolve<ISearchPatronsUseCase>()
-            .ExecuteAsync(new SearchPatronsRequest(text), TestContext.Current.CancellationToken)
+            .ExecuteAsync(new SearchPatronsRequest(text, page, pageSize), TestContext.Current.CancellationToken)
             .WaitAsync(CheckLimit, TestContext.Current.CancellationToken);
         Assert.True(result.IsSuccess, $"Expected a result, got {result.Error?.Definition.Code}.");
         return result.Value;

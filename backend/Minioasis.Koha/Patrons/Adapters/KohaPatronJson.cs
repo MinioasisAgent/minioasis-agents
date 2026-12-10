@@ -1,3 +1,4 @@
+using Minioasis.Application.Patrons.Models;
 using System.Text.Json;
 
 namespace Minioasis.Koha.Patrons.Adapters;
@@ -21,6 +22,14 @@ internal static class KohaPatronJson
         && value.GetString() is { Length: > 0 } text
             ? text
             : null;
+
+    /// <summary>The patron's gender: Koha's <c>M</c> is male, <c>F</c> is female, and every other value is <c>null</c>.</summary>
+    public static PatronGender? Gender(JsonElement patron) => Text(patron, "gender") switch
+    {
+        "M" => PatronGender.Male,
+        "F" => PatronGender.Female,
+        _ => null,
+    };
 
     /// <summary>The value of the first extended attribute of the type <c>IC</c>, or <c>null</c>.</summary>
     public static string? Ic(JsonElement patron)
