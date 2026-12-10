@@ -5,11 +5,15 @@ import { expect, test } from "vitest";
 import { noAnswer } from "@/api/failure";
 import { Dialog } from "@/components/ui/dialog";
 import {
+  fillInFieldsReason,
+  noChangesReason,
+  type Problems,
+} from "@/lib/saveButton";
+import {
   emptyForm,
   formOrder,
   patronFormProblems,
   type PatronField,
-  type Problems,
 } from "@/patrons/addPatronForm";
 import type { PatronType } from "@/patrons/answers";
 import {
@@ -25,6 +29,7 @@ import {
 } from "./AddPatronPage";
 import { FindPatronPage } from "./FindPatronPage";
 import { PatronPage } from "./PatronPage";
+import { expectOnlySaveDisabled } from "@/test/saveButtonHtml";
 import { PatronTypesPage, PatronTypesTable } from "./PatronTypesPage";
 
 /**
@@ -55,13 +60,15 @@ const button = (html: string, text: string) =>
 
 const readOnly = (tag: string) => /\sreadOnly[=\s>]/.test(tag);
 
-/** Brief 005, part 2, step 1: no control of the page is disabled or greyed out. */
+const disabled = (tag: string) => /\sdisabled[=\s>]/.test(tag);
+
+/** No control of the page is disabled or greyed out. */
 function expectNothingDisabled(html: string) {
   expect(html).not.toMatch(/\sdisabled[=\s>]/);
   expect(html).not.toMatch(/aria-disabled="true"|\sdata-disabled[=\s>]/);
 }
 
-test("the add patron page draws the whole form at once, with nothing disabled before the lists arrive", () => {
+test("the add patron page draws the whole form at once, with only its button disabled, before the lists arrive", () => {
   const html = firstRender("/patrons/new", "/patrons/new", AddPatronPage);
 
   expect(html).not.toContain("Loading");
@@ -71,9 +78,8 @@ test("the add patron page draws the whole form at once, with nothing disabled be
   // Until the lists arrive, each holds only its placeholder (brief 005, step 5).
   expect(openingTags(html, "option")).toHaveLength(2);
   expect(html).not.toContain("Enrolment fee");
-  expect(button(html, "Add patron")).not.toBe("");
-  expectNothingDisabled(html);
-  // No field is read-only, and no field shows a message before the first press.
+  expectOnlySaveDisabled(html, "Add patron", fillInFieldsReason);
+  // No field is read-only, and no field shows a message before staff change it.
   expect(openingTags(html, "input").some(readOnly)).toBe(false);
   expect(html).not.toContain('aria-invalid="true"');
   expect(html).not.toContain("This field is required.");
@@ -96,8 +102,7 @@ test("when the lists fail to load, the add patron form stays, with the failure a
     html.indexOf("<form"),
   );
   expect(html).toContain("First name");
-  expect(button(html, "Add patron")).not.toBe("");
-  expectNothingDisabled(html);
+  expectOnlySaveDisabled(html, "Add patron", fillInFieldsReason);
 });
 
 test("the patron types page draws its button and table headings at once, with no row, and nothing disabled", () => {
@@ -180,6 +185,8 @@ function addPatronFields(sending: boolean, problems: Problems<PatronField>) {
       values: emptyForm("2026-12-08"),
       problems,
       invalidField: undefined,
+      changed: new Set<PatronField>(),
+      blockedReason: undefined,
       sending,
       patronTypes: [adult],
       groups: [{ id: "FAMILY", name: "Family" }],
@@ -290,19 +297,25 @@ const changeForm = (busy: boolean) =>
     createElement(ChangePatronTypeForm, { type: adult, ...handlers(busy) }),
   );
 
-test("while the patron type form waits for its answer, it says Saving…, its fields are read-only, and nothing is disabled", () => {
+test("while the patron type form waits for its answer, it says Saving…, and its fields are read-only", () => {
   const html = changeForm(true);
 
   expect(html).toContain("Saving…");
   const inputs = openingTags(html, "input");
   expect(inputs).toHaveLength(5);
   expect(inputs.every(readOnly)).toBe(true);
-  expect(button(html, "Save")).not.toBe("");
   expect(button(html, "Close")).not.toBe("");
-  expectNothingDisabled(html);
+  expect(inputs.some(disabled)).toBe(false);
 });
 
-test("the empty Add patron type form is not read-only, and shows no message before the first press", () => {
+test("the Change patron type form opens with Save disabled, because nothing has changed", () => {
+  const html = changeForm(false);
+
+  expectOnlySaveDisabled(html, "Save", noChangesReason);
+  expect(html).not.toMatch(/\sdata-changed=/);
+});
+
+test("the empty Add patron type form is not read-only, shows no message, and its Add button is disabled", () => {
   const html = inDialog(createElement(AddPatronTypeForm, handlers(false)));
 
   expect(html).not.toContain("Saving…");
@@ -311,8 +324,7 @@ test("the empty Add patron type form is not read-only, and shows no message befo
   expect(inputs.some(readOnly)).toBe(false);
   expect(html).not.toContain("This field is required.");
   expect(html).not.toContain('aria-invalid="true"');
-  expect(button(html, "Add")).not.toBe("");
-  expectNothingDisabled(html);
+  expectOnlySaveDisabled(html, "Add", fillInFieldsReason);
 });
 
 test("the find patron page draws the box and an enabled Search button at once, with no result", () => {

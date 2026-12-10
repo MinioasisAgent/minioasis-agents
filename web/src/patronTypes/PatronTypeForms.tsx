@@ -26,6 +26,7 @@ export function AddPatronTypeForm(handlers: FormHandlers) {
     <PatronTypeForm
       {...handlers}
       title="Add patron type"
+      edits={false}
       fields={addFields}
       initialValues={emptyAddValues()}
       submitLabel="Add"
@@ -51,6 +52,7 @@ export function ChangePatronTypeForm({
     <PatronTypeForm
       {...handlers}
       title="Change patron type"
+      edits
       fields={limitFields}
       initialValues={limitValuesOf(type)}
       submitLabel="Save"

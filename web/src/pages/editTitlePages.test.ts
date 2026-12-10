@@ -11,6 +11,8 @@ import { EditTitleFailure } from "@/titles/EditTitleForm";
 import { CopyRemovalPanel, TitleCopies } from "@/titles/TitleCopies";
 import { AddTitlePage } from "./AddTitlePage";
 import { EditTitleContent } from "./EditTitlePage";
+import { fillInFieldsReason, noChangesReason } from "@/lib/saveButton";
+import { expectOnlySaveDisabled } from "@/test/saveButtonHtml";
 import { RemoveTitleFailure, TitlePage } from "./TitlePage";
 
 /**
@@ -70,11 +72,6 @@ const edit = (state: Parameters<typeof EditTitleContent>[0]["state"]) =>
 
 const button = (html: string, text: string) =>
   new RegExp(`(<button\\b[^>]*>)${text}</button>`).exec(html)?.[1] ?? "";
-
-function expectNothingDisabled(html: string) {
-  expect(html).not.toMatch(/\sdisabled[=\s>]/);
-  expect(html).not.toMatch(/aria-disabled="true"|\sdata-disabled[=\s>]/);
-}
 
 const serverFailures: [Failure, string][] = [
   [{ kind: "internal", status: 500 }, "Internal error"],
@@ -137,7 +134,8 @@ test("the edit form holds the title's values, selects a value that is not in its
   expect(html).not.toContain("Cover photo");
   expect(html).not.toContain("Copies");
   expect(html).not.toContain("This field is required.");
-  expectNothingDisabled(html);
+  // Nothing has changed, so Save changes is disabled (FE-007).
+  expectOnlySaveDisabled(html, "Save changes", noChangesReason);
 });
 
 test("after a server failure or no usable answer to Save changes, the failure is followed by the line about saving again (step 3)", () => {
@@ -171,7 +169,8 @@ test("the title's page has Edit and Remove title, and shows Changes saved only a
   expect(plain).toMatch(/<a\b[^>]*href="\/titles\/42\/edit"[^>]*>Edit<\/a>/);
   expect(button(plain, "Remove title")).not.toBe("");
   expect(plain).not.toContain("Changes saved");
-  expectNothingDisabled(plain);
+  // Only the empty form "Add a copy" has its button disabled (FE-007).
+  expectOnlySaveDisabled(plain, "Add copy", fillInFieldsReason);
 
   const saved = page(
     "/titles/42",
@@ -208,7 +207,8 @@ test("each copy row has Edit and Remove (steps 4 and 5)", () => {
       ),
     );
   }
-  expectNothingDisabled(html);
+  // Only the empty form "Add a copy" has its button disabled (FE-007).
+  expectOnlySaveDisabled(html, "Add copy", fillInFieldsReason);
 });
 
 test("after a copy's Save, a refusal shows as it is, and a server failure or no usable answer adds 'Choose Save again' (step 4)", () => {

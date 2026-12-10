@@ -16,7 +16,8 @@ import { putCover, type PreparedPhoto } from "@/covers/coverApi";
 import { PhotoFileInput } from "@/covers/PhotoFileInput";
 import { preparePhotoInBrowser, type Preparation } from "@/covers/preparePhoto";
 import { useObjectUrl } from "@/covers/TitleCover";
-import { failureAfterCheckStop, type Problems } from "@/patrons/addPatronForm";
+import { SaveBlockedLine } from "@/components/FormParts";
+import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { SaveFailure } from "@/patrons/PatronForm";
 import type { Language, MaterialType } from "./answers";
 import {
@@ -37,7 +38,6 @@ import {
   copyField,
   emptyCopyRow,
   emptyTitleForm,
-  firstTitleProblem,
   newTitleRequest,
   titleFieldOfFailure,
   titleFormProblems,
@@ -71,7 +71,10 @@ export function TitleForm({
   const navigate = useNavigate();
   const formId = useId();
   const [values, setValues] = useState<TitleFormValues>(emptyTitleForm);
-  const [pressed, setPressed] = useState(false);
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<
+    ReadonlySet<TitleFormField>
+  >(() => new Set());
   const [failure, setFailure] = useState<Failure | undefined>();
   const [invalidField, setInvalidField] = useState<
     TitleFormField | undefined
@@ -105,10 +108,20 @@ export function TitleForm({
 
   useTitleFocus(focusRequest, controls, failurePanel);
 
-  /** Changes the form, unless it waits for an answer: what is on screen is what was sent. */
-  function update(change: (current: TitleFormValues) => TitleFormValues) {
-    if (!sendingNow.current) {
-      setValues(change);
+  /**
+   * Changes the form, unless it waits for an answer: what is on screen is
+   * what was sent. `fields` are the fields whose messages show from now on.
+   */
+  function update(
+    change: (current: TitleFormValues) => TitleFormValues,
+    fields: readonly TitleFormField[] = [],
+  ) {
+    if (sendingNow.current) {
+      return;
+    }
+    setValues(change);
+    if (fields.length > 0) {
+      setChangedByStaff((current) => new Set([...current, ...fields]));
     }
   }
 
@@ -166,16 +179,9 @@ export function TitleForm({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sendingNow.current) {
-      return;
-    }
-
-    setPressed(true);
-    const first = firstTitleProblem(values, titleFormProblems(values));
-    if (first !== undefined) {
-      setFailure(failureAfterCheckStop(failure));
-      setInvalidField(undefined);
-      setFocusRequest({ kind: "field", field: first });
+    // The button is disabled while the form cannot save, and then Enter in
+    // a field does not submit the form either.
+    if (sendingNow.current || blockedReason !== undefined) {
       return;
     }
 
@@ -212,19 +218,29 @@ export function TitleForm({
     });
   }
 
-  const problems: Problems<TitleFormField> = pressed
-    ? titleFormProblems(values)
-    : {};
+  const allProblems = titleFormProblems(values);
+  const blockedReason = saveBlockedReason({ kind: "add" }, allProblems);
+  const problems = shownProblems(allProblems, changedByStaff, { kind: "add" });
+  const blockedLineId = `${formId}-blocked`;
   const kit = titleFieldKit({ formId, problems, invalidField, controls });
   const { marks, fieldBox } = kit;
 
-  const setRow = (key: number, change: Partial<CopyRow>) => {
-    update((current) => ({
-      ...current,
-      copies: current.copies.map((row) =>
-        row.key === key ? { ...row, ...change } : row,
-      ),
-    }));
+  const setRow = (
+    key: number,
+    part: "barcode" | "shelfMark",
+    value: string,
+  ) => {
+    update(
+      (current) => ({
+        ...current,
+        copies: current.copies.map((row: CopyRow) =>
+          row.key === key ? { ...row, [part]: value } : row,
+        ),
+      }),
+      // A copy row that is not empty needs its barcode, so a change of
+      // either field shows the messages of both.
+      [copyField(key, "barcode"), copyField(key, "shelfMark")],
+    );
   };
 
   return (
@@ -247,7 +263,7 @@ export function TitleForm({
           languages={languages}
           bindings={bindings}
           onChange={(field, value) => {
-            update((current) => ({ ...current, [field]: value }));
+            update((current) => ({ ...current, [field]: value }), [field]);
           }}
         >
           <CoverPhotoField
@@ -267,7 +283,8 @@ export function TitleForm({
           {values.copies.length > 0 && (
             // One grid for the headings and every row, so that each heading
             // stands above its field.
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5">
+            // A barcode field keeps 320px (brief 015, part 2, step 2).
+            <div className="grid grid-cols-[320px_minmax(190px,1fr)_auto] items-start gap-x-3 gap-y-2.5">
               <span aria-hidden="true" className="text-label">
                 Barcode
               </span>
@@ -289,7 +306,7 @@ export function TitleForm({
                         value={row.barcode}
                         readOnly={sending}
                         onChange={(event) => {
-                          setRow(row.key, { barcode: event.target.value });
+                          setRow(row.key, "barcode", event.target.value);
                         }}
                         onKeyDown={keepEnterInCopyRow}
                         {...marks(barcode)}
@@ -304,7 +321,7 @@ export function TitleForm({
                         value={row.shelfMark}
                         readOnly={sending}
                         onChange={(event) => {
-                          setRow(row.key, { shelfMark: event.target.value });
+                          setRow(row.key, "shelfMark", event.target.value);
                         }}
                         onKeyDown={keepEnterInCopyRow}
                         {...marks(shelfMark)}
@@ -335,7 +352,16 @@ export function TitleForm({
         </fieldset>
 
         <div className="flex items-center gap-4">
-          <Button type="submit">{sending ? "Saving…" : "Add title"}</Button>
+          <Button
+            type="submit"
+            disabled={blockedReason !== undefined}
+            aria-describedby={
+              blockedReason === undefined ? undefined : blockedLineId
+            }
+          >
+            {sending ? "Saving…" : "Add title"}
+          </Button>
+          <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
         </div>
       </form>
     </div>

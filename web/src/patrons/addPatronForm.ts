@@ -1,13 +1,14 @@
-import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
+import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import type { Problems } from "@/lib/saveButton";
 import type { PatronGroup, PatronType, NewPatron } from "./answers";
 import { withMembershipExpiry } from "./membershipExpiry";
 
 /**
- * The logic of the add patron form (brief 003, part 2, steps 1 to 5, and
- * brief 005). The form repeats the basic format checks of brief 005, part 3,
- * so that it can show every problem at once (FE-002, FE-007). The backend
- * keeps every check, and the form shows its answer too.
+ * The logic of the patron form (brief 003, part 2, steps 1 to 5, and
+ * brief 009). The form repeats the basic format checks of brief 005, part 3,
+ * so that it can show each problem as staff type (FE-002, FE-007). The
+ * backend keeps every check, and the form shows its answer too.
  */
 
 /** What staff typed, field by field. An empty field is the empty string. */
@@ -67,17 +68,6 @@ export const mobileMessage =
 export const emailMessage = "The email must be a valid email address.";
 export const noteMessage =
   "The note must have at most 1000 characters and must not contain < or >.";
-
-/** The message of each field that fails a check. A field without a problem has no entry. */
-export type Problems<Field extends string> = Partial<Record<Field, string>>;
-
-/** The first field, in `order`, that has a problem: it takes the keyboard focus. */
-export function firstProblemField<Field extends string>(
-  order: readonly Field[],
-  problems: Problems<Field>,
-): Field | undefined {
-  return order.find((field) => problems[field] !== undefined);
-}
 
 /** A date as an `<input type="date">` holds it, `YYYY-MM-DD`, in the browser's own time zone. */
 export function localDate(now: Date): string {
@@ -288,21 +278,6 @@ export type FocusAfterFailedAdd =
 export function focusAfterFailedAdd(failure: Failure): FocusAfterFailedAdd {
   const field = fieldOfFailure(failure);
   return field === undefined ? { kind: "panel" } : { kind: "field", field };
-}
-
-/**
- * The failure panel that stays after a later submit stops on a check of the
- * form. The panel of an invalid field or of a conflict is about the
- * values on the form, which staff have changed since, so it goes. The panel of
- * a server failure or of no answer (step 7) says what Koha may already hold,
- * which stays true until the next request is sent, so it stays.
- */
-export function failureAfterCheckStop(
-  failure: Failure | undefined,
-): Failure | undefined {
-  return failure !== undefined && isServerFailureOrNoAnswer(failure)
-    ? failure
-    : undefined;
 }
 
 /** What the add page shows in place of the form, or the form with its two lists (brief 003, part 2, step 2). */

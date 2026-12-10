@@ -132,22 +132,17 @@ function CheckOutBook({
   const empty = view.kind === "empty";
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex max-w-2xl flex-col gap-4"
-    >
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h2 id={headingId} className="text-section-title">
         Check out
       </h2>
-      <form
-        noValidate
-        onSubmit={submit}
-        className="flex max-w-xl flex-col gap-1.5"
-      >
+      <form noValidate onSubmit={submit} className="flex flex-col gap-1.5">
         <Label htmlFor={inputId}>Barcode</Label>
         <div className="flex items-center gap-3">
           <Input
             ref={input}
+            // A barcode field keeps 320px (brief 015, part 2, step 2).
+            className="w-80"
             id={inputId}
             type="text"
             autoFocus
@@ -180,7 +175,7 @@ function CheckOutBook({
       </form>
 
       {view.kind === "checked-out" && (
-        <Alert role="status" variant="success">
+        <Alert role="status" variant="success" className="max-w-2xl">
           <CircleCheckIcon aria-hidden="true" />
           <AlertTitle>{view.line}</AlertTitle>
         </Alert>

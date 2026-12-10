@@ -23,9 +23,8 @@ import {
  * the sections "Check out" and "Books on loan" below the patron's details
  * (brief 007, part 2), and the button "Edit" (brief 009, part 2, step 1).
  *
- * The page is as wide as the other list pages, so that every column of
- * "Books on loan" fits (brief 012 added the column "Cover"). The panels, the
- * patron's details, and "Check out" keep the narrow column `max-w-2xl`.
+ * The page uses the whole width (brief 015, part 2, step 2). The success
+ * panels and the patron's details keep the narrow column `max-w-2xl`.
  */
 export function PatronPage() {
   const { id = "" } = useParams();
@@ -33,7 +32,7 @@ export function PatronPage() {
   const added = readPatronAdded(state);
 
   return (
-    <div className="flex max-w-7xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-page-title">Patron</h1>
       {added !== undefined && <PatronAddedPanel added={added} />}
       {readChangesSaved(state) && (

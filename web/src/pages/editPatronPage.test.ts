@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes, type To } from "react-router";
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { valuesAfterChange } from "@/patrons/addPatronForm";
+import { valuesAfterChange, type PatronField } from "@/patrons/addPatronForm";
 import { formValuesOfRecord, changesSavedState } from "@/patrons/editPatron";
 import type { EditPageState } from "@/patrons/editPatron";
 import type { PatronGroup, PatronRecord, PatronType } from "@/patrons/answers";
@@ -15,6 +15,8 @@ import {
   editPatronKind,
 } from "./EditPatronPage";
 import { PatronPage } from "./PatronPage";
+import { noChangesReason } from "@/lib/saveButton";
+import { expectOnlySaveDisabled } from "@/test/saveButtonHtml";
 
 /**
  * The edit patron page of brief 009, part 2. The server renderer runs no
@@ -160,13 +162,44 @@ test("the loaded edit page shows the card number, the filled form, Save changes,
   // No enrolment fee lines, although the patron type has a fee.
   expect(html).not.toContain("Enrolment fee");
   expect(html).not.toContain("Collect this fee");
-  expect(button(html, "Save changes")).not.toBe("");
   expect(button(html, "Add patron")).toBe("");
   expect(html).toMatch(/<a\b[^>]*href="\/patrons\/42"[^>]*>Cancel<\/a>/);
-  // Nothing is said before the first press.
+  // Nothing has changed: no message, no tint, and Save changes is disabled (FE-007).
   expect(html).not.toContain('aria-invalid="true"');
+  expect(html).not.toMatch(/\sdata-changed=/);
   expect(html).not.toContain("Saving…");
-  expectNothingDisabled(html);
+  expectOnlySaveDisabled(html, "Save changes", noChangesReason);
+});
+
+test("the edit form tints each field that differs from the saved record (FE-007)", () => {
+  const html = inRouter(
+    createElement(PatronFields, {
+      kind: editPatronKind,
+      cancelTo: "/patrons/42",
+      values: {
+        ...formValuesOfRecord(record, [adult], [family]),
+        firstName: "Mei",
+        gender: "male",
+      },
+      problems: {},
+      invalidField: undefined,
+      changed: new Set(["firstName", "gender"] as const),
+      blockedReason: undefined,
+      sending: false,
+      patronTypes: [adult],
+      groups: [family],
+      onChange: () => undefined,
+      register: () => () => undefined,
+    }),
+  );
+
+  const tinted = openingTags(html, "(?:input|div)").filter((tag) =>
+    /\sdata-changed="true"/.test(tag),
+  );
+  expect(tinted).toHaveLength(2);
+  expect(tinted[0]).toContain('value="Mei"');
+  expect(tinted[1]).toContain('role="radiogroup"');
+  expect(button(html, "Save changes")).not.toMatch(/\sdisabled[=\s>]/);
 });
 
 test("on the edit form, choosing a patron type does not change Expiry date (step 2)", () => {
@@ -229,6 +262,8 @@ test("while the save waits for its answer, Saving… shows, every field is read-
       values: formValuesOfRecord(record, [adult], [family]),
       problems: {},
       invalidField: undefined,
+      changed: new Set(["firstName"] as const),
+      blockedReason: undefined,
       sending: true,
       patronTypes: [adult],
       groups: [family],
@@ -320,6 +355,8 @@ test("the add patron form keeps its own texts and its enrolment fee lines", () =
       values: { ...formValuesOfRecord(record, [adult], [family]) },
       problems: {},
       invalidField: undefined,
+      changed: new Set<PatronField>(),
+      blockedReason: undefined,
       sending: true,
       patronTypes: [adult],
       groups: [family],

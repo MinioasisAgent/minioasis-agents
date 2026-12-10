@@ -16,6 +16,7 @@ import { PatronForm, type PatronFormKind } from "@/patrons/PatronForm";
 
 /** The add patron form of brief 003, part 2, and brief 005, part 2. */
 export const addPatronKind: PatronFormKind = {
+  edits: false,
   name: "Add patron",
   submitLabel: "Add patron",
   sendingLine: "Adding the patron…",
@@ -49,7 +50,7 @@ export function AddPatronPage() {
   }
 
   return (
-    <div className="flex max-w-7xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h1 className="text-page-title">Add patron</h1>
       <AddPatronContent lists={lists} onTryAgain={tryAgain} />
     </div>
@@ -77,8 +78,8 @@ export function AddPatronContent({
   }
 
   // The form is drawn at once. Until both lists arrive, its two lists hold
-  // only their placeholder, and count as empty when staff choose Add patron
-  // (brief 005, part 2, step 5); what staff type meanwhile stays.
+  // only their placeholder and count as empty, so Add patron stays disabled
+  // (FE-007); what staff type meanwhile stays.
   const ready = lists?.kind === "ready" ? lists : undefined;
   return (
     <>

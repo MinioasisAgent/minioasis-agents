@@ -5,9 +5,7 @@ import type { PatronGroup, PatronType } from "./answers";
 import {
   chosenFee,
   emptyForm,
-  failureAfterCheckStop,
   fieldOfFailure,
-  firstProblemField,
   focusAfterFailedAdd,
   formListsState,
   formOrder,
@@ -242,24 +240,6 @@ describe("patronFormProblems", () => {
     );
   });
 
-  test("the first problem in the order of the form takes the focus", () => {
-    const problems = patronFormProblems({
-      ...filled,
-      note: "<",
-      ic: "",
-      email: "x",
-      lastName: "",
-    });
-    expect(firstProblemField(formOrder, problems)).toBe("lastName");
-    expect(
-      firstProblemField(
-        formOrder,
-        patronFormProblems({ ...filled, email: "x", note: "<" }),
-      ),
-    ).toBe("email");
-    expect(firstProblemField(formOrder, {})).toBeUndefined();
-  });
-
   test("the order of the form is every field, in the order of brief 003, part 2, step 1", () => {
     expect(formOrder).toEqual(Object.keys(emptyForm("")));
   });
@@ -278,8 +258,8 @@ describe("valuesAfterChange", () => {
     finePerDay: 0.2,
   };
 
-  test("a change that the form makes itself is checked again at once (brief 005, step 4)", () => {
-    // After the first press, Expiry date was the same day as Date enrolled.
+  test("a change that the form makes itself is checked again at once (FE-007)", () => {
+    // Staff had typed an Expiry date on the same day as Date enrolled.
     const before = { ...filled, patronTypeId: "", expiryDate: "2026-12-04" };
     expect(patronFormProblems(before).expiryDate).toBe(expiryDateMessage);
 
@@ -560,47 +540,4 @@ describe("focusAfterFailedAdd", () => {
       expect(focusAfterFailedAdd(failure)).toEqual({ kind: "panel" });
     },
   );
-});
-
-describe("failureAfterCheckStop", () => {
-  test.each<[string, Failure]>([
-    ["a masked failure", { kind: "internal", status: 503, traceId: "t1" }],
-    ["no answer", noAnswer],
-    [
-      "another server failure as Problem Details",
-      { kind: "problem", status: 504, title: "Gateway timeout" },
-    ],
-  ])(
-    "keeps the panel of %s, whose text stays true until the next request",
-    (_, failure) => {
-      expect(failureAfterCheckStop(failure)).toBe(failure);
-    },
-  );
-
-  test.each<[string, Failure]>([
-    [
-      "an invalid field",
-      {
-        kind: "problem",
-        status: 400,
-        title: "Invalid IC",
-        code: "patrons.invalid_ic",
-      },
-    ],
-    [
-      "IC already registered",
-      {
-        kind: "problem",
-        status: 409,
-        title: "IC already registered",
-        code: "patrons.ic_already_registered",
-      },
-    ],
-  ])("clears the panel of %s", (_, failure) => {
-    expect(failureAfterCheckStop(failure)).toBeUndefined();
-  });
-
-  test("leaves no panel when there was none", () => {
-    expect(failureAfterCheckStop(undefined)).toBeUndefined();
-  });
 });

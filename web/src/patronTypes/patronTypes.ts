@@ -1,7 +1,8 @@
 import type { Failure } from "@/api/failure";
 import type { components } from "@/api/generated/schema";
 import type { PatronType } from "@/patrons/answers";
-import { requiredMessage, type Problems } from "@/patrons/addPatronForm";
+import type { Problems } from "@/lib/saveButton";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import { formatFee } from "@/patrons/display";
 
 /**

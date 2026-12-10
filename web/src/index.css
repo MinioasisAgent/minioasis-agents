@@ -82,6 +82,7 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
+  --color-changed: var(--changed);
   --shadow-xs: var(--theme-shadow-xs);
   --shadow-md: var(--theme-shadow-md);
 }
@@ -94,6 +95,8 @@
  *            the sidebar; never put text on it (3.1:1 with white).
  *   #0D47A1  light: --brand, --primary, --ring; dark: --on-brand,
  *            --primary-foreground
+ * --changed tints a field that differs from the saved record on an edit
+ * form (FE-007): #EAF3FF in light, #102A4C in dark.
  * Status colours (--info, --destructive, --success, --warning) and the greys
  * are not from the palette.
  */
@@ -135,6 +138,7 @@
   --sidebar-foreground: #3f3f46;
   --sidebar-accent: #e3f2fd;
   --sidebar-border: #e4e4e7;
+  --changed: #eaf3ff;
   --theme-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --theme-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.12);
 }
@@ -169,6 +173,7 @@
   --sidebar-foreground: #d4d4d8;
   --sidebar-accent: #27272a;
   --sidebar-border: #27272a;
+  --changed: #102a4c;
   --theme-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
   --theme-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.6);
 }

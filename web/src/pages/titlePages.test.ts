@@ -8,6 +8,8 @@ import { titleAddedState } from "@/titles/saveTitle";
 import { TitleSaveFailure } from "@/titles/TitleForm";
 import { AddTitleContent, AddTitlePage } from "./AddTitlePage";
 import { TitlePage } from "./TitlePage";
+import { fillInFieldsReason } from "@/lib/saveButton";
+import { expectOnlySaveDisabled } from "@/test/saveButtonHtml";
 
 /**
  * The pages of brief 013, part 2, as each draws before any answer arrives.
@@ -43,11 +45,6 @@ const openingTags = (html: string, tag: string) =>
 const button = (html: string, text: string) =>
   new RegExp(`(<button\\b[^>]*>)${text}</button>`).exec(html)?.[1] ?? "";
 
-function expectNothingDisabled(html: string) {
-  expect(html).not.toMatch(/\sdisabled[=\s>]/);
-  expect(html).not.toMatch(/aria-disabled="true"|\sdata-disabled[=\s>]/);
-}
-
 test("the sidebar has the group Catalogue with Add title, between Circulation and Settings (step 1)", () => {
   const html = renderToStaticMarkup(
     createElement(MemoryRouter, null, createElement(Sidebar)),
@@ -62,7 +59,7 @@ test("the sidebar has the group Catalogue with Add title, between Circulation an
   expect(html).toMatch(/<a\b[^>]*href="\/titles\/new"[^>]*>.*Add title<\/a>/);
 });
 
-test("the add title page draws the whole form, one copy row, and the recent list at once, with nothing disabled (steps 2 and 3)", () => {
+test("the add title page draws the whole form, one copy row, and the recent list at once, with only Add title disabled (steps 2 and 3)", () => {
   const html = page("/titles/new", "/titles/new", createElement(AddTitlePage));
 
   expect(html).toContain(">Add title</h1>");
@@ -77,7 +74,10 @@ test("the add title page draws the whole form, one copy row, and the recent list
     "Language",
     "Binding",
   ]) {
-    expect(html).toMatch(new RegExp(`<label\\b[^>]*>${label}</label>`));
+    // A required field's label ends with its mark " *" (FE-007).
+    expect(html).toMatch(
+      new RegExp(`<label\\b[^>]*>${label}(<span[^>]*>\\*</span>)?</label>`),
+    );
   }
   expect(html).toContain("Cover photo");
   expect(button(html, "Add cover photo")).not.toBe("");
@@ -98,7 +98,7 @@ test("the add title page draws the whole form, one copy row, and the recent list
   }
   expect(html).not.toContain("Loading");
   expect(html).not.toContain("This field is required.");
-  expectNothingDisabled(html);
+  expectOnlySaveDisabled(html, "Add title", fillInFieldsReason);
 });
 
 test("no material types shows the message in place of the form; a failed list shows Try again above it (step 4)", () => {
@@ -126,7 +126,7 @@ test("no material types shows the message in place of the form; a failed list sh
   expect(failed.indexOf(">Try again</button>")).toBeLessThan(
     failed.indexOf("<form"),
   );
-  expectNothingDisabled(failed);
+  expectOnlySaveDisabled(failed, "Add title", fillInFieldsReason);
 });
 
 const mayHaveBeenAdded =
@@ -164,7 +164,7 @@ test("after a refused title, the form's failure has no line about Recently added
   expect(html).not.toContain("Recently added titles");
 });
 
-test("the title's page draws its labels, cover box, copies, and Add a copy at once, with nothing disabled (step 10)", () => {
+test("the title's page draws its labels, cover box, copies, and Add a copy at once, with only Add copy disabled (step 10)", () => {
   const html = page("/titles/42", "/titles/:id", createElement(TitlePage));
 
   expect(html).toContain(">Title</h1>");
@@ -177,7 +177,7 @@ test("the title's page draws its labels, cover box, copies, and Add a copy at on
   expect(button(html, "Add copy")).toMatch(/type="submit"/);
   expect(html).not.toContain("Title added");
   expect(html).not.toContain("Loading");
-  expectNothingDisabled(html);
+  expectOnlySaveDisabled(html, "Add copy", fillInFieldsReason);
 });
 
 test("after an add, the title's page shows Title added (step 7)", () => {

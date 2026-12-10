@@ -20,10 +20,16 @@ import {
 } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
+import {
+  changedFields,
+  saveBlockedReason,
+  shownProblems,
+  type FormKind,
+  type Problems,
+} from "@/lib/saveButton";
 import {
   chosenFee,
-  failureAfterCheckStop,
-  firstProblemField,
   focusAfterFailedAdd,
   formOrder,
   patronFormProblems,
@@ -32,18 +38,20 @@ import {
   type FocusAfterFailedAdd,
   type PatronField,
   type PatronFormValues,
-  type Problems,
 } from "./addPatronForm";
 import type { PatronGroup, PatronType, NewPatron } from "./answers";
 import { formatFee } from "./display";
 
 /**
- * The patron form, which the add patron page (brief 003, part 2, steps 1 to 7,
- * and brief 005, part 2) and the edit patron page (brief 009, part 2) share.
+ * The patron form, which the add patron page (brief 003, part 2, steps 1 to 7)
+ * and the edit patron page (brief 009, part 2) share. It follows FE-007
+ * (brief 015, part 2, step 6).
  */
 
 /** What differs between the add patron form and the edit patron form. */
 export interface PatronFormKind {
+  /** Whether the form changes a saved record, rather than adding one. */
+  edits: boolean;
   /** The form's accessible name. */
   name: string;
   /** The text of the form's button. */
@@ -58,17 +66,13 @@ export interface PatronFormKind {
   patronTypeSetsExpiry: boolean;
 }
 
-/** Where the focus goes next: the first field that fails a check (brief 005), or the place that a failed request chose. */
-type FocusRequest =
-  | { kind: "check"; field: PatronField }
-  | { kind: "failed-add"; focus: FocusAfterFailedAdd };
-
 /** Marks the element that holds a field's label, control, and message. */
 const fieldAttribute = "data-patron-field";
 
 /**
- * The patron form with its failure panel. It checks the form, sends it with
- * `save`, and shows the answer. After a success it calls `onSaved`, unless
+ * The patron form with its failure panel. It checks each field as staff change
+ * it, enables its button only when it can save, sends it with `save`, and
+ * shows the answer. After a success it calls `onSaved`, unless
  * staff have left the page meanwhile.
  */
 export function PatronForm<Saved>({
@@ -90,17 +94,21 @@ export function PatronForm<Saved>({
   save: (request: NewPatron) => Promise<Outcome<Saved>>;
   onSaved: (saved: Saved) => void;
 }) {
-  const [values, setValues] = useState<PatronFormValues>(initialValues);
-  // Whether staff have pressed the form's button. From then on, the whole
-  // form is checked on every change (brief 005, part 2, step 4).
-  const [pressed, setPressed] = useState(false);
+  const [saved] = useState<PatronFormValues>(initialValues);
+  const [values, setValues] = useState<PatronFormValues>(saved);
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<
+    ReadonlySet<PatronField>
+  >(() => new Set());
   // The answer of the last request that failed, and the field it names
   // (brief 003, part 2, steps 5 to 7).
   const [failure, setFailure] = useState<Failure | undefined>();
   const [invalidField, setInvalidField] = useState<PatronField | undefined>();
   const [sending, setSending] = useState(false);
   // A new object for each request, so that the same target can be focused again.
-  const [focusRequest, setFocusRequest] = useState<FocusRequest | undefined>();
+  const [focusRequest, setFocusRequest] = useState<
+    FocusAfterFailedAdd | undefined
+  >();
 
   const controls = useRef<Partial<Record<PatronField, HTMLElement | null>>>({});
   // Set at once, before React renders, so that one click is one request.
@@ -115,25 +123,15 @@ export function PatronForm<Saved>({
     };
   }, []);
 
-  // Runs after the messages or the panel are rendered, so that the control or
-  // the panel can take the focus. The form fits a full-size screen; in a lower
-  // window the page scrolls as follows.
+  // Runs after the panel is rendered, so that the control or the panel can
+  // take the focus. After a failed request, the panel above the form is shown
+  // first.
   useEffect(() => {
     if (focusRequest === undefined) {
       return;
     }
-    if (focusRequest.kind === "check") {
-      // The browser's own focus scroll, then the label and the message too.
-      const control = controls.current[focusRequest.field];
-      control?.focus();
-      control
-        ?.closest(`[${fieldAttribute}]`)
-        ?.scrollIntoView({ block: "nearest" });
-      return;
-    }
-    // After a failed request, the panel above the form is shown first.
     window.scrollTo({ top: 0, behavior: "instant" });
-    const { focus } = focusRequest;
+    const focus = focusRequest;
     if (focus.kind === "field") {
       controls.current[focus.field]?.focus({ preventScroll: true });
     } else {
@@ -146,29 +144,32 @@ export function PatronForm<Saved>({
     value: PatronFormValues[Field],
   ) {
     // Choosing a patron type, or changing Date enrolled, can also set Expiry
-    // Date from the membership length (brief 004, part 2, step 10). Nothing
-    // changes while the form waits for an answer.
-    const sending = sendingNow.current;
-    setValues((current) =>
-      valuesAfterChange(current, field, value, patronTypes, {
-        sending,
-        patronTypeSetsExpiry: kind.patronTypeSetsExpiry,
-      }),
-    );
+    // date from the membership length (brief 004, part 2, step 10). Nothing
+    // changes while the form waits for an answer. A field that the change
+    // sets counts as changed by staff, so that its message shows.
+    const next = valuesAfterChange(values, field, value, patronTypes, {
+      sending: sendingNow.current,
+      patronTypeSetsExpiry: kind.patronTypeSetsExpiry,
+    });
+    setValues(next);
+    const touched = changedFields(formOrder, next, values);
+    if (touched.size > 0) {
+      setChangedByStaff((current) => new Set([...current, ...touched]));
+    }
   }
+
+  const problems = patronFormProblems(values);
+  const changed = changedFields(formOrder, values, saved);
+  const formKind: FormKind = kind.edits
+    ? { kind: "edit", changed: changed.size > 0 }
+    : { kind: "add" };
+  const blockedReason = saveBlockedReason(formKind, problems);
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sendingNow.current) {
-      return;
-    }
-
-    setPressed(true);
-    const first = firstProblemField(formOrder, patronFormProblems(values));
-    if (first !== undefined) {
-      setFailure(failureAfterCheckStop(failure));
-      setInvalidField(undefined);
-      setFocusRequest({ kind: "check", field: first });
+    // The button is disabled while the form cannot save, and then Enter in
+    // a field does not submit the form either.
+    if (sendingNow.current || blockedReason !== undefined) {
       return;
     }
 
@@ -192,7 +193,7 @@ export function PatronForm<Saved>({
     setSending(false);
     setFailure(outcome.failure);
     setInvalidField(focus.kind === "field" ? focus.field : undefined);
-    setFocusRequest({ kind: "failed-add", focus });
+    setFocusRequest(focus);
   }
 
   return (
@@ -214,8 +215,10 @@ export function PatronForm<Saved>({
           kind={kind}
           cancelTo={cancelTo}
           values={values}
-          problems={pressed ? patronFormProblems(values) : {}}
+          problems={shownProblems(problems, changedByStaff, formKind)}
           invalidField={invalidField}
+          changed={kind.edits ? changed : new Set()}
+          blockedReason={blockedReason}
           sending={sending}
           patronTypes={patronTypes}
           groups={groups}
@@ -255,7 +258,7 @@ export function SaveFailure({
 /**
  * The fields of the patron form and its button, as the form's state says.
  * While the form waits for an answer, every field is read-only with its normal
- * look, and nothing is disabled (brief 005, part 2, steps 1 and 6).
+ * look (FE-007).
  */
 export function PatronFields({
   kind,
@@ -263,6 +266,8 @@ export function PatronFields({
   values,
   problems,
   invalidField,
+  changed,
+  blockedReason,
   sending,
   patronTypes,
   groups,
@@ -272,10 +277,14 @@ export function PatronFields({
   kind: PatronFormKind;
   cancelTo?: string | undefined;
   values: PatronFormValues;
-  /** The message of each field that fails a check (brief 005, part 3). */
+  /** The message that each field shows (FE-007). */
   problems: Problems<PatronField>;
   /** The field that the backend's answer named (brief 003, part 2, step 5). */
   invalidField: PatronField | undefined;
+  /** The fields that differ from the saved record, which are tinted. */
+  changed: ReadonlySet<PatronField>;
+  /** Why the button is disabled, or `undefined` while it is enabled. */
+  blockedReason: string | undefined;
   sending: boolean;
   patronTypes: PatronType[];
   groups: PatronGroup[];
@@ -299,6 +308,7 @@ export function PatronFields({
     return {
       id: controlId(field),
       ref: register(field),
+      "data-changed": changed.has(field) || undefined,
       "aria-invalid": isInvalid(field),
       "aria-describedby":
         describedBy.length > 0 ? describedBy.join(" ") : undefined,
@@ -311,9 +321,20 @@ export function PatronFields({
       </p>
     );
 
-  const textField = (field: PatronField, label: string, required: boolean) => (
-    <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: field }}>
-      <Label htmlFor={controlId(field)}>{label}</Label>
+  const textField = (
+    field: PatronField,
+    label: string,
+    required: boolean,
+    className = "",
+  ) => (
+    <div
+      className={`flex flex-col gap-1.5 ${className}`}
+      {...{ [fieldAttribute]: field }}
+    >
+      <Label htmlFor={controlId(field)}>
+        {label}
+        {required && <RequiredMark />}
+      </Label>
       <Input
         type="text"
         value={values[field]}
@@ -330,7 +351,10 @@ export function PatronFields({
 
   const dateField = (field: "dateEnrolled" | "expiryDate", label: string) => (
     <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: field }}>
-      <Label htmlFor={controlId(field)}>{label}</Label>
+      <Label htmlFor={controlId(field)}>
+        {label}
+        <RequiredMark />
+      </Label>
       <Input
         type="date"
         value={values[field]}
@@ -351,10 +375,12 @@ export function PatronFields({
   const genderLabelId = `${formId}-gender-label`;
   const noteHintId = `${formId}-note-hint`;
 
-  // Four columns, filled row by row in the order of brief 003, part 2, step 1,
-  // so that the whole form fits a full-size screen.
+  const blockedLineId = `${formId}-blocked`;
+
+  // As many columns as fit, each at least 190px wide, filled row by row in
+  // the order of brief 003, part 2, step 1 (brief 015, part 2, step 2).
   return (
-    <div className="grid grid-cols-4 items-start gap-x-6 gap-y-2.5">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
       {textField("firstName", "First name", true)}
       {textField("lastName", "Last name", true)}
       {textField("chineseName", "Chinese name", false)}
@@ -365,7 +391,10 @@ export function PatronFields({
         className="flex flex-col gap-1.5"
         {...{ [fieldAttribute]: "patronTypeId" }}
       >
-        <Label htmlFor={controlId("patronTypeId")}>Patron type</Label>
+        <Label htmlFor={controlId("patronTypeId")}>
+          Patron type
+          <RequiredMark />
+        </Label>
         {/* Until the lists arrive, each list holds only its placeholder
             (brief 005, part 2, step 5). A select has no read-only state: a
             change while the form waits is ignored. */}
@@ -402,7 +431,10 @@ export function PatronFields({
         className="flex flex-col gap-1.5"
         {...{ [fieldAttribute]: "groupId" }}
       >
-        <Label htmlFor={controlId("groupId")}>Group</Label>
+        <Label htmlFor={controlId("groupId")}>
+          Group
+          <RequiredMark />
+        </Label>
         <NativeSelect
           value={values.groupId}
           onChange={(event) => {
@@ -426,8 +458,9 @@ export function PatronFields({
         className="flex flex-col gap-1.5"
         {...{ [fieldAttribute]: "gender" }}
       >
-        <span id={genderLabelId} className="text-label">
+        <span id={genderLabelId} className="flex gap-2 text-label">
           Gender
+          <RequiredMark />
         </span>
         <RadioGroup
           value={values.gender}
@@ -443,7 +476,8 @@ export function PatronFields({
           aria-describedby={
             problems.gender === undefined ? undefined : messageId("gender")
           }
-          className="flex gap-6"
+          data-changed={changed.has("gender") || undefined}
+          className="flex h-9 items-center gap-6 rounded-md px-2 data-changed:bg-changed"
         >
           <Label className="cursor-pointer font-normal">
             <RadioGroupItem
@@ -465,7 +499,7 @@ export function PatronFields({
       {textField("mobile", "Mobile", true)}
       {textField("email", "Email", false)}
 
-      <fieldset className="col-span-4 grid grid-cols-4 gap-x-6 gap-y-2.5">
+      <fieldset className="col-span-full grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-6 gap-y-2.5">
         <legend className="mb-1.5 text-label">Address</legend>
         <Input
           type="text"
@@ -489,14 +523,15 @@ export function PatronFields({
           }}
           {...marks("addressLine2")}
         />
-        {textField("city", "City", false)}
+        {/* City starts the row below the two address lines. */}
+        {textField("city", "City", false, "col-start-1")}
         {textField("state", "State", false)}
         {textField("postcode", "Postcode", false)}
         {textField("country", "Country", false)}
       </fieldset>
 
       <div
-        className="col-span-4 flex flex-col gap-1.5"
+        className="col-span-full flex flex-col gap-1.5"
         {...{ [fieldAttribute]: "note" }}
       >
         <div className="flex items-baseline gap-3">
@@ -518,8 +553,16 @@ export function PatronFields({
         {message("note")}
       </div>
 
-      <div className="col-span-4 flex items-center gap-4">
-        <Button type="submit">{kind.submitLabel}</Button>
+      <div className="col-span-full flex items-center gap-4">
+        <Button
+          type="submit"
+          disabled={blockedReason !== undefined}
+          aria-describedby={
+            blockedReason === undefined ? undefined : blockedLineId
+          }
+        >
+          {kind.submitLabel}
+        </Button>
         {cancelTo !== undefined && (
           <Link
             to={cancelTo}
@@ -528,6 +571,7 @@ export function PatronFields({
             Cancel
           </Link>
         )}
+        <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
         {sending && (
           <p role="status" className="text-muted-foreground">
             {kind.sendingLine}

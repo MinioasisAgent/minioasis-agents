@@ -16,6 +16,7 @@ import { PatronForm, type PatronFormKind } from "@/patrons/PatronForm";
 
 /** The edit patron form of brief 009, part 2, step 2. */
 export const editPatronKind: PatronFormKind = {
+  edits: true,
   name: "Edit patron",
   submitLabel: "Save changes",
   sendingLine: "Saving…",
@@ -31,7 +32,7 @@ export function EditPatronPage() {
   const { id = "" } = useParams();
 
   return (
-    <div className="flex max-w-7xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h1 className="text-page-title">Edit patron</h1>
       {/* A new key for each patron, so that nothing of another patron stays. */}
       <EditPatronLoader key={id} id={id} />

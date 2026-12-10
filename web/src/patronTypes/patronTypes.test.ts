@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { Failure } from "@/api/failure";
-import { firstProblemField } from "@/patrons/addPatronForm";
 import type { PatronType } from "@/patrons/answers";
 import {
   addFields,
@@ -129,16 +128,6 @@ describe("patronTypeProblems", () => {
         renewals: "",
       }),
     ).toEqual({ renewals: required });
-  });
-
-  test("the first problem in the order of the form takes the focus", () => {
-    const problems = patronTypeProblems(addFields, {
-      ...filledAdd,
-      finePerDay: "",
-      loanDays: "400",
-      enrolmentFee: "-1",
-    });
-    expect(firstProblemField(addFields, problems)).toBe("enrolmentFee");
   });
 
   // Each range of brief 004, part 3, at its two ends and just beyond them.

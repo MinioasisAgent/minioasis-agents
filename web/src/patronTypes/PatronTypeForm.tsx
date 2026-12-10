@@ -14,11 +14,13 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import {
-  failureAfterCheckStop,
-  firstProblemField,
-  type Problems,
-} from "@/patrons/addPatronForm";
+  changedFields,
+  saveBlockedReason,
+  shownProblems,
+  type FormKind,
+} from "@/lib/saveButton";
 import { cn } from "@/lib/utils";
 import {
   fieldLabels,
@@ -30,6 +32,8 @@ import {
 
 export interface PatronTypeFormProps<Field extends AddField> {
   title: string;
+  /** Whether the form changes a saved record, rather than adding one. */
+  edits: boolean;
   /** The fields that staff fill in, in the form's order. */
   fields: readonly Field[];
   initialValues: FormValues<Field>;
@@ -54,17 +58,17 @@ export interface PatronTypeFormProps<Field extends AddField> {
 }
 
 /**
- * The Add and the Change form of brief 004, part 2: the checks of the form
- * (brief 005), the waiting state, and the panel that shows a failure. They
- * follow brief 003's add patron form: the failure is shown by its
- * FailureAlert, which panel stays after a submit stops on a check is its
- * `failureAfterCheckStop`, and after a failure the focus goes to the field
- * that the answer names, or else to the panel. The difference is the place:
+ * The Add and the Change form of brief 004, part 2: the checks of each field
+ * as staff change it and the save button of FE-007, the waiting state, and
+ * the panel that shows a failure. They follow brief 003's add patron form:
+ * the failure is shown by its FailureAlert, and after a failure the focus
+ * goes to the field that the answer names, or else to the panel. The difference is the place:
  * these forms are in a modal dialog that scrolls on its own, so the dialog,
  * not the window, is scrolled to show the panel.
  */
 export function PatronTypeForm<Field extends AddField>({
   title,
+  edits,
   fields,
   initialValues,
   submitLabel,
@@ -79,10 +83,12 @@ export function PatronTypeForm<Field extends AddField>({
   onSaved,
 }: PatronTypeFormProps<Field>) {
   const formId = useId();
-  const [values, setValues] = useState(initialValues);
-  // Whether staff have pressed the form's button. From then on, the whole
-  // form is checked on every change (brief 005, part 2, step 4).
-  const [pressed, setPressed] = useState(false);
+  const [saved] = useState(initialValues);
+  const [values, setValues] = useState(saved);
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<Field>>(
+    () => new Set(),
+  );
   // The answer of the last request that failed, and the field it names.
   const [failure, setFailure] = useState<Failure>();
   const [invalidField, setInvalidField] = useState<Field>();
@@ -93,7 +99,6 @@ export function PatronTypeForm<Field extends AddField>({
   // a second request at once is what can store a rule twice in Koha (brief
   // 004, part 8).
   const [focusRequest, setFocusRequest] = useState<{
-    kind: "check" | "failed";
     field: Field | undefined;
   }>();
   const inputs = useRef(new Map<Field, HTMLElement>());
@@ -102,8 +107,8 @@ export function PatronTypeForm<Field extends AddField>({
   // Set at once, before React renders, so that one click is one request.
   const sending = useRef(false);
 
-  // Runs after the render that showed the messages or the panel, so that the
-  // field or the panel can take the focus.
+  // Runs after the render that showed the panel, so that the field or the
+  // panel can take the focus.
   useEffect(() => {
     if (focusRequest === undefined) {
       return;
@@ -112,38 +117,27 @@ export function PatronTypeForm<Field extends AddField>({
       focusRequest.field === undefined
         ? undefined
         : inputs.current.get(focusRequest.field);
-    if (focusRequest.kind === "failed") {
-      // The panel above the form is shown first: the dialog scrolls to its
-      // top, where the title and the panel are.
-      form.current
-        ?.closest('[data-slot="dialog-content"]')
-        ?.scrollTo({ top: 0, behavior: "instant" });
-      if (control === undefined) {
-        panel.current?.focus({ preventScroll: true });
-        return;
-      }
-      control.focus({ preventScroll: true });
-    } else {
-      control?.focus();
+    // The panel above the form is shown first: the dialog scrolls to its
+    // top, where the title and the panel are.
+    form.current
+      ?.closest('[data-slot="dialog-content"]')
+      ?.scrollTo({ top: 0, behavior: "instant" });
+    if (control === undefined) {
+      panel.current?.focus({ preventScroll: true });
+      return;
     }
+    control.focus({ preventScroll: true });
     // The field that has the focus is in view, with its label and message.
     control
-      ?.closest("[data-field]")
+      .closest("[data-field]")
       ?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [focusRequest]);
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending.current) {
-      return;
-    }
-
-    setPressed(true);
-    const first = firstProblemField(fields, patronTypeProblems(fields, values));
-    if (first !== undefined) {
-      setFailure(failureAfterCheckStop(failure));
-      setInvalidField(undefined);
-      setFocusRequest({ kind: "check", field: first });
+    // The button is disabled while the form cannot save, and then Enter in
+    // a field does not submit the form either.
+    if (sending.current || blockedReason !== undefined) {
       return;
     }
 
@@ -164,7 +158,7 @@ export function PatronTypeForm<Field extends AddField>({
     const field = fieldOfFailure(outcome.failure, fields);
     setFailure(outcome.failure);
     setInvalidField(field);
-    setFocusRequest({ kind: "failed", field });
+    setFocusRequest({ field });
   }
 
   function change(field: Field, value: string) {
@@ -173,11 +167,19 @@ export function PatronTypeForm<Field extends AddField>({
       return;
     }
     setValues((previous) => ({ ...previous, [field]: value }));
+    if (value !== values[field]) {
+      setChangedByStaff((current) => new Set([...current, field]));
+    }
   }
 
-  const problems: Problems<Field> = pressed
-    ? patronTypeProblems(fields, values)
-    : {};
+  const allProblems = patronTypeProblems(fields, values);
+  const changed = changedFields(fields, values, saved);
+  const formKind: FormKind = edits
+    ? { kind: "edit", changed: changed.size > 0 }
+    : { kind: "add" };
+  const blockedReason = saveBlockedReason(formKind, allProblems);
+  const problems = shownProblems(allProblems, changedByStaff, formKind);
+  const blockedLineId = `${formId}-blocked`;
 
   return (
     <>
@@ -204,7 +206,7 @@ export function PatronTypeForm<Field extends AddField>({
         <div className="flex flex-col gap-4">
           {beforeFields}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4">
             {fields.map((field) => {
               const id = `${formId}-${field}`;
               const messageId = `${id}-message`;
@@ -215,10 +217,13 @@ export function PatronTypeForm<Field extends AddField>({
                   data-field={field}
                   className={cn(
                     "flex flex-col gap-1.5",
-                    field === "name" && "col-span-2",
+                    field === "name" && "col-span-full",
                   )}
                 >
-                  <Label htmlFor={id}>{fieldLabels[field]}</Label>
+                  <Label htmlFor={id}>
+                    {fieldLabels[field]}
+                    <RequiredMark />
+                  </Label>
                   <Input
                     ref={(element) => {
                       if (element === null) {
@@ -234,6 +239,7 @@ export function PatronTypeForm<Field extends AddField>({
                       : { type: "number", inputMode: "decimal", step: "any" })}
                     value={values[field]}
                     readOnly={busy}
+                    data-changed={(edits && changed.has(field)) || undefined}
                     onChange={(event) => {
                       change(field, event.target.value);
                     }}
@@ -260,6 +266,7 @@ export function PatronTypeForm<Field extends AddField>({
           {noteAboveSubmit}
 
           <div className="flex flex-row items-center justify-end gap-2">
+            <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
             {busy && (
               <p role="status" className="mr-2 text-muted-foreground">
                 Saving…
@@ -268,7 +275,15 @@ export function PatronTypeForm<Field extends AddField>({
             <DialogClose render={<Button variant="outline" />}>
               Close
             </DialogClose>
-            <Button type="submit">{submitLabel}</Button>
+            <Button
+              type="submit"
+              disabled={blockedReason !== undefined}
+              aria-describedby={
+                blockedReason === undefined ? undefined : blockedLineId
+              }
+            >
+              {submitLabel}
+            </Button>
           </div>
         </div>
       </form>

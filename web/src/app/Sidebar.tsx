@@ -10,7 +10,7 @@ import {
 import { NavLink } from "react-router";
 
 const entryClassName =
-  "flex h-8 items-center gap-2 rounded-md px-2 text-body text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand";
+  "flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-body whitespace-nowrap text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand";
 
 // A group's heading names its list (aria-labelledby), so a screen reader
 // announces the group, for example "Patrons, list, 1 item".

@@ -66,7 +66,8 @@ function TableCell({ className, ...props }: ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
-      className={cn("p-3 align-middle whitespace-nowrap", className)}
+      // 6px above and below the text (brief 015, part 2, step 2).
+      className={cn("px-3 py-1.5 align-middle whitespace-nowrap", className)}
       {...props}
     />
   );
