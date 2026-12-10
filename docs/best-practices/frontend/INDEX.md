@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-10
 
 # Frontend
 
@@ -15,4 +15,5 @@ Read the "When to use it" column, and open only the rule files that apply to you
 | [`FE-004`](FE-004.md) | Serve the frontend and the API through nginx on one address | When you change nginx, the address, or how the frontend reaches the backend. |
 | [`FE-005`](FE-005.md) | Take the API's types from the contract | When the frontend calls the API or needs a type of its data. |
 | [`FE-006`](FE-006.md) | Test only the logic that the frontend owns | When you decide whether frontend code needs a test. |
-| [`FE-007`](FE-007.md) | Show every form problem at once, and never grey out a button | When you build a form, a button, or what a screen does while it waits for an answer. |
+| [`FE-007`](FE-007.md) | Check each field as staff change it, and enable a save button only when its form is valid | When you build a form, a button, or what a screen does while it waits for an answer. |
+| [`FE-008`](FE-008.md) | Show a list that can grow one page at a time, sized to the window | When a screen shows a list of records that has no fixed upper limit, such as patrons, titles, or returns. |

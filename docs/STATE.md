@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-10
 
 # State
 
@@ -27,7 +27,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 Each brief describes what its feature does; the code and `docs/running.md` say how to run it.
 
 - **Backend** (`backend/`): the four projects of `AR-001`, each with a `.Tests` project (xUnit v3), and `scripts/preflight.sh`. Since brief 012, `scripts/preflight.sh` and CI's `backend` job start a throwaway storage with `scripts/test-storage.sh`, because the tests of `Minioasis.Files` run against a real storage. The connection to Koha (client-credentials token, deadline, bearer and charset handlers), the API error contract with `backend/Minioasis.Api/Resources/errors.en.json`, and staff access control (Cloudflare Access JWT, one configured email).
-- **Frontend** (`web/`): the tools of `FE-001`, the app shell, the API client (`web/src/api/client.ts`) with the 401 rule of `FE-004`, the add member page, the member page, the member types page, the find member page, the return books page (`/returns`, in the sidebar group "Circulation"), and the edit member page (`/members/{id}/edit`), which shares its form with the add member page (`web/src/members/MemberForm.tsx`). Since brief 013, the sidebar group "Catalogue" holds the add title page (`/titles/new`), and each title has its own page (`/titles/{id}`) with its copies and its cover photo. Since brief 014, staff edit a title on `/titles/{id}/edit`, which shares the title fields with the add title page (`web/src/titles/TitleFields.tsx`), and edit or remove each copy, or remove a title without copies, on the title's page. Since brief 005, the add member and member type forms check every field at once when staff press their button, and no control on them is ever disabled (`FE-007`).
+- **Frontend** (`web/`): the tools of `FE-001`, the app shell, the API client (`web/src/api/client.ts`) with the 401 rule of `FE-004`, the add member page, the member page, the member types page, the find member page, the return books page (`/returns`, in the sidebar group "Circulation"), and the edit member page (`/members/{id}/edit`), which shares its form with the add member page (`web/src/members/MemberForm.tsx`). Since brief 013, the sidebar group "Catalogue" holds the add title page (`/titles/new`), and each title has its own page (`/titles/{id}`) with its copies and its cover photo. Since brief 014, staff edit a title on `/titles/{id}/edit`, which shares the title fields with the add title page (`web/src/titles/TitleFields.tsx`), and edit or remove each copy, or remove a title without copies, on the title's page. Since brief 005, the add member and member type forms check every field at once when staff press their button. The rule `FE-007` changed on 2026-12-10, and brief 015 brings the forms in line with it.
 - **Features built:** brief 001 get item, 002 staff access control, 003 add member, 004 manage member types, 005 instant form checks, 006 find member, 007 lend a book, 008 return books, 009 edit member, 012 cover photo of a title, 013 add a title and its copies, 014 edit a title and edit or remove a copy. Each waits for transfer from its `ready/` branch.
 - **Deployment** (2026-12-05): `docker-compose.yml`, `backend/Dockerfile`, `web/Dockerfile`, `web/nginx/minioasis.conf`, and `.env.example`; both containers use the machine's network and listen on `127.0.0.1` only. Since brief 012, Compose also runs the storage (`storage` and `storage-db`) on its own Docker network, published only on `127.0.0.1:5100`, and `.env` needs four more secrets (`docs/deploying.md`).
 - **Test Koha data:** the categories `FREE` (fee 0) and `SPIKE` (fee 30), and the `Bsort1` value `Family`, which the test Koha checks rely on. `JOINTCHECK` stays until the maintainer deletes it.
@@ -36,7 +36,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- "Find a book" (brief 010) is not written yet. It will add the search for titles.
+- Briefs 015, 018, 016, 017, 019, and 010 (the staff UI changes of 2026-12-10) are `approved` (2026-12-10), with the rules `FE-007` (changed), `FE-008`, and `EX-014`. They are built in this order, each in its own thread and branch. Their contract changes are made in each build (brief 015, decision 6).
 
 ## Recent decisions
 
@@ -53,7 +53,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Open questions for the maintainer
 
-- **How the cover photos are backed up (brief 012).** The maintainer decided on 2026-12-09 that the photos have no backup for now. A backup needs the storage's folder and its database together, because the database maps the generated file names on disk. It must be settled before brief 012 reaches production.
+- **How the cover photos are backed up (brief 012).** The maintainer decided on 2026-12-09 that the photos have no backup for now. A backup needs the storage's folder and its database together, because the database maps the generated file names on disk. It must be settled before brief 012 reaches production. The portraits of brief 018 are stored in the same storage and need the same backup.
 - **The one-time setup** in `docs/transfer.md`, section 2: is the `needs-human` label created, is `GoldBeluga` a collaborator, and is branch protection set?
 - **How the deployment files first reach production.** They are on `master` since their merge, but no existing `ready/*` branch holds them: `ready/001-get-item` to `ready/004-manage-member-types` were cut before it. So production receives them with the transfer of the next `ready/*` branch, which is cut from `master`. Until then, production cannot be deployed with `docs/deploying.md`; after it, the production repository's workflow must also have published its two images, and they must be set to public (`docs/deploying.md`, section 3). Whether the maintainer waits for that transfer or wants the files transferred on their own is the maintainer's decision.
 - **Calling the API in local development.** Vite's development server passes `/api/` to the backend, but after brief 002 the backend refuses every call without a Cloudflare Access token, and nothing in development adds one. So in development every API call gets 401, and a screen that calls the API cannot be tried locally against a real backend. The application holds no development mode (brief 002, part 4). The stand-in for Cloudflare Access in `tools/browser-check/` can supply a token (`docs/running.md`). Whether developers need more is the maintainer's decision.
