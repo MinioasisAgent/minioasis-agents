@@ -10,7 +10,7 @@ type View =
 
 /**
  * The photo cell of a list's row: a cover (brief 012, part 2, step 7) or a
- * portrait (brief 018, part 2, step 8), in a small grey box at most 40px high
+ * portrait (brief 018, part 2, step 8), in a small grey box 40px high
  * (brief 015, part 2, step 2). Without a photo, the box widens to fit its line
  * of text. Each cell loads its own thumbnail, so a failure affects only its
  * own cell. `load` must be the same function on every render.
@@ -62,7 +62,10 @@ export function StoredThumbnail<Id extends string | null>({
   const view: View = loaded?.id === id ? loaded.view : { kind: "loading" };
 
   return (
-    <div className="inline-flex h-10 min-w-8 items-center justify-center overflow-hidden rounded-sm border border-border bg-muted">
+    // A block-level box of a fixed 40px height, so that every state gives the
+    // row the same height, which the page size relies on (FE-008). An inline
+    // box would sit on the text's baseline and make the row taller.
+    <div className="flex h-10 w-fit min-w-8 items-center justify-center overflow-hidden rounded-sm border border-border bg-muted">
       {view.kind === "photo" && (
         <img
           src={view.url}

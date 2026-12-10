@@ -11,6 +11,7 @@ import {
   rememberPatrons,
   rememberedPatrons,
   totalText,
+  typingDelayMs,
   type PatronsListState,
 } from "./patronsList";
 
@@ -209,4 +210,10 @@ describe("Back to the page (step 9)", () => {
     });
     expect(rememberedPatrons("other")).toBeUndefined();
   });
+});
+
+test("the page asks for the list 300 milliseconds after the last key (step 3)", () => {
+  // The tests run without a DOM, so they cannot type into the page; the page
+  // waits exactly this long before it asks.
+  expect(typingDelayMs).toBe(300);
 });

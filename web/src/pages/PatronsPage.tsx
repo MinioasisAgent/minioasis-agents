@@ -222,7 +222,11 @@ function PatronsList({ entry }: { entry: string }) {
   );
 }
 
-/** One page of patrons (step 4). A click anywhere on a row opens the patron's page. */
+/**
+ * One page of patrons (step 4). The name is the link to the patron's page.
+ * Nothing covers the row, so that staff can select a row's text and the whole
+ * note shows when the pointer rests on it.
+ */
 function PatronsTable({
   list,
   busy,
@@ -249,10 +253,8 @@ function PatronsTable({
           <TableRow
             key={row.id}
             className={cn(
-              "relative cursor-pointer has-[a:focus-visible]:bg-muted/50",
               // Every cell of an expired patron's row is light red.
-              row.expired &&
-                "bg-destructive/10 hover:bg-destructive/15 has-[a:focus-visible]:bg-destructive/15",
+              row.expired && "bg-destructive/10 hover:bg-destructive/15",
             )}
           >
             <TableCell className="text-right text-muted-foreground tabular-nums">
@@ -262,10 +264,9 @@ function PatronsTable({
               <PortraitThumbnail patronId={row.id} />
             </TableCell>
             <TableCell>
-              {/* The link covers the whole row. */}
               <Link
                 to={`/patrons/${encodeURIComponent(row.id)}`}
-                className="font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
+                className="font-medium text-brand underline-offset-4 hover:underline"
               >
                 {row.name}
               </Link>
