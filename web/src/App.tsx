@@ -4,9 +4,9 @@ import { AddPatronPage } from "@/pages/AddPatronPage";
 import { AddTitlePage } from "@/pages/AddTitlePage";
 import { EditPatronPage } from "@/pages/EditPatronPage";
 import { EditTitlePage } from "@/pages/EditTitlePage";
-import { FindPatronPage } from "@/pages/FindPatronPage";
 import { HomePage } from "@/pages/HomePage";
 import { PatronPage } from "@/pages/PatronPage";
+import { PatronsPage } from "@/pages/PatronsPage";
 import { PatronTypesPage } from "@/pages/PatronTypesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { ReturnBooksPage } from "@/pages/ReturnBooksPage";
@@ -19,7 +19,7 @@ import { TitlePage } from "@/pages/TitlePage";
 export const pageRoutes = (
   <>
     <Route index element={<HomePage />} />
-    <Route path="patrons" element={<FindPatronPage />} />
+    <Route path="patrons" element={<PatronsPage />} />
     <Route path="patrons/new" element={<AddPatronPage />} />
     <Route path="patrons/:id" element={<PatronPage />} />
     <Route path="patrons/:id/edit" element={<EditPatronPage />} />

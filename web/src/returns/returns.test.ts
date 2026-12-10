@@ -4,7 +4,7 @@ import type { Outcome } from "@/api/settle";
 import { dash } from "@/patrons/display";
 import {
   isBookReturn,
-  isRecentReturns,
+  isRecentReturnPage,
   type BookReturn,
   type RecentReturn,
 } from "./answers";
@@ -318,24 +318,45 @@ describe("Recent returns", () => {
     expect(after[0]?.key).not.toBe(earlier[0]?.key);
   });
 
-  test("a reload keeps the rows shown until the new list arrives", () => {
-    const loaded: ReturnsList = { state: "loaded", returns: [recent] };
+  const query = { page: 2, pageSize: 20 };
+
+  test("a loaded page keeps its page number and size, for the # column and the paging line", () => {
+    expect(
+      nextReturns(loadingReturns, {
+        kind: "load-ended",
+        query,
+        outcome: { ok: true, data: { total: 57, returns: [recent] } },
+      }),
+    ).toEqual({
+      state: "loaded",
+      shown: { page: 2, pageSize: 20, total: 57, returns: [recent] },
+    });
+  });
+
+  test("a reload keeps the page shown until the new page arrives", () => {
+    const shown = { page: 2, pageSize: 20, total: 57, returns: [recent] };
+    const loaded: ReturnsList = { state: "loaded", shown };
 
     expect(nextReturns(loaded, { kind: "load-started" })).toEqual({
       state: "loading",
-      returns: [recent],
+      shown,
     });
     expect(
       nextReturns(loaded, {
         kind: "load-ended",
-        outcome: { ok: true, data: [] },
+        query: { page: 1, pageSize: 20 },
+        outcome: { ok: true, data: { total: 0, returns: [] } },
       }),
-    ).toEqual({ state: "loaded", returns: [] });
+    ).toEqual({
+      state: "loaded",
+      shown: { page: 1, pageSize: 20, total: 0, returns: [] },
+    });
   });
 
   test("a failed load shows the failure, and Try again starts from an empty table", () => {
     const failed = nextReturns(loadingReturns, {
       kind: "load-ended",
+      query,
       outcome: { ok: false, failure: noAnswer },
     });
 
@@ -359,14 +380,26 @@ describe("the shape of the answers", () => {
         },
       }),
     ).toBe(true);
-    expect(isRecentReturns([recent, { ...recent, patron: null }])).toBe(true);
-    expect(isRecentReturns([])).toBe(true);
+    expect(
+      isRecentReturnPage({
+        total: 2,
+        returns: [recent, { ...recent, patron: null }],
+      }),
+    ).toBe(true);
+    expect(isRecentReturnPage({ total: 0, returns: [] })).toBe(true);
   });
 
   test("an answer of another shape is not usable", () => {
     expect(isBookReturn({ ...bookReturn, reservation: undefined })).toBe(false);
     expect(isBookReturn({ ...bookReturn, barcode: null })).toBe(false);
-    expect(isRecentReturns({ returns: [] })).toBe(false);
-    expect(isRecentReturns([{ ...recent, returnedAt: null }])).toBe(false);
+    expect(isRecentReturnPage([recent])).toBe(false);
+    expect(isRecentReturnPage({ returns: [] })).toBe(false);
+    expect(isRecentReturnPage({ total: "1", returns: [recent] })).toBe(false);
+    expect(
+      isRecentReturnPage({
+        total: 1,
+        returns: [{ ...recent, returnedAt: null }],
+      }),
+    ).toBe(false);
   });
 });
