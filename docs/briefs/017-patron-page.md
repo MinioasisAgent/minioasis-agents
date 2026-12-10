@@ -3,7 +3,7 @@
 
 # 017 — The patron's page, edited in place
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The page writes to Koha, so it is not small. It is not risky, because it reuses the single Koha call of brief 009 to save and the single call of brief 007 to check out, and staff may repeat either.
 - **Changes data in Koha:** yes
 - **Related:** Built after briefs 015, 018, and 016. It replaces the patron's page of brief 003, step 8, and the edit page of brief 009, and it rearranges "Check out" and "Books on loan" of brief 007. Each save keeps the rules of brief 009, and each check-out keeps the rules of brief 007.
