@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import {
   portraitNotSavedTitle,
   readPatronAdded,
   uploadAgainText,
+  withPortraitSaved,
   type PatronAdded,
 } from "@/patrons/patronAdded";
 import {
@@ -35,8 +36,21 @@ import { PatronPortrait } from "@/portraits/PatronPortrait";
  */
 export function PatronPage() {
   const { id = "" } = useParams();
-  const state: unknown = useLocation().state;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state: unknown = location.state;
   const added = readPatronAdded(state);
+
+  // Once a portrait is saved here, the panel about the portrait goes, also
+  // after a reload, because the page's state in the history changes too.
+  function portraitSaved() {
+    if (added?.portraitNotSaved === true) {
+      void navigate(location.pathname, {
+        replace: true,
+        state: withPortraitSaved(state),
+      });
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,7 +70,7 @@ export function PatronPage() {
         </Alert>
       )}
       {/* A new key for each patron, so that nothing of another patron stays. */}
-      <PatronRecordView key={id} id={id} />
+      <PatronRecordView key={id} id={id} onPortraitSaved={portraitSaved} />
     </div>
   );
 }
@@ -89,7 +103,13 @@ function PatronAddedPanel({ added }: { added: PatronAdded }) {
   );
 }
 
-function PatronRecordView({ id }: { id: string }) {
+function PatronRecordView({
+  id,
+  onPortraitSaved,
+}: {
+  id: string;
+  onPortraitSaved: () => void;
+}) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PatronPageState>(loadingPatronPage);
 
@@ -169,7 +189,7 @@ function PatronRecordView({ id }: { id: string }) {
   return (
     <>
       <div className="flex flex-wrap items-start gap-8">
-        <PatronPortrait patronId={id} />
+        <PatronPortrait patronId={id} onSaved={onPortraitSaved} />
         <div className="flex max-w-2xl min-w-80 flex-1 flex-col gap-6">
           {content}
         </div>

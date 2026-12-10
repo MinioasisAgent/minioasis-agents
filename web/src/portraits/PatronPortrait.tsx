@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,9 +41,38 @@ const portraitCalls: StoredPhotoCalls = {
  * 018, part 2, steps 6 and 7). A chosen photo is prepared and saved at once.
  * The page gives each patron a new instance, so that nothing of another
  * patron stays. The rest of the page works whatever happens here.
+ *
+ * `onSaved` runs once, after the first portrait saved here, so that the page
+ * can drop the panel "the portrait was not saved" (step 5). It runs from an
+ * effect, so a save that ends after staff left the patron changes nothing.
  */
-export function PatronPortrait({ patronId }: { patronId: string }) {
-  const portrait = useStoredPhoto(patronId, portraitPhoto, portraitCalls);
+export function PatronPortrait({
+  patronId,
+  onSaved,
+}: {
+  patronId: string;
+  onSaved: () => void;
+}) {
+  const [saved, setSaved] = useState(false);
+  // Only `put` is wrapped. `load` stays the same function, so that no render
+  // loads the portrait again.
+  const calls: StoredPhotoCalls = {
+    ...portraitCalls,
+    put: async (id, photo) => {
+      const outcome = await portraitCalls.put(id, photo);
+      if (outcome.ok) {
+        setSaved(true);
+      }
+      return outcome;
+    },
+  };
+  const portrait = useStoredPhoto(patronId, portraitPhoto, calls);
+  const reportSaved = useEffectEvent(onSaved);
+  useEffect(() => {
+    if (saved) {
+      reportSaved();
+    }
+  }, [saved]);
   const { state } = portrait;
   const { work } = state;
   const [confirming, setConfirming] = useState(false);

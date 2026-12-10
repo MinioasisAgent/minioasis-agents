@@ -4,7 +4,11 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
 import { AddPatronPage } from "@/pages/AddPatronPage";
 import { PatronPage } from "@/pages/PatronPage";
-import { portraitNotSavedTitle, uploadAgainText } from "@/patrons/patronAdded";
+import {
+  portraitNotSavedTitle,
+  uploadAgainText,
+  withPortraitSaved,
+} from "@/patrons/patronAdded";
 import type { PhotoChoice } from "@/photos/usePhotoChoice";
 import { PortraitField } from "./PortraitField";
 
@@ -113,6 +117,24 @@ test("after an add whose portrait was saved, or without one, no portrait panel s
       portraitNotSaved: false,
     },
   });
+
+  expect(html).toContain(">Patron added<");
+  expect(html).not.toContain(portraitNotSavedTitle);
+});
+
+test("after a portrait was saved on the page, a reload shows Patron added without the portrait panel", () => {
+  const html = render(
+    "/patrons/42",
+    "/patrons/:id",
+    PatronPage,
+    withPortraitSaved({
+      patronAdded: {
+        enrolmentFee: 0,
+        enrolmentFeePayment: "none",
+        portraitNotSaved: true,
+      },
+    }),
+  );
 
   expect(html).toContain(">Patron added<");
   expect(html).not.toContain(portraitNotSavedTitle);

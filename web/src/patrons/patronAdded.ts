@@ -59,3 +59,20 @@ export function readPatronAdded(state: unknown): PatronAdded | undefined {
 export const portraitNotSavedTitle =
   "The patron was added, but the portrait was not saved.";
 export const uploadAgainText = "Upload it again here.";
+
+/**
+ * The navigation state after staff saved a portrait on the patron's page. The
+ * panel about the portrait no longer shows, also after a reload, because the
+ * browser keeps this state for the page. The panel "Patron added" stays. A
+ * state that holds no add is returned unchanged.
+ */
+export function withPortraitSaved(state: unknown): unknown {
+  const added = readPatronAdded(state);
+  if (added === undefined) {
+    return state;
+  }
+  return {
+    ...(state as object),
+    patronAdded: { ...added, portraitNotSaved: false },
+  };
+}

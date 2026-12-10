@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 import { isAddedPatron } from "./answers";
-import { patronAddedState, readPatronAdded } from "./patronAdded";
+import {
+  patronAddedState,
+  readPatronAdded,
+  withPortraitSaved,
+} from "./patronAdded";
 
 const added = {
   id: "42",
@@ -25,6 +29,23 @@ test("the state says when the portrait was not saved (brief 018, part 2, step 5)
     enrolmentFeePayment: "recorded",
     portraitNotSaved: true,
   });
+});
+
+test("once a portrait is saved on the patron's page, the state no longer says that it was not saved, and keeps the add", () => {
+  expect(
+    readPatronAdded(withPortraitSaved(patronAddedState(added, true))),
+  ).toEqual({
+    enrolmentFee: 30,
+    enrolmentFeePayment: "recorded",
+    portraitNotSaved: false,
+  });
+});
+
+test.each([
+  ["no state", null],
+  ["a state of another page", { from: "/" }],
+])("saving a portrait leaves %s unchanged", (_, state) => {
+  expect(withPortraitSaved(state)).toBe(state);
 });
 
 test("the state holds no personal data of the patron", () => {
