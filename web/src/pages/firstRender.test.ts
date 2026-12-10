@@ -5,27 +5,32 @@ import { expect, test } from "vitest";
 import { noAnswer } from "@/api/failure";
 import { Dialog } from "@/components/ui/dialog";
 import {
+  fillInFieldsReason,
+  noChangesReason,
+  type Problems,
+} from "@/lib/saveButton";
+import {
   emptyForm,
   formOrder,
-  memberFormProblems,
-  type MemberField,
-  type Problems,
-} from "@/members/addMemberForm";
-import type { MemberType } from "@/members/answers";
+  patronFormProblems,
+  type PatronField,
+} from "@/patrons/addPatronForm";
+import type { PatronType } from "@/patrons/answers";
 import {
-  AddMemberTypeForm,
-  ChangeMemberTypeForm,
-} from "@/memberTypes/MemberTypeForms";
-import { MemberFields } from "@/members/MemberForm";
-import { rememberSearch, searchView } from "@/members/memberSearch";
+  AddPatronTypeForm,
+  ChangePatronTypeForm,
+} from "@/patronTypes/PatronTypeForms";
+import { PatronFields } from "@/patrons/PatronForm";
+import { rememberSearch, searchView } from "@/patrons/patronSearch";
 import {
-  AddMemberContent,
-  AddMemberPage,
-  addMemberKind,
-} from "./AddMemberPage";
-import { FindMemberPage } from "./FindMemberPage";
-import { MemberPage } from "./MemberPage";
-import { MemberTypesPage, MemberTypesTable } from "./MemberTypesPage";
+  AddPatronContent,
+  AddPatronPage,
+  addPatronKind,
+} from "./AddPatronPage";
+import { FindPatronPage } from "./FindPatronPage";
+import { PatronPage } from "./PatronPage";
+import { expectOnlySaveDisabled } from "@/test/saveButtonHtml";
+import { PatronTypesPage, PatronTypesTable } from "./PatronTypesPage";
 
 /**
  * The HTML that a page draws before any answer arrives. The server renderer
@@ -55,14 +60,16 @@ const button = (html: string, text: string) =>
 
 const readOnly = (tag: string) => /\sreadOnly[=\s>]/.test(tag);
 
-/** Brief 005, part 2, step 1: no control of the page is disabled or greyed out. */
+const disabled = (tag: string) => /\sdisabled[=\s>]/.test(tag);
+
+/** No control of the page is disabled or greyed out. */
 function expectNothingDisabled(html: string) {
   expect(html).not.toMatch(/\sdisabled[=\s>]/);
   expect(html).not.toMatch(/aria-disabled="true"|\sdata-disabled[=\s>]/);
 }
 
-test("the add member page draws the whole form at once, with nothing disabled before the lists arrive", () => {
-  const html = firstRender("/members/new", "/members/new", AddMemberPage);
+test("the add patron page draws the whole form at once, with only its button disabled, before the lists arrive", () => {
+  const html = firstRender("/patrons/new", "/patrons/new", AddPatronPage);
 
   expect(html).not.toContain("Loading");
   expect(html).toContain("First name");
@@ -71,20 +78,19 @@ test("the add member page draws the whole form at once, with nothing disabled be
   // Until the lists arrive, each holds only its placeholder (brief 005, step 5).
   expect(openingTags(html, "option")).toHaveLength(2);
   expect(html).not.toContain("Enrolment fee");
-  expect(button(html, "Add member")).not.toBe("");
-  expectNothingDisabled(html);
-  // No field is read-only, and no field shows a message before the first press.
+  expectOnlySaveDisabled(html, "Add patron", fillInFieldsReason);
+  // No field is read-only, and no field shows a message before staff change it.
   expect(openingTags(html, "input").some(readOnly)).toBe(false);
   expect(html).not.toContain('aria-invalid="true"');
   expect(html).not.toContain("This field is required.");
 });
 
-test("when the lists fail to load, the add member form stays, with the failure and Try again above it", () => {
+test("when the lists fail to load, the add patron form stays, with the failure and Try again above it", () => {
   const html = renderToStaticMarkup(
     createElement(
       MemoryRouter,
       null,
-      createElement(AddMemberContent, {
+      createElement(AddPatronContent, {
         lists: { kind: "failed", failure: noAnswer },
         onTryAgain: () => undefined,
       }),
@@ -96,41 +102,40 @@ test("when the lists fail to load, the add member form stays, with the failure a
     html.indexOf("<form"),
   );
   expect(html).toContain("First name");
-  expect(button(html, "Add member")).not.toBe("");
-  expectNothingDisabled(html);
+  expectOnlySaveDisabled(html, "Add patron", fillInFieldsReason);
 });
 
-test("the member types page draws its button and table headings at once, with no row, and nothing disabled", () => {
-  const html = firstRender("/member-types", "/member-types", MemberTypesPage);
+test("the patron types page draws its button and table headings at once, with no row, and nothing disabled", () => {
+  const html = firstRender("/patron-types", "/patron-types", PatronTypesPage);
 
   expect(html).not.toContain("Loading");
-  expect(html).not.toContain("No member types yet.");
+  expect(html).not.toContain("No patron types yet.");
   expect(html).toContain("Book limit");
   expect(html).not.toContain(">Change</button>");
-  expect(button(html, "Add member type")).not.toBe("");
+  expect(button(html, "Add patron type")).not.toBe("");
   expectNothingDisabled(html);
 });
 
-test("the member page draws its heading and every label at once, with no value", () => {
-  const html = firstRender("/members/42", "/members/:id", MemberPage);
+test("the patron page draws its heading and every label at once, with no value", () => {
+  const html = firstRender("/patrons/42", "/patrons/:id", PatronPage);
 
   expect(html).not.toContain("Loading");
-  expect(html).toContain(">Member</h1>");
+  expect(html).toContain(">Patron</h1>");
   expect(openingTags(html, "dt")).toHaveLength(14);
   expect(openingTags(html, "dd").length).toBe(14);
   expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
 });
 
-test("the member page draws Lend a book and Books on loan at once, with nothing disabled", () => {
-  const html = firstRender("/members/42", "/members/:id", MemberPage);
+test("the patron page draws Check out and Books on loan at once, with nothing disabled", () => {
+  const html = firstRender("/patrons/42", "/patrons/:id", PatronPage);
 
   // Brief 007, part 2, steps 1, 2, and 8.
-  expect(html).toContain(">Lend a book</h2>");
+  expect(html).toContain(">Check out</h2>");
   expect(html).toMatch(/<label\b[^>]*>Barcode<\/label>/);
   expect(openingTags(html, "input").some((tag) => /autofocus/i.test(tag))).toBe(
     true,
   );
-  expect(button(html, "Lend")).not.toBe("");
+  expect(button(html, "Check out")).not.toBe("");
   expect(html).toContain(">Books on loan</h2>");
   for (const heading of [
     "#",
@@ -148,7 +153,7 @@ test("the member page draws Lend a book and Books on loan at once, with nothing 
   expect(openingTags(html, "input").some(readOnly)).toBe(false);
 });
 
-const adult: MemberType = {
+const adult: PatronType = {
   id: "ADULT",
   name: "Adult",
   enrolmentFee: 10,
@@ -162,7 +167,7 @@ const adult: MemberType = {
 
 test("the Change button of each row is never disabled, also while the list loads again", () => {
   const html = renderToStaticMarkup(
-    createElement(MemberTypesTable, {
+    createElement(PatronTypesTable, {
       types: [adult, { ...adult, id: "CHILD", name: "Child" }],
       onChange: () => undefined,
     }),
@@ -173,15 +178,17 @@ test("the Change button of each row is never disabled, also while the list loads
   expectNothingDisabled(html);
 });
 
-function addMemberFields(sending: boolean, problems: Problems<MemberField>) {
+function addPatronFields(sending: boolean, problems: Problems<PatronField>) {
   return renderToStaticMarkup(
-    createElement(MemberFields, {
-      kind: addMemberKind,
+    createElement(PatronFields, {
+      kind: addPatronKind,
       values: emptyForm("2026-12-08"),
       problems,
       invalidField: undefined,
+      changed: new Set<PatronField>(),
+      blockedReason: undefined,
       sending,
-      memberTypes: [adult],
+      patronTypes: [adult],
       groups: [{ id: "FAMILY", name: "Family" }],
       onChange: () => undefined,
       register: () => () => undefined,
@@ -200,13 +207,13 @@ const controls = (html: string) => [
 ];
 
 test("every message shows directly below its field, all at once, and marks the field as invalid", () => {
-  const problems = memberFormProblems({
+  const problems = patronFormProblems({
     ...emptyForm("2026-12-08"),
     ic: "!",
     email: "mei@",
     note: "<b>",
   });
-  const html = addMemberFields(false, problems);
+  const html = addPatronFields(false, problems);
 
   const messages = [
     ...html.matchAll(
@@ -234,13 +241,13 @@ test("every message shows directly below its field, all at once, and marks the f
       html.indexOf(control ?? "") + (control ?? "").length,
       html.indexOf(`<p id="${id}"`),
     );
-    expect(between).not.toMatch(/data-member-field=|<fieldset/);
+    expect(between).not.toMatch(/data-patron-field=|<fieldset/);
   }
   expectNothingDisabled(html);
 });
 
 test("while the add waits for its answer, every field is read-only with its normal look, and the button is not disabled", () => {
-  const html = addMemberFields(true, {});
+  const html = addPatronFields(true, {});
 
   const textControls = [
     ...openingTags(html, "input").filter(
@@ -257,17 +264,17 @@ test("while the add waits for its answer, every field is read-only with its norm
     ),
   ).toBe(true);
   expect(html).toMatch(/role="radiogroup"[^>]*aria-readonly="true"/);
-  expect(html).toContain("Adding the member…");
-  expect(button(html, "Add member")).not.toBe("");
+  expect(html).toContain("Adding the patron…");
+  expect(button(html, "Add patron")).not.toBe("");
   expectNothingDisabled(html);
 });
 
-test("before staff choose Add member, the form is not read-only and says nothing", () => {
-  const html = addMemberFields(false, {});
+test("before staff choose Add patron, the form is not read-only and says nothing", () => {
+  const html = addPatronFields(false, {});
 
   expect(controls(html).some(readOnly)).toBe(false);
   expect(html).not.toContain("aria-readonly");
-  expect(html).not.toContain("Adding the member…");
+  expect(html).not.toContain("Adding the patron…");
 });
 
 /**
@@ -287,23 +294,29 @@ const handlers = (busy: boolean) => ({
 
 const changeForm = (busy: boolean) =>
   inDialog(
-    createElement(ChangeMemberTypeForm, { type: adult, ...handlers(busy) }),
+    createElement(ChangePatronTypeForm, { type: adult, ...handlers(busy) }),
   );
 
-test("while the member type form waits for its answer, it says Saving…, its fields are read-only, and nothing is disabled", () => {
+test("while the patron type form waits for its answer, it says Saving…, and its fields are read-only", () => {
   const html = changeForm(true);
 
   expect(html).toContain("Saving…");
   const inputs = openingTags(html, "input");
   expect(inputs).toHaveLength(5);
   expect(inputs.every(readOnly)).toBe(true);
-  expect(button(html, "Save")).not.toBe("");
   expect(button(html, "Close")).not.toBe("");
-  expectNothingDisabled(html);
+  expect(inputs.some(disabled)).toBe(false);
 });
 
-test("the empty Add member type form is not read-only, and shows no message before the first press", () => {
-  const html = inDialog(createElement(AddMemberTypeForm, handlers(false)));
+test("the Change patron type form opens with Save disabled, because nothing has changed", () => {
+  const html = changeForm(false);
+
+  expectOnlySaveDisabled(html, "Save", noChangesReason);
+  expect(html).not.toMatch(/\sdata-changed=/);
+});
+
+test("the empty Add patron type form is not read-only, shows no message, and its Add button is disabled", () => {
+  const html = inDialog(createElement(AddPatronTypeForm, handlers(false)));
 
   expect(html).not.toContain("Saving…");
   const inputs = openingTags(html, "input");
@@ -311,12 +324,11 @@ test("the empty Add member type form is not read-only, and shows no message befo
   expect(inputs.some(readOnly)).toBe(false);
   expect(html).not.toContain("This field is required.");
   expect(html).not.toContain('aria-invalid="true"');
-  expect(button(html, "Add")).not.toBe("");
-  expectNothingDisabled(html);
+  expectOnlySaveDisabled(html, "Add", fillInFieldsReason);
 });
 
-test("the find member page draws the box and an enabled Search button at once, with no result", () => {
-  const html = firstRender("/members", "/members", FindMemberPage);
+test("the find patron page draws the box and an enabled Search button at once, with no result", () => {
+  const html = firstRender("/patrons", "/patrons", FindPatronPage);
 
   expect(html).not.toContain("Loading");
   expect(html).toContain("Card number, name, IC, or mobile");
@@ -326,7 +338,7 @@ test("the find member page draws the box and an enabled Search button at once, w
   expect(html).not.toContain("<table");
 });
 
-test("Back to the find member page shows the same text and result, and a row opens the member", () => {
+test("Back to the find patron page shows the same text and result, and a row opens the patron", () => {
   rememberSearch({
     entry: "back",
     text: "tan mei",
@@ -334,7 +346,7 @@ test("Back to the find member page shows the same text and result, and a row ope
       ok: true,
       data: {
         total: 51,
-        members: [
+        patrons: [
           {
             id: "42",
             cardNumber: "123",
@@ -343,7 +355,7 @@ test("Back to the find member page shows the same text and result, and a row ope
             chineseName: null,
             ic: "900101-01-1234",
             mobile: null,
-            memberTypeName: "Adult",
+            patronTypeName: "Adult",
             expiryDate: "2025-01-31",
             expired: true,
           },
@@ -354,49 +366,49 @@ test("Back to the find member page shows the same text and result, and a row ope
   const html = renderToStaticMarkup(
     createElement(
       MemoryRouter,
-      { initialEntries: [{ pathname: "/members", key: "back" }] },
+      { initialEntries: [{ pathname: "/patrons", key: "back" }] },
       createElement(
         Routes,
         null,
         createElement(Route, {
-          path: "/members",
-          element: createElement(FindMemberPage),
+          path: "/patrons",
+          element: createElement(FindPatronPage),
         }),
       ),
     ),
   );
 
   expect(html).toContain('value="tan mei"');
-  expect(html).toContain("Showing the first 1 of 51 members.");
-  expect(html).toContain('href="/members/42"');
+  expect(html).toContain("Showing the first 1 of 51 patrons.");
+  expect(html).toContain('href="/patrons/42"');
   expect(html).toContain(">0123<");
   expect(html).toMatch(/2025-01-31<span[^>]*>Expired<\/span>/);
 
   // A new visit to the page starts empty.
-  expect(firstRender("/members", "/members", FindMemberPage)).not.toContain(
+  expect(firstRender("/patrons", "/patrons", FindPatronPage)).not.toContain(
     "tan mei",
   );
 });
 
-test("each history entry of the find member page gets its own page, so that choosing it again in the sidebar starts empty", () => {
+test("each history entry of the find patron page gets its own page, so that choosing it again in the sidebar starts empty", () => {
   // The test environment has no DOM to click in, so this reads the element the
   // page returns: a page keyed on the history entry is mounted afresh, with an
   // empty box, whenever the entry changes at the same address.
   const keys: (string | null)[] = [];
   function Probe() {
-    const element = FindMemberPage();
+    const element = FindPatronPage();
     keys.push(element.key);
     return element;
   }
   const html = renderToStaticMarkup(
     createElement(
       MemoryRouter,
-      { initialEntries: [{ pathname: "/members", key: "sidebar" }] },
+      { initialEntries: [{ pathname: "/patrons", key: "sidebar" }] },
       createElement(
         Routes,
         null,
         createElement(Route, {
-          path: "/members",
+          path: "/patrons",
           element: createElement(Probe),
         }),
       ),

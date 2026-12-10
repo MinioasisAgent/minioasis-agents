@@ -2,13 +2,13 @@ import type { components } from "@/api/generated/schema";
 
 /**
  * The API's types for loans (FE-005), and the checks that an answer has the
- * shape the member's page relies on. A success of another shape counts as no
+ * shape the patron's page relies on. A success of another shape counts as no
  * usable answer (brief 003, part 2, step 9). These checks hold no library
  * rule: they only keep the page from showing something it cannot read.
  */
 
 export type Loan = components["schemas"]["Loan"];
-export type MemberLoans = components["schemas"]["MemberLoans"];
+export type PatronLoans = components["schemas"]["PatronLoans"];
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -31,7 +31,7 @@ export function isLoan(data: unknown): data is Loan {
   );
 }
 
-export function isMemberLoans(data: unknown): data is MemberLoans {
+export function isPatronLoans(data: unknown): data is PatronLoans {
   return (
     isObject(data) && Array.isArray(data.loans) && data.loans.every(isLoan)
   );

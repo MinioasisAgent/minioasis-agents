@@ -1,7 +1,7 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { isEmptyBarcode } from "@/loans/loans";
-import { dash, formatCardNumber } from "@/members/display";
+import { dash, formatCardNumber } from "@/patrons/display";
 import type {
   BookReturn,
   RecentReturn,
@@ -62,7 +62,7 @@ function partsOf(
   return (type) => parts.find((part) => part.type === type)?.value ?? "";
 }
 
-/** A member or a reader as "{name} ({card number})". A part that Koha does not hold is left out; no member at all is a dash. */
+/** A patron or a reader as "{name} ({card number})". A part that Koha does not hold is left out; no patron at all is a dash. */
 export function personText(person: ReturnPerson | null): string {
   if (person === null) {
     return dash;
@@ -136,7 +136,7 @@ export function returnedPanel(
     rows: [
       { label: "Title", value: shown(bookReturn.title) },
       { label: "Barcode", value: shown(bookReturn.barcode) },
-      { label: "Member", value: personText(bookReturn.member) },
+      { label: "Patron", value: personText(bookReturn.patron) },
       { label: "Due date", value: formatDate(bookReturn.dueDate, timeZone) },
     ],
     reservation: reservationLine(bookReturn.reservation),
@@ -252,7 +252,7 @@ export interface ReturnRow {
   returnedAt: string;
   title: string;
   barcode: string;
-  member: string;
+  patron: string;
   dueDate: string;
 }
 
@@ -273,7 +273,7 @@ export function returnRows(
       recent.returnedAt,
       recent.barcode ?? "",
       recent.bibliographicRecordId ?? "",
-      recent.member?.id ?? "",
+      recent.patron?.id ?? "",
     ].join("|");
     const count = seen.get(values) ?? 0;
     seen.set(values, count + 1);
@@ -292,7 +292,7 @@ function returnRow(
     returnedAt: formatDateTime(recent.returnedAt, timeZone),
     title: shown(recent.title),
     barcode: shown(recent.barcode),
-    member: personText(recent.member),
+    patron: personText(recent.patron),
     dueDate: formatDate(recent.dueDate, timeZone),
   };
 }

@@ -1,6 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import { requiredMessage } from "@/members/addMemberForm";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import type { Language, MaterialType, TitleRecord } from "./answers";
 import {
   bindings,

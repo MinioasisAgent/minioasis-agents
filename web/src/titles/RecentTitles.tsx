@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { dash } from "@/members/display";
+import { dash } from "@/patrons/display";
 import type { TitleSummary } from "./answers";
 import { loadRecentTitles } from "./titleApi";
 

@@ -49,7 +49,7 @@ export function isRecentReturn(data: unknown): data is RecentReturn {
     isTextOrNull(data.title) &&
     typeof data.returnedAt === "string" &&
     typeof data.dueDate === "string" &&
-    isPersonOrNull(data.member)
+    isPersonOrNull(data.patron)
   );
 }
 
@@ -65,7 +65,7 @@ export function isBookReturn(data: unknown): data is BookReturn {
     isTextOrNull(data.title) &&
     typeof data.returnedAt === "string" &&
     typeof data.dueDate === "string" &&
-    isPersonOrNull(data.member) &&
+    isPersonOrNull(data.patron) &&
     isReservationOrNull(data.reservation)
   );
 }

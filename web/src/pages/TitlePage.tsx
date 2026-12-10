@@ -14,8 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TitleCover } from "@/covers/TitleCover";
-import { readChangesSaved } from "@/members/editMember";
-import { SaveFailure } from "@/members/MemberForm";
+import { readChangesSaved } from "@/patrons/editPatron";
+import { SaveFailure } from "@/patrons/PatronForm";
 import {
   removeTitleQuestion,
   titleMayHaveBeenRemovedText,
@@ -46,7 +46,7 @@ export function TitlePage() {
   const added = readTitleAdded(state);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-page-title">Title</h1>
       {added !== undefined && <TitleAddedPanel added={added} />}
       {readChangesSaved(state) && (

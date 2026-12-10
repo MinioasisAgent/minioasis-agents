@@ -1,6 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import { dash } from "@/members/display";
+import { dash } from "@/patrons/display";
 import type { Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
 

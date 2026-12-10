@@ -1,20 +1,25 @@
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RequiredMark } from "@/components/FormParts";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import type { Problems } from "@/members/addMemberForm";
+import type { Problems } from "@/lib/saveButton";
 import type { Choice } from "./editTitle";
-import type { TitleFormField, TitleFormValues } from "./titleForm";
+import type {
+  TitleFormField,
+  TitleFormValues,
+  TitleTextField,
+} from "./titleForm";
 
 /**
  * The title's fields of brief 013, part 2, step 2, which the add title form
  * and the edit title form (brief 014, part 2, step 1) share.
  */
 
-/** Where the focus goes next: the first field that fails a check, a new copy row, or the place that a refused title chose. */
+/** Where the focus goes next: a new copy row, or the place that a refused title chose. */
 export type FocusRequest =
   | { kind: "field"; field: TitleFormField }
   | { kind: "after-failure"; field: TitleFormField | undefined };
@@ -63,6 +68,7 @@ export interface TitleFieldKit {
   marks: (field: TitleFormField) => {
     id: string;
     ref: (element: HTMLElement | null) => void;
+    "data-changed": true | undefined;
     "aria-invalid": true | undefined;
     "aria-describedby": string | undefined;
   };
@@ -77,11 +83,14 @@ export function titleFieldKit({
   formId,
   problems,
   invalidField,
+  changed = new Set(),
   controls,
 }: {
   formId: string;
-  /** The message of each field that fails a check (FE-007). */
+  /** The message that each field shows (FE-007). */
   problems: Problems<TitleFormField>;
+  /** The fields that differ from the saved record, which are tinted (FE-007). */
+  changed?: ReadonlySet<TitleFormField>;
   /** The field that the backend's answer named (brief 003, part 2, step 5). */
   invalidField: TitleFormField | undefined;
   controls: TitleControls;
@@ -95,6 +104,7 @@ export function titleFieldKit({
       ref: (element) => {
         controls.current[field] = element;
       },
+      "data-changed": changed.has(field) || undefined,
       "aria-invalid":
         problems[field] !== undefined || field === invalidField || undefined,
       "aria-describedby":
@@ -115,8 +125,6 @@ export function titleFieldKit({
     ),
   };
 }
-
-type TitleTextField = Exclude<keyof TitleFormValues, "copies">;
 
 /**
  * The nine fields of the title, in the order of the form. While the form
@@ -154,7 +162,10 @@ export function TitleFields({
     fieldBox(
       field,
       <>
-        <Label htmlFor={controlId(field)}>{label}</Label>
+        <Label htmlFor={controlId(field)}>
+          {label}
+          {required && <RequiredMark />}
+        </Label>
         <Input
           type="text"
           autoComplete="off"
@@ -180,7 +191,10 @@ export function TitleFields({
     fieldBox(
       field,
       <>
-        <Label htmlFor={controlId(field)}>{label}</Label>
+        <Label htmlFor={controlId(field)}>
+          {label}
+          {required && <RequiredMark />}
+        </Label>
         {/* A select has no read-only state: a change while the form waits
             is ignored. */}
         <NativeSelect
@@ -203,7 +217,9 @@ export function TitleFields({
     );
 
   return (
-    <div className="grid grid-cols-3 items-start gap-x-6 gap-y-2.5">
+    // As many columns as fit, each at least 190px wide (brief 015, part 2,
+    // step 2).
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
       {textField("title", "Title", true, "col-span-2")}
       {listField(
         "materialTypeId",

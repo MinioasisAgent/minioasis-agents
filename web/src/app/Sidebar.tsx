@@ -10,10 +10,10 @@ import {
 import { NavLink } from "react-router";
 
 const entryClassName =
-  "flex h-8 items-center gap-2 rounded-md px-2 text-body text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand";
+  "flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-body whitespace-nowrap text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground [&[aria-current=page]_svg]:text-brand";
 
 // A group's heading names its list (aria-labelledby), so a screen reader
-// announces the group, for example "Members, list, 1 item".
+// announces the group, for example "Patrons, list, 1 item".
 const groupHeadingClassName =
   "px-2 pt-4 pb-1 text-small font-medium text-muted-foreground";
 
@@ -33,21 +33,21 @@ export function Sidebar() {
           Home
         </NavLink>
 
-        <div id="sidebar-members" className={groupHeadingClassName}>
-          Members
+        <div id="sidebar-patrons" className={groupHeadingClassName}>
+          Patrons
         </div>
-        <ul aria-labelledby="sidebar-members" className="flex flex-col gap-0.5">
+        <ul aria-labelledby="sidebar-patrons" className="flex flex-col gap-0.5">
           <li>
-            {/* end: the entry is not marked on the add member page or a member's page. */}
-            <NavLink to="/members" end className={entryClassName}>
+            {/* end: the entry is not marked on the add patron page or a patron's page. */}
+            <NavLink to="/patrons" end className={entryClassName}>
               <SearchIcon aria-hidden="true" className="size-4" />
-              Find member
+              Find patron
             </NavLink>
           </li>
           <li>
-            <NavLink to="/members/new" className={entryClassName}>
+            <NavLink to="/patrons/new" className={entryClassName}>
               <UserPlusIcon aria-hidden="true" className="size-4" />
-              Add member
+              Add patron
             </NavLink>
           </li>
         </ul>
@@ -90,9 +90,9 @@ export function Sidebar() {
           className="flex flex-col gap-0.5"
         >
           <li>
-            <NavLink to="/member-types" className={entryClassName}>
+            <NavLink to="/patron-types" className={entryClassName}>
               <TagsIcon aria-hidden="true" className="size-4" />
-              Member types
+              Patron types
             </NavLink>
           </li>
         </ul>
