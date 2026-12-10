@@ -48,6 +48,7 @@ const record: PatronRecord = {
   postcode: "30000",
   country: "Malaysia",
   note: "Prefers large print",
+  expired: false,
 };
 
 /** A patron migrated into Koha, with only some values. */

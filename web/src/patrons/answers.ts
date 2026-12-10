@@ -72,8 +72,13 @@ export function isAddedPatron(data: unknown): data is AddedPatron {
   );
 }
 
+/** A patron's record. The patron's page shows the status from `expired` (brief 017). */
 export function isPatronRecord(data: unknown): data is PatronRecord {
-  return isObject(data) && typeof data.id === "string";
+  return (
+    isObject(data) &&
+    typeof data.id === "string" &&
+    typeof data.expired === "boolean"
+  );
 }
 
 function isTextOrNull(value: unknown): value is string | null {

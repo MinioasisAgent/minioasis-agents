@@ -1,12 +1,7 @@
-import type {
-  EnrolmentFeePayment,
-  PatronGroup,
-  PatronRecord,
-  PatronType,
-} from "./answers";
+import type { EnrolmentFeePayment, PatronRecord } from "./answers";
 
 /**
- * How the patron pages show values (brief 003, part 2, steps 1, 4, and 8).
+ * How the patron pages show values (brief 003, part 2, steps 1 and 4, brief 016, and brief 017).
  * This is presentation only: every rule about the values is the backend's.
  */
 
@@ -44,81 +39,4 @@ export function formatGender(gender: PatronRecord["gender"]): string {
     default:
       return dash;
   }
-}
-
-/** The parts of the address that Koha holds, one for each line, in the order of the form. */
-export function addressLines(record: PatronRecord): string[] {
-  return [
-    record.addressLine1,
-    record.addressLine2,
-    record.city,
-    record.state,
-    record.postcode,
-    record.country,
-  ].filter((part): part is string => typeof part === "string" && part !== "");
-}
-
-/**
- * The name of a patron type or a group. A code that is in no list, or a list
- * that could not be loaded, shows the code itself.
- */
-export function nameFromList(
-  code: string,
-  list: readonly (PatronType | PatronGroup)[] | undefined,
-): string {
-  return list?.find((entry) => entry.id === code)?.name ?? code;
-}
-
-/** One row of the patron's page: a label and its lines. A value that Koha does not hold is one dash. */
-export interface RecordRow {
-  label: string;
-  lines: string[];
-}
-
-export interface RecordLists {
-  patronTypes?: readonly PatronType[];
-  groups?: readonly PatronGroup[];
-}
-
-/** The rows of the patron's page, in the order of brief 003, part 2, step 8. */
-export function recordRows(
-  record: PatronRecord,
-  { patronTypes, groups }: RecordLists,
-): RecordRow[] {
-  const text = (value: string | null | undefined): string[] =>
-    typeof value === "string" && value !== "" ? [value] : [dash];
-  const mapped = (
-    value: string | null | undefined,
-    show: (value: string) => string,
-  ): string[] =>
-    typeof value === "string" && value !== "" ? [show(value)] : [dash];
-  const address = addressLines(record);
-
-  return [
-    {
-      label: "Card number",
-      lines: mapped(record.cardNumber, formatCardNumber),
-    },
-    { label: "First name", lines: text(record.firstName) },
-    { label: "Last name", lines: text(record.lastName) },
-    { label: "Chinese name", lines: text(record.chineseName) },
-    { label: "Date enrolled", lines: text(record.dateEnrolled) },
-    { label: "Expiry date", lines: text(record.expiryDate) },
-    {
-      label: "Patron type",
-      lines: mapped(record.patronTypeId, (code) =>
-        nameFromList(code, patronTypes),
-      ),
-    },
-    {
-      label: "Group",
-      lines: mapped(record.groupId, (code) => nameFromList(code, groups)),
-    },
-    { label: "Gender", lines: [formatGender(record.gender)] },
-    { label: "IC", lines: text(record.ic) },
-    { label: "Mobile", lines: text(record.mobile) },
-    { label: "Email", lines: text(record.email) },
-    { label: "Address", lines: address.length > 0 ? address : [dash] },
-    { label: "Note", lines: text(record.note) },
-  ];
 }

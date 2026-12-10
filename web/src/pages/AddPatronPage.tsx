@@ -21,7 +21,6 @@ import { PortraitField } from "@/portraits/PortraitField";
 
 /** The add patron form of brief 003, part 2, and brief 005, part 2. */
 export const addPatronKind: PatronFormKind = {
-  edits: false,
   name: "Add patron",
   submitLabel: "Add patron",
   sendingLine: "Adding the patron…",

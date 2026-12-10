@@ -90,7 +90,7 @@ test("the patron's page shows the portrait box at the top left, before the patro
   // While the portrait loads, the box is empty and no button shows.
   const box = html.indexOf('aria-busy="true" class="flex h-32 w-24');
   expect(box).toBeGreaterThan(-1);
-  expect(box).toBeLessThan(html.indexOf("<dl"));
+  expect(box).toBeLessThan(html.indexOf('aria-label="Patron details"'));
   expect(html).not.toContain("Upload portrait");
   expect(html).not.toContain(portraitNotSavedTitle);
 });

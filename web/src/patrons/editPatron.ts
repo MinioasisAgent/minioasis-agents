@@ -3,7 +3,10 @@ import type { Outcome } from "@/api/settle";
 import { formListsState, type PatronFormValues } from "./addPatronForm";
 import type { PatronGroup, PatronRecord, PatronType } from "./answers";
 
-/** The logic of the edit patron page (brief 009, part 2). */
+/**
+ * Filling the fields of the patron's page with the record (brief 009, part 2,
+ * steps 2 and 3, which brief 017, part 2, steps 2 and 9, keep).
+ */
 
 /**
  * The form filled in with the patron's record (step 2). A field that Koha
@@ -44,11 +47,12 @@ export function formValuesOfRecord(
 }
 
 /**
- * What the edit page shows (step 3). It loads until the record and both lists
- * have arrived. A patron that Koha does not have is shown without "Try again",
+ * What the details of the patron's page show (brief 009, step 3, and brief
+ * 017, step 9). The fields hold the record once it and both lists have
+ * arrived. A patron that Koha does not have is shown without "Try again",
  * as on the patron's page. Every other failure, of the record or of a list,
- * is shown with it. An empty list shows its message in place of the form, as
- * on the add page.
+ * is shown with it. An empty list shows its message in place of the fields,
+ * as on the add page.
  */
 export type EditPageState =
   | { kind: "loading" }
@@ -88,9 +92,9 @@ export function editPageState(
 }
 
 /**
- * What the edit page passes to the patron's page through the router's
+ * What the edit title page passes to the title's page through the router's
  * navigation state, so that the panel "Changes saved" shows only after a save
- * (step 5).
+ * (brief 014).
  */
 interface ChangesSavedState {
   changesSaved: true;
@@ -98,7 +102,7 @@ interface ChangesSavedState {
 
 export const changesSavedState: ChangesSavedState = { changesSaved: true };
 
-/** Whether the patron's page was reached from a successful save. */
+/** Whether the page was reached from a successful save. */
 export function readChangesSaved(state: unknown): boolean {
   return (
     typeof state === "object" &&

@@ -27,7 +27,6 @@ import {
   AddPatronPage,
   addPatronKind,
 } from "./AddPatronPage";
-import { PatronPage } from "./PatronPage";
 import { PatronsPage } from "./PatronsPage";
 import { expectOnlySaveDisabled } from "@/test/saveButtonHtml";
 import { PatronTypesPage, PatronTypesTable } from "./PatronTypesPage";
@@ -116,43 +115,6 @@ test("the patron types page draws its button and table headings at once, with no
   expectNothingDisabled(html);
 });
 
-test("the patron page draws its heading and every label at once, with no value", () => {
-  const html = firstRender("/patrons/42", "/patrons/:id", PatronPage);
-
-  expect(html).not.toContain("Loading");
-  expect(html).toContain(">Patron</h1>");
-  expect(openingTags(html, "dt")).toHaveLength(14);
-  expect(openingTags(html, "dd").length).toBe(14);
-  expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
-});
-
-test("the patron page draws Check out and Books on loan at once, with nothing disabled", () => {
-  const html = firstRender("/patrons/42", "/patrons/:id", PatronPage);
-
-  // Brief 007, part 2, steps 1, 2, and 8.
-  expect(html).toContain(">Check out</h2>");
-  expect(html).toMatch(/<label\b[^>]*>Barcode<\/label>/);
-  expect(openingTags(html, "input").some((tag) => /autofocus/i.test(tag))).toBe(
-    true,
-  );
-  expect(button(html, "Check out")).not.toBe("");
-  expect(html).toContain(">Books on loan</h2>");
-  for (const heading of [
-    "#",
-    "Title",
-    "Barcode",
-    "Checkout date",
-    "Due date",
-    "State",
-  ]) {
-    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}</th>`));
-  }
-  expect(html).not.toContain("No books on loan.");
-  expect(html).not.toContain("Loading");
-  expectNothingDisabled(html);
-  expect(openingTags(html, "input").some(readOnly)).toBe(false);
-});
-
 const adult: PatronType = {
   id: "ADULT",
   name: "Adult",
@@ -185,7 +147,6 @@ function addPatronFields(sending: boolean, problems: Problems<PatronField>) {
       values: emptyForm("2026-12-08"),
       problems,
       invalidField: undefined,
-      changed: new Set<PatronField>(),
       blockedReason: undefined,
       sending,
       patronTypes: [adult],
