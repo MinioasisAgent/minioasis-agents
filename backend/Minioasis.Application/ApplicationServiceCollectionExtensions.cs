@@ -4,6 +4,7 @@ using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.UseCases;
@@ -35,6 +36,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IStoreTitleCoverUseCase, StoreTitleCoverUseCase>();
         services.AddScoped<IGetTitleCoverUseCase, GetTitleCoverUseCase>();
         services.AddScoped<IDeleteTitleCoverUseCase, DeleteTitleCoverUseCase>();
+        services.AddScoped<IStorePatronPortraitUseCase, StorePatronPortraitUseCase>();
+        services.AddScoped<IGetPatronPortraitUseCase, GetPatronPortraitUseCase>();
+        services.AddScoped<IDeletePatronPortraitUseCase, DeletePatronPortraitUseCase>();
         services.AddScoped<IReturnBookUseCase, ReturnBookUseCase>();
         services.AddScoped<IListRecentReturnsUseCase, ListRecentReturnsUseCase>();
         services.AddScoped<IListMaterialTypesUseCase, ListMaterialTypesUseCase>();

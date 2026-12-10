@@ -3,6 +3,7 @@ import {
   useId,
   useRef,
   useState,
+  type ReactNode,
   type Ref,
   type SyntheticEvent,
 } from "react";
@@ -81,6 +82,7 @@ export function PatronForm<Saved>({
   patronTypes,
   groups,
   cancelTo,
+  beside,
   save,
   onSaved,
 }: {
@@ -91,6 +93,11 @@ export function PatronForm<Saved>({
   groups: PatronGroup[];
   /** Where a "Cancel" link beside the button leads, or no link. */
   cancelTo?: string;
+  /**
+   * What stands beside the fields, such as Add patron's portrait (brief 018,
+   * part 2, step 1). It is told whether the form waits for its answer.
+   */
+  beside?: (sending: boolean) => ReactNode;
   save: (request: NewPatron) => Promise<Outcome<Saved>>;
   onSaved: (saved: Saved) => void;
 }) {
@@ -211,22 +218,27 @@ export function PatronForm<Saved>({
         aria-label={kind.name}
         onSubmit={(event) => void submit(event)}
       >
-        <PatronFields
-          kind={kind}
-          cancelTo={cancelTo}
-          values={values}
-          problems={shownProblems(problems, changedByStaff, formKind)}
-          invalidField={invalidField}
-          changed={kind.edits ? changed : new Set()}
-          blockedReason={blockedReason}
-          sending={sending}
-          patronTypes={patronTypes}
-          groups={groups}
-          onChange={change}
-          register={(field) => (element) => {
-            controls.current[field] = element;
-          }}
-        />
+        <div className="flex items-start gap-8">
+          {beside?.(sending)}
+          <div className="min-w-0 flex-1">
+            <PatronFields
+              kind={kind}
+              cancelTo={cancelTo}
+              values={values}
+              problems={shownProblems(problems, changedByStaff, formKind)}
+              invalidField={invalidField}
+              changed={kind.edits ? changed : new Set()}
+              blockedReason={blockedReason}
+              sending={sending}
+              patronTypes={patronTypes}
+              groups={groups}
+              onChange={change}
+              register={(field) => (element) => {
+                controls.current[field] = element;
+              }}
+            />
+          </div>
+        </div>
       </form>
     </div>
   );

@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 import { isAddedPatron } from "./answers";
-import { patronAddedState, readPatronAdded } from "./patronAdded";
+import {
+  patronAddedState,
+  readPatronAdded,
+  withPortraitSaved,
+} from "./patronAdded";
 
 const added = {
   id: "42",
@@ -12,14 +16,40 @@ const added = {
 };
 
 test("the state that the add page passes is read back on the patron's page", () => {
-  expect(readPatronAdded(patronAddedState(added))).toEqual({
+  expect(readPatronAdded(patronAddedState(added, false))).toEqual({
     enrolmentFee: 30,
     enrolmentFeePayment: "recorded",
+    portraitNotSaved: false,
   });
 });
 
+test("the state says when the portrait was not saved (brief 018, part 2, step 5)", () => {
+  expect(readPatronAdded(patronAddedState(added, true))).toEqual({
+    enrolmentFee: 30,
+    enrolmentFeePayment: "recorded",
+    portraitNotSaved: true,
+  });
+});
+
+test("once a portrait is saved on the patron's page, the state no longer says that it was not saved, and keeps the add", () => {
+  expect(
+    readPatronAdded(withPortraitSaved(patronAddedState(added, true))),
+  ).toEqual({
+    enrolmentFee: 30,
+    enrolmentFeePayment: "recorded",
+    portraitNotSaved: false,
+  });
+});
+
+test.each([
+  ["no state", null],
+  ["a state of another page", { from: "/" }],
+])("saving a portrait leaves %s unchanged", (_, state) => {
+  expect(withPortraitSaved(state)).toBe(state);
+});
+
 test("the state holds no personal data of the patron", () => {
-  expect(JSON.stringify(patronAddedState(added))).not.toMatch(
+  expect(JSON.stringify(patronAddedState(added, true))).not.toMatch(
     /Mei|TAN|1043|42/,
   );
 });
@@ -27,7 +57,14 @@ test("the state holds no personal data of the patron", () => {
 test.each([
   ["no state", null],
   ["a state of another page", { from: "/" }],
-  ["a state without the payment", { patronAdded: { enrolmentFee: 30 } }],
+  [
+    "a state without the payment",
+    { patronAdded: { enrolmentFee: 30, portraitNotSaved: false } },
+  ],
+  [
+    "a state without the portrait's outcome",
+    { patronAdded: { enrolmentFee: 30, enrolmentFeePayment: "none" } },
+  ],
   [
     "a state with an unknown payment",
     { patronAdded: { enrolmentFee: 30, enrolmentFeePayment: "paid" } },

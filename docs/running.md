@@ -41,7 +41,7 @@ The API refuses to start when a setting is missing or malformed, and names the s
 | `MINIOASIS_STORAGE_URL` | The address of the file storage's S3 endpoint, such as `http://127.0.0.1:5100/s3`. `http` only for `127.0.0.1`. |
 | `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair that the storage accepts. |
 
-The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo, so it starts even when Koha, Cloudflare, or the storage is down.
+The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo or a portrait, so it starts even when Koha, Cloudflare, or the storage is down.
 
 ### The throwaway file storage
 

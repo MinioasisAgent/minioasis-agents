@@ -1,10 +1,9 @@
-import type { PreparedPhoto } from "./coverApi";
-
 /**
  * How the browser prepares a photo before it is sent (brief 012, part 2,
- * step 3). It turns the photo upright and creates two WebP images that keep
- * its aspect ratio. Drawing on a canvas keeps no metadata of the original
- * file, such as a phone's location, and the original file is never sent.
+ * step 3, and brief 018, part 2, step 2). It turns the photo upright, cuts it
+ * to a shape if the kind of photo has one, and creates two WebP images.
+ * Drawing on a canvas keeps no metadata of the original file, such as a
+ * phone's location, and the original file is never sent.
  */
 
 export const unreadablePhotoMessage =
@@ -14,25 +13,52 @@ export const noWebpMessage =
 export const tooDetailedMessage =
   "This photo is too detailed to store. Choose another photo.";
 
-/** The file types that the file dialog offers (step 2). */
+/** The file types that the file dialog offers (brief 012, part 2, step 2). */
 export const photoFileTypes = "image/jpeg,image/png,image/webp";
 
-/** The size of one image: its longer side, its first quality in percent, and its maximum in bytes (rule 2). */
+/** The two images that the browser prepared from one photo. */
+export interface PreparedPhoto {
+  standard: Blob;
+  thumbnail: Blob;
+}
+
+/**
+ * The size of one image: the box that it must fit in, its first quality in
+ * percent, and its maximum in bytes.
+ */
 interface ImageSize {
-  longerSide: number;
+  maxWidth: number;
+  maxHeight: number;
   quality: number;
   maxBytes: number;
 }
 
-export const standardSize: ImageSize = {
-  longerSide: 800,
-  quality: 85,
-  maxBytes: 204_800,
+/** What a kind of photo needs: an optional shape (width to height) to cut to, and its two images. */
+export interface PhotoKind {
+  shape?: { width: number; height: number };
+  standard: ImageSize;
+  thumbnail: ImageSize;
+}
+
+/**
+ * A cover keeps the photo's aspect ratio. Its standard image has a longer
+ * side of at most 800 pixels, and its thumbnail one of at most 240 pixels
+ * (brief 012, part 2, step 3, and rule 2).
+ */
+export const coverPhoto: PhotoKind = {
+  standard: { maxWidth: 800, maxHeight: 800, quality: 85, maxBytes: 204_800 },
+  thumbnail: { maxWidth: 240, maxHeight: 240, quality: 75, maxBytes: 20_480 },
 };
-export const thumbnailSize: ImageSize = {
-  longerSide: 240,
-  quality: 75,
-  maxBytes: 20_480,
+
+/**
+ * A portrait is cut to 3:4 around its centre. Its standard image is at most
+ * 480 × 640 pixels, and its thumbnail at most 120 × 160 pixels (brief 018,
+ * part 2, step 2, and rule 2).
+ */
+export const portraitPhoto: PhotoKind = {
+  shape: { width: 3, height: 4 },
+  standard: { maxWidth: 480, maxHeight: 640, quality: 85, maxBytes: 102_400 },
+  thumbnail: { maxWidth: 120, maxHeight: 160, quality: 70, maxBytes: 10_240 },
 };
 
 /** The lowest quality, in percent, and the step by which the quality is lowered. */
@@ -48,13 +74,22 @@ export interface Picture {
   height: number;
 }
 
+/** The part of a picture that is drawn, in the picture's pixels. */
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** What the preparation needs from the browser, replaced in tests. */
 export interface PhotoTools<P extends Picture> {
   /** Reads the file and turns it upright. Throws when the browser cannot read it. */
   decode: (file: Blob) => Promise<P>;
-  /** Draws the picture at the size given, and returns the encoder of that drawing. */
+  /** Draws the area of the picture at the size given, and returns the encoder of that drawing. */
   draw: (
     picture: P,
+    area: Area,
     width: number,
     height: number,
   ) => (quality: number) => Promise<Blob | null>;
@@ -62,13 +97,41 @@ export interface PhotoTools<P extends Picture> {
   release: (picture: P) => void;
 }
 
-/** The size of an image whose longer side is at most `longerSide`. A photo is never enlarged. */
+/**
+ * The largest area of the shape that fits in the picture, around its centre.
+ * Without a shape, the area is the whole picture.
+ */
+export function cutArea(
+  width: number,
+  height: number,
+  shape?: { width: number; height: number },
+): Area {
+  if (shape === undefined) {
+    return { x: 0, y: 0, width, height };
+  }
+  const areaWidth = Math.max(
+    1,
+    Math.min(width, Math.round((height * shape.width) / shape.height)),
+  );
+  const areaHeight = Math.max(
+    1,
+    Math.min(height, Math.round((width * shape.height) / shape.width)),
+  );
+  return {
+    x: Math.floor((width - areaWidth) / 2),
+    y: Math.floor((height - areaHeight) / 2),
+    width: areaWidth,
+    height: areaHeight,
+  };
+}
+
+/** The size of an image that fits in the box of `size`, keeping its aspect ratio. A photo is never enlarged. */
 export function scaledSize(
   width: number,
   height: number,
-  longerSide: number,
+  size: Pick<ImageSize, "maxWidth" | "maxHeight">,
 ): { width: number; height: number } {
-  const scale = Math.min(1, longerSide / Math.max(width, height));
+  const scale = Math.min(1, size.maxWidth / width, size.maxHeight / height);
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
@@ -104,6 +167,7 @@ export async function encodeWithinLimit(
 
 export async function preparePhoto<P extends Picture>(
   file: Blob,
+  kind: PhotoKind,
   tools: PhotoTools<P>,
 ): Promise<Preparation> {
   let picture: P;
@@ -114,15 +178,12 @@ export async function preparePhoto<P extends Picture>(
   }
 
   try {
+    const area = cutArea(picture.width, picture.height, kind.shape);
     const images: Blob[] = [];
-    for (const size of [standardSize, thumbnailSize]) {
-      const { width, height } = scaledSize(
-        picture.width,
-        picture.height,
-        size.longerSide,
-      );
+    for (const size of [kind.standard, kind.thumbnail]) {
+      const { width, height } = scaledSize(area.width, area.height, size);
       const encoded = await encodeWithinLimit(
-        tools.draw(picture, width, height),
+        tools.draw(picture, area, width, height),
         size,
       );
       if (!encoded.ok) {
@@ -146,7 +207,7 @@ export async function preparePhoto<P extends Picture>(
 /** The browser's own tools: `createImageBitmap` turns the photo upright from its orientation tag. */
 export const browserPhotoTools: PhotoTools<ImageBitmap> = {
   decode: (file) => createImageBitmap(file, { imageOrientation: "from-image" }),
-  draw: (picture, width, height) => {
+  draw: (picture, area, width, height) => {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -156,7 +217,17 @@ export const browserPhotoTools: PhotoTools<ImageBitmap> = {
     }
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    context.drawImage(picture, 0, 0, width, height);
+    context.drawImage(
+      picture,
+      area.x,
+      area.y,
+      area.width,
+      area.height,
+      0,
+      0,
+      width,
+      height,
+    );
     return (quality) =>
       new Promise((resolve) => {
         canvas.toBlob(resolve, "image/webp", quality);
@@ -168,6 +239,9 @@ export const browserPhotoTools: PhotoTools<ImageBitmap> = {
 };
 
 /** Prepares a photo that staff chose, with the browser's own tools. */
-export function preparePhotoInBrowser(file: Blob): Promise<Preparation> {
-  return preparePhoto(file, browserPhotoTools);
+export function preparePhotoInBrowser(
+  file: Blob,
+  kind: PhotoKind,
+): Promise<Preparation> {
+  return preparePhoto(file, kind, browserPhotoTools);
 }

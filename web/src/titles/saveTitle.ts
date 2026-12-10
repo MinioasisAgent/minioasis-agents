@@ -4,8 +4,7 @@ import {
   type Failure,
 } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import type { PreparedPhoto } from "@/covers/coverApi";
-import type { Preparation } from "@/covers/preparePhoto";
+import type { Preparation, PreparedPhoto } from "@/photos/preparePhoto";
 import type { Copy, NewCopy, NewTitle, TitleCreated } from "./answers";
 
 /**

@@ -3,6 +3,7 @@ using Minioasis.Api.Covers.Endpoints;
 using Minioasis.Api.Items.Endpoints;
 using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Patrons.Endpoints;
+using Minioasis.Api.Portraits.Endpoints;
 using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Titles.Endpoints;
@@ -30,6 +31,7 @@ app.MapItemEndpoints();
 app.MapPatronEndpoints();
 app.MapLoanEndpoints();
 app.MapCoverEndpoints();
+app.MapPortraitEndpoints();
 app.MapReturnEndpoints();
 app.MapTitleEndpoints();
 

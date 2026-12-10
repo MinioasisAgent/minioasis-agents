@@ -190,6 +190,22 @@
     "title": "No cover photo",
     "detail": "Title {id} has no cover photo."
   },
+  "portraits.invalid_identifier": {
+    "title": "Invalid patron identifier",
+    "detail": "The patron identifier must be a valid positive identifier."
+  },
+  "portraits.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must hold the parts standard and thumbnail."
+  },
+  "portraits.invalid_photo": {
+    "title": "Invalid photo",
+    "detail": "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail."
+  },
+  "portraits.not_found": {
+    "title": "No portrait",
+    "detail": "Patron {id} has no portrait."
+  },
   "returns.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."

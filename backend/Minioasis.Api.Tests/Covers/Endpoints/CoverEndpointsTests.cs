@@ -19,8 +19,8 @@ namespace Minioasis.Api.Tests.Covers.Endpoints;
 /// </summary>
 public sealed class CoverEndpointsTests
 {
-    private static readonly byte[] Standard = CoverBodies.WebP(204_800, fill: 1);
-    private static readonly byte[] Thumbnail = CoverBodies.WebP(20_480, fill: 2);
+    private static readonly byte[] Standard = ImageBodies.WebP(204_800, fill: 1);
+    private static readonly byte[] Thumbnail = ImageBodies.WebP(20_480, fill: 2);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -32,7 +32,7 @@ public sealed class CoverEndpointsTests
 
         using var response = await factory.CreateStaffClient().PutAsync(
             "/api/v1/titles/42/cover",
-            CoverBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail)),
+            ImageBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail)),
             Token);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -74,7 +74,7 @@ public sealed class CoverEndpointsTests
 
         HttpResponseMessage[] responses =
         [
-            await client.PutAsync($"/api/v1/titles/{id}/cover", CoverBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail)), Token),
+            await client.PutAsync($"/api/v1/titles/{id}/cover", ImageBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail)), Token),
             await client.GetAsync($"/api/v1/titles/{id}/cover/standard", Token),
             await client.GetAsync($"/api/v1/titles/{id}/cover/thumbnail", Token),
             await client.DeleteAsync($"/api/v1/titles/{id}/cover", Token),
@@ -100,20 +100,20 @@ public sealed class CoverEndpointsTests
     {
         { "JSON", () => new StringContent("""{"standard":"x","thumbnail":"y"}""", Encoding.UTF8, "application/json") },
         { "no body", () => new ByteArrayContent([]) },
-        { "only standard", () => CoverBodies.Multipart(("standard", Standard)) },
-        { "only thumbnail", () => CoverBodies.Multipart(("thumbnail", Thumbnail)) },
-        { "a third part", () => CoverBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail), ("original", Standard)) },
-        { "standard twice", () => CoverBodies.Multipart(("standard", Standard), ("standard", Standard), ("thumbnail", Thumbnail)) },
-        { "a name in capitals", () => CoverBodies.Multipart(("Standard", Standard), ("thumbnail", Thumbnail)) },
-        { "no boundary", () => CoverBodies.Raw("--edge\n", "multipart/form-data") },
-        { "an empty multipart body", () => CoverBodies.Raw("--edge--\n") },
+        { "only standard", () => ImageBodies.Multipart(("standard", Standard)) },
+        { "only thumbnail", () => ImageBodies.Multipart(("thumbnail", Thumbnail)) },
+        { "a third part", () => ImageBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail), ("original", Standard)) },
+        { "standard twice", () => ImageBodies.Multipart(("standard", Standard), ("standard", Standard), ("thumbnail", Thumbnail)) },
+        { "a name in capitals", () => ImageBodies.Multipart(("Standard", Standard), ("thumbnail", Thumbnail)) },
+        { "no boundary", () => ImageBodies.Raw("--edge\n", "multipart/form-data") },
+        { "an empty multipart body", () => ImageBodies.Raw("--edge--\n") },
         {
             "a part without a name",
-            () => CoverBodies.Raw("--edge\nContent-Disposition: form-data\n\nRIFF0000WEBP\n--edge\nContent-Disposition: form-data; name=\"thumbnail\"\n\nRIFF0000WEBP\n--edge--\n")
+            () => ImageBodies.Raw("--edge\nContent-Disposition: form-data\n\nRIFF0000WEBP\n--edge\nContent-Disposition: form-data; name=\"thumbnail\"\n\nRIFF0000WEBP\n--edge--\n")
         },
         {
             "a body that ends before its closing boundary",
-            () => CoverBodies.Raw("--edge\nContent-Disposition: form-data; name=\"standard\"\n\nRIFF0000WEBP\n--edge\nContent-Disposition: form-data; name=\"thumbnail\"\n\nRIFF0000WEBP")
+            () => ImageBodies.Raw("--edge\nContent-Disposition: form-data; name=\"standard\"\n\nRIFF0000WEBP\n--edge\nContent-Disposition: form-data; name=\"thumbnail\"\n\nRIFF0000WEBP")
         },
     };
 
@@ -137,8 +137,8 @@ public sealed class CoverEndpointsTests
 
     public static TheoryData<byte[], byte[]> InvalidPhotos => new()
     {
-        { CoverBodies.WebP(204_801), Thumbnail },
-        { Standard, CoverBodies.WebP(20_481) },
+        { ImageBodies.WebP(204_801), Thumbnail },
+        { Standard, ImageBodies.WebP(20_481) },
         { [], Thumbnail },
         { Standard, [] },
         { Encoding.ASCII.GetBytes("GIF89a, not a WebP file"), Thumbnail },
@@ -153,7 +153,7 @@ public sealed class CoverEndpointsTests
 
         using var response = await factory.CreateStaffClient().PutAsync(
             "/api/v1/titles/42/cover",
-            CoverBodies.Multipart(("standard", standard), ("thumbnail", thumbnail)),
+            ImageBodies.Multipart(("standard", standard), ("thumbnail", thumbnail)),
             Token);
 
         await ProblemAssert.HasShapeAsync(
@@ -170,7 +170,7 @@ public sealed class CoverEndpointsTests
     [InlineData("thumbnail", "read thumbnail 42")]
     public async Task Rule_5_get_answers_the_stored_bytes_unchanged_as_webp_with_no_store(string size, string call)
     {
-        var stored = CoverBodies.WebP(5_000, fill: 7);
+        var stored = ImageBodies.WebP(5_000, fill: 7);
         var gateway = new FakeCoverStorageGateway { ReadResult = ReadCoverGatewayResult.Found(stored) };
         await using var factory = HostWith(gateway);
 
@@ -224,7 +224,7 @@ public sealed class CoverEndpointsTests
 
         using var put = await client.PutAsync(
             "/api/v1/titles/42/cover",
-            CoverBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail)),
+            ImageBodies.Multipart(("standard", Standard), ("thumbnail", Thumbnail)),
             Token);
         using var delete = await client.DeleteAsync("/api/v1/titles/42/cover", Token);
 
