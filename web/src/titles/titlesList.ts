@@ -1,0 +1,82 @@
+import type { Outcome } from "@/api/settle";
+import { formatCount } from "@/lib/paging";
+import {
+  listMemory,
+  searchListView,
+  type SearchListView,
+} from "@/lib/searchList";
+import { dash } from "@/patrons/display";
+import type { TitleListEntry, TitleSearch, TitleSearchResult } from "./answers";
+
+/**
+ * What the titles list, `/titles`, shows (brief 010, part 2). This is
+ * presentation only: which titles match, their order, whether more follow,
+ * the material type's name, and the number of copies are all the backend's.
+ */
+
+export const orderLine =
+  "Newest first, so a title that was just added is at the top.";
+export const noMatchMessage = "No title matches this search.";
+export const noTitlesMessage = "No titles yet.";
+
+/** One row of the table, with every value as staff see it (step 4). */
+export interface TitleRow {
+  id: string;
+  /** The link to the title's page. */
+  title: string;
+  /** The author, a middle dot, and the ISBN. */
+  authorAndIsbn: string;
+  materialType: string;
+  copies: string;
+  added: string;
+}
+
+function shown(value: string | null): string {
+  return value === null || value === "" ? dash : value;
+}
+
+export function titleRow(entry: TitleListEntry): TitleRow {
+  return {
+    id: entry.id,
+    title: shown(entry.title),
+    authorAndIsbn: `${shown(entry.author)} · ${shown(entry.isbn)}`,
+    materialType: shown(entry.materialTypeName),
+    copies: formatCount(entry.copyCount),
+    added: shown(entry.dateAdded),
+  };
+}
+
+/** One page of the list, as the backend answered the search `search`. */
+export interface TitlesPage extends TitleSearch {
+  hasMore: boolean;
+  rows: TitleRow[];
+}
+
+/** What the list area shows after the answer `outcome` to the search `search` (steps 4 to 7). */
+export function titlesView(
+  search: TitleSearch,
+  outcome: Outcome<TitleSearchResult>,
+): SearchListView<TitlesPage> {
+  return searchListView(outcome, ({ hasMore, titles }) => ({
+    ...search,
+    hasMore,
+    rows: titles.map(titleRow),
+  }));
+}
+
+/**
+ * The text that replaces the table when page 1 holds no title (step 6). The
+ * backend matches every title when the text is empty or only white space. A
+ * later page without rows, which staff reach when titles were removed since
+ * the last page, keeps the table and the paging line, so that "Previous"
+ * still works.
+ */
+export function emptyListMessage(list: TitlesPage): string | undefined {
+  if (list.rows.length > 0 || list.page > 1) {
+    return undefined;
+  }
+  return list.text.trim() === "" ? noTitlesMessage : noMatchMessage;
+}
+
+/** The last list, so that Back from a title's page shows it again (step 7). */
+export const titlesMemory = listMemory<TitlesPage>();

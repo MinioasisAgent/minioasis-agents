@@ -7,7 +7,7 @@ import {
   isMaterialTypeList,
   isTitleCreated,
   isTitleRecord,
-  isTitleSummaryList,
+  isTitleSearchResult,
   type Copy,
   type Language,
   type MaterialType,
@@ -15,10 +15,11 @@ import {
   type NewTitle,
   type TitleCreated,
   type TitleRecord,
-  type TitleSummary,
+  type TitleSearch,
+  type TitleSearchResult,
 } from "./answers";
 
-/** The calls of briefs 013 and 014, through the one API client (FE-005). */
+/** The calls of briefs 010, 013, and 014, through the one API client (FE-005). */
 
 export function loadTitleLists(
   signal: AbortSignal,
@@ -32,12 +33,14 @@ export function loadTitleLists(
   ]);
 }
 
-export function loadRecentTitles(
+/** Reads one page of the titles that match the text, newest first (brief 010). */
+export function searchTitles(
+  search: TitleSearch,
   signal: AbortSignal,
-): Promise<Outcome<TitleSummary[]>> {
+): Promise<Outcome<TitleSearchResult>> {
   return settle(
-    () => api.GET("/api/v1/titles/recent", { signal }),
-    isTitleSummaryList,
+    () => api.POST("/api/v1/titles/search", { body: search, signal }),
+    isTitleSearchResult,
   );
 }
 

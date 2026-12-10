@@ -1,4 +1,4 @@
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { useId } from "react";
 import { Link, useLocation } from "react-router";
 import { UserPlusIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -15,21 +15,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { rowNumber } from "@/lib/paging";
-import { useWindowPageSize } from "@/lib/useWindowPageSize";
+import type { Search } from "@/lib/searchList";
+import { useSearchList } from "@/lib/useSearchList";
 import { cn } from "@/lib/utils";
 import { dash } from "@/patrons/display";
 import { searchPatrons } from "@/patrons/patronApi";
 import {
   listsEveryPatron,
-  nextPatronsList,
   noMatchMessage,
   noPatronsMessage,
   orderLine,
-  rememberPatrons,
-  rememberedPatrons,
+  patronsMemory,
+  patronsView,
   totalText,
-  typingDelayMs,
-  type PatronsListState,
   type PatronsPage as ListPage,
 } from "@/patrons/patronsList";
 import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
@@ -39,6 +37,11 @@ import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
  * above and below, and the row's line (brief 015, part 2, step 2).
  */
 const rowHeight = 53;
+
+/** Reads one page of patrons and turns the answer into what the list shows. */
+async function loadPatronsPage(search: Search, signal: AbortSignal) {
+  return patronsView(search, await searchPatrons(search, signal));
+}
 
 /**
  * The patrons list, `/patrons` (brief 016, part 2). Each history entry gets
@@ -54,95 +57,24 @@ export function PatronsPage() {
 function PatronsList({ entry }: { entry: string }) {
   const inputId = useId();
   const messageId = `${inputId}-message`;
-  // Back from a patron's page shows the same text, page, and rows (step 9).
-  const [initial] = useState(() => rememberedPatrons(entry));
-  const [text, setText] = useState(initial?.text ?? "");
-  // The search that the list shows or loads: the text, the page, and the page size.
-  const [searchText, setSearchText] = useState(initial?.list?.text ?? "");
-  const [page, setPage] = useState(initial?.list?.page ?? 1);
-  const [pageSize, setPageSize] = useState(initial?.list?.pageSize);
-  // Each "Try again" has its own number, which repeats the last request (step 8).
-  const [attempt, setAttempt] = useState(0);
-  const [state, dispatch] = useReducer(
-    nextPatronsList,
-    initial?.list,
-    (list): PatronsListState => ({
-      view: list === undefined ? { kind: "waiting" } : { kind: "list", list },
-      loading: false,
-    }),
-  );
-  // The remembered list is shown again without a request, once.
-  const restored = useRef(initial?.list);
-  const listArea = useRef<HTMLDivElement>(null);
-
-  // The page size fits the window; a changed size starts again at page 1 (FE-008).
-  useWindowPageSize(listArea, rowHeight, (size) => {
-    if (size !== pageSize) {
-      setPageSize(size);
-      setPage(1);
-    }
+  // The list follows the typing (step 3), "Try again" repeats the last
+  // request (step 8), and Back shows the same text, page, and rows (step 9).
+  const { text, setText, setPage, tryAgain, state, listArea } = useSearchList({
+    entry,
+    memory: patronsMemory,
+    rowHeight,
+    load: loadPatronsPage,
   });
-
-  // The list follows the typing: page 1 of the new text, once staff stop typing (step 3).
-  useEffect(() => {
-    if (text === searchText) {
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      setSearchText(text);
-      setPage(1);
-    }, typingDelayMs);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text, searchText]);
-
-  useEffect(() => {
-    if (pageSize === undefined) {
-      return undefined;
-    }
-    const search = { text: searchText, page, pageSize };
-    const shown = restored.current;
-    restored.current = undefined;
-    if (
-      shown?.text === search.text &&
-      shown.page === search.page &&
-      shown.pageSize === search.pageSize
-    ) {
-      return undefined;
-    }
-    // A newer request, and leaving the page, abort this one, so that an
-    // answer that arrives after a newer request is ignored (step 3).
-    const controller = new AbortController();
-    dispatch({ kind: "load-started" });
-    void searchPatrons(search, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({ kind: "load-ended", search, outcome });
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [searchText, page, pageSize, attempt]);
 
   const { view, loading } = state;
   const list = view.kind === "list" ? view.list : undefined;
-
-  useEffect(() => {
-    rememberPatrons({ entry, text, list });
-  }, [entry, text, list]);
 
   let content;
   if (view.kind === "failed") {
     content = (
       <div className="flex flex-col items-start gap-4">
         <FailureAlert failure={view.failure} />
-        <Button
-          variant="outline"
-          onClick={() => {
-            setAttempt((count) => count + 1);
-          }}
-        >
+        <Button variant="outline" onClick={tryAgain}>
           Try again
         </Button>
       </div>

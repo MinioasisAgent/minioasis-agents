@@ -268,12 +268,7 @@ export interface SavedTitle {
 
 /** What the add title form does after the answer to a save. */
 export type AfterSave =
-  | {
-      kind: "show-failure";
-      failure: Failure;
-      /** After a server failure or no usable answer, Koha may hold the title (brief 013, step 9). */
-      reloadRecentTitles: boolean;
-    }
+  | { kind: "show-failure"; failure: Failure }
   | { kind: "open-title"; path: string; state: TitleAddedState }
   | {
       kind: "show-rows";
@@ -315,11 +310,7 @@ export function afterSave(
   result: TitleSaveResult,
 ): AfterSave {
   if (result.kind === "title-not-saved") {
-    return {
-      kind: "show-failure",
-      failure: result.failure,
-      reloadRecentTitles: isServerFailureOrNoAnswer(result.failure),
-    };
+    return { kind: "show-failure", failure: result.failure };
   }
 
   const { statuses, checkFailed } = result.copies;
@@ -388,6 +379,6 @@ export const photoNotSavedText =
 export const leaveWithUnsavedCopiesQuestion =
   "Some copies are not saved. Leave this page?";
 
-/** The text that follows a server failure or no usable answer to the title (brief 013, step 9). */
+/** The text that follows a server failure or no usable answer to the title (brief 013, step 9, as brief 010, step 8, changes it). */
 export const titleMayHaveBeenAddedText =
-  "The title may have been added. Look for it in Recently added titles. If it is not there, choose Add title again.";
+  "The title may have been added. Look for it at the top of Titles. If it is not there, choose Add title again.";

@@ -33,16 +33,27 @@ export function formatCount(count: number): string {
   return numberFormat.format(count);
 }
 
-/** One page of a list, as the backend answered it. */
-export interface ListPage {
+/**
+ * One page of a list, as the backend answered it. Where Koha can count, the
+ * answer holds the total; otherwise it says only whether more rows follow
+ * (FE-008).
+ */
+export type ListPage = {
   /** The page number, counted from 1. */
   page: number;
   pageSize: number;
-  /** The number of all rows of the list. */
-  total: number;
   /** The number of rows on this page. */
   rowCount: number;
-}
+} & (
+  | {
+      /** The number of all rows of the list. */
+      total: number;
+    }
+  | {
+      /** Whether at least one more row follows this page. */
+      hasMore: boolean;
+    }
+);
 
 /** The position of a row of the page in the whole list, from 1; `index` counts the rows of the page from 0. */
 export function rowNumber(
@@ -54,9 +65,13 @@ export function rowNumber(
 
 /**
  * The line below the list: "Showing 21 to 40 of 1,284. Page 2 of 65." A page
- * past the end, which holds no row, says only which page it is.
+ * past the end, which holds no row, says only which page it is. A list
+ * without a total shows only "Page 2".
  */
 export function pagingLine(list: ListPage): string {
+  if (!("total" in list)) {
+    return `Page ${formatCount(list.page)}`;
+  }
   const pages = formatCount(pageCount(list.total, list.pageSize));
   const where = `Page ${formatCount(list.page)} of ${pages}.`;
   if (list.rowCount === 0) {
@@ -74,6 +89,9 @@ export function pagingButtons(list: ListPage): {
 } {
   return {
     previous: list.page > 1,
-    next: list.page < pageCount(list.total, list.pageSize),
+    next:
+      "total" in list
+        ? list.page < pageCount(list.total, list.pageSize)
+        : list.hasMore,
   };
 }

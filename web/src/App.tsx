@@ -16,6 +16,7 @@ import { PatronTypesPage } from "@/pages/PatronTypesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { ReturnBooksPage } from "@/pages/ReturnBooksPage";
 import { TitlePage } from "@/pages/TitlePage";
+import { TitlesPage } from "@/pages/TitlesPage";
 
 /**
  * Each address and its screen. An address that no route names, such as the
@@ -29,6 +30,7 @@ export const pageRoutes = (
     <Route path="patrons/:id" element={<PatronPage />} />
     <Route path="patrons/:id/edit" element={<EditPatronPage />} />
     <Route path="returns" element={<ReturnBooksPage />} />
+    <Route path="titles" element={<TitlesPage />} />
     <Route path="titles/new" element={<AddTitlePage />} />
     <Route path="titles/:id" element={<TitlePage />} />
     <Route path="titles/:id/edit" element={<EditTitlePage />} />
