@@ -1,4 +1,9 @@
-import { BrowserRouter, Route, Routes } from "react-router";
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+} from "react-router";
 import { AppShell } from "@/app/AppShell";
 import { AddPatronPage } from "@/pages/AddPatronPage";
 import { AddTitlePage } from "@/pages/AddTitlePage";
@@ -32,13 +37,19 @@ export const pageRoutes = (
   </>
 );
 
-/** Maps each address to its screen in the app shell. React Router is used as a library (FE-001, FE-003). */
+let router: ReturnType<typeof createBrowserRouter> | undefined;
+
+/**
+ * Maps each address to its screen in the app shell. React Router is used as
+ * a library (FE-001, FE-003). It is a data router, because only a data router
+ * lets a page ask before staff leave it (`LeaveGuard`). It is made on first
+ * use, because it reads the browser's address.
+ */
 export function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<AppShell />}>{pageRoutes}</Route>
-      </Routes>
-    </BrowserRouter>
+  router ??= createBrowserRouter(
+    createRoutesFromElements(
+      <Route element={<AppShell />}>{pageRoutes}</Route>,
+    ),
   );
+  return <RouterProvider router={router} />;
 }

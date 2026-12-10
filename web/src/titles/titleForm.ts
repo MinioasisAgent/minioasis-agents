@@ -17,12 +17,23 @@ import type {
  * FE-007). The backend keeps every check, and the forms show its answer too.
  */
 
-/** One row of the section "Copies". `key` names the row while rows come and go. */
+/**
+ * One row of the section "Copies". `key` names the row while rows come and
+ * go. `status` is what the last save left on the row (brief 019, part 2,
+ * steps 7 and 8): nothing yet, saved, or refused with the reason that its
+ * Status shows.
+ */
 export interface CopyRow {
   key: number;
   barcode: string;
   shelfMark: string;
+  status: CopyRowStatus;
 }
+
+export type CopyRowStatus =
+  | { kind: "not-sent" }
+  | { kind: "saved" }
+  | { kind: "refused"; reason: string };
 
 /** What staff typed, field by field. An empty field is the empty string. */
 export interface TitleFormValues {
@@ -86,7 +97,7 @@ export const shelfMarkMessage =
   "The shelf mark must have at most 255 characters.";
 
 export function emptyCopyRow(key: number): CopyRow {
-  return { key, barcode: "", shelfMark: "" };
+  return { key, barcode: "", shelfMark: "", status: { kind: "not-sent" } };
 }
 
 /** An empty form with one empty copy row (step 2). */
@@ -103,6 +114,11 @@ export function emptyTitleForm(): TitleFormValues {
     binding: "",
     copies: [emptyCopyRow(0)],
   };
+}
+
+/** The message of a row whose barcode another row holds (brief 019, part 2, step 4). `n` is that row's number. */
+export function sameBarcodeMessage(n: number): string {
+  return `Copy ${String(n)} has the same barcode.`;
 }
 
 /** A row whose Barcode and Shelf mark are both empty is ignored (step 5). */
@@ -172,19 +188,49 @@ export function titleFormProblems(
     }
   }
 
-  for (const row of values.copies) {
-    if (isEmptyCopyRow(row)) {
-      continue;
+  Object.assign(problems, copyRowProblems(values.copies));
+  return problems;
+}
+
+/**
+ * The problems of the copy rows (brief 019, part 2, step 4). A row that staff
+ * have typed in needs a barcode, and two rows may not hold the same barcode:
+ * each such row names the first other row that holds it. A saved row is
+ * read-only, so it shows no message, but a row not yet saved may not repeat
+ * its barcode. White space around a barcode is ignored, as in the backend.
+ */
+export function copyRowProblems(
+  rows: readonly CopyRow[],
+): Problems<TitleFormField> {
+  const problems: Problems<TitleFormField> = {};
+  const numbersOfBarcode = new Map<string, number[]>();
+  rows.forEach((row, index) => {
+    const barcode = row.barcode.trim();
+    if (barcode !== "") {
+      numbersOfBarcode.set(barcode, [
+        ...(numbersOfBarcode.get(barcode) ?? []),
+        index + 1,
+      ]);
+    }
+  });
+
+  rows.forEach((row, index) => {
+    if (row.status.kind === "saved" || isEmptyCopyRow(row)) {
+      return;
     }
     const { barcode, shelfMark } = copyProblems(row.barcode, row.shelfMark);
-    if (barcode !== undefined) {
-      problems[copyField(row.key, "barcode")] = barcode;
+    const other = numbersOfBarcode
+      .get(row.barcode.trim())
+      ?.find((number) => number !== index + 1);
+    const barcodeProblem =
+      barcode ?? (other === undefined ? undefined : sameBarcodeMessage(other));
+    if (barcodeProblem !== undefined) {
+      problems[copyField(row.key, "barcode")] = barcodeProblem;
     }
     if (shelfMark !== undefined) {
       problems[copyField(row.key, "shelfMark")] = shelfMark;
     }
-  }
-
+  });
   return problems;
 }
 
@@ -222,11 +268,14 @@ export function newCopyRequest(barcode: string, shelfMark: string): NewCopy {
   return shelfMark.trim() === "" ? { barcode } : { barcode, shelfMark };
 }
 
-/** The copies to send, in the order of the rows, without the empty rows (step 5). */
-export function copiesToSend(values: TitleFormValues): NewCopy[] {
-  return values.copies
-    .filter((row) => !isEmptyCopyRow(row))
-    .map((row) => newCopyRequest(row.barcode, row.shelfMark));
+/**
+ * The rows that a save sends, in the order of the rows: every row that is
+ * not saved and not empty (brief 019, part 2, steps 5 and 7).
+ */
+export function rowsToSend(rows: readonly CopyRow[]): CopyRow[] {
+  return rows.filter(
+    (row) => row.status.kind !== "saved" && !isEmptyCopyRow(row),
+  );
 }
 
 /** The field of the title that each public code of an invalid field names (part 3). */

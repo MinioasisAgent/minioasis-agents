@@ -46,8 +46,9 @@ import { copyFieldOfFailure, copyProblems, newCopyRequest } from "./titleForm";
 export const noCopiesText = "No copies yet.";
 
 /**
- * The section "Copies" of the title's page: the list of copies and, below it,
- * the form "Add a copy" (brief 013, part 2, step 10). Each row has "Edit"
+ * The section "Copies" of the title's page: the form "Add a copy" and, below
+ * it, the list of copies (brief 013, part 2, step 10, and brief 019, part 2,
+ * step 11). Each row has "Edit"
  * and "Remove" (brief 014, part 2, steps 4 and 5). `copies` is `undefined`
  * until the title has loaded.
  */
@@ -107,6 +108,7 @@ export function TitleCopies({
       <Table aria-busy={busy || undefined}>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-10">#</TableHead>
             <TableHead>Barcode</TableHead>
             <TableHead>Shelf mark</TableHead>
             <TableHead>
@@ -115,9 +117,10 @@ export function TitleCopies({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {(copies ?? []).map((copy) => (
+          {(copies ?? []).map((copy, index) => (
             <CopyListRow
               key={copy.id}
+              number={index + 1}
               titleId={titleId}
               copy={copy}
               onSaved={onCopiesChanged}
@@ -138,6 +141,9 @@ export function TitleCopies({
       <h2 id={headingId} className="text-section-title">
         Copies
       </h2>
+      {/* Above the list, so that its result never moves down as the list
+          grows (brief 019, part 2, step 11). */}
+      <AddCopyForm titleId={titleId} onCopiesChanged={onCopiesChanged} />
       {removing && (
         <p role="status" className="text-muted-foreground">
           Removing the copy…
@@ -178,7 +184,6 @@ export function TitleCopies({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AddCopyForm titleId={titleId} onCopiesChanged={onCopiesChanged} />
     </section>
   );
 }

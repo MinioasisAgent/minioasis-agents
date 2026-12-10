@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -22,8 +22,6 @@ import {
   titleRemovedState,
 } from "@/titles/editTitle";
 import {
-  addThemAgainText,
-  partlySavedTitle,
   photoNotSavedText,
   readTitleAdded,
   titleAddedTitle,
@@ -34,8 +32,8 @@ import { deleteTitle, loadTitle } from "@/titles/titleApi";
 import { loadingTitlePage, nextTitlePage, titleRows } from "@/titles/titlePage";
 
 /**
- * The title's page, `/titles/{id}` (brief 013, part 2, steps 7, 8, 10, and
- * 11): the panel of an add, the title's fields, its cover (brief 012, part 2,
+ * The title's page, `/titles/{id}` (brief 013, part 2, steps 7, 10, and 11,
+ * and brief 019, part 2, steps 6, 9, and 11): the panel of an add, the title's fields, its cover (brief 012, part 2,
  * steps 1 to 6), and the section "Copies" with the form "Add a copy". Brief
  * 014 adds the panel "Changes saved", "Edit", "Remove title", and the edit
  * and remove of each copy.
@@ -61,33 +59,15 @@ export function TitlePage() {
   );
 }
 
-/** The panel of step 7 or step 8, which shows only when the page was reached from an add. */
+/**
+ * The panel "Title added", which shows only when the page was reached from
+ * an add that saved every copy (brief 019, part 2, steps 6 and 9).
+ */
 export function TitleAddedPanel({ added }: { added: TitleAdded }) {
-  if (added.kind === "all-saved") {
-    return (
-      <Alert role="status" variant="success" className="max-w-2xl">
-        <CircleCheckIcon aria-hidden="true" />
-        <AlertTitle>{titleAddedTitle}</AlertTitle>
-      </Alert>
-    );
-  }
-
   return (
-    <Alert role="status" variant="warning" className="max-w-2xl">
-      <TriangleAlertIcon aria-hidden="true" />
-      <AlertTitle>{partlySavedTitle}</AlertTitle>
-      {added.copiesNotSaved.length > 0 && (
-        <AlertDescription>
-          <ul className="list-disc pl-5">
-            {added.copiesNotSaved.map((copy, index) => (
-              <li key={index}>
-                {copy.barcode}: {copy.reason}
-              </li>
-            ))}
-          </ul>
-          <p>{addThemAgainText}</p>
-        </AlertDescription>
-      )}
+    <Alert role="status" variant="success" className="max-w-2xl">
+      <CircleCheckIcon aria-hidden="true" />
+      <AlertTitle>{titleAddedTitle}</AlertTitle>
       {added.photoNotSaved && (
         <AlertDescription>{photoNotSavedText}</AlertDescription>
       )}
