@@ -1,15 +1,14 @@
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
-using Minioasis.Application.Covers.Requests;
 
-namespace Minioasis.Api.Covers.Requests;
+namespace Minioasis.Api.Shared.Requests;
 
 /// <summary>
-/// Converts the route value and the body of <c>putTitleCover</c> into the request of the use case (brief 012, part 3).
-/// It decides only whether the body holds exactly the parts <c>standard</c> and <c>thumbnail</c>; Application checks
-/// their contents (CD-002).
+/// The body of <c>putTitleCover</c> and <c>putPatronPortrait</c>: <c>multipart/form-data</c> with exactly the parts
+/// <c>standard</c> and <c>thumbnail</c> (brief 012, part 3; brief 018, part 3). It decides only whether the body has
+/// that shape; Application checks the contents of the parts (CD-002).
 /// </summary>
-internal static class MultipartStoreTitleCoverRequestMapper
+internal static class MultipartImageBody
 {
     private const string MultipartFormData = "multipart/form-data";
     private const string FormData = "form-data";
@@ -17,26 +16,27 @@ internal static class MultipartStoreTitleCoverRequestMapper
     private const string ThumbnailPart = "thumbnail";
 
     /// <summary>
-    /// Reads the body. A content type that is not <c>multipart/form-data</c> with a boundary, a body that is not valid
-    /// multipart, a part without a form-data name, a part with another name, a name that occurs twice, and a missing
-    /// part all give a request without parts. Each part's own content type is not checked: Application checks the
-    /// bytes.
+    /// Reads the two parts, or returns <c>null</c>. A content type that is not <c>multipart/form-data</c> with a
+    /// boundary, a body that is not valid multipart, a part without a form-data name, a part with another name, a name
+    /// that occurs twice, and a missing part all give <c>null</c>. Each part's own content type is not checked:
+    /// Application checks the bytes.
     /// </summary>
-    public static async Task<StoreTitleCoverRequest> ReadAsync(string id, HttpRequest request, CancellationToken cancellationToken)
+    public static async Task<(byte[] Standard, byte[] Thumbnail)?> ReadPartsAsync(
+        HttpRequest request,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var malformed = new StoreTitleCoverRequest(id, Standard: null, Thumbnail: null);
         if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
             || !string.Equals(mediaType.MediaType.Value, MultipartFormData, StringComparison.OrdinalIgnoreCase))
         {
-            return malformed;
+            return null;
         }
 
         var boundary = HeaderUtilities.RemoveQuotes(mediaType.Boundary).Value;
         if (string.IsNullOrEmpty(boundary))
         {
-            return malformed;
+            return null;
         }
 
         var parts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -49,13 +49,13 @@ internal static class MultipartStoreTitleCoverRequestMapper
                 if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition)
                     || !disposition.DispositionType.Equals(FormData, StringComparison.OrdinalIgnoreCase))
                 {
-                    return malformed;
+                    return null;
                 }
 
                 var name = HeaderUtilities.RemoveQuotes(disposition.Name).Value;
                 if (name is not (StandardPart or ThumbnailPart) || parts.ContainsKey(name))
                 {
-                    return malformed;
+                    return null;
                 }
 
                 using var content = new MemoryStream();
@@ -67,11 +67,11 @@ internal static class MultipartStoreTitleCoverRequestMapper
             && !cancellationToken.IsCancellationRequested)
         {
             // The body is not valid multipart, or it ended before its closing boundary.
-            return malformed;
+            return null;
         }
 
         return parts.TryGetValue(StandardPart, out var standard) && parts.TryGetValue(ThumbnailPart, out var thumbnail)
-            ? new StoreTitleCoverRequest(id, standard, thumbnail)
-            : malformed;
+            ? (standard, thumbnail)
+            : null;
     }
 }

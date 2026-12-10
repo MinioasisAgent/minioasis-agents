@@ -3,6 +3,7 @@ using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.UseCases;
@@ -62,6 +63,19 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IGetTitleCoverUseCase), typeof(GetTitleCoverUseCase))]
     [InlineData(typeof(IDeleteTitleCoverUseCase), typeof(DeleteTitleCoverUseCase))]
     public void Registers_each_cover_use_case_per_request(Type service, Type implementation)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
+        Assert.Equal(implementation, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(IStorePatronPortraitUseCase), typeof(StorePatronPortraitUseCase))]
+    [InlineData(typeof(IGetPatronPortraitUseCase), typeof(GetPatronPortraitUseCase))]
+    [InlineData(typeof(IDeletePatronPortraitUseCase), typeof(DeletePatronPortraitUseCase))]
+    public void Registers_each_portrait_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();
 

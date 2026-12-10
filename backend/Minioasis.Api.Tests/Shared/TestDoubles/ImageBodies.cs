@@ -1,12 +1,13 @@
 using System.Net.Http.Headers;
 using System.Text;
 
-namespace Minioasis.Api.Tests.Covers.TestDoubles;
+namespace Minioasis.Api.Tests.Shared.TestDoubles;
 
 /// <summary>
-/// The bodies of <c>putTitleCover</c> that the tests send: the one the frontend sends, and broken ones.
+/// The bodies of <c>putTitleCover</c> and <c>putPatronPortrait</c> that the tests send: the one the frontend sends,
+/// and broken ones.
 /// </summary>
-internal static class CoverBodies
+internal static class ImageBodies
 {
     /// <summary>A file of <paramref name="length"/> bytes (at least 12) with the WebP signature.</summary>
     public static byte[] WebP(int length, byte fill = 0x5A)

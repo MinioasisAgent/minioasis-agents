@@ -1,6 +1,6 @@
 using Microsoft.Net.Http.Headers;
-using Minioasis.Api.Covers.Requests;
 using Minioasis.Api.Shared.Errors;
+using Minioasis.Api.Shared.Requests;
 using Minioasis.Application.Covers.Models;
 using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.UseCases;
@@ -30,7 +30,8 @@ internal static class CoverEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = await MultipartStoreTitleCoverRequestMapper.ReadAsync(id, context.Request, cancellationToken);
+        var parts = await MultipartImageBody.ReadPartsAsync(context.Request, cancellationToken);
+        var request = new StoreTitleCoverRequest(id, parts?.Standard, parts?.Thumbnail);
         return mapper.MapNoContent(await useCase.ExecuteAsync(request, cancellationToken), context);
     }
 

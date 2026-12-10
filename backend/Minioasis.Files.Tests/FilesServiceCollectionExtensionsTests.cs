@@ -2,7 +2,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Covers.Abstractions;
+using Minioasis.Application.Portraits.Abstractions;
 using Minioasis.Files.Covers.Adapters;
+using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Options;
 using Xunit;
 
@@ -19,6 +21,17 @@ public sealed class FilesServiceCollectionExtensionsTests
 
         Assert.IsType<S3CoverStorageAdapter>(gateway);
         Assert.Same(gateway, services.GetRequiredService<ICoverStorageGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_s3_adapter_as_the_one_portrait_storage_gateway()
+    {
+        using var services = BuildServices(ValidSettings());
+
+        var gateway = services.GetRequiredService<IPortraitStorageGateway>();
+
+        Assert.IsType<S3PortraitStorageAdapter>(gateway);
+        Assert.Same(gateway, services.GetRequiredService<IPortraitStorageGateway>());
     }
 
     [Fact]

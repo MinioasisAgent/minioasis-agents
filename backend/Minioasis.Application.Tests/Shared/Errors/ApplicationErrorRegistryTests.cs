@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_013()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_018()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -112,6 +112,12 @@ public sealed class ApplicationErrorRegistryTests
             ["patron_types.invalid_request"] = ApplicationErrorCategory.Validation,
             ["patron_types.name_taken"] = ApplicationErrorCategory.Conflict,
             ["patron_types.not_found"] = ApplicationErrorCategory.NotFound,
+            ["portraits.invalid_identifier"] = ApplicationErrorCategory.Validation,
+            ["portraits.invalid_photo"] = ApplicationErrorCategory.Validation,
+            ["portraits.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["portraits.not_found"] = ApplicationErrorCategory.NotFound,
+            ["portraits.storage_authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,
+            ["portraits.storage_unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
             ["returns.book_not_found"] = ApplicationErrorCategory.NotFound,
             ["returns.invalid_barcode"] = ApplicationErrorCategory.Validation,
             ["returns.invalid_request"] = ApplicationErrorCategory.Validation,

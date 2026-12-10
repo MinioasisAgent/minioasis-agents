@@ -3,6 +3,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
 using Minioasis.Files.Covers.Adapters;
+using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Clients;
 using Minioasis.Files.Shared.Options;
 using Xunit;
@@ -28,45 +29,47 @@ internal static class TestStorage
             SecretAccessKey = secretAccessKey
         };
 
-    /// <summary>The adapter as the application creates it, with the given settings, clock, and connection.</summary>
+    /// <summary>The cover adapter as the application creates it, with the given settings, clock, and connection.</summary>
     public static S3CoverStorageAdapter Adapter(
         StorageOptions? options = null,
         TimeProvider? timeProvider = null,
         ILoggerProvider? logs = null,
-        HttpClientFactory? httpClientFactory = null)
-    {
-        var loggerFactory = LoggerFactory.Create(builder =>
-        {
-            if (logs is not null)
-            {
-                builder.AddProvider(logs);
-            }
-        });
-        return new S3CoverStorageAdapter(
+        HttpClientFactory? httpClientFactory = null) =>
+        new(
             StorageClientFactory.Create(options ?? Options(), httpClientFactory),
             timeProvider ?? TimeProvider.System,
-            loggerFactory.CreateLogger<S3CoverStorageAdapter>());
-    }
+            Loggers(logs).CreateLogger<S3CoverStorageAdapter>());
+
+    /// <summary>The portrait adapter as the application creates it, with the given settings, clock, and connection.</summary>
+    public static S3PortraitStorageAdapter PortraitAdapter(
+        StorageOptions? options = null,
+        TimeProvider? timeProvider = null,
+        ILoggerProvider? logs = null,
+        HttpClientFactory? httpClientFactory = null) =>
+        new(
+            StorageClientFactory.Create(options ?? Options(), httpClientFactory),
+            timeProvider ?? TimeProvider.System,
+            Loggers(logs).CreateLogger<S3PortraitStorageAdapter>());
 
     /// <summary>A plain S3 client for the test's own checks of what the storage holds.</summary>
     public static AmazonS3Client Client() => StorageClientFactory.Create(Options());
 
-    /// <summary>Deletes the bucket <c>catalogue</c> and everything in it, so that the next call finds no bucket.</summary>
-    public static async Task RemoveBucketAsync()
+    /// <summary>
+    /// Deletes the bucket (by default <c>catalogue</c>) and everything in it, so that the next call finds no bucket.
+    /// </summary>
+    public static async Task RemoveBucketAsync(string bucketName = S3CoverStorageAdapter.BucketName)
     {
         using var client = Client();
         var token = TestContext.Current.CancellationToken;
         try
         {
-            var listing = await client.ListObjectsV2Async(
-                new ListObjectsV2Request { BucketName = S3CoverStorageAdapter.BucketName },
-                token);
+            var listing = await client.ListObjectsV2Async(new ListObjectsV2Request { BucketName = bucketName }, token);
             foreach (var entry in listing.S3Objects ?? [])
             {
-                await client.DeleteObjectAsync(S3CoverStorageAdapter.BucketName, entry.Key, token);
+                await client.DeleteObjectAsync(bucketName, entry.Key, token);
             }
 
-            await client.DeleteBucketAsync(S3CoverStorageAdapter.BucketName, token);
+            await client.DeleteBucketAsync(bucketName, token);
         }
         catch (AmazonS3Exception exception) when (exception.ErrorCode == "NoSuchBucket")
         {
@@ -79,4 +82,20 @@ internal static class TestStorage
         using var adapter = Adapter();
         await adapter.CreateBucketAsync(TestContext.Current.CancellationToken);
     }
+
+    /// <summary>Creates the bucket <c>patrons</c> if it does not exist yet.</summary>
+    public static async Task EnsurePortraitBucketAsync()
+    {
+        using var adapter = PortraitAdapter();
+        await adapter.CreateBucketAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static ILoggerFactory Loggers(ILoggerProvider? logs) =>
+        LoggerFactory.Create(builder =>
+        {
+            if (logs is not null)
+            {
+                builder.AddProvider(logs);
+            }
+        });
 }
