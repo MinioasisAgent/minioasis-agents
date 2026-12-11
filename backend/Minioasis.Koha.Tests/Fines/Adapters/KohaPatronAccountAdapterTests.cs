@@ -177,6 +177,23 @@ public sealed class KohaPatronAccountAdapterTests
         Assert.Equal(FinesGatewayOutcome.Unavailable, write);
     }
 
+    [Fact]
+    public async Task Part_5_the_deadline_expiring_on_a_write_is_unavailable_and_the_write_is_not_sent_again()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Json(HttpStatusCode.Created, "{}");
+        });
+
+        var pending = Gateway(host).PayAsync(KohaLoans.Patron(42), 5m, CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(FinesGatewayOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, Token));
+        Assert.Single(host.Api.Requests);
+    }
+
     private static JsonObject Debit(int id, string type, decimal amount, decimal owed, int? itemId) => new()
     {
         ["account_line_id"] = id,

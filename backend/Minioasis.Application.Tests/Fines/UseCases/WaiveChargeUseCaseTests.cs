@@ -28,6 +28,20 @@ public sealed class WaiveChargeUseCaseTests
         Assert.Equal(1.25m, account.WrittenAmount);
     }
 
+    [Fact]
+    public async Task Rule_5_a_part_paid_charge_is_waived_for_what_it_still_owes_not_its_full_amount()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.ChargeOf("OVERDUE", 5m, 1.75m)),
+        };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1.75m, account.WrittenAmount);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("0")]

@@ -98,6 +98,22 @@ public sealed class ListPatronAccountUseCaseTests
         Assert.Empty(account.Calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rule_1_the_credits_of_a_missing_or_staff_patron_are_not_found(bool staff)
+    {
+        var account = new FakePatronAccountGateway();
+        var patrons = new FinesPatronReader(staff ? FinesPatrons.Patron("S") : FinesPatrons.Missing(), FinesPatrons.Categories());
+
+        var result = await new ListPatronCreditsUseCase(patrons, account)
+            .ExecuteAsync(new ListPatronCreditsRequest("42", "1", "20"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(PatronErrorDefinitions.NotFound, result.Error!.Definition);
+        Assert.Equal(FineOperationNames.ListCredits, result.Error.Operation);
+        Assert.Empty(account.Calls);
+    }
+
     [Fact]
     public async Task Koha_unavailable_is_a_koha_failure()
     {
