@@ -21,6 +21,7 @@ test.each([
   ["/patrons/42", ">Patron</h1>"],
   ["/patron-types", ">Patron types</h1>"],
   ["/titles", ">Titles</h1>"],
+  ["/ready-for-pickup", ">Ready for pickup</h1>"],
 ])("%s shows its page (brief 015, part 2, step 5)", (path, heading) => {
   expect(pageAt(path)).toContain(heading);
 });
