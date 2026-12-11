@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-11
 
 # Koha configuration
 
@@ -72,7 +72,7 @@ These preferences decide what the overdue fine does in Koha. Minioasis works wit
 | System preference | Effect |
 | --- | --- |
 | `noissuescharge` | Koha refuses a loan to a member who owes more than this amount (section 2). Unpaid overdue fines count toward it. Koha's default is 5 (Koha's source at `v26.11.00`, `installer/data/mysql/mandatory/sysprefs.sql`), and the test Koha has the value 5 (read on 2026-12-04). A patron category can have its own amount, which replaces the preference for its members (`Koha/Patron.pm`, `is_patron_inside_charge_limits`); Koha's REST API sets it only when a category is created, and Minioasis does not send it. |
-| `finesMode` and `CalculateFinesOnReturn`, and Koha's scheduled job `fines.pl` | Whether and when Koha adds an overdue fine to a member's account. The default of `finesMode` is off (the same file), and the fine per day of a member type has no effect while it is off. Not tested. |
+| `finesMode` and `CalculateFinesOnReturn`, and Koha's scheduled job `fines.pl` | Whether and when Koha adds an overdue fine to a member's account. Section 9 sets them (brief 022). |
 | `MaxFine` | The highest total of overdue fines that one member can owe. Koha's default is empty, which means no maximum. |
 | `ManualRenewalPeriodBase` | Whether the renewal days of a member type count from the loan's due date or from the day of the renewal. |
 
@@ -111,11 +111,7 @@ Needed by brief 008 (`docs/briefs/008-return-books.md`).
 | The service account's permissions | The patron's page, More, Set permissions | `circulate: circulate_remaining_permissions`. A superlibrarian has it. | Koha's routes `POST /checkins` and `GET /checkouts` need it. |
 | System preference `HoldsAutoFill` | Administration, System preferences | Do | When a returned book is reserved, Koha sets it aside for the reader in the same return, and Minioasis tells staff whom it is for. With the preference off, Koha leaves the reservation pending, and staff are told to call the maintainer. Koha's default is off. |
 
-These preferences change what Koha does when Minioasis returns a book. Minioasis works with either value, and the maintainer chooses:
-
-| System preference | Effect |
-| --- | --- |
-| `CalculateFinesOnReturn` | Koha adds the overdue fine of a late book to the member's account when the book is returned. Koha's default is on (`installer/data/mysql/mandatory/sysprefs.sql` at `v26.11.00`). Minioasis does not show fines yet. |
+When a returned book is late, Koha charges its overdue fine in the same return. Section 9 sets the preferences that this needs.
 
 Confirmed in Koha's source at `v26.11.00`: `api/v1/swagger/paths/checkins.yaml` (the permission) and `Koha/REST/V1/Checkins.pm` (`HoldsAutoFill`). On the test Koha (Koha 26.11, 2026-12-04), with `HoldsAutoFill` off, a return of a reserved book left the reservation pending. Not yet seen with the preference on.
 
@@ -142,3 +138,25 @@ Needed by brief 013 (`docs/briefs/013-add-title.md`).
 | The library | Administration, Libraries | The library that `MINIOASIS_KOHA_LIBRARY_ID` names | Every new copy belongs to it. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-09): the service account created titles with `POST /biblios` and copies with `POST /biblios/{biblio_id}/items`. The test Koha holds one item type, `TEST`, and the category `LANG` with 487 values, including `chi`, `eng`, and `may`.
+
+## 9. Fines and payments
+
+Needed by brief 022 (`docs/briefs/022-fines-and-payments.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `updatecharges: remaining_permissions` and `borrowers: edit_borrowers`. A superlibrarian has both. | Koha's routes `GET /patrons/{patron_id}/account`, its debits and credits, and `POST /patrons/{patron_id}/account/credits` require them. |
+| System preference `finesMode` | Administration, System preferences | Calculate and charge | Koha charges an overdue fine at the return only in this mode (`C4/Circulation.pm`, `_CalculateAndUpdateFine`). With it off, staff see no overdue fines, and the fine per day of a patron type has no effect. |
+| System preference `CalculateFinesOnReturn` | Administration, System preferences | Do | Koha charges the overdue fine when the book is returned. Koha's default is on. |
+| Koha's scheduled job `fines.pl` | The Koha server's scheduled jobs | Not running | The maintainer decided on 2026-12-11 that Koha charges a fine at the return only. Minioasis shows an estimate for late books still on loan instead (brief 022, rule 7). |
+| System preference `AccountAutoReconcile` | Administration, System preferences | Don't | Brief 022 refuses payments while a credit is not applied, and leaves that credit to the maintainer. Either value works; with "Do", Koha applies such a credit by itself. |
+
+These preferences change the estimate of a late book's fine or what a payment does. Minioasis works with either value, and the maintainer chooses:
+
+| System preference | Effect |
+| --- | --- |
+| `FinesIncludeGracePeriod` | On: once a book is later than the grace period, the fine counts the grace days too. Minioasis's estimate reads it. |
+| `finesCalendar` | "Don't charge fines on days the library is closed" makes Koha's fine smaller than Minioasis's estimate, which counts every day. |
+| `RenewAccruingItemWhenPaid` | Has no effect while `fines.pl` does not run. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-11): `finesMode` is off, so the test Koha charges no overdue fine today; `CalculateFinesOnReturn` 1, `RequirePaymentType` 0, `UseCashRegisters` 0, `AccountAutoReconcile` 0, `FinesIncludeGracePeriod` 1. On a throwaway patron, a `PAYMENT` credit without charge numbers settled every owed charge, a `WRITEOFF` credit with one charge number settled that charge, a second payment when nothing was owed was stored as unapplied credit, and a credit sent for one patron with the charge number of another patron settled the other patron's charge.

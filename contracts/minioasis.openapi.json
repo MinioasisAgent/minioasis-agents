@@ -3893,6 +3893,798 @@
           }
         }
       }
+    },
+    "/api/v1/patrons/{id}/fines": {
+      "get": {
+        "operationId": "getPatronFines",
+        "summary": "Show what a patron owes, and an estimate for late books",
+        "description": "Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod from Koha. Writes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the patron owes and the estimate for late books.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatronFines"
+                },
+                "example": {
+                  "owed": 5.0,
+                  "unappliedCredit": 0,
+                  "lateBooks": [
+                    {
+                      "itemId": "232",
+                      "bibliographicRecordId": "233",
+                      "title": "The Little Prince",
+                      "barcode": "MO-0001",
+                      "dueDate": "2026-12-07T23:59:00+08:00",
+                      "daysLate": 4,
+                      "estimatedFine": 2.0
+                    }
+                  ],
+                  "lateBooksEstimate": 2.0
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a valid Koha patron number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "patrons.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid patron identifier",
+                  "detail": "The patron identifier must be a valid positive identifier.",
+                  "code": "patrons.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/fines/charges": {
+      "get": {
+        "operationId": "listPatronCharges",
+        "summary": "List one page of a patron's charges",
+        "description": "Brief 022, step 8, and rule 8. Owed charges first, the largest owed amount first, then by date, newest first; Koha orders them.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": true,
+            "description": "The page number, counted from 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": true,
+            "description": "The number of charges on one page, from 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of charges and the number of all charges. charges is empty for a patron with none, and for a page past the end.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChargePage"
+                },
+                "example": {
+                  "total": 1,
+                  "charges": [
+                    {
+                      "id": "153",
+                      "date": "2026-12-11T10:08:42+08:00",
+                      "kind": "overdue",
+                      "itemId": "232",
+                      "title": "The Little Prince",
+                      "barcode": "MO-0001",
+                      "amount": 1.5,
+                      "owed": 1.5
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "fines.invalid_page"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid page",
+                  "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                  "code": "fines.invalid_page",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/fines/credits": {
+      "get": {
+        "operationId": "listPatronCredits",
+        "summary": "List one page of a patron's payments and waivers",
+        "description": "Brief 022, step 9, and rule 8. Newest first; Koha orders them.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": true,
+            "description": "The page number, counted from 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": true,
+            "description": "The number of credits on one page, from 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of credits and the number of all credits. credits is empty for a patron with none, and for a page past the end.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditPage"
+                },
+                "example": {
+                  "total": 1,
+                  "credits": [
+                    {
+                      "id": "160",
+                      "date": "2026-12-11T10:09:30+08:00",
+                      "kind": "payment",
+                      "amount": 4.5
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "fines.invalid_page"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid page",
+                  "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                  "code": "fines.invalid_page",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/fines/payment": {
+      "post": {
+        "operationId": "payFines",
+        "summary": "Record payment of the whole amount a patron owes",
+        "description": "Brief 022, rules 3, 4, and 6. Reads the account, then sends exactly one PAYMENT credit for the whole amount owed, which Koha sets against every owed charge. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinesPayment"
+              },
+              "example": {
+                "amount": 5.0
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Koha recorded the payment, and it settled every owed charge."
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_request: the content type is not application/json, the body is not a JSON object, or amount is missing, not a number, not above 0, or has more than two decimal places.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "fines.invalid_request"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid request",
+                  "detail": "The request must be a JSON object with the amount to pay.",
+                  "code": "fines.invalid_request",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing is recorded. fines.nothing_owed: the patron owes nothing. fines.amount_changed: the amount owed, in cents, is not the amount sent; the detail names the amount owed now. fines.unapplied_credit: the patron has credit that Koha has not set against a charge.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "fines.nothing_owed",
+                            "fines.amount_changed",
+                            "fines.unapplied_credit"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Amount changed",
+                  "detail": "This patron now owes 6.50. Check the charges and pay again.",
+                  "code": "fines.amount_changed",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver": {
+      "post": {
+        "operationId": "waiveCharge",
+        "summary": "Waive one whole charge",
+        "description": "Brief 022, rules 3, 5, and 6. Reads the account and the charge, then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "chargeId",
+            "in": "path",
+            "required": true,
+            "description": "Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "153"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Koha recorded the waiver, and the charge owes nothing."
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "fines.invalid_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid charge identifier",
+                  "detail": "The charge identifier must be a valid positive identifier.",
+                  "code": "fines.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.not_found",
+                            "fines.charge_not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Charge not found",
+                  "detail": "This patron has no such charge.",
+                  "code": "fines.charge_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "fines.already_settled",
+                            "fines.unapplied_credit"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Already settled",
+                  "detail": "This charge has already been paid or waived.",
+                  "code": "fines.already_settled",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5263,6 +6055,258 @@
               "null"
             ],
             "description": "Koha's callnumber, or null."
+          }
+        }
+      },
+      "LateBook": {
+        "type": "object",
+        "description": "A book on loan to the patron whose due date has passed, with an estimate of the fine that Koha will charge when it is returned (brief 022, rule 7).",
+        "required": [
+          "itemId",
+          "bibliographicRecordId",
+          "title",
+          "barcode",
+          "dueDate",
+          "daysLate",
+          "estimatedFine"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "Koha's item number."
+          },
+          "bibliographicRecordId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's biblio number of the title, or null when Koha does not send it."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title, or null when Koha holds none."
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The barcode, or null when Koha holds none."
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The due date and time of the loan, as Koha holds it."
+          },
+          "daysLate": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Calendar days from the due date to today in the library's time zone."
+          },
+          "estimatedFine": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. Rounded to two decimal places."
+          }
+        }
+      },
+      "PatronFines": {
+        "type": "object",
+        "description": "What a patron owes now, unapplied credit, and the estimate for late books still on loan (brief 022).",
+        "required": [
+          "owed",
+          "unappliedCredit",
+          "lateBooks",
+          "lateBooksEstimate"
+        ],
+        "properties": {
+          "owed": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What the patron owes now: Koha's outstanding_debits.total. Rounded to two decimal places."
+          },
+          "unappliedCredit": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places."
+          },
+          "lateBooks": {
+            "type": "array",
+            "description": "The patron's overdue loans, the most overdue first. Empty when no loan is overdue.",
+            "items": {
+              "$ref": "#/components/schemas/LateBook"
+            }
+          },
+          "lateBooksEstimate": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The sum of estimatedFine over lateBooks. It is not part of owed and cannot be paid. Rounded to two decimal places."
+          }
+        }
+      },
+      "Charge": {
+        "type": "object",
+        "description": "One charge on the patron's account: a Koha debit.",
+        "required": [
+          "id",
+          "date",
+          "kind",
+          "itemId",
+          "title",
+          "barcode",
+          "amount",
+          "owed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's account line number of the debit."
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Koha recorded the charge."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "overdue",
+              "lost",
+              "enrolment",
+              "membership_renewal",
+              "processing",
+              "rental",
+              "other"
+            ],
+            "description": "Koha's debit type, as brief 022, rule 8, maps it."
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Koha item number that the charge names, or null."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of that item, or null when the charge names no item or the item no longer exists."
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The barcode of that item, or null as for title."
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The amount charged. Rounded to two decimal places."
+          },
+          "owed": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The amount still owed. 0 when the charge is settled. Rounded to two decimal places."
+          }
+        }
+      },
+      "ChargePage": {
+        "type": "object",
+        "description": "One page of a patron's charges (brief 022, step 8).",
+        "required": [
+          "total",
+          "charges"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of all charges of the patron, from Koha's X-Total-Count header."
+          },
+          "charges": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Charge"
+            }
+          }
+        }
+      },
+      "Credit": {
+        "type": "object",
+        "description": "One payment, waiver, or other credit on the patron's account: a Koha credit.",
+        "required": [
+          "id",
+          "date",
+          "kind",
+          "amount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's account line number of the credit."
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Koha recorded the credit."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "payment",
+              "waiver",
+              "other"
+            ],
+            "description": "Koha's credit type, as brief 022, rule 8, maps it."
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The amount of the credit, as a positive number. Rounded to two decimal places."
+          }
+        }
+      },
+      "CreditPage": {
+        "type": "object",
+        "description": "One page of a patron's payments, waivers, and other credits (brief 022, step 9).",
+        "required": [
+          "total",
+          "credits"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of all credits of the patron, from Koha's X-Total-Count header."
+          },
+          "credits": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            }
+          }
+        }
+      },
+      "FinesPayment": {
+        "type": "object",
+        "description": "The amount that staff saw on the Pay button (brief 022, rule 4).",
+        "required": [
+          "amount"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "The whole amount owed, with at most two decimal places."
           }
         }
       }
