@@ -27,9 +27,6 @@ internal static class KohaCirculationRuleLimitsMapper
     /// <summary>The longest fine string that is usable.</summary>
     private const int MaximumFineLength = 12;
 
-    /// <summary>The largest whole-number rule value that is usable: nine digits.</summary>
-    private const decimal MaximumWholeNumber = 999_999_999m;
-
     /// <summary>
     /// Reads the limits of every patron type that has an entry for all libraries and all item types, keyed by its
     /// code, compared with regard to letter case. Every other entry is ignored, also Koha's default rule. Returns
@@ -117,27 +114,8 @@ internal static class KohaCirculationRuleLimitsMapper
     }
 
     /// <summary>A string of 1 to 9 ASCII digits, or a JSON number without a fraction from 0 to 999999999.</summary>
-    private static int? WholeNumber(IReadOnlyDictionary<string, JsonElement> entry, string rule)
-    {
-        if (!entry.TryGetValue(rule, out var value))
-        {
-            return null;
-        }
-
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            return ReadableJson.Text(value) is { Length: >= 1 and <= 9 } text && text.All(char.IsAsciiDigit)
-                ? int.Parse(text, NumberStyles.None, CultureInfo.InvariantCulture)
-                : null;
-        }
-
-        return value.ValueKind == JsonValueKind.Number
-            && value.TryGetDecimal(out var number)
-            && number == decimal.Truncate(number)
-            && number is >= 0 and <= MaximumWholeNumber
-                ? (int)number
-                : null;
-    }
+    private static int? WholeNumber(IReadOnlyDictionary<string, JsonElement> entry, string rule) =>
+        entry.TryGetValue(rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null;
 
     /// <summary>
     /// A string of at most 12 characters of ASCII digits with at most one <c>.</c> and at least one digit, or a JSON

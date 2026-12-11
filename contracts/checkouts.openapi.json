@@ -485,6 +485,112 @@
         },
         "description": "**Required permissions:**\n- `circulate`: `circulate_remaining_permissions`"
       }
+    },
+    "/checkouts/{checkout_id}/renewal": {
+      "post": {
+        "x-mojo-to": "Checkouts#renew",
+        "operationId": "renewCheckout",
+        "tags": [
+          "checkouts"
+        ],
+        "summary": "Renew a checkout",
+        "description": "Renew a checkout. An optional request body may carry a requested\n`due_date`; when passed it is used instead of the due date calculated\nfrom the circulation rules and is validated against any bookings for\nthe item. When the checkout is linked to a booking, the booking end\ndate is kept in sync with the renewed due date.\n\nThe `renewal_limit` override applies when the AllowRenewalLimitOverride\nsystem preference is enabled. Like the staff interface override, it\nskips the renewal and unseen renewal limits, the \"No renewal before\"\ndate, the automatic renewal checks, and patron blocks from\nrestrictions, overdues and fines. Holds, recalls and bookings on the\nitem still prevent the renewal.\n\n\n---\n\n**Required permissions:**\n- `circulate`: `circulate_remaining_permissions`",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/checkout_id_pp"
+          },
+          {
+            "$ref": "#/components/parameters/seen_pp"
+          },
+          {
+            "name": "x-koha-override",
+            "in": "header",
+            "required": false,
+            "description": "Overrides list sent as a request header",
+            "style": "simple",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "debt_limit",
+                  "renewal_limit"
+                ]
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/renewsCheckoutBody"
+        },
+        "responses": {
+          "201": {
+            "description": "Updated borrower's checkout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/checkout"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n* `invalid_parameter_value`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cannot renew checkout. Possible `error_code` attribute values:\n\n* `no_item`\n* `no_checkout`\n* `onsite_checkout`\n* `item_issued_to_other_patron`\n* `item_denied_renewal`\n* `auto_too_soon`\n* `auto_account_expired`\n* `auto_too_late`\n* `auto_too_much_owing`\n* `too_many`\n* `too_unseen`\n* `restriction`\n* `overdue`\n* `too_much_owing`\n* `recalled`\n* `on_reserve`\n* `booked`\n* `too_soon`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Checkout not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "circulate": "circulate_remaining_permissions"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -919,6 +1025,24 @@
         "schema": {
           "type": "integer"
         }
+      },
+      "checkout_id_pp": {
+        "description": "Internal checkout identifier",
+        "in": "path",
+        "name": "checkout_id",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "seen_pp": {
+        "description": "Item was seen flag",
+        "in": "query",
+        "name": "seen",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
       }
     },
     "requestBodies": {
@@ -932,6 +1056,24 @@
         },
         "description": "A JSON object containing information about the new checkout",
         "required": true
+      },
+      "renewsCheckoutBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "due_date": {
+                  "description": "Requested due date and time for the renewal",
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "description": "A JSON object containing optional renewal request attributes"
       }
     }
   }

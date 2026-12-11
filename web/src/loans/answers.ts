@@ -27,12 +27,16 @@ export function isLoan(data: unknown): data is Loan {
     isTextOrNull(data.title) &&
     typeof data.checkoutDate === "string" &&
     typeof data.dueDate === "string" &&
-    typeof data.overdue === "boolean"
+    typeof data.overdue === "boolean" &&
+    typeof data.renewals === "number"
   );
 }
 
 export function isPatronLoans(data: unknown): data is PatronLoans {
   return (
-    isObject(data) && Array.isArray(data.loans) && data.loans.every(isLoan)
+    isObject(data) &&
+    Array.isArray(data.loans) &&
+    data.loans.every(isLoan) &&
+    (typeof data.renewalsAllowed === "number" || data.renewalsAllowed === null)
   );
 }

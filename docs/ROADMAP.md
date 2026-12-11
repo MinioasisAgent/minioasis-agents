@@ -40,6 +40,7 @@ The order below is a proposal. The maintainer decides it.
 
 The maintainer orders these. None is approved.
 
+- **"Renew all" names the books it did not try** (known limitation of brief 021). When "Renew all" stops after a failure, an expired membership, or a patron that Koha no longer holds, the page lists only the books it tried and counts the rest in "Renewed {k} of {N} books.". Naming the untried books needs a wording for them, which is a change to the brief.
 - **Renew and delete a member, and renewal fees.** Deferred from brief 003. Finding a member is brief 006, editing a member is brief 009, and showing, paying, and waiving what a patron owes is brief 022.
 - **Report a lost book, and charges that staff type by hand** (deferred from brief 022). Reporting a loss charges the book's replacement price; both are later briefs, the maintainer's choice of 2026-12-11.
 - **Part payments** (deferred from brief 022). The maintainer chose on 2026-12-11 that staff take only the whole amount owed.

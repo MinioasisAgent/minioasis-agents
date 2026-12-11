@@ -178,6 +178,58 @@
       "reasons": "no reason given"
     }
   },
+  "renewals.invalid_identifier": {
+    "title": "Invalid item identifier",
+    "detail": "The item identifier must be a valid positive identifier."
+  },
+  "renewals.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "renewals.invalid_barcode": {
+    "title": "Invalid barcode",
+    "detail": "Scan or type a barcode of 1 to 32 characters."
+  },
+  "renewals.book_not_found": {
+    "title": "Book not found",
+    "detail": "No book has the barcode {barcode}."
+  },
+  "renewals.not_on_loan": {
+    "title": "Not on loan",
+    "detail": "This book is not on loan to this patron."
+  },
+  "renewals.patron_expired": {
+    "title": "Membership expired",
+    "detail": "This patron's membership has expired, so the patron cannot renew."
+  },
+  "renewals.limit_reached": {
+    "title": "Renewal limit reached",
+    "detail": "This book has been renewed as many times as the patron type allows."
+  },
+  "renewals.reserved": {
+    "title": "Reserved",
+    "detail": "Another patron is waiting for this book, so it cannot be renewed."
+  },
+  "renewals.overdue": {
+    "title": "Overdue",
+    "detail": "This book is overdue, so it cannot be renewed. Return it first."
+  },
+  "renewals.patron_blocked": {
+    "title": "Patron cannot renew",
+    "detail": "Koha does not allow this patron to renew now because of a restriction."
+  },
+  "renewals.patron_owes": {
+    "title": "Patron owes money",
+    "detail": "This patron owes more than Koha allows for renewing."
+  },
+  "renewals.too_soon": {
+    "title": "Too soon to renew",
+    "detail": "Koha does not allow this book to be renewed yet."
+  },
+  "renewals.refused": {
+    "title": "Renewal refused",
+    "detail": "Koha does not allow this renewal ({reason}). Tell the maintainer."
+  },
   "covers.invalid_identifier": {
     "title": "Invalid title identifier",
     "detail": "The title identifier must be a valid positive identifier."

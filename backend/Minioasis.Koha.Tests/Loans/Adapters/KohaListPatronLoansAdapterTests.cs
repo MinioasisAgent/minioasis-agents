@@ -48,6 +48,21 @@ public sealed class KohaListPatronLoansAdapterTests
     }
 
     [Fact]
+    public async Task Rule_021_9_each_loan_carries_its_checkout_number_and_kohas_renewal_count()
+    {
+        var checkout = Checkout(KohaLoans.Item(232));
+        checkout["checkout_id"] = 215;
+        checkout["renewals_count"] = 3;
+        using var host = new KohaTestHost(api: Answer(() => Checkouts(checkout)));
+
+        var result = await ListAsync(host, 42);
+
+        var loan = Assert.Single(result.Loans!);
+        Assert.Equal(215, loan.LoanId.Value);
+        Assert.Equal(3, loan.Renewals);
+    }
+
+    [Fact]
     public async Task An_item_without_its_bibliographic_record_has_no_title_and_no_title_number()
     {
         var item = KohaLoans.Item(232);
@@ -93,6 +108,12 @@ public sealed class KohaListPatronLoansAdapterTests
         { "checkout without a due date", $$"""[{"item":{{KohaLoans.Item().ToJsonString()}},"checkout_date":"2026-12-09T00:21:46+08:00"}]""" },
         { "due date without an offset", $$"""[{"item":{{KohaLoans.Item().ToJsonString()}},"checkout_date":"2026-12-09T00:21:46+08:00","due_date":"2026-12-23 23:59:00"}]""" },
         { "checkout that is not an object", "[1]" },
+        { "checkout without a checkout number", Unusable(checkout => checkout.Remove("checkout_id")) },
+        { "checkout number 0", Unusable(checkout => checkout["checkout_id"] = 0) },
+        { "renewal count missing", Unusable(checkout => checkout.Remove("renewals_count")) },
+        { "renewal count null", Unusable(checkout => checkout["renewals_count"] = null) },
+        { "renewal count negative", Unusable(checkout => checkout["renewals_count"] = -1) },
+        { "renewal count a string", Unusable(checkout => checkout["renewals_count"] = "1") },
     };
 
     [Theory]
@@ -167,6 +188,14 @@ public sealed class KohaListPatronLoansAdapterTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+    }
+
+    /// <summary>A list with one checkout, changed by <paramref name="change"/>.</summary>
+    private static string Unusable(Action<JsonObject> change)
+    {
+        var checkout = Checkout(KohaLoans.Item());
+        change(checkout);
+        return new JsonArray(checkout).ToJsonString();
     }
 
     private static JsonObject Checkout(

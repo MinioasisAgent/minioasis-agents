@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_018()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_021()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -119,6 +119,19 @@ public sealed class ApplicationErrorRegistryTests
             ["portraits.not_found"] = ApplicationErrorCategory.NotFound,
             ["portraits.storage_authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,
             ["portraits.storage_unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
+            ["renewals.book_not_found"] = ApplicationErrorCategory.NotFound,
+            ["renewals.invalid_barcode"] = ApplicationErrorCategory.Validation,
+            ["renewals.invalid_identifier"] = ApplicationErrorCategory.Validation,
+            ["renewals.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["renewals.limit_reached"] = ApplicationErrorCategory.Conflict,
+            ["renewals.not_on_loan"] = ApplicationErrorCategory.NotFound,
+            ["renewals.overdue"] = ApplicationErrorCategory.Conflict,
+            ["renewals.patron_blocked"] = ApplicationErrorCategory.Conflict,
+            ["renewals.patron_expired"] = ApplicationErrorCategory.Conflict,
+            ["renewals.patron_owes"] = ApplicationErrorCategory.Conflict,
+            ["renewals.refused"] = ApplicationErrorCategory.Conflict,
+            ["renewals.reserved"] = ApplicationErrorCategory.Conflict,
+            ["renewals.too_soon"] = ApplicationErrorCategory.Conflict,
             ["returns.book_not_found"] = ApplicationErrorCategory.NotFound,
             ["returns.invalid_barcode"] = ApplicationErrorCategory.Validation,
             ["returns.invalid_request"] = ApplicationErrorCategory.Validation,

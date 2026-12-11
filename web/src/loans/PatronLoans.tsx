@@ -15,7 +15,8 @@ import { Label } from "@/components/ui/label";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
-import type { Loan } from "./answers";
+import { RenewalMessagesView, type Renewals } from "./Renewals";
+import { renewAllButtonText, rowButtonText } from "./renewals";
 import { checkOutBook, loadPatronLoans } from "./loanApi";
 import {
   emptyBarcodeMessage,
@@ -30,6 +31,7 @@ import {
   noLoansMessage,
   reloadsLoans,
   type CheckOutView,
+  type LoanRow,
   type LoansList,
 } from "./loans";
 
@@ -186,16 +188,21 @@ export function CheckOutBook({
 /**
  * "Books on loan": the patron's current loans, in the order of the answer
  * (brief 007, part 2, step 8). The loan limit bounds the list, so it is shown
- * whole (FE-008, brief 017, part 2, step 11).
+ * whole (FE-008, brief 017, part 2, step 11). Above it show the messages of
+ * the latest renewal; beside its heading is "Renew all", and each row has
+ * "Renew" (brief 021, part 2, steps 2 and 3).
  */
 export function BooksOnLoan({
   list,
   onTryAgain,
+  renewals,
 }: {
   list: LoansList;
   onTryAgain: () => void;
+  renewals: Renewals;
 }) {
   const headingId = useId();
+  const loans = list.state === "failed" ? undefined : list.loans;
 
   let content;
   if (list.state === "failed") {
@@ -212,32 +219,66 @@ export function BooksOnLoan({
   } else {
     // Before the first list arrives, the table shows its headings and no row.
     content = (
-      <LoansTable loans={list.loans ?? []} busy={list.state === "loading"} />
+      <LoansTable
+        rows={loanRows(list.loans ?? [], list.renewalsAllowed)}
+        busy={list.state === "loading"}
+        renewals={renewals}
+      />
     );
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-section-title">
-        {loansHeading(list)}
-      </h2>
-      {content}
-    </section>
+    <>
+      <RenewalMessagesView messages={renewals.messages} />
+      <section aria-labelledby={headingId} className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 id={headingId} className="text-section-title">
+            {loansHeading(list)}
+          </h2>
+          {loans !== undefined && loans.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                renewals.renewAll(loans);
+              }}
+            >
+              {renewAllButtonText(renewals.busy)}
+            </Button>
+          )}
+        </div>
+        {content}
+      </section>
+    </>
   );
 }
 
-/** The columns of "Books on loan", with their normal widths (FE-009). */
+/**
+ * The columns of "Books on loan", with their normal widths (FE-009). The last
+ * column, without a heading, holds "Renew". Together they fit the page beside
+ * the sidebar in a window 1500 pixels wide.
+ */
 const loanColumns: TableColumn[] = [
   { key: "number", header: "#", width: 48, className: "text-right" },
   { key: "cover", header: "Cover", width: 114 },
-  { key: "title", header: "Title", width: 360 },
-  { key: "barcode", header: "Barcode", width: 208 },
+  { key: "title", header: "Title", width: 280 },
+  { key: "barcode", header: "Barcode", width: 160 },
   { key: "checkoutDate", header: "Checkout date", width: 130 },
   { key: "dueDate", header: "Due date", width: 120 },
+  { key: "renewals", header: "Renewals", width: 100 },
   { key: "state", header: "State", width: 120 },
+  { key: "renew", header: "", width: 110 },
 ];
 
-function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
+function LoansTable({
+  rows,
+  busy,
+  renewals,
+}: {
+  rows: LoanRow[];
+  busy: boolean;
+  renewals: Renewals;
+}) {
   return (
     <ResizableTable
       storageKey="booksOnLoan"
@@ -245,7 +286,7 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
       aria-busy={busy || undefined}
     >
       <TableBody>
-        {loanRows(loans).map((row) => (
+        {rows.map((row) => (
           <TableRow key={row.key}>
             <TableCell className="text-right tabular-nums">
               {row.number}
@@ -257,6 +298,7 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
             <TableCell>{row.barcode}</TableCell>
             <TableCell className="tabular-nums">{row.checkoutDate}</TableCell>
             <TableCell className="tabular-nums">{row.dueDate}</TableCell>
+            <TableCell className="tabular-nums">{row.renewals}</TableCell>
             <TableCell>
               {row.overdue ? (
                 <span className="rounded-md bg-destructive/10 px-1.5 py-0.5 text-small font-medium text-destructive">
@@ -265,6 +307,17 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
               ) : (
                 row.state
               )}
+            </TableCell>
+            <TableCell>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  renewals.renewRow(row.loan);
+                }}
+              >
+                {rowButtonText(renewals.busy, row.key)}
+              </Button>
             </TableCell>
           </TableRow>
         ))}

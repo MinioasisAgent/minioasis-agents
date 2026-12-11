@@ -2,7 +2,7 @@ import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
 import { isLoan, isPatronLoans, type Loan, type PatronLoans } from "./answers";
 
-/** The two calls of brief 007, through the one API client (FE-005). */
+/** The calls of briefs 007 and 021, through the one API client (FE-005). */
 
 export function loadPatronLoans(
   id: string,
@@ -31,6 +31,36 @@ export function checkOutBook(
   return settle(
     () =>
       api.POST("/api/v1/patrons/{id}/loans", {
+        params: { path: { id } },
+        body: { barcode },
+      }),
+    isLoan,
+  );
+}
+
+/**
+ * Renews the loan of one item (brief 021, part 2, steps 2 and 3). Like the
+ * loan request, it takes no abort signal: a renewal that the browser abandons
+ * may still be made in Koha, so the request always runs to its end.
+ */
+export function renewLoan(id: string, itemId: string): Promise<Outcome<Loan>> {
+  return settle(
+    () =>
+      api.POST("/api/v1/patrons/{id}/loans/{itemId}/renewal", {
+        params: { path: { id, itemId } },
+      }),
+    isLoan,
+  );
+}
+
+/** Renews the loan of the book with this barcode (brief 021, part 2, step 4), without an abort signal for the same reason. */
+export function renewLoanByBarcode(
+  id: string,
+  barcode: string,
+): Promise<Outcome<Loan>> {
+  return settle(
+    () =>
+      api.POST("/api/v1/patrons/{id}/renewals", {
         params: { path: { id } },
         body: { barcode },
       }),
