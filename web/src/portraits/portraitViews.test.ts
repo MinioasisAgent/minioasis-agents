@@ -84,13 +84,15 @@ test("a photo that could not be prepared shows its message and offers Upload por
   expect(button(html, "Upload portrait")).toBe(true);
 });
 
-test("the patron's page shows the portrait box at the top left, before the patron's details (step 6)", () => {
+test("the patron's page shows the 180 × 240 portrait box at the left of the summary card, before the patron's details (step 6, and brief 020, steps 1 and 7)", () => {
   const html = render("/patrons/42", "/patrons/:id", PatronPage);
 
   // While the portrait loads, the box is empty and no button shows.
-  const box = html.indexOf('aria-busy="true" class="flex h-32 w-24');
-  expect(box).toBeGreaterThan(-1);
-  expect(box).toBeLessThan(html.indexOf('aria-label="Patron details"'));
+  const card = html.indexOf('aria-label="Patron summary"');
+  const box = html.indexOf('aria-busy="true" class="flex h-60 w-45');
+  expect(card).toBeGreaterThan(-1);
+  expect(box).toBeGreaterThan(card);
+  expect(box).toBeLessThan(html.indexOf(">Status</dt>"));
   expect(html).not.toContain("Upload portrait");
   expect(html).not.toContain(portraitNotSavedTitle);
 });

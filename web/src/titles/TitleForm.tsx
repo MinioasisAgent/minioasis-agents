@@ -15,13 +15,8 @@ import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { putCover } from "@/covers/coverApi";
 import { PhotoFileInput } from "@/photos/PhotoFileInput";
 import { coverPhoto } from "@/photos/preparePhoto";
@@ -375,78 +370,76 @@ export function TitleForm({
               </Button>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-body">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-10">
-                    <input
-                      type="checkbox"
-                      aria-label="Select every copy that is not saved"
-                      className="size-4 accent-primary"
-                      checked={everyRowSelected(rows, selected)}
-                      onChange={() => {
-                        if (!sendingNow.current) {
-                          setSelected(toggleEveryRow(rows, selected));
-                        }
-                      }}
-                    />
-                  </TableHead>
-                  <TableHead className="w-10">#</TableHead>
-                  {/* A barcode field keeps 320px (brief 015, part 2, step 2). */}
-                  <TableHead className="w-80">Barcode</TableHead>
-                  <TableHead>Shelf mark</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row, index) => (
-                  <CopyFormRow
-                    key={row.key}
-                    row={row}
-                    number={index + 1}
-                    selected={selected.has(row.key)}
-                    onSelect={() => {
+          <ResizableTable
+            storageKey="addTitleCopies"
+            framed={false}
+            columns={[
+              {
+                key: "select",
+                header: (
+                  <input
+                    type="checkbox"
+                    aria-label="Select every copy that is not saved"
+                    className="size-4 align-middle accent-primary"
+                    checked={everyRowSelected(rows, selected)}
+                    onChange={() => {
                       if (!sendingNow.current) {
-                        setSelected((current) => toggleRow(current, row.key));
+                        setSelected(toggleEveryRow(rows, selected));
                       }
                     }}
-                    barcodeField={fieldBox(
-                      copyField(row.key, "barcode"),
-                      <Input
-                        type="text"
-                        autoComplete="off"
-                        aria-label={`Barcode of copy ${String(index + 1)}`}
-                        className="w-80"
-                        value={row.barcode}
-                        readOnly={sending}
-                        onChange={(event) => {
-                          setRow(row.key, "barcode", event.target.value);
-                        }}
-                        onKeyDown={keepEnterInCopyRow}
-                        {...marks(copyField(row.key, "barcode"))}
-                      />,
-                    )}
-                    shelfMarkField={fieldBox(
-                      copyField(row.key, "shelfMark"),
-                      <Input
-                        type="text"
-                        autoComplete="off"
-                        aria-label={`Shelf mark of copy ${String(index + 1)}`}
-                        value={row.shelfMark}
-                        readOnly={sending}
-                        onChange={(event) => {
-                          setRow(row.key, "shelfMark", event.target.value);
-                        }}
-                        onKeyDown={keepEnterInCopyRow}
-                        {...marks(copyField(row.key, "shelfMark"))}
-                      />,
-                    )}
                   />
-                ))}
-              </TableBody>
-            </table>
-          </div>
+                ),
+                width: 44,
+              },
+              ...copyFormColumns,
+            ]}
+          >
+            <TableBody>
+              {rows.map((row, index) => (
+                <CopyFormRow
+                  key={row.key}
+                  row={row}
+                  number={index + 1}
+                  selected={selected.has(row.key)}
+                  onSelect={() => {
+                    if (!sendingNow.current) {
+                      setSelected((current) => toggleRow(current, row.key));
+                    }
+                  }}
+                  barcodeField={fieldBox(
+                    copyField(row.key, "barcode"),
+                    <Input
+                      type="text"
+                      autoComplete="off"
+                      aria-label={`Barcode of copy ${String(index + 1)}`}
+                      value={row.barcode}
+                      readOnly={sending}
+                      onChange={(event) => {
+                        setRow(row.key, "barcode", event.target.value);
+                      }}
+                      onKeyDown={keepEnterInCopyRow}
+                      {...marks(copyField(row.key, "barcode"))}
+                    />,
+                  )}
+                  shelfMarkField={fieldBox(
+                    copyField(row.key, "shelfMark"),
+                    <Input
+                      type="text"
+                      autoComplete="off"
+                      aria-label={`Shelf mark of copy ${String(index + 1)}`}
+                      value={row.shelfMark}
+                      readOnly={sending}
+                      onChange={(event) => {
+                        setRow(row.key, "shelfMark", event.target.value);
+                      }}
+                      onKeyDown={keepEnterInCopyRow}
+                      {...marks(copyField(row.key, "shelfMark"))}
+                    />,
+                  )}
+                />
+              ))}
+            </TableBody>
+          </ResizableTable>
         </section>
 
         <div className="flex items-center gap-4">
@@ -465,6 +458,17 @@ export function TitleForm({
     </div>
   );
 }
+
+/**
+ * The columns of the section "Copies" after its check box, with their normal
+ * widths (FE-009). A barcode field keeps 320px (brief 015, part 2, step 2).
+ */
+const copyFormColumns: TableColumn[] = [
+  { key: "number", header: "#", width: 48 },
+  { key: "barcode", header: "Barcode", width: 344 },
+  { key: "shelfMark", header: "Shelf mark", width: 240 },
+  { key: "status", header: "Status", width: 280 },
+];
 
 /**
  * One row of the section "Copies" (brief 019, part 2, steps 1, 3, 4, and 7).
@@ -511,15 +515,18 @@ function CopyFormRow({
       {status.kind === "saved" ? (
         <>
           <TableCell>{row.barcode.trim()}</TableCell>
-          <TableCell className="whitespace-normal">
-            {row.shelfMark.trim()}
-          </TableCell>
+          <TableCell>{row.shelfMark.trim()}</TableCell>
           <TableCell className="text-success">Saved</TableCell>
         </>
       ) : (
         <>
-          <TableCell className="align-top">{barcodeField}</TableCell>
-          <TableCell className="align-top">{shelfMarkField}</TableCell>
+          {/* A field's message wraps below it, rather than being cut. */}
+          <TableCell className="align-top whitespace-normal">
+            {barcodeField}
+          </TableCell>
+          <TableCell className="align-top whitespace-normal">
+            {shelfMarkField}
+          </TableCell>
           <TableCell className="pt-3.5 align-top whitespace-normal text-destructive">
             {status.kind === "refused" ? status.reason : ""}
           </TableCell>
@@ -624,8 +631,10 @@ function CoverPhotoField({
         Cover photo
       </span>
       <div className="flex items-center gap-3">
+        {/* 180 × 240 pixels; the cover keeps its own shape inside the box
+            (brief 020, part 2, step 7). */}
         {preview !== undefined && (
-          <div className="flex h-24 w-20 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+          <div className="flex h-60 w-45 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
             <img
               src={preview}
               alt="Chosen cover photo"

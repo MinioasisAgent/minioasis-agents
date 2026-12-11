@@ -6,7 +6,9 @@ import {
   pagingLine,
   rowNumber,
   rowsThatFit,
+  windowPageSize,
 } from "./paging";
+import { thumbnailRowHeight } from "@/photos/thumbnailSize";
 
 describe("the page size that fits the window (FE-008)", () => {
   test("is the number of whole rows between the list's top and the window's bottom", () => {
@@ -14,13 +16,37 @@ describe("the page size that fits the window (FE-008)", () => {
     expect(rowsThatFit(300, 300 + 53 * 10, 53)).toBe(10);
   });
 
-  test("is at least 5 in a short window", () => {
-    expect(rowsThatFit(600, 700, 53)).toBe(5);
-    expect(rowsThatFit(800, 700, 53)).toBe(5);
+  test("is at least 3 in a short window", () => {
+    expect(rowsThatFit(600, 700, 53)).toBe(3);
+    expect(rowsThatFit(800, 700, 53)).toBe(3);
+  });
+
+  test("is 4 where 4 rows fit, above the minimum of 3", () => {
+    expect(rowsThatFit(300, 300 + 53 * 4, 53)).toBe(4);
   });
 
   test("is at most 100 in a very tall window", () => {
     expect(rowsThatFit(0, 53 * 150, 53)).toBe(100);
+  });
+});
+
+describe("the page size of a list with 90 × 120 thumbnails (brief 020, part 2, step 8)", () => {
+  test("a row is the thumbnail, 6px above and below it, and the row's line", () => {
+    expect(thumbnailRowHeight).toBe(133);
+  });
+
+  test("counts the rows between the table's heading row and the room for the paging line", () => {
+    // The table starts 200px down a window 1000px high: the heading row takes
+    // 41px, and the paging line and the scroll bar need 89px, which leaves
+    // 670px, room for 5 rows of 133px.
+    expect(windowPageSize(200, 1000, thumbnailRowHeight)).toBe(5);
+    expect(windowPageSize(200, 1200, thumbnailRowHeight)).toBe(6);
+    expect(
+      windowPageSize(200, 200 + 41 + 133 * 8 + 89, thumbnailRowHeight),
+    ).toBe(8);
+    expect(
+      windowPageSize(200, 200 + 41 + 133 * 8 + 89 - 1, thumbnailRowHeight),
+    ).toBe(7);
   });
 });
 

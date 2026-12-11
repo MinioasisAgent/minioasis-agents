@@ -11,47 +11,78 @@ import {
   type PatronField,
   type PatronFormValues,
 } from "./addPatronForm";
-import type { PatronRecord } from "./answers";
+import type { PatronGroup, PatronRecord, PatronType } from "./answers";
 import { dash, formatCardNumber } from "./display";
 
 /**
- * What the top of the patron's page and the line beside its buttons say
- * (brief 017, part 2, steps 1 and 4 to 7). This is presentation only: whether
- * the patron has expired is Koha's own value, and every check of a save is
- * the backend's.
+ * What the summary card of the patron's page and the edit dialog say (brief
+ * 020, part 2, steps 1 to 4, which keep brief 017, part 2, steps 3 to 7).
+ * This is presentation only: whether the patron has expired is Koha's own
+ * value, and every check of a save is the backend's.
  */
 
-function held(value: string | null): value is string {
-  return value !== null && value !== "";
+function held(value: string | null | undefined): value is string {
+  return value !== null && value !== undefined && value !== "";
 }
 
-/** The page title: last name, first name, and Chinese name, as in the patrons list (brief 016). */
-export function patronTitle(record: PatronRecord | undefined): string {
-  if (record === undefined) {
-    return "Patron";
-  }
+/** Last name, first name, and Chinese name, as in the patrons list (brief 016), or "" when Koha holds none. */
+function patronName(record: PatronRecord): string {
   const lastAndFirst = [record.lastName, record.firstName]
     .filter(held)
     .join(", ");
-  const name = [lastAndFirst, record.chineseName].filter(held).join(" ");
+  return [lastAndFirst, record.chineseName].filter(held).join(" ");
+}
+
+/** The page title: the patron's name, or "Patron" before the record arrives and for a record without a name. */
+export function patronTitle(record: PatronRecord | undefined): string {
+  const name = record === undefined ? "" : patronName(record);
   return name === "" ? "Patron" : name;
 }
 
-/** "Card 0123": the card number with at least four digits, or a dash when Koha holds none. */
-export function cardLine(record: PatronRecord): string {
-  return `Card ${held(record.cardNumber) ? formatCardNumber(record.cardNumber) : dash}`;
+/**
+ * The values of the summary card (step 1), each as staff see it, with a dash
+ * for a value that Koha does not hold. A patron type or group is shown by
+ * its name; one that is not in its list is shown by its code.
+ */
+export interface PatronSummary {
+  /** The card number with at least four digits: `123` is `0123`. */
+  card: string;
+  name: string;
+  /** "{date enrolled} to {expiry date}". */
+  membership: string;
+  patronType: string;
+  group: string;
+  /** The whole note, or a dash when there is none. */
+  note: string;
 }
 
-/** "Membership {date enrolled} to {expiry date}". */
-export function membershipLine(record: PatronRecord): string {
-  const shown = (value: string | null) => (held(value) ? value : dash);
-  return `Membership ${shown(record.dateEnrolled)} to ${shown(record.expiryDate)}`;
+export function patronSummary(
+  record: PatronRecord,
+  patronTypes: readonly PatronType[],
+  groups: readonly PatronGroup[],
+): PatronSummary {
+  const shown = (value: string | null | undefined) =>
+    held(value) ? value : dash;
+  const named = (
+    code: string | null | undefined,
+    list: readonly (PatronType | PatronGroup)[],
+  ) => list.find((entry) => entry.id === code)?.name ?? shown(code);
+  const name = patronName(record);
+  return {
+    card: held(record.cardNumber) ? formatCardNumber(record.cardNumber) : dash,
+    name: name === "" ? dash : name,
+    membership: `${shown(record.dateEnrolled)} to ${shown(record.expiryDate)}`,
+    patronType: named(record.patronTypeId, patronTypes),
+    group: named(record.groupId, groups),
+    note: shown(record.note),
+  };
 }
 
 export const savingLine = "Saving…";
 export const changesSavedLine = "Changes saved.";
 export const noChangesLine = "No changes to save.";
 export const correctFieldsLine = "Correct the fields marked in red to save.";
+export const discardChangesQuestion = "Discard your changes?";
 export const leaveWithUnsavedChangesQuestion =
   "You have unsaved changes. Leave this page?";
 
@@ -60,45 +91,30 @@ export const mayNotHaveBeenSavedLine =
   "The changes may not have been saved. Choose Save changes again: saving the same values twice is safe.";
 
 /**
- * What the page knows when it draws the line beside "Discard changes" and
- * "Save changes":
- * - `hasRecord`: the record and both lists have arrived, so the fields hold it.
+ * What the edit dialog knows when it draws the line beside "Save changes"
+ * and "Cancel":
  * - `saving`: a save, or the read of the patron after it, is running.
- * - `saved`: the last save succeeded, and no field has changed since.
  * - `changed`: how many fields differ from the record.
  * - `valid`: whether every field passes its check.
  */
 export interface SaveState {
-  hasRecord: boolean;
   saving: boolean;
-  saved: boolean;
   changed: number;
   valid: boolean;
 }
 
 /** Whether "Save changes" is enabled: at least one field has changed, and every field is valid (FE-007). */
 export function canSave(state: SaveState): boolean {
-  return state.hasRecord && state.changed > 0 && state.valid;
+  return state.changed > 0 && state.valid;
 }
 
-/** Whether "Discard changes" is enabled: a field has changed (step 4). */
-export function canDiscard(state: SaveState): boolean {
-  return state.hasRecord && state.changed > 0;
-}
-
-/**
- * The line below the two buttons (steps 4 to 6), or `undefined` while there
- * is no record to change and nothing was saved.
- */
-export function saveLine(state: SaveState): string | undefined {
+/** The line beside "Save changes" and "Cancel" (brief 017, part 2, steps 4 and 5). */
+export function saveLine(state: SaveState): string {
   if (state.saving) {
     return savingLine;
   }
-  if (!state.hasRecord || state.changed === 0) {
-    if (state.saved) {
-      return changesSavedLine;
-    }
-    return state.hasRecord ? noChangesLine : undefined;
+  if (state.changed === 0) {
+    return noChangesLine;
   }
   if (!state.valid) {
     return correctFieldsLine;
@@ -106,6 +122,25 @@ export function saveLine(state: SaveState): string | undefined {
   return state.changed === 1
     ? "1 change is ready to save."
     : `${String(state.changed)} changes are ready to save.`;
+}
+
+/**
+ * What the edit dialog does when staff choose "Cancel", press Escape, or
+ * choose its close button (brief 020, part 2, step 4):
+ * - `stay`: a save runs, so the dialog cannot be closed.
+ * - `ask`: a field has changed, so the dialog first asks "Discard your
+ *   changes?".
+ * - `close`: nothing has changed, so the dialog closes.
+ *
+ * A click outside the dialog never reaches this: it does nothing.
+ */
+export function closeEditAnswer(
+  state: Pick<SaveState, "saving" | "changed">,
+): "stay" | "ask" | "close" {
+  if (state.saving) {
+    return "stay";
+  }
+  return state.changed > 0 ? "ask" : "close";
 }
 
 /**
@@ -132,22 +167,22 @@ export function fieldMessageOfFailure(
 
 /**
  * What the page does with the answer to a save (steps 6 and 7):
- * - `saved`: the page reads the patron again, the fields take the values
- *   that Koha now holds, and the line says "Changes saved.".
+ * - `saved`: the page reads the patron again, the dialog closes, the
+ *   summary card shows the values that Koha now holds, and the line under
+ *   "Edit" says "Changes saved." (brief 020, part 2, step 3).
  * - `refused`: the backend refused the save, for an invalid field, an IC
  *   that another patron has, or a patron that no longer exists. The panel
  *   shows the failure, and a field that it names shows the backend's text.
  * - `failed`: a server failure or no answer. The save may have been done, so
  *   the panel adds the line of brief 009, step 8.
  *
- * After a refusal or a failure, `saved` is false, so the line does not say
- * "Changes saved.", and the fields keep what staff typed.
+ * After a refusal or a failure, the dialog stays open, and the fields keep
+ * what staff typed.
  */
 export type SaveAnswerView =
-  | { kind: "saved"; saved: true }
+  | { kind: "saved" }
   | {
       kind: "refused" | "failed";
-      saved: false;
       values: PatronFormValues;
       failure: Failure;
       afterFailure: string | undefined;
@@ -160,13 +195,12 @@ export function saveAnswerView(
   typed: PatronFormValues,
 ): SaveAnswerView {
   if (answer.ok) {
-    return { kind: "saved", saved: true };
+    return { kind: "saved" };
   }
   const { failure } = answer;
   const failed = isServerFailureOrNoAnswer(failure);
   return {
     kind: failed ? "failed" : "refused",
-    saved: false,
     values: typed,
     failure,
     afterFailure: failed ? mayNotHaveBeenSavedLine : undefined,

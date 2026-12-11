@@ -72,7 +72,7 @@ These preferences decide what the overdue fine does in Koha. Minioasis works wit
 | System preference | Effect |
 | --- | --- |
 | `noissuescharge` | Koha refuses a loan to a member who owes more than this amount (section 2). Unpaid overdue fines count toward it. Koha's default is 5 (Koha's source at `v26.11.00`, `installer/data/mysql/mandatory/sysprefs.sql`), and the test Koha has the value 5 (read on 2026-12-04). A patron category can have its own amount, which replaces the preference for its members (`Koha/Patron.pm`, `is_patron_inside_charge_limits`); Koha's REST API sets it only when a category is created, and Minioasis does not send it. |
-| `finesMode` and `CalculateFinesOnReturn`, and Koha's scheduled job `fines.pl` | Whether and when Koha adds an overdue fine to a member's account. The default of `finesMode` is off (the same file), and the fine per day of a member type has no effect while it is off. Not tested. |
+| `finesMode` and `CalculateFinesOnReturn`, and Koha's scheduled job `fines.pl` | Whether and when Koha adds an overdue fine to a member's account. Section 9 sets them (brief 022). |
 | `MaxFine` | The highest total of overdue fines that one member can owe. Koha's default is empty, which means no maximum. |
 | `ManualRenewalPeriodBase` | Whether the renewal days of a member type count from the loan's due date or from the day of the renewal. |
 
@@ -111,11 +111,7 @@ Needed by brief 008 (`docs/briefs/008-return-books.md`).
 | The service account's permissions | The patron's page, More, Set permissions | `circulate: circulate_remaining_permissions`. A superlibrarian has it. | Koha's routes `POST /checkins` and `GET /checkouts` need it. |
 | System preference `HoldsAutoFill` | Administration, System preferences | Do | When a returned book is reserved, Koha sets it aside for the reader in the same return, and Minioasis tells staff whom it is for. With the preference off, Koha leaves the reservation pending, and staff are told to call the maintainer. Koha's default is off. |
 
-These preferences change what Koha does when Minioasis returns a book. Minioasis works with either value, and the maintainer chooses:
-
-| System preference | Effect |
-| --- | --- |
-| `CalculateFinesOnReturn` | Koha adds the overdue fine of a late book to the member's account when the book is returned. Koha's default is on (`installer/data/mysql/mandatory/sysprefs.sql` at `v26.11.00`). Minioasis does not show fines yet. |
+When a returned book is late, Koha charges its overdue fine in the same return. Section 9 sets the preferences that this needs.
 
 Confirmed in Koha's source at `v26.11.00`: `api/v1/swagger/paths/checkins.yaml` (the permission) and `Koha/REST/V1/Checkins.pm` (`HoldsAutoFill`). On the test Koha (Koha 26.11, 2026-12-04), with `HoldsAutoFill` off, a return of a reserved book left the reservation pending. Not yet seen with the preference on.
 
@@ -162,3 +158,46 @@ Koha's circulation rules decide how often a loan can be renewed and for how long
 | `AllowRenewalIfOtherItemsAvailable` | On: a reserved book can be renewed when another copy of the title can fill the reservation. Koha's default is off. |
 
 Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Checkouts.pm` (`renew`), `C4/Circulation.pm` (`CanBookBeRenewed`, `AddRenewal`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. Not yet seen on the test Koha; the build's test Koha check covers it.
+
+## 9. Fines and payments
+
+Needed by brief 022 (`docs/briefs/022-fines-and-payments.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `updatecharges: remaining_permissions`, `borrowers: edit_borrowers`, and `parameters: manage_sysprefs`. A superlibrarian has all three. | Koha's routes `GET /patrons/{patron_id}/account`, its debits and credits, and `POST /patrons/{patron_id}/account/credits` require the first two; `GET /sysprefs` requires the third. |
+| System preference `finesMode` | Administration, System preferences | Calculate and charge | Koha charges an overdue fine at the return only in this mode (`C4/Circulation.pm`, `_CalculateAndUpdateFine`). With it off, staff see no overdue fines, and the fine per day of a patron type has no effect. |
+| System preference `finesCalendar` | Administration, System preferences | Don't charge fines on days the library is closed (`noFinesWhenClosed`) | The maintainer decided on 2026-12-11 that no fine is charged for a closed day. Minioasis's estimate skips the same days (brief 022, rule 7). |
+| The library's closed days | Tools, Calendar, for the library that `MINIOASIS_KOHA_LIBRARY_ID` names | The weekly closing days and every holiday | Koha and Minioasis skip only the days that the calendar marks closed. |
+| System preference `CalculateFinesOnReturn` | Administration, System preferences | Do | Koha charges the overdue fine when the book is returned. Koha's default is on. |
+| Koha's scheduled job `fines.pl` | The Koha server's scheduled jobs | Not running | The maintainer decided on 2026-12-11 that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead (brief 022, rule 7). |
+
+These preferences change the estimate of a late book's fine or what a payment does. Minioasis works with either value, and the maintainer chooses:
+
+| System preference | Effect |
+| --- | --- |
+| `FinesIncludeGracePeriod` | On: once a book is later than the grace period, the fine counts the grace days too. Minioasis's estimate reads it. |
+| `RenewAccruingItemWhenPaid` | Has no effect while `fines.pl` does not run. |
+| `UpdateItemLostStatusWhenPaid`, `UpdateItemLostStatusWhenWriteOff`, and `MarkLostItemsAsReturned` | When staff pay or waive a lost-book charge, Koha can change the book's lost status or end its loan. Lost-book charges arise only when the maintainer marks a book lost in Koha. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-11): `finesMode` is off, so the test Koha charges no overdue fine today; `CalculateFinesOnReturn` 1, `RequirePaymentType` 0, `UseCashRegisters` 0, `AccountAutoReconcile` 0, `FinesIncludeGracePeriod` 1, `finesCalendar` `noFinesWhenClosed`. On a throwaway patron, a `PAYMENT` credit without charge numbers settled every owed charge, a `WRITEOFF` credit with one charge number settled that charge, a second payment when nothing was owed was stored as unapplied credit, and a credit sent for one patron with the charge number of another patron settled the other patron's charge.
+
+## 10. Reservations
+
+Needed by brief 023 (`docs/briefs/023-reservations.md`). Section 5 already requires `HoldsAutoFill`, which sets a returned book aside for its reader. Staff set each patron type's reservation limit and pickup days in Minioasis (brief 023, part 2, step 10); the values below apply to a patron type that shows "Not set".
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `reserveforothers` and `borrowers: edit_borrowers`. A superlibrarian has them. | Koha's routes `GET /holds`, `POST /holds`, `DELETE /holds/{hold_id}`, and `GET /patrons/{patron_id}/holds` require them. |
+| The library of `MINIOASIS_KOHA_LIBRARY_ID` | Administration, Libraries | "Pickup location" is "Yes" | Minioasis names this library as the pickup library, and Koha refuses a pickup library that is not a pickup location. |
+| "Holds allowed (total)" | Administration, Circulation and fine rules, the default rule for all patron categories and item types | 5 (tundx, 2026-12-11) | Without any such rule, Koha refuses every reservation (`noReservesAllowed`). `maxreserves` (Koha's default 50) and "Holds allowed (daily)" must not be lower than the highest limit of a patron type. |
+| "Holds per record (count)" | The same rule | 1 | A patron can reserve a title only once. Minioasis checks this too (brief 023, rule 4). |
+| "Holds pickup period (day)" | The same rule | Empty | Then `ReservesMaxPickUpDelay` applies. |
+| System preference `ReservesMaxPickUpDelay` | Administration, System preferences | 3 (tundx, 2026-12-11) | The days that a book ready for pickup waits, for a patron type without its own pickup days. |
+| System preference `ExpireReservesMaxPickUpDelay` | The same | Allow | Koha's nightly job cancels a reservation that is ready for pickup after its last day. |
+| System preference `ExpireReservesAutoFill` | The same | Do | When the nightly job cancels such a reservation, Koha sets the book aside for the next patron in the queue. |
+| System preference `ExpireReservesMaxPickUpDelayCharge` | The same | 0 | A patron who does not collect a book is not charged. |
+| System preference `maxoutstanding` | The same | The maintainer's choice | Koha refuses a reservation when the patron owes more than this amount (Koha's default 5), and Minioasis shows "Patron owes money". An unpaid enrolment fee counts. |
+| The nightly job `cancel_expired_holds.pl` | The server's daily cron | Runs every day | The Debian package's daily cron (`debian/koha-core.koha-common.cron.daily`) runs it for every enabled Koha. Without it, a reservation that is ready for pickup is never cancelled. |
+
+Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm`, `C4/Reserves.pm` (`CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. On the test Koha (2026-12-11), `HoldsAutoFill` is on; the default rule has "Holds per record" 1 and "Holds allowed (total)" 10; `ReservesMaxPickUpDelay` is 7; and `ExpireReservesMaxPickUpDelay` and `ExpireReservesAutoFill` are off. Not yet seen on the test Koha; whether its server runs the nightly job is not known.

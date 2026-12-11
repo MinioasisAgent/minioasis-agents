@@ -6,16 +6,11 @@ import { PagingLine } from "@/components/PagingLine";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import { rowNumber } from "@/lib/paging";
+import { thumbnailRowHeight } from "@/photos/thumbnailSize";
 import type { Search } from "@/lib/searchList";
 import { useSearchList } from "@/lib/useSearchList";
 import { searchTitles } from "@/titles/titleApi";
@@ -28,11 +23,18 @@ import {
 } from "@/titles/titlesList";
 import { titlePath } from "@/titles/saveTitle";
 
-/**
- * The height of one row: two lines of text, or a 40px thumbnail, with 6px
- * above and below, and the row's line (brief 015, part 2, step 2).
- */
-const rowHeight = 53;
+/** Every row holds a cover thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
+const rowHeight = thumbnailRowHeight;
+
+/** The columns of the list (step 4), with their normal widths (FE-009). */
+const columns: TableColumn[] = [
+  { key: "number", header: "#", width: 56, className: "text-right" },
+  { key: "cover", header: "Cover", width: 114 },
+  { key: "title", header: "Title, author and ISBN", width: 420 },
+  { key: "materialType", header: "Material type", width: 160 },
+  { key: "copies", header: "Copies", width: 80, className: "text-right" },
+  { key: "added", header: "Added", width: 120 },
+];
 
 /** Reads one page of titles and turns the answer into what the list shows. */
 async function loadTitlesPage(search: Search, signal: AbortSignal) {
@@ -147,17 +149,11 @@ function TitlesTable({
   busy: boolean;
 }) {
   return (
-    <Table aria-busy={busy || undefined}>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="text-right">#</TableHead>
-          <TableHead>Cover</TableHead>
-          <TableHead>Title, author and ISBN</TableHead>
-          <TableHead>Material type</TableHead>
-          <TableHead className="text-right">Copies</TableHead>
-          <TableHead>Added</TableHead>
-        </TableRow>
-      </TableHeader>
+    <ResizableTable
+      storageKey="titles"
+      columns={columns}
+      aria-busy={busy || undefined}
+    >
       <TableBody>
         {list?.rows.map((row, index) => (
           <TableRow key={row.id}>
@@ -168,13 +164,15 @@ function TitlesTable({
               <CoverThumbnail titleId={row.id} />
             </TableCell>
             <TableCell>
-              <Link
-                to={titlePath(row.id)}
-                className="font-medium text-brand underline-offset-4 hover:underline"
-              >
-                {row.title}
-              </Link>
-              <div className="text-small text-muted-foreground">
+              <div className="truncate">
+                <Link
+                  to={titlePath(row.id)}
+                  className="font-medium text-brand underline-offset-4 hover:underline"
+                >
+                  {row.title}
+                </Link>
+              </div>
+              <div className="truncate text-small text-muted-foreground">
                 {row.authorAndIsbn}
               </div>
             </TableCell>
@@ -186,6 +184,6 @@ function TitlesTable({
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </ResizableTable>
   );
 }

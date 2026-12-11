@@ -296,7 +296,7 @@ test("the patrons list draws the field, Add patron, and the table's headings at 
   expect(html).toMatch(/<a[^>]*href="\/patrons\/new"[^>]*>.*Add patron<\/a>/);
   expect(html).toContain("Card number, name, IC or mobile");
   expect(openingTags(html, "input")[0]).toMatch(/autofocus/i);
-  expect(html).toContain(">Name, gender and IC</th>");
+  expect(html).toMatch(/<th\b[^>]*>Name, gender and IC</);
   expect(openingTags(html, "tbody")).toHaveLength(1);
   expect(html).not.toContain("<td");
   expect(html).not.toContain("Total:");
@@ -359,12 +359,13 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
   expect(html).toContain("Showing 21 to 21 of 41. Page 2 of 3.");
   expect(html).toContain("Female · 900101-01-1234");
   expect(html).toContain("2024-01-31 to 2025-01-31");
-  // The cell that holds the note carries the whole note, to show on hover.
+  // The cell holds the whole note, which the browser cuts with "…" and the
+  // table shows whole on hover (brief 020, step 9).
   expect(html).toMatch(
-    /title="A very long note about this patron."[^>]*>A very long note about this patron.<\//,
+    /<td\b[^>]*text-ellipsis[^>]*>A very long note about this patron.<\/td>/,
   );
-  // Nothing covers the row, so the note's title is under the pointer and the
-  // row's text can be selected.
+  // Nothing covers the row, so the note is under the pointer and the row's
+  // text can be selected.
   expect(html).not.toMatch(/\safter:|\sbefore:/);
   expect(html).toContain(">Expired</span>");
   // Every cell of an expired patron's row is light red.

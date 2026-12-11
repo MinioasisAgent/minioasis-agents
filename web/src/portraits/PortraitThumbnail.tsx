@@ -18,7 +18,7 @@ export function PortraitThumbnail({ patronId }: { patronId: string }) {
       alt="Portrait"
       noPhotoText={noPortraitText}
       unavailableText={thumbnailUnavailableText}
-      imageClassName="h-full w-8 object-cover"
+      imageClassName="size-full object-cover"
     />
   );
 }

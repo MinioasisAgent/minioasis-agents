@@ -1,15 +1,26 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { TriangleAlertIcon, CircleCheckIcon } from "lucide-react";
+import {
+  CircleCheckIcon,
+  PencilIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { loansCount } from "@/loans/loans";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import {
-  emptyForm,
   formOrder,
   newPatronRequest,
   patronFormProblems,
@@ -18,6 +29,7 @@ import {
   type PatronField,
   type PatronFormValues,
 } from "@/patrons/addPatronForm";
+import type { PatronGroup, PatronRecord, PatronType } from "@/patrons/answers";
 import {
   enrolmentFeeLine,
   paymentNotConfirmedWarning,
@@ -38,14 +50,16 @@ import {
   type PatronAdded,
 } from "@/patrons/patronAdded";
 import {
-  canDiscard,
   canSave,
-  cardLine,
+  changesSavedLine,
+  closeEditAnswer,
+  discardChangesQuestion,
   leaveWithUnsavedChangesQuestion,
-  membershipLine,
+  patronSummary,
   patronTitle,
   saveAnswerView,
   saveLine,
+  type PatronSummary,
   type SaveState,
 } from "@/patrons/patronPage";
 import { StatusMark } from "@/patrons/StatusMark";
@@ -53,10 +67,12 @@ import { changedFields, shownProblems } from "@/lib/saveButton";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
 
 /**
- * The patron's page, `/patrons/{id}` (brief 017): the portrait, the patron's
- * name and status, the details edited in place, and the tab "Check out" with
- * "Books on loan". It also shows the panels of a successful add (brief 003,
- * part 2, step 4, and brief 018, part 2, step 5).
+ * The patron's page, `/patrons/{id}` (brief 020, part 2, steps 1 to 6): the
+ * summary card with the portrait, the patron's essential details, the note,
+ * and "Edit", which opens the dialog "Edit patron"; below it, the tab "Check
+ * out" with "Books on loan" (brief 017, steps 10 and 11). It also shows the
+ * panels of a successful add (brief 003, part 2, step 4, and brief 018,
+ * part 2, step 5).
  */
 export function PatronPage() {
   const { id = "" } = useParams();
@@ -128,9 +144,6 @@ function PatronAddedPanel({ added }: { added: PatronAdded }) {
   );
 }
 
-/** Before the record arrives, the fields are empty (step 9). */
-const noValues: PatronFormValues = emptyForm("");
-
 function PatronView({
   id,
   panels,
@@ -140,70 +153,15 @@ function PatronView({
   panels: ReactNode;
   onPortraitSaved: () => void;
 }) {
-  // The record and both lists (step 9). "Try again" loads them again.
+  // The record and both lists (brief 017, step 9). "Try again" loads them again.
   const [attempt, setAttempt] = useState(0);
   const [record, setRecord] = useState<EditPageState>(loadingEditPage);
-  // The values of the record, and what the fields hold now.
-  const [saved, setSaved] = useState<PatronFormValues>(noValues);
-  const [values, setValues] = useState<PatronFormValues>(noValues);
-  // The fields that staff have changed, which show their messages (FE-007).
-  const [changedByStaff, setChangedByStaff] = useState<
-    ReadonlySet<PatronField>
-  >(() => new Set());
-  // The answer of the last save that failed, with the line that follows it
-  // after a server failure, and the field it names (step 7).
-  const [failure, setFailure] = useState<
-    { failure: Failure; afterFailure: string | undefined } | undefined
-  >();
-  const [fieldMessage, setFieldMessage] = useState<
-    { field: PatronField; message: string } | undefined
-  >();
-  // True from the press of "Save changes" until the patron has been read again.
-  const [saving, setSaving] = useState(false);
-  // True after a save, until staff change a field (step 6).
+  // Whether the dialog "Edit patron" is open (step 2).
+  const [editing, setEditing] = useState(false);
+  // True after a save, until staff edit again (step 3).
   const [justSaved, setJustSaved] = useState(false);
-  // A new object for each failed save, so that the same target can be focused again.
-  const [focusRequest, setFocusRequest] = useState<
-    FocusAfterFailedAdd | undefined
-  >();
   const loans = usePatronLoans(id);
-
-  const controls = useRef<Partial<Record<PatronField, HTMLElement | null>>>({});
-  // Set at once, before React renders, so that one press is one request (step 5).
-  const savingNow = useRef(false);
-  const failurePanel = useRef<HTMLDivElement>(null);
-  // Aborted when staff leave the page, so that a save that ends later changes nothing.
-  const page = useRef<AbortController | undefined>(undefined);
   const lineId = useId();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    page.current = controller;
-    return () => {
-      controller.abort();
-    };
-  }, []);
-
-  /** Whether staff have left the page since a save started. */
-  function left() {
-    return page.current?.signal.aborted !== false;
-  }
-
-  /** Shows what the page read. A record fills the fields and becomes what they are compared with. */
-  function show(next: EditPageState) {
-    setRecord(next);
-    if (next.kind === "ready") {
-      const recordValues = formValuesOfRecord(
-        next.record,
-        next.patronTypes,
-        next.groups,
-      );
-      setSaved(recordValues);
-      setValues(recordValues);
-      setChangedByStaff(new Set());
-      setFieldMessage(undefined);
-    }
-  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -212,144 +170,13 @@ function PatronView({
       loadPatronLists(controller.signal),
     ]).then(([patron, [patronTypes, groups]]) => {
       if (!controller.signal.aborted) {
-        show(editPageState(patron, patronTypes, groups));
+        setRecord(editPageState(patron, patronTypes, groups));
       }
     });
     return () => {
       controller.abort();
     };
   }, [id, attempt]);
-
-  // Runs after the failure panel is drawn, so that the field or the panel can
-  // take the focus (brief 003, part 2, steps 5 and 6).
-  useEffect(() => {
-    if (focusRequest === undefined) {
-      return;
-    }
-    if (focusRequest.kind === "field") {
-      controls.current[focusRequest.field]?.focus();
-    } else {
-      failurePanel.current?.focus();
-    }
-  }, [focusRequest]);
-
-  const ready = record.kind === "ready";
-  const patronTypes = ready ? record.patronTypes : [];
-  const groups = ready ? record.groups : [];
-  const problems = patronFormProblems(values);
-  const changed = ready
-    ? changedFields(formOrder, values, saved)
-    : new Set<PatronField>();
-  const saveState: SaveState = {
-    hasRecord: ready,
-    saving,
-    saved: justSaved,
-    changed: changed.size,
-    valid: Object.keys(problems).length === 0,
-  };
-  const line = saveLine(saveState);
-  const saveEnabled = canSave(saveState);
-
-  // Once any field has changed, every invalid field shows its message
-  // (step 3). The backend's answer for a field shows below it until staff
-  // change that field (step 7).
-  const shown = shownProblems(problems, changedByStaff, {
-    kind: "edit",
-    changed: changed.size > 0,
-  });
-  const fieldProblems =
-    fieldMessage === undefined
-      ? shown
-      : { [fieldMessage.field]: fieldMessage.message, ...shown };
-
-  function change<Field extends PatronField>(
-    field: Field,
-    value: PatronFormValues[Field],
-  ) {
-    // Nothing changes before the record arrives, or while a save runs.
-    if (!ready || savingNow.current) {
-      return;
-    }
-    // Choosing a patron type leaves Expiry date as it is; changing Date
-    // enrolled sets it, as brief 009 does (step 3).
-    const next = valuesAfterChange(values, field, value, patronTypes, {
-      sending: false,
-      patronTypeSetsExpiry: false,
-    });
-    setValues(next);
-    setJustSaved(false);
-    const touched = changedFields(formOrder, next, values);
-    if (touched.size > 0) {
-      setChangedByStaff((current) => new Set([...current, ...touched]));
-    }
-    if (fieldMessage !== undefined && touched.has(fieldMessage.field)) {
-      setFieldMessage(undefined);
-    }
-  }
-
-  function discard() {
-    if (savingNow.current || !canDiscard(saveState)) {
-      return;
-    }
-    setValues(saved);
-    setChangedByStaff(new Set());
-    setFailure(undefined);
-    setFieldMessage(undefined);
-  }
-
-  async function save() {
-    if (savingNow.current || !saveEnabled || record.kind !== "ready") {
-      return;
-    }
-    const signal = page.current?.signal;
-    if (signal === undefined) {
-      return;
-    }
-    const lists = { patronTypes: record.patronTypes, groups: record.groups };
-    savingNow.current = true;
-    setSaving(true);
-    setJustSaved(false);
-    setFailure(undefined);
-    setFieldMessage(undefined);
-
-    const answer = saveAnswerView(
-      await updatePatron(id, newPatronRequest(values)),
-      values,
-    );
-    if (left()) {
-      return;
-    }
-    if (answer.kind !== "saved") {
-      savingNow.current = false;
-      setSaving(false);
-      setJustSaved(answer.saved);
-      setValues(answer.values);
-      setFailure({
-        failure: answer.failure,
-        afterFailure: answer.afterFailure,
-      });
-      setFieldMessage(answer.fieldMessage);
-      setFocusRequest(answer.focus);
-      return;
-    }
-
-    // Koha answers without the record, so the page reads the patron again
-    // (step 6). The lists have not changed.
-    const patron = await loadPatron(id, signal);
-    if (left()) {
-      return;
-    }
-    savingNow.current = false;
-    setSaving(false);
-    setJustSaved(answer.saved);
-    show(
-      editPageState(
-        patron,
-        { ok: true, data: lists.patronTypes },
-        { ok: true, data: lists.groups },
-      ),
-    );
-  }
 
   function tryAgain() {
     setRecord(loadingEditPage);
@@ -372,9 +199,14 @@ function PatronView({
     );
   }
 
-  let details: ReactNode;
+  const ready = record.kind === "ready";
+  const summary = ready
+    ? patronSummary(record.record, record.patronTypes, record.groups)
+    : undefined;
+
+  let facts: ReactNode;
   if (record.kind === "failed") {
-    details = (
+    facts = (
       <div className="flex flex-col items-start gap-4">
         <FailureAlert failure={record.failure} />
         <Button variant="outline" onClick={tryAgain}>
@@ -383,99 +215,81 @@ function PatronView({
       </div>
     );
   } else if (record.kind === "empty") {
-    details = (
+    facts = (
       <Alert>
         <AlertTitle>{record.message}</AlertTitle>
       </Alert>
     );
   } else {
-    details = (
-      <PatronDetailsFields
-        busy={!ready}
-        values={values}
-        problems={fieldProblems}
-        invalidField={fieldMessage?.field}
-        changed={changed}
-        readOnly={!ready || saving}
-        patronTypes={patronTypes}
-        groups={groups}
-        onChange={change}
-        register={(field) => (element) => {
-          controls.current[field] = element;
-        }}
+    facts = (
+      <SummaryFacts
+        record={ready ? record.record : undefined}
+        summary={summary}
       />
     );
   }
 
-  const count = loansCount(loans.list);
-
   return (
     <div className="flex flex-col gap-4">
-      {changed.size > 0 && (
-        <LeaveGuard question={leaveWithUnsavedChangesQuestion} />
-      )}
+      <h1 className="text-page-title">
+        {patronTitle(ready ? record.record : undefined)}
+      </h1>
+      {panels}
 
-      <div className="flex flex-wrap items-start gap-6">
+      <section
+        aria-label="Patron summary"
+        className="flex flex-wrap items-start gap-x-8 gap-y-4 rounded-xl border border-border p-4"
+      >
         <PatronPortrait patronId={id} onSaved={onPortraitSaved} />
-        <div className="flex min-w-80 flex-1 flex-col gap-2">
-          <h1 className="text-page-title">
-            {patronTitle(ready ? record.record : undefined)}
-          </h1>
-          {ready && (
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-muted-foreground">
-              <span>{cardLine(record.record)}</span>
-              <StatusMark expired={record.record.expired} />
-              <span>{membershipLine(record.record)}</span>
-              {count !== undefined && <span>{count}</span>}
+        <div className="min-w-80 flex-1">{facts}</div>
+        {(record.kind === "loading" || ready) && (
+          <div className="flex min-w-60 flex-1 flex-col gap-1">
+            <span className="text-label text-muted-foreground">Note</span>
+            <p className="text-body break-words whitespace-pre-wrap">
+              {summary?.note}
             </p>
-          )}
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={!canDiscard(saveState)}
-              onClick={discard}
-            >
-              Discard changes
-            </Button>
-            <Button
-              disabled={!saveEnabled}
-              aria-describedby={line === undefined ? undefined : lineId}
-              onClick={() => void save()}
-            >
-              Save changes
-            </Button>
           </div>
+        )}
+        <div className="ml-auto flex flex-col items-end gap-1.5">
+          <Button
+            variant="outline"
+            disabled={!ready}
+            aria-describedby={justSaved ? lineId : undefined}
+            onClick={() => {
+              setJustSaved(false);
+              setEditing(true);
+            }}
+          >
+            <PencilIcon aria-hidden="true" />
+            Edit
+          </Button>
           <p
             id={lineId}
             role="status"
             className="text-small text-muted-foreground"
           >
-            {line}
+            {justSaved ? changesSavedLine : ""}
           </p>
         </div>
-      </div>
-
-      {panels}
-      {failure !== undefined && (
-        <FailureAlert
-          ref={failurePanel}
-          tabIndex={-1}
-          failure={failure.failure}
-        >
-          {failure.afterFailure !== undefined && (
-            <AlertDescription>{failure.afterFailure}</AlertDescription>
-          )}
-        </FailureAlert>
-      )}
-
-      <section
-        aria-label="Patron details"
-        className="rounded-xl border border-border p-4"
-      >
-        {details}
       </section>
+
+      {/* A new dialog for each opening, so that it starts from the record. */}
+      {editing && ready && (
+        <EditPatronDialog
+          id={id}
+          record={record.record}
+          patronTypes={record.patronTypes}
+          groups={record.groups}
+          onClose={() => {
+            setEditing(false);
+          }}
+          onSaved={(next) => {
+            setEditing(false);
+            setJustSaved(true);
+            setRecord(next);
+          }}
+        />
+      )}
 
       <PatronActions patronId={id} onLoansChanged={loans.reload}>
         <BooksOnLoan list={loans.list} onTryAgain={loans.reload} />
@@ -485,9 +299,346 @@ function PatronView({
 }
 
 /**
- * The tab area below the details (step 10). It has one tab, "Check out";
+ * The labels and values of the summary card (step 1). Before the record
+ * arrives, the labels show without values (step 5).
+ */
+function SummaryFacts({
+  record,
+  summary,
+}: {
+  record: PatronRecord | undefined;
+  summary: PatronSummary | undefined;
+}) {
+  const rows: [string, ReactNode][] = [
+    [
+      "Status",
+      record === undefined ? "" : <StatusMark expired={record.expired} />,
+    ],
+    ["Card", summary?.card],
+    ["Name", summary?.name],
+    ["Membership", summary?.membership],
+    ["Patron type", summary?.patronType],
+    ["Group", summary?.group],
+  ];
+
+  return (
+    <dl
+      aria-busy={record === undefined || undefined}
+      className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2"
+    >
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-label text-muted-foreground">{label}</dt>
+          <dd className="break-words tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * The dialog "Edit patron" (steps 2 to 4). The page mounts it when staff
+ * choose "Edit" and removes it when it closes, so that each opening starts
+ * from the record.
+ *
+ * - Changing a field, the line, and "Save changes" follow brief 017, steps 3
+ *   to 5 (FE-007).
+ * - A save follows brief 017, steps 5 to 7: on success the page reads the
+ *   patron again and `onSaved` receives what it read; a refusal, a server
+ *   failure, or no response keeps the dialog open with what staff typed.
+ * - "Cancel", Escape, and the close button close the dialog, asking first
+ *   when a field has changed. A click outside does nothing. While a save
+ *   runs, nothing closes it.
+ * - With a changed field, leaving the page asks first (brief 017, step 8).
+ */
+function EditPatronDialog({
+  id,
+  record,
+  patronTypes,
+  groups,
+  onClose,
+  onSaved,
+}: {
+  id: string;
+  record: PatronRecord;
+  patronTypes: PatronType[];
+  groups: PatronGroup[];
+  onClose: () => void;
+  onSaved: (next: EditPageState) => void;
+}) {
+  // The values of the record, and what the fields hold now.
+  const [saved] = useState<PatronFormValues>(() =>
+    formValuesOfRecord(record, patronTypes, groups),
+  );
+  const [values, setValues] = useState<PatronFormValues>(saved);
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<
+    ReadonlySet<PatronField>
+  >(() => new Set());
+  // The answer of the last save that failed, with the line that follows it
+  // after a server failure, and the field it names (brief 017, step 7).
+  const [failure, setFailure] = useState<
+    { failure: Failure; afterFailure: string | undefined } | undefined
+  >();
+  const [fieldMessage, setFieldMessage] = useState<
+    { field: PatronField; message: string } | undefined
+  >();
+  // True from the press of "Save changes" until the patron has been read again.
+  const [saving, setSaving] = useState(false);
+  // Whether "Discard your changes?" shows (step 4).
+  const [asking, setAsking] = useState(false);
+  // A new object for each failed save, so that the same target can be focused again.
+  const [focusRequest, setFocusRequest] = useState<
+    FocusAfterFailedAdd | undefined
+  >();
+
+  const controls = useRef<Partial<Record<PatronField, HTMLElement | null>>>({});
+  // Set at once, before React renders, so that one press is one request.
+  const savingNow = useRef(false);
+  const failurePanel = useRef<HTMLDivElement>(null);
+  // Aborted when the dialog goes, so that a save that ends later changes nothing.
+  const mounted = useRef<AbortController | undefined>(undefined);
+  const lineId = useId();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    mounted.current = controller;
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  // Runs after the failure panel is drawn, so that the field or the panel can
+  // take the focus (brief 003, part 2, steps 5 and 6).
+  useEffect(() => {
+    if (focusRequest === undefined) {
+      return;
+    }
+    if (focusRequest.kind === "field") {
+      controls.current[focusRequest.field]?.focus();
+    } else {
+      failurePanel.current?.focus();
+    }
+  }, [focusRequest]);
+
+  const problems = patronFormProblems(values);
+  const changed = changedFields(formOrder, values, saved);
+  const saveState: SaveState = {
+    saving,
+    changed: changed.size,
+    valid: Object.keys(problems).length === 0,
+  };
+  const saveEnabled = canSave(saveState);
+
+  // Once any field has changed, every invalid field shows its message
+  // (brief 017, step 3). The backend's answer for a field shows below it
+  // until staff change that field (brief 017, step 7).
+  const shown = shownProblems(problems, changedByStaff, {
+    kind: "edit",
+    changed: changed.size > 0,
+  });
+  const fieldProblems =
+    fieldMessage === undefined
+      ? shown
+      : { [fieldMessage.field]: fieldMessage.message, ...shown };
+
+  function change<Field extends PatronField>(
+    field: Field,
+    value: PatronFormValues[Field],
+  ) {
+    // Nothing changes while a save runs.
+    if (savingNow.current) {
+      return;
+    }
+    // Choosing a patron type leaves Expiry date as it is; changing Date
+    // enrolled sets it, as brief 009 does (brief 017, step 3).
+    const next = valuesAfterChange(values, field, value, patronTypes, {
+      sending: false,
+      patronTypeSetsExpiry: false,
+    });
+    setValues(next);
+    const touched = changedFields(formOrder, next, values);
+    if (touched.size > 0) {
+      setChangedByStaff((current) => new Set([...current, ...touched]));
+    }
+    if (fieldMessage !== undefined && touched.has(fieldMessage.field)) {
+      setFieldMessage(undefined);
+    }
+  }
+
+  /** "Cancel", Escape, or the close button (step 4). */
+  function requestClose() {
+    const answer = closeEditAnswer({
+      saving: savingNow.current,
+      changed: changed.size,
+    });
+    if (answer === "close") {
+      onClose();
+    } else if (answer === "ask") {
+      setAsking(true);
+    }
+  }
+
+  async function save() {
+    const signal = mounted.current?.signal;
+    if (savingNow.current || !saveEnabled || signal === undefined) {
+      return;
+    }
+    /** Whether the dialog has gone since the save started. */
+    const gone = () => signal.aborted;
+    savingNow.current = true;
+    setSaving(true);
+    setFailure(undefined);
+    setFieldMessage(undefined);
+
+    const answer = saveAnswerView(
+      await updatePatron(id, newPatronRequest(values)),
+      values,
+    );
+    if (gone()) {
+      return;
+    }
+    if (answer.kind !== "saved") {
+      savingNow.current = false;
+      setSaving(false);
+      setValues(answer.values);
+      setFailure({
+        failure: answer.failure,
+        afterFailure: answer.afterFailure,
+      });
+      setFieldMessage(answer.fieldMessage);
+      setFocusRequest(answer.focus);
+      return;
+    }
+
+    // Koha answers without the record, so the page reads the patron again
+    // (brief 017, step 6). The lists have not changed.
+    const patron = await loadPatron(id, signal);
+    if (gone()) {
+      return;
+    }
+    onSaved(
+      editPageState(
+        patron,
+        { ok: true, data: patronTypes },
+        { ok: true, data: groups },
+      ),
+    );
+  }
+
+  return (
+    <Dialog
+      open
+      // A click outside does nothing (step 4).
+      disablePointerDismissal
+      onOpenChange={(open, details) => {
+        if (!open && details.reason !== "outside-press") {
+          requestClose();
+        }
+      }}
+    >
+      {changed.size > 0 && (
+        <LeaveGuard question={leaveWithUnsavedChangesQuestion} />
+      )}
+      <DialogContent className="max-w-5xl">
+        <DialogHeader>
+          <DialogTitle>Edit patron</DialogTitle>
+        </DialogHeader>
+
+        {failure !== undefined && (
+          <FailureAlert
+            ref={failurePanel}
+            tabIndex={-1}
+            failure={failure.failure}
+          >
+            {failure.afterFailure !== undefined && (
+              <AlertDescription>{failure.afterFailure}</AlertDescription>
+            )}
+          </FailureAlert>
+        )}
+
+        <PatronDetailsFields
+          values={values}
+          problems={fieldProblems}
+          invalidField={fieldMessage?.field}
+          changed={changed}
+          readOnly={saving}
+          patronTypes={patronTypes}
+          groups={groups}
+          onChange={change}
+          register={(field) => (element) => {
+            controls.current[field] = element;
+          }}
+        />
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button
+            disabled={!saveEnabled}
+            aria-describedby={lineId}
+            onClick={() => void save()}
+          >
+            Save changes
+          </Button>
+          <DialogClose render={<Button variant="outline" />} disabled={saving}>
+            Cancel
+          </DialogClose>
+          <p
+            id={lineId}
+            role="status"
+            className="text-small text-muted-foreground"
+          >
+            {saveLine(saveState)}
+          </p>
+        </div>
+
+        {/* Last in the dialog, so that the first field, not this button,
+            takes the focus when the dialog opens. */}
+        <DialogClose
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-4 right-4"
+            />
+          }
+          disabled={saving}
+          aria-label="Close"
+        >
+          <XIcon aria-hidden="true" />
+        </DialogClose>
+
+        <Dialog
+          open={asking}
+          disablePointerDismissal
+          onOpenChange={(open) => {
+            if (!open) {
+              setAsking(false);
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{discardChangesQuestion}</DialogTitle>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>
+                Keep editing
+              </DialogClose>
+              <Button variant="destructive" onClick={onClose}>
+                Discard
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The tab area below the summary card (brief 017, step 10). It has one tab, "Check out";
  * later briefs add renewal, reporting a loss, and fines. "Books on loan"
- * follows the tab's form (step 11).
+ * follows the tab's form (brief 017, step 11).
  */
 function PatronActions({
   patronId,

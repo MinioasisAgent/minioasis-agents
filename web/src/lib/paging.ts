@@ -4,13 +4,13 @@
  * the backend reads the page and counts the total.
  */
 
-export const minPageSize = 5;
+export const minPageSize = 3;
 export const maxPageSize = 100;
 
 /**
  * The number of rows of `rowHeight` pixels that fit between `rowsTop`, the
  * top of the first row, and `rowsBottom`, the lowest point that a row may
- * reach, at least 5 and at most 100.
+ * reach, at least 3 and at most 100.
  */
 export function rowsThatFit(
   rowsTop: number,
@@ -19,6 +19,34 @@ export function rowsThatFit(
 ): number {
   const rows = Math.floor((rowsBottom - rowsTop) / rowHeight);
   return Math.min(maxPageSize, Math.max(minPageSize, rows));
+}
+
+/** The height of a table's heading row and its line (brief 015, part 2, step 2). */
+export const headingRowHeight = 41;
+
+/**
+ * The space below the last row: the table's border, the gap, the paging line
+ * with its buttons, and the page's bottom padding (73px), and room for the
+ * sideways scroll bar that the table shows when staff make its columns wider
+ * than its area (16px, FE-009), so that the paging line stays in the window.
+ */
+export const spaceBelowRows = 73 + 16;
+
+/**
+ * The page size of a list whose top, the top of its table, is `listTop`
+ * pixels below the top of the page, in a window `windowHeight` pixels high,
+ * for rows of `rowHeight` pixels (FE-008).
+ */
+export function windowPageSize(
+  listTop: number,
+  windowHeight: number,
+  rowHeight: number,
+): number {
+  return rowsThatFit(
+    listTop + headingRowHeight,
+    windowHeight - spaceBelowRows,
+    rowHeight,
+  );
 }
 
 /** The number of pages that hold `total` rows; one page when there is no row. */
