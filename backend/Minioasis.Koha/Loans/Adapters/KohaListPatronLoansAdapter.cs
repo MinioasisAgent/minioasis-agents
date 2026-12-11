@@ -76,8 +76,8 @@ internal sealed partial class KohaListPatronLoansAdapter(
     }
 
     /// <summary>
-    /// A JSON array of checkouts, each an object with a readable embedded <c>item</c> and with a <c>checkout_date</c>
-    /// and a <c>due_date</c> in Koha's format. Anything else is an invalid response (<c>null</c>): no loan is left out.
+    /// A JSON array of checkouts, each an object with a readable embedded <c>item</c> and with the fields that
+    /// <see cref="KohaLoanJson.Loan"/> reads. Anything else is an invalid response (<c>null</c>): no loan is left out.
     /// </summary>
     private static List<CurrentLoan>? ReadLoans(JsonDocument? answer)
     {
@@ -97,13 +97,12 @@ internal sealed partial class KohaListPatronLoansAdapter(
             var properties = ReadableJson.Properties(checkout);
             if (!properties.TryGetValue("item", out var embedded)
                 || KohaLoanJson.ReadItem(embedded) is not { } item
-                || KohaLoanJson.DateTime(properties, "checkout_date") is not { } checkedOutAt
-                || KohaLoanJson.DateTime(properties, "due_date") is not { } dueAt)
+                || KohaLoanJson.Loan(properties, item) is not { } loan)
             {
                 return null;
             }
 
-            loans.Add(new CurrentLoan(item.ItemId, item.BibliographicRecordId, item.Barcode, item.Title, checkedOutAt, dueAt));
+            loans.Add(loan);
         }
 
         return loans;

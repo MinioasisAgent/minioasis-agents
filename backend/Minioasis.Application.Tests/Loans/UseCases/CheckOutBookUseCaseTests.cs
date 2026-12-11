@@ -39,7 +39,7 @@ public sealed class CheckOutBookUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 23), Overdue: false),
+            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0),
             result.Value);
         Assert.Equal(42, patrons.LastPatronId!.Value);
         Assert.Equal(42, checkOut.LastPatronId!.Value);
