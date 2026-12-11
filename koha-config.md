@@ -162,3 +162,22 @@ Koha's circulation rules decide how often a loan can be renewed and for how long
 | `AllowRenewalIfOtherItemsAvailable` | On: a reserved book can be renewed when another copy of the title can fill the reservation. Koha's default is off. |
 
 Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Checkouts.pm` (`renew`), `C4/Circulation.pm` (`CanBookBeRenewed`, `AddRenewal`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. Not yet seen on the test Koha; the build's test Koha check covers it.
+
+## 10. Reservations
+
+Needed by brief 023 (`docs/briefs/023-reservations.md`). Section 5 already requires `HoldsAutoFill`, which sets a returned book aside for its reader.
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `reserveforothers` and `borrowers: edit_borrowers`. A superlibrarian has them. | Koha's routes `GET /holds`, `POST /holds`, `DELETE /holds/{hold_id}`, and `GET /patrons/{patron_id}/holds` require them. |
+| The library | Administration, Libraries | "Pickup location" is "Yes" | Minioasis names the patron's library as the pickup library, and Koha refuses a pickup library that is not a pickup location. |
+| "Holds per record (count)" | Administration, Circulation and fine rules, the default rule for all patron categories and item types | 1 | A patron can reserve a title only once, so a repeated "Reserve" after a lost response is refused (brief 023, part 5). |
+| "Holds allowed (total)" | The same rule | 5 (tundx, 2026-12-11) | The number of reservations that one patron may hold. The maintainer may change it here. `maxreserves` (Koha's default 50) and "Holds allowed (daily)" must not be lower. |
+| "Holds pickup period (day)" | The same rule | Empty | A value here would replace `ReservesMaxPickUpDelay`. |
+| System preference `ReservesMaxPickUpDelay` | Administration, System preferences | 3 (tundx, 2026-12-11) | The days that a set-aside book waits for its patron. The maintainer may change it here. |
+| System preference `ExpireReservesMaxPickUpDelay` | The same | Allow | Koha's nightly job cancels a set-aside reservation after its last day. |
+| System preference `ExpireReservesAutoFill` | The same | Do | When the nightly job cancels a set-aside reservation, Koha sets the book aside for the next patron in the queue. |
+| System preference `ExpireReservesMaxPickUpDelayCharge` | The same | 0 | A patron who does not collect a book is not charged. |
+| The nightly job `cancel_expired_holds.pl` | The server's daily cron | Runs every day | The Debian package's daily cron (`debian/koha-core.koha-common.cron.daily`) runs it for every enabled Koha. Without it, set-aside reservations are never cancelled. |
+
+Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm`, `C4/Reserves.pm` (`CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. On the test Koha (2026-12-11), `HoldsAutoFill` is on; the default rule has "Holds per record" 1 and "Holds allowed (total)" 10; `ReservesMaxPickUpDelay` is 7; and `ExpireReservesMaxPickUpDelay` and `ExpireReservesAutoFill` are off. Whether the test Koha's server runs the nightly job is not known.
