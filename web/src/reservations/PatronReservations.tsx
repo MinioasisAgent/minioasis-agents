@@ -233,10 +233,9 @@ function FindTitle({
       return undefined;
     }
     if (!searchesFor(text)) {
-      // An empty field forgets the earlier titles at once, and the change of
-      // the search text aborts a request that is still running.
+      // An empty field takes effect at once. The change of the search text
+      // aborts a request that is still running, and then forgets the titles.
       setSearchText(text);
-      dispatch({ kind: "cleared" });
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -249,6 +248,9 @@ function FindTitle({
 
   useEffect(() => {
     if (!searchesFor(searchText)) {
+      // This runs after the cleanup has aborted the earlier request, so no
+      // late answer can bring the earlier titles back.
+      dispatch({ kind: "cleared" });
       return undefined;
     }
     const search = { text: searchText, page: 1, pageSize: findTitlesPageSize };
