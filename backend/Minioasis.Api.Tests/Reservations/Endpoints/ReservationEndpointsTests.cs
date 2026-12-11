@@ -288,12 +288,12 @@ public sealed class ReservationEndpointsTests
     [Fact]
     public async Task Rule_023_6_a_refusal_for_another_reason_names_kohas_code()
     {
-        await using var factory = HostWith(new FakeReservationGateways { Placed = PlaceReservationGatewayResult.Refused("noReservesAllowed") });
+        await using var factory = HostWith(new FakeReservationGateways { Placed = PlaceReservationGatewayResult.Refused("ageRestricted") });
 
         using var response = await PlaceAsync(factory, "42", """{"titleId":"977"}""");
 
         await ProblemAssert.HasShapeAsync(
-            response, HttpStatusCode.Conflict, "reservations.refused", "Reservation refused", "Koha does not allow this reservation (noReservesAllowed). Tell the maintainer.");
+            response, HttpStatusCode.Conflict, "reservations.refused", "Reservation refused", "Koha does not allow this reservation (ageRestricted). Tell the maintainer.");
     }
 
     [Fact]

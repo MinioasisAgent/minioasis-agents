@@ -151,6 +151,7 @@ public sealed class KohaPlaceReservationAdapterTests
     [InlineData("hold_limit", PlaceReservationOutcome.LimitReached)]
     [InlineData("tooManyReserves", PlaceReservationOutcome.LimitReached)]
     [InlineData("tooManyReservesToday", PlaceReservationOutcome.LimitReached)]
+    [InlineData("noReservesAllowed", PlaceReservationOutcome.LimitReached)]
     [InlineData("tooManyHoldsForThisRecord", PlaceReservationOutcome.AlreadyReserved)]
     [InlineData("itemAlreadyOnHold", PlaceReservationOutcome.AlreadyReserved)]
     [InlineData("debt_limit", PlaceReservationOutcome.PatronOwes)]
@@ -184,7 +185,7 @@ public sealed class KohaPlaceReservationAdapterTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Forbidden, """{"error":"Hold cannot be placed. Reason: noReservesAllowed"}""", "noReservesAllowed")]
+    [InlineData(HttpStatusCode.Forbidden, """{"error":"Hold cannot be placed. Reason: ageRestricted"}""", "ageRestricted")]
     [InlineData(HttpStatusCode.Conflict, """{"error":"Something","error_code":"pickupNotInHoldGroup"}""", "pickupNotInHoldGroup")]
     public async Task Rule_023_6_any_other_code_or_status_is_a_refusal_with_it_as_the_reason(HttpStatusCode status, string json, string reason)
     {

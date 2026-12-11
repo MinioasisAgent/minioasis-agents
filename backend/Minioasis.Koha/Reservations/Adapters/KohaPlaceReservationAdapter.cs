@@ -51,6 +51,7 @@ internal sealed partial class KohaPlaceReservationAdapter(
             ["hold_limit"] = PlaceReservationOutcome.LimitReached,
             ["tooManyReserves"] = PlaceReservationOutcome.LimitReached,
             ["tooManyReservesToday"] = PlaceReservationOutcome.LimitReached,
+            ["noReservesAllowed"] = PlaceReservationOutcome.LimitReached,
             ["tooManyHoldsForThisRecord"] = PlaceReservationOutcome.AlreadyReserved,
             ["itemAlreadyOnHold"] = PlaceReservationOutcome.AlreadyReserved,
             ["debt_limit"] = PlaceReservationOutcome.PatronOwes,
