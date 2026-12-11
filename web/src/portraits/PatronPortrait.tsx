@@ -172,7 +172,11 @@ export function PatronPortrait({
   );
 }
 
-/** The 96 × 128 pixel box of the portrait (step 6). A photo is shown from an object URL in memory. */
+/**
+ * The 180 × 240 pixel box of the portrait (step 6, and brief 020, part 2,
+ * step 7). The portrait is already cut to 3:4, so it fills the box. A photo is
+ * shown from an object URL in memory.
+ */
 function PortraitBox({ image }: { image: StoredPhotoState["image"] }) {
   const url = useObjectUrl(image.kind === "photo" ? image.image : undefined);
   const [broken, setBroken] = useState<string | undefined>();
@@ -202,7 +206,7 @@ function PortraitBox({ image }: { image: StoredPhotoState["image"] }) {
   return (
     <div
       aria-busy={image.kind === "loading" || undefined}
-      className="flex h-32 w-24 items-center justify-center overflow-hidden rounded-md border border-border bg-muted"
+      className="flex h-60 w-45 items-center justify-center overflow-hidden rounded-md border border-border bg-muted"
     >
       {content}
     </div>

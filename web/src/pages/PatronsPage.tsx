@@ -6,14 +6,8 @@ import { PagingLine } from "@/components/PagingLine";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { rowNumber } from "@/lib/paging";
 import type { Search } from "@/lib/searchList";
 import { useSearchList } from "@/lib/useSearchList";
@@ -30,14 +24,24 @@ import {
   totalText,
   type PatronsPage as ListPage,
 } from "@/patrons/patronsList";
+import { thumbnailRowHeight } from "@/photos/thumbnailSize";
 import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
 import { StatusMark } from "@/patrons/StatusMark";
 
-/**
- * The height of one row: two lines of text, or a 40px thumbnail, with 6px
- * above and below, and the row's line (brief 015, part 2, step 2).
- */
-const rowHeight = 53;
+/** Every row holds a portrait thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
+const rowHeight = thumbnailRowHeight;
+
+/** The columns of the list (step 4), with their normal widths (FE-009). */
+const columns: TableColumn[] = [
+  { key: "number", header: "#", width: 56, className: "text-right" },
+  { key: "portrait", header: "Portrait", width: 114 },
+  { key: "name", header: "Name, gender and IC", width: 240 },
+  { key: "mobile", header: "Mobile", width: 124 },
+  { key: "patronType", header: "Patron type", width: 140 },
+  { key: "membership", header: "Membership", width: 200 },
+  { key: "note", header: "Note", width: 220 },
+  { key: "status", header: "Status", width: 96 },
+];
 
 /** Reads one page of patrons and turns the answer into what the list shows. */
 async function loadPatronsPage(search: Search, signal: AbortSignal) {
@@ -157,8 +161,8 @@ function PatronsList({ entry }: { entry: string }) {
 
 /**
  * One page of patrons (step 4). The name is the link to the patron's page.
- * Nothing covers the row, so that staff can select a row's text and the whole
- * note shows when the pointer rests on it.
+ * Nothing covers the row, so that staff can select a row's text, and a cut
+ * text, such as a long note, shows whole when the pointer rests on it.
  */
 function PatronsTable({
   list,
@@ -168,19 +172,11 @@ function PatronsTable({
   busy: boolean;
 }) {
   return (
-    <Table aria-busy={busy || undefined}>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="text-right">#</TableHead>
-          <TableHead>Portrait</TableHead>
-          <TableHead>Name, gender and IC</TableHead>
-          <TableHead>Mobile</TableHead>
-          <TableHead>Patron type</TableHead>
-          <TableHead>Membership</TableHead>
-          <TableHead>Note</TableHead>
-          <TableHead>Status</TableHead>
-        </TableRow>
-      </TableHeader>
+    <ResizableTable
+      storageKey="patrons"
+      columns={columns}
+      aria-busy={busy || undefined}
+    >
       <TableBody>
         {list?.rows.map((row, index) => (
           <TableRow
@@ -197,31 +193,28 @@ function PatronsTable({
               <PortraitThumbnail patronId={row.id} />
             </TableCell>
             <TableCell>
-              <Link
-                to={`/patrons/${encodeURIComponent(row.id)}`}
-                className="font-medium text-brand underline-offset-4 hover:underline"
-              >
-                {row.name}
-              </Link>
-              <div className="text-small text-muted-foreground">
+              <div className="truncate">
+                <Link
+                  to={`/patrons/${encodeURIComponent(row.id)}`}
+                  className="font-medium text-brand underline-offset-4 hover:underline"
+                >
+                  {row.name}
+                </Link>
+              </div>
+              <div className="truncate text-small text-muted-foreground">
                 {row.genderAndIc}
               </div>
             </TableCell>
             <TableCell>{row.mobile}</TableCell>
             <TableCell>{row.patronType}</TableCell>
             <TableCell className="tabular-nums">{row.membership}</TableCell>
-            <TableCell>
-              {/* One line, cut with "…"; the whole note shows on hover. */}
-              <div className="max-w-64 truncate" title={row.note}>
-                {row.note ?? dash}
-              </div>
-            </TableCell>
+            <TableCell>{row.note ?? dash}</TableCell>
             <TableCell>
               <StatusMark expired={row.expired} />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </ResizableTable>
   );
 }

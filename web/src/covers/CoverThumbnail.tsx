@@ -14,7 +14,7 @@ export function CoverThumbnail({ titleId }: { titleId: string | null }) {
       alt="Cover photo"
       noPhotoText={noCoverPhotoText}
       unavailableText={unavailableText}
-      imageClassName="h-full w-8 object-contain"
+      imageClassName="size-full object-contain"
     />
   );
 }

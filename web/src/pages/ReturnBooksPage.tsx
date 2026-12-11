@@ -14,15 +14,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
+import { thumbnailRowHeight } from "@/photos/thumbnailSize";
 import { formatCount, rowNumber } from "@/lib/paging";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
 import { emptyBarcodeMessage, isEmptyBarcode } from "@/loans/loans";
@@ -42,11 +37,19 @@ import {
   type ReturnsPage,
 } from "@/returns/returns";
 
-/**
- * The height of one row: a 40px cover with 6px above and below, and the
- * row's line (brief 015, part 2, step 2).
- */
-const rowHeight = 53;
+/** Every row holds a cover thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
+const rowHeight = thumbnailRowHeight;
+
+/** The columns of "Recent returns", with their normal widths (FE-009). */
+const returnColumns: TableColumn[] = [
+  { key: "number", header: "#", width: 56, className: "text-right" },
+  { key: "cover", header: "Cover", width: 114 },
+  { key: "returned", header: "Returned", width: 160 },
+  { key: "title", header: "Title", width: 320 },
+  { key: "barcode", header: "Barcode", width: 140 },
+  { key: "patron", header: "Patron", width: 220 },
+  { key: "dueDate", header: "Due date", width: 120 },
+];
 
 /** The return page, `/returns` (brief 008, part 2, and brief 016, part 2, step 10). */
 export function ReturnBooksPage() {
@@ -301,18 +304,11 @@ function ReturnsTable({
   busy: boolean;
 }) {
   return (
-    <Table aria-busy={busy || undefined}>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="text-right">#</TableHead>
-          <TableHead>Cover</TableHead>
-          <TableHead>Returned</TableHead>
-          <TableHead>Title</TableHead>
-          <TableHead>Barcode</TableHead>
-          <TableHead>Patron</TableHead>
-          <TableHead>Due date</TableHead>
-        </TableRow>
-      </TableHeader>
+    <ResizableTable
+      storageKey="recentReturns"
+      columns={returnColumns}
+      aria-busy={busy || undefined}
+    >
       <TableBody>
         {shown !== undefined &&
           returnRows(shown.returns).map((row, index) => (
@@ -324,15 +320,13 @@ function ReturnsTable({
                 <CoverThumbnail titleId={row.titleId} />
               </TableCell>
               <TableCell className="tabular-nums">{row.returnedAt}</TableCell>
-              <TableCell className="font-medium whitespace-normal">
-                {row.title}
-              </TableCell>
+              <TableCell className="font-medium">{row.title}</TableCell>
               <TableCell>{row.barcode}</TableCell>
               <TableCell>{row.patron}</TableCell>
               <TableCell className="tabular-nums">{row.dueDate}</TableCell>
             </TableRow>
           ))}
       </TableBody>
-    </Table>
+    </ResizableTable>
   );
 }

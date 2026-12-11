@@ -12,14 +12,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import type { Loan } from "./answers";
 import { checkOutBook, loadPatronLoans } from "./loanApi";
@@ -232,20 +226,24 @@ export function BooksOnLoan({
   );
 }
 
+/** The columns of "Books on loan", with their normal widths (FE-009). */
+const loanColumns: TableColumn[] = [
+  { key: "number", header: "#", width: 48, className: "text-right" },
+  { key: "cover", header: "Cover", width: 114 },
+  { key: "title", header: "Title", width: 360 },
+  { key: "barcode", header: "Barcode", width: 140 },
+  { key: "checkoutDate", header: "Checkout date", width: 130 },
+  { key: "dueDate", header: "Due date", width: 120 },
+  { key: "state", header: "State", width: 120 },
+];
+
 function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
   return (
-    <Table aria-busy={busy || undefined}>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="text-right">#</TableHead>
-          <TableHead>Cover</TableHead>
-          <TableHead>Title</TableHead>
-          <TableHead>Barcode</TableHead>
-          <TableHead>Checkout date</TableHead>
-          <TableHead>Due date</TableHead>
-          <TableHead>State</TableHead>
-        </TableRow>
-      </TableHeader>
+    <ResizableTable
+      storageKey="booksOnLoan"
+      columns={loanColumns}
+      aria-busy={busy || undefined}
+    >
       <TableBody>
         {loanRows(loans).map((row) => (
           <TableRow key={row.key}>
@@ -255,9 +253,7 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
             <TableCell>
               <CoverThumbnail titleId={row.titleId} />
             </TableCell>
-            <TableCell className="font-medium whitespace-normal">
-              {row.title}
-            </TableCell>
+            <TableCell className="font-medium">{row.title}</TableCell>
             <TableCell>{row.barcode}</TableCell>
             <TableCell className="tabular-nums">{row.checkoutDate}</TableCell>
             <TableCell className="tabular-nums">{row.dueDate}</TableCell>
@@ -273,6 +269,6 @@ function LoansTable({ loans, busy }: { loans: Loan[]; busy: boolean }) {
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </ResizableTable>
   );
 }

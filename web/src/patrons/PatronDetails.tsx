@@ -4,28 +4,24 @@ import {
 } from "./PatronFieldParts";
 
 /**
- * The details of the patron's page, always open for editing (brief 017,
- * part 2, step 2): the fields of brief 009's form in as many columns as fit,
- * each at least 190px wide (brief 015, part 2, step 2). The address lines and
- * Note span two columns. The card number is not a field.
+ * The fields of the dialog "Edit patron" (brief 020, part 2, step 2, which
+ * keeps brief 017, part 2, step 2): the fields of brief 009's form in as many
+ * columns as fit, each at least 190px wide (brief 015, part 2, step 2). The
+ * address lines and Note span two columns. The card number is not a field.
  *
  * There is no `<form>` and no submit button, so Enter in a field saves
- * nothing; only "Save changes" saves (step 3).
+ * nothing; only "Save changes" saves (brief 017, part 2, step 3).
  */
 export function PatronDetailsFields(
-  props: Omit<PatronFieldPartsProps, "showsEnrolmentFee"> & { busy: boolean },
+  props: Omit<PatronFieldPartsProps, "showsEnrolmentFee">,
 ) {
-  const { busy, ...partsProps } = props;
   const parts = usePatronFieldParts({
-    ...partsProps,
+    ...props,
     showsEnrolmentFee: false,
   });
 
   return (
-    <div
-      aria-busy={busy || undefined}
-      className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5"
-    >
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
       {parts.text("firstName", "First name", true)}
       {parts.text("lastName", "Last name", true)}
       {parts.text("chineseName", "Chinese name", false)}

@@ -153,9 +153,7 @@ export function CopyListRow({
       <TableRow>
         <TableCell>{number}</TableCell>
         <TableCell>{copyCell(copy.barcode)}</TableCell>
-        <TableCell className="whitespace-normal">
-          {copyCell(copy.shelfMark)}
-        </TableCell>
+        <TableCell>{copyCell(copy.shelfMark)}</TableCell>
         <TableCell className="text-right">
           <div className="inline-flex gap-2">
             <Button
@@ -197,8 +195,8 @@ export function CopyListRow({
           type="text"
           autoComplete="off"
           aria-label={label}
-          // A barcode field keeps 320px (brief 015, part 2, step 2).
-          className={name === "barcode" ? "w-80" : undefined}
+          // The field fills its column, whose normal width keeps a barcode
+          // field 320px wide (brief 015, part 2, step 2, and FE-009).
           value={values[name]}
           // While a request runs, the field keeps what was sent.
           readOnly={sending}
@@ -249,7 +247,7 @@ export function CopyListRow({
         <TableCell className="align-top">
           {field("shelfMark", "Shelf mark")}
         </TableCell>
-        <TableCell className="text-right align-top">
+        <TableCell className="text-right align-top whitespace-normal">
           <div className="inline-flex gap-2">
             <Button
               size="sm"
