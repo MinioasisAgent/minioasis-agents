@@ -137,11 +137,11 @@ test("the page has no Edit link, and only the barcode is a form (brief 017, step
   expect(openingTags(html, "form")).toHaveLength(1);
 });
 
-test("the tab Check out opens first and holds the barcode form, Reservations follows it, and Books on loan follows with its columns (steps 10 and 11, brief 023)", () => {
+test("the tab Check out is chosen and holds the barcode form, Renew and Reservations follow it, and Books on loan follows with its columns (steps 10 and 11, briefs 021 and 023)", () => {
   const html = firstRender();
 
   expect(html).toMatch(
-    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>Check out<\/button>/,
+    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>Check out<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Renew<\/button>/,
   );
   expect(html).toMatch(
     /<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Reservations<\/button>/,
@@ -150,7 +150,7 @@ test("the tab Check out opens first and holds the barcode form, Reservations fol
     [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)</g)].map(
       (match) => match[1],
     ),
-  ).toEqual(["Check out", "Reservations"]);
+  ).toEqual(["Check out", "Renew", "Reservations"]);
   const panel = /role="tabpanel"[^>]*>(.*?)<\/form>/.exec(html)?.[1] ?? "";
   expect(panel).toMatch(/<label\b[^>]*>Barcode<\/label>/);
   expect(
@@ -172,7 +172,9 @@ test("the tab Check out opens first and holds the barcode form, Reservations fol
     "Barcode",
     "Checkout date",
     "Due date",
+    "Renewals",
     "State",
+    "",
   ]);
 });
 

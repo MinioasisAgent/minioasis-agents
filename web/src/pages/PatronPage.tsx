@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
+import { RenewBook, useRenewals, type Renewals } from "@/loans/Renewals";
 import {
   formOrder,
   newPatronRequest,
@@ -71,10 +72,9 @@ import { PatronPortrait } from "@/portraits/PatronPortrait";
  * The patron's page, `/patrons/{id}` (brief 020, part 2, steps 1 to 6): the
  * summary card with the portrait, the patron's essential details, the note,
  * and "Edit", which opens the dialog "Edit patron"; below it, the tabs "Check
- * out" and "Reservations" (brief 023) with "Books on loan" (brief 017, steps
- * 10 and 11). It also shows the
- * panels of a successful add (brief 003, part 2, step 4, and brief 018,
- * part 2, step 5).
+ * out", "Renew", and "Reservations" with "Books on loan" (brief 017, steps
+ * 10 and 11, and briefs 021 and 023). It also shows the panels of a successful add (brief 003,
+ * part 2, step 4, and brief 018, part 2, step 5).
  */
 export function PatronPage() {
   const { id = "" } = useParams();
@@ -163,6 +163,7 @@ function PatronView({
   // True after a save, until staff edit again (step 3).
   const [justSaved, setJustSaved] = useState(false);
   const loans = usePatronLoans(id);
+  const renewals = useRenewals(id, loans.reload);
   const lineId = useId();
 
   useEffect(() => {
@@ -293,8 +294,16 @@ function PatronView({
         />
       )}
 
-      <PatronActions patronId={id} onLoansChanged={loans.reload}>
-        <BooksOnLoan list={loans.list} onTryAgain={loans.reload} />
+      <PatronActions
+        patronId={id}
+        onLoansChanged={loans.reload}
+        renewals={renewals}
+      >
+        <BooksOnLoan
+          list={loans.list}
+          onTryAgain={loans.reload}
+          renewals={renewals}
+        />
       </PatronActions>
     </div>
   );
@@ -637,61 +646,76 @@ function EditPatronDialog({
   );
 }
 
-/** The tabs below the summary card, in their order. */
-const patronTabs = ["Check out", "Reservations"] as const;
-type PatronTab = (typeof patronTabs)[number];
-
 /**
- * The tab area below the summary card (brief 017, step 10): "Check out", and
- * "Reservations" (brief 023, part 2). Later briefs add renewal, reporting a
- * loss, and fines. "Books on loan" follows the tab area under every tab
- * (brief 017, step 11). Only the chosen tab's panel is drawn.
+ * The tab area below the summary card (brief 017, step 10): "Check out",
+ * "Renew" (brief 021, step 4), and "Reservations" (brief 023, part 2); later
+ * briefs add more tabs. Only the chosen
+ * tab's panel is drawn, so that its barcode field takes the focus when staff
+ * choose the tab. "Books on loan" follows the tabs (brief 017, step 11).
  */
 function PatronActions({
   patronId,
   onLoansChanged,
+  renewals,
   children,
 }: {
   patronId: string;
   onLoansChanged: () => void;
+  renewals: Renewals;
   children: ReactNode;
 }) {
-  const idPrefix = useId();
-  const [chosen, setChosen] = useState<PatronTab>("Check out");
-  const tabId = (tab: PatronTab) =>
-    `${idPrefix}-tab-${String(patronTabs.indexOf(tab))}`;
-  const panelId = `${idPrefix}-panel`;
+  const baseId = useId();
+  const tabs = [
+    {
+      key: "check-out",
+      label: "Check out",
+      panel: (
+        <CheckOutBook patronId={patronId} onLoansChanged={onLoansChanged} />
+      ),
+    },
+    { key: "renew", label: "Renew", panel: <RenewBook renewals={renewals} /> },
+    {
+      key: "reservations",
+      label: "Reservations",
+      panel: <PatronReservations patronId={patronId} />,
+    },
+  ];
+  const [chosen, setChosen] = useState(tabs[0]?.key);
+  const tab = tabs.find((each) => each.key === chosen) ?? tabs[0];
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
       <div role="tablist" className="flex gap-1 border-b border-border">
-        {patronTabs.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            id={tabId(tab)}
-            aria-selected={tab === chosen}
-            aria-controls={tab === chosen ? panelId : undefined}
-            onClick={() => {
-              setChosen(tab);
-            }}
-            className={
-              tab === chosen
-                ? "-mb-px border-b-2 border-primary px-3 py-1.5 text-body font-semibold text-primary"
-                : "-mb-px cursor-pointer border-b-2 border-transparent px-3 py-1.5 text-body text-muted-foreground hover:text-foreground"
-            }
-          >
-            {tab}
-          </button>
-        ))}
+        {tabs.map((each) => {
+          const selected = each.key === tab?.key;
+          return (
+            <button
+              key={each.key}
+              type="button"
+              role="tab"
+              id={`${baseId}-${each.key}-tab`}
+              aria-selected={selected}
+              aria-controls={`${baseId}-panel`}
+              className={
+                selected
+                  ? "-mb-px border-b-2 border-primary px-3 py-1.5 text-body font-semibold text-primary"
+                  : "-mb-px border-b-2 border-transparent px-3 py-1.5 text-body text-muted-foreground hover:text-foreground"
+              }
+              onClick={() => {
+                setChosen(each.key);
+              }}
+            >
+              {each.label}
+            </button>
+          );
+        })}
       </div>
-      <div role="tabpanel" id={panelId} aria-labelledby={tabId(chosen)}>
-        {chosen === "Check out" ? (
-          <CheckOutBook patronId={patronId} onLoansChanged={onLoansChanged} />
-        ) : (
-          <PatronReservations patronId={patronId} />
-        )}
+      <div
+        role="tabpanel"
+        id={`${baseId}-panel`}
+        aria-labelledby={`${baseId}-${tab?.key ?? ""}-tab`}
+      >
+        {tab?.panel}
       </div>
       {children}
     </div>

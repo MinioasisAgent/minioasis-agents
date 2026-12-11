@@ -23,6 +23,7 @@ const loan: Loan = {
   checkoutDate: "2026-12-09",
   dueDate: "2026-12-23",
   overdue: false,
+  renewals: 1,
 };
 
 const problem = (status: number, code: string): Failure => ({
@@ -99,7 +100,16 @@ describe("the answer to Check out", () => {
 });
 
 describe("Books on loan", () => {
-  const loaded = (loans: Loan[]): LoansList => ({ state: "loaded", loans });
+  test("the column Renewals shows the count of the limit, or the count alone when Koha holds no limit (brief 021, step 1)", () => {
+    expect(loanRows([loan], 2)[0]?.renewals).toBe("1 of 2");
+    expect(loanRows([{ ...loan, renewals: 0 }], 0)[0]?.renewals).toBe("0 of 0");
+    expect(loanRows([loan], null)[0]?.renewals).toBe("1");
+  });
+
+  const loaded = (
+    loans: Loan[],
+    renewalsAllowed: number | null = 2,
+  ): LoansList => ({ state: "loaded", loans, renewalsAllowed });
 
   test("shows the heading without a count before the first list arrives", () => {
     expect(loansHeading(loadingLoans)).toBe("Books on loan");
@@ -115,7 +125,11 @@ describe("Books on loan", () => {
   test("keeps the last list while it loads again, so that the table does not flicker", () => {
     const list = nextLoans(loaded([loan]), { kind: "load-started" });
 
-    expect(list).toEqual({ state: "loading", loans: [loan] });
+    expect(list).toEqual({
+      state: "loading",
+      loans: [loan],
+      renewalsAllowed: 2,
+    });
     expect(loansHeading(list)).toBe("Books on loan (1)");
   });
 
@@ -140,9 +154,10 @@ describe("Books on loan", () => {
       checkoutDate: "2026-11-01",
       dueDate: "2026-11-15",
       overdue: true,
+      renewals: 0,
     };
 
-    expect(loanRows([loan, later])).toEqual([
+    expect(loanRows([loan, later], 2)).toEqual([
       {
         key: "232",
         titleId: "233",
@@ -151,8 +166,10 @@ describe("Books on loan", () => {
         barcode: "MO-0001",
         checkoutDate: "2026-12-09",
         dueDate: "2026-12-23",
+        renewals: "1 of 2",
         overdue: false,
         state: "On loan",
+        loan,
       },
       {
         key: "7",
@@ -162,33 +179,46 @@ describe("Books on loan", () => {
         barcode: "MO-0002",
         checkoutDate: "2026-11-01",
         dueDate: "2026-11-15",
+        renewals: "0 of 2",
         overdue: true,
         state: "Overdue",
+        loan: later,
       },
     ]);
   });
 
   test("shows a dash for a title or barcode that Koha does not hold", () => {
-    expect(loanRows([{ ...loan, title: null, barcode: "" }])[0]).toMatchObject({
+    expect(
+      loanRows([{ ...loan, title: null, barcode: "" }], 2)[0],
+    ).toMatchObject({
       title: dash,
       barcode: dash,
     });
   });
 
   test("takes the state from the API's overdue flag, whatever the dates say", () => {
-    const [row] = loanRows([
-      { ...loan, dueDate: "2000-01-01", overdue: false },
-    ]);
+    const [row] = loanRows(
+      [{ ...loan, dueDate: "2000-01-01", overdue: false }],
+      2,
+    );
     expect(row?.state).toBe("On loan");
   });
 });
 
 describe("the answers of the contract", () => {
   test("a list of loans and a new loan are usable answers", () => {
-    expect(isPatronLoans({ loans: [loan, { ...loan, title: null }] })).toBe(
-      true,
-    );
-    expect(isPatronLoans({ loans: [] })).toBe(true);
+    expect(
+      isPatronLoans({
+        loans: [loan, { ...loan, title: null }],
+        renewalsAllowed: 2,
+      }),
+    ).toBe(true);
+    expect(isPatronLoans({ loans: [], renewalsAllowed: null })).toBe(true);
     expect(isLoan({ ...loan, bibliographicRecordId: null })).toBe(true);
+  });
+
+  test("a list without the patron type's renewal limit, or a loan without its renewals, is no usable answer", () => {
+    expect(isPatronLoans({ loans: [loan] })).toBe(false);
+    expect(isLoan({ ...loan, renewals: undefined })).toBe(false);
   });
 });

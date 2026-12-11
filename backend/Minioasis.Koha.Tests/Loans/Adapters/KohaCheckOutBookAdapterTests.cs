@@ -29,6 +29,8 @@ public sealed class KohaCheckOutBookAdapterTests
         Assert.Equal(TimeSpan.FromHours(8), result.Loan.CheckedOutAt.Offset);
         Assert.Equal(DateTimeOffset.Parse("2026-12-23T23:59:00+08:00", CultureInfo.InvariantCulture), result.Loan.DueAt);
         Assert.Equal(TimeSpan.FromHours(8), result.Loan.DueAt.Offset);
+        Assert.Equal(77, result.Loan.LoanId.Value);
+        Assert.Equal(0, result.Loan.Renewals);
         Assert.Equal(
             ["GET /api/v1/items", "GET /api/v1/checkouts/availability", "POST /api/v1/checkouts"],
             host.Api.Requests.Select(request => $"{request.Method} {request.Uri.AbsolutePath}"));
@@ -306,6 +308,8 @@ public sealed class KohaCheckOutBookAdapterTests
         { "due date without an offset", """{"checkout_id":77,"checkout_date":"2026-12-09T00:21:46+08:00","due_date":"2026-12-23T23:59:00"}""" },
         { "checkout date that is a date only", """{"checkout_id":77,"checkout_date":"2026-12-09","due_date":"2026-12-23T23:59:00+08:00"}""" },
         { "not JSON", "<html>" },
+        { "no renewal count", """{"checkout_id":77,"checkout_date":"2026-12-09T00:21:46+08:00","due_date":"2026-12-23T23:59:00+08:00"}""" },
+        { "no checkout number", """{"checkout_date":"2026-12-09T00:21:46+08:00","due_date":"2026-12-23T23:59:00+08:00","renewals_count":0}""" },
     };
 
     [Theory]
