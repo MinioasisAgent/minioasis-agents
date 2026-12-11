@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-11
 
 # Running Minioasis
 
@@ -105,6 +105,8 @@ dotnet nswag run nswag.json /variables:Contract=circulation_rules,Feature=Circul
 dotnet nswag run nswag.json /variables:Contract=checkouts,Feature=Checkouts,FeatureSingular=Checkout,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=item_types,Feature=ItemTypes,FeatureSingular=ItemType,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=biblios,Feature=Biblios,FeatureSingular=Biblio,SerializerOptionsMethod=Minioasis.Koha.Titles.Adapters.KohaCopySerializerSettings.LeaveOutDefaultValues
+dotnet nswag run nswag.json /variables:Contract=sysprefs,Feature=Sysprefs,FeatureSingular=Syspref,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=libraries,Feature=Libraries,FeatureSingular=Library,SerializerOptionsMethod=
 ```
 
 Every command must pass `SerializerOptionsMethod`, even empty; without it the generated code does not compile. `nswag.json` leaves out the headers `x-koha-embed` and `x-koha-override`, because NSwag generates code for them that does not compile.

@@ -1215,6 +1215,358 @@ namespace Minioasis.Koha.Generated.Patrons
         }
 
         /// <summary>
+        /// Get account information for a patron
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <returns>Patron's account balance</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Patron_balance> GetPatronAccountAsync(int patron_id)
+        {
+            return GetPatronAccountAsync(patron_id, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Get account information for a patron
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <returns>Patron's account balance</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Patron_balance> GetPatronAccountAsync(int patron_id, System.Threading.CancellationToken cancellationToken)
+        {
+            if (patron_id == null)
+                throw new System.ArgumentNullException("patron_id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "patrons/{patron_id}/account"
+                    urlBuilder_.Append("patrons/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(patron_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/account");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Patron_balance>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Bad request", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 401)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Authentication required", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Access forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Patron not found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Under maintenance", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new KohaServiceException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// List patron credits
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// <br/>
+        /// <br/>Minioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002).
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <param name="_match">Matching criteria</param>
+        /// <param name="_order_by">Sorting criteria</param>
+        /// <param name="_page">Page number, for paginated object listing</param>
+        /// <param name="_per_page">Page size, for paginated object listing</param>
+        /// <param name="q">Query filter sent as a request parameter</param>
+        /// <returns>A list of credits</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<System.Collections.ObjectModel.ObservableCollection<Credit>> ListPatronCreditsAsync(int patron_id, _match? _match, System.Collections.Generic.IEnumerable<string> _order_by, int? _page, int? _per_page, System.Collections.Generic.IEnumerable<string> q)
+        {
+            return ListPatronCreditsAsync(patron_id, _match, _order_by, _page, _per_page, q, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// List patron credits
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// <br/>
+        /// <br/>Minioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002).
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <param name="_match">Matching criteria</param>
+        /// <param name="_order_by">Sorting criteria</param>
+        /// <param name="_page">Page number, for paginated object listing</param>
+        /// <param name="_per_page">Page size, for paginated object listing</param>
+        /// <param name="q">Query filter sent as a request parameter</param>
+        /// <returns>A list of credits</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<System.Collections.ObjectModel.ObservableCollection<Credit>> ListPatronCreditsAsync(int patron_id, _match? _match, System.Collections.Generic.IEnumerable<string> _order_by, int? _page, int? _per_page, System.Collections.Generic.IEnumerable<string> q, System.Threading.CancellationToken cancellationToken)
+        {
+            if (patron_id == null)
+                throw new System.ArgumentNullException("patron_id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "patrons/{patron_id}/account/credits"
+                    urlBuilder_.Append("patrons/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(patron_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/account/credits");
+                    urlBuilder_.Append('?');
+                    if (_match != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_match")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_match, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (_order_by != null)
+                    {
+                        bool isAfterFirst = false;
+                        foreach (var item_ in _order_by)
+                        {
+                            if (!isAfterFirst)
+                            {
+                                urlBuilder_.Append(System.Uri.EscapeDataString("_order_by")).Append('=');
+                            }
+                            urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append(',');
+                            isAfterFirst = true;
+                        }
+                        if (isAfterFirst)
+                        {
+                            urlBuilder_.Length--;
+                            urlBuilder_.Append('&');
+                        }
+                    }
+                    if (_page != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_page")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_page, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (_per_page != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_per_page")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_per_page, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (q != null)
+                    {
+                            foreach (var item_ in q) { urlBuilder_.Append(System.Uri.EscapeDataString("q")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append('&'); }
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<System.Collections.ObjectModel.ObservableCollection<Credit>>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Access forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Internal error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Under maintenance", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new KohaServiceException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Add credit to a patron's account
         /// </summary>
         /// <remarks>
@@ -1351,6 +1703,364 @@ namespace Minioasis.Koha.Generated.Patrons
                                 throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
                             throw new KohaServiceException<Error>("Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Under maintenance", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new KohaServiceException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Get a patron debit
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <param name="debit_id">Internal debit identifier</param>
+        /// <returns>A patron debit</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Debit> GetPatronDebitAsync(int patron_id, int debit_id)
+        {
+            return GetPatronDebitAsync(patron_id, debit_id, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Get a patron debit
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <param name="debit_id">Internal debit identifier</param>
+        /// <returns>A patron debit</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Debit> GetPatronDebitAsync(int patron_id, int debit_id, System.Threading.CancellationToken cancellationToken)
+        {
+            if (patron_id == null)
+                throw new System.ArgumentNullException("patron_id");
+
+            if (debit_id == null)
+                throw new System.ArgumentNullException("debit_id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "patrons/{patron_id}/account/debits/{debit_id}"
+                    urlBuilder_.Append("patrons/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(patron_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/account/debits/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(debit_id, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Debit>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Bad request", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Access forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Patron not found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Internal error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Under maintenance", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new KohaServiceException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// List patron debits
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// <br/>
+        /// <br/>Minioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002).
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <param name="_match">Matching criteria</param>
+        /// <param name="_order_by">Sorting criteria</param>
+        /// <param name="_page">Page number, for paginated object listing</param>
+        /// <param name="_per_page">Page size, for paginated object listing</param>
+        /// <param name="q">Query filter sent as a request parameter</param>
+        /// <returns>A list of debits</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<System.Collections.ObjectModel.ObservableCollection<Debit>> ListPatronDebitsAsync(int patron_id, _match? _match, System.Collections.Generic.IEnumerable<string> _order_by, int? _page, int? _per_page, System.Collections.Generic.IEnumerable<string> q)
+        {
+            return ListPatronDebitsAsync(patron_id, _match, _order_by, _page, _per_page, q, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// List patron debits
+        /// </summary>
+        /// <remarks>
+        /// **Required permissions:**
+        /// <br/>- `borrowers`: `edit_borrowers`
+        /// <br/>- `updatecharges`: `remaining_permissions`
+        /// <br/>
+        /// <br/>Minioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002).
+        /// </remarks>
+        /// <param name="patron_id">Internal patron identifier</param>
+        /// <param name="_match">Matching criteria</param>
+        /// <param name="_order_by">Sorting criteria</param>
+        /// <param name="_page">Page number, for paginated object listing</param>
+        /// <param name="_per_page">Page size, for paginated object listing</param>
+        /// <param name="q">Query filter sent as a request parameter</param>
+        /// <returns>A list of debits</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<System.Collections.ObjectModel.ObservableCollection<Debit>> ListPatronDebitsAsync(int patron_id, _match? _match, System.Collections.Generic.IEnumerable<string> _order_by, int? _page, int? _per_page, System.Collections.Generic.IEnumerable<string> q, System.Threading.CancellationToken cancellationToken)
+        {
+            if (patron_id == null)
+                throw new System.ArgumentNullException("patron_id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "patrons/{patron_id}/account/debits"
+                    urlBuilder_.Append("patrons/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(patron_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/account/debits");
+                    urlBuilder_.Append('?');
+                    if (_match != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_match")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_match, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (_order_by != null)
+                    {
+                        bool isAfterFirst = false;
+                        foreach (var item_ in _order_by)
+                        {
+                            if (!isAfterFirst)
+                            {
+                                urlBuilder_.Append(System.Uri.EscapeDataString("_order_by")).Append('=');
+                            }
+                            urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append(',');
+                            isAfterFirst = true;
+                        }
+                        if (isAfterFirst)
+                        {
+                            urlBuilder_.Length--;
+                            urlBuilder_.Append('&');
+                        }
+                    }
+                    if (_page != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_page")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_page, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (_per_page != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("_per_page")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(_per_page, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (q != null)
+                    {
+                            foreach (var item_ in q) { urlBuilder_.Append(System.Uri.EscapeDataString("q")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append('&'); }
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<System.Collections.ObjectModel.ObservableCollection<Debit>>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Access forbidden", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Patron not found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Internal error", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         if (status_ == 503)
