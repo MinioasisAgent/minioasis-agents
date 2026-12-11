@@ -12,10 +12,10 @@ using System.Globalization;
 namespace Minioasis.Api.Tests.Loans.TestDoubles;
 
 /// <summary>
-/// The three gateways of the loan capability: the read of the patron, the loan, and the list of loans, answering with
-/// what the test sets and recording each call.
+/// The four gateways of the loan capability: the read of the patron, the loan, the list of loans, and the read of the
+/// renewals that the patron's type allows, answering with what the test sets and recording each call.
 /// </summary>
-internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway, IListPatronLoansGateway
+internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway, IListPatronLoansGateway, IGetRenewalsAllowedGateway
 {
     private int calls;
 
@@ -34,6 +34,13 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
 
     public ListPatronLoansGatewayResult Loans { get; set; } = ListPatronLoansGatewayResult.Listed([]);
 
+    public GetRenewalsAllowedGatewayResult RenewalsAllowed { get; set; } = GetRenewalsAllowedGatewayResult.Read(2);
+
+    public string? LastPatronTypeCode
+    {
+        get; private set;
+    }
+
     /// <summary>The number of calls to any of the gateways, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
 
@@ -47,14 +54,23 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
         get; private set;
     }
 
-    public static CurrentLoan Loan(int itemId, string checkedOutAt, string dueAt, string? barcode = "MO-0001", string? title = "The Little Prince") =>
+    /// <summary>A loan of the item, whose title has the number <paramref name="itemId"/> + 1 and whose loan has the number <paramref name="itemId"/> + 5000.</summary>
+    public static CurrentLoan Loan(
+        int itemId,
+        string checkedOutAt,
+        string dueAt,
+        string? barcode = "MO-0001",
+        string? title = "The Little Prince",
+        int renewals = 0) =>
         new(
+            LoanId.TryCreate(itemId + 5000, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(itemId)),
             ItemId.TryCreate(itemId, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(itemId)),
             itemId + 1,
             barcode,
             title,
             DateTimeOffset.Parse(checkedOutAt, CultureInfo.InvariantCulture),
-            DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture));
+            DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture),
+            renewals);
 
     public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
@@ -73,6 +89,13 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
     {
         Record(patronId);
         return Task.FromResult(Loans);
+    }
+
+    public Task<GetRenewalsAllowedGatewayResult> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        LastPatronTypeCode = patronTypeCode;
+        return Task.FromResult(RenewalsAllowed);
     }
 
     private void Record(PatronId patronId)

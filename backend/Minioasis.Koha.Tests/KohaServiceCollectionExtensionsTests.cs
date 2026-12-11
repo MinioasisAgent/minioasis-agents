@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
+using Minioasis.Application.Renewals.Abstractions;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
@@ -11,6 +12,7 @@ using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
+using Minioasis.Koha.Renewals.Adapters;
 using Minioasis.Koha.Returns.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
@@ -101,13 +103,24 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void Resolves_the_two_loan_gateways_to_their_koha_adapters()
+    public void Resolves_the_three_loan_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
 
         Assert.IsType<KohaCheckOutBookAdapter>(scope.ServiceProvider.GetRequiredService<ICheckOutBookGateway>());
         Assert.IsType<KohaListPatronLoansAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronLoansGateway>());
+        Assert.IsType<KohaGetRenewalsAllowedAdapter>(scope.ServiceProvider.GetRequiredService<IGetRenewalsAllowedGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_two_renewal_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaFindItemByBarcodeAdapter>(scope.ServiceProvider.GetRequiredService<IFindItemByBarcodeGateway>());
+        Assert.IsType<KohaRenewLoanAdapter>(scope.ServiceProvider.GetRequiredService<IRenewLoanGateway>());
     }
 
     [Fact]
