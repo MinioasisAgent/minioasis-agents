@@ -2,22 +2,10 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 // shadcn/ui's Table (style base-nova), plain table elements, restyled with
-// the Minioasis tokens.
-
-function Table({ className, ...props }: ComponentProps<"table">) {
-  return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto rounded-xl border border-border bg-card shadow-xs"
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-body", className)}
-        {...props}
-      />
-    </div>
-  );
-}
+// the Minioasis tokens. The table element itself is `ResizableTable`
+// (FE-009), which every table uses. A cell keeps its text on one line and
+// cuts what does not fit with "…", so that a narrowed column never makes a
+// row taller (brief 020, part 2, step 9).
 
 function TableHeader({ className, ...props }: ComponentProps<"thead">) {
   return (
@@ -54,7 +42,7 @@ function TableHead({ className, ...props }: ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-3 text-left align-middle text-label whitespace-nowrap text-muted-foreground",
+        "h-10 overflow-hidden px-3 text-left align-middle text-label text-ellipsis whitespace-nowrap text-muted-foreground",
         className,
       )}
       {...props}
@@ -67,10 +55,13 @@ function TableCell({ className, ...props }: ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       // 6px above and below the text (brief 015, part 2, step 2).
-      className={cn("px-3 py-1.5 align-middle whitespace-nowrap", className)}
+      className={cn(
+        "overflow-hidden px-3 py-1.5 align-middle text-ellipsis whitespace-nowrap",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow };
+export { TableBody, TableCell, TableHead, TableHeader, TableRow };

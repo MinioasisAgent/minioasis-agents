@@ -104,7 +104,7 @@ test("the add title page draws the whole form and one copy row at once, without 
     html.indexOf(">Add copy</button>"),
   );
   for (const heading of ["#", "Barcode", "Shelf mark", "Status"]) {
-    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}</th>`));
+    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}<`));
   }
   expect(
     openingTags(html, "input").filter((tag) =>
@@ -191,9 +191,9 @@ test("the title's page draws its labels, cover box, copies, and Add a copy at on
   expect(openingTags(html, "dt")).toHaveLength(9);
   expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(html).toContain(">Copies</h2>");
-  expect(html).toMatch(/<th\b[^>]*>#<\/th>/);
-  expect(html).toMatch(/<th\b[^>]*>Barcode<\/th>/);
-  expect(html).toMatch(/<th\b[^>]*>Shelf mark<\/th>/);
+  expect(html).toMatch(/<th\b[^>]*>#</);
+  expect(html).toMatch(/<th\b[^>]*>Barcode</);
+  expect(html).toMatch(/<th\b[^>]*>Shelf mark</);
   expect(html).toContain(">Add a copy</h3>");
   // The form "Add a copy" stands above the copies (brief 019, step 11).
   expect(html.indexOf(">Add a copy</h3>")).toBeLessThan(html.indexOf("<table"));

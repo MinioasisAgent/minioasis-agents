@@ -3,7 +3,7 @@
 
 # 020 — A denser patron page, larger photos, and resizable columns
 
-- **Status:** draft
+- **Status:** built
 - **Size:** small. The work changes only what the screens show. It adds no route and no new write to Koha: the edit card saves with the call of brief 017, unchanged.
 - **Changes data in Koha:** no. Brief 017, part 5, still applies to a save.
 - **Related:** It changes the top of the patron's page of brief 017 (steps 1, 2, 8, and 9), the photo sizes of briefs 012, 013, 016, 018, and 010, and every table of Minioasis. It changes the rule `FE-008` and adds the rule `FE-009`.

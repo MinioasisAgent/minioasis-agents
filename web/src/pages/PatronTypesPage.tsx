@@ -2,12 +2,11 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
-  TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import type { PatronType } from "@/patrons/answers";
@@ -156,6 +155,35 @@ export function PatronTypesPage() {
   );
 }
 
+const right = "text-right";
+
+/** The columns of the table, with their normal widths (FE-009). */
+const patronTypeColumns: TableColumn[] = [
+  { key: "name", header: "Name", width: 200 },
+  { key: "bookLimit", header: "Book limit", width: 104, className: right },
+  {
+    key: "enrolmentFee",
+    header: "Enrolment fee",
+    width: 124,
+    className: right,
+  },
+  {
+    key: "membershipMonths",
+    header: "Membership (months)",
+    width: 192,
+    className: right,
+  },
+  { key: "loanDays", header: "Loan days", width: 104, className: right },
+  { key: "renewals", header: "Renewals", width: 104, className: right },
+  { key: "renewalDays", header: "Renewal days", width: 120, className: right },
+  { key: "finePerDay", header: "Fine per day", width: 116, className: right },
+  {
+    key: "actions",
+    header: <span className="sr-only">Actions</span>,
+    width: 104,
+  },
+];
+
 export function PatronTypesTable({
   types,
   onChange,
@@ -165,20 +193,7 @@ export function PatronTypesTable({
 }) {
   const number = "text-right tabular-nums";
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead className="text-right">Book limit</TableHead>
-          <TableHead className="text-right">Enrolment fee</TableHead>
-          <TableHead className="text-right">Membership (months)</TableHead>
-          <TableHead className="text-right">Loan days</TableHead>
-          <TableHead className="text-right">Renewals</TableHead>
-          <TableHead className="text-right">Renewal days</TableHead>
-          <TableHead className="text-right">Fine per day</TableHead>
-          <TableHead />
-        </TableRow>
-      </TableHeader>
+    <ResizableTable storageKey="patronTypes" columns={patronTypeColumns}>
       <TableBody>
         {types.map((type) => (
           <TableRow key={type.id}>
@@ -223,6 +238,6 @@ export function PatronTypesTable({
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </ResizableTable>
   );
 }

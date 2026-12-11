@@ -9,7 +9,6 @@ import {
   checkedOutLine,
   loadingLoans,
   loanRows,
-  loansCount,
   loansHeading,
   nextLoans,
   reloadsLoans,
@@ -111,16 +110,6 @@ describe("Books on loan", () => {
     expect(loansHeading(loaded([loan, { ...loan, itemId: "9" }]))).toBe(
       "Books on loan (2)",
     );
-  });
-
-  test("the top of the patron's page counts the books on loan once a list has arrived (brief 017, step 1)", () => {
-    expect(loansCount(loadingLoans)).toBeUndefined();
-    expect(loansCount(loaded([]))).toBe("0 books on loan");
-    expect(loansCount(loaded([loan]))).toBe("1 book on loan");
-    expect(loansCount(loaded([loan, { ...loan, itemId: "9" }]))).toBe(
-      "2 books on loan",
-    );
-    expect(loansCount({ state: "failed", failure: noAnswer })).toBeUndefined();
   });
 
   test("keeps the last list while it loads again, so that the table does not flicker", () => {

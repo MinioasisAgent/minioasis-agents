@@ -16,13 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { TableBody } from "@/components/ui/table";
 import type { Copy } from "./answers";
 import { CopyListRow } from "./CopyListRow";
 import {
@@ -44,6 +39,21 @@ import {
 import { copyFieldOfFailure, copyProblems, newCopyRequest } from "./titleForm";
 
 export const noCopiesText = "No copies yet.";
+
+/**
+ * The columns of the title's copies, with their normal widths (FE-009). A
+ * barcode field keeps 320px (brief 015, part 2, step 2).
+ */
+const copyColumns: TableColumn[] = [
+  { key: "number", header: "#", width: 48 },
+  { key: "barcode", header: "Barcode", width: 344 },
+  { key: "shelfMark", header: "Shelf mark", width: 240 },
+  {
+    key: "actions",
+    header: <span className="sr-only">Actions</span>,
+    width: 320,
+  },
+];
 
 /**
  * The section "Copies" of the title's page: the form "Add a copy" and, below
@@ -105,17 +115,11 @@ export function TitleCopies({
   } else {
     // Before the title arrives, the table shows its headings and no row.
     list = (
-      <Table aria-busy={busy || undefined}>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-10">#</TableHead>
-            <TableHead>Barcode</TableHead>
-            <TableHead>Shelf mark</TableHead>
-            <TableHead>
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
+      <ResizableTable
+        storageKey="titleCopies"
+        columns={copyColumns}
+        aria-busy={busy || undefined}
+      >
         <TableBody>
           {(copies ?? []).map((copy, index) => (
             <CopyListRow
@@ -132,7 +136,7 @@ export function TitleCopies({
             />
           ))}
         </TableBody>
-      </Table>
+      </ResizableTable>
     );
   }
 
