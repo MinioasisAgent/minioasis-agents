@@ -3,7 +3,7 @@
 
 # 022 — Fines and payments
 
-- **Status:** approved
+- **Status:** built
 - **Size:** risky. The feature records money in Koha, and Koha accepts a repeated payment, so a lost answer followed by a second press could record one payment twice; part 5 says how the backend prevents that.
 - **Changes data in Koha:** yes
 - **Related briefs:** 003 (the enrolment fee and its payment), 004 (the fine per day of a patron type), 007 (a patron who owes money cannot borrow), 008 (Koha charges the overdue fine at the return), 017 and 020 (the patron's page and its summary card), 021 (the "Renew" tab).

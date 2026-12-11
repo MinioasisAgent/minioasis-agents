@@ -1,9 +1,12 @@
 using Minioasis.Api.Authentication;
 using Minioasis.Api.Covers.Endpoints;
+using Minioasis.Api.Fines.Endpoints;
 using Minioasis.Api.Items.Endpoints;
 using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Patrons.Endpoints;
 using Minioasis.Api.Portraits.Endpoints;
+using Minioasis.Api.Renewals.Endpoints;
+using Minioasis.Api.Reservations.Endpoints;
 using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Titles.Endpoints;
@@ -30,9 +33,12 @@ app.UseRouting();
 app.MapItemEndpoints();
 app.MapPatronEndpoints();
 app.MapLoanEndpoints();
+app.MapRenewalEndpoints();
 app.MapCoverEndpoints();
 app.MapPortraitEndpoints();
 app.MapReturnEndpoints();
 app.MapTitleEndpoints();
+app.MapFineEndpoints();
+app.MapReservationEndpoints();
 
 app.Run();

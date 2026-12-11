@@ -828,6 +828,201 @@ namespace Minioasis.Koha.Generated.Checkouts
             }
         }
 
+        /// <summary>
+        /// Renew a checkout
+        /// </summary>
+        /// <remarks>
+        /// Renew a checkout. An optional request body may carry a requested
+        /// <br/>`due_date`; when passed it is used instead of the due date calculated
+        /// <br/>from the circulation rules and is validated against any bookings for
+        /// <br/>the item. When the checkout is linked to a booking, the booking end
+        /// <br/>date is kept in sync with the renewed due date.
+        /// <br/>
+        /// <br/>The `renewal_limit` override applies when the AllowRenewalLimitOverride
+        /// <br/>system preference is enabled. Like the staff interface override, it
+        /// <br/>skips the renewal and unseen renewal limits, the "No renewal before"
+        /// <br/>date, the automatic renewal checks, and patron blocks from
+        /// <br/>restrictions, overdues and fines. Holds, recalls and bookings on the
+        /// <br/>item still prevent the renewal.
+        /// <br/>
+        /// <br/>
+        /// <br/>---
+        /// <br/>
+        /// <br/>**Required permissions:**
+        /// <br/>- `circulate`: `circulate_remaining_permissions`
+        /// </remarks>
+        /// <param name="checkout_id">Internal checkout identifier</param>
+        /// <param name="seen">Item was seen flag</param>
+        /// <param name="body">A JSON object containing optional renewal request attributes</param>
+        /// <returns>Updated borrower's checkout</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<Checkout> RenewCheckoutAsync(int checkout_id, int? seen, Body body)
+        {
+            return RenewCheckoutAsync(checkout_id, seen, body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Renew a checkout
+        /// </summary>
+        /// <remarks>
+        /// Renew a checkout. An optional request body may carry a requested
+        /// <br/>`due_date`; when passed it is used instead of the due date calculated
+        /// <br/>from the circulation rules and is validated against any bookings for
+        /// <br/>the item. When the checkout is linked to a booking, the booking end
+        /// <br/>date is kept in sync with the renewed due date.
+        /// <br/>
+        /// <br/>The `renewal_limit` override applies when the AllowRenewalLimitOverride
+        /// <br/>system preference is enabled. Like the staff interface override, it
+        /// <br/>skips the renewal and unseen renewal limits, the "No renewal before"
+        /// <br/>date, the automatic renewal checks, and patron blocks from
+        /// <br/>restrictions, overdues and fines. Holds, recalls and bookings on the
+        /// <br/>item still prevent the renewal.
+        /// <br/>
+        /// <br/>
+        /// <br/>---
+        /// <br/>
+        /// <br/>**Required permissions:**
+        /// <br/>- `circulate`: `circulate_remaining_permissions`
+        /// </remarks>
+        /// <param name="checkout_id">Internal checkout identifier</param>
+        /// <param name="seen">Item was seen flag</param>
+        /// <param name="body">A JSON object containing optional renewal request attributes</param>
+        /// <returns>Updated borrower's checkout</returns>
+        /// <exception cref="KohaServiceException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Checkout> RenewCheckoutAsync(int checkout_id, int? seen, Body body, System.Threading.CancellationToken cancellationToken)
+        {
+            if (checkout_id == null)
+                throw new System.ArgumentNullException("checkout_id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "checkouts/{checkout_id}/renewal"
+                    urlBuilder_.Append("checkouts/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(checkout_id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/renewal");
+                    urlBuilder_.Append('?');
+                    if (seen != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("seen")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(seen, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 201)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Checkout>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 400)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Bad request. Possible `error_code` attribute values:\n\n* `invalid_parameter_value`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Cannot renew checkout. Possible `error_code` attribute values:\n\n* `no_item`\n* `no_checkout`\n* `onsite_checkout`\n* `item_issued_to_other_patron`\n* `item_denied_renewal`\n* `auto_too_soon`\n* `auto_account_expired`\n* `auto_too_late`\n* `auto_too_much_owing`\n* `too_many`\n* `too_unseen`\n* `restriction`\n* `overdue`\n* `too_much_owing`\n* `recalled`\n* `on_reserve`\n* `booked`\n* `too_soon`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Checkout not found", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 500)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 503)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Error>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new KohaServiceException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new KohaServiceException<Error>("Under maintenance", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new KohaServiceException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
         protected struct ObjectResponseResult<T>
         {
             public ObjectResponseResult(T responseObject, string responseText)

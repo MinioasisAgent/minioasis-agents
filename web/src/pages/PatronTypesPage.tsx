@@ -178,6 +178,13 @@ const patronTypeColumns: TableColumn[] = [
   { key: "renewalDays", header: "Renewal days", width: 120, className: right },
   { key: "finePerDay", header: "Fine per day", width: 116, className: right },
   {
+    key: "reservationsAllowed",
+    header: "Reservations",
+    width: 120,
+    className: right,
+  },
+  { key: "pickupDays", header: "Pickup days", width: 112, className: right },
+  {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
     width: 104,
@@ -223,6 +230,12 @@ export function PatronTypesTable({
             </TableCell>
             <TableCell className={number}>
               {shownAmount(type.finePerDay)}
+            </TableCell>
+            <TableCell className={number}>
+              {shownCount(type.reservationsAllowed)}
+            </TableCell>
+            <TableCell className={number}>
+              {shownCount(type.pickupDays)}
             </TableCell>
             <TableCell className="text-right">
               <Button

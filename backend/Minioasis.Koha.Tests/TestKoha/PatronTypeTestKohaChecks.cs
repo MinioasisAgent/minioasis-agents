@@ -31,16 +31,16 @@ public sealed class PatronTypeTestKohaChecks
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(60);
 
     /// <summary>The rules of <c>SPIKE</c> that <c>koha-config.md</c>, section 3, records.</summary>
-    private static readonly SetPatronTypeLimitsRequest Recorded = new(Category, "3", "21", "2", "14", "0.5");
+    private static readonly SetPatronTypeLimitsRequest Recorded = new(Category, "3", "21", "2", "14", "0.5", "5", "3");
 
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
     [Fact]
-    public async Task Behaviors_004_01_and_004_12_set_the_seven_rules_list_them_and_a_second_identical_change_leaves_them_unchanged()
+    public async Task Behaviors_004_01_004_12_and_023_10_set_the_nine_rules_list_them_and_a_second_identical_change_leaves_them_unchanged()
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
-        var changed = new SetPatronTypeLimitsRequest(Category, "4", "7", "1", "5", "1.25");
+        var changed = new SetPatronTypeLimitsRequest(Category, "4", "7", "1", "5", "1.25", "2", "4");
 
         try
         {
@@ -49,12 +49,14 @@ public sealed class PatronTypeTestKohaChecks
             AssertChangeExchanges(first.Exchanges);
             var stored = await StoredRuleAsync(client);
             AssertStored(stored, "4", "7", "1", "5", 1.25m);
+            AssertStoredReservationRules(stored, "2", "4");
 
             var listed = await RecordAsync(host, () => ListAsync(host));
             AssertListExchanges(listed.Exchanges);
             Assert.True(listed.Result.IsSuccess, $"Expected the list, got {listed.Result.Error?.Definition.Code}.");
             var spike = Assert.Single(listed.Result.Value, type => type.Id == Category);
             Assert.Equal((4, 7, 1, 5, 1.25m), (spike.BookLimit, spike.LoanDays, spike.Renewals, spike.RenewalDays, spike.FinePerDay));
+            Assert.Equal((2, 4), (spike.ReservationsAllowed, spike.PickupDays));
             Assert.Equal(12, spike.MembershipMonths);
             await AssertTypesWithoutRulesHaveNoLimitsAsync(client, listed.Result.Value);
 
@@ -101,7 +103,7 @@ public sealed class PatronTypeTestKohaChecks
         return (result, [.. host.Api.Exchanges.Skip(before)]);
     }
 
-    /// <summary>A change reads the categories, then sends the seven rules with the context of the category.</summary>
+    /// <summary>A change reads the categories, then sends the nine rules with the context of the category.</summary>
     private static void AssertChangeExchanges(IReadOnlyList<RecordingHandler.Exchange> exchanges)
     {
         Assert.Equal(["GET", "PUT"], exchanges.Select(exchange => exchange.Method.Method));
@@ -109,7 +111,7 @@ public sealed class PatronTypeTestKohaChecks
         Assert.EndsWith("/circulation_rules", exchanges[1].Uri.AbsolutePath, StringComparison.Ordinal);
         using var body = JsonDocument.Parse(exchanges[1].Body!);
         Assert.Equal(
-            ["chargeperiod", "context", "fine", "issuelength", "lengthunit", "maxissueqty", "renewalperiod", "renewalsallowed"],
+            ["chargeperiod", "context", "fine", "holds_pickup_period", "issuelength", "lengthunit", "maxissueqty", "renewalperiod", "renewalsallowed", "reservesallowed"],
             body.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["item_type_id:*", "library_id:*", $"patron_category_id:{Category}"],
@@ -145,8 +147,8 @@ public sealed class PatronTypeTestKohaChecks
         Assert.All(
             types.Where(type => !withRules.Contains(type.Id)),
             type => Assert.Equal(
-                (null, null, null, null, null),
-                (type.BookLimit, type.LoanDays, type.Renewals, type.RenewalDays, type.FinePerDay)));
+                (null, null, null, null, null, null, null),
+                (type.BookLimit, type.LoanDays, type.Renewals, type.RenewalDays, type.FinePerDay, type.ReservationsAllowed, type.PickupDays)));
     }
 
     /// <summary>The rule entry of <c>SPIKE</c> for all libraries and all item types, as Koha holds it.</summary>
@@ -171,6 +173,12 @@ public sealed class PatronTypeTestKohaChecks
         Assert.Equal(renewalDays, Text(entry, "renewalperiod"));
         Assert.Equal(fine, decimal.Parse(Text(entry, "fine")!, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture));
         Assert.Equal("1", Text(entry, "chargeperiod"));
+    }
+
+    private static void AssertStoredReservationRules(JsonElement entry, string reservations, string pickupDays)
+    {
+        Assert.Equal(reservations, Text(entry, "reservesallowed"));
+        Assert.Equal(pickupDays, Text(entry, "holds_pickup_period"));
     }
 
     private static async Task<IReadOnlyList<JsonElement>> RawRulesAsync(HttpClient client)

@@ -1,10 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Minioasis.Application.Covers.UseCases;
+using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
+using Minioasis.Application.Renewals.UseCases;
+using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.UseCases;
@@ -33,6 +36,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISetPatronTypeLimitsUseCase, SetPatronTypeLimitsUseCase>();
         services.AddScoped<ICheckOutBookUseCase, CheckOutBookUseCase>();
         services.AddScoped<IListPatronLoansUseCase, ListPatronLoansUseCase>();
+        services.AddScoped<IRenewLoanUseCase, RenewLoanUseCase>();
+        services.AddScoped<IRenewLoanByBarcodeUseCase, RenewLoanUseCase>();
         services.AddScoped<IStoreTitleCoverUseCase, StoreTitleCoverUseCase>();
         services.AddScoped<IGetTitleCoverUseCase, GetTitleCoverUseCase>();
         services.AddScoped<IDeleteTitleCoverUseCase, DeleteTitleCoverUseCase>();
@@ -51,6 +56,16 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeleteTitleUseCase, DeleteTitleUseCase>();
         services.AddScoped<IUpdateCopyUseCase, UpdateCopyUseCase>();
         services.AddScoped<IDeleteCopyUseCase, DeleteCopyUseCase>();
+        services.AddScoped<FinesPatronReader>();
+        services.AddScoped<IGetPatronFinesUseCase, GetPatronFinesUseCase>();
+        services.AddScoped<IListPatronChargesUseCase, ListPatronChargesUseCase>();
+        services.AddScoped<IListPatronCreditsUseCase, ListPatronCreditsUseCase>();
+        services.AddScoped<IPayFinesUseCase, PayFinesUseCase>();
+        services.AddScoped<IWaiveChargeUseCase, WaiveChargeUseCase>();
+        services.AddScoped<IListPatronReservationsUseCase, ListPatronReservationsUseCase>();
+        services.AddScoped<IPlaceReservationUseCase, PlaceReservationUseCase>();
+        services.AddScoped<ICancelReservationUseCase, CancelReservationUseCase>();
+        services.AddScoped<IListReadyReservationsUseCase, ListReadyReservationsUseCase>();
         return services;
     }
 }

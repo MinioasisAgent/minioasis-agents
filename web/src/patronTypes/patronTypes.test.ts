@@ -25,6 +25,8 @@ const threeBook: PatronType = {
   renewals: 0,
   renewalDays: 14,
   finePerDay: 0.5,
+  reservationsAllowed: 5,
+  pickupDays: 3,
 };
 
 const notSetType: PatronType = {
@@ -37,6 +39,8 @@ const notSetType: PatronType = {
   renewals: null,
   renewalDays: null,
   finePerDay: null,
+  reservationsAllowed: null,
+  pickupDays: null,
 };
 
 test.each([
@@ -71,6 +75,8 @@ const messages = {
   renewalDays: "The renewal days must be a whole number from 1 to 365.",
   finePerDay:
     "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
+  reservationsAllowed: "The reservations must be a whole number from 0 to 99.",
+  pickupDays: "The pickup days must be a whole number from 1 to 99.",
 };
 
 const filledAdd = {
@@ -82,6 +88,8 @@ const filledAdd = {
   renewals: "0",
   renewalDays: "14",
   finePerDay: "0.5",
+  reservationsAllowed: "5",
+  pickupDays: "3",
 };
 
 describe("patronTypeProblems", () => {
@@ -100,6 +108,7 @@ describe("patronTypeProblems", () => {
         bookLimit: "100",
         loanDays: "21",
         finePerDay: "1.005",
+        pickupDays: "0",
       }),
     ).toEqual({
       name: required,
@@ -109,14 +118,21 @@ describe("patronTypeProblems", () => {
       renewals: required,
       renewalDays: required,
       finePerDay: messages.finePerDay,
+      reservationsAllowed: required,
+      pickupDays: messages.pickupDays,
     });
     expect(
       patronTypeProblems(limitFields, {
         ...limitValuesOf(threeBook),
         loanDays: "0",
         renewals: "",
+        reservationsAllowed: "",
       }),
-    ).toEqual({ loanDays: messages.loanDays, renewals: required });
+    ).toEqual({
+      loanDays: messages.loanDays,
+      renewals: required,
+      reservationsAllowed: required,
+    });
   });
 
   test("a number field that the browser does not read as a number has the value '', so it is required", () => {
@@ -139,6 +155,8 @@ describe("patronTypeProblems", () => {
     ["renewalDays", "1", "365", "0", "366"],
     ["enrolmentFee", "0", "9999.99", "-0.01", "10000"],
     ["finePerDay", "0", "999.99", "-0.01", "1000"],
+    ["reservationsAllowed", "0", "99", "-1", "100"],
+    ["pickupDays", "1", "99", "0", "100"],
   ])(
     "%s accepts %s and %s, and refuses %s and %s",
     (field, lowest, highest, belowRange, aboveRange) => {
@@ -245,6 +263,8 @@ test.each([
   ["patron_types.invalid_renewals", "renewals"],
   ["patron_types.invalid_renewal_days", "renewalDays"],
   ["patron_types.invalid_fine_per_day", "finePerDay"],
+  ["patron_types.invalid_reservations", "reservationsAllowed"],
+  ["patron_types.invalid_pickup_days", "pickupDays"],
 ])("in the Add form, %s names the field %s", (code, field) => {
   expect(fieldOfFailure(problem(code), addFields)).toBe(field);
 });
@@ -261,6 +281,8 @@ test.each([
   ["patron_types.invalid_renewals", "renewals"],
   ["patron_types.invalid_renewal_days", "renewalDays"],
   ["patron_types.invalid_fine_per_day", "finePerDay"],
+  ["patron_types.invalid_reservations", "reservationsAllowed"],
+  ["patron_types.invalid_pickup_days", "pickupDays"],
 ])("in the Change form, %s names the field %s", (code, field) => {
   expect(fieldOfFailure(problem(code), limitFields)).toBe(field);
 });
@@ -290,6 +312,8 @@ test("the Change form opens with the type's present limits", () => {
     renewals: "0",
     renewalDays: "14",
     finePerDay: "0.5",
+    reservationsAllowed: "5",
+    pickupDays: "3",
   });
 });
 
@@ -300,6 +324,8 @@ test("a limit that is Not set is empty in the Change form", () => {
     renewals: "",
     renewalDays: "",
     finePerDay: "",
+    reservationsAllowed: "",
+    pickupDays: "",
   });
 });
 
@@ -313,9 +339,11 @@ test("the Add form sends the name as typed and each number as a JSON number", ()
     renewals: "0",
     renewalDays: "14",
     finePerDay: "1e-1",
+    reservationsAllowed: "0",
+    pickupDays: "3",
   });
   expect(JSON.stringify(body)).toBe(
-    '{"name":"  3-book patron  ","bookLimit":3,"enrolmentFee":10.5,"membershipMonths":12,"loanDays":21,"renewals":0,"renewalDays":14,"finePerDay":0.1}',
+    '{"name":"  3-book patron  ","bookLimit":3,"enrolmentFee":10.5,"membershipMonths":12,"loanDays":21,"renewals":0,"renewalDays":14,"finePerDay":0.1,"reservationsAllowed":0,"pickupDays":3}',
   );
 });
 
@@ -342,7 +370,7 @@ test("the Add form sends a value out of range as it is: the backend judges it", 
   });
 });
 
-test("the Change form sends exactly the five limits", () => {
+test("the Change form sends exactly the seven limits", () => {
   expect(
     JSON.stringify(
       limitsOf({
@@ -351,9 +379,11 @@ test("the Change form sends exactly the five limits", () => {
         renewals: "2",
         renewalDays: "7",
         finePerDay: "0.25",
+        reservationsAllowed: "5",
+        pickupDays: "3",
       }),
     ),
   ).toBe(
-    '{"bookLimit":5,"loanDays":7,"renewals":2,"renewalDays":7,"finePerDay":0.25}',
+    '{"bookLimit":5,"loanDays":7,"renewals":2,"renewalDays":7,"finePerDay":0.25,"reservationsAllowed":5,"pickupDays":3}',
   );
 });

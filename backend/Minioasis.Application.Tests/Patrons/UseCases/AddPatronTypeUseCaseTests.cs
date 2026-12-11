@@ -24,7 +24,7 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: "  3-book patron  ", enrolmentFee: "10.50"));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m), result.Value);
+        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m, 5, 3), result.Value);
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
         Assert.Equal("3-book patron", koha.CreatedType!.Name);
         Assert.Equal(10.5m, koha.CreatedType.EnrolmentFee);
@@ -42,6 +42,8 @@ public sealed class AddPatronTypeUseCaseTests
         { PatronTypeField.Renewals, "patron_types.invalid_renewals" },
         { PatronTypeField.RenewalDays, "patron_types.invalid_renewal_days" },
         { PatronTypeField.FinePerDay, "patron_types.invalid_fine_per_day" },
+        { PatronTypeField.ReservationsAllowed, "patron_types.invalid_reservations" },
+        { PatronTypeField.PickupDays, "patron_types.invalid_pickup_days" },
     };
 
     [Theory]
@@ -232,8 +234,10 @@ public sealed class AddPatronTypeUseCaseTests
         string? loanDays = "21",
         string? renewals = "2",
         string? renewalDays = "14",
-        string? finePerDay = "0.5") =>
-        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay);
+        string? finePerDay = "0.5",
+        string? reservationsAllowed = "5",
+        string? pickupDays = "3") =>
+        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays);
 
     private static AddPatronTypeRequest RequestWithout(PatronTypeField field) => field switch
     {
@@ -245,6 +249,8 @@ public sealed class AddPatronTypeUseCaseTests
         PatronTypeField.Renewals => Request(renewals: null),
         PatronTypeField.RenewalDays => Request(renewalDays: null),
         PatronTypeField.FinePerDay => Request(finePerDay: null),
+        PatronTypeField.ReservationsAllowed => Request(reservationsAllowed: null),
+        PatronTypeField.PickupDays => Request(pickupDays: null),
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 }

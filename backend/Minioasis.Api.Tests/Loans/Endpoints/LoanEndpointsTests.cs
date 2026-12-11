@@ -37,7 +37,7 @@ public sealed class LoanEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "itemId": "232", "bibliographicRecordId": "233", "barcode": "MO-0001", "title": "The Little Prince",
-                  "checkoutDate": "2026-12-09", "dueDate": "2099-12-23", "overdue": false }
+                  "checkoutDate": "2026-12-09", "dueDate": "2099-12-23", "overdue": false, "renewals": 0 }
                 """),
             body), body?.ToJsonString());
         Assert.Equal(42, koha.LastPatronId!.Value);
@@ -52,7 +52,7 @@ public sealed class LoanEndpointsTests
             Loans = ListPatronLoansGatewayResult.Listed(
             [
                 FakeLoanGateways.Loan(232, "2020-01-01T09:00:00+08:00", "2020-01-15T23:59:00+08:00", barcode: null, title: null),
-                FakeLoanGateways.Loan(300, "2099-01-02T10:00:00+08:00", "2099-01-16T23:59:00+08:00"),
+                FakeLoanGateways.Loan(300, "2099-01-02T10:00:00+08:00", "2099-01-16T23:59:00+08:00", renewals: 2),
             ]),
         };
         await using var factory = HostWith(koha);
@@ -66,14 +66,40 @@ public sealed class LoanEndpointsTests
                 {
                   "loans": [
                     { "itemId": "300", "bibliographicRecordId": "301", "barcode": "MO-0001", "title": "The Little Prince",
-                      "checkoutDate": "2099-01-02", "dueDate": "2099-01-16", "overdue": false },
+                      "checkoutDate": "2099-01-02", "dueDate": "2099-01-16", "overdue": false, "renewals": 2 },
                     { "itemId": "232", "bibliographicRecordId": "233", "barcode": null, "title": null,
-                      "checkoutDate": "2020-01-01", "dueDate": "2020-01-15", "overdue": true }
-                  ]
+                      "checkoutDate": "2020-01-01", "dueDate": "2020-01-15", "overdue": true, "renewals": 0 }
+                  ],
+                  "renewalsAllowed": 2
                 }
                 """),
             body), body?.ToJsonString());
         Assert.Equal(77, koha.LastPatronId!.Value);
+        Assert.Equal("M3", koha.LastPatronTypeCode);
+    }
+
+    [Fact]
+    public async Task Rule_021_10_lists_null_renewals_when_koha_holds_no_usable_number()
+    {
+        await using var factory = HostWith(new FakeLoanGateways { RenewalsAllowed = GetRenewalsAllowedGatewayResult.Read(null) });
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/loans", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""{"loans":[],"renewalsAllowed":null}""", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(GetRenewalsAllowedOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
+    [InlineData(GetRenewalsAllowedOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
+    [InlineData(GetRenewalsAllowedOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
+    public async Task Rule_021_11_masks_each_koha_failure_of_the_renewal_rule_read(GetRenewalsAllowedOutcome outcome, HttpStatusCode status)
+    {
+        await using var factory = HostWith(new FakeLoanGateways { RenewalsAllowed = GetRenewalsAllowedGatewayResult.Failed(outcome) });
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/loans", TestContext.Current.CancellationToken);
+
+        await ProblemAssert.IsMaskedAsync(response, status);
     }
 
     [Fact]
@@ -84,7 +110,7 @@ public sealed class LoanEndpointsTests
         using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/loans", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("""{"loans":[]}""", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"loans":[],"renewalsAllowed":2}""", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     public static TheoryData<string, string?, string?> MalformedBodies => new()
@@ -284,9 +310,11 @@ public sealed class LoanEndpointsTests
             services.RemoveAll<IGetPatronGateway>();
             services.RemoveAll<ICheckOutBookGateway>();
             services.RemoveAll<IListPatronLoansGateway>();
+            services.RemoveAll<IGetRenewalsAllowedGateway>();
             services.AddSingleton<IGetPatronGateway>(koha);
             services.AddSingleton<ICheckOutBookGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
+            services.AddSingleton<IGetRenewalsAllowedGateway>(koha);
         });
 
     private static Task<HttpResponseMessage> CheckOutAsync(ApiTestHostFactory factory, string id, string body)

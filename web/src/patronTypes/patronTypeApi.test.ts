@@ -15,6 +15,8 @@ const threeBook = {
   renewals: 2,
   renewalDays: 14,
   finePerDay: 0.5,
+  reservationsAllowed: 5,
+  pickupDays: 3,
 };
 
 const notSet = {
@@ -27,9 +29,11 @@ const notSet = {
   renewals: null,
   renewalDays: null,
   finePerDay: null,
+  reservationsAllowed: null,
+  pickupDays: null,
 };
 
-test("a list whose six values are numbers or null is usable, an empty one too", () => {
+test("a list whose eight values are numbers or null is usable, an empty one too", () => {
   expect(isPatronTypeListWithValues([threeBook, notSet])).toBe(true);
   expect(isPatronTypeListWithValues([])).toBe(true);
 });
@@ -41,6 +45,8 @@ test.each([
   "renewals",
   "renewalDays",
   "finePerDay",
+  "reservationsAllowed",
+  "pickupDays",
 ] as const)(
   "a list in which %s is a string, a boolean, an object, or missing is no usable answer",
   (key) => {

@@ -24,6 +24,8 @@ const adult: PatronType = {
   renewals: 2,
   renewalDays: 14,
   finePerDay: 0.2,
+  reservationsAllowed: 5,
+  pickupDays: 3,
 };
 const family: PatronGroup = { id: "FAMILY", name: "Family" };
 
@@ -117,6 +119,8 @@ test("before the record arrives, the summary card shows its labels without value
     "Membership",
     "Patron type",
     "Group",
+    "Owes",
+    "Late books",
   ]);
   expect(card).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(card).toMatch(/>Note<\/span><p\b[^>]*><\/p>/);
@@ -135,15 +139,20 @@ test("the page has no Edit link, and only the barcode is a form (brief 017, step
   expect(openingTags(html, "form")).toHaveLength(1);
 });
 
-test("one tab, Check out, holds the barcode form, and Books on loan follows with its columns (steps 10 and 11)", () => {
+test("the tab Check out is chosen and holds the barcode form, Renew, Fines, and Reservations follow it, and Books on loan follows with its columns (steps 10 and 11, briefs 021, 022, and 023)", () => {
   const html = firstRender();
 
   expect(html).toMatch(
-    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>Check out<\/button>/,
+    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>Check out<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Renew<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Fines<\/button>/,
+  );
+  expect(html).toMatch(
+    /<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Reservations<\/button>/,
   );
   expect(
-    openingTags(html, "button").filter((tag) => tag.includes('role="tab"')),
-  ).toHaveLength(1);
+    [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]*)</g)].map(
+      (match) => match[1],
+    ),
+  ).toEqual(["Check out", "Renew", "Fines", "Reservations"]);
   const panel = /role="tabpanel"[^>]*>(.*?)<\/form>/.exec(html)?.[1] ?? "";
   expect(panel).toMatch(/<label\b[^>]*>Barcode<\/label>/);
   expect(
@@ -165,7 +174,9 @@ test("one tab, Check out, holds the barcode form, and Books on loan follows with
     "Barcode",
     "Checkout date",
     "Due date",
+    "Renewals",
     "State",
+    "",
   ]);
 });
 

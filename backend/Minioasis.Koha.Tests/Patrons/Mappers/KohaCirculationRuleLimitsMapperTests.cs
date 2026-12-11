@@ -19,8 +19,8 @@ public sealed class KohaCirculationRuleLimitsMapperTests
     {
         var limits = Map(CirculationRuleJson.Array(CirculationRuleJson.Entry("SPIKE"), CirculationRuleJson.Entry("GOLD")));
 
-        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m), limits["SPIKE"]);
-        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m), limits["GOLD"]);
+        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3), limits["SPIKE"]);
+        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3), limits["GOLD"]);
         Assert.Equal(2, limits.Count);
     }
 
@@ -195,7 +195,7 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
         var limits = Map(CirculationRuleJson.Array(entry))["GOLD"];
 
-        Assert.True(new StoredPatronTypeLimits(3, null, 2, null, null) == limits, $"{name}: got {limits}.");
+        Assert.True(new StoredPatronTypeLimits(3, null, 2, null, null, 5, 3) == limits, $"{name}: got {limits}.");
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public sealed class KohaCirculationRuleLimitsMapperTests
         entry.Remove("lengthunit");
         entry["chargeperiod"] = 1;
 
-        Assert.Equal(new StoredPatronTypeLimits(3, null, 2, null, null), Map(CirculationRuleJson.Array(entry))["GOLD"]);
+        Assert.Equal(new StoredPatronTypeLimits(3, null, 2, null, null, 5, 3), Map(CirculationRuleJson.Array(entry))["GOLD"]);
     }
 
     public static TheoryData<string, JsonNode?> ChargePeriodsOtherThanOne => new()
@@ -226,7 +226,7 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
         var limits = Map(CirculationRuleJson.Array(entry))["GOLD"];
 
-        Assert.True(new StoredPatronTypeLimits(3, 21, 2, 14, null) == limits, $"{name}: got {limits}.");
+        Assert.True(new StoredPatronTypeLimits(3, 21, 2, 14, null, 5, 3) == limits, $"{name}: got {limits}.");
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class KohaCirculationRuleLimitsMapperTests
         var entry = CirculationRuleJson.Entry("GOLD");
         entry.Remove("chargeperiod");
 
-        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, null), Map(CirculationRuleJson.Array(entry))["GOLD"]);
+        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, null, 5, 3), Map(CirculationRuleJson.Array(entry))["GOLD"]);
     }
 
     [Theory]
@@ -255,8 +255,25 @@ public sealed class KohaCirculationRuleLimitsMapperTests
         var entry = CirculationRuleJson.Entry("GOLD");
         entry.Remove("maxissueqty");
         entry.Remove("fine");
+        entry.Remove("holds_pickup_period");
 
-        Assert.Equal(new StoredPatronTypeLimits(null, 21, 2, 14, null), Map(CirculationRuleJson.Array(entry))["GOLD"]);
+        Assert.Equal(new StoredPatronTypeLimits(null, 21, 2, 14, null, 5, null), Map(CirculationRuleJson.Array(entry))["GOLD"]);
+    }
+
+    [Fact]
+    public void Rule_023_10_reads_the_reservations_and_the_pickup_days_as_whole_numbers_and_null_as_not_set()
+    {
+        var entry = CirculationRuleJson.Entry("GOLD");
+        entry["reservesallowed"] = "0";
+        entry["holds_pickup_period"] = 99;
+        var unset = CirculationRuleJson.Entry("SILVER");
+        unset["reservesallowed"] = null;
+        unset["holds_pickup_period"] = "";
+
+        var limits = Map(CirculationRuleJson.Array(entry, unset));
+
+        Assert.Equal((0, 99), (limits["GOLD"].ReservationsAllowed, limits["GOLD"].PickupDays));
+        Assert.Equal((null, null), (limits["SILVER"].ReservationsAllowed, limits["SILVER"].PickupDays));
     }
 
     public static TheoryData<string, string> InvalidAnswers => new()
@@ -321,13 +338,15 @@ public sealed class KohaCirculationRuleLimitsMapperTests
     {
         var expected = new Dictionary<string, StoredPatronTypeLimits>
         {
-            ["maxissueqty"] = new(null, 21, 2, 14, 0.5m),
-            ["issuelength"] = new(3, null, 2, 14, 0.5m),
-            ["renewalsallowed"] = new(3, 21, null, 14, 0.5m),
-            ["renewalperiod"] = new(3, 21, 2, null, 0.5m),
-            ["fine"] = new(3, 21, 2, 14, null),
-            ["lengthunit"] = new(3, null, 2, null, null),
-            ["chargeperiod"] = new(3, 21, 2, 14, null),
+            ["maxissueqty"] = new(null, 21, 2, 14, 0.5m, 5, 3),
+            ["issuelength"] = new(3, null, 2, 14, 0.5m, 5, 3),
+            ["renewalsallowed"] = new(3, 21, null, 14, 0.5m, 5, 3),
+            ["renewalperiod"] = new(3, 21, 2, null, 0.5m, 5, 3),
+            ["fine"] = new(3, 21, 2, 14, null, 5, 3),
+            ["lengthunit"] = new(3, null, 2, null, null, 5, 3),
+            ["chargeperiod"] = new(3, 21, 2, 14, null, 5, 3),
+            ["reservesallowed"] = new(3, 21, 2, 14, 0.5m, null, 3),
+            ["holds_pickup_period"] = new(3, 21, 2, 14, 0.5m, 5, null),
         };
 
         foreach (var (rule, limits) in expected)
@@ -378,7 +397,7 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
         Assert.True(json.Length > 4 * 16_384);
         Assert.Equal(300, limits.Count);
-        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m), limits["C000"]);
+        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3), limits["C000"]);
         Assert.Equal(7, limits["C299"].BookLimit);
     }
 

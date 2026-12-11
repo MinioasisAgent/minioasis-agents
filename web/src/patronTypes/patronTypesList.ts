@@ -11,7 +11,7 @@ import type { PatronType } from "@/patrons/answers";
  * keeps the rows of the last list that was loaded (none on the first load,
  * or after a failure). "Change" pressed on such an old row waits for the load
  * and opens the form with the type's fresh row: a Change form filled from an
- * old row would send the old values of the five limits again, and undo a
+ * old row would send the old values of the seven limits again, and undo a
  * change that was just saved.
  */
 export type PatronTypesList =

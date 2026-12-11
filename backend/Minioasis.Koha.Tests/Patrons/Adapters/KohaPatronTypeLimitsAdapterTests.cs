@@ -50,7 +50,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         var result = await ListAsync(host);
 
         Assert.True(result.IsListed);
-        Assert.Equal([new PatronTypeRuleEntry("SPIKE", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m))], result.Entries);
+        Assert.Equal([new PatronTypeRuleEntry("SPIKE", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))], result.Entries);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         Assert.True(json.Length > 4 * 16_384);
         Assert.True(result.IsListed);
         Assert.Equal(300, result.Entries.Count);
-        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m), result.Entries.Single(entry => entry.Code == "C000").Limits);
+        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3), result.Entries.Single(entry => entry.Code == "C000").Limits);
         Assert.Equal(7, result.Entries.Single(entry => entry.Code == "C299").Limits.BookLimit);
     }
 
@@ -107,7 +107,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         var result = await ListAsync(host);
 
         Assert.True(result.IsListed);
-        Assert.Equal([new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(null, 21, null, null, null))], result.Entries);
+        Assert.Equal([new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(null, 21, null, null, null, null, null))], result.Entries);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> ListAnswers => new()
@@ -243,11 +243,11 @@ public sealed class KohaPatronTypeLimitsAdapterTests
     // ---- The write ----
 
     [Fact]
-    public async Task Sends_the_context_and_exactly_the_seven_rules_to_put_circulation_rules()
+    public async Task Sends_the_context_and_exactly_the_nine_rules_to_put_circulation_rules()
     {
         using var host = new KohaTestHost(api: Answer(SetAnswer));
 
-        await SetAsync(host, "3BOOKPATRO", Limits("3", "21", "2", "14", "0.5"));
+        await SetAsync(host, "3BOOKPATRO", Limits("3", "21", "2", "14", "0.5", "5", "3"));
 
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
@@ -256,7 +256,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         using var body = JsonDocument.Parse(request.Body!);
         var root = body.RootElement;
         Assert.Equal(
-            ["chargeperiod", "context", "fine", "issuelength", "lengthunit", "maxissueqty", "renewalperiod", "renewalsallowed"],
+            ["chargeperiod", "context", "fine", "holds_pickup_period", "issuelength", "lengthunit", "maxissueqty", "renewalperiod", "renewalsallowed", "reservesallowed"],
             root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["item_type_id:*", "library_id:*", "patron_category_id:3BOOKPATRO"],
@@ -269,6 +269,8 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         AssertNumber(root, "renewalperiod", 14m);
         AssertNumber(root, "fine", 0.5m);
         AssertNumber(root, "chargeperiod", 1m);
+        AssertNumber(root, "reservesallowed", 5m);
+        AssertNumber(root, "holds_pickup_period", 3m);
         Assert.Equal(JsonValueKind.String, root.GetProperty("lengthunit").ValueKind);
         Assert.Equal("days", root.GetProperty("lengthunit").GetString());
     }
@@ -535,9 +537,12 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         string loanDays = "21",
         string renewals = "2",
         string renewalDays = "14",
-        string finePerDay = "0.5")
+        string finePerDay = "0.5",
+        string reservationsAllowed = "5",
+        string pickupDays = "3")
     {
-        Assert.True(PatronTypeLimits.TryCreate(bookLimit, loanDays, renewals, renewalDays, finePerDay, out var limits, out _));
+        Assert.True(PatronTypeLimits.TryCreate(
+            bookLimit, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, out var limits, out _));
         return limits;
     }
 

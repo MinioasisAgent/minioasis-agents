@@ -1151,7 +1151,191 @@
         "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`"
       }
     },
+    "/patrons/{patron_id}/account": {
+      "get": {
+        "x-mojo-to": "Patrons::Account#get",
+        "operationId": "getPatronAccount",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "Get account information for a patron",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Patron's account balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/patron_balance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Patron not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "borrowers": "edit_borrowers",
+            "updatecharges": "remaining_permissions"
+          }
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`\n- `updatecharges`: `remaining_permissions`"
+      }
+    },
     "/patrons/{patron_id}/account/credits": {
+      "get": {
+        "x-mojo-to": "Patrons::Account#list_credits",
+        "operationId": "listPatronCredits",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "List patron credits",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          },
+          {
+            "$ref": "#/components/parameters/match"
+          },
+          {
+            "$ref": "#/components/parameters/order_by"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/q_param"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of credits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/credit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "borrowers": "edit_borrowers",
+            "updatecharges": "remaining_permissions"
+          }
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`\n- `updatecharges`: `remaining_permissions`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      },
       "post": {
         "x-mojo-to": "Patrons::Account#add_credit",
         "operationId": "addPatronCredit",
@@ -1254,6 +1438,195 @@
         },
         "description": "**Required permissions:**\n- `updatecharges`: `remaining_permissions`"
       }
+    },
+    "/patrons/{patron_id}/account/debits/{debit_id}": {
+      "get": {
+        "x-mojo-to": "Patrons::Account#get_debit",
+        "operationId": "getPatronDebit",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "Get a patron debit",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          },
+          {
+            "$ref": "#/components/parameters/debit_id_pp"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A patron debit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/debit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Patron not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "borrowers": "edit_borrowers",
+            "updatecharges": "remaining_permissions"
+          }
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`\n- `updatecharges`: `remaining_permissions`"
+      }
+    },
+    "/patrons/{patron_id}/account/debits": {
+      "get": {
+        "x-mojo-to": "Patrons::Account#list_debits",
+        "operationId": "listPatronDebits",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "List patron debits",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          },
+          {
+            "$ref": "#/components/parameters/match"
+          },
+          {
+            "$ref": "#/components/parameters/order_by"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/q_param"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of debits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/debit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Patron not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "borrowers": "edit_borrowers",
+            "updatecharges": "remaining_permissions"
+          }
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`\n- `updatecharges`: `remaining_permissions`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      }
     }
   },
   "components": {
@@ -1263,6 +1636,15 @@
         "name": "x-confirm-not-duplicate",
         "in": "header",
         "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "debit_id_pp": {
+        "description": "Internal debit identifier",
+        "in": "path",
+        "name": "debit_id",
+        "required": true,
         "schema": {
           "type": "integer"
         }
@@ -1576,6 +1958,211 @@
           "max_returned_items",
           "block_return_withdrawn",
           "block_return_lost"
+        ],
+        "additionalProperties": false
+      },
+      "credit": {
+        "type": "object",
+        "properties": {
+          "account_line_id": {
+            "readOnly": true,
+            "description": "Internal account line identifier",
+            "nullable": true,
+            "type": "integer"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Credit amount"
+          },
+          "amount_outstanding": {
+            "type": "number",
+            "readOnly": true,
+            "description": "Outstanding amount"
+          },
+          "cash_register_id": {
+            "description": "Internal identifier for the cash register used for the payment (if any)",
+            "nullable": true,
+            "type": "integer"
+          },
+          "checkin_id": {
+            "readOnly": true,
+            "description": "Internal identifier for the check-in that generated the account line",
+            "nullable": true,
+            "type": "integer"
+          },
+          "credit_number": {
+            "readOnly": true,
+            "description": "Internally generated identifier for credits",
+            "nullable": true,
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "Date the account line was created"
+          },
+          "description": {
+            "readOnly": true,
+            "description": "Account line description",
+            "nullable": true,
+            "type": "string"
+          },
+          "interface": {
+            "readOnly": true,
+            "description": "Interface in which the account line was generated (values can be: api, cron, commandline, intranet, opac and sip)",
+            "nullable": true,
+            "type": "string"
+          },
+          "internal_note": {
+            "description": "Internal note",
+            "nullable": true,
+            "type": "string"
+          },
+          "library_id": {
+            "description": "Internal identifier for the library in which the transaction took place",
+            "nullable": true,
+            "type": "string"
+          },
+          "patron_id": {
+            "type": "integer",
+            "readOnly": true,
+            "description": "Internal identifier for the patron the account line belongs to"
+          },
+          "payment_type": {
+            "description": "Payment type",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "readOnly": true,
+            "description": "The credit status",
+            "nullable": true,
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "Timestamp for the latest line update"
+          },
+          "type": {
+            "description": "Account credit type",
+            "nullable": true,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Internal patron identifier for the staff member that introduced the account line",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "debit": {
+        "type": "object",
+        "properties": {
+          "account_line_id": {
+            "readOnly": true,
+            "description": "Internal account line identifier",
+            "nullable": true,
+            "type": "integer"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Debit amount"
+          },
+          "amount_outstanding": {
+            "type": "number",
+            "description": "Outstanding amount"
+          },
+          "cash_register_id": {
+            "description": "Internal identifier for the cash register used for the payout (if any)",
+            "nullable": true,
+            "type": "integer"
+          },
+          "checkin_id": {
+            "readOnly": true,
+            "description": "Internal identifier for the check-in that generated the account line",
+            "nullable": true,
+            "type": "integer"
+          },
+          "checkout_id": {
+            "description": "Internal identifier for the checkout the account line is related to",
+            "nullable": true,
+            "type": "integer"
+          },
+          "old_checkout_id": {
+            "description": "Internal identifier for the old checkout the account line is related to",
+            "nullable": true,
+            "type": "integer"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Date the account line was created"
+          },
+          "description": {
+            "description": "Account line description",
+            "nullable": true,
+            "type": "string"
+          },
+          "interface": {
+            "description": "Interface in which the account line was generated (values can be: api, cron, commandline, intranet, opac and sip)",
+            "nullable": true,
+            "type": "string"
+          },
+          "internal_note": {
+            "description": "Internal note",
+            "nullable": true,
+            "type": "string"
+          },
+          "item_id": {
+            "description": "Internal identifier for the item the account line is related to",
+            "nullable": true,
+            "type": "integer"
+          },
+          "library_id": {
+            "description": "Internal identifier for the library in which the transaction took place",
+            "nullable": true,
+            "type": "string"
+          },
+          "patron_id": {
+            "type": "integer",
+            "description": "Internal identifier for the patron the account line belongs to"
+          },
+          "payout_type": {
+            "description": "Payout type",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "description": "The debit status",
+            "nullable": true,
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp for the latest line update"
+          },
+          "type": {
+            "description": "Account debit type",
+            "nullable": true,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Internal patron identifier for the staff member that introduced the account line",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount"
         ],
         "additionalProperties": false
       },
@@ -2134,6 +2721,46 @@
           "amount"
         ],
         "additionalProperties": false
+      },
+      "patron_balance": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "Signed decimal number"
+          },
+          "outstanding_credits": {
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/account_line"
+                }
+              }
+            }
+          },
+          "outstanding_debits": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/account_line"
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "balance"
+        ]
       },
       "patron_extended_attribute": {
         "type": "object",

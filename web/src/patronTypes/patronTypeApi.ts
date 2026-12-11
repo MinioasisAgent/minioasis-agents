@@ -27,7 +27,7 @@ export function addPatronType(
   );
 }
 
-/** Sends the change of the five limits. The answer, a 204, has no body. */
+/** Sends the change of the seven limits. The answer, a 204, has no body. */
 export function setPatronTypeLimits(
   id: string,
   limits: PatronTypeLimits,
@@ -42,19 +42,24 @@ export function setPatronTypeLimits(
   );
 }
 
-/** The six values of brief 004 that brief 003's check of the list does not look at. */
-const brief004Values = [
+/**
+ * The six values of brief 004 and the two of brief 023 that brief 003's check
+ * of the list does not look at.
+ */
+const limitValues = [
   "membershipMonths",
   "bookLimit",
   "loanDays",
   "renewals",
   "renewalDays",
   "finePerDay",
+  "reservationsAllowed",
+  "pickupDays",
 ] as const;
 
 /**
  * The list as the patron types page needs it: brief 003's check, and each of
- * the six values of brief 004 is a number or null. Another value would stop
+ * the eight values of briefs 004 and 023 is a number or null. Another value would stop
  * the page from rendering, so such an answer counts as no usable answer.
  */
 export function isPatronTypeListWithValues(
@@ -63,7 +68,7 @@ export function isPatronTypeListWithValues(
   return (
     isPatronTypeList(data) &&
     data.every((entry) =>
-      brief004Values.every((key) => {
+      limitValues.every((key) => {
         const value: unknown = entry[key];
         return value === null || typeof value === "number";
       }),

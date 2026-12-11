@@ -17,11 +17,11 @@ namespace Minioasis.Application.Tests.Patrons.UseCases;
 public sealed class SetPatronTypeLimitsUseCaseTests
 {
     [Fact]
-    public async Task Behavior_004_12_sets_the_five_limits_of_an_existing_patron_type()
+    public async Task Behavior_004_12_and_023_10_sets_the_seven_limits_of_an_existing_patron_type()
     {
         var koha = Koha();
 
-        var result = await ExecuteAsync(koha, Request("GOLD", "4", "7", "1", "5", "1.25"));
+        var result = await ExecuteAsync(koha, Request("GOLD", "4", "7", "1", "5", "1.25", "0", "99"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(new SetPatronTypeLimitsResponse("GOLD"), result.Value);
@@ -29,6 +29,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         Assert.Equal(
             (4, 7, 1, 5, 1.25m),
             (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
+        Assert.Equal((0, 99), (koha.SetLimits.ReservationsAllowed, koha.SetLimits.PickupDays));
     }
 
     public static TheoryData<int, string> FieldErrors => new()
@@ -38,6 +39,8 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         { 2, "patron_types.invalid_renewals" },
         { 3, "patron_types.invalid_renewal_days" },
         { 4, "patron_types.invalid_fine_per_day" },
+        { 5, "patron_types.invalid_reservations" },
+        { 6, "patron_types.invalid_pickup_days" },
     };
 
     [Theory]
@@ -45,10 +48,10 @@ public sealed class SetPatronTypeLimitsUseCaseTests
     public async Task Behavior_004_13_answers_an_invalid_limit_with_its_code_and_does_not_call_koha(int index, string code)
     {
         var koha = Koha();
-        string?[] values = ["3", "21", "2", "14", "0.5"];
+        string?[] values = ["3", "21", "2", "14", "0.5", "5", "3"];
         values[index] = null;
 
-        var result = await ExecuteAsync(koha, Request("GOLD", values[0], values[1], values[2], values[3], values[4]));
+        var result = await ExecuteAsync(koha, Request("GOLD", values[0], values[1], values[2], values[3], values[4], values[5], values[6]));
 
         Assert.Equal(code, result.Error!.Definition.Code);
         Assert.Equal("patron_types.set_limits", result.Error.Operation);
@@ -148,6 +151,8 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         string? loanDays,
         string? renewals,
         string? renewalDays,
-        string? finePerDay) =>
-        new(id, bookLimit, loanDays, renewals, renewalDays, finePerDay);
+        string? finePerDay,
+        string? reservationsAllowed = "5",
+        string? pickupDays = "3") =>
+        new(id, bookLimit, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays);
 }

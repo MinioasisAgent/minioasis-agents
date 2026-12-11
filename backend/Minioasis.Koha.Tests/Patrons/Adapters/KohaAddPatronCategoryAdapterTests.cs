@@ -337,7 +337,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
     private static NewPatronType PatronType(string name = "Gold", string enrolmentFee = "30", string membershipMonths = "12")
     {
         Assert.True(NewPatronType.TryCreate(
-            new AddPatronTypeRequest(name, "3", enrolmentFee, membershipMonths, "21", "2", "14", "0.5"),
+            new AddPatronTypeRequest(name, "3", enrolmentFee, membershipMonths, "21", "2", "14", "0.5", "5", "3"),
             out var patronType,
             out _));
         return patronType;

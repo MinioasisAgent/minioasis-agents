@@ -27,6 +27,7 @@ internal static class CirculationRuleJson
             },
             ["fine"] = "0.5",
             ["hardduedate"] = null,
+            ["holds_pickup_period"] = "3",
             ["issuelength"] = "21",
             ["lengthunit"] = "days",
             ["maxissueqty"] = "3",
@@ -34,7 +35,7 @@ internal static class CirculationRuleJson
             ["patron_maxissueqty"] = null,
             ["renewalperiod"] = "14",
             ["renewalsallowed"] = "2",
-            ["reservesallowed"] = null,
+            ["reservesallowed"] = "5",
         };
         return entry;
     }

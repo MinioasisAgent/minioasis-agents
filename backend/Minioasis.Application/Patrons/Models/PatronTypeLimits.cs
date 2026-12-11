@@ -4,17 +4,27 @@ using System.Diagnostics.CodeAnalysis;
 namespace Minioasis.Application.Patrons.Models;
 
 /// <summary>
-/// The five limits of a patron type, each valid by the field rules of brief 004, part 3.
+/// The seven limits of a patron type, each valid by the field rules of brief 004, part 3, and brief 023, part 2,
+/// step 10.
 /// </summary>
 public sealed record PatronTypeLimits
 {
-    private PatronTypeLimits(int bookLimit, int loanDays, int renewals, int renewalDays, decimal finePerDay)
+    private PatronTypeLimits(
+        int bookLimit,
+        int loanDays,
+        int renewals,
+        int renewalDays,
+        decimal finePerDay,
+        int reservationsAllowed,
+        int pickupDays)
     {
         BookLimit = bookLimit;
         LoanDays = loanDays;
         Renewals = renewals;
         RenewalDays = renewalDays;
         FinePerDay = finePerDay;
+        ReservationsAllowed = reservationsAllowed;
+        PickupDays = pickupDays;
     }
 
     public int BookLimit
@@ -42,9 +52,21 @@ public sealed record PatronTypeLimits
         get;
     }
 
+    /// <summary>The number of reservations that a patron of the type may hold, Koha's rule <c>reservesallowed</c>.</summary>
+    public int ReservationsAllowed
+    {
+        get;
+    }
+
+    /// <summary>The days that a book ready for pickup waits for the patron, Koha's rule <c>holds_pickup_period</c>.</summary>
+    public int PickupDays
+    {
+        get;
+    }
+
     /// <summary>
-    /// Checks the body of a change of the limits, then the five limits, in the order of the table of brief 004, part
-    /// 3, and names the first that is not valid.
+    /// Checks the body of a change of the limits, then the seven limits, in the order of the table of brief 004, part
+    /// 3, followed by brief 023's two, and names the first that is not valid.
     /// </summary>
     public static bool TryCreate(
         SetPatronTypeLimitsRequest request,
@@ -66,12 +88,15 @@ public sealed record PatronTypeLimits
             request.Renewals,
             request.RenewalDays,
             request.FinePerDay,
+            request.ReservationsAllowed,
+            request.PickupDays,
             out limits,
             out invalidField);
     }
 
     /// <summary>
-    /// Checks the five limits in the order of the table of brief 004, part 3, and names the first that is not valid.
+    /// Checks the five limits in the order of the table of brief 004, part 3, then the reservations (0 to 99) and the
+    /// pickup days (1 to 99) of brief 023, part 2, step 10, and names the first that is not valid.
     /// Each argument is the text of a JSON number, or null when the client sent none (see
     /// <see cref="Requests.SetPatronTypeLimitsRequest"/>).
     /// </summary>
@@ -81,6 +106,8 @@ public sealed record PatronTypeLimits
         string? renewals,
         string? renewalDays,
         string? finePerDay,
+        string? reservationsAllowed,
+        string? pickupDays,
         [NotNullWhen(true)] out PatronTypeLimits? limits,
         out PatronTypeField invalidField)
     {
@@ -115,8 +142,27 @@ public sealed record PatronTypeLimits
             return false;
         }
 
+        if (!NumberLiteral.TryReadWholeNumber(reservationsAllowed, 0, 99, out var validReservationsAllowed))
+        {
+            invalidField = PatronTypeField.ReservationsAllowed;
+            return false;
+        }
+
+        if (!NumberLiteral.TryReadWholeNumber(pickupDays, 1, 99, out var validPickupDays))
+        {
+            invalidField = PatronTypeField.PickupDays;
+            return false;
+        }
+
         invalidField = default;
-        limits = new PatronTypeLimits(validBookLimit, validLoanDays, validRenewals, validRenewalDays, validFinePerDay);
+        limits = new PatronTypeLimits(
+            validBookLimit,
+            validLoanDays,
+            validRenewals,
+            validRenewalDays,
+            validFinePerDay,
+            validReservationsAllowed,
+            validPickupDays);
         return true;
     }
 
