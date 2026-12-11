@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-11
 
 # Roadmap
 
@@ -31,6 +31,7 @@ The order below is a proposal. The maintainer decides it.
 | 017 | The patron's page, edited in place | `docs/briefs/017-patron-page.md` | The patron's details are always open for editing, and a check-out tab and the books on loan follow them. It replaces the edit page of brief 009. |
 | 019 | The copies list of "Add title" | `docs/briefs/019-copies-list.md` | Staff select copies with tick boxes and add rows with "Add copy". Each refused copy shows its reason on its own row, and the form stays open after a partial save. |
 | 010 | Titles list | `docs/briefs/010-titles-list.md` | This is the "Find a book" that briefs 012 and 013 wait for. Staff see every title in one paged list, newest first, without a total, because Koha's list of titles sends none. It replaces "Recently added titles". Built on 2026-12-10. |
+| 020 | A denser patron page, larger photos, and resizable columns | `docs/briefs/020-denser-patron-page.md` | The maintainer's requests of 2026-12-11, after the old system's pages: a summary card with an "Edit" button that opens the form in a dialog, so that check-out and the books on loan are in the first screen; thumbnails of 90 × 120 and large photos of 180 × 240 pixels; and every table column resizable by width (`FE-009`). |
 
 ## Ideas not yet scheduled
 

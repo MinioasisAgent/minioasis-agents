@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-11
 
 # Frontend
 
@@ -17,3 +17,4 @@ Read the "When to use it" column, and open only the rule files that apply to you
 | [`FE-006`](FE-006.md) | Test only the logic that the frontend owns | When you decide whether frontend code needs a test. |
 | [`FE-007`](FE-007.md) | Check each field as staff change it, and enable a save button only when its form is valid | When you build a form, a button, or what a screen does while it waits for an answer. |
 | [`FE-008`](FE-008.md) | Show a list that can grow one page at a time, sized to the window | When a screen shows a list of records that has no fixed upper limit, such as patrons, titles, or returns. |
+| [`FE-009`](FE-009.md) | Let staff change the width of every table column | When you build or change a table. |
