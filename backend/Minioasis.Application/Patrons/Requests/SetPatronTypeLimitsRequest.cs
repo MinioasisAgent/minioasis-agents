@@ -1,7 +1,7 @@
 namespace Minioasis.Application.Patrons.Requests;
 
 /// <summary>
-/// The input to set the limits of a patron type: its code from the address, and the five limits as the client sent
+/// The input to set the limits of a patron type: its code from the address, and the seven limits as the client sent
 /// them, not yet validated. A request whose body could not be read as a JSON object is the result of
 /// <see cref="Malformed"/>.
 /// </summary>
@@ -15,11 +15,13 @@ public sealed record SetPatronTypeLimitsRequest(
     string? LoanDays,
     string? Renewals,
     string? RenewalDays,
-    string? FinePerDay)
+    string? FinePerDay,
+    string? ReservationsAllowed,
+    string? PickupDays)
 {
     /// <summary>The body is not a JSON object, or its content type is not JSON.</summary>
     public static SetPatronTypeLimitsRequest Malformed(string? id) =>
-        new(id, null, null, null, null, null)
+        new(id, null, null, null, null, null, null, null)
         {
             IsMalformed = true
         };

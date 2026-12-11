@@ -5,6 +5,7 @@ using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
+using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.UseCases;
@@ -51,6 +52,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeleteTitleUseCase, DeleteTitleUseCase>();
         services.AddScoped<IUpdateCopyUseCase, UpdateCopyUseCase>();
         services.AddScoped<IDeleteCopyUseCase, DeleteCopyUseCase>();
+        services.AddScoped<IListPatronReservationsUseCase, ListPatronReservationsUseCase>();
+        services.AddScoped<IPlaceReservationUseCase, PlaceReservationUseCase>();
+        services.AddScoped<ICancelReservationUseCase, CancelReservationUseCase>();
+        services.AddScoped<IListReadyReservationsUseCase, ListReadyReservationsUseCase>();
         return services;
     }
 }

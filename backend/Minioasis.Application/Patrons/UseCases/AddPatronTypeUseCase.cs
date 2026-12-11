@@ -73,7 +73,9 @@ internal sealed class AddPatronTypeUseCase(
             patronType.Limits.LoanDays,
             patronType.Limits.Renewals,
             patronType.Limits.RenewalDays,
-            patronType.Limits.FinePerDay));
+            patronType.Limits.FinePerDay,
+            patronType.Limits.ReservationsAllowed,
+            patronType.Limits.PickupDays));
     }
 
     private static ApplicationResult<PatronTypeResponse> Failure(ApplicationErrorDefinition definition) =>

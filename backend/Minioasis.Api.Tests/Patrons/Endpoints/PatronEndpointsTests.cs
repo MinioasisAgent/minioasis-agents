@@ -690,10 +690,10 @@ public sealed class PatronEndpointsTests
             JsonNode.DeepEquals(
                 JsonNode.Parse("""
                     [
-                      {"id":"A","name":"Adult","enrolmentFee":30,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null},
-                      {"id":"B","name":"adult","enrolmentFee":12.5,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null},
-                      {"id":"D","name":"D","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null},
-                      {"id":"C","name":"Zebra","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null}
+                      {"id":"A","name":"Adult","enrolmentFee":30,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
+                      {"id":"B","name":"adult","enrolmentFee":12.5,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
+                      {"id":"D","name":"D","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
+                      {"id":"C","name":"Zebra","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null}
                     ]
                     """),
                 JsonNode.Parse(body.GetRawText())),

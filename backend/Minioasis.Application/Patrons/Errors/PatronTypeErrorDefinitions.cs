@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Patrons.Errors;
 
 /// <summary>
-/// The errors of the patron type capability that a client can act on (brief 004, part 3).
+/// The errors of the patron type capability that a client can act on (brief 004, part 3; brief 023, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class PatronTypeErrorDefinitions
@@ -34,6 +34,12 @@ public static class PatronTypeErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidFinePerDay =
         new("patron_types.invalid_fine_per_day", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidReservations =
+        new("patron_types.invalid_reservations", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidPickupDays =
+        new("patron_types.invalid_pickup_days", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition NameTaken =
         new("patron_types.name_taken", ApplicationErrorCategory.Conflict);
