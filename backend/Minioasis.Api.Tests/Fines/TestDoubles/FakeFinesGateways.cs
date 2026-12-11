@@ -55,12 +55,14 @@ internal sealed class FakeFinesGateways :
     }
 
     public static CurrentLoan Loan(int itemId, string dueAt) => new(
+        LoanId.TryCreate(itemId + 5000, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(itemId)),
         ItemId.TryCreate(itemId, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(itemId)),
         itemId + 1,
         "MO-0001",
         "The Little Prince",
         DateTimeOffset.Parse("2020-01-01T10:00:00+08:00", CultureInfo.InvariantCulture),
-        DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture));
+        DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture),
+        0);
 
     public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, GetPatronGatewayResult.Found(new GetPatronResponse(
