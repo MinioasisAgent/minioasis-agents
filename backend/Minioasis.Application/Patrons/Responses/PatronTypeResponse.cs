@@ -1,8 +1,8 @@
 namespace Minioasis.Application.Patrons.Responses;
 
 /// <summary>
-/// One patron type: its code, its name, its enrolment fee, and the six values that brief 004 adds. Each of the six is
-/// null when Koha holds no usable value for it.
+/// One patron type: its code, its name, its enrolment fee, the six values that brief 004 adds, and the two that brief
+/// 023 adds. Each of the eight is null when Koha holds no usable value for it.
 /// </summary>
 public sealed record PatronTypeResponse(
     string Id,
@@ -13,4 +13,6 @@ public sealed record PatronTypeResponse(
     int? LoanDays,
     int? Renewals,
     int? RenewalDays,
-    decimal? FinePerDay);
+    decimal? FinePerDay,
+    int? ReservationsAllowed,
+    int? PickupDays);

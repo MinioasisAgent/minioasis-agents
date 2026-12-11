@@ -13,6 +13,8 @@ const type = (id: string, membershipMonths: number | null): PatronType => ({
   renewals: null,
   renewalDays: null,
   finePerDay: null,
+  reservationsAllowed: null,
+  pickupDays: null,
 });
 
 const patronTypes = [type("YEAR", 12), type("MONTH", 1), type("OPEN", null)];

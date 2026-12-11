@@ -22,6 +22,8 @@ internal static class PatronTypeRules
         PatronTypeField.Renewals => PatronTypeErrorDefinitions.InvalidRenewals,
         PatronTypeField.RenewalDays => PatronTypeErrorDefinitions.InvalidRenewalDays,
         PatronTypeField.FinePerDay => PatronTypeErrorDefinitions.InvalidFinePerDay,
+        PatronTypeField.ReservationsAllowed => PatronTypeErrorDefinitions.InvalidReservations,
+        PatronTypeField.PickupDays => PatronTypeErrorDefinitions.InvalidPickupDays,
         _ => throw new InvalidOperationException($"The field {field} has no error."),
     };
 

@@ -11,9 +11,9 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// Changes the limits of a patron type (brief 004, part 3): checks the five limits, reads Koha's patron categories,
+/// Changes the limits of a patron type (brief 004, part 3): checks the seven limits, reads Koha's patron categories,
 /// answers "not found" unless a category that is not of the type "Staff" has exactly the code of the address, and
-/// sets all five limits.
+/// sets all seven limits.
 /// </summary>
 internal sealed class SetPatronTypeLimitsUseCase(
     IListPatronCategoriesGateway categories,

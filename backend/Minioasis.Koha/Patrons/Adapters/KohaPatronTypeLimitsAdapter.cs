@@ -18,9 +18,9 @@ using System.Text.Json;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Reads the circulation rules of the patron types from Koha (<c>listCirculationRules</c>) and sets the seven rules
+/// Reads the circulation rules of the patron types from Koha (<c>listCirculationRules</c>) and sets the nine rules
 /// of one patron type (<c>setCirculationRules</c>), and translates Koha's answers into outcomes (brief 004, part 3;
-/// ER-010).
+/// brief 023, part 3; ER-010).
 /// </summary>
 internal sealed partial class KohaPatronTypeLimitsAdapter(
     IHttpClientFactory httpClientFactory,
@@ -83,7 +83,7 @@ internal sealed partial class KohaPatronTypeLimitsAdapter(
 
     /// <summary>
     /// Sends <c>PUT /circulation_rules</c> exactly one time (EX-010), with the context of the patron type for all
-    /// libraries and all item types, and exactly the seven rules of brief 004, part 3.
+    /// libraries and all item types, and exactly the nine rules of brief 004, part 3, and brief 023, part 3.
     /// </summary>
     public async Task<PatronTypeWriteOutcome> SetPatronTypeLimitsAsync(
         string patronTypeCode,
@@ -128,7 +128,7 @@ internal sealed partial class KohaPatronTypeLimitsAdapter(
     }
 
     /// <summary>
-    /// The rule set of brief 004, part 3, "What Minioasis sends to Koha": the context, and the seven rules as further
+    /// The rule set of brief 004, part 3, "What Minioasis sends to Koha": the context, and the nine rules as further
     /// properties, which is how Koha's contract types them (brief 004, part 7).
     /// </summary>
     private static Circulation_rules ToRuleSet(string patronTypeCode, PatronTypeLimits limits) =>
@@ -149,6 +149,8 @@ internal sealed partial class KohaPatronTypeLimitsAdapter(
                 ["renewalperiod"] = limits.RenewalDays,
                 ["fine"] = limits.FinePerDay,
                 ["chargeperiod"] = 1,
+                ["reservesallowed"] = limits.ReservationsAllowed,
+                ["holds_pickup_period"] = limits.PickupDays,
             },
         };
 

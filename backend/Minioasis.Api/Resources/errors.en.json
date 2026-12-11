@@ -119,6 +119,14 @@
     "title": "Invalid fine per day",
     "detail": "The fine per day must be an amount from 0 to 999.99, with at most two decimal places."
   },
+  "patron_types.invalid_reservations": {
+    "title": "Invalid reservations",
+    "detail": "The reservations must be a whole number from 0 to 99."
+  },
+  "patron_types.invalid_pickup_days": {
+    "title": "Invalid pickup days",
+    "detail": "The pickup days must be a whole number from 1 to 99."
+  },
   "patron_types.name_taken": {
     "title": "Name already used",
     "detail": "Another patron type already has this name."
@@ -429,5 +437,61 @@
   "fines.unapplied_credit": {
     "title": "Credit not applied",
     "detail": "This patron has {amount} of credit that Koha has not set against the charges. Tell the maintainer."
+  },
+  "reservations.invalid_identifier": {
+    "title": "Invalid identifier",
+    "detail": "The identifier must be a valid positive identifier."
+  },
+  "reservations.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "reservations.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "reservations.title_not_found": {
+    "title": "Title not found",
+    "detail": "This title is no longer in the catalogue."
+  },
+  "reservations.not_found": {
+    "title": "Reservation not found",
+    "detail": "This reservation no longer exists."
+  },
+  "reservations.patron_expired": {
+    "title": "Membership expired",
+    "detail": "This patron's membership has expired, so the patron cannot reserve."
+  },
+  "reservations.no_copies": {
+    "title": "No copies",
+    "detail": "This title has no copies that can be lent."
+  },
+  "reservations.copy_on_shelf": {
+    "title": "Copy on the shelf",
+    "detail": "A copy of this title is on the shelf. Lend that copy instead."
+  },
+  "reservations.already_reserved": {
+    "title": "Already reserved",
+    "detail": "This patron has already reserved this title."
+  },
+  "reservations.limit_reached": {
+    "title": "Reservation limit reached",
+    "detail": "This patron holds as many reservations as the patron type allows."
+  },
+  "reservations.patron_owes": {
+    "title": "Patron owes money",
+    "detail": "This patron owes more than Koha allows for reserving."
+  },
+  "reservations.patron_blocked": {
+    "title": "Patron cannot reserve",
+    "detail": "Koha does not allow this patron to reserve now because of a restriction."
+  },
+  "reservations.refused": {
+    "title": "Reservation refused",
+    "detail": "Koha does not allow this reservation ({reason}). Tell the maintainer."
+  },
+  "reservations.ready_for_pickup": {
+    "title": "Ready for pickup",
+    "detail": "This book is waiting for the patron. Koha cancels the reservation after its last day."
   }
 }

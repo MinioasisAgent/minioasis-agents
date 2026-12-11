@@ -6,6 +6,7 @@ using Minioasis.Api.Loans.Endpoints;
 using Minioasis.Api.Patrons.Endpoints;
 using Minioasis.Api.Portraits.Endpoints;
 using Minioasis.Api.Renewals.Endpoints;
+using Minioasis.Api.Reservations.Endpoints;
 using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Titles.Endpoints;
@@ -38,5 +39,6 @@ app.MapPortraitEndpoints();
 app.MapReturnEndpoints();
 app.MapTitleEndpoints();
 app.MapFineEndpoints();
+app.MapReservationEndpoints();
 
 app.Run();

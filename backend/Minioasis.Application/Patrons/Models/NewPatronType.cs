@@ -5,7 +5,7 @@ namespace Minioasis.Application.Patrons.Models;
 
 /// <summary>
 /// A patron type to add: the name without the white space around it, the enrolment fee, the membership length, and
-/// the five limits, each valid by the field rules of brief 004, part 3.
+/// the seven limits, each valid by the field rules of brief 004, part 3, and brief 023, part 2, step 10.
 /// </summary>
 public sealed record NewPatronType
 {
@@ -38,7 +38,7 @@ public sealed record NewPatronType
     }
 
     /// <summary>
-    /// Checks the body, then the eight values in the order of the table of brief 004, part 3, and names the first that is not valid.
+    /// Checks the body, then the ten values in the order of the table of brief 004, part 3, and names the first that is not valid.
     /// The name is checked after the white space around it is removed, as <see cref="string.Trim()"/> removes it, and
     /// its length is counted in UTF-16 code units (brief 003, part 3).
     /// </summary>
@@ -87,6 +87,8 @@ public sealed record NewPatronType
             request.Renewals,
             request.RenewalDays,
             request.FinePerDay,
+            request.ReservationsAllowed,
+            request.PickupDays,
             out var limits,
             out invalidField))
         {

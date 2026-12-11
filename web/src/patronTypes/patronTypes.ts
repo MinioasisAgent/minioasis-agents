@@ -17,7 +17,10 @@ import { formatFee } from "@/patrons/display";
 export type NewPatronType = components["schemas"]["NewPatronType"];
 export type PatronTypeLimits = components["schemas"]["PatronTypeLimits"];
 
-/** The fields of the Add form, in the order of brief 004, part 2, step 3. */
+/**
+ * The fields of the Add form, in the order of brief 004, part 2, step 3, with
+ * the two values of brief 023, part 2, step 10, after "Fine per day".
+ */
 export const addFields = [
   "name",
   "bookLimit",
@@ -27,6 +30,8 @@ export const addFields = [
   "renewals",
   "renewalDays",
   "finePerDay",
+  "reservationsAllowed",
+  "pickupDays",
 ] as const;
 
 /** The fields of the Change form that staff can change, in the same order. */
@@ -36,6 +41,8 @@ export const limitFields = [
   "renewals",
   "renewalDays",
   "finePerDay",
+  "reservationsAllowed",
+  "pickupDays",
 ] as const;
 
 export type AddField = (typeof addFields)[number];
@@ -53,6 +60,8 @@ export const fieldLabels: Record<AddField, string> = {
   renewals: "Renewals",
   renewalDays: "Renewal days",
   finePerDay: "Fine per day",
+  reservationsAllowed: "Reservations",
+  pickupDays: "Pickup days",
 };
 
 export const notSet = "Not set";
@@ -121,6 +130,18 @@ const numberChecks: Record<
     max: 99999n,
     message:
       "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
+  },
+  reservationsAllowed: {
+    places: 0,
+    min: 0n,
+    max: 99n,
+    message: "The reservations must be a whole number from 0 to 99.",
+  },
+  pickupDays: {
+    places: 0,
+    min: 1n,
+    max: 99n,
+    message: "The pickup days must be a whole number from 1 to 99.",
   },
 };
 
@@ -199,6 +220,8 @@ const fieldOfCode: Readonly<Record<string, AddField>> = {
   "patron_types.invalid_renewals": "renewals",
   "patron_types.invalid_renewal_days": "renewalDays",
   "patron_types.invalid_fine_per_day": "finePerDay",
+  "patron_types.invalid_reservations": "reservationsAllowed",
+  "patron_types.invalid_pickup_days": "pickupDays",
 };
 
 /** The field of the form that a failed request names, which then gets the keyboard focus, or `undefined`. */
@@ -228,6 +251,8 @@ export function emptyAddValues(): FormValues<AddField> {
     renewals: "",
     renewalDays: "",
     finePerDay: "",
+    reservationsAllowed: "",
+    pickupDays: "",
   };
 }
 
@@ -240,6 +265,8 @@ export function limitValuesOf(type: PatronType): FormValues<LimitField> {
     renewals: text(type.renewals),
     renewalDays: text(type.renewalDays),
     finePerDay: text(type.finePerDay),
+    reservationsAllowed: text(type.reservationsAllowed),
+    pickupDays: text(type.pickupDays),
   };
 }
 
@@ -258,6 +285,8 @@ export function newPatronTypeOf(values: FormValues<AddField>): NewPatronType {
     renewals: Number(values.renewals),
     renewalDays: Number(values.renewalDays),
     finePerDay: Number(values.finePerDay),
+    reservationsAllowed: Number(values.reservationsAllowed),
+    pickupDays: Number(values.pickupDays),
   };
 }
 
@@ -269,5 +298,7 @@ export function limitsOf(values: FormValues<LimitField>): PatronTypeLimits {
     renewals: Number(values.renewals),
     renewalDays: Number(values.renewalDays),
     finePerDay: Number(values.finePerDay),
+    reservationsAllowed: Number(values.reservationsAllowed),
+    pickupDays: Number(values.pickupDays),
   };
 }

@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_021()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_023()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -118,6 +118,8 @@ public sealed class ApplicationErrorRegistryTests
             ["patron_types.invalid_name"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_renewal_days"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_renewals"] = ApplicationErrorCategory.Validation,
+            ["patron_types.invalid_reservations"] = ApplicationErrorCategory.Validation,
+            ["patron_types.invalid_pickup_days"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_request"] = ApplicationErrorCategory.Validation,
             ["patron_types.name_taken"] = ApplicationErrorCategory.Conflict,
             ["patron_types.not_found"] = ApplicationErrorCategory.NotFound,
@@ -140,6 +142,20 @@ public sealed class ApplicationErrorRegistryTests
             ["renewals.refused"] = ApplicationErrorCategory.Conflict,
             ["renewals.reserved"] = ApplicationErrorCategory.Conflict,
             ["renewals.too_soon"] = ApplicationErrorCategory.Conflict,
+            ["reservations.invalid_identifier"] = ApplicationErrorCategory.Validation,
+            ["reservations.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["reservations.invalid_page"] = ApplicationErrorCategory.Validation,
+            ["reservations.title_not_found"] = ApplicationErrorCategory.NotFound,
+            ["reservations.not_found"] = ApplicationErrorCategory.NotFound,
+            ["reservations.patron_expired"] = ApplicationErrorCategory.Conflict,
+            ["reservations.no_copies"] = ApplicationErrorCategory.Conflict,
+            ["reservations.copy_on_shelf"] = ApplicationErrorCategory.Conflict,
+            ["reservations.already_reserved"] = ApplicationErrorCategory.Conflict,
+            ["reservations.limit_reached"] = ApplicationErrorCategory.Conflict,
+            ["reservations.patron_owes"] = ApplicationErrorCategory.Conflict,
+            ["reservations.patron_blocked"] = ApplicationErrorCategory.Conflict,
+            ["reservations.refused"] = ApplicationErrorCategory.Conflict,
+            ["reservations.ready_for_pickup"] = ApplicationErrorCategory.Conflict,
             ["returns.book_not_found"] = ApplicationErrorCategory.NotFound,
             ["returns.invalid_barcode"] = ApplicationErrorCategory.Validation,
             ["returns.invalid_request"] = ApplicationErrorCategory.Validation,

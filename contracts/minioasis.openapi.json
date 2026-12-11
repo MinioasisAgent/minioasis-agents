@@ -1895,7 +1895,9 @@
                     "loanDays": 21,
                     "renewals": 2,
                     "renewalDays": 14,
-                    "finePerDay": 0.5
+                    "finePerDay": 0.5,
+                    "reservationsAllowed": 5,
+                    "pickupDays": 3
                   },
                   {
                     "id": "M5",
@@ -1906,7 +1908,9 @@
                     "loanDays": null,
                     "renewals": null,
                     "renewalDays": null,
-                    "finePerDay": null
+                    "finePerDay": null,
+                    "reservationsAllowed": null,
+                    "pickupDays": null
                   }
                 ]
               }
@@ -1953,14 +1957,16 @@
                 "loanDays": 21,
                 "renewals": 2,
                 "renewalDays": 14,
-                "finePerDay": 0.5
+                "finePerDay": 0.5,
+                "reservationsAllowed": 5,
+                "pickupDays": 3
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the seven other values are the values of the request. No value is taken from Koha's answers.",
+            "description": "Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the nine other values are the values of the request. No value is taken from Koha's answers.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1975,7 +1981,9 @@
                   "loanDays": 21,
                   "renewals": 2,
                   "renewalDays": 14,
-                  "finePerDay": 0.5
+                  "finePerDay": 0.5,
+                  "reservationsAllowed": 5,
+                  "pickupDays": 3
                 }
               }
             }
@@ -2078,7 +2086,7 @@
       "put": {
         "operationId": "setPatronTypeLimits",
         "summary": "Set the limits of a patron type",
-        "description": "Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, and the fine per day of one patron type, as Koha circulation rules for that category, every library, and every item type. All five are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all five.",
+        "description": "Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). All seven are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -2106,14 +2114,16 @@
                 "loanDays": 21,
                 "renewals": 2,
                 "renewalDays": 14,
-                "finePerDay": 0.5
+                "finePerDay": 0.5,
+                "reservationsAllowed": 5,
+                "pickupDays": 3
               }
             }
           }
         },
         "responses": {
           "204": {
-            "description": "The five limits are set in Koha. There is no body."
+            "description": "The seven limits are set in Koha. There is no body."
           },
           "400": {
             "description": "A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3.",
@@ -5840,7 +5850,7 @@
       },
       "PatronType": {
         "type": "object",
-        "description": "One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the six values after enrolmentFee is null when Koha holds no usable value for it.",
+        "description": "One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the eight values after enrolmentFee is null when Koha holds no usable value for it.",
         "required": [
           "id",
           "name",
@@ -5850,7 +5860,9 @@
           "loanDays",
           "renewals",
           "renewalDays",
-          "finePerDay"
+          "finePerDay",
+          "reservationsAllowed",
+          "pickupDays"
         ],
         "properties": {
           "id": {
@@ -5895,6 +5907,16 @@
             "type": ["number", "null"],
             "description": "The overdue fine for each day: Koha's rule fine, when the rule lengthunit of the same entry is days and the rule chargeperiod of the same entry is 1.",
             "minimum": 0
+          },
+          "reservationsAllowed": {
+            "type": ["integer", "null"],
+            "description": "How many reservations a patron of this type may hold: Koha's rule reservesallowed (brief 023).",
+            "minimum": 0
+          },
+          "pickupDays": {
+            "type": ["integer", "null"],
+            "description": "How many days a book that is ready for pickup waits for the patron: Koha's rule holds_pickup_period (brief 023).",
+            "minimum": 1
           }
         }
       },
@@ -6038,7 +6060,9 @@
           "loanDays",
           "renewals",
           "renewalDays",
-          "finePerDay"
+          "finePerDay",
+          "reservationsAllowed",
+          "pickupDays"
         ],
         "properties": {
           "name": {
@@ -6072,18 +6096,28 @@
           "finePerDay": {
             "type": "number",
             "description": "An amount from 0 to 999.99."
+          },
+          "reservationsAllowed": {
+            "type": "number",
+            "description": "A whole number from 0 to 99."
+          },
+          "pickupDays": {
+            "type": "number",
+            "description": "A whole number from 1 to 99."
           }
         }
       },
       "PatronTypeLimits": {
         "type": "object",
-        "description": "The five limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
+        "description": "The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
         "required": [
           "bookLimit",
           "loanDays",
           "renewals",
           "renewalDays",
-          "finePerDay"
+          "finePerDay",
+          "reservationsAllowed",
+          "pickupDays"
         ],
         "properties": {
           "bookLimit": {
@@ -6105,6 +6139,14 @@
           "finePerDay": {
             "type": "number",
             "description": "An amount from 0 to 999.99."
+          },
+          "reservationsAllowed": {
+            "type": "number",
+            "description": "A whole number from 0 to 99."
+          },
+          "pickupDays": {
+            "type": "number",
+            "description": "A whole number from 1 to 99."
           }
         }
       },

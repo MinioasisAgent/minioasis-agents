@@ -98,7 +98,9 @@ internal static class KohaCirculationRuleLimitsMapper
 
     /// <summary>
     /// The loan days, the renewal days, and the fine are counted in days only when <c>lengthunit</c> is <c>days</c>,
-    /// and the fine is per day only when <c>chargeperiod</c> is 1 (brief 004, part 3).
+    /// and the fine is per day only when <c>chargeperiod</c> is 1 (brief 004, part 3). The reservations and the pickup
+    /// days are whole numbers that depend on no other rule: Koha counts the pickup days in days whatever
+    /// <c>lengthunit</c> holds (brief 023, part 3).
     /// </summary>
     private static StoredPatronTypeLimits ReadLimits(IReadOnlyDictionary<string, JsonElement> entry)
     {
@@ -110,7 +112,9 @@ internal static class KohaCirculationRuleLimitsMapper
             LoanDays: inDays ? WholeNumber(entry, "issuelength") : null,
             Renewals: WholeNumber(entry, "renewalsallowed"),
             RenewalDays: inDays ? WholeNumber(entry, "renewalperiod") : null,
-            FinePerDay: inDays && chargedEachDay ? Fine(entry) : null);
+            FinePerDay: inDays && chargedEachDay ? Fine(entry) : null,
+            ReservationsAllowed: WholeNumber(entry, "reservesallowed"),
+            PickupDays: WholeNumber(entry, "holds_pickup_period"));
     }
 
     /// <summary>A string of 1 to 9 ASCII digits, or a JSON number without a fraction from 0 to 999999999.</summary>

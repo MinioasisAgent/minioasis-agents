@@ -22,7 +22,7 @@ public sealed class ListPatronTypesUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            [new PatronTypeResponse("M3", "3-book patron", 0m, null, null, null, null, null, null), new PatronTypeResponse("M5", "5-book patron", 30.5m, null, null, null, null, null, null)],
+            [new PatronTypeResponse("M3", "3-book patron", 0m, null, null, null, null, null, null, null, null), new PatronTypeResponse("M5", "5-book patron", 30.5m, null, null, null, null, null, null, null, null)],
             result.Value);
     }
 
@@ -82,7 +82,7 @@ public sealed class ListPatronTypesUseCaseTests
 
         var result = await ExecuteAsync(gateway);
 
-        Assert.Equal([new PatronTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null), new PatronTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null)], result.Value);
+        Assert.Equal([new PatronTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null, null, null), new PatronTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null, null, null)], result.Value);
     }
 
     public static TheoryData<ListOutcome, string> Failures => new()
@@ -112,9 +112,9 @@ public sealed class ListPatronTypesUseCaseTests
         {
             Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
             [
-                new PatronTypeRuleEntry("STAFF", new StoredPatronTypeLimits(50, 30, 9, 30, 0m)),
-                new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m)),
-                new PatronTypeRuleEntry("gold", new StoredPatronTypeLimits(9, 9, 9, 9, 9m)),
+                new PatronTypeRuleEntry("STAFF", new StoredPatronTypeLimits(50, 30, 9, 30, 0m, 9, 9)),
+                new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3)),
+                new PatronTypeRuleEntry("gold", new StoredPatronTypeLimits(9, 9, 9, 9, 9m, 9, 9)),
             ]),
         };
 
@@ -123,8 +123,8 @@ public sealed class ListPatronTypesUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(
             [
-                new PatronTypeResponse("FREE", "Free patron", 0m, null, null, null, null, null, null),
-                new PatronTypeResponse("GOLD", "Gold", 30m, 12, 3, 21, 2, 14, 0.5m),
+                new PatronTypeResponse("FREE", "Free patron", 0m, null, null, null, null, null, null, null, null),
+                new PatronTypeResponse("GOLD", "Gold", 30m, 12, 3, 21, 2, 14, 0.5m, 5, 3),
             ],
             result.Value);
         Assert.Equal(["categories", "rules"], koha.Calls);
@@ -136,12 +136,12 @@ public sealed class ListPatronTypesUseCaseTests
         var koha = new FakePatronTypeKoha(new PatronCategory("GOLD", "Gold", 0m, IsStaff: false))
         {
             Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, null, 2, null, null))]),
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, null, 2, null, null, null, 4))]),
         };
 
         var result = await new ListPatronTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([new PatronTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null)], result.Value);
+        Assert.Equal([new PatronTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null, null, 4)], result.Value);
     }
 
     [Theory]

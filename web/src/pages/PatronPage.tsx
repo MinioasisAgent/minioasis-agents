@@ -70,6 +70,7 @@ import {
   type SaveState,
 } from "@/patrons/patronPage";
 import { StatusMark } from "@/patrons/StatusMark";
+import { PatronReservations } from "@/reservations/PatronReservations";
 import { changedFields, shownProblems } from "@/lib/saveButton";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
 
@@ -77,8 +78,8 @@ import { PatronPortrait } from "@/portraits/PatronPortrait";
  * The patron's page, `/patrons/{id}` (brief 020, part 2, steps 1 to 6): the
  * summary card with the portrait, the patron's essential details, the note,
  * and "Edit", which opens the dialog "Edit patron"; below it, the tabs "Check
- * out" and "Renew" with "Books on loan" (brief 017, steps 10 and 11, and
- * brief 021). It also shows the panels of a successful add (brief 003,
+ * out", "Renew", and "Reservations" with "Books on loan" (brief 017, steps
+ * 10 and 11, and briefs 021 and 023). It also shows the panels of a successful add (brief 003,
  * part 2, step 4, and brief 018, part 2, step 5).
  */
 export function PatronPage() {
@@ -664,11 +665,11 @@ function EditPatronDialog({
 }
 
 /**
- * The tab area below the summary card (brief 017, step 10): "Check out" and
- * "Renew" (brief 021, step 4), and "Fines" (brief 022, part 2, step 2);
- * later briefs add more tabs. Only the chosen tab's panel is drawn, so that
- * its barcode field takes the focus when staff choose the tab. "Books on
- * loan" follows the tabs (brief 017, step 11).
+ * The tab area below the summary card (brief 017, step 10): "Check out",
+ * "Renew" (brief 021, step 4), "Fines" (brief 022, part 2, step 2), and
+ * "Reservations" (brief 023, part 2). Only the chosen tab's panel is drawn,
+ * so that its barcode field takes the focus when staff choose the tab. "Books
+ * on loan" follows the tabs (brief 017, step 11).
  */
 function PatronActions({
   patronId,
@@ -699,6 +700,11 @@ function PatronActions({
       key: "fines",
       label: finesTabLabel(fines.fines),
       panel: <FinesTab patronId={patronId} payer={payer} state={fines} />,
+    },
+    {
+      key: "reservations",
+      label: "Reservations",
+      panel: <PatronReservations patronId={patronId} />,
     },
   ];
   const [chosen, setChosen] = useState(tabs[0]?.key);

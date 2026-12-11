@@ -1,4 +1,5 @@
 import {
+  BookmarkCheckIcon,
   BookOpenIcon,
   BookPlusIcon,
   LibraryIcon,
@@ -64,6 +65,12 @@ export function Sidebar() {
             <NavLink to="/returns" className={entryClassName}>
               <Undo2Icon aria-hidden="true" className="size-4" />
               Return books
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/ready-for-pickup" className={entryClassName}>
+              <BookmarkCheckIcon aria-hidden="true" className="size-4" />
+              Ready for pickup
             </NavLink>
           </li>
         </ul>

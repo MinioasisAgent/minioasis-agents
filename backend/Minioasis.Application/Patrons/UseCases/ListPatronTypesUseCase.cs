@@ -58,7 +58,9 @@ internal sealed class ListPatronTypesUseCase(
             limits.LoanDays,
             limits.Renewals,
             limits.RenewalDays,
-            limits.FinePerDay);
+            limits.FinePerDay,
+            limits.ReservationsAllowed,
+            limits.PickupDays);
 
     private static ApplicationResult<IReadOnlyList<PatronTypeResponse>> Failure(ListOutcome outcome) =>
         ApplicationResult<IReadOnlyList<PatronTypeResponse>>.Failure(
