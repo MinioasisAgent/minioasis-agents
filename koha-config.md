@@ -150,14 +150,15 @@ Needed by brief 021 (`docs/briefs/021-renew-a-loan.md`).
 | What | Where in Koha | Required value | Why |
 | --- | --- | --- | --- |
 | The service account's permissions | The patron's page, More, Set permissions | `circulate: circulate_remaining_permissions`. A superlibrarian has it. | Koha's route `POST /checkouts/{checkout_id}/renewal` requires it. |
-| System preference `OverduesBlockRenewing` | Administration, System preferences | Block renewing only for the items that are overdue (the value `blockitem`) | The maintainer decided on 2026-12-11 that an overdue book cannot be renewed, and that the patron returns it first. The patron's other books can still be renewed. Koha's default is "allow", so the maintainer changes it in both Kohas. |
 
-Koha's circulation rules decide how often a loan can be renewed and for how long. Staff set both for each patron type in Minioasis (brief 004), and section 3 explains `ManualRenewalPeriodBase` and "No renewal before". These preferences decide which other renewals Koha refuses. Minioasis works with any value, and the maintainer chooses:
+Koha's circulation rules decide how often a loan can be renewed and for how long. Staff set both for each patron type in Minioasis (brief 004), and section 3 explains `ManualRenewalPeriodBase` and "No renewal before". These settings decide which other renewals Koha refuses, and what a renewal costs. Minioasis works with any value, and the maintainer chooses:
 
-| System preference | Effect |
+| Setting | Effect |
 | --- | --- |
 | `FineNoRenewals` | Koha refuses a renewal when the patron owes more than this amount. Koha's default is 100. |
 | `RestrictionBlockRenewing` | On: Koha refuses a renewal while the patron has a restriction. Koha's default is off. |
+| `OverduesBlockRenewing` | "block": Koha refuses every renewal while the patron has any overdue book. "allow", Koha's default, and "blockitem" change nothing, because Minioasis refuses an overdue loan itself (brief 021, rule 4). |
+| The rental charge of an item type (Administration, Item types) | Above 0: Koha charges the patron again at each renewal. Minioasis does not show it. |
 | `AllowRenewalIfOtherItemsAvailable` | On: a reserved book can be renewed when another copy of the title can fill the reservation. Koha's default is off. |
 
 Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Checkouts.pm` (`renew`), `C4/Circulation.pm` (`CanBookBeRenewed`, `AddRenewal`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. Not yet seen on the test Koha; the build's test Koha check covers it.
