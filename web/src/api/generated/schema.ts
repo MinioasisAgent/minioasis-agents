@@ -112,6 +112,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patrons/{id}/loans/{itemId}/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a patron's loan of one book
+         * @description Brief 021. Reads the patron and the patron's current loans, then renews the loan of this item with one write. Koha's overrides are never sent, so Koha's circulation rules and settings decide the new due date and which renewals are refused. Repeating the request after a lost answer is not harmless: if the first renewal succeeded, a repeat renews the loan again (brief 021, part 5).
+         */
+        post: operations["renewLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/renewals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a patron's loan of the book with a barcode
+         * @description Brief 021, part 2, step 4. Finds the item by its exact barcode, then works as renewLoan: it reads the patron and the patron's current loans, and renews the loan of this item with one write. Repeating the request after a lost answer is not harmless: if the first renewal succeeded, a repeat renews the loan again (brief 021, part 5).
+         */
+        post: operations["renewLoanByBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/patrons/{id}/portrait": {
         parameters: {
             query?: never;
@@ -1953,6 +1993,248 @@ export interface operations {
                         status: 409;
                         /** @enum {unknown} */
                         code: "loans.already_on_loan" | "loans.patron_expired" | "loans.patron_blocked" | "loans.patron_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    renewLoan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha item number of the loan (Loan.itemId), valid under the rule for getItem's id. Otherwise the answer is 400 with the code renewals.invalid_identifier, without a call to Koha.
+                 * @example 232
+                 */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The loan is renewed. The answer is the renewed loan, with its new due date. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "itemId": "232",
+                     *       "bibliographicRecordId": "233",
+                     *       "barcode": "MO-0001",
+                     *       "title": "The Little Prince",
+                     *       "checkoutDate": "2026-12-09",
+                     *       "dueDate": "2027-01-06",
+                     *       "overdue": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_identifier: the itemId is not a valid Koha item number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid item identifier",
+                     *       "detail": "The item identifier must be a valid positive identifier.",
+                     *       "code": "renewals.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "renewals.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.not_on_loan: the patron has no current loan of this item, or Koha no longer holds the loan when it is renewed (brief 021, rule 4). Nothing is renewed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Not on loan",
+                     *       "detail": "This book is not on loan to this patron.",
+                     *       "code": "renewals.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "renewals.not_on_loan";
+                    };
+                };
+            };
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Renewal limit reached",
+                     *       "detail": "This book has been renewed as many times as the patron type allows.",
+                     *       "code": "renewals.limit_reached",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    renewLoanByBarcode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "MO-0001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewLoan"];
+            };
+        };
+        responses: {
+            /** @description The loan is renewed. The answer is the renewed loan, with its new due date. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "itemId": "232",
+                     *       "bibliographicRecordId": "233",
+                     *       "barcode": "MO-0001",
+                     *       "title": "The Little Prince",
+                     *       "checkoutDate": "2026-12-09",
+                     *       "dueDate": "2027-01-06",
+                     *       "overdue": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. renewals.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "Scan or type a barcode of 1 to 32 characters.",
+                     *       "code": "renewals.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "renewals.invalid_request" | "renewals.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.book_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. renewals.not_on_loan: the patron has no current loan of this book, or Koha no longer holds the loan when it is renewed (brief 021, rule 4). Nothing is renewed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Not on loan",
+                     *       "detail": "This book is not on loan to this patron.",
+                     *       "code": "renewals.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "renewals.book_not_found" | "renewals.not_on_loan";
+                    };
+                };
+            };
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Renewal limit reached",
+                     *       "detail": "This book has been renewed as many times as the patron type allows.",
+                     *       "code": "renewals.limit_reached",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused";
                     };
                 };
             };
