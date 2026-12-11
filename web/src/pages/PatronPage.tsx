@@ -19,6 +19,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { finesTabLabel, payerName } from "@/fines/fines";
+import {
+  FinesTab,
+  finesSummaryRows,
+  usePatronFines,
+} from "@/fines/PatronFines";
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import {
   formOrder,
@@ -161,6 +167,7 @@ function PatronView({
   // True after a save, until staff edit again (step 3).
   const [justSaved, setJustSaved] = useState(false);
   const loans = usePatronLoans(id);
+  const fines = usePatronFines(id);
   const lineId = useId();
 
   useEffect(() => {
@@ -225,6 +232,7 @@ function PatronView({
       <SummaryFacts
         record={ready ? record.record : undefined}
         summary={summary}
+        moneyRows={finesSummaryRows(fines.fines)}
       />
     );
   }
@@ -291,7 +299,16 @@ function PatronView({
         />
       )}
 
-      <PatronActions patronId={id} onLoansChanged={loans.reload}>
+      <PatronActions
+        patronId={id}
+        onLoansChanged={loans.reload}
+        fines={fines}
+        payer={
+          ready
+            ? payerName(record.record.firstName, record.record.lastName)
+            : payerName(undefined, undefined)
+        }
+      >
         <BooksOnLoan list={loans.list} onTryAgain={loans.reload} />
       </PatronActions>
     </div>
@@ -300,14 +317,17 @@ function PatronView({
 
 /**
  * The labels and values of the summary card (step 1). Before the record
- * arrives, the labels show without values (step 5).
+ * arrives, the labels show without values (step 5). `moneyRows` are "Owes"
+ * and "Late books" (brief 022, part 2, step 1).
  */
 function SummaryFacts({
   record,
   summary,
+  moneyRows,
 }: {
   record: PatronRecord | undefined;
   summary: PatronSummary | undefined;
+  moneyRows: [string, ReactNode][];
 }) {
   const rows: [string, ReactNode][] = [
     [
@@ -319,6 +339,7 @@ function SummaryFacts({
     ["Membership", summary?.membership],
     ["Patron type", summary?.patronType],
     ["Group", summary?.group],
+    ...moneyRows,
   ];
 
   return (
@@ -636,38 +657,65 @@ function EditPatronDialog({
 }
 
 /**
- * The tab area below the summary card (brief 017, step 10). It has one tab, "Check out";
- * later briefs add renewal, reporting a loss, and fines. "Books on loan"
- * follows the tab's form (brief 017, step 11).
+ * The tab area below the summary card (brief 017, step 10): "Check out" and
+ * "Fines" (brief 022, part 2, step 2). "Books on loan" follows the tabs
+ * (brief 017, step 11).
  */
 function PatronActions({
   patronId,
   onLoansChanged,
+  fines,
+  payer,
   children,
 }: {
   patronId: string;
   onLoansChanged: () => void;
+  fines: ReturnType<typeof usePatronFines>;
+  payer: string;
   children: ReactNode;
 }) {
-  const tabId = useId();
-  const panelId = useId();
+  const baseId = useId();
+  const [selected, setSelected] = useState<"check-out" | "fines">("check-out");
+  const tabs = [
+    { key: "check-out", label: "Check out" },
+    { key: "fines", label: finesTabLabel(fines.fines) },
+  ] as const;
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
       <div role="tablist" className="flex gap-1 border-b border-border">
-        <button
-          type="button"
-          role="tab"
-          id={tabId}
-          aria-selected="true"
-          aria-controls={panelId}
-          className="-mb-px border-b-2 border-primary px-3 py-1.5 text-body font-semibold text-primary"
-        >
-          Check out
-        </button>
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            id={`${baseId}-${tab.key}-tab`}
+            aria-selected={selected === tab.key}
+            aria-controls={`${baseId}-panel`}
+            className={
+              selected === tab.key
+                ? "-mb-px border-b-2 border-primary px-3 py-1.5 text-body font-semibold text-primary"
+                : "-mb-px border-b-2 border-transparent px-3 py-1.5 text-body text-muted-foreground hover:text-foreground"
+            }
+            onClick={() => {
+              setSelected(tab.key);
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
-      <div role="tabpanel" id={panelId} aria-labelledby={tabId}>
-        <CheckOutBook patronId={patronId} onLoansChanged={onLoansChanged} />
+      <div
+        role="tabpanel"
+        id={`${baseId}-panel`}
+        aria-labelledby={`${baseId}-${selected}-tab`}
+      >
+        {selected === "check-out" && (
+          <CheckOutBook patronId={patronId} onLoansChanged={onLoansChanged} />
+        )}
+        {selected === "fines" && (
+          <FinesTab patronId={patronId} payer={payer} state={fines} />
+        )}
       </div>
       {children}
     </div>

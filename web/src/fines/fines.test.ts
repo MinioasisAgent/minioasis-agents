@@ -1,0 +1,346 @@
+import { describe, expect, test } from "vitest";
+import { noAnswer, type Failure } from "@/api/failure";
+import { dash } from "@/patrons/display";
+import {
+  isChargePage,
+  isCreditPage,
+  isPatronFines,
+  type Charge,
+  type PatronFines,
+} from "./answers";
+import {
+  chargeRows,
+  creditRows,
+  finesAnswerView,
+  finesSummary,
+  finesTabLabel,
+  lateBookRows,
+  loadingFines,
+  nextFines,
+  payableAmount,
+  payerName,
+  paymentQuestion,
+  unappliedCreditWarning,
+  waiverOffered,
+  waiverQuestion,
+  type FinesState,
+} from "./fines";
+
+const fines: PatronFines = {
+  owed: 5,
+  unappliedCredit: 0,
+  lateBooks: [
+    {
+      itemId: "232",
+      bibliographicRecordId: "233",
+      title: "The Little Prince",
+      barcode: "MO-0001",
+      dueDate: "2026-12-07",
+      daysLate: 4,
+      estimatedFine: 2,
+    },
+  ],
+  lateBooksEstimate: 2,
+};
+
+const loaded = (data: Partial<PatronFines> = {}): FinesState => ({
+  state: "loaded",
+  fines: { ...fines, ...data },
+});
+
+const failed: FinesState = { state: "failed", failure: noAnswer };
+
+const charge: Charge = {
+  id: "71",
+  date: "2026-12-11T10:15:00+08:00",
+  kind: "overdue",
+  itemId: "232",
+  title: "The Little Prince",
+  barcode: "MO-0001",
+  amount: 2.5,
+  owed: 2.5,
+};
+
+const problem = (status: number, code: string): Failure => ({
+  kind: "problem",
+  status,
+  title: "Title",
+  detail: "Detail.",
+  code,
+});
+
+describe("the summary card and the tab label (steps 1 and 2)", () => {
+  test("are empty until the amounts arrive", () => {
+    expect(finesSummary(loadingFines)).toEqual({
+      owes: "",
+      owing: false,
+      lateBooks: "",
+    });
+    expect(finesTabLabel(loadingFines)).toBe("Fines");
+  });
+
+  test("show the amount owed in red and the estimate for late books", () => {
+    expect(finesSummary(loaded())).toEqual({
+      owes: "5.00",
+      owing: true,
+      lateBooks: "About 2.00 so far",
+    });
+    expect(finesTabLabel(loaded())).toBe("Fines (5.00)");
+  });
+
+  test("say Nothing and None when nothing is owed and no book is late", () => {
+    const clear = loaded({ owed: 0, lateBooks: [], lateBooksEstimate: 0 });
+
+    expect(finesSummary(clear)).toEqual({
+      owes: "Nothing",
+      owing: false,
+      lateBooks: "None",
+    });
+    expect(finesTabLabel(clear)).toBe("Fines");
+  });
+
+  test("say Not available when the amounts cannot be loaded", () => {
+    expect(finesSummary(failed)).toEqual({
+      owes: "Not available",
+      owing: false,
+      lateBooks: "Not available",
+    });
+    expect(finesTabLabel(failed)).toBe("Fines");
+  });
+
+  test("keep the last amounts while they load again, so that the card does not flicker", () => {
+    const loading = nextFines(loaded(), { kind: "load-started" });
+
+    expect(finesSummary(loading).owes).toBe("5.00");
+  });
+});
+
+describe("Pay and Waive", () => {
+  test("Pay shows the whole amount owed (step 3)", () => {
+    expect(payableAmount(loaded(), false)).toBe(5);
+  });
+
+  test("Pay is hidden when nothing is owed (step 3)", () => {
+    expect(payableAmount(loaded({ owed: 0 }), false)).toBeUndefined();
+  });
+
+  test("Pay is hidden while the amount owed is not known or loads again (step 12)", () => {
+    expect(payableAmount(loadingFines, false)).toBeUndefined();
+    expect(payableAmount(failed, false)).toBeUndefined();
+    expect(
+      payableAmount(nextFines(loaded(), { kind: "load-started" }), false),
+    ).toBeUndefined();
+  });
+
+  test("Pay and Waive are hidden for the minute after a failure (step 7)", () => {
+    expect(payableAmount(loaded(), true)).toBeUndefined();
+    expect(waiverOffered(loaded(), true)).toBe(false);
+  });
+
+  test("unapplied credit shows the warning and hides Pay and Waive (step 13)", () => {
+    const credit = loaded({ unappliedCredit: 3 });
+
+    expect(unappliedCreditWarning(credit)).toBe(
+      "This patron has 3.00 of credit that Koha has not set against the charges. Tell the maintainer.",
+    );
+    expect(payableAmount(credit, false)).toBeUndefined();
+    expect(waiverOffered(credit, false)).toBe(false);
+  });
+
+  test("without unapplied credit there is no warning, and Waive is offered", () => {
+    expect(unappliedCreditWarning(loaded())).toBeUndefined();
+    expect(waiverOffered(loaded(), false)).toBe(true);
+  });
+});
+
+describe("the dialogs (steps 3 and 5)", () => {
+  test("Take payment names the amount and the patron", () => {
+    expect(paymentQuestion(5, payerName("Mei Ling", "Tan"))).toBe(
+      "Record a payment of 5.00 from Mei Ling Tan? This pays every charge below that is owed.",
+    );
+  });
+
+  test("a patron without a first name is named by the last name", () => {
+    expect(payerName(null, "Tan")).toBe("Tan");
+  });
+
+  test("Waive charge names the charge and its book", () => {
+    const [row] = chargeRows([charge]);
+
+    expect(row && waiverQuestion(row)).toBe(
+      "Waive 2.50 for Overdue fine for The Little Prince? The patron will not have to pay it.",
+    );
+  });
+
+  test("Waive charge names no book when the charge names none", () => {
+    const [row] = chargeRows([
+      { ...charge, kind: "enrolment", itemId: null, title: null },
+    ]);
+
+    expect(row && waiverQuestion(row)).toBe(
+      "Waive 2.50 for Enrolment fee? The patron will not have to pay it.",
+    );
+  });
+});
+
+describe("the answer to a payment or a waiver (steps 4 to 7)", () => {
+  const payment = { kind: "payment", amount: 5 } as const;
+  const waiver = { kind: "waiver", amount: 2.5, chargeId: "71" } as const;
+
+  test("a recorded payment and a waived charge show their lines", () => {
+    expect(finesAnswerView(payment, { ok: true, data: undefined })).toEqual({
+      kind: "done",
+      line: "Payment of 5.00 recorded.",
+    });
+    expect(finesAnswerView(waiver, { ok: true, data: undefined })).toEqual({
+      kind: "done",
+      line: "Charge of 2.50 waived.",
+    });
+  });
+
+  test.each([
+    problem(400, "fines.invalid_request"),
+    problem(404, "fines.charge_not_found"),
+    problem(409, "fines.amount_changed"),
+    problem(409, "fines.unapplied_credit"),
+  ])("a refusal shows the backend's answer only (step 6): %j", (failure) => {
+    expect(finesAnswerView(payment, { ok: false, failure })).toEqual({
+      kind: "refused",
+      failure,
+    });
+  });
+
+  test.each<Failure>([
+    { kind: "internal", status: 503, traceId: "00-abc-01-00" },
+    noAnswer,
+  ])(
+    "a failure warns that the payment may have been recorded: %j",
+    (failure) => {
+      expect(finesAnswerView(payment, { ok: false, failure })).toEqual({
+        kind: "failed",
+        failure,
+        line: "The payment may have been recorded. Wait one minute, then check the charges below before you try again.",
+      });
+    },
+  );
+
+  test("a failure of a waiver warns that the charge may have been waived", () => {
+    expect(
+      finesAnswerView(waiver, { ok: false, failure: noAnswer }),
+    ).toMatchObject({
+      kind: "failed",
+      line: "The charge may have been waived. Wait one minute, then check the charges below before you try again.",
+    });
+  });
+});
+
+describe("the tables (steps 8 to 10)", () => {
+  test("a charge shows its date in Koha's offset, its kind, its book, and what is owed", () => {
+    expect(chargeRows([charge])).toEqual([
+      {
+        id: "71",
+        date: "2026-12-11",
+        charge: "Overdue fine",
+        book: "The Little Prince (MO-0001)",
+        title: "The Little Prince",
+        amount: "2.50",
+        owed: "2.50",
+        owedAmount: 2.5,
+        owing: true,
+      },
+    ]);
+  });
+
+  test("a settled charge says Settled and has no Waive", () => {
+    const [row] = chargeRows([{ ...charge, owed: 0 }]);
+
+    expect(row?.owed).toBe("Settled");
+    expect(row?.owing).toBe(false);
+  });
+
+  test("a charge without a book, or whose book was deleted, shows a dash", () => {
+    const rows = chargeRows([
+      { ...charge, itemId: null, title: null, barcode: null },
+      { ...charge, title: null, barcode: null },
+    ]);
+
+    expect(rows.map((row) => row.book)).toEqual([dash, dash]);
+  });
+
+  test.each([
+    ["overdue", "Overdue fine"],
+    ["lost", "Lost book"],
+    ["enrolment", "Enrolment fee"],
+    ["membership_renewal", "Membership renewal fee"],
+    ["processing", "Processing fee"],
+    ["rental", "Rental fee"],
+    ["other", "Other charge"],
+  ] as const)("the kind %s is shown as %s", (kind, label) => {
+    expect(chargeRows([{ ...charge, kind }])[0]?.charge).toBe(label);
+  });
+
+  test("credits show their date, kind, and amount", () => {
+    expect(
+      creditRows([
+        {
+          id: "80",
+          date: "2026-12-11T10:20:00+08:00",
+          kind: "payment",
+          amount: 5,
+        },
+        {
+          id: "81",
+          date: "2026-12-10T09:00:00+08:00",
+          kind: "waiver",
+          amount: 1,
+        },
+        {
+          id: "82",
+          date: "2026-12-09T09:00:00+08:00",
+          kind: "other",
+          amount: 2,
+        },
+      ]),
+    ).toEqual([
+      { id: "80", date: "2026-12-11", kind: "Payment", amount: "5.00" },
+      { id: "81", date: "2026-12-10", kind: "Waiver", amount: "1.00" },
+      { id: "82", date: "2026-12-09", kind: "Other credit", amount: "2.00" },
+    ]);
+  });
+
+  test("a late book shows its days late and the fine so far", () => {
+    expect(lateBookRows(fines.lateBooks)).toEqual([
+      {
+        key: "232",
+        book: "The Little Prince (MO-0001)",
+        dueDate: "2026-12-07",
+        daysLate: "4",
+        fine: "2.00",
+      },
+    ]);
+  });
+});
+
+describe("the answers are usable", () => {
+  test("the amounts, a page of charges, and a page of credits", () => {
+    expect(isPatronFines(fines)).toBe(true);
+    expect(isChargePage({ total: 1, charges: [charge] })).toBe(true);
+    expect(
+      isCreditPage({
+        total: 1,
+        credits: [
+          {
+            id: "80",
+            date: "2026-12-11T10:20:00+08:00",
+            kind: "payment",
+            amount: 5,
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  test("an answer without the amount owed is no usable answer", () => {
+    expect(isPatronFines({ ...fines, owed: undefined })).toBe(false);
+  });
+});
