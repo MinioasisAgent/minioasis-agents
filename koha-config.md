@@ -167,6 +167,8 @@ Needed by brief 022 (`docs/briefs/022-fines-and-payments.md`).
 | --- | --- | --- | --- |
 | The service account's permissions | The patron's page, More, Set permissions | `updatecharges: remaining_permissions`, `borrowers: edit_borrowers`, and `parameters: manage_sysprefs`. A superlibrarian has all three. | Koha's routes `GET /patrons/{patron_id}/account`, its debits and credits, and `POST /patrons/{patron_id}/account/credits` require the first two; `GET /sysprefs` requires the third. |
 | System preference `finesMode` | Administration, System preferences | Calculate and charge | Koha charges an overdue fine at the return only in this mode (`C4/Circulation.pm`, `_CalculateAndUpdateFine`). With it off, staff see no overdue fines, and the fine per day of a patron type has no effect. |
+| System preference `finesCalendar` | Administration, System preferences | Don't charge fines on days the library is closed (`noFinesWhenClosed`) | The maintainer decided on 2026-12-11 that no fine is charged for a closed day. Minioasis's estimate skips the same days (brief 022, rule 7). |
+| The library's closed days | Tools, Calendar, for the library that `MINIOASIS_KOHA_LIBRARY_ID` names | The weekly closing days and every holiday | Koha and Minioasis skip only the days that the calendar marks closed. |
 | System preference `CalculateFinesOnReturn` | Administration, System preferences | Do | Koha charges the overdue fine when the book is returned. Koha's default is on. |
 | Koha's scheduled job `fines.pl` | The Koha server's scheduled jobs | Not running | The maintainer decided on 2026-12-11 that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead (brief 022, rule 7). |
 
@@ -175,8 +177,7 @@ These preferences change the estimate of a late book's fine or what a payment do
 | System preference | Effect |
 | --- | --- |
 | `FinesIncludeGracePeriod` | On: once a book is later than the grace period, the fine counts the grace days too. Minioasis's estimate reads it. |
-| `finesCalendar` | "Don't charge fines on days the library is closed" makes Koha's fine smaller than Minioasis's estimate, which counts every day. |
 | `RenewAccruingItemWhenPaid` | Has no effect while `fines.pl` does not run. |
 | `UpdateItemLostStatusWhenPaid`, `UpdateItemLostStatusWhenWriteOff`, and `MarkLostItemsAsReturned` | When staff pay or waive a lost-book charge, Koha can change the book's lost status or end its loan. Lost-book charges arise only when the maintainer marks a book lost in Koha. |
 
-Confirmed on the test Koha (Koha 26.11, 2026-12-11): `finesMode` is off, so the test Koha charges no overdue fine today; `CalculateFinesOnReturn` 1, `RequirePaymentType` 0, `UseCashRegisters` 0, `AccountAutoReconcile` 0, `FinesIncludeGracePeriod` 1. On a throwaway patron, a `PAYMENT` credit without charge numbers settled every owed charge, a `WRITEOFF` credit with one charge number settled that charge, a second payment when nothing was owed was stored as unapplied credit, and a credit sent for one patron with the charge number of another patron settled the other patron's charge.
+Confirmed on the test Koha (Koha 26.11, 2026-12-11): `finesMode` is off, so the test Koha charges no overdue fine today; `CalculateFinesOnReturn` 1, `RequirePaymentType` 0, `UseCashRegisters` 0, `AccountAutoReconcile` 0, `FinesIncludeGracePeriod` 1, `finesCalendar` `noFinesWhenClosed`. On a throwaway patron, a `PAYMENT` credit without charge numbers settled every owed charge, a `WRITEOFF` credit with one charge number settled that charge, a second payment when nothing was owed was stored as unapplied credit, and a credit sent for one patron with the charge number of another patron settled the other patron's charge.

@@ -529,7 +529,7 @@ export interface paths {
         };
         /**
          * Show what a patron owes, and an estimate for late books
-         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod from Koha; the last two only when a loan is late. Writes nothing.
+         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. Writes nothing.
          */
         get: operations["getPatronFines"];
         put?: never;
@@ -1117,7 +1117,7 @@ export interface components {
              * @description The due date, the calendar date of Koha's due date-time in Koha's time zone, as Loan.dueDate (brief 007, rule 7).
              */
             dueDate: string;
-            /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time (brief 022, rule 7). */
+            /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time, without the days when the library is closed (brief 022, rule 7). */
             daysLate: number;
             /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. Rounded to two decimal places. */
             estimatedFine: number;

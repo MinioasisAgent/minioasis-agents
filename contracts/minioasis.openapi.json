@@ -4267,7 +4267,7 @@
       "get": {
         "operationId": "getPatronFines",
         "summary": "Show what a patron owes, and an estimate for late books",
-        "description": "Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod from Koha; the last two only when a loan is late. Writes nothing.",
+        "description": "Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. Writes nothing.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -6472,8 +6472,8 @@
           },
           "daysLate": {
             "type": "integer",
-            "minimum": 1,
-            "description": "Calendar days from the due date to today, in the UTC offset of Koha's due date-time (brief 022, rule 7)."
+            "minimum": 0,
+            "description": "Calendar days from the due date to today, in the UTC offset of Koha's due date-time, without the days when the library is closed (brief 022, rule 7)."
           },
           "estimatedFine": {
             "type": "number",
