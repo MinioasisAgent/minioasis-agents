@@ -5,13 +5,14 @@ using System.Globalization;
 namespace Minioasis.Application.Loans.UseCases;
 
 /// <summary>
-/// The rules that both loan operations apply to a loan (brief 007, part 3, rules 7 to 9).
+/// The rules that every loan operation applies to a loan (brief 007, part 3, rules 7 to 9; brief 021, rules 8 and 9).
 /// </summary>
 internal static class LoanRules
 {
     /// <summary>
     /// The loan as the client sees it. The dates are the calendar dates of the date-times (rule 7). The loan is overdue
-    /// when its due date-time is earlier than <paramref name="now"/> (rule 8).
+    /// when its due date-time is earlier than <paramref name="now"/> (rule 8). The renewals are the library system's
+    /// count (brief 021, rule 9).
     /// </summary>
     public static LoanResponse ToResponse(CurrentLoan loan, DateTimeOffset now)
     {
@@ -24,7 +25,15 @@ internal static class LoanRules
             loan.Title,
             CalendarDate(loan.CheckedOutAt),
             CalendarDate(loan.DueAt),
-            loan.DueAt < now);
+            IsOverdue(loan, now),
+            loan.Renewals);
+    }
+
+    /// <summary>Whether the loan's due date-time is earlier than <paramref name="now"/> (brief 007, rule 8).</summary>
+    public static bool IsOverdue(CurrentLoan loan, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(loan);
+        return loan.DueAt < now;
     }
 
     /// <summary>

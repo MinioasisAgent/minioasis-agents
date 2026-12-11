@@ -6,6 +6,7 @@ using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
+using Minioasis.Application.Renewals.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.UseCases;
@@ -34,6 +35,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISetPatronTypeLimitsUseCase, SetPatronTypeLimitsUseCase>();
         services.AddScoped<ICheckOutBookUseCase, CheckOutBookUseCase>();
         services.AddScoped<IListPatronLoansUseCase, ListPatronLoansUseCase>();
+        services.AddScoped<IRenewLoanUseCase, RenewLoanUseCase>();
+        services.AddScoped<IRenewLoanByBarcodeUseCase, RenewLoanUseCase>();
         services.AddScoped<IStoreTitleCoverUseCase, StoreTitleCoverUseCase>();
         services.AddScoped<IGetTitleCoverUseCase, GetTitleCoverUseCase>();
         services.AddScoped<IDeleteTitleCoverUseCase, DeleteTitleCoverUseCase>();

@@ -1,4 +1,5 @@
 using Minioasis.Application.Items.Models;
+using Minioasis.Application.Loans.Models;
 using Minioasis.Koha.Shared.Json;
 using System.Globalization;
 using System.Text.Json;
@@ -6,8 +7,8 @@ using System.Text.Json;
 namespace Minioasis.Koha.Loans.Adapters;
 
 /// <summary>
-/// The reads of Koha's item and checkout JSON that checking out a book and listing a patron's loans share (brief 007,
-/// part 3). Every read goes through <see cref="ReadableJson"/>, so no read throws.
+/// The reads of Koha's item and checkout JSON that checking out a book, listing a patron's loans, and renewing a loan
+/// share (briefs 007 and 021). Every read goes through <see cref="ReadableJson"/>, so no read throws.
 /// </summary>
 internal static class KohaLoanJson
 {
@@ -47,6 +48,37 @@ internal static class KohaLoanJson
             TextOrNull(properties, "external_id"),
             biblio is null ? null : TextOrNull(biblio, "title"));
     }
+
+    /// <summary>
+    /// The loan of a Koha checkout object and the item it lends: the checkout's positive <c>checkout_id</c>, its
+    /// <c>checkout_date</c> and <c>due_date</c> in Koha's format, and its <c>renewals_count</c> (brief 021, rule 9).
+    /// <c>null</c> when one of them is missing or cannot be used.
+    /// </summary>
+    public static CurrentLoan? Loan(IReadOnlyDictionary<string, JsonElement> checkout, KohaLoanItem item)
+    {
+        ArgumentNullException.ThrowIfNull(checkout);
+        ArgumentNullException.ThrowIfNull(item);
+
+        return PositiveNumber(checkout, "checkout_id") is { } number
+            && LoanId.TryCreate(number, out var loanId)
+            && DateTime(checkout, "checkout_date") is { } checkedOutAt
+            && DateTime(checkout, "due_date") is { } dueAt
+            && RenewalsCount(checkout) is { } renewals
+                ? new CurrentLoan(loanId, item.ItemId, item.BibliographicRecordId, item.Barcode, item.Title, checkedOutAt, dueAt, renewals)
+                : null;
+    }
+
+    /// <summary>
+    /// The checkout's <c>renewals_count</c> when it is a JSON number that is a whole number from 0 to 2147483647, and
+    /// otherwise <c>null</c>. Koha's database never holds a null count, so a null is not usable either.
+    /// </summary>
+    public static int? RenewalsCount(IReadOnlyDictionary<string, JsonElement> checkout) =>
+        checkout.TryGetValue("renewals_count", out var value)
+        && value.ValueKind == JsonValueKind.Number
+        && value.TryGetInt32(out var count)
+        && count >= 0
+            ? count
+            : null;
 
     /// <summary>
     /// The named date-time of a JSON object, at the offset that Koha wrote, or <c>null</c> when it is missing or not

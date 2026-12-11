@@ -26,8 +26,8 @@ namespace Minioasis.Koha.Loans.Adapters;
 /// answers are translated into outcomes here (ER-010).
 /// </summary>
 /// <remarks>
-/// The requests are built here and not by the generated clients, for three reasons. The generated <c>listItems</c>
-/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes. The generated <c>Checkout</c> type reads
+/// The requests are built by hand and not by the generated clients, for three reasons. The generated <c>listItems</c>
+/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes, so <see cref="KohaItemByBarcode"/> sends it. The generated <c>Checkout</c> type reads
 /// Koha's date-times as <see cref="DateTime"/>, which converts them to the server's time zone, against rule 7. And the
 /// generated <c>addCheckout</c> would send every property of <c>Checkout</c>, with default values, where Koha needs only
 /// the item and the patron. The paths, methods, parameters, and fields come from <c>listItems</c> in
@@ -69,10 +69,15 @@ internal sealed partial class KohaCheckOutBookAdapter(
         var operation = ListItems;
         try
         {
-            var lookup = await FindItemAsync(client, barcode, cancellationToken);
+            var lookup = await KohaItemByBarcode.FindAsync(client, options.Value.ApiBaseAddress, barcode, cancellationToken);
+            if (lookup.Failure is { } failure)
+            {
+                return Failed(ListItems, failure, lookup.Status);
+            }
+
             if (lookup.Item is not { } item)
             {
-                return lookup.Failure!;
+                return CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound);
             }
 
             operation = Availability;
@@ -96,40 +101,6 @@ internal sealed partial class KohaCheckOutBookAdapter(
         {
             return Failed(operation, KohaFailure.Unavailable, statusCode: null);
         }
-    }
-
-    /// <summary>
-    /// <c>GET /items?external_id={barcode}&amp;_match=exact</c> with the bibliographic record embedded (rule 3). Without
-    /// <c>_match=exact</c>, Koha would match any part of a barcode. No item is <see cref="CheckOutBookOutcome.ItemNotFound"/>;
-    /// more than one, or an item that cannot be read, is an invalid response.
-    /// </summary>
-    private async Task<ItemLookup> FindItemAsync(HttpClient client, Barcode barcode, CancellationToken cancellationToken)
-    {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            new Uri(options.Value.ApiBaseAddress, $"items?external_id={Uri.EscapeDataString(barcode.Value)}&_match=exact"));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Headers.Add(KohaLoanJson.EmbedHeader, "biblio");
-
-        using var response = await client.SendAsync(request, cancellationToken);
-        var status = (int)response.StatusCode;
-        if (status != 200)
-        {
-            return new ItemLookup(null, Failed(ListItems, KohaStatusFailureMapper.ToFailure(status), status));
-        }
-
-        using var items = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        if (items?.RootElement is not { ValueKind: JsonValueKind.Array } list)
-        {
-            return new ItemLookup(null, Failed(ListItems, KohaFailure.InvalidResponse, status));
-        }
-
-        return list.GetArrayLength() switch
-        {
-            0 => new ItemLookup(null, CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound)),
-            1 when KohaLoanJson.ReadItem(list[0]) is { } item => new ItemLookup(item, null),
-            _ => new ItemLookup(null, Failed(ListItems, KohaFailure.InvalidResponse, status)),
-        };
     }
 
     /// <summary>
@@ -264,7 +235,7 @@ internal sealed partial class KohaCheckOutBookAdapter(
     /// </summary>
     private static bool IsCode(string key) => key.Length > 0 && key.All(character => character is (>= 'A' and <= 'Z') or '_');
 
-    /// <summary>The new loan from Koha's 201: the item as it was found, with Koha's checkout and due date-times.</summary>
+    /// <summary>The new loan from Koha's 201: the item as it was found, with Koha's checkout number, date-times, and renewals.</summary>
     private static CurrentLoan? ReadLoan(JsonDocument? answer, KohaLoanItem item)
     {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } checkout)
@@ -272,11 +243,7 @@ internal sealed partial class KohaCheckOutBookAdapter(
             return null;
         }
 
-        var properties = ReadableJson.Properties(checkout);
-        return KohaLoanJson.DateTime(properties, "checkout_date") is { } checkedOutAt
-            && KohaLoanJson.DateTime(properties, "due_date") is { } dueAt
-                ? new CurrentLoan(item.ItemId, item.BibliographicRecordId, item.Barcode, item.Title, checkedOutAt, dueAt)
-                : null;
+        return KohaLoanJson.Loan(ReadableJson.Properties(checkout), item);
     }
 
     private CheckOutBookGatewayResult CheckedOutWithoutUsableAnswer(PatronId patronId, KohaLoanItem item)
@@ -305,9 +272,6 @@ internal sealed partial class KohaCheckOutBookAdapter(
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Koha addCheckout answered 201 for item {ItemId} and patron {PatronId} in loans.check_out, but the answer " +
-            "holds no usable checkout and due date. The book is checked out.")]
+            "holds no usable checkout. The book is checked out.")]
     private partial void LogCheckedOutWithoutUsableAnswer(int itemId, int patronId);
-
-    /// <summary>The item that <c>listItems</c> found, or the result that ends the loan.</summary>
-    private sealed record ItemLookup(KohaLoanItem? Item, CheckOutBookGatewayResult? Failure);
 }
