@@ -489,7 +489,7 @@ export interface paths {
         };
         /**
          * Show what a patron owes, and an estimate for late books
-         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod from Koha. Writes nothing.
+         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod from Koha; the last two only when a loan is late. Writes nothing.
          */
         get: operations["getPatronFines"];
         put?: never;
@@ -1073,11 +1073,11 @@ export interface components {
             /** @description The barcode, or null when Koha holds none. */
             barcode: string | null;
             /**
-             * Format: date-time
-             * @description The due date and time of the loan, as Koha holds it.
+             * Format: date
+             * @description The due date, the calendar date of Koha's due date-time in Koha's time zone, as Loan.dueDate (brief 007, rule 7).
              */
             dueDate: string;
-            /** @description Calendar days from the due date to today in the library's time zone. */
+            /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time (brief 022, rule 7). */
             daysLate: number;
             /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. Rounded to two decimal places. */
             estimatedFine: number;
@@ -3928,7 +3928,7 @@ export interface operations {
                      *           "bibliographicRecordId": "233",
                      *           "title": "The Little Prince",
                      *           "barcode": "MO-0001",
-                     *           "dueDate": "2026-12-07T23:59:00+08:00",
+                     *           "dueDate": "2026-12-07",
                      *           "daysLate": 4,
                      *           "estimatedFine": 2
                      *         }
