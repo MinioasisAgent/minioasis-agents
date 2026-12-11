@@ -529,13 +529,13 @@ export interface paths {
         };
         /**
          * List a patron's current reservations
-         * @description Brief 023. Reads the patron, then the patron's current holds with their titles and items. Changes nothing.
+         * @description Brief 023. Reads the patron's current holds with their titles and items; Koha's 404 for an unknown patron becomes patrons.not_found. Changes nothing.
          */
         get: operations["listPatronReservations"];
         put?: never;
         /**
          * Reserve a title for a patron
-         * @description Brief 023. Reads the patron, the title's items, and the title's current holds, then writes one hold for the title with the patron's library as the pickup library. Koha's overrides are never sent. A repeat after a lost answer is refused with reservations.already_reserved, so it is safe (brief 023, part 5).
+         * @description Brief 023. Reads the patron, the title's items, and the title's current holds, then writes one hold for the title with the library of MINIOASIS_KOHA_LIBRARY_ID as the pickup library. Koha's overrides are never sent. A repeat after a lost answer is refused with reservations.already_reserved, so it is safe (brief 023, part 5).
          */
         post: operations["placeReservation"];
         delete?: never;
@@ -1114,7 +1114,7 @@ export interface components {
             /** @description The mobile number as Koha holds it (Koha's phone), or null. */
             mobile: string | null;
         };
-        /** @description A book that Koha has set aside and that its patron has not collected (brief 023, part 3, rule 9). */
+        /** @description A book that Koha has set aside and that its patron has not collected (brief 023, part 2, step 7). */
         ReadyReservation: {
             /** @description Koha's hold_id, as a decimal string. */
             id: string;
@@ -1133,11 +1133,9 @@ export interface components {
             readySince: string | null;
             /**
              * Format: date
-             * @description YYYY-MM-DD: Koha's expiration_date, or null.
+             * @description YYYY-MM-DD: Koha's expiration_date, the last day on which the patron can collect the book, or null.
              */
             lastDay: string | null;
-            /** @description true when lastDay is before today in the library's time zone. The frontend shows the row in red. */
-            pastLastDay: boolean;
         };
         /** @description One page of books ready for pickup (brief 023, part 2, step 7). */
         ReadyReservationPage: {
@@ -4404,7 +4402,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description reservations.not_found: the patron has no current reservation with this number, or Koha no longer holds it when it is deleted. Nothing is written. */
+            /** @description patrons.not_found: Koha has no patron with this number. reservations.not_found: the patron has no current reservation with this number, or Koha no longer holds it when it is deleted. Nothing is written. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4422,12 +4420,12 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @constant */
                         status: 404;
-                        /** @constant */
-                        code: "reservations.not_found";
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "reservations.not_found";
                     };
                 };
             };
-            /** @description reservations.ready_for_pickup: Koha has set the book aside or is setting it aside. Nothing is written. */
+            /** @description reservations.ready_for_pickup: the hold is not waiting in the queue, because Koha has set the book aside or is setting it aside (brief 023, decision 4). Nothing is written. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4494,8 +4492,7 @@ export interface operations {
                      *             "mobile": "0123456789"
                      *           },
                      *           "readySince": "2026-12-11",
-                     *           "lastDay": "2026-12-14",
-                     *           "pastLastDay": false
+                     *           "lastDay": "2026-12-14"
                      *         }
                      *       ]
                      *     }
