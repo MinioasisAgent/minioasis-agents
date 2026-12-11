@@ -520,6 +520,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patrons/{id}/fines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show what a patron owes, and an estimate for late books
+         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. Writes nothing.
+         */
+        get: operations["getPatronFines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one page of a patron's charges
+         * @description Brief 022, step 8, and rule 8. Owed charges first, the largest owed amount first, then by date, newest first; Koha orders them.
+         */
+        get: operations["listPatronCharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one page of a patron's payments and waivers
+         * @description Brief 022, step 9, and rule 8. Newest first; Koha orders them.
+         */
+        get: operations["listPatronCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record payment of the whole amount a patron owes
+         * @description Brief 022, rules 3, 4, and 6. Reads the account, then sends exactly one PAYMENT credit for the whole amount owed, which Koha sets against every owed charge. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
+         */
+        post: operations["payFines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Waive one whole charge
+         * @description Brief 022, rules 3, 5, and 6. Reads the account and the charge, then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
+         */
+        post: operations["waiveCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/patrons/{id}/reservations": {
         parameters: {
             query?: never;
@@ -1065,6 +1165,96 @@ export interface components {
             barcode: string | null;
             /** @description Koha's callnumber, or null. */
             shelfMark: string | null;
+        };
+        /** @description A book on loan to the patron whose due date has passed, with an estimate of the fine that Koha will charge when it is returned (brief 022, rule 7). */
+        LateBook: {
+            /** @description Koha's item number. */
+            itemId: string;
+            /** @description Koha's biblio number of the title, or null when Koha does not send it. */
+            bibliographicRecordId: string | null;
+            /** @description The title, or null when Koha holds none. */
+            title: string | null;
+            /** @description The barcode, or null when Koha holds none. */
+            barcode: string | null;
+            /**
+             * Format: date
+             * @description The due date, the calendar date of Koha's due date-time in Koha's time zone, as Loan.dueDate (brief 007, rule 7).
+             */
+            dueDate: string;
+            /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time, without the days when the library is closed (brief 022, rule 7). */
+            daysLate: number;
+            /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. Rounded to two decimal places. */
+            estimatedFine: number;
+        };
+        /** @description What a patron owes now, unapplied credit, and the estimate for late books still on loan (brief 022). */
+        PatronFines: {
+            /** @description What the patron owes now: Koha's outstanding_debits.total. Rounded to two decimal places. */
+            owed: number;
+            /** @description Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places. */
+            unappliedCredit: number;
+            /** @description The patron's overdue loans, the most overdue first. Empty when no loan is overdue. */
+            lateBooks: components["schemas"]["LateBook"][];
+            /** @description The sum of estimatedFine over lateBooks. It is not part of owed and cannot be paid. Rounded to two decimal places. */
+            lateBooksEstimate: number;
+        };
+        /** @description One charge on the patron's account: a Koha debit. */
+        Charge: {
+            /** @description Koha's account line number of the debit. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the charge.
+             */
+            date: string;
+            /**
+             * @description Koha's debit type, as brief 022, rule 8, maps it.
+             * @enum {string}
+             */
+            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "processing" | "rental" | "other";
+            /** @description The Koha item number that the charge names, or null. */
+            itemId: string | null;
+            /** @description The title of that item, or null when the charge names no item or the item no longer exists. */
+            title: string | null;
+            /** @description The barcode of that item, or null as for title. */
+            barcode: string | null;
+            /** @description The amount charged. Rounded to two decimal places. */
+            amount: number;
+            /** @description The amount still owed. 0 when the charge is settled. Rounded to two decimal places. */
+            owed: number;
+        };
+        /** @description One page of a patron's charges (brief 022, step 8). */
+        ChargePage: {
+            /** @description The number of all charges of the patron, from Koha's X-Total-Count header. */
+            total: number;
+            charges: components["schemas"]["Charge"][];
+        };
+        /** @description One payment, waiver, or other credit on the patron's account: a Koha credit. */
+        Credit: {
+            /** @description Koha's account line number of the credit. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the credit.
+             */
+            date: string;
+            /**
+             * @description Koha's credit type, as brief 022, rule 8, maps it.
+             * @enum {string}
+             */
+            kind: "payment" | "waiver" | "other";
+            /** @description The amount of the credit, as a positive number. Rounded to two decimal places. */
+            amount: number;
+        };
+        /** @description One page of a patron's payments, waivers, and other credits (brief 022, step 9). */
+        CreditPage: {
+            /** @description The number of all credits of the patron, from Koha's X-Total-Count header. */
+            total: number;
+            credits: components["schemas"]["Credit"][];
+        };
+        /** @description The amount that staff saw on the Pay button (brief 022, rule 4). */
+        FinesPayment: {
+            /** @description The whole amount owed, with at most two decimal places. */
+            amount: number;
         };
         /** @description A reservation to place (brief 023, part 3). */
         NewReservation: {
@@ -4119,6 +4309,520 @@ export interface operations {
                         status: 409;
                         /** @enum {unknown} */
                         code: "returns.not_on_loan" | "returns.refused";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getPatronFines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the patron owes and the estimate for late books. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "owed": 5,
+                     *       "unappliedCredit": 0,
+                     *       "lateBooks": [
+                     *         {
+                     *           "itemId": "232",
+                     *           "bibliographicRecordId": "233",
+                     *           "title": "The Little Prince",
+                     *           "barcode": "MO-0001",
+                     *           "dueDate": "2026-12-07",
+                     *           "daysLate": 4,
+                     *           "estimatedFine": 2
+                     *         }
+                     *       ],
+                     *       "lateBooksEstimate": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PatronFines"];
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "patrons.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listPatronCharges: {
+        parameters: {
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of charges on one page, from 1 to 100. */
+                pageSize: number;
+            };
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of charges and the number of all charges. charges is empty for a patron with none, and for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "charges": [
+                     *         {
+                     *           "id": "153",
+                     *           "date": "2026-12-11T10:08:42+08:00",
+                     *           "kind": "overdue",
+                     *           "itemId": "232",
+                     *           "title": "The Little Prince",
+                     *           "barcode": "MO-0001",
+                     *           "amount": 1.5,
+                     *           "owed": 1.5
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChargePage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "fines.invalid_page",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listPatronCredits: {
+        parameters: {
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of credits on one page, from 1 to 100. */
+                pageSize: number;
+            };
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of credits and the number of all credits. credits is empty for a patron with none, and for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "credits": [
+                     *         {
+                     *           "id": "160",
+                     *           "date": "2026-12-11T10:09:30+08:00",
+                     *           "kind": "payment",
+                     *           "amount": 4.5
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreditPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "fines.invalid_page",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    payFines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "amount": 5
+                 *     }
+                 */
+                "application/json": components["schemas"]["FinesPayment"];
+            };
+        };
+        responses: {
+            /** @description Koha recorded the payment, and it settled every owed charge. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_request: the content type is not application/json, the body is not a JSON object, or amount is missing, not a number, not above 0, or has more than two decimal places. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request must be a JSON object with the amount to pay.",
+                     *       "code": "fines.invalid_request",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_request";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. fines.nothing_owed: the patron owes nothing. fines.amount_changed: the amount owed, in cents, is not the amount sent; the detail names the amount owed now. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Amount changed",
+                     *       "detail": "This patron now owes 6.50. Check the charges and pay again.",
+                     *       "code": "fines.amount_changed",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.nothing_owed" | "fines.amount_changed" | "fines.unapplied_credit";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    waiveCharge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
+                 * @example 153
+                 */
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha recorded the waiver, and the charge owes nothing. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid charge identifier",
+                     *       "detail": "The charge identifier must be a valid positive identifier.",
+                     *       "code": "fines.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Charge not found",
+                     *       "detail": "This patron has no such charge.",
+                     *       "code": "fines.charge_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "fines.charge_not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Already settled",
+                     *       "detail": "This charge has already been paid or waived.",
+                     *       "code": "fines.already_settled",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.already_settled" | "fines.unapplied_credit";
                     };
                 };
             };
