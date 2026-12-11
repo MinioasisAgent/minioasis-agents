@@ -758,9 +758,11 @@
                       "title": "The Little Prince",
                       "checkoutDate": "2026-12-09",
                       "dueDate": "2026-12-23",
-                      "overdue": false
+                      "overdue": false,
+                      "renewals": 0
                     }
-                  ]
+                  ],
+                  "renewalsAllowed": 2
                 }
               }
             }
@@ -901,7 +903,8 @@
                   "title": "The Little Prince",
                   "checkoutDate": "2026-12-09",
                   "dueDate": "2026-12-23",
-                  "overdue": false
+                  "overdue": false,
+                  "renewals": 0
                 }
               }
             }
@@ -1094,7 +1097,8 @@
                   "title": "The Little Prince",
                   "checkoutDate": "2026-12-09",
                   "dueDate": "2027-01-06",
-                  "overdue": false
+                  "overdue": false,
+                  "renewals": 1
                 }
               }
             }
@@ -1266,7 +1270,8 @@
                   "title": "The Little Prince",
                   "checkoutDate": "2026-12-09",
                   "dueDate": "2027-01-06",
-                  "overdue": false
+                  "overdue": false,
+                  "renewals": 1
                 }
               }
             }
@@ -5203,7 +5208,8 @@
           "title",
           "checkoutDate",
           "dueDate",
-          "overdue"
+          "overdue",
+          "renewals"
         ],
         "properties": {
           "itemId": {
@@ -5244,6 +5250,11 @@
           "overdue": {
             "type": "boolean",
             "description": "True when Koha's due date-time is earlier than the current time."
+          },
+          "renewals": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9)."
           }
         }
       },
@@ -5251,7 +5262,8 @@
         "type": "object",
         "description": "A patron's current loans (brief 007, part 3).",
         "required": [
-          "loans"
+          "loans",
+          "renewalsAllowed"
         ],
         "properties": {
           "loans": {
@@ -5259,6 +5271,14 @@
             "items": {
               "$ref": "#/components/schemas/Loan"
             }
+          },
+          "renewalsAllowed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "How many renewals the patron's type allows: the value of Koha's effective rule renewalsallowed for the patron's category, or null when Koha holds no usable whole number (brief 021, rule 10)."
           }
         }
       },

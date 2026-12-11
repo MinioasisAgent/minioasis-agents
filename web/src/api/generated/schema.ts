@@ -881,10 +881,14 @@ export interface components {
             dueDate: string;
             /** @description True when Koha's due date-time is earlier than the current time. */
             overdue: boolean;
+            /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
+            renewals: number;
         };
         /** @description A patron's current loans (brief 007, part 3). */
         PatronLoans: {
             loans: components["schemas"]["Loan"][];
+            /** @description How many renewals the patron's type allows: the value of Koha's effective rule renewalsallowed for the patron's category, or null when Koha holds no usable whole number (brief 021, rule 10). */
+            renewalsAllowed: number | null;
         };
         /** @description One material type, which is a Koha item type (brief 013). */
         MaterialType: {
@@ -1627,9 +1631,11 @@ export interface operations {
                      *           "title": "The Little Prince",
                      *           "checkoutDate": "2026-12-09",
                      *           "dueDate": "2026-12-23",
-                     *           "overdue": false
+                     *           "overdue": false,
+                     *           "renewals": 0
                      *         }
-                     *       ]
+                     *       ],
+                     *       "renewalsAllowed": 2
                      *     }
                      */
                     "application/json": components["schemas"]["PatronLoans"];
@@ -1729,7 +1735,8 @@ export interface operations {
                      *       "title": "The Little Prince",
                      *       "checkoutDate": "2026-12-09",
                      *       "dueDate": "2026-12-23",
-                     *       "overdue": false
+                     *       "overdue": false,
+                     *       "renewals": 0
                      *     }
                      */
                     "application/json": components["schemas"]["Loan"];
@@ -1848,7 +1855,8 @@ export interface operations {
                      *       "title": "The Little Prince",
                      *       "checkoutDate": "2026-12-09",
                      *       "dueDate": "2027-01-06",
-                     *       "overdue": false
+                     *       "overdue": false,
+                     *       "renewals": 1
                      *     }
                      */
                     "application/json": components["schemas"]["Loan"];
@@ -1971,7 +1979,8 @@ export interface operations {
                      *       "title": "The Little Prince",
                      *       "checkoutDate": "2026-12-09",
                      *       "dueDate": "2027-01-06",
-                     *       "overdue": false
+                     *       "overdue": false,
+                     *       "renewals": 1
                      *     }
                      */
                     "application/json": components["schemas"]["Loan"];
