@@ -181,3 +181,23 @@ These preferences change the estimate of a late book's fine or what a payment do
 | `UpdateItemLostStatusWhenPaid`, `UpdateItemLostStatusWhenWriteOff`, and `MarkLostItemsAsReturned` | When staff pay or waive a lost-book charge, Koha can change the book's lost status or end its loan. Lost-book charges arise only when the maintainer marks a book lost in Koha. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-11): `finesMode` is off, so the test Koha charges no overdue fine today; `CalculateFinesOnReturn` 1, `RequirePaymentType` 0, `UseCashRegisters` 0, `AccountAutoReconcile` 0, `FinesIncludeGracePeriod` 1, `finesCalendar` `noFinesWhenClosed`. On a throwaway patron, a `PAYMENT` credit without charge numbers settled every owed charge, a `WRITEOFF` credit with one charge number settled that charge, a second payment when nothing was owed was stored as unapplied credit, and a credit sent for one patron with the charge number of another patron settled the other patron's charge.
+
+## 10. Reservations
+
+Needed by brief 023 (`docs/briefs/023-reservations.md`). Section 5 already requires `HoldsAutoFill`, which sets a returned book aside for its reader. Staff set each patron type's reservation limit and pickup days in Minioasis (brief 023, part 2, step 10); the values below apply to a patron type that shows "Not set".
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `reserveforothers` and `borrowers: edit_borrowers`. A superlibrarian has them. | Koha's routes `GET /holds`, `POST /holds`, `DELETE /holds/{hold_id}`, and `GET /patrons/{patron_id}/holds` require them. |
+| The library of `MINIOASIS_KOHA_LIBRARY_ID` | Administration, Libraries | "Pickup location" is "Yes" | Minioasis names this library as the pickup library, and Koha refuses a pickup library that is not a pickup location. |
+| "Holds allowed (total)" | Administration, Circulation and fine rules, the default rule for all patron categories and item types | 5 (tundx, 2026-12-11) | Without any such rule, Koha refuses every reservation (`noReservesAllowed`). `maxreserves` (Koha's default 50) and "Holds allowed (daily)" must not be lower than the highest limit of a patron type. |
+| "Holds per record (count)" | The same rule | 1 | A patron can reserve a title only once. Minioasis checks this too (brief 023, rule 4). |
+| "Holds pickup period (day)" | The same rule | Empty | Then `ReservesMaxPickUpDelay` applies. |
+| System preference `ReservesMaxPickUpDelay` | Administration, System preferences | 3 (tundx, 2026-12-11) | The days that a book ready for pickup waits, for a patron type without its own pickup days. |
+| System preference `ExpireReservesMaxPickUpDelay` | The same | Allow | Koha's nightly job cancels a reservation that is ready for pickup after its last day. |
+| System preference `ExpireReservesAutoFill` | The same | Do | When the nightly job cancels such a reservation, Koha sets the book aside for the next patron in the queue. |
+| System preference `ExpireReservesMaxPickUpDelayCharge` | The same | 0 | A patron who does not collect a book is not charged. |
+| System preference `maxoutstanding` | The same | The maintainer's choice | Koha refuses a reservation when the patron owes more than this amount (Koha's default 5), and Minioasis shows "Patron owes money". An unpaid enrolment fee counts. |
+| The nightly job `cancel_expired_holds.pl` | The server's daily cron | Runs every day | The Debian package's daily cron (`debian/koha-core.koha-common.cron.daily`) runs it for every enabled Koha. Without it, a reservation that is ready for pickup is never cancelled. |
+
+Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm`, `C4/Reserves.pm` (`CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. On the test Koha (2026-12-11), `HoldsAutoFill` is on; the default rule has "Holds per record" 1 and "Holds allowed (total)" 10; `ReservesMaxPickUpDelay` is 7; and `ExpireReservesMaxPickUpDelay` and `ExpireReservesAutoFill` are off. Not yet seen on the test Koha; whether its server runs the nightly job is not known.
