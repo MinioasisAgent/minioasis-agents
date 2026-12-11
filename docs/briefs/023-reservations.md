@@ -1,0 +1,132 @@
+- **Access:** Level 1
+- **Last Updated:** 2026-12-11
+
+# 023 — Reservations
+
+- **Status:** draft
+- **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each reservation, cancellation, and save of a patron type is one Koha request that either succeeds or changes nothing, a repeated reservation is refused, and no money is involved.
+- **Changes data in Koha:** yes
+- **Related briefs:** 004 (the patron types page), 007 (check out a reserved book), 008 (a returned book is set aside), 010 (the title search), 017 and 020 (the patron's page).
+
+The Koha behavior in this brief comes from Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm` (`add`, `delete`), `C4/Reserves.pm` (`CanBookBeReserved`, `CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and `debian/koha-core.koha-common.cron.daily`. Koha calls a reservation a "hold". This brief calls a book that Koha has set aside for its patron "ready for pickup".
+
+## 1. Goal
+
+Staff reserve a title for a patron when every copy is out, see and cancel the patron's reservations, see which books are ready for pickup so that they can contact those patrons, and set each patron type's reservation limit and pickup days.
+
+## 2. What staff do and see
+
+**The patron's page** gains the tab "Reservations", after the tabs of briefs 017, 021, and 022 (tundx, 2026-12-11).
+
+1. **The patron's reservations.** The tab shows the table "Reservations ({N})" with the columns #, Title, Reserved on, and State, oldest first. State is "Number {n} in the queue", "Ready for pickup until {last day} ({barcode})", or "Being set aside" for any other state that Koha reports. A row whose state is "Number {n} in the queue" has a "Cancel" button in a last column without a heading. Without reservations, the tab shows "No reservations." If the table cannot be loaded, the tab shows the failure with a "Try again" button.
+2. **Find a title.** Above the table is the field "Find a title". While it is empty, no titles are shown. While staff type, the tab shows the first five titles that match, with the search of brief 010, rule 1, and the columns Title, Author, ISBN, and Copies, and a "Reserve" button on each row. If more titles match, it says "More titles match. Type more words." If none match, it says "No title matches this search."
+3. **Reserve.** While the request is in progress, the button reads "Reserving…", and every "Reserve" and "Cancel" button ignores further presses (`FE-007`). When the reservation is placed, the tab says "Reserved: {title}. The patron is number {n} in the queue.", clears the field, and reloads the table.
+4. **Cancel.** "Cancel" asks "Cancel the reservation of {title}?" with "Cancel reservation" and "Keep". While the request is in progress, the button reads "Cancelling…". When it succeeds, the tab says "Reservation cancelled: {title}." and reloads the table.
+5. **Refused.** For a 400, 404, or 409 response to "Reserve" or "Cancel" (part 3), the tab shows its title and detail and reloads the table. After "Reserve", the field keeps its text.
+6. **Failure.** When Koha fails, times out, or cannot be reached, the tab shows the failure as brief 003, part 2, step 9, defines it, then "Check the reservations below before you try again." and reloads the table.
+
+**"Ready for pickup"** is a new page in the sidebar group "Circulation", after "Return books".
+
+7. The page lists every book that is ready for pickup, with the columns Title, Barcode, Patron (name and card number), Mobile, Ready since, and Last day, earliest last day first. The list is paged as `FE-008` says, with the total, such as "Total: 4 books". A patron's name opens the patron's page.
+8. Below the heading, the page says: "Koha cancels a reservation in the night after its last day and gives the book to the next patron in the queue. Put back on the shelf any book on the pickup shelf that this list no longer shows. If a book is still listed after its last day, tell the maintainer."
+9. Without such books, the page shows "No books are ready for pickup." If the list cannot be loaded, the page shows the failure with a "Try again" button.
+
+**The patron types page** (brief 004, steps 1, 3, and 7) gains two values after "Fine per day" (tundx, 2026-12-11).
+
+10. "Reservations" is the number of reservations that a patron of the type may hold, a whole number from 0 to 99. "Pickup days" is the number of days that a book ready for pickup waits for the patron, a whole number from 1 to 99. The table shows both, with "Not set" as brief 004 defines it. Both are required in "Add patron type" and "Change". For a type that shows "Not set", Koha applies its default: 5 reservations and 3 pickup days (`koha-config.md`, section 10).
+
+## 3. The API and the rules
+
+| Method | Route | Success | Operation | Used by |
+| --- | --- | --- | --- | --- |
+| GET | `/api/v1/patrons/{id}/reservations` | 200 | `listPatronReservations` | Step 1 |
+| POST | `/api/v1/patrons/{id}/reservations` | 201 | `placeReservation` | Step 3 |
+| DELETE | `/api/v1/patrons/{id}/reservations/{reservationId}` | 204 | `cancelReservation` | Step 4 |
+| GET | `/api/v1/reservations/ready` | 200 | `listReadyReservations` | Step 7 |
+
+Step 2 uses `searchTitles` of brief 010 with `pageSize` 5. `placeReservation` takes `titleId` and returns the new reservation. `listReadyReservations` takes `page` and `pageSize` in the query, as `listRecentReturns` does. `contracts/minioasis.openapi.json` defines the fields; this pull request adds the four routes.
+
+Step 10 changes `listPatronTypes`, `addPatronType`, and `setPatronTypeLimits`. `PatronType` gains the required fields `reservationsAllowed` and `pickupDays` (`"type": ["integer", "null"]`), and `NewPatronType` and `PatronTypeLimits` gain them as required integers. New required fields would break the frontend's type check before the frontend uses them, so the coordinator adds them to the contract, with the examples, as the first commit of the build, as for brief 021.
+
+| Situation | Status | Code | Title / detail shown to staff |
+| --- | --- | --- | --- |
+| The patron id is not valid. | 400 | `patrons.invalid_identifier` | As in brief 003. |
+| The title id or reservation id is not a valid Koha number (brief 001, part 3). | 400 | `reservations.invalid_identifier` | "Invalid identifier" / "The identifier must be a valid positive identifier." |
+| The body is not a JSON object with a string `titleId`. | 400 | `reservations.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| `page` or `pageSize` is missing or out of range. | 400 | `reservations.invalid_page` | As `returns.invalid_page` (brief 016). |
+| Reservations is not a whole number from 0 to 99. | 400 | `patron_types.invalid_reservations` | "Invalid reservations" / "The reservations must be a whole number from 0 to 99." |
+| Pickup days is not a whole number from 1 to 99. | 400 | `patron_types.invalid_pickup_days` | "Invalid pickup days" / "The pickup days must be a whole number from 1 to 99." |
+| Koha has no patron with that number. | 404 | `patrons.not_found` | As in brief 003. |
+| Koha has no title with that number. | 404 | `reservations.title_not_found` | "Title not found" / "This title is no longer in the catalogue." |
+| The patron has no current reservation with that number. | 404 | `reservations.not_found` | "Reservation not found" / "This reservation no longer exists." |
+| The membership has expired. | 409 | `reservations.patron_expired` | "Membership expired" / "This patron's membership has expired, so the patron cannot reserve." |
+| The title has no copy that can be lent. | 409 | `reservations.no_copies` | "No copies" / "This title has no copies that can be lent." |
+| A copy is on the shelf. | 409 | `reservations.copy_on_shelf` | "Copy on the shelf" / "A copy of this title is on the shelf. Lend that copy instead." |
+| The patron has already reserved this title. | 409 | `reservations.already_reserved` | "Already reserved" / "This patron has already reserved this title." |
+| The patron holds as many reservations as the patron type allows. | 409 | `reservations.limit_reached` | "Reservation limit reached" / "This patron holds as many reservations as the patron type allows." |
+| The patron owes more than Koha allows. | 409 | `reservations.patron_owes` | "Patron owes money" / "This patron owes more than Koha allows for reserving." |
+| Koha refuses because of a restriction, a lost card, or a bad address. | 409 | `reservations.patron_blocked` | "Patron cannot reserve" / "Koha does not allow this patron to reserve now because of a restriction." |
+| Koha refuses for another reason. | 409 | `reservations.refused` | "Reservation refused" / "Koha does not allow this reservation ({reason}). Tell the maintainer." |
+| The reservation is not waiting in the queue. | 409 | `reservations.ready_for_pickup` | "Ready for pickup" / "This book is waiting for the patron. Koha cancels the reservation after its last day." |
+| Koha fails, times out, or cannot be reached. | As in brief 001 | | Masked, with the trace identifier. |
+
+**Koha requests,** each with the 10-second time limit of brief 001. The coder copies the hold operations into a focused contract `contracts/holds.openapi.json` (`EX-002`).
+
+- `listPatronReservations`: `GET /patrons/{patron_id}/holds` with `x-koha-embed: biblio,item` and `_per_page=-1`. A 404 means `patrons.not_found`.
+- `placeReservation`: the reads `GET /patrons/{patron_id}`, `GET /biblios/{biblio_id}/items` with `x-koha-embed: biblio.title` and `_per_page=-1`, and `GET /holds?biblio_id={id}&_per_page=-1`; then the one write `POST /holds`.
+- `cancelReservation`: the read `GET /patrons/{patron_id}/holds`, where a 404 means `patrons.not_found`; then the one write `DELETE /holds/{hold_id}`.
+- `listReadyReservations`: the read `GET /holds?status=W&_order_by=+expiration_date` with `_page`, `_per_page`, and `x-koha-embed: biblio,item,patron`; the total comes from `X-Total-Count` (`EX-014`).
+- Step 10: the rules `reservesallowed` and `holds_pickup_period` are read and written with the other limits, by the requests and the reading rules of brief 004, part 3. A save now sets nine rules.
+
+**Patron data.** `listReadyReservations` returns the patron's name, card number, and mobile number. The backend logs neither patron data nor Koha's responses.
+
+**Rules the backend enforces:**
+
+1. Identifiers are checked by brief 001, part 3, and the paging values by the rules of `listRecentReturns`, before Koha is called. Reservations and pickup days are checked as part 2, step 10, says, before Koha is called.
+2. `placeReservation` reads the patron first. If Koha has none, the response is `patrons.not_found`. If Koha's `expired` value is true, the response is `reservations.patron_expired`, and nothing is written.
+3. If `GET /biblios/{biblio_id}/items` responds with 404, the response is `reservations.title_not_found`. A copy can be lent when its `lost_status` is 0, `withdrawn` is 0, and `not_for_loan_status` is 0. Without such a copy, the response is `reservations.no_copies`.
+4. A copy is on the shelf when it can be lent, has no `checked_out_date`, and no current hold of the title names it. If any copy is on the shelf, the response is `reservations.copy_on_shelf`. If a current hold of the title belongs to the patron, the response is `reservations.already_reserved`. In both cases nothing is written.
+5. The write is `POST /holds` with `patron_id`, `biblio_id`, and `pickup_library_id` set to `MINIOASIS_KOHA_LIBRARY_ID` (brief 003). The backend sends no item, no dates, and no `x-koha-override` header, so the patron type's rules decide the limit.
+6. Koha refuses with 409 and an `error_code`, or with 403 and an `error` that ends in "Reason: {status}". The response is the row below that names the code or status.
+
+   | Koha's code or status | Response |
+   | --- | --- |
+   | `expired` | `reservations.patron_expired` |
+   | `hold_limit`, `tooManyReserves`, `tooManyReservesToday` | `reservations.limit_reached` |
+   | `tooManyHoldsForThisRecord`, `itemAlreadyOnHold` | `reservations.already_reserved` |
+   | `debt_limit` | `reservations.patron_owes` |
+   | `restricted`, `card_lost`, `bad_address` | `reservations.patron_blocked` |
+   | Any other code or status | `reservations.refused`, with it as `{reason}` |
+
+   Any other Koha response is handled as in brief 001.
+7. `cancelReservation` cancels only a current hold of this patron, found among `GET /patrons/{patron_id}/holds`; otherwise the response is `reservations.not_found`. Koha checks no ownership on `DELETE /holds/{hold_id}`. If the hold has any `status`, the response is `reservations.ready_for_pickup`, and nothing is written. A 404 from the delete is also `reservations.not_found`.
+8. A reservation's state is `queued`, with Koha's `priority` as its place, when `status` is null; `readyForPickup`, with the item's barcode and `expiration_date` as its last day, when `status` is `W`; and `settingAside` otherwise.
+9. If Koha fails, times out, or cannot be reached, the response is brief 001's masked error. The backend never repeats a write by itself (`EX-010`).
+
+The test Koha check (`TS-013`) creates and deletes its own patron, title, and items, and sets the two preferences of `koha-config.md`, section 10, only for its run. It covers rule 4 with a copy on the shelf and with a second reservation, a reservation when every copy is on loan, rule 6 for `tooManyReserves` with a type that allows 1, rule 7 for another patron's hold and for a hold that is ready for pickup, a return that makes the book ready for pickup with the type's pickup days and its row in `listReadyReservations`, and a check-out of that book to its patron, which fills the reservation.
+
+## 4. Decisions
+
+1. **Staff reserve on the patron's page** (tundx, 2026-12-11). Reason: staff serve one patron at a time there.
+2. **A reservation is for a title, not for one copy.** Reason: any copy serves the patron, and the first copy returned is set aside (brief 008).
+3. **A title with a copy on the shelf cannot be reserved** (tundx, 2026-12-11, rule 4). Reason: the patron can take that copy at once. Minioasis checks this itself, because `POST /holds` ignores Koha's rule `onshelfholds`: only `IsAvailableForItemLevelRequest` reads it, and only Koha's own pages call that function.
+4. **A reservation that is ready for pickup cannot be cancelled in Minioasis; Koha cancels it in the night after its last day** (rule 7). Reason: `DELETE /holds/{hold_id}` cancels without giving the book to the next patron, and Minioasis cannot return a book that is not on loan (brief 008). Koha's nightly job `cancel_expired_holds.pl` gives it to the next patron when `ExpireReservesAutoFill` is on. Consequence: a patron who no longer wants a book keeps it from others for at most the pickup days.
+5. **Each patron type sets its own reservation limit and pickup days on the patron types page** (tundx, 2026-12-11: "should be configurable in member type page"; 5 reservations and 3 days for now). Reason: the other limits of a patron type are set there (brief 004). They are Koha's circulation rules `reservesallowed` and `holds_pickup_period`, which Koha applies per patron category (`CanItemBeReserved`, `set_waiting`).
+6. **Staff contact the patron from "Ready for pickup"** (tundx, 2026-12-11). Reason: Koha's email notices would need outgoing mail.
+7. **An expired patron cannot reserve** (rule 2). Reason: it matches check-out and renewal.
+8. **The list shows no red row for a passed last day.** Reason: Koha cancels those reservations every night, so such a row appears only when the nightly job did not run, and the text of step 8 covers that.
+
+**Not included:** a reservation of one particular copy, suspending or reordering reservations, a fee for reserving, and notices to patrons. No new package.
+
+## 5. Failure and retry
+
+Each reservation, cancellation, and save is one Koha write that either succeeds or changes nothing. A failure before the write changes nothing.
+
+- **Koha fails, times out, or the response is lost after "Reserve".** The reservation may exist. The table reloads (step 6), and a repeated "Reserve" is refused with `reservations.already_reserved` (rule 4). Repeating is therefore safe.
+- **The same after "Cancel".** The table reloads. A repeated "Cancel" responds with `reservations.not_found`, which changes nothing.
+- **The same after a save of a patron type.** Brief 004, part 8, applies unchanged.
+- **Koha's state changes between the reads and the write.** A copy returned in that moment lets a reservation through although that copy is on the shelf. Staff then lend that copy to the patron, which fills the reservation, or cancel it. Any other change makes Koha refuse, and rule 6 or 7 applies.
+
+## Acceptance
+
+<!-- Added at transfer: tundx's report, or the recorded skip. -->

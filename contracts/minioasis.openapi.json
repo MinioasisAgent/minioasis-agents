@@ -5054,6 +5054,472 @@
           }
         }
       }
+    },
+    "/api/v1/patrons/{id}/reservations": {
+      "get": {
+        "operationId": "listPatronReservations",
+        "summary": "List a patron's current reservations",
+        "description": "Brief 023. Reads the patron's current holds with their titles and items; Koha's 404 for an unknown patron becomes patrons.not_found. Changes nothing.",
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestedWith" },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": { "type": "string" },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The patron's current reservations, oldest first. reservations is empty when the patron has none.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PatronReservations" },
+                "example": {
+                  "reservations": [
+                    {
+                      "id": "17",
+                      "titleId": "233",
+                      "title": "The Little Prince",
+                      "reservedOn": "2026-12-11",
+                      "state": "queued",
+                      "queuePosition": 2,
+                      "barcode": null,
+                      "lastDay": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "patrons.invalid_identifier: the id is not a valid Koha patron number. Koha is not called.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 400 },
+                        "code": { "const": "patrons.invalid_identifier" }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid identifier",
+                  "detail": "The patron identifier must be a valid positive identifier.",
+                  "code": "patrons.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 404 },
+                        "code": { "const": "patrons.not_found" }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this identifier.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerFailure" },
+          "502": { "$ref": "#/components/responses/ServerFailure" },
+          "503": { "$ref": "#/components/responses/ServerFailure" }
+        }
+      },
+      "post": {
+        "operationId": "placeReservation",
+        "summary": "Reserve a title for a patron",
+        "description": "Brief 023. Reads the patron, the title's items, and the title's current holds, then writes one hold for the title with the library of MINIOASIS_KOHA_LIBRARY_ID as the pickup library. Koha's overrides are never sent. A repeat after a lost answer is refused with reservations.already_reserved, so it is safe (brief 023, part 5).",
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestedWith" },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": { "type": "string" },
+            "example": "42"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewReservation" },
+              "example": { "titleId": "233" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The reservation is placed. The answer is the new reservation, with the patron's place in the queue.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PatronReservation" },
+                "example": {
+                  "id": "17",
+                  "titleId": "233",
+                  "title": "The Little Prince",
+                  "reservedOn": "2026-12-11",
+                  "state": "queued",
+                  "queuePosition": 2,
+                  "barcode": null,
+                  "lastDay": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. reservations.invalid_request: the content type is not application/json, the body is not a JSON object, or titleId is missing or not a string; title \"Invalid request\", detail \"The request must be a JSON object.\" reservations.invalid_identifier: titleId is not a valid Koha number; title \"Invalid identifier\", detail \"The identifier must be a valid positive identifier.\"",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 400 },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "reservations.invalid_request",
+                            "reservations.invalid_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid request",
+                  "detail": "The request must be a JSON object.",
+                  "code": "reservations.invalid_request",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number. reservations.title_not_found: Koha has no title with this number; title \"Title not found\", detail \"This title is no longer in the catalogue.\" Nothing is written.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 404 },
+                        "code": {
+                          "enum": [
+                            "patrons.not_found",
+                            "reservations.title_not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Title not found",
+                  "detail": "This title is no longer in the catalogue.",
+                  "code": "reservations.title_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 409 },
+                        "code": {
+                          "enum": [
+                            "reservations.patron_expired",
+                            "reservations.no_copies",
+                            "reservations.copy_on_shelf",
+                            "reservations.already_reserved",
+                            "reservations.limit_reached",
+                            "reservations.patron_owes",
+                            "reservations.patron_blocked",
+                            "reservations.refused"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Copy on the shelf",
+                  "detail": "A copy of this title is on the shelf. Lend that copy instead.",
+                  "code": "reservations.copy_on_shelf",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerFailure" },
+          "502": { "$ref": "#/components/responses/ServerFailure" },
+          "503": { "$ref": "#/components/responses/ServerFailure" }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/reservations/{reservationId}": {
+      "delete": {
+        "operationId": "cancelReservation",
+        "summary": "Cancel a patron's reservation",
+        "description": "Brief 023. Reads the patron's current holds, then deletes this hold with one write. A reservation that Koha has set aside is not cancelled (brief 023, decision 4). A repeat after a lost answer responds with reservations.not_found and changes nothing.",
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestedWith" },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": { "type": "string" },
+            "example": "42"
+          },
+          {
+            "name": "reservationId",
+            "in": "path",
+            "required": true,
+            "description": "Koha's hold_id (PatronReservation.id), valid under the rule for getItem's id. Otherwise the answer is 400 with the code reservations.invalid_identifier, without a call to Koha.",
+            "schema": { "type": "string" },
+            "example": "17"
+          }
+        ],
+        "responses": {
+          "204": { "description": "The reservation is cancelled." },
+          "400": {
+            "description": "patrons.invalid_identifier: the id is not a valid Koha patron number. reservations.invalid_identifier: the reservationId is not a valid Koha number. Koha is not called.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 400 },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "reservations.invalid_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid identifier",
+                  "detail": "The identifier must be a valid positive identifier.",
+                  "code": "reservations.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number. reservations.not_found: the patron has no current reservation with this number, or Koha no longer holds it when it is deleted. Nothing is written.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 404 },
+                        "code": {
+                          "enum": [
+                            "patrons.not_found",
+                            "reservations.not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Reservation not found",
+                  "detail": "This reservation no longer exists.",
+                  "code": "reservations.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "reservations.ready_for_pickup: the hold is not waiting in the queue, because Koha has set the book aside or is setting it aside (brief 023, decision 4). Nothing is written.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 409 },
+                        "code": { "const": "reservations.ready_for_pickup" }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Ready for pickup",
+                  "detail": "This book is waiting for the patron. Koha cancels the reservation after its last day.",
+                  "code": "reservations.ready_for_pickup",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerFailure" },
+          "502": { "$ref": "#/components/responses/ServerFailure" },
+          "503": { "$ref": "#/components/responses/ServerFailure" }
+        }
+      }
+    },
+    "/api/v1/reservations/ready": {
+      "get": {
+        "operationId": "listReadyReservations",
+        "summary": "List the books that are set aside and wait to be collected",
+        "description": "Brief 023. Reads one page of Koha's holds with status W, with their titles, items, and patrons, earliest last day first. Changes nothing.",
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestedWith" },
+          {
+            "name": "page",
+            "in": "query",
+            "required": true,
+            "description": "The page number, counted from 1.",
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": true,
+            "description": "The number of books on one page, from 1 to 100.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of set-aside books and the number of all of them. reservations is empty when there are none, and also for a page past the end, where total is still the true count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyReservationPage"
+                },
+                "example": {
+                  "total": 1,
+                  "reservations": [
+                    {
+                      "id": "17",
+                      "titleId": "233",
+                      "title": "The Little Prince",
+                      "barcode": "MO-0001",
+                      "patron": {
+                        "id": "42",
+                        "cardNumber": "1043",
+                        "name": "Mei Ling Tan",
+                        "mobile": "0123456789"
+                      },
+                      "readySince": "2026-12-11",
+                      "lastDay": "2026-12-14"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "reservations.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. Koha is not called.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/Problem" },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": { "const": 400 },
+                        "code": { "const": "reservations.invalid_page" }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid page",
+                  "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                  "code": "reservations.invalid_page",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerFailure" },
+          "502": { "$ref": "#/components/responses/ServerFailure" },
+          "503": { "$ref": "#/components/responses/ServerFailure" }
+        }
+      }
     }
   },
   "components": {
@@ -6676,6 +7142,168 @@
             "type": "number",
             "exclusiveMinimum": 0,
             "description": "The whole amount owed, with at most two decimal places."
+          }
+        }
+      },
+      "NewReservation": {
+        "type": "object",
+        "description": "A reservation to place (brief 023, part 3).",
+        "required": ["titleId"],
+        "properties": {
+          "titleId": {
+            "type": "string",
+            "description": "Koha's biblio_id of the title, as a decimal string (TitleListEntry.id), valid under the rule for getItem's id."
+          }
+        }
+      },
+      "PatronReservation": {
+        "type": "object",
+        "description": "One current reservation of a patron (brief 023, part 3, rule 8).",
+        "required": [
+          "id",
+          "titleId",
+          "title",
+          "reservedOn",
+          "state",
+          "queuePosition",
+          "barcode",
+          "lastDay"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's hold_id, as a decimal string."
+          },
+          "titleId": {
+            "type": ["string", "null"],
+            "description": "Koha's biblio_id, as a decimal string. null when Koha no longer holds the title."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "The title, or null when Koha holds none."
+          },
+          "reservedOn": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD: Koha's hold_date."
+          },
+          "state": {
+            "type": "string",
+            "enum": ["queued", "readyForPickup", "settingAside"],
+            "description": "queued when Koha's status is null; readyForPickup when it is W; settingAside for any other status."
+          },
+          "queuePosition": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "description": "Koha's priority when the state is queued; otherwise null."
+          },
+          "barcode": {
+            "type": ["string", "null"],
+            "description": "The barcode of the set-aside copy when the state is readyForPickup; otherwise null."
+          },
+          "lastDay": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "YYYY-MM-DD: Koha's expiration_date when the state is readyForPickup, the last day on which the patron can collect the book; otherwise null."
+          }
+        }
+      },
+      "PatronReservations": {
+        "type": "object",
+        "description": "A patron's current reservations, oldest first (brief 023, part 2, step 1). Koha's limit bounds the list, so it is not paged (FE-008).",
+        "required": ["reservations"],
+        "properties": {
+          "reservations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PatronReservation" }
+          }
+        }
+      },
+      "ReadyPatron": {
+        "type": "object",
+        "description": "The patron for whom a book is set aside (brief 023, part 2, step 7).",
+        "required": ["id", "cardNumber", "name", "mobile"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's patron_id, as a decimal string. The patron's page is /patrons/{id}."
+          },
+          "cardNumber": {
+            "type": ["string", "null"],
+            "description": "The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none."
+          },
+          "name": {
+            "type": "string",
+            "description": "The first name, a space, and the last name, as Koha holds them; a part that Koha does not hold is left out."
+          },
+          "mobile": {
+            "type": ["string", "null"],
+            "description": "The mobile number as Koha holds it (Koha's phone), or null."
+          }
+        }
+      },
+      "ReadyReservation": {
+        "type": "object",
+        "description": "A book that Koha has set aside and that its patron has not collected (brief 023, part 2, step 7).",
+        "required": [
+          "id",
+          "titleId",
+          "title",
+          "barcode",
+          "patron",
+          "readySince",
+          "lastDay"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's hold_id, as a decimal string."
+          },
+          "titleId": {
+            "type": ["string", "null"],
+            "description": "Koha's biblio_id, or null when Koha no longer holds the title."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "The title, or null."
+          },
+          "barcode": {
+            "type": ["string", "null"],
+            "description": "The barcode of the set-aside copy, or null."
+          },
+          "patron": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/ReadyPatron" },
+              { "type": "null" }
+            ],
+            "description": "null when Koha no longer holds the patron."
+          },
+          "readySince": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "YYYY-MM-DD: Koha's waiting_date, or null."
+          },
+          "lastDay": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "YYYY-MM-DD: Koha's expiration_date, the last day on which the patron can collect the book, or null."
+          }
+        }
+      },
+      "ReadyReservationPage": {
+        "type": "object",
+        "description": "One page of books ready for pickup (brief 023, part 2, step 7).",
+        "required": ["total", "reservations"],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of all set-aside books, from Koha's X-Total-Count header."
+          },
+          "reservations": {
+            "type": "array",
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/ReadyReservation" }
           }
         }
       }
