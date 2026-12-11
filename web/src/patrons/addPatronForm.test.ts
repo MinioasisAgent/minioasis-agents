@@ -256,6 +256,8 @@ describe("valuesAfterChange", () => {
     renewals: 2,
     renewalDays: 14,
     finePerDay: 0.2,
+    reservationsAllowed: 5,
+    pickupDays: 3,
   };
 
   test("a change that the form makes itself is checked again at once (FE-007)", () => {
@@ -412,6 +414,8 @@ const type = (id: string, enrolmentFee: number): PatronType => ({
   renewals: null,
   renewalDays: null,
   finePerDay: null,
+  reservationsAllowed: null,
+  pickupDays: null,
 });
 const group: PatronGroup = { id: "FAMILY", name: "Family" };
 const masked: Failure = { kind: "internal", status: 503, traceId: "t1" };

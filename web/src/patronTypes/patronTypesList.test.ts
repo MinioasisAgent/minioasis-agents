@@ -20,6 +20,8 @@ const saved: PatronType = {
   renewals: 2,
   renewalDays: 14,
   finePerDay: 0.5,
+  reservationsAllowed: 5,
+  pickupDays: 3,
 };
 const old: PatronType = { ...saved, bookLimit: 3 };
 
