@@ -31,7 +31,7 @@ The order below is a proposal. The maintainer decides it.
 | 017 | The patron's page, edited in place | `docs/briefs/017-patron-page.md` | The patron's details are always open for editing, and a check-out tab and the books on loan follow them. It replaces the edit page of brief 009. |
 | 019 | The copies list of "Add title" | `docs/briefs/019-copies-list.md` | Staff select copies with tick boxes and add rows with "Add copy". Each refused copy shows its reason on its own row, and the form stays open after a partial save. |
 | 010 | Titles list | `docs/briefs/010-titles-list.md` | This is the "Find a book" that briefs 012 and 013 wait for. Staff see every title in one paged list, newest first, without a total, because Koha's list of titles sends none. It replaces "Recently added titles". Built on 2026-12-10. |
-| 021 | Renew a loan | `docs/briefs/021-renew-a-loan.md` | The maintainer's choice of 2026-12-11. Each row of "Books on loan" on the patron's page gets a "Renew" button, and Koha sets the new due date. A "Renewals" column shows how many renewals the patron type allows. An overdue book, and the books of a patron whose membership has expired, cannot be renewed. |
+| 021 | Renew a loan | `docs/briefs/021-renew-a-loan.md` | The maintainer's choice of 2026-12-11. Staff renew on the patron's page with a button on each row of "Books on loan", with "Renew all", or by scanning a barcode in a "Renew" tab, and Koha sets the new due date. A "Renewals" column shows how many renewals the patron type allows. An overdue book, and the books of a patron whose membership has expired, cannot be renewed. |
 
 ## Ideas not yet scheduled
 
@@ -44,7 +44,6 @@ The maintainer orders these. None is approved.
 - **A health endpoint,** for container and infrastructure monitoring.
 - **Item lookup by barcode,** and item status, availability, and location. Deferred from brief 001.
 - **Circulation and catalogue workflows,** for example reservations (holds).
-- **Renew every book of a patron at once** (deferred from brief 021).
 - **Barcode labels printed by Minioasis** (the maintainer, 2026-12-09, deferred from brief 013). On request, Minioasis generates a PDF of a given number of new, valid barcodes, for example for a zone such as zone A or zone B. Today staff scan pre-printed labels.
 - **Lookup of a title's details by ISBN,** for example from Google Books (deferred from brief 013). It would add an outside service.
 - **Overrides when lending** (deferred from brief 007): letting staff confirm a loan that Koha would allow with a confirmation, such as a book on loan to another member, a reserved book, or a member over the book limit.
