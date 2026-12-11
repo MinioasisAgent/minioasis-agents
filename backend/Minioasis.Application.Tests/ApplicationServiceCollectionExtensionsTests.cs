@@ -4,6 +4,7 @@ using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
+using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.UseCases;
@@ -50,6 +51,20 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IReturnBookUseCase), typeof(ReturnBookUseCase))]
     [InlineData(typeof(IListRecentReturnsUseCase), typeof(ListRecentReturnsUseCase))]
     public void Registers_each_loan_and_return_use_case_per_request(Type service, Type implementation)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
+        Assert.Equal(implementation, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(IListPatronReservationsUseCase), typeof(ListPatronReservationsUseCase))]
+    [InlineData(typeof(IPlaceReservationUseCase), typeof(PlaceReservationUseCase))]
+    [InlineData(typeof(ICancelReservationUseCase), typeof(CancelReservationUseCase))]
+    [InlineData(typeof(IListReadyReservationsUseCase), typeof(ListReadyReservationsUseCase))]
+    public void Registers_each_reservation_use_case_per_request(Type service, Type implementation)
     {
         var services = new ServiceCollection().AddApplication();
 
