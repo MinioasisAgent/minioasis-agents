@@ -1,0 +1,412 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Koha REST API",
+    "version": "1",
+    "license": {
+      "name": "GPL v3,",
+      "url": "https://www.gnu.org/licenses/gpl.txt"
+    },
+    "contact": {
+      "name": "Koha Development Team",
+      "url": "https://koha-community.org/"
+    },
+    "description": "## Background\n\nThe API supports two sets of endpoints, one targetted at library staff and the other at at library users.\n\nThose endpoints under the `/public` path are aimed at delivering functionality tailored to library users and offer\na more restricted set of functions, overrides and data in thier responses for data privacy and library policy\nreasons. Many of these endpoints do not require authentication for fetching public data, though an authenticated\nsession will expose additional options and allow users to see more data where it is part of their own record.\n\nAll other endpoints are targetted at the staff interface level and allow for additional functionality and a more\nunrestricted view of data.  These endpoints, however, have a level of redaction built in for resources that the\napi consumer should not have access to.  For example, user data for users who do not belong to the same library\nor library group of your api user will be reduced to just minimum neccesary for a valid response. Object keys will\nbe consistent for all responses, but their values may be removed depending on access.\n\n## Authentication\n\nThe API supports the following authentication mechanisms\n\n* HTTP Basic authentication\n* OAuth2 (client credentials grant)\n* Cookie-based\n\nBoth _Basic authentication_ and the _OAuth2_ flow, need to be enabled\nby system preferences.\n\n## Authorization\n\nThe API uses existing user profiles to restrict access to resources based on user permissions and the library the\nAPI user is assigned to.  This may result, at times, in resources being returned in a redacted form with all keys\npresent but sensative values nulled.\n\nWe do not yet support OAuth Scopes or the Authorization Code grant flow.\n\n## Errors\n\nThe API uses standard HTTP status codes to indicate the success or failure\nof the API call. The body of the response will be JSON in the following format:\n\n```\n{\n  \"error\": \"Current settings prevent the passed due date to be applied\",\n  \"error_code\": \"invalid_due_date\"\n}\n```\n\nNote: Some routes might offer additional attributes in their error responses but that\"s\nsubject to change and thus not documented.\n\n## Filtering responses\n\nThe API allows for some advanced response filtering using a JSON based query syntax. The\nquery can be added to the requests:\n\n* as a query parameter `q=`\n* in the request body\n\nFor simple field equality matches we can use `{ \"fieldname\": \"value\" }` where the fieldname\nmatches one of the fields as described in the particular endpoints response object.\n\nWe can refine that with more complex matching clauses by nesting a the clause into the\nobject; `{ \"fieldname\": { \"clause\": \"value\" } }`.\n\nAvailable matching clauses include `=`, `!=`, `<`, `>`, `<=`, `>=` and `-not`. We also support `-like`\nand `-not_like` string comparisons with `%` used to denote wildcards, thus you can pass\n`{ \"fieldname\": { \"-like\": \"value%\" } }` to do a 'starts with' string match for example.\n\nWe can filter on multiple fields by adding them to the JSON respresentation. Adding at `HASH`\nlevel will result in an \"AND\" query, whilst combinding them in an `ARRAY` will result in an\n\"OR\" query: `{ \"field1\": \"value2\", \"field2\": \"value2\" }` will filter the response to only those\nresults with both field1 containing value2 AND field2 containing value2 for example.\n\nThere is a collection of special operators also available to you, including:\n\n* `-in` - Expects an array of values to perform an OR match against\n* `-not_in` - Expects an array of values to perform a NOR match against\n* `-between` - Expects two values which the value of the field is expected to fall between\n* `-not_between` - Expects two values which the value of the field is expected to fall outside of\n* `-ident` - Expects a second field name to match the two field values against\n* `-regexp` - Expects a perl compatible regular expression for which the value should match\n\nLogic and nesting is also supported and you may use `-and` and `-or` to change the logic of an ARRAY\nor HASH as described above.\n\nAdditionally, if you are requesting related data be embedded into the response one can query\non the related data using dot notation in the field names.\n\n### Examples\n\nThe following request would return any patron with firstname \"Henry\" and lastname \"Acevedo\";\n\n`curl -u koha:koha --request GET \"http://127.0.0.1:8081/api/v1/patrons/\" --data-raw '{ \"surname\": \"Acevedo\", \"firstname\": \"Henry\" }'`\n\nThe following request would return any patron whose lastname begins with \"Ace\";\n\n`curl -u koha:koha --request GET \"http://127.0.0.1:8081/api/v1/patrons/\" --data-raw '{ \"surname\": { \"-like\": \"Ace%\" }'`\n\nThe following request would return any patron whose lastname is \"Acevedo\" OR \"Bernardo\"\n\n`curl -u koha:koha --request GET \"http://127.0.0.1:8081/api/v1/patrons/\" --data-raw '{ \"surname\": [ \"Acevedo\", \"Bernardo\" ] }'`\n\nThe following request embeds the related patron extended attributes data and filters on it.\n\n`curl -u koha:koha =--request GET 'http://127.0.0.1:8081/api/v1/patrons/' --header 'x-koha-embed: extended_attributes' --data-raw '{ \"extended_attributes.code\": \"internet\", \"extended_attributes.attribute\": \"1\" }'`\n\n## Special headers\n\n### x-koha-embed\n\nThis optional header allows the api consumer to request additional related data\nto be returned in the api response.  It also allows for cross referencing in the\nqueries as described above. It accepts a comma delimited list of relation names.\n\nRelations may on occasion also support dot delimited nesting to allow traversal.\n\n### x-koha-library\n\nThis optional header should be passed to give your api request a library\ncontext; If it is not included in the request, then the request context\nwill default to using your api comsumer\"s assigned home library.\n"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/sysprefs": {
+      "get": {
+        "x-mojo-to": "Sysprefs#list_sysprefs",
+        "operationId": "listSysprefs",
+        "tags": [
+          "sysprefs"
+        ],
+        "summary": "List system preferences",
+        "parameters": [
+          {
+            "description": "variable",
+            "in": "query",
+            "name": "variable",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/match"
+          },
+          {
+            "$ref": "#/components/parameters/order_by"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/q_param"
+          },
+          {
+            "$ref": "#/components/parameters/request_id_header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of system preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/syspref"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request. Possible `error_code` attribute values:\n\n  * `invalid_query`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n* `internal_server_error`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "parameters": "manage_sysprefs"
+          }
+        },
+        "description": "**Required permissions:**\n- `parameters`: `manage_sysprefs`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "match": {
+        "description": "Matching criteria",
+        "in": "query",
+        "name": "_match",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contains",
+            "exact",
+            "starts_with",
+            "ends_with"
+          ]
+        }
+      },
+      "order_by": {
+        "description": "Sorting criteria",
+        "in": "query",
+        "name": "_order_by",
+        "required": false,
+        "style": "form",
+        "explode": false,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "page": {
+        "description": "Page number, for paginated object listing",
+        "in": "query",
+        "name": "_page",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "per_page": {
+        "description": "Page size, for paginated object listing",
+        "in": "query",
+        "name": "_per_page",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "q_param": {
+        "description": "Query filter sent as a request parameter",
+        "in": "query",
+        "name": "q",
+        "required": false,
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "request_id_header": {
+        "description": "Request id header",
+        "in": "header",
+        "name": "x-koha-request-id",
+        "required": false,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    },
+    "schemas": {
+      "checkin_policy": {
+        "type": "object",
+        "description": "Policy of the check-in module, present when the policy `module` is `checkin`",
+        "properties": {
+          "exempt_fine": {
+            "type": "boolean",
+            "description": "Overdue fines can be forgiven on return (fines are charged and the user can write them off)"
+          },
+          "fine_notify_at_checkin": {
+            "type": "boolean",
+            "description": "The patron balance is shown after the check-in"
+          },
+          "forgive_hold_fees": {
+            "type": "boolean",
+            "description": "Charges for manually expired holds can be forgiven (a charge is configured and the user can write it off)"
+          },
+          "specify_return_date": {
+            "type": "boolean",
+            "description": "A return date can be specified for the check-in"
+          },
+          "dropbox_mode": {
+            "type": "boolean",
+            "description": "Book drop mode is available"
+          },
+          "dropbox_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Effective return date used in book drop mode"
+          },
+          "anonymous_patron_id": {
+            "description": "Internal identifier of the anonymous patron, used to recognise anonymized checkouts",
+            "nullable": true,
+            "type": "integer"
+          },
+          "confirm_item_parts": {
+            "type": "boolean",
+            "description": "Items with accompanying materials require a confirmation"
+          },
+          "holds_auto_fill": {
+            "type": "boolean",
+            "description": "Holds are automatically filled on check-in"
+          },
+          "holds_auto_fill_print_slip": {
+            "type": "boolean",
+            "description": "The hold slip is printed when a hold is automatically filled"
+          },
+          "waiting_notify_at_checkin": {
+            "type": "boolean",
+            "description": "Other holds waiting for the patron are shown after the check-in"
+          },
+          "display_hold_groups": {
+            "type": "boolean",
+            "description": "Hold group information is shown for holds found on check-in"
+          },
+          "recalls_enabled": {
+            "type": "boolean",
+            "description": "Recalls are enabled"
+          },
+          "transfers_block": {
+            "type": "boolean",
+            "description": "Transfers must be acted on before checking in other items"
+          },
+          "auto_confirm_transfer": {
+            "type": "boolean",
+            "description": "Transfers are confirmed without asking"
+          },
+          "show_all_checkins": {
+            "type": "boolean",
+            "description": "Items that were not checked out are listed too"
+          },
+          "max_returned_items": {
+            "type": "integer",
+            "description": "Maximum number of checked in items to list"
+          },
+          "block_return_withdrawn": {
+            "type": "boolean",
+            "description": "Withdrawn items cannot be checked in"
+          },
+          "block_return_lost": {
+            "type": "boolean",
+            "description": "Lost items cannot be checked in"
+          }
+        },
+        "required": [
+          "exempt_fine",
+          "fine_notify_at_checkin",
+          "forgive_hold_fees",
+          "specify_return_date",
+          "dropbox_mode",
+          "dropbox_date",
+          "anonymous_patron_id",
+          "confirm_item_parts",
+          "holds_auto_fill",
+          "holds_auto_fill_print_slip",
+          "waiting_notify_at_checkin",
+          "display_hold_groups",
+          "recalls_enabled",
+          "transfers_block",
+          "auto_confirm_transfer",
+          "show_all_checkins",
+          "max_returned_items",
+          "block_return_withdrawn",
+          "block_return_lost"
+        ],
+        "additionalProperties": false
+      },
+      "error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "description": "Error message",
+            "type": "string"
+          },
+          "error_code": {
+            "description": "Error code",
+            "type": "string"
+          },
+          "policy": {
+            "description": "Current module policy for the user. Returned when the request was\nrefused because of it, so clients can refresh their view of it.\n",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/module_policy"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "module_policy": {
+        "type": "object",
+        "description": "Policy of a Koha module for the current user and library: what the module\nUI should offer, as the intersection of system preferences, user permissions\nand library context. It is informational, for clients to adapt the UI to it.\nThe server enforces every action regardless of it.\n",
+        "properties": {
+          "module": {
+            "type": "string",
+            "enum": [
+              "checkin"
+            ],
+            "description": "Module the policy applies to. The module-specific policy is returned in the attribute named after it."
+          },
+          "global": {
+            "$ref": "#/components/schemas/module_policy_global"
+          },
+          "checkin": {
+            "$ref": "#/components/schemas/checkin_policy"
+          }
+        },
+        "required": [
+          "module",
+          "global"
+        ],
+        "additionalProperties": false
+      },
+      "module_policy_global": {
+        "type": "object",
+        "description": "Policy keys common to all modules",
+        "properties": {
+          "audio_alerts": {
+            "type": "boolean",
+            "description": "Audio alerts are enabled"
+          },
+          "catalog_concerns": {
+            "type": "boolean",
+            "description": "Catalog concerns can be reported"
+          }
+        },
+        "required": [
+          "audio_alerts",
+          "catalog_concerns"
+        ],
+        "additionalProperties": false
+      },
+      "syspref": {
+        "type": "object",
+        "properties": {
+          "variable": {
+            "type": "string",
+            "description": "name of the syspref"
+          },
+          "value": {
+            "description": "value of the syspref",
+            "type": "string"
+          },
+          "options": {
+            "description": "the possible values",
+            "nullable": true,
+            "type": "string"
+          },
+          "explanation": {
+            "description": "explanation of the pref",
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "description": "type of the pref",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "variable",
+          "value"
+        ]
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@
 
 # 023 — Reservations
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each reservation, cancellation, and save of a patron type is one Koha request that either succeeds or changes nothing, a repeated reservation is refused, and no money is involved.
 - **Changes data in Koha:** yes
 - **Related briefs:** 004 (the patron types page), 007 (check out a reserved book), 008 (a returned book is set aside), 010 (the title search), 017 and 020 (the patron's page).

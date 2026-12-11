@@ -406,6 +406,38 @@
     "title": "Copy not removed",
     "detail": "Koha did not remove this copy. Ask the maintainer."
   },
+  "fines.invalid_identifier": {
+    "title": "Invalid charge identifier",
+    "detail": "The charge identifier must be a valid positive identifier."
+  },
+  "fines.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "fines.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object with the amount to pay."
+  },
+  "fines.charge_not_found": {
+    "title": "Charge not found",
+    "detail": "This patron has no such charge."
+  },
+  "fines.nothing_owed": {
+    "title": "Nothing owed",
+    "detail": "This patron owes nothing."
+  },
+  "fines.amount_changed": {
+    "title": "Amount changed",
+    "detail": "This patron now owes {amount}. Check the charges and pay again."
+  },
+  "fines.already_settled": {
+    "title": "Already settled",
+    "detail": "This charge has already been paid or waived."
+  },
+  "fines.unapplied_credit": {
+    "title": "Credit not applied",
+    "detail": "This patron has {amount} of credit that Koha has not set against the charges. Tell the maintainer."
+  },
   "reservations.invalid_identifier": {
     "title": "Invalid identifier",
     "detail": "The identifier must be a valid positive identifier."
