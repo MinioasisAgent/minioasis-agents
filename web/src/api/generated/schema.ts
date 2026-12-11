@@ -2218,7 +2218,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description patrons.not_found: Koha has no patron with this number. renewals.not_on_loan: the patron has no current loan of this item, or Koha no longer holds the loan when it is renewed (brief 021, rule 4). Nothing is renewed. */
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.not_on_loan: the patron has no current loan of this item, or Koha no longer holds the loan when it is renewed (brief 021, rule 5). Nothing is renewed. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2342,7 +2342,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description patrons.not_found: Koha has no patron with this number. renewals.book_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. renewals.not_on_loan: the patron has no current loan of this book, or Koha no longer holds the loan when it is renewed (brief 021, rule 4). Nothing is renewed. */
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.book_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. renewals.not_on_loan: the patron has no current loan of this book, or Koha no longer holds the loan when it is renewed (brief 021, rule 5). Nothing is renewed. */
             404: {
                 headers: {
                     [name: string]: unknown;
