@@ -38,7 +38,7 @@ const columns: TableColumn[] = [
   { key: "name", header: "Name, gender and IC", width: 240 },
   { key: "mobile", header: "Mobile", width: 124 },
   { key: "patronType", header: "Patron type", width: 140 },
-  { key: "membership", header: "Membership", width: 200 },
+  { key: "membership", header: "Membership", width: 232 },
   { key: "note", header: "Note", width: 220 },
   { key: "status", header: "Status", width: 96 },
 ];

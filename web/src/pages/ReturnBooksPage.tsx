@@ -46,8 +46,8 @@ const returnColumns: TableColumn[] = [
   { key: "cover", header: "Cover", width: 114 },
   { key: "returned", header: "Returned", width: 160 },
   { key: "title", header: "Title", width: 320 },
-  { key: "barcode", header: "Barcode", width: 140 },
-  { key: "patron", header: "Patron", width: 220 },
+  { key: "barcode", header: "Barcode", width: 208 },
+  { key: "patron", header: "Patron", width: 256 },
   { key: "dueDate", header: "Due date", width: 120 },
 ];
 

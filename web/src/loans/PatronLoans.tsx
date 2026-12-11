@@ -231,7 +231,7 @@ const loanColumns: TableColumn[] = [
   { key: "number", header: "#", width: 48, className: "text-right" },
   { key: "cover", header: "Cover", width: 114 },
   { key: "title", header: "Title", width: 360 },
-  { key: "barcode", header: "Barcode", width: 140 },
+  { key: "barcode", header: "Barcode", width: 208 },
   { key: "checkoutDate", header: "Checkout date", width: 130 },
   { key: "dueDate", header: "Due date", width: 120 },
   { key: "state", header: "State", width: 120 },
