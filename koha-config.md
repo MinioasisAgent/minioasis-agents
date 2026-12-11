@@ -201,3 +201,14 @@ Needed by brief 023 (`docs/briefs/023-reservations.md`). Section 5 already requi
 | The nightly job `cancel_expired_holds.pl` | The server's daily cron | Runs every day | The Debian package's daily cron (`debian/koha-core.koha-common.cron.daily`) runs it for every enabled Koha. Without it, a reservation that is ready for pickup is never cancelled. |
 
 Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm`, `C4/Reserves.pm` (`CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. On the test Koha (2026-12-11), `HoldsAutoFill` is on; the default rule has "Holds per record" 1 and "Holds allowed (total)" 10; `ReservesMaxPickUpDelay` is 7; and `ExpireReservesMaxPickUpDelay` and `ExpireReservesAutoFill` are off. Not yet seen on the test Koha; whether its server runs the nightly job is not known.
+
+## 11. Catalogue lists
+
+Needed by brief 026 (`docs/briefs/026-catalogue-lists.md`).
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| The service account's permissions | The patron's page, More, Set permissions | `acquisition: vendors_manage`. A superlibrarian has it. | Minioasis keeps the publisher and source lists as Koha vendors, through `GET`, `POST`, and `DELETE` on `/acquisitions/vendors`. |
+| The vendors of the type `Publisher` and of the type `Source` | Acquisitions, Vendors | Staff keep them on the page "Catalogue lists". The maintainer does not edit them in Koha. | A vendor of another type never appears in Minioasis. A vendor that the maintainer gives one of these two types appears in its list. |
+
+Confirmed on the test Koha (Koha 26.11, 2026-12-11): the service account created, filtered by `type` and `name`, paged with `X-Total-Count`, and deleted vendors. The test Koha held no vendor before the check and holds none after it.
