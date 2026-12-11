@@ -79,7 +79,6 @@ function details({
 } = {}) {
   return renderToStaticMarkup(
     createElement(PatronDetailsFields, {
-      busy: false,
       values: formValuesOfRecord(record, [adult], [family]),
       problems,
       invalidField,
@@ -100,37 +99,40 @@ const button = (html: string, text: string) =>
   new RegExp(`(<button\\b[^>]*>)${text}</button>`).exec(html)?.[1] ?? "";
 
 const disabled = (tag: string) => /\sdisabled[=\s>]/.test(tag);
-const readOnly = (tag: string) => /\sreadOnly[=\s>]/.test(tag);
 
-test("before the record arrives, the fields are empty and read-only, both buttons are disabled, and no Loading… shows (step 9)", () => {
+test("before the record arrives, the summary card shows its labels without values, Edit is disabled, and no Loading… shows (step 5)", () => {
   const html = firstRender();
 
   expect(html).toContain(">Patron</h1>");
   expect(html).not.toContain("Loading");
-  expect(disabled(button(html, "Discard changes"))).toBe(true);
-  expect(disabled(button(html, "Save changes"))).toBe(true);
-  expect(html).not.toContain("No changes to save.");
-
-  const fields = /aria-label="Patron details"[^>]*>(.*?)<\/section>/.exec(
-    html,
-  )?.[1];
-  expect(fields).toBeDefined();
-  const textFields = openingTags(fields ?? "", "input").filter(
-    (tag) => !tag.includes('type="radio"') && !tag.includes("aria-hidden"),
+  const card =
+    /aria-label="Patron summary"[^>]*>(.*?)<\/section>/.exec(html)?.[1] ?? "";
+  const labels = [...card.matchAll(/<dt\b[^>]*>([^<]*)<\/dt>/g)].map(
+    (match) => match[1],
   );
-  expect(textFields.length).toBe(14);
-  expect(textFields.every((tag) => tag.includes('value=""'))).toBe(true);
-  expect(textFields.every(readOnly)).toBe(true);
-  expect(fields).toContain('aria-busy="true"');
+  expect(labels).toEqual([
+    "Status",
+    "Card",
+    "Name",
+    "Membership",
+    "Patron type",
+    "Group",
+  ]);
+  expect(card).not.toMatch(/<dd\b[^>]*>[^<]/);
+  expect(card).toMatch(/>Note<\/span><p\b[^>]*><\/p>/);
+  expect(disabled(button(card, "<svg[^>]*>.*?</svg>Edit"))).toBe(true);
+  // The details are edited in the dialog, which is not open.
+  expect(html).not.toContain("Edit patron");
+  expect(
+    openingTags(html, "input").filter((tag) => !tag.includes("hidden")),
+  ).toHaveLength(1);
 });
 
-test("the page has no Edit link, and only the barcode is a form, so Enter in a detail saves nothing (steps 3 and 12)", () => {
+test("the page has no Edit link, and only the barcode is a form (brief 017, steps 3 and 12)", () => {
   const html = firstRender();
 
   expect(html).not.toContain("/edit");
-  expect(html).not.toMatch(/>Edit</);
   expect(openingTags(html, "form")).toHaveLength(1);
-  expect(button(html, "Save changes")).not.toMatch(/type="submit"/);
 });
 
 test("one tab, Check out, holds the barcode form, and Books on loan follows with its columns (steps 10 and 11)", () => {
@@ -153,7 +155,7 @@ test("one tab, Check out, holds the barcode form, and Books on loan follows with
   expect(html.indexOf('role="tabpanel"')).toBeLessThan(
     html.indexOf(">Books on loan</h2>"),
   );
-  const headings = [...html.matchAll(/<th\b[^>]*>([^<]*)<\/th>/g)].map(
+  const headings = [...html.matchAll(/<th\b[^>]*>([^<]*)</g)].map(
     (match) => match[1],
   );
   expect(headings).toEqual([

@@ -1,21 +1,28 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { emptyForm, type PatronFormValues } from "./addPatronForm";
-import { isPatronRecord, type PatronRecord } from "./answers";
 import {
-  canDiscard,
+  isPatronRecord,
+  type PatronGroup,
+  type PatronRecord,
+  type PatronType,
+} from "./answers";
+import {
   canSave,
-  cardLine,
+  closeEditAnswer,
   fieldMessageOfFailure,
   mayNotHaveBeenSavedLine,
-  membershipLine,
+  patronSummary,
   patronTitle,
   saveAnswerView,
   saveLine,
   type SaveState,
 } from "./patronPage";
 
-/** The top of the patron's page and the line beside its buttons (brief 017, part 2). */
+/**
+ * The summary card of the patron's page and its edit dialog (brief 020,
+ * part 2, steps 1 to 4, which keep brief 017, part 2, steps 3 to 7).
+ */
 
 const record: PatronRecord = {
   id: "42",
@@ -41,7 +48,20 @@ const record: PatronRecord = {
   expired: false,
 };
 
-describe("the top of the page (step 1)", () => {
+const adult: PatronType = {
+  id: "ADULT",
+  name: "Adult",
+  enrolmentFee: 10,
+  membershipMonths: 12,
+  bookLimit: 5,
+  loanDays: 14,
+  renewals: 2,
+  renewalDays: 14,
+  finePerDay: 0.2,
+};
+const family: PatronGroup = { id: "FAMILY", name: "Family" };
+
+describe("the summary card (step 1)", () => {
   test("the title is the last name, the first name, and the Chinese name", () => {
     expect(patronTitle(record)).toBe("Tan, Mei Ling 陈美玲");
     expect(patronTitle({ ...record, chineseName: null })).toBe("Tan, Mei Ling");
@@ -60,17 +80,61 @@ describe("the top of the page (step 1)", () => {
     ).toBe("Patron");
   });
 
-  test("the card number has at least four digits, and a dash when Koha holds none", () => {
-    expect(cardLine(record)).toBe("Card 0123");
-    expect(cardLine({ ...record, cardNumber: "12345" })).toBe("Card 12345");
-    expect(cardLine({ ...record, cardNumber: null })).toBe("Card —");
+  test("shows the card, the name, the membership, the patron type and group by name, and the note", () => {
+    expect(
+      patronSummary(
+        { ...record, note: "Prefers large print.\nCall first." },
+        [adult],
+        [family],
+      ),
+    ).toEqual({
+      card: "0123",
+      name: "Tan, Mei Ling 陈美玲",
+      membership: "2026-12-04 to 2027-06-30",
+      patronType: "Adult",
+      group: "Family",
+      note: "Prefers large print.\nCall first.",
+    });
   });
 
-  test("the membership runs from the date enrolled to the expiry date", () => {
-    expect(membershipLine(record)).toBe("Membership 2026-12-04 to 2027-06-30");
-    expect(membershipLine({ ...record, dateEnrolled: null })).toBe(
-      "Membership — to 2027-06-30",
+  test("the card number has at least four digits", () => {
+    expect(
+      patronSummary({ ...record, cardNumber: "12345" }, [adult], [family]).card,
+    ).toBe("12345");
+  });
+
+  test("a value that Koha does not hold is a dash", () => {
+    const summary = patronSummary(
+      {
+        ...record,
+        cardNumber: null,
+        firstName: null,
+        lastName: null,
+        chineseName: null,
+        dateEnrolled: null,
+        patronTypeId: null,
+        groupId: null,
+        note: "",
+      },
+      [adult],
+      [family],
     );
+
+    expect(summary).toEqual({
+      card: "—",
+      name: "—",
+      membership: "— to 2027-06-30",
+      patronType: "—",
+      group: "—",
+      note: "—",
+    });
+  });
+
+  test("a patron type or group that is not in its list is shown by its code", () => {
+    const summary = patronSummary(record, [], []);
+
+    expect(summary.patronType).toBe("ADULT");
+    expect(summary.group).toBe("FAMILY");
   });
 
   test("a record without Koha's expired value is no usable answer", () => {
@@ -83,24 +147,16 @@ describe("the top of the page (step 1)", () => {
   });
 });
 
-describe("the two buttons and their line (steps 4 to 6, FE-007)", () => {
-  const loaded: SaveState = {
-    hasRecord: true,
-    saving: false,
-    saved: false,
-    changed: 0,
-    valid: true,
-  };
+describe("Save changes and its line (step 2, and brief 017, steps 4 and 5, FE-007)", () => {
+  const loaded: SaveState = { saving: false, changed: 0, valid: true };
 
-  test("with no change, both buttons are disabled and the line says No changes to save.", () => {
+  test("with no change, Save changes is disabled and the line says No changes to save.", () => {
     expect(canSave(loaded)).toBe(false);
-    expect(canDiscard(loaded)).toBe(false);
     expect(saveLine(loaded)).toBe("No changes to save.");
   });
 
-  test("a valid change enables both buttons and is counted", () => {
+  test("a valid change enables Save changes and is counted", () => {
     expect(canSave({ ...loaded, changed: 1 })).toBe(true);
-    expect(canDiscard({ ...loaded, changed: 1 })).toBe(true);
     expect(saveLine({ ...loaded, changed: 1 })).toBe(
       "1 change is ready to save.",
     );
@@ -109,11 +165,10 @@ describe("the two buttons and their line (steps 4 to 6, FE-007)", () => {
     );
   });
 
-  test("a change with an invalid field disables Save changes, but not Discard changes", () => {
+  test("a change with an invalid field disables Save changes", () => {
     const invalid = { ...loaded, changed: 2, valid: false };
 
     expect(canSave(invalid)).toBe(false);
-    expect(canDiscard(invalid)).toBe(true);
     expect(saveLine(invalid)).toBe("Correct the fields marked in red to save.");
   });
 
@@ -124,30 +179,22 @@ describe("the two buttons and their line (steps 4 to 6, FE-007)", () => {
 
   test("while saving, the line says Saving…", () => {
     expect(saveLine({ ...loaded, saving: true, changed: 1 })).toBe("Saving…");
-    expect(saveLine({ ...loaded, hasRecord: false, saving: true })).toBe(
-      "Saving…",
-    );
+  });
+});
+
+describe("closing the edit dialog (step 4)", () => {
+  test("without a change, Cancel, Escape, and the close button close the dialog", () => {
+    expect(closeEditAnswer({ saving: false, changed: 0 })).toBe("close");
   });
 
-  test("after a save, the line says Changes saved. until a field changes", () => {
-    expect(saveLine({ ...loaded, saved: true })).toBe("Changes saved.");
-    expect(saveLine({ ...loaded, saved: true, changed: 1 })).toBe(
-      "1 change is ready to save.",
-    );
+  test("with a changed field, they first ask Discard your changes?", () => {
+    expect(closeEditAnswer({ saving: false, changed: 1 })).toBe("ask");
+    expect(closeEditAnswer({ saving: false, changed: 4 })).toBe("ask");
   });
 
-  test("when the read after a save fails, the line still says Changes saved.", () => {
-    expect(saveLine({ ...loaded, hasRecord: false, saved: true })).toBe(
-      "Changes saved.",
-    );
-  });
-
-  test("before the record arrives, both buttons are disabled and the line says nothing (step 9)", () => {
-    const loading = { ...loaded, hasRecord: false };
-
-    expect(canSave(loading)).toBe(false);
-    expect(canDiscard(loading)).toBe(false);
-    expect(saveLine(loading)).toBeUndefined();
+  test("while a save runs, the dialog cannot be closed", () => {
+    expect(closeEditAnswer({ saving: true, changed: 1 })).toBe("stay");
+    expect(closeEditAnswer({ saving: true, changed: 0 })).toBe("stay");
   });
 });
 
@@ -208,7 +255,7 @@ describe("a refused save names its field (step 7)", () => {
   });
 });
 
-describe("the answer to a save (steps 6 and 7, and brief 009, step 8)", () => {
+describe("the answer to a save (step 3, brief 017, steps 6 and 7, and brief 009, step 8)", () => {
   // What the fields hold when staff press Save changes: one field differs
   // from the record.
   const typed: PatronFormValues = {
@@ -217,22 +264,10 @@ describe("the answer to a save (steps 6 and 7, and brief 009, step 8)", () => {
     lastName: "Tan",
     ic: "900101011234",
   };
-  // The line beside the buttons once the answer is shown, with the one
-  // change that the fields still hold after a failure.
-  const lineAfter = (saved: boolean) =>
-    saveLine({
-      hasRecord: true,
-      saving: false,
-      saved,
-      changed: saved ? 0 : 1,
-      valid: true,
-    });
-
-  test("a saved patron is read again, and the line says Changes saved.", () => {
+  test("a saved patron is read again, and the dialog closes", () => {
     const view = saveAnswerView({ ok: true, data: undefined }, typed);
 
-    expect(view).toEqual({ kind: "saved", saved: true });
-    expect(lineAfter(view.saved)).toBe("Changes saved.");
+    expect(view).toEqual({ kind: "saved" });
   });
 
   const invalidIc: Failure = {
@@ -261,12 +296,11 @@ describe("the answer to a save (steps 6 and 7, and brief 009, step 8)", () => {
     ["an IC that another patron has", icTaken, "ic"],
     ["a deleted patron", notFound, undefined],
   ])(
-    "after %s, the panel shows the failure alone, the fields keep what staff typed, and the line does not say Changes saved.",
+    "after %s, the dialog stays open, the panel shows the failure alone, and the fields keep what staff typed",
     (_, failure, field) => {
       const view = saveAnswerView({ ok: false, failure }, typed);
 
       expect(view.kind).toBe("refused");
-      expect(lineAfter(view.saved)).toBe("1 change is ready to save.");
       if (view.kind === "saved") {
         return;
       }
@@ -296,12 +330,11 @@ describe("the answer to a save (steps 6 and 7, and brief 009, step 8)", () => {
     ],
     ["no answer", noAnswer],
   ])(
-    "after %s, the panel adds that the changes may not have been saved, the fields keep what staff typed, and the line does not say Changes saved.",
+    "after %s, the dialog stays open, the panel adds that the changes may not have been saved, and the fields keep what staff typed",
     (_, failure) => {
       const view = saveAnswerView({ ok: false, failure }, typed);
 
       expect(view.kind).toBe("failed");
-      expect(lineAfter(view.saved)).toBe("1 change is ready to save.");
       if (view.kind === "saved") {
         return;
       }

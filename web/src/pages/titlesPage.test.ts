@@ -81,7 +81,7 @@ test("the titles list draws the field, the order line, Add title, and the table'
     "Copies",
     "Added",
   ]) {
-    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}</th>`));
+    expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}<`));
   }
   expect(html).not.toContain("<td");
   expect(html).not.toMatch(/\sdisabled[=\s>]/);

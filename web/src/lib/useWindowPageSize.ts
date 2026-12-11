@@ -1,14 +1,5 @@
 import { useEffectEvent, useLayoutEffect, type RefObject } from "react";
-import { rowsThatFit } from "./paging";
-
-/** The height of a table's heading row and its line (brief 015, part 2, step 2). */
-const headingRowHeight = 41;
-
-/**
- * The space below the last row: the table's border, the gap, the paging line
- * with its buttons, and the page's bottom padding.
- */
-const spaceBelowRows = 73;
+import { windowPageSize } from "./paging";
 
 /**
  * Tells `onPageSize` how many rows of `rowHeight` pixels fit between the top
@@ -34,13 +25,7 @@ export function useWindowPageSize(
       }
       height = window.innerHeight;
       const listTop = element.getBoundingClientRect().top + window.scrollY;
-      report(
-        rowsThatFit(
-          listTop + headingRowHeight,
-          height - spaceBelowRows,
-          rowHeight,
-        ),
-      );
+      report(windowPageSize(listTop, height, rowHeight));
     }
 
     measure();

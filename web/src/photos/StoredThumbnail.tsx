@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { StoredImage } from "./storedPhoto";
+import { thumbnailHeight, thumbnailWidth } from "./thumbnailSize";
 
 /** What the cell shows. A photo is shown from an object URL in memory. */
 type View =
@@ -10,10 +11,10 @@ type View =
 
 /**
  * The photo cell of a list's row: a cover (brief 012, part 2, step 7) or a
- * portrait (brief 018, part 2, step 8), in a small grey box 40px high
- * (brief 015, part 2, step 2). Without a photo, the box widens to fit its line
- * of text. Each cell loads its own thumbnail, so a failure affects only its
- * own cell. `load` must be the same function on every render.
+ * portrait (brief 018, part 2, step 8), in a grey box of 90 × 120 pixels
+ * (brief 020, part 2, step 8). The tiles without a photo have the same size.
+ * Each cell loads its own thumbnail, so a failure affects only its own cell.
+ * `load` must be the same function on every render.
  */
 export function StoredThumbnail<Id extends string | null>({
   id,
@@ -62,10 +63,14 @@ export function StoredThumbnail<Id extends string | null>({
   const view: View = loaded?.id === id ? loaded.view : { kind: "loading" };
 
   return (
-    // A block-level box of a fixed 40px height, so that every state gives the
-    // row the same height, which the page size relies on (FE-008). An inline
-    // box would sit on the text's baseline and make the row taller.
-    <div className="flex h-10 w-fit min-w-8 items-center justify-center overflow-hidden rounded-sm border border-border bg-muted">
+    // A block-level box of a fixed size, so that every state gives the row
+    // the same height, which the page size relies on (`thumbnailRowHeight`,
+    // FE-008). An inline box would sit on the text's baseline and make the
+    // row taller.
+    <div
+      className="flex items-center justify-center overflow-hidden rounded-sm border border-border bg-muted"
+      style={{ width: thumbnailWidth, height: thumbnailHeight }}
+    >
       {view.kind === "photo" && (
         <img
           src={view.url}
@@ -85,7 +90,7 @@ export function StoredThumbnail<Id extends string | null>({
 
 function BoxText({ children }: { children: string }) {
   return (
-    <span className="px-1.5 text-small whitespace-nowrap text-muted-foreground">
+    <span className="px-1.5 text-center text-small whitespace-normal text-muted-foreground">
       {children}
     </span>
   );
