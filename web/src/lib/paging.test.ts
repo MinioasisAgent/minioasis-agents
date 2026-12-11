@@ -16,9 +16,13 @@ describe("the page size that fits the window (FE-008)", () => {
     expect(rowsThatFit(300, 300 + 53 * 10, 53)).toBe(10);
   });
 
-  test("is at least 5 in a short window", () => {
-    expect(rowsThatFit(600, 700, 53)).toBe(5);
-    expect(rowsThatFit(800, 700, 53)).toBe(5);
+  test("is at least 3 in a short window", () => {
+    expect(rowsThatFit(600, 700, 53)).toBe(3);
+    expect(rowsThatFit(800, 700, 53)).toBe(3);
+  });
+
+  test("is 4 where 4 rows fit, above the minimum of 3", () => {
+    expect(rowsThatFit(300, 300 + 53 * 4, 53)).toBe(4);
   });
 
   test("is at most 100 in a very tall window", () => {
