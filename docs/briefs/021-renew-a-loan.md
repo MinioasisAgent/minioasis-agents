@@ -3,7 +3,7 @@
 
 # 021 — Renew a loan
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each renewal is one Koha request that either renews the loan or changes nothing, and Minioasis takes no money.
 - **Changes data in Koha:** yes
 - **Related briefs:** 004 (the renewals of a patron type), 007 (check out, the loan and its dates), 017 and 020 (the patron's page and "Books on loan"). The two new columns can be resized as `FE-009` says.
