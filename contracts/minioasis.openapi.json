@@ -1049,6 +1049,188 @@
         }
       }
     },
+    "/api/v1/patrons/{id}/loans/{itemId}/renewal": {
+      "post": {
+        "operationId": "renewLoan",
+        "summary": "Renew a patron's loan of one book",
+        "description": "Brief 021. Reads the patron and the patron's current loans, then renews the loan of this item with one write. Koha's overrides are never sent, so Koha's circulation rules and settings decide the new due date and which renewals are refused. Repeating the request after a lost answer is not harmless: if the first renewal succeeded, a repeat renews the loan again (brief 021, part 5).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha item number of the loan (Loan.itemId), valid under the rule for getItem's id. Otherwise the answer is 400 with the code renewals.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "232"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The loan is renewed. The answer is the renewed loan, with its new due date.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Loan"
+                },
+                "example": {
+                  "itemId": "232",
+                  "bibliographicRecordId": "233",
+                  "barcode": "MO-0001",
+                  "title": "The Little Prince",
+                  "checkoutDate": "2026-12-09",
+                  "dueDate": "2027-01-06",
+                  "overdue": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_identifier: the itemId is not a valid Koha item number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "renewals.invalid_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid item identifier",
+                  "detail": "The item identifier must be a valid positive identifier.",
+                  "code": "renewals.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number. renewals.not_on_loan: the patron has no current loan of this item, or Koha no longer holds the loan when it is renewed (brief 021, rule 3). Nothing is renewed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.not_found",
+                            "renewals.not_on_loan"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Not on loan",
+                  "detail": "This book is no longer on loan to this patron.",
+                  "code": "renewals.not_on_loan",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 4 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example \"Koha does not allow this renewal (item_denied_renewal). Tell the maintainer.\"",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "renewals.patron_expired",
+                            "renewals.limit_reached",
+                            "renewals.reserved",
+                            "renewals.overdue",
+                            "renewals.patron_blocked",
+                            "renewals.patron_owes",
+                            "renewals.too_soon",
+                            "renewals.refused"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Renewal limit reached",
+                  "detail": "This book has been renewed as many times as the patron type allows.",
+                  "code": "renewals.limit_reached",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/patrons/{id}/portrait": {
       "put": {
         "operationId": "putPatronPortrait",
