@@ -250,7 +250,7 @@ export interface paths {
         get?: never;
         /**
          * Set the limits of a patron type
-         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, and the fine per day of one patron type, as Koha circulation rules for that category, every library, and every item type. All five are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all five.
+         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). All seven are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
          */
         put: operations["setPatronTypeLimits"];
         post?: never;
@@ -783,7 +783,7 @@ export interface components {
              */
             enrolmentFeePayment: "none" | "recorded" | "not_confirmed";
         };
-        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the six values after enrolmentFee is null when Koha holds no usable value for it. */
+        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the eight values after enrolmentFee is null when Koha holds no usable value for it. */
         PatronType: {
             /** @description Koha's patron_category_id. */
             id: string;
@@ -803,6 +803,10 @@ export interface components {
             renewalDays: number | null;
             /** @description The overdue fine for each day: Koha's rule fine, when the rule lengthunit of the same entry is days and the rule chargeperiod of the same entry is 1. */
             finePerDay: number | null;
+            /** @description How many reservations a patron of this type may hold: Koha's rule reservesallowed (brief 023). */
+            reservationsAllowed: number | null;
+            /** @description How many days a book that is ready for pickup waits for the patron: Koha's rule holds_pickup_period (brief 023). */
+            pickupDays: number | null;
         };
         /** @description One group, which is an authorised value of Koha's category Bsort1. */
         PatronGroup: {
@@ -877,8 +881,12 @@ export interface components {
             renewalDays: number;
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
+            /** @description A whole number from 0 to 99. */
+            reservationsAllowed: number;
+            /** @description A whole number from 1 to 99. */
+            pickupDays: number;
         };
-        /** @description The five limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
+        /** @description The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         PatronTypeLimits: {
             /** @description A whole number from 1 to 99. */
             bookLimit: number;
@@ -890,6 +898,10 @@ export interface components {
             renewalDays: number;
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
+            /** @description A whole number from 0 to 99. */
+            reservationsAllowed: number;
+            /** @description A whole number from 1 to 99. */
+            pickupDays: number;
         };
         /** @description A patron search for one page (briefs 006 and 016, part 3). */
         PatronSearch: {
@@ -2696,7 +2708,9 @@ export interface operations {
                      *         "loanDays": 21,
                      *         "renewals": 2,
                      *         "renewalDays": 14,
-                     *         "finePerDay": 0.5
+                     *         "finePerDay": 0.5,
+                     *         "reservationsAllowed": 5,
+                     *         "pickupDays": 3
                      *       },
                      *       {
                      *         "id": "M5",
@@ -2707,7 +2721,9 @@ export interface operations {
                      *         "loanDays": null,
                      *         "renewals": null,
                      *         "renewalDays": null,
-                     *         "finePerDay": null
+                     *         "finePerDay": null,
+                     *         "reservationsAllowed": null,
+                     *         "pickupDays": null
                      *       }
                      *     ]
                      */
@@ -2742,14 +2758,16 @@ export interface operations {
                  *       "loanDays": 21,
                  *       "renewals": 2,
                  *       "renewalDays": 14,
-                 *       "finePerDay": 0.5
+                 *       "finePerDay": 0.5,
+                 *       "reservationsAllowed": 5,
+                 *       "pickupDays": 3
                  *     }
                  */
                 "application/json": components["schemas"]["NewPatronType"];
             };
         };
         responses: {
-            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the seven other values are the values of the request. No value is taken from Koha's answers. */
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the nine other values are the values of the request. No value is taken from Koha's answers. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2765,7 +2783,9 @@ export interface operations {
                      *       "loanDays": 21,
                      *       "renewals": 2,
                      *       "renewalDays": 14,
-                     *       "finePerDay": 0.5
+                     *       "finePerDay": 0.5,
+                     *       "reservationsAllowed": 5,
+                     *       "pickupDays": 3
                      *     }
                      */
                     "application/json": components["schemas"]["PatronType"];
@@ -2848,14 +2868,16 @@ export interface operations {
                  *       "loanDays": 21,
                  *       "renewals": 2,
                  *       "renewalDays": 14,
-                 *       "finePerDay": 0.5
+                 *       "finePerDay": 0.5,
+                 *       "reservationsAllowed": 5,
+                 *       "pickupDays": 3
                  *     }
                  */
                 "application/json": components["schemas"]["PatronTypeLimits"];
             };
         };
         responses: {
-            /** @description The five limits are set in Koha. There is no body. */
+            /** @description The seven limits are set in Koha. There is no body. */
             204: {
                 headers: {
                     [name: string]: unknown;
