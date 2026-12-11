@@ -24,6 +24,8 @@ const adult: PatronType = {
   renewals: 2,
   renewalDays: 14,
   finePerDay: 0.2,
+  reservationsAllowed: 5,
+  pickupDays: 3,
 };
 const family: PatronGroup = { id: "FAMILY", name: "Family" };
 

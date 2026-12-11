@@ -125,6 +125,8 @@ const adult: PatronType = {
   renewals: 2,
   renewalDays: 14,
   finePerDay: 0.2,
+  reservationsAllowed: 5,
+  pickupDays: 3,
 };
 
 test("the Change button of each row is never disabled, also while the list loads again", () => {
@@ -263,7 +265,7 @@ test("while the patron type form waits for its answer, it says Saving…, and it
 
   expect(html).toContain("Saving…");
   const inputs = openingTags(html, "input");
-  expect(inputs).toHaveLength(5);
+  expect(inputs).toHaveLength(7);
   expect(inputs.every(readOnly)).toBe(true);
   expect(button(html, "Close")).not.toBe("");
   expect(inputs.some(disabled)).toBe(false);
@@ -281,7 +283,7 @@ test("the empty Add patron type form is not read-only, shows no message, and its
 
   expect(html).not.toContain("Saving…");
   const inputs = openingTags(html, "input");
-  expect(inputs).toHaveLength(8);
+  expect(inputs).toHaveLength(10);
   expect(inputs.some(readOnly)).toBe(false);
   expect(html).not.toContain("This field is required.");
   expect(html).not.toContain('aria-invalid="true"');

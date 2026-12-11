@@ -63,14 +63,16 @@ import {
   type SaveState,
 } from "@/patrons/patronPage";
 import { StatusMark } from "@/patrons/StatusMark";
+import { PatronReservations } from "@/reservations/PatronReservations";
 import { changedFields, shownProblems } from "@/lib/saveButton";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
 
 /**
  * The patron's page, `/patrons/{id}` (brief 020, part 2, steps 1 to 6): the
  * summary card with the portrait, the patron's essential details, the note,
- * and "Edit", which opens the dialog "Edit patron"; below it, the tab "Check
- * out" with "Books on loan" (brief 017, steps 10 and 11). It also shows the
+ * and "Edit", which opens the dialog "Edit patron"; below it, the tabs "Check
+ * out" and "Reservations" (brief 023) with "Books on loan" (brief 017, steps
+ * 10 and 11). It also shows the
  * panels of a successful add (brief 003, part 2, step 4, and brief 018,
  * part 2, step 5).
  */
@@ -635,10 +637,15 @@ function EditPatronDialog({
   );
 }
 
+/** The tabs below the summary card, in their order. */
+const patronTabs = ["Check out", "Reservations"] as const;
+type PatronTab = (typeof patronTabs)[number];
+
 /**
- * The tab area below the summary card (brief 017, step 10). It has one tab, "Check out";
- * later briefs add renewal, reporting a loss, and fines. "Books on loan"
- * follows the tab's form (brief 017, step 11).
+ * The tab area below the summary card (brief 017, step 10): "Check out", and
+ * "Reservations" (brief 023, part 2). Later briefs add renewal, reporting a
+ * loss, and fines. "Books on loan" follows the tab area under every tab
+ * (brief 017, step 11). Only the chosen tab's panel is drawn.
  */
 function PatronActions({
   patronId,
@@ -649,25 +656,42 @@ function PatronActions({
   onLoansChanged: () => void;
   children: ReactNode;
 }) {
-  const tabId = useId();
-  const panelId = useId();
+  const idPrefix = useId();
+  const [chosen, setChosen] = useState<PatronTab>("Check out");
+  const tabId = (tab: PatronTab) =>
+    `${idPrefix}-tab-${String(patronTabs.indexOf(tab))}`;
+  const panelId = `${idPrefix}-panel`;
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
       <div role="tablist" className="flex gap-1 border-b border-border">
-        <button
-          type="button"
-          role="tab"
-          id={tabId}
-          aria-selected="true"
-          aria-controls={panelId}
-          className="-mb-px border-b-2 border-primary px-3 py-1.5 text-body font-semibold text-primary"
-        >
-          Check out
-        </button>
+        {patronTabs.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            id={tabId(tab)}
+            aria-selected={tab === chosen}
+            aria-controls={tab === chosen ? panelId : undefined}
+            onClick={() => {
+              setChosen(tab);
+            }}
+            className={
+              tab === chosen
+                ? "-mb-px border-b-2 border-primary px-3 py-1.5 text-body font-semibold text-primary"
+                : "-mb-px cursor-pointer border-b-2 border-transparent px-3 py-1.5 text-body text-muted-foreground hover:text-foreground"
+            }
+          >
+            {tab}
+          </button>
+        ))}
       </div>
-      <div role="tabpanel" id={panelId} aria-labelledby={tabId}>
-        <CheckOutBook patronId={patronId} onLoansChanged={onLoansChanged} />
+      <div role="tabpanel" id={panelId} aria-labelledby={tabId(chosen)}>
+        {chosen === "Check out" ? (
+          <CheckOutBook patronId={patronId} onLoansChanged={onLoansChanged} />
+        ) : (
+          <PatronReservations patronId={patronId} />
+        )}
       </div>
       {children}
     </div>
