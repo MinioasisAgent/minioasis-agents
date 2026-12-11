@@ -25,7 +25,10 @@ public sealed class PlaceReservationUseCaseTests
         ListTitleCopiesGatewayResult.Listed("The Little Prince", [ReservationRecords.Copy(1010)]);
 
     private static readonly PlaceReservationGatewayResult Placed = PlaceReservationGatewayResult.Placed(
-        ReservationRecords.Reservation(36, priority: 2) with { Title = null });
+        ReservationRecords.Reservation(36, priority: 2) with
+        {
+            Title = null
+        });
 
     [Fact]
     public async Task Places_the_reservation_and_returns_it_with_the_title_of_the_copies_and_its_place_in_the_queue()
