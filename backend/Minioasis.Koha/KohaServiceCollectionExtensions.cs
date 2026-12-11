@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
@@ -10,6 +11,7 @@ using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
+using Minioasis.Koha.Fines.Adapters;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
@@ -94,6 +96,8 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IDeleteTitleGateway, KohaDeleteTitleAdapter>();
         services.AddScoped<IUpdateCopyGateway, KohaUpdateCopyAdapter>();
         services.AddScoped<IDeleteCopyGateway, KohaDeleteCopyAdapter>();
+        services.AddScoped<IPatronAccountGateway, KohaPatronAccountAdapter>();
+        services.AddScoped<IFineEstimateGateway, KohaFineEstimateAdapter>();
         return services;
     }
 

@@ -117,6 +117,8 @@ test("before the record arrives, the summary card shows its labels without value
     "Membership",
     "Patron type",
     "Group",
+    "Owes",
+    "Late books",
   ]);
   expect(card).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(card).toMatch(/>Note<\/span><p\b[^>]*><\/p>/);
@@ -139,11 +141,11 @@ test("the tab Check out is chosen and holds the barcode form, Renew is beside it
   const html = firstRender();
 
   expect(html).toMatch(
-    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>Check out<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Renew<\/button>/,
+    /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>Check out<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Renew<\/button><button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Fines<\/button>/,
   );
   expect(
     openingTags(html, "button").filter((tag) => tag.includes('role="tab"')),
-  ).toHaveLength(2);
+  ).toHaveLength(3);
   const panel = /role="tabpanel"[^>]*>(.*?)<\/form>/.exec(html)?.[1] ?? "";
   expect(panel).toMatch(/<label\b[^>]*>Barcode<\/label>/);
   expect(

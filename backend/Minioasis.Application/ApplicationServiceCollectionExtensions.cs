@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Minioasis.Application.Covers.UseCases;
+using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
@@ -54,6 +55,12 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeleteTitleUseCase, DeleteTitleUseCase>();
         services.AddScoped<IUpdateCopyUseCase, UpdateCopyUseCase>();
         services.AddScoped<IDeleteCopyUseCase, DeleteCopyUseCase>();
+        services.AddScoped<FinesPatronReader>();
+        services.AddScoped<IGetPatronFinesUseCase, GetPatronFinesUseCase>();
+        services.AddScoped<IListPatronChargesUseCase, ListPatronChargesUseCase>();
+        services.AddScoped<IListPatronCreditsUseCase, ListPatronCreditsUseCase>();
+        services.AddScoped<IPayFinesUseCase, PayFinesUseCase>();
+        services.AddScoped<IWaiveChargeUseCase, WaiveChargeUseCase>();
         return services;
     }
 }

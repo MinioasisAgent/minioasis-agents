@@ -19,6 +19,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { finesTabLabel, payerName } from "@/fines/fines";
+import {
+  FinesTab,
+  finesSummaryRows,
+  usePatronFines,
+} from "@/fines/PatronFines";
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import { RenewBook, useRenewals, type Renewals } from "@/loans/Renewals";
 import {
@@ -162,6 +168,7 @@ function PatronView({
   // True after a save, until staff edit again (step 3).
   const [justSaved, setJustSaved] = useState(false);
   const loans = usePatronLoans(id);
+  const fines = usePatronFines(id);
   const renewals = useRenewals(id, loans.reload);
   const lineId = useId();
 
@@ -227,6 +234,7 @@ function PatronView({
       <SummaryFacts
         record={ready ? record.record : undefined}
         summary={summary}
+        moneyRows={finesSummaryRows(fines.fines)}
       />
     );
   }
@@ -297,6 +305,12 @@ function PatronView({
         patronId={id}
         onLoansChanged={loans.reload}
         renewals={renewals}
+        fines={fines}
+        payer={
+          ready
+            ? payerName(record.record.firstName, record.record.lastName)
+            : payerName(undefined, undefined)
+        }
       >
         <BooksOnLoan
           list={loans.list}
@@ -310,14 +324,17 @@ function PatronView({
 
 /**
  * The labels and values of the summary card (step 1). Before the record
- * arrives, the labels show without values (step 5).
+ * arrives, the labels show without values (step 5). `moneyRows` are "Owes"
+ * and "Late books" (brief 022, part 2, step 1).
  */
 function SummaryFacts({
   record,
   summary,
+  moneyRows,
 }: {
   record: PatronRecord | undefined;
   summary: PatronSummary | undefined;
+  moneyRows: [string, ReactNode][];
 }) {
   const rows: [string, ReactNode][] = [
     [
@@ -329,6 +346,7 @@ function SummaryFacts({
     ["Membership", summary?.membership],
     ["Patron type", summary?.patronType],
     ["Group", summary?.group],
+    ...moneyRows,
   ];
 
   return (
@@ -647,19 +665,24 @@ function EditPatronDialog({
 
 /**
  * The tab area below the summary card (brief 017, step 10): "Check out" and
- * "Renew" (brief 021, step 4); later briefs add more tabs. Only the chosen
- * tab's panel is drawn, so that its barcode field takes the focus when staff
- * choose the tab. "Books on loan" follows the tabs (brief 017, step 11).
+ * "Renew" (brief 021, step 4), and "Fines" (brief 022, part 2, step 2);
+ * later briefs add more tabs. Only the chosen tab's panel is drawn, so that
+ * its barcode field takes the focus when staff choose the tab. "Books on
+ * loan" follows the tabs (brief 017, step 11).
  */
 function PatronActions({
   patronId,
   onLoansChanged,
   renewals,
+  fines,
+  payer,
   children,
 }: {
   patronId: string;
   onLoansChanged: () => void;
   renewals: Renewals;
+  fines: ReturnType<typeof usePatronFines>;
+  payer: string;
   children: ReactNode;
 }) {
   const baseId = useId();
@@ -672,6 +695,11 @@ function PatronActions({
       ),
     },
     { key: "renew", label: "Renew", panel: <RenewBook renewals={renewals} /> },
+    {
+      key: "fines",
+      label: finesTabLabel(fines.fines),
+      panel: <FinesTab patronId={patronId} payer={payer} state={fines} />,
+    },
   ];
   const [chosen, setChosen] = useState(tabs[0]?.key);
   const tab = tabs.find((each) => each.key === chosen) ?? tabs[0];
