@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-12
 
 # 026 — Catalogue lists, the source of a copy, and the cover photo layout
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each write is one Koha call that either records the change or records nothing, and staff can repeat it.
 - **Changes data in Koha:** yes
 - **Related:** It changes briefs 013, 014, and 019: the Publisher field, the copy rows, and the layout of the cover photo. Brief 027 adds a copy's status and checkouts to the same copies table, and is built after this brief.

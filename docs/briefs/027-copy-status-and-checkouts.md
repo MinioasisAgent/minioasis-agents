@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-12
 
 # 027 — Copy status, checkout counts, and "Last modified"
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature only reads from Koha, through calls that the title's page and the titles list already make.
 - **Changes data in Koha:** no
 - **Related:** Built after brief 026, which adds the column "Source" to the same copies table. It changes brief 013, step 10 (the title's page), and brief 010, step 4 (the titles list).
