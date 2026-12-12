@@ -550,7 +550,7 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
   expect(html).toContain(">Suspended</span>");
   // Every cell of a suspended patron's row is light yellow (brief 030, step 6).
   expect(
-    openingTags(html, "tr").filter((tag) => tag.includes("bg-warning/10")),
+    openingTags(html, "tr").filter((tag) => tag.includes("bg-suspended-row")),
   ).toHaveLength(1);
   expect(button(html, "Previous")).not.toMatch(/\sdisabled[=\s>]/);
   expect(button(html, "Next")).not.toMatch(/\sdisabled[=\s>]/);
