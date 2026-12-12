@@ -3,7 +3,7 @@
 
 # 028 — Membership dates, a fixed fine, and no group
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature writes to Koha when staff add a patron, edit a patron, or add a patron type, so it is not small. It is not risky, because each of these actions still makes one write to Koha, as before.
 - **Changes data in Koha:** yes
 - **Related:** brief 003 (add a patron), brief 004 (patron types), brief 009 and brief 017 (edit a patron), brief 016 and brief 025 (the Patrons list and its advanced search), brief 020 (the summary card), brief 024 (the names and texts of the two dates). Brief 029 adds upgrade and renewal, which are the only ways to change a patron's type and dates after this brief. Brief 030 adds the deposit and the statuses.
