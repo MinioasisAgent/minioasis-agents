@@ -1,7 +1,7 @@
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import { formListsState, type PatronFormValues } from "./addPatronForm";
-import type { PatronGroup, PatronRecord, PatronType } from "./answers";
+import { formListsState, type PatronDetailsValues } from "./addPatronForm";
+import type { PatronRecord, PatronType } from "./answers";
 
 /**
  * Filling the fields of the patron's page with the record (brief 009, part 2,
@@ -10,28 +10,16 @@ import type { PatronGroup, PatronRecord, PatronType } from "./answers";
 
 /**
  * The form filled in with the patron's record (step 2). A field that Koha
- * holds no value for is empty. A patron type or group that is not in its list
- * is left unselected, so that the form's check asks staff to choose one.
+ * holds no value for is empty. The patron type and the dates are not fields
+ * (brief 028, part 2, step 6).
  */
-export function formValuesOfRecord(
-  record: PatronRecord,
-  patronTypes: readonly PatronType[],
-  groups: readonly PatronGroup[],
-): PatronFormValues {
+export function formValuesOfRecord(record: PatronRecord): PatronDetailsValues {
   const text = (value: string | null | undefined) => value ?? "";
-  const fromList = (
-    code: string | null | undefined,
-    list: readonly (PatronType | PatronGroup)[],
-  ) => (list.some((entry) => entry.id === code) ? text(code) : "");
 
   return {
     firstName: text(record.firstName),
     lastName: text(record.lastName),
     chineseName: text(record.chineseName),
-    dateEnrolled: text(record.dateEnrolled),
-    expiryDate: text(record.expiryDate),
-    patronTypeId: fromList(record.patronTypeId, patronTypes),
-    groupId: fromList(record.groupId, groups),
     gender: record.gender ?? "",
     ic: text(record.ic),
     mobile: text(record.mobile),
@@ -48,11 +36,11 @@ export function formValuesOfRecord(
 
 /**
  * What the details of the patron's page show (brief 009, step 3, and brief
- * 017, step 9). The fields hold the record once it and both lists have
- * arrived. A patron that Koha does not have is shown without "Try again",
- * as on the patron's page. Every other failure, of the record or of a list,
- * is shown with it. An empty list shows its message in place of the fields,
- * as on the add page.
+ * 017, step 9). The fields hold the record once it and the list of patron
+ * types have arrived. A patron that Koha does not have is shown without "Try
+ * again", as on the patron's page. Every other failure, of the record or of
+ * the list, is shown with it. An empty list shows its message in place of
+ * the fields, as on the add page.
  */
 export type EditPageState =
   | { kind: "loading" }
@@ -63,7 +51,6 @@ export type EditPageState =
       kind: "ready";
       record: PatronRecord;
       patronTypes: PatronType[];
-      groups: PatronGroup[];
     };
 
 export const loadingEditPage: EditPageState = { kind: "loading" };
@@ -71,7 +58,6 @@ export const loadingEditPage: EditPageState = { kind: "loading" };
 export function editPageState(
   patron: Outcome<PatronRecord>,
   patronTypes: Outcome<PatronType[]>,
-  groups: Outcome<PatronGroup[]>,
 ): EditPageState {
   if (!patron.ok) {
     const { failure } = patron;
@@ -79,7 +65,7 @@ export function editPageState(
       ? { kind: "not-found", failure }
       : { kind: "failed", failure };
   }
-  const lists = formListsState(patronTypes, groups);
+  const lists = formListsState(patronTypes);
   if (lists.kind !== "ready") {
     return lists;
   }
@@ -87,7 +73,6 @@ export function editPageState(
     kind: "ready",
     record: patron.data,
     patronTypes: lists.patronTypes,
-    groups: lists.groups,
   };
 }
 

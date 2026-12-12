@@ -18,7 +18,8 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// </remarks>
 internal sealed class ListPatronTypesUseCase(
     IListPatronCategoriesGateway gateway,
-    IListPatronTypeLimitsGateway limitsGateway) : IListPatronTypesUseCase
+    IListPatronTypeLimitsGateway limitsGateway,
+    LibraryCalendar calendar) : IListPatronTypesUseCase
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -42,13 +43,17 @@ internal sealed class ListPatronTypesUseCase(
             limitsByCode.TryAdd(entry.Code, entry.Limits);
         }
 
+        var today = calendar.Today();
         var patronTypes = PatronListRules.PatronTypes(result.Entries)
-            .Select(category => ToResponse(category, limitsByCode.GetValueOrDefault(category.Code, StoredPatronTypeLimits.NotSet)));
+            .Select(category => ToResponse(
+                category,
+                limitsByCode.GetValueOrDefault(category.Code, StoredPatronTypeLimits.NotSet),
+                today));
         return ApplicationResult<IReadOnlyList<PatronTypeResponse>>.Success(
             ListRules.Ordered(patronTypes, type => type.Name, type => type.Id));
     }
 
-    private static PatronTypeResponse ToResponse(PatronCategory category, StoredPatronTypeLimits limits) =>
+    private static PatronTypeResponse ToResponse(PatronCategory category, StoredPatronTypeLimits limits, DateOnly today) =>
         new(
             category.Code,
             ListRules.NameOrCode(category.Name, category.Code),
@@ -60,7 +65,8 @@ internal sealed class ListPatronTypesUseCase(
             limits.RenewalDays,
             limits.FinePerDay,
             limits.ReservationsAllowed,
-            limits.PickupDays);
+            limits.PickupDays,
+            PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate);
 
     private static ApplicationResult<IReadOnlyList<PatronTypeResponse>> Failure(ListOutcome outcome) =>
         ApplicationResult<IReadOnlyList<PatronTypeResponse>>.Failure(

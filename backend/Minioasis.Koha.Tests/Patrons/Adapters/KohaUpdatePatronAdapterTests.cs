@@ -16,21 +16,101 @@ public sealed class KohaUpdatePatronAdapterTests
 {
     private const string Library = "BRANCH2";
 
+    /// <summary>
+    /// A stored record whose values all differ from those of the request: an old IC, and attributes of the types of
+    /// briefs 029 and 030, one of them repeated.
+    /// </summary>
+    private static readonly StoredPatron Stored = new(
+        "OLDTYPE",
+        Library,
+        "2020-01-01",
+        "2020-12-30",
+        "FAMILY",
+        [
+            new PatronAttribute("NEXT_TYPE", "M5 2021-01-01"),
+            new PatronAttribute("IC", "OLD900101"),
+            new PatronAttribute("DEFERRED", "17"),
+            new PatronAttribute("DEFERRED", "18"),
+        ]);
+
     [Fact]
-    public async Task Rule_009_4_reads_the_patron_and_returns_its_category_and_library()
+    public async Task Rule_009_4_and_028_4_read_the_patron_with_its_attributes_and_return_what_the_edit_sends_back()
     {
         var patron = KohaPatrons.FullPatron(51);
         patron["library_id"] = Library;
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 7, ["type"] = "IC", ["value"] = "900101011234" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 8, ["type"] = "DEFERRED", ["value"] = "17" },
+        };
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
 
         var result = await ReadAsync(host, 51);
 
         Assert.True(result.IsFound);
-        Assert.Equal(new StoredPatron("M3", Library), result.Patron);
+        Assert.Equal(
+            ("M3", Library, "2026-12-04", "2027-12-04", "FAMILY"),
+            (result.Patron.CategoryCode, result.Patron.LibraryCode, result.Patron.DateEnrolled, result.Patron.ExpiryDate, result.Patron.Group));
+        Assert.Equal([new PatronAttribute("IC", "900101011234"), new PatronAttribute("DEFERRED", "17")], result.Patron.Attributes);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/patrons/51"), request.Uri);
+        Assert.Equal(["extended_attributes"], request.Headers.GetValues("x-koha-embed"));
         Assert.Null(request.Body);
+    }
+
+    [Fact]
+    public async Task Rule_028_4_reads_dates_and_a_group_that_koha_holds_as_null_as_null()
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["date_enrolled"] = null;
+        patron["expiry_date"] = null;
+        patron["statistics_1"] = null;
+        patron["extended_attributes"] = Array.Empty<object>();
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await ReadAsync(host, 51);
+
+        Assert.True(result.IsFound);
+        Assert.Equal((null, null, null), (result.Patron.DateEnrolled, result.Patron.ExpiryDate, result.Patron.Group));
+        Assert.Empty(result.Patron.Attributes);
+    }
+
+    public static TheoryData<string, string, object?> UnreadableStoredValues => new()
+    {
+        { "date_enrolled missing", "date_enrolled", Missing },
+        { "expiry_date a number", "expiry_date", 20271204 },
+        { "statistics_1 missing", "statistics_1", Missing },
+        { "extended_attributes missing", "extended_attributes", Missing },
+        { "extended_attributes not an array", "extended_attributes", "IC" },
+        { "attribute not an object", "extended_attributes", new object[] { "IC" } },
+        { "attribute without a type", "extended_attributes", new object[] { new Dictionary<string, object?> { ["value"] = "1" } } },
+        { "attribute value null", "extended_attributes", new object[] { new Dictionary<string, object?> { ["type"] = "DEFERRED", ["value"] = null } } },
+    };
+
+    /// <summary>A value that cannot be sent back unchanged makes the read an invalid response, so nothing is written.</summary>
+    [Theory]
+    [MemberData(nameof(UnreadableStoredValues))]
+    public async Task Rule_028_4_reports_a_stored_value_that_cannot_be_sent_back_unchanged_as_an_invalid_response(
+        string name,
+        string field,
+        object? value)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        if (ReferenceEquals(value, Missing))
+        {
+            patron.Remove(field);
+        }
+        else
+        {
+            patron[field] = value;
+        }
+
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await ReadAsync(host, 51);
+
+        Assert.True(result.Outcome == GetPatronOutcome.InvalidResponse, $"{name}: got {result.Outcome}.");
     }
 
     [Fact]
@@ -110,11 +190,11 @@ public sealed class KohaUpdatePatronAdapterTests
     }
 
     [Fact]
-    public async Task Rule_009_5_sends_exactly_the_fields_of_the_rule_with_every_field_filled_in()
+    public async Task Rule_009_5_and_028_4_send_the_fields_of_the_request_and_the_stored_values_unchanged()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(KohaPatrons.FullPatron(51))));
 
-        var outcome = await UpdateAsync(host, KohaPatrons.NewPatron());
+        var outcome = await UpdateAsync(host, KohaPatrons.Details());
 
         Assert.Equal(UpdatePatronOutcome.Updated, outcome);
         var request = Assert.Single(host.Api.Requests);
@@ -127,12 +207,17 @@ public sealed class KohaUpdatePatronAdapterTests
               "firstname": "Mei Ling",
               "surname": "Tan",
               "other_name": "陈美玲",
-              "date_enrolled": "2026-12-04",
-              "expiry_date": "2027-12-04",
-              "category_id": "M3",
+              "date_enrolled": "2020-01-01",
+              "expiry_date": "2020-12-30",
+              "category_id": "OLDTYPE",
               "statistics_1": "FAMILY",
               "gender": "F",
-              "extended_attributes": [{ "type": "IC", "value": "900101011234" }],
+              "extended_attributes": [
+                { "type": "NEXT_TYPE", "value": "M5 2021-01-01" },
+                { "type": "DEFERRED", "value": "17" },
+                { "type": "DEFERRED", "value": "18" },
+                { "type": "IC", "value": "900101011234" }
+              ],
               "phone": "012-345 6789",
               "email": "meiling@example.com",
               "address": "12 Jalan Example",
@@ -158,7 +243,9 @@ public sealed class KohaUpdatePatronAdapterTests
             Gender = SubmittedField.Of("male"),
         };
 
-        var outcome = await UpdateAsync(host, KohaPatrons.NewPatron(request));
+        var stored = new StoredPatron("M3", Library, null, null, null, []);
+
+        var outcome = await UpdateAsync(host, KohaPatrons.Details(request), stored);
 
         Assert.Equal(UpdatePatronOutcome.Updated, outcome);
         var body = Assert.Single(host.Api.Requests).Body;
@@ -168,10 +255,10 @@ public sealed class KohaUpdatePatronAdapterTests
               "firstname": "Mei Ling",
               "surname": "Tan",
               "other_name": null,
-              "date_enrolled": "2026-12-04",
-              "expiry_date": "2027-12-04",
+              "date_enrolled": null,
+              "expiry_date": null,
               "category_id": "M3",
-              "statistics_1": "FAMILY",
+              "statistics_1": null,
               "gender": "M",
               "extended_attributes": [{ "type": "IC", "value": "900101011234" }],
               "phone": "012-345 6789",
@@ -225,7 +312,7 @@ public sealed class KohaUpdatePatronAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var outcome = await UpdateAsync(host, KohaPatrons.NewPatron());
+        var outcome = await UpdateAsync(host, KohaPatrons.Details());
 
         Assert.True(expected == outcome, $"{name}: expected {expected}, got {outcome}.");
         Assert.Single(host.Api.Requests);
@@ -247,7 +334,7 @@ public sealed class KohaUpdatePatronAdapterTests
             HttpStatusCode.BadRequest,
             """{"error":"Tried to use an invalid attribute type. type=IC","error_code":"invalid_attribute_type"}""")));
 
-        await UpdateAsync(host, KohaPatrons.NewPatron());
+        await UpdateAsync(host, KohaPatrons.Details());
 
         var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
         Assert.Equal("updatePatron", failure.Values["KohaOperation"]);
@@ -268,7 +355,7 @@ public sealed class KohaUpdatePatronAdapterTests
             oauth: (_, _) => Task.FromResult(KohaResponses.Token(token: $"token-{Interlocked.Increment(ref issued)}")),
             api: Answer(answers.Dequeue));
 
-        var outcome = await UpdateAsync(host, KohaPatrons.NewPatron());
+        var outcome = await UpdateAsync(host, KohaPatrons.Details());
         var read = await ReadAsync(host, 51);
 
         Assert.Equal(UpdatePatronOutcome.AuthenticationFailed, outcome);
@@ -285,7 +372,7 @@ public sealed class KohaUpdatePatronAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        var outcome = await UpdateAsync(host, KohaPatrons.NewPatron());
+        var outcome = await UpdateAsync(host, KohaPatrons.Details());
 
         Assert.Equal(UpdatePatronOutcome.Unavailable, outcome);
         Assert.Single(host.Api.Requests);
@@ -296,7 +383,7 @@ public sealed class KohaUpdatePatronAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.CutOff(HttpStatusCode.OK, """{"patron_id":51,"sur""")));
 
-        var outcome = await UpdateAsync(host, KohaPatrons.NewPatron());
+        var outcome = await UpdateAsync(host, KohaPatrons.Details());
 
         Assert.Equal(UpdatePatronOutcome.Unavailable, outcome);
         Assert.Single(host.Api.Requests);
@@ -312,7 +399,7 @@ public sealed class KohaUpdatePatronAdapterTests
         });
 
         var pending = host.Resolve<IUpdatePatronGateway>()
-            .UpdatePatronAsync(KohaPatrons.Id(51), KohaPatrons.NewPatron(), Library, CancellationToken.None);
+            .UpdatePatronAsync(KohaPatrons.Id(51), KohaPatrons.Details(), Stored, CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -327,7 +414,7 @@ public sealed class KohaUpdatePatronAdapterTests
         using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
             KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
 
-        var outcome = await UpdateAsync(host, KohaPatrons.NewPatron());
+        var outcome = await UpdateAsync(host, KohaPatrons.Details());
 
         Assert.Equal(UpdatePatronOutcome.AuthenticationFailed, outcome);
         Assert.Empty(host.Api.Requests);
@@ -344,7 +431,7 @@ public sealed class KohaUpdatePatronAdapterTests
         using var caller = new CancellationTokenSource();
 
         var pending = host.Resolve<IUpdatePatronGateway>()
-            .UpdatePatronAsync(KohaPatrons.Id(51), KohaPatrons.NewPatron(), Library, caller.Token);
+            .UpdatePatronAsync(KohaPatrons.Id(51), KohaPatrons.Details(), Stored, caller.Token);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         await caller.CancelAsync();
 
@@ -374,14 +461,15 @@ public sealed class KohaUpdatePatronAdapterTests
         await gateway.ReadPatronAsync(KohaPatrons.Id(51), TestContext.Current.CancellationToken);
         await gateway.UpdatePatronAsync(
             KohaPatrons.Id(51),
-            KohaPatrons.NewPatron(KohaPatrons.Distinctive()),
-            "Zqx18Library",
+            KohaPatrons.Details(KohaPatrons.Distinctive()),
+            new StoredPatron("Zqx18Type", "Zqx18Library", "1987-03-29", "2093-11-17", "Zqx18Group", [new PatronAttribute("DEFERRED", "Zqx18Deferred")]),
             TestContext.Current.CancellationToken);
 
         var text = string.Join('\n', host.Logs.Entries.Select(entry => entry.AllText));
         string[] values =
         [
             .. KohaPatrons.DistinctiveValues, "Zqx18KohaText", "Zqx18FirstName", "Zqx18LastName", "Zqx18Library",
+            "Zqx18Group", "Zqx18Deferred",
             "Zqx18 Mobile 6127", "Zqx18 Note",
         ];
         Assert.All(values, value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
@@ -399,6 +487,9 @@ public sealed class KohaUpdatePatronAdapterTests
         Assert.True(JsonNode.DeepEquals(wanted, body), $"The body differs: {actual}");
     }
 
+    /// <summary>Marks a property that the answer leaves out.</summary>
+    private static readonly object Missing = new();
+
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
@@ -408,8 +499,8 @@ public sealed class KohaUpdatePatronAdapterTests
             .ReadPatronAsync(KohaPatrons.Id(id), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task<UpdatePatronOutcome> UpdateAsync(KohaTestHost host, NewPatron patron) =>
+    private static Task<UpdatePatronOutcome> UpdateAsync(KohaTestHost host, PatronDetails details, StoredPatron? stored = null) =>
         host.Resolve<IUpdatePatronGateway>()
-            .UpdatePatronAsync(KohaPatrons.Id(51), patron, Library, TestContext.Current.CancellationToken)
+            .UpdatePatronAsync(KohaPatrons.Id(51), details, stored ?? Stored, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 }

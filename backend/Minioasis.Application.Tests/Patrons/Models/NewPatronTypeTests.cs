@@ -93,10 +93,10 @@ public sealed class NewPatronTypeTests
 
     [Theory]
     [InlineData("1", 1)]
-    [InlineData("120", 120)]
+    [InlineData("12", 12)]
     [InlineData("12.0", 12)]
     [InlineData("1.2e1", 12)]
-    public void Accepts_a_membership_length_that_is_a_whole_number_from_1_to_120(string literal, int expected)
+    public void Rule_028_7_accepts_a_membership_length_of_1_or_12_months(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(membershipMonths: literal), out var patronType, out _));
 
@@ -188,6 +188,11 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.MembershipMonths, "1.5" },
         { PatronTypeField.MembershipMonths, "0" },
         { PatronTypeField.MembershipMonths, "121" },
+        { PatronTypeField.MembershipMonths, "2" },
+        { PatronTypeField.MembershipMonths, "6" },
+        { PatronTypeField.MembershipMonths, "11" },
+        { PatronTypeField.MembershipMonths, "13" },
+        { PatronTypeField.MembershipMonths, "24" },
         { PatronTypeField.LoanDays, null },
         { PatronTypeField.LoanDays, "1.5" },
         { PatronTypeField.LoanDays, "0" },

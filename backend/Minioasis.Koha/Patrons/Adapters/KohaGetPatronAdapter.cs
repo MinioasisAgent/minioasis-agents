@@ -148,7 +148,6 @@ internal sealed partial class KohaGetPatronAdapter(
             DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
             ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
             PatronTypeId: KohaPatronJson.Text(patron, "category_id"),
-            GroupId: KohaPatronJson.Text(patron, "statistics_1"),
             Gender: KohaPatronJson.Gender(patron),
             Ic: KohaPatronJson.Ic(patron),
             Mobile: KohaPatronJson.Text(patron, "phone"),

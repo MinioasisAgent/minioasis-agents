@@ -6,11 +6,10 @@ import { Button } from "@/components/ui/button";
 import {
   emptyForm,
   formListsState,
-  localDate,
   type FormListsState,
 } from "@/patrons/addPatronForm";
-import type { PatronGroup, PatronType } from "@/patrons/answers";
-import { addPatron, loadPatronLists } from "@/patrons/patronApi";
+import type { PatronType } from "@/patrons/answers";
+import { addPatron, loadPatronTypeList } from "@/patrons/patronApi";
 import { patronAddedState } from "@/patrons/patronAdded";
 import { PatronForm, type PatronFormKind } from "@/patrons/PatronForm";
 import { portraitPhoto } from "@/photos/preparePhoto";
@@ -28,7 +27,6 @@ export const addPatronKind: PatronFormKind = {
   afterServerFailure:
     "The patron may have been added. Before you choose Add patron again, search for the IC in Patrons. If the patron is listed, the add worked: do not add again, and tell the maintainer to check the enrolment fee. If not, choose Add patron again.",
   showsEnrolmentFee: true,
-  patronTypeSetsExpiry: true,
 };
 
 /** The add patron page, `/patrons/new` (brief 003, part 2, steps 1 to 7, and brief 005, part 2). */
@@ -38,9 +36,9 @@ export function AddPatronPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadPatronLists(controller.signal).then(([patronTypes, groups]) => {
+    void loadPatronTypeList(controller.signal).then((patronTypes) => {
       if (!controller.signal.aborted) {
-        setLists(formListsState(patronTypes, groups));
+        setLists(formListsState(patronTypes));
       }
     });
     return () => {
@@ -62,9 +60,9 @@ export function AddPatronPage() {
 }
 
 /**
- * What the page shows for the state of its two lists. The form keeps its place
- * in the tree while the lists load, fail, and load again, so that what staff
- * typed meanwhile stays.
+ * What the page shows for the state of its list of patron types. The form
+ * keeps its place in the tree while the list loads, fails, and loads again,
+ * so that what staff typed meanwhile stays.
  */
 export function AddPatronContent({
   lists,
@@ -81,9 +79,9 @@ export function AddPatronContent({
     );
   }
 
-  // The form is drawn at once. Until both lists arrive, its two lists hold
-  // only their placeholder and count as empty, so Add patron stays disabled
-  // (FE-007); what staff type meanwhile stays.
+  // The form is drawn at once. Until the list of patron types arrives, it
+  // holds only its placeholder and counts as empty, so Add patron stays
+  // disabled (FE-007); what staff type meanwhile stays.
   const ready = lists?.kind === "ready" ? lists : undefined;
   return (
     <>
@@ -95,21 +93,12 @@ export function AddPatronContent({
           </Button>
         </div>
       )}
-      <AddPatronForm
-        patronTypes={ready?.patronTypes ?? []}
-        groups={ready?.groups ?? []}
-      />
+      <AddPatronForm patronTypes={ready?.patronTypes ?? []} />
     </>
   );
 }
 
-function AddPatronForm({
-  patronTypes,
-  groups,
-}: {
-  patronTypes: PatronType[];
-  groups: PatronGroup[];
-}) {
+function AddPatronForm({ patronTypes }: { patronTypes: PatronType[] }) {
   const navigate = useNavigate();
   // The optional portrait (brief 018, part 2, steps 1 to 4).
   const portrait = usePhotoChoice(portraitPhoto);
@@ -117,9 +106,8 @@ function AddPatronForm({
   return (
     <PatronForm
       kind={addPatronKind}
-      initialValues={() => emptyForm(localDate(new Date()))}
+      initialValues={emptyForm}
       patronTypes={patronTypes}
-      groups={groups}
       beside={(sending) => (
         <PortraitField
           choice={portrait.choice}

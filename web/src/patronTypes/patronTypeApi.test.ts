@@ -17,6 +17,7 @@ const threeBook = {
   finePerDay: 0.5,
   reservationsAllowed: 5,
   pickupDays: 3,
+  newMembershipEnd: "2027-12-11",
 };
 
 const notSet = {
@@ -31,6 +32,7 @@ const notSet = {
   finePerDay: null,
   reservationsAllowed: null,
   pickupDays: null,
+  newMembershipEnd: null,
 };
 
 test("a list whose eight values are numbers or null is usable, an empty one too", () => {
@@ -67,6 +69,10 @@ test.each([
   ["an object", threeBook],
   ["an entry without a name", [{ ...threeBook, name: undefined }]],
   ["an entry without a fee", [{ ...threeBook, enrolmentFee: null }]],
+  [
+    "an entry without newMembershipEnd (brief 028)",
+    [{ ...threeBook, newMembershipEnd: undefined }],
+  ],
 ])("%s is no usable list", (_, data) => {
   expect(isPatronTypeListWithValues(data)).toBe(false);
 });

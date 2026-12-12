@@ -4,7 +4,8 @@ namespace Minioasis.Application.Patrons.Requests;
 
 /// <summary>
 /// The input to add patron: the fields of the form as the client sent them, not yet validated. A request whose body
-/// could not be read as a JSON object is <see cref="Malformed"/>.
+/// could not be read as a JSON object is <see cref="Malformed"/>. An edit reads its body into the same fields and
+/// ignores <see cref="PatronTypeId"/> (brief 028, part 3).
 /// </summary>
 public sealed record AddPatronRequest
 {
@@ -22,13 +23,7 @@ public sealed record AddPatronRequest
 
     public SubmittedField ChineseName { get; init; } = SubmittedField.Absent;
 
-    public SubmittedField DateEnrolled { get; init; } = SubmittedField.Absent;
-
-    public SubmittedField ExpiryDate { get; init; } = SubmittedField.Absent;
-
     public SubmittedField PatronTypeId { get; init; } = SubmittedField.Absent;
-
-    public SubmittedField GroupId { get; init; } = SubmittedField.Absent;
 
     public SubmittedField Gender { get; init; } = SubmittedField.Absent;
 

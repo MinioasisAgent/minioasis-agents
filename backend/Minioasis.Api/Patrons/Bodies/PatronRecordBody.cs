@@ -16,7 +16,6 @@ internal sealed record PatronRecordBody(
     string? DateEnrolled,
     string? ExpiryDate,
     string? PatronTypeId,
-    string? GroupId,
     string? Gender,
     string? Ic,
     string? Mobile,
@@ -42,7 +41,6 @@ internal sealed record PatronRecordBody(
             response.DateEnrolled,
             response.ExpiryDate,
             response.PatronTypeId,
-            response.GroupId,
             response.Gender switch
             {
                 PatronGender.Male => "male",

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application;
 using Minioasis.Application.Covers.Abstractions;
 using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
@@ -23,6 +24,13 @@ internal sealed class TestKohaHost : IDisposable
     /// </summary>
     public const string LibraryId = "TEST";
 
+    /// <summary>The library's time zone in these checks, as <c>MINIOASIS_TIME_ZONE</c> names it in Api.</summary>
+    public static readonly TimeZoneInfo LibraryTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kuala_Lumpur");
+
+    /// <summary>Today in <see cref="LibraryTimeZone"/>, as the use cases read it.</summary>
+    public static DateOnly Today =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, LibraryTimeZone).DateTime);
+
     private readonly ServiceProvider services;
 
     public TestKohaHost(TestKohaSettings settings, string? clientSecret = null, TokenRewritingHandler? rewriting = null)
@@ -40,6 +48,7 @@ internal sealed class TestKohaHost : IDisposable
         var collection = new ServiceCollection();
         collection.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
         collection.AddApplication();
+        collection.AddSingleton(provider => new LibraryCalendar(provider.GetRequiredService<TimeProvider>(), LibraryTimeZone));
         collection.AddKohaIntegration(configuration);
         collection.AddSingleton<ICoverStorageGateway, TestKohaCoverStorage>();
 

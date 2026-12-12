@@ -28,15 +28,15 @@ import {
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import { RenewBook, useRenewals, type Renewals } from "@/loans/Renewals";
 import {
-  formOrder,
-  newPatronRequest,
-  patronFormProblems,
-  valuesAfterChange,
+  detailsOrder,
+  patronDetailsProblems,
+  patronUpdateRequest,
   type FocusAfterFailedAdd,
+  type PatronDetailsField,
+  type PatronDetailsValues,
   type PatronField,
-  type PatronFormValues,
 } from "@/patrons/addPatronForm";
-import type { PatronGroup, PatronRecord, PatronType } from "@/patrons/answers";
+import type { PatronRecord, PatronType } from "@/patrons/answers";
 import {
   enrolmentFeeLine,
   paymentNotConfirmedWarning,
@@ -48,7 +48,11 @@ import {
   type EditPageState,
 } from "@/patrons/editPatron";
 import { PatronDetailsFields } from "@/patrons/PatronDetails";
-import { loadPatron, loadPatronLists, updatePatron } from "@/patrons/patronApi";
+import {
+  loadPatron,
+  loadPatronTypeList,
+  updatePatron,
+} from "@/patrons/patronApi";
 import { patronLabels } from "@/patrons/labels";
 import {
   portraitNotSavedTitle,
@@ -162,7 +166,8 @@ function PatronView({
   panels: ReactNode;
   onPortraitSaved: () => void;
 }) {
-  // The record and both lists (brief 017, step 9). "Try again" loads them again.
+  // The record and the list of patron types (brief 017, step 9). "Try again"
+  // loads them again.
   const [attempt, setAttempt] = useState(0);
   const [record, setRecord] = useState<EditPageState>(loadingEditPage);
   // Whether the dialog "Edit patron" is open (step 2).
@@ -178,10 +183,10 @@ function PatronView({
     const controller = new AbortController();
     void Promise.all([
       loadPatron(id, controller.signal),
-      loadPatronLists(controller.signal),
-    ]).then(([patron, [patronTypes, groups]]) => {
+      loadPatronTypeList(controller.signal),
+    ]).then(([patron, patronTypes]) => {
       if (!controller.signal.aborted) {
-        setRecord(editPageState(patron, patronTypes, groups));
+        setRecord(editPageState(patron, patronTypes));
       }
     });
     return () => {
@@ -212,7 +217,7 @@ function PatronView({
 
   const ready = record.kind === "ready";
   const summary = ready
-    ? patronSummary(record.record, record.patronTypes, record.groups)
+    ? patronSummary(record.record, record.patronTypes)
     : undefined;
 
   let facts: ReactNode;
@@ -291,7 +296,6 @@ function PatronView({
           id={id}
           record={record.record}
           patronTypes={record.patronTypes}
-          groups={record.groups}
           onClose={() => {
             setEditing(false);
           }}
@@ -327,7 +331,8 @@ function PatronView({
 /**
  * The labels and values of the summary card (step 1). Before the record
  * arrives, the labels show without values (step 5). The two dates replace
- * "Membership" (brief 024, step 1). `moneyRows` is "Owes" (brief 022, part 2,
+ * "Membership" (brief 024, step 1), and "Group" is gone (brief 028, part 2,
+ * step 6). `moneyRows` is "Owes" (brief 022, part 2,
  * step 1, without "Late books" since brief 024, step 2).
  */
 function SummaryFacts({
@@ -349,7 +354,6 @@ function SummaryFacts({
     [patronLabels.dateEnrolled, summary?.registrationDate],
     [patronLabels.expiryDate, summary?.expirationDate],
     [patronLabels.patronType, summary?.patronType],
-    [patronLabels.group, summary?.group],
     ...moneyRows,
   ];
 
@@ -387,22 +391,21 @@ function EditPatronDialog({
   id,
   record,
   patronTypes,
-  groups,
   onClose,
   onSaved,
 }: {
   id: string;
   record: PatronRecord;
+  /** The list that the patron's page read, which a save keeps. */
   patronTypes: PatronType[];
-  groups: PatronGroup[];
   onClose: () => void;
   onSaved: (next: EditPageState) => void;
 }) {
   // The values of the record, and what the fields hold now.
-  const [saved] = useState<PatronFormValues>(() =>
-    formValuesOfRecord(record, patronTypes, groups),
+  const [saved] = useState<PatronDetailsValues>(() =>
+    formValuesOfRecord(record),
   );
-  const [values, setValues] = useState<PatronFormValues>(saved);
+  const [values, setValues] = useState<PatronDetailsValues>(saved);
   // The fields that staff have changed, which show their messages (FE-007).
   const [changedByStaff, setChangedByStaff] = useState<
     ReadonlySet<PatronField>
@@ -453,8 +456,8 @@ function EditPatronDialog({
     }
   }, [focusRequest]);
 
-  const problems = patronFormProblems(values);
-  const changed = changedFields(formOrder, values, saved);
+  const problems = patronDetailsProblems(values);
+  const changed = changedFields(detailsOrder, values, saved);
   const saveState: SaveState = {
     saving,
     changed: changed.size,
@@ -465,7 +468,7 @@ function EditPatronDialog({
   // Once any field has changed, every invalid field shows its message
   // (brief 017, step 3). The backend's answer for a field shows below it
   // until staff change that field (brief 017, step 7).
-  const shown = shownProblems(problems, changedByStaff, {
+  const shown = shownProblems<PatronField>(problems, changedByStaff, {
     kind: "edit",
     changed: changed.size > 0,
   });
@@ -474,22 +477,21 @@ function EditPatronDialog({
       ? shown
       : { [fieldMessage.field]: fieldMessage.message, ...shown };
 
-  function change<Field extends PatronField>(
+  function change<Field extends PatronDetailsField>(
     field: Field,
-    value: PatronFormValues[Field],
+    value: PatronDetailsValues[Field],
   ) {
     // Nothing changes while a save runs.
     if (savingNow.current) {
       return;
     }
-    // Choosing a patron type leaves Expiration date as it is; changing
-    // Registration date sets it, as brief 009 does (brief 017, step 3).
-    const next = valuesAfterChange(values, field, value, patronTypes, {
-      sending: false,
-      patronTypeSetsExpiry: false,
-    });
+    const next = { ...values, [field]: value };
     setValues(next);
-    const touched = changedFields(formOrder, next, values);
+    const touched: ReadonlySet<PatronField> = changedFields(
+      detailsOrder,
+      next,
+      values,
+    );
     if (touched.size > 0) {
       setChangedByStaff((current) => new Set([...current, ...touched]));
     }
@@ -524,7 +526,7 @@ function EditPatronDialog({
     setFieldMessage(undefined);
 
     const answer = saveAnswerView(
-      await updatePatron(id, newPatronRequest(values)),
+      await updatePatron(id, patronUpdateRequest(values)),
       values,
     );
     if (gone()) {
@@ -544,18 +546,12 @@ function EditPatronDialog({
     }
 
     // Koha answers without the record, so the page reads the patron again
-    // (brief 017, step 6). The lists have not changed.
+    // (brief 017, step 6). The list of patron types has not changed.
     const patron = await loadPatron(id, signal);
     if (gone()) {
       return;
     }
-    onSaved(
-      editPageState(
-        patron,
-        { ok: true, data: patronTypes },
-        { ok: true, data: groups },
-      ),
-    );
+    onSaved(editPageState(patron, { ok: true, data: patronTypes }));
   }
 
   return (
@@ -596,8 +592,6 @@ function EditPatronDialog({
           changed={changed}
           stored={saved}
           readOnly={saving}
-          patronTypes={patronTypes}
-          groups={groups}
           onChange={change}
           register={(field) => (element) => {
             controls.current[field] = element;

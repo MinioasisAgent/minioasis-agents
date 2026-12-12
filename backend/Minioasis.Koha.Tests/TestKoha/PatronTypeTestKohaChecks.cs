@@ -10,8 +10,8 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 004 against the test Koha (TS-013) for behaviors 1 and 12, through the use cases, the
-/// adapters, and the application's handlers, as Api resolves them.
+/// The checks of brief 004 against the test Koha (TS-013) for behaviors 1 and 12, and of brief 028 for rule 6,
+/// through the use cases, the adapters, and the application's handlers, as Api resolves them.
 /// </summary>
 /// <remarks>
 /// The checks create no category, because Koha's REST API cannot delete one (brief 004, part 4). They change only the
@@ -40,7 +40,8 @@ public sealed class PatronTypeTestKohaChecks
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
-        var changed = new SetPatronTypeLimitsRequest(Category, "4", "7", "1", "5", "1.25", "2", "4");
+        // Brief 028, rule 6: the fine per day stays as koha-config.md, section 3, records it.
+        var changed = new SetPatronTypeLimitsRequest(Category, "4", "7", "1", "5", "0.5", "2", "4");
 
         try
         {
@@ -48,14 +49,14 @@ public sealed class PatronTypeTestKohaChecks
             Assert.True(first.Result.IsSuccess, $"Expected the change, got {first.Result.Error?.Definition.Code}.");
             AssertChangeExchanges(first.Exchanges);
             var stored = await StoredRuleAsync(client);
-            AssertStored(stored, "4", "7", "1", "5", 1.25m);
+            AssertStored(stored, "4", "7", "1", "5", 0.5m);
             AssertStoredReservationRules(stored, "2", "4");
 
             var listed = await RecordAsync(host, () => ListAsync(host));
             AssertListExchanges(listed.Exchanges);
             Assert.True(listed.Result.IsSuccess, $"Expected the list, got {listed.Result.Error?.Definition.Code}.");
             var spike = Assert.Single(listed.Result.Value, type => type.Id == Category);
-            Assert.Equal((4, 7, 1, 5, 1.25m), (spike.BookLimit, spike.LoanDays, spike.Renewals, spike.RenewalDays, spike.FinePerDay));
+            Assert.Equal((4, 7, 1, 5, 0.5m), (spike.BookLimit, spike.LoanDays, spike.Renewals, spike.RenewalDays, spike.FinePerDay));
             Assert.Equal((2, 4), (spike.ReservationsAllowed, spike.PickupDays));
             Assert.Equal(12, spike.MembershipMonths);
             await AssertTypesWithoutRulesHaveNoLimitsAsync(client, listed.Result.Value);
@@ -76,7 +77,26 @@ public sealed class PatronTypeTestKohaChecks
         Assert.All(host.Api.Exchanges, exchange => Assert.Equal(HttpStatusCode.OK, exchange.Status));
     }
 
+    [Fact]
+    public async Task Rule_028_6_a_change_of_a_fine_that_koha_holds_is_refused_and_writes_nothing()
+    {
+        using var host = new TestKohaHost(Settings());
+        using var client = host.CreateApiClient();
+        var before = await StoredRuleAsync(client);
+        Assert.Equal("0.5", Normalized(Text(before, "fine")));
+
+        var refused = await RecordAsync(host, () => SetAsync(host, Recorded with { FinePerDay = "1.25" }));
+
+        Assert.Equal("patron_types.fine_fixed", refused.Result.Error?.Definition.Code);
+        Assert.Equal(["GET", "GET"], refused.Exchanges.Select(exchange => exchange.Method.Method));
+        Assert.Equal(before.GetRawText(), (await StoredRuleAsync(client)).GetRawText());
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    /// <summary>A fine as Koha stores it, such as <c>0.500000</c>, without its trailing zeros.</summary>
+    private static string? Normalized(string? fine) =>
+        fine is null ? null : decimal.Parse(fine, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture).ToString("0.######", CultureInfo.InvariantCulture);
 
     private TestKohaSettings Settings()
     {
@@ -103,13 +123,17 @@ public sealed class PatronTypeTestKohaChecks
         return (result, [.. host.Api.Exchanges.Skip(before)]);
     }
 
-    /// <summary>A change reads the categories, then sends the nine rules with the context of the category.</summary>
+    /// <summary>
+    /// A change reads the categories and the rules (brief 028, rule 6), then sends the nine rules with the context of
+    /// the category.
+    /// </summary>
     private static void AssertChangeExchanges(IReadOnlyList<RecordingHandler.Exchange> exchanges)
     {
-        Assert.Equal(["GET", "PUT"], exchanges.Select(exchange => exchange.Method.Method));
+        Assert.Equal(["GET", "GET", "PUT"], exchanges.Select(exchange => exchange.Method.Method));
         Assert.EndsWith("/patron_categories", exchanges[0].Uri.AbsolutePath, StringComparison.Ordinal);
         Assert.EndsWith("/circulation_rules", exchanges[1].Uri.AbsolutePath, StringComparison.Ordinal);
-        using var body = JsonDocument.Parse(exchanges[1].Body!);
+        Assert.EndsWith("/circulation_rules", exchanges[2].Uri.AbsolutePath, StringComparison.Ordinal);
+        using var body = JsonDocument.Parse(exchanges[2].Body!);
         Assert.Equal(
             ["chargeperiod", "context", "fine", "holds_pickup_period", "issuelength", "lengthunit", "maxissueqty", "renewalperiod", "renewalsallowed", "reservesallowed"],
             body.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));

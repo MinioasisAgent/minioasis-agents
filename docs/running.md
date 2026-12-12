@@ -3,7 +3,7 @@
 
 # Running Minioasis
 
-The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, the tests of the file storage need a throwaway storage running, and the backend refuses to start without ten settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
+The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, the tests of the file storage need a throwaway storage running, and the backend refuses to start without eleven settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
 
 ## Prerequisites
 
@@ -40,6 +40,7 @@ The API refuses to start when a setting is missing or malformed, and names the s
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one email address that may use Minioasis. Never written in the repository. |
 | `MINIOASIS_STORAGE_URL` | The address of the file storage's S3 endpoint, such as `http://127.0.0.1:5100/s3`. `http` only for `127.0.0.1`. |
 | `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair that the storage accepts. |
+| `MINIOASIS_TIME_ZONE` | The library's time zone, as an IANA name, such as `Asia/Kuala_Lumpur`. The backend takes today's date in this time zone, for example for a new member's registration date (brief 028). A Windows time zone name is refused. |
 
 The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo or a portrait, so it starts even when Koha, Cloudflare, or the storage is down.
 
@@ -88,7 +89,7 @@ The script waits until the test Koha issues a token to the test client, so "read
 
 The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the five variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine.
 
-The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the patron types `FREE` and `SPIKE`, the group `Family`, the item type `TEST`, and the language `chi` in the category `LANG`), and they delete what they create. They create no patron type, because Koha's API cannot delete one, with one exception: the check of brief 023 creates the patron type `RESCHECK` when the test Koha lacks it, keeps it for later runs, and sets only its rules.
+The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the patron types `FREE` and `SPIKE`, each with a membership length of 12 months, the item type `TEST`, and the language `chi` in the category `LANG`), and they delete what they create. They create no patron type, because Koha's API cannot delete one, with one exception: the check of brief 023 creates the patron type `RESCHECK` when the test Koha lacks it, keeps it for later runs, and sets only its rules.
 
 ## Koha clients
 

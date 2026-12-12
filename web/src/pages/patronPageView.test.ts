@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
-import type { PatronField, PatronFormValues } from "@/patrons/addPatronForm";
-import type { PatronGroup, PatronRecord, PatronType } from "@/patrons/answers";
+import type { PatronDetailsValues, PatronField } from "@/patrons/addPatronForm";
+import type { PatronRecord } from "@/patrons/answers";
 import { formValuesOfRecord } from "@/patrons/editPatron";
 import { PatronDetailsFields } from "@/patrons/PatronDetails";
 import { PatronPage } from "./PatronPage";
@@ -14,21 +14,6 @@ import { PatronPage } from "./PatronPage";
  * and the details test draws the fields with a record.
  */
 
-const adult: PatronType = {
-  id: "ADULT",
-  name: "Adult",
-  enrolmentFee: 10,
-  membershipMonths: 12,
-  bookLimit: 5,
-  loanDays: 14,
-  renewals: 2,
-  renewalDays: 14,
-  finePerDay: 0.2,
-  reservationsAllowed: 5,
-  pickupDays: 3,
-};
-const family: PatronGroup = { id: "FAMILY", name: "Family" };
-
 const record: PatronRecord = {
   id: "42",
   cardNumber: "123",
@@ -38,7 +23,6 @@ const record: PatronRecord = {
   dateEnrolled: "2026-12-04",
   expiryDate: "2027-06-30",
   patronTypeId: "ADULT",
-  groupId: "FAMILY",
   gender: "female",
   ic: "900101011234",
   mobile: "0123456789",
@@ -75,7 +59,7 @@ function details({
   problems = {},
   invalidField,
   saved = record,
-  values = formValuesOfRecord(saved, [adult], [family]),
+  values = formValuesOfRecord(saved),
 }: {
   changed?: ReadonlySet<PatronField>;
   problems?: Partial<Record<PatronField, string>>;
@@ -83,7 +67,7 @@ function details({
   /** The record that the dialog opened with. */
   saved?: PatronRecord;
   /** What the fields hold now. */
-  values?: PatronFormValues;
+  values?: PatronDetailsValues;
 } = {}) {
   return renderToStaticMarkup(
     createElement(PatronDetailsFields, {
@@ -91,10 +75,8 @@ function details({
       problems,
       invalidField,
       changed,
-      stored: formValuesOfRecord(saved, [adult], [family]),
+      stored: formValuesOfRecord(saved),
       readOnly: false,
-      patronTypes: [adult],
-      groups: [family],
       onChange: () => undefined,
       register: () => () => undefined,
     }),
@@ -109,7 +91,7 @@ const button = (html: string, text: string) =>
 
 const disabled = (tag: string) => /\sdisabled[=\s>]/.test(tag);
 
-test("before the record arrives, the summary card shows its labels without values, Edit is disabled, and no Loading… shows (step 5)", () => {
+test("before the record arrives, the summary card shows its labels without values, without Group, Edit is disabled, and no Loading… shows (step 5, brief 028, step 6)", () => {
   const html = firstRender();
 
   expect(html).toContain(">Patron</h1>");
@@ -126,7 +108,6 @@ test("before the record arrives, the summary card shows its labels without value
     "Registration date",
     "Expiration date",
     "Patron type",
-    "Group",
     "Owes",
   ]);
   expect(card).not.toMatch(/<dd\b[^>]*>[^<]/);
@@ -187,7 +168,7 @@ test("the tab Check out is chosen and holds the barcode form, Renew, Fines, and 
   ]);
 });
 
-test("the details hold the fields of brief 009 in the order of step 2, with no card number field", () => {
+test("the details hold the fields of brief 009 in the order of step 2, with no card number field, and without the patron type, the group, and the dates (brief 028, step 6)", () => {
   const html = details();
 
   const labels = [
@@ -203,10 +184,6 @@ test("the details hold the fields of brief 009 in the order of step 2, with no c
     "IC",
     "Mobile",
     "Email",
-    "Patron type",
-    "Group",
-    "Registration date",
-    "Expiration date",
     "Address 1",
     "Address 2",
     "City",
@@ -219,8 +196,8 @@ test("the details hold the fields of brief 009 in the order of step 2, with no c
   expect(html).not.toContain('"0123"');
   expect(html).toContain('value="Mei Ling"');
   expect(html).toContain('value="1 Jalan Satu"');
-  expect(html).toMatch(/<option\b[^>]*value="ADULT" selected="">Adult</);
-  // No enrolment fee lines, although the patron type has a fee.
+  expect(html).not.toMatch(/Patron type|Group|date/);
+  expect(html).not.toContain('type="date"');
   expect(html).not.toContain("Enrolment fee");
 });
 
@@ -311,7 +288,7 @@ test("a stored state or country outside the list is chosen as an extra choice af
   const changed = details({
     saved: migrated,
     values: {
-      ...formValuesOfRecord(migrated, [adult], [family]),
+      ...formValuesOfRecord(migrated),
       state: "Selangor",
       country: "Malaysia",
     },

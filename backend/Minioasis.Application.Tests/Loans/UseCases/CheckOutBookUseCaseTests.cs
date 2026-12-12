@@ -23,7 +23,7 @@ public sealed class CheckOutBookUseCaseTests
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-08T16:21:47Z", CultureInfo.InvariantCulture);
 
     private static readonly GetPatronResponse Patron = new(
-        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", "FAMILY", PatronGender.Female,
+        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
         "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false);
 
     private static readonly CheckOutBookGatewayResult CheckedOut = CheckOutBookGatewayResult.CheckedOut(

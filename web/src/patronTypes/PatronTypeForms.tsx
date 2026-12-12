@@ -4,12 +4,13 @@ import { PatronTypeForm } from "./PatronTypeForm";
 import { addPatronType, setPatronTypeLimits } from "./patronTypeApi";
 import {
   addFields,
+  changeFieldsOf,
   emptyAddValues,
-  limitFields,
+  fieldLabels,
   limitsOf,
   limitValuesOf,
   newPatronTypeOf,
-  shownCount,
+  shownMembership,
 } from "./patronTypes";
 
 /** What both forms take from the page. */
@@ -20,7 +21,7 @@ export interface FormHandlers {
   onSaved: () => void;
 }
 
-/** Brief 004, part 2, steps 3 to 6. */
+/** Brief 004, part 2, steps 3 to 6, with the note of brief 028, part 2, step 3. */
 export function AddPatronTypeForm(handlers: FormHandlers) {
   return (
     <PatronTypeForm
@@ -34,16 +35,20 @@ export function AddPatronTypeForm(handlers: FormHandlers) {
       unknownOutcomeText="The patron type may have been added. Close this form and look at the list. If the type is there with values that are not set, wait one minute, then choose Change and set them."
       noteBelowForm={
         <p className="text-body text-muted-foreground">
-          The name, the enrolment fee, and the membership length cannot be
-          changed here later, and a patron type cannot be deleted here. The
-          maintainer does both in Koha.
+          The name, the enrolment fee, the membership length, and the fine per
+          day cannot be changed later, and a patron type cannot be deleted here.
+          The maintainer does both in Koha.
         </p>
       }
     />
   );
 }
 
-/** Brief 004, part 2, steps 7 to 9. */
+/**
+ * Brief 004, part 2, steps 7 to 9, as brief 028, part 2, step 4, changes
+ * them: a fine per day that is set is shown with the name and cannot be
+ * changed.
+ */
 export function ChangePatronTypeForm({
   type,
   ...handlers
@@ -53,7 +58,7 @@ export function ChangePatronTypeForm({
       {...handlers}
       title="Change patron type"
       edits
-      fields={limitFields}
+      fields={changeFieldsOf(type)}
       initialValues={limitValuesOf(type)}
       submitLabel="Save"
       send={(values) => setPatronTypeLimits(type.id, limitsOf(values))}
@@ -61,15 +66,21 @@ export function ChangePatronTypeForm({
       beforeFields={
         <div className="flex flex-col gap-2">
           <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-body">
-            <dt className="text-label">Name</dt>
+            <dt className="text-label">{fieldLabels.name}</dt>
             <dd>{type.name}</dd>
-            <dt className="text-label">Enrolment fee</dt>
+            <dt className="text-label">{fieldLabels.enrolmentFee}</dt>
             <dd>{formatFee(type.enrolmentFee)}</dd>
-            <dt className="text-label">Membership (months)</dt>
-            <dd>{shownCount(type.membershipMonths)}</dd>
+            <dt className="text-label">{fieldLabels.membershipMonths}</dt>
+            <dd>{shownMembership(type.membershipMonths)}</dd>
+            {type.finePerDay !== null && (
+              <>
+                <dt className="text-label">{fieldLabels.finePerDay}</dt>
+                <dd>{formatFee(type.finePerDay)}</dd>
+              </>
+            )}
           </dl>
           <p className="text-body text-muted-foreground">
-            The maintainer changes these three values in Koha.
+            These values cannot be changed here.
           </p>
         </div>
       }
@@ -77,8 +88,6 @@ export function ChangePatronTypeForm({
         <p className="text-body text-muted-foreground">
           A change to the loan days or the renewal days applies to loans and
           renewals that are made after it. Loans that exist keep their due date.
-          A changed fine per day applies to every loan that is overdue and not
-          yet returned.
         </p>
       }
     />

@@ -35,7 +35,6 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(IGetPatronUseCase), typeof(GetPatronUseCase))]
     [InlineData(typeof(IUpdatePatronUseCase), typeof(UpdatePatronUseCase))]
     [InlineData(typeof(IListPatronTypesUseCase), typeof(ListPatronTypesUseCase))]
-    [InlineData(typeof(IListPatronGroupsUseCase), typeof(ListPatronGroupsUseCase))]
     [InlineData(typeof(IAddPatronTypeUseCase), typeof(AddPatronTypeUseCase))]
     [InlineData(typeof(ISetPatronTypeLimitsUseCase), typeof(SetPatronTypeLimitsUseCase))]
     public void Registers_each_patron_use_case_per_request(Type service, Type implementation)

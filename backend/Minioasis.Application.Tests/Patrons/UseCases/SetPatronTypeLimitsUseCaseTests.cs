@@ -25,7 +25,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(new SetPatronTypeLimitsResponse("GOLD"), result.Value);
-        Assert.Equal(["categories", "set GOLD"], koha.Calls);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
         Assert.Equal(
             (4, 7, 1, 5, 1.25m),
             (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
@@ -133,17 +133,93 @@ public sealed class SetPatronTypeLimitsUseCaseTests
 
         Assert.Equal(code, result.Error!.Definition.Code);
         Assert.Equal("patron_types.set_limits", result.Error.Operation);
-        Assert.Equal(["categories", "set GOLD"], koha.Calls);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
     }
 
-    private static FakePatronTypeKoha Koha() => new(
+    [Theory]
+    [InlineData("0.5", "0.5")]
+    [InlineData("0.50", "0.5")]
+    [InlineData("1.25", "1.25")]
+    [InlineData("0.5", "0.500000")]
+    [InlineData("0", "0")]
+    public async Task Rule_028_6_accepts_the_fine_that_koha_holds_compared_in_cents(string finePerDay, string stored)
+    {
+        var koha = Koha(Fine(stored));
+
+        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", finePerDay));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
+    }
+
+    [Theory]
+    [InlineData("0.51", "0.5")]
+    [InlineData("0", "0.5")]
+    [InlineData("0.5", "0")]
+    [InlineData("2", "1.99")]
+    public async Task Rule_028_6_refuses_a_fine_that_differs_from_the_fine_koha_holds_and_writes_nothing(string finePerDay, string stored)
+    {
+        var koha = Koha(Fine(stored));
+
+        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", finePerDay));
+
+        Assert.Equal("patron_types.fine_fixed", result.Error!.Definition.Code);
+        Assert.Equal(ApplicationErrorCategory.Conflict, result.Error.Definition.Category);
+        Assert.Equal("patron_types.set_limits", result.Error.Operation);
+        Assert.Equal(["categories", "rules"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_028_6_accepts_any_valid_fine_when_the_fine_is_not_set()
+    {
+        var koha = Koha(new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, null, 5, 3)));
+
+        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.75"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(0.75m, koha.SetLimits!.FinePerDay);
+    }
+
+    [Fact]
+    public async Task Rule_028_6_compares_with_the_rules_of_the_type_and_of_no_other()
+    {
+        var koha = Koha(
+            new PatronTypeRuleEntry("SILVER", new StoredPatronTypeLimits(3, 21, 2, 14, 0.2m, 5, 3)),
+            new PatronTypeRuleEntry("gold", new StoredPatronTypeLimits(3, 21, 2, 14, 0.3m, 5, 3)));
+
+        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.75"));
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [MemberData(nameof(ReadFailures))]
+    public async Task Rule_028_6_a_failure_of_the_read_of_the_rules_gives_its_error_and_nothing_is_written(ListOutcome outcome, string code)
+    {
+        var koha = Koha();
+        koha.Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(outcome);
+
+        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5"));
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal("patron_types.set_limits", result.Error.Operation);
+        Assert.Equal(["categories", "rules"], koha.Calls);
+    }
+
+    private static PatronTypeRuleEntry Fine(string stored) =>
+        new("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, decimal.Parse(stored, System.Globalization.CultureInfo.InvariantCulture), 5, 3));
+
+    private static FakePatronTypeKoha Koha(params PatronTypeRuleEntry[] rules) => new(
         new PatronCategory("GOLD", "Gold", 30m, IsStaff: false),
-        new PatronCategory("STAFF", "Staff", 0m, IsStaff: true));
+        new PatronCategory("STAFF", "Staff", 0m, IsStaff: true))
+    {
+        Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(rules),
+    };
 
     private static Task<ApplicationResult<SetPatronTypeLimitsResponse>> ExecuteAsync(
         FakePatronTypeKoha koha,
         SetPatronTypeLimitsRequest request) =>
-        new SetPatronTypeLimitsUseCase(koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
+        new SetPatronTypeLimitsUseCase(koha, koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
 
     private static SetPatronTypeLimitsRequest Request(
         string id,

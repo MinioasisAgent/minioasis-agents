@@ -9,6 +9,7 @@ using Minioasis.Api.Portraits.Endpoints;
 using Minioasis.Api.Renewals.Endpoints;
 using Minioasis.Api.Reservations.Endpoints;
 using Minioasis.Api.Returns.Endpoints;
+using Minioasis.Api.Shared.Calendar;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Titles.Endpoints;
 using Minioasis.Application;
@@ -21,6 +22,7 @@ AppContext.SetSwitch(StaffAccessExtensions.BlockingRefreshSwitch, true);
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
+builder.Services.AddLibraryCalendar(builder.Configuration);
 builder.Services.AddKohaIntegration(builder.Configuration);
 builder.Services.AddFileStorage(builder.Configuration);
 builder.Services.AddApiErrorContract();

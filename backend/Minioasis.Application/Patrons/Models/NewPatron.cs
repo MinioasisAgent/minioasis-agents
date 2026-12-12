@@ -1,107 +1,34 @@
-using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 
 namespace Minioasis.Application.Patrons.Models;
 
 /// <summary>
-/// The fields of a patron to add, after every rule of brief 003, part 3, has passed.
+/// A patron to add, after every rule of brief 003, part 3, has passed: the fields that staff enter, and the code of
+/// the patron type. The backend sets the dates (brief 028, rule 1).
 /// </summary>
 public sealed class NewPatron
 {
-    private const int MaximumNameLength = 255;
-    private const int MaximumPatronTypeLength = 10;
-    private const int MaximumGroupLength = 80;
-    private const int MaximumIcLength = 32;
-    private const int MaximumMobileLength = 32;
-    private const int MaximumEmailLength = 254;
-    private const int MaximumAddressPartLength = 255;
-    private const int MaximumPostcodeLength = 32;
-    private const int MaximumNoteLength = 1000;
-
-    private NewPatron()
+    private NewPatron(PatronDetails details, string patronTypeId)
     {
+        Details = details;
+        PatronTypeId = patronTypeId;
     }
 
-    public string FirstName { get; private init; } = string.Empty;
-
-    public string LastName { get; private init; } = string.Empty;
-
-    public string? ChineseName
+    public PatronDetails Details
     {
-        get; private init;
+        get;
     }
 
-    public DateOnly DateEnrolled
+    public string PatronTypeId
     {
-        get; private init;
-    }
-
-    public DateOnly ExpiryDate
-    {
-        get; private init;
-    }
-
-    public string PatronTypeId { get; private init; } = string.Empty;
-
-    public string GroupId { get; private init; } = string.Empty;
-
-    public PatronGender Gender
-    {
-        get; private init;
-    }
-
-    /// <summary>The IC without spaces and hyphens, with upper-case letters.</summary>
-    public string Ic { get; private init; } = string.Empty;
-
-    public string Mobile { get; private init; } = string.Empty;
-
-    public string? Email
-    {
-        get; private init;
-    }
-
-    public string? AddressLine1
-    {
-        get; private init;
-    }
-
-    public string? AddressLine2
-    {
-        get; private init;
-    }
-
-    public string? City
-    {
-        get; private init;
-    }
-
-    public string? State
-    {
-        get; private init;
-    }
-
-    public string? Postcode
-    {
-        get; private init;
-    }
-
-    public string? Country
-    {
-        get; private init;
-    }
-
-    public string? Note
-    {
-        get; private init;
+        get;
     }
 
     /// <summary>
-    /// Checks the fields in the order of the table of brief 003, part 3, and stops at the first that is not valid.
-    /// White space around a text field is removed first; the two dates and the gender are compared exactly.
+    /// Checks the fields in the order of the properties of <c>NewPatron</c> in the contract, and stops at the first
+    /// that is not valid.
     /// </summary>
     public static bool TryCreate(
         AddPatronRequest request,
@@ -109,188 +36,8 @@ public sealed class NewPatron
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
         ArgumentNullException.ThrowIfNull(request);
-        patron = null;
-        error = Check(request, out var created);
-        patron = created;
+        error = PatronDetails.Check(request, withPatronType: true, out var details, out var patronTypeId);
+        patron = details is null ? null : new NewPatron(details, patronTypeId);
         return error is null;
-    }
-
-    private static ApplicationErrorDefinition? Check(AddPatronRequest request, out NewPatron? patron)
-    {
-        patron = null;
-        if (request.IsMalformed)
-        {
-            return PatronErrorDefinitions.InvalidRequest;
-        }
-
-        if (!TryRequiredText(request.FirstName, MaximumNameLength, out var firstName))
-        {
-            return PatronErrorDefinitions.InvalidFirstName;
-        }
-
-        if (!TryRequiredText(request.LastName, MaximumNameLength, out var lastName))
-        {
-            return PatronErrorDefinitions.InvalidLastName;
-        }
-
-        if (!TryOptionalText(request.ChineseName, MaximumNameLength, out var chineseName))
-        {
-            return PatronErrorDefinitions.InvalidChineseName;
-        }
-
-        if (!TryDate(request.DateEnrolled, out var dateEnrolled))
-        {
-            return PatronErrorDefinitions.InvalidDateEnrolled;
-        }
-
-        if (!TryDate(request.ExpiryDate, out var expiryDate) || expiryDate <= dateEnrolled)
-        {
-            return PatronErrorDefinitions.InvalidExpiryDate;
-        }
-
-        if (!TryRequiredText(request.PatronTypeId, MaximumPatronTypeLength, out var patronTypeId))
-        {
-            return PatronErrorDefinitions.InvalidPatronType;
-        }
-
-        if (!TryRequiredText(request.GroupId, MaximumGroupLength, out var groupId))
-        {
-            return PatronErrorDefinitions.InvalidGroup;
-        }
-
-        if (!TryGender(request.Gender, out var gender))
-        {
-            return PatronErrorDefinitions.InvalidGender;
-        }
-
-        if (!TryIc(request.Ic, out var ic))
-        {
-            return PatronErrorDefinitions.InvalidIc;
-        }
-
-        if (!TryRequiredText(request.Mobile, MaximumMobileLength, out var mobile))
-        {
-            return PatronErrorDefinitions.InvalidMobile;
-        }
-
-        if (!TryEmail(request.Email, out var email))
-        {
-            return PatronErrorDefinitions.InvalidEmail;
-        }
-
-        if (!TryOptionalText(request.AddressLine1, MaximumAddressPartLength, out var addressLine1)
-            || !TryOptionalText(request.AddressLine2, MaximumAddressPartLength, out var addressLine2)
-            || !TryOptionalText(request.City, MaximumAddressPartLength, out var city)
-            || !TryOptionalText(request.State, MaximumAddressPartLength, out var state)
-            || !TryOptionalText(request.Postcode, MaximumPostcodeLength, out var postcode)
-            || !TryOptionalText(request.Country, MaximumAddressPartLength, out var country))
-        {
-            return PatronErrorDefinitions.InvalidAddress;
-        }
-
-        if (!TryOptionalText(request.Note, MaximumNoteLength, out var note) || note?.IndexOfAny(['<', '>']) >= 0)
-        {
-            return PatronErrorDefinitions.InvalidNote;
-        }
-
-        patron = new NewPatron
-        {
-            FirstName = firstName,
-            LastName = lastName,
-            ChineseName = chineseName,
-            DateEnrolled = dateEnrolled,
-            ExpiryDate = expiryDate,
-            PatronTypeId = patronTypeId,
-            GroupId = groupId,
-            Gender = gender,
-            Ic = ic,
-            Mobile = mobile,
-            Email = email,
-            AddressLine1 = addressLine1,
-            AddressLine2 = addressLine2,
-            City = city,
-            State = state,
-            Postcode = postcode,
-            Country = country,
-            Note = note,
-        };
-        return null;
-    }
-
-    /// <summary>A text of 1 to <paramref name="maximum"/> characters after the white space around it is removed.</summary>
-    private static bool TryRequiredText(SubmittedField field, int maximum, out string value)
-    {
-        value = field.Text?.Trim() ?? string.Empty;
-        return value.Length >= 1 && value.Length <= maximum;
-    }
-
-    /// <summary>
-    /// Absent (missing, null, or empty after the white space around it is removed), or a text of at most
-    /// <paramref name="maximum"/> characters. A value of the wrong type is never valid.
-    /// </summary>
-    private static bool TryOptionalText(SubmittedField field, int maximum, out string? value)
-    {
-        var trimmed = field.Text?.Trim();
-        value = string.IsNullOrEmpty(trimmed) ? null : trimmed;
-        return !field.IsWrongType && (value is null || value.Length <= maximum);
-    }
-
-    /// <summary>A calendar date written exactly as <c>YYYY-MM-DD</c>, with ASCII digits.</summary>
-    private static bool TryDate(SubmittedField field, out DateOnly value)
-    {
-        value = default;
-        var text = field.Text;
-        return text is { Length: 10 }
-            && text[4] == '-'
-            && text[7] == '-'
-            && text.Where((_, index) => index is not (4 or 7)).All(char.IsAsciiDigit)
-            && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
-    }
-
-    private static bool TryGender(SubmittedField field, out PatronGender value)
-    {
-        value = field.Text switch
-        {
-            "male" => PatronGender.Male,
-            "female" => PatronGender.Female,
-            _ => default,
-        };
-        return value != default;
-    }
-
-    /// <summary>
-    /// Removes the white space around the IC and every space and hyphen in it, and makes its ASCII letters upper case.
-    /// The result must have 1 to 32 characters, each an ASCII letter or digit. Only ASCII letters are made upper case,
-    /// so that no other character can become an ASCII letter, as the dotless i would.
-    /// </summary>
-    private static bool TryIc(SubmittedField field, out string value)
-    {
-        value = string.Concat((field.Text?.Trim() ?? string.Empty)
-            .Where(character => character is not (' ' or '-'))
-            .Select(character => char.IsAsciiLetterLower(character) ? char.ToUpperInvariant(character) : character));
-        return value.Length >= 1 && value.Length <= MaximumIcLength && value.All(char.IsAsciiLetterOrDigit);
-    }
-
-    /// <summary>
-    /// Absent, or at most 254 characters with no white space and exactly one @, which is neither the first nor the
-    /// last character.
-    /// </summary>
-    private static bool TryEmail(SubmittedField field, out string? value)
-    {
-        if (!TryOptionalText(field, MaximumEmailLength, out value))
-        {
-            return false;
-        }
-
-        if (value is null)
-        {
-            return true;
-        }
-
-        var at = value.IndexOf('@', StringComparison.Ordinal);
-        return !value.Any(char.IsWhiteSpace)
-            && at > 0
-            && at < value.Length - 1
-            && value.IndexOf('@', at + 1) < 0;
     }
 }

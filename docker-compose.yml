@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-12-09
+# Last Updated: 2026-12-12
 
 # The deployment of Minioasis: the backend and the frontend's nginx, pulled as
 # the images that CI published from master (.github/workflows/publish-images.yml),
@@ -37,10 +37,10 @@ services:
   backend:
     image: ghcr.io/${MINIOASIS_IMAGE_OWNER:?}/minioasis-backend:latest
     network_mode: host
-    # Of the names in .env, the container receives only those named here. Nine
+    # Of the names in .env, the container receives only those named here. Ten
     # MINIOASIS_* settings take their values from .env, which Compose reads to
     # fill in each ${NAME}, and `:?` stops Compose with an error when a name is
-    # missing or empty in .env (.env.example, docs/running.md). The tenth,
+    # missing or empty in .env (.env.example, docs/running.md). The eleventh,
     # MINIOASIS_STORAGE_URL, is fixed here, because the storage's address is
     # fixed in this file.
     # Compose passes no other name from .env to the container, so a name such
@@ -60,6 +60,7 @@ services:
       MINIOASIS_STORAGE_URL: http://127.0.0.1:5100/s3
       MINIOASIS_STORAGE_ACCESS_KEY_ID: ${MINIOASIS_STORAGE_ACCESS_KEY_ID:?}
       MINIOASIS_STORAGE_SECRET_ACCESS_KEY: ${MINIOASIS_STORAGE_SECRET_ACCESS_KEY:?}
+      MINIOASIS_TIME_ZONE: ${MINIOASIS_TIME_ZONE:?}
       ASPNETCORE_URLS: http://127.0.0.1:5000
     depends_on:
       - storage

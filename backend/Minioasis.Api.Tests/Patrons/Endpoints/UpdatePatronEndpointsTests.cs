@@ -29,10 +29,6 @@ public sealed class UpdatePatronEndpointsTests
     {
         ["firstName"] = "Mei Ling",
         ["lastName"] = "Tan",
-        ["dateEnrolled"] = "2026-12-04",
-        ["expiryDate"] = "2027-12-04",
-        ["patronTypeId"] = "M3",
-        ["groupId"] = "FAMILY",
         ["gender"] = "female",
         ["ic"] = "900101-01-1234",
         ["mobile"] = "012-345 6789",
@@ -43,17 +39,18 @@ public sealed class UpdatePatronEndpointsTests
     [Fact]
     public async Task Rule_009_5_returns_204_without_a_body_and_the_route_value_and_the_body_reach_the_gateway()
     {
-        var koha = new FakePatronGateways { Stored = StoredPatronGatewayResult.Found(new StoredPatron("M3", "BRANCH2")) };
+        var stored = new StoredPatron("M3", "BRANCH2", "2026-12-04", "2027-12-03", null, []);
+        var koha = new FakePatronGateways { Stored = StoredPatronGatewayResult.Found(stored) };
         await using var factory = HostWith(koha);
 
         using var response = await PutAsync(factory, "42", ValidBody());
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
-        var (id, patron, libraryCode) = koha.LastUpdate!.Value;
+        var (id, patron, sent) = koha.LastUpdate!.Value;
         Assert.Equal(42, id.Value);
         Assert.Equal(42, koha.LastPatronId!.Value);
-        Assert.Equal("BRANCH2", libraryCode);
+        Assert.Same(stored, sent);
         Assert.Equal("Mei Ling", patron.FirstName);
         Assert.Equal("900101011234", patron.Ic);
         Assert.Null(patron.Email);
@@ -135,34 +132,33 @@ public sealed class UpdatePatronEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
-    [Theory]
-    [InlineData("patronTypeId", "NOPE", "patrons.invalid_patron_type", "Invalid patron type", "Choose a patron type from the list.")]
-    [InlineData("patronTypeId", "STAFF", "patrons.invalid_patron_type", "Invalid patron type", "Choose a patron type from the list.")]
-    [InlineData("groupId", "NOPE", "patrons.invalid_group", "Invalid group", "Choose a group from the list.")]
-    public async Task Rule_009_3_returns_400_for_a_patron_type_or_group_that_koha_does_not_list(
-        string field,
-        string value,
-        string code,
-        string title,
-        string detail)
+    /// <summary>
+    /// Rule 4 of brief 028: an edit changes no patron type, date, or group, whatever the body holds. The stored record that
+    /// the gateway read is the one the change is built from.
+    /// </summary>
+    [Fact]
+    public async Task Rule_028_4_ignores_a_patron_type_dates_and_a_group_in_the_body_and_sends_the_stored_record()
     {
-        var koha = new FakePatronGateways();
+        var stored = new StoredPatron("M3", "MAIN", "2019-01-01", "2020-12-30", "Family", [new PatronAttribute("NEXT_TYPE", "FEE")]);
+        var koha = new FakePatronGateways { Stored = StoredPatronGatewayResult.Found(stored) };
         await using var factory = HostWith(koha);
         var body = ValidBody();
-        body[field] = value;
+        body["patronTypeId"] = "NOPE";
+        body["dateEnrolled"] = "2026-12-04";
+        body["expiryDate"] = "2027-12-04";
+        body["groupId"] = "NOPE";
 
         using var response = await PutAsync(factory, "42", body);
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, code, title, detail);
-        Assert.Null(koha.LastPatronId);
-        Assert.Null(koha.LastUpdate);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Same(stored, koha.LastUpdate!.Value.Stored);
     }
 
     public static TheoryData<string, StoredPatronGatewayResult, UpdatePatronOutcome> NotFoundCases => new()
     {
         { "no such patron", StoredPatronGatewayResult.Failed(GetPatronOutcome.NotFound), UpdatePatronOutcome.Updated },
-        { "staff patron", StoredPatronGatewayResult.Found(new StoredPatron("STAFF", "MAIN")), UpdatePatronOutcome.Updated },
-        { "deleted before the change", StoredPatronGatewayResult.Found(new StoredPatron("M3", "MAIN")), UpdatePatronOutcome.NotFound },
+        { "staff patron", StoredPatronGatewayResult.Found(new StoredPatron("STAFF", "MAIN", null, null, null, [])), UpdatePatronOutcome.Updated },
+        { "deleted before the change", StoredPatronGatewayResult.Found(new StoredPatron("M3", "MAIN", null, null, null, [])), UpdatePatronOutcome.NotFound },
     };
 
     [Theory]
@@ -238,20 +234,15 @@ public sealed class UpdatePatronEndpointsTests
     [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
     [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
     [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_a_failure_of_either_list_and_sends_no_change(ListOutcome outcome, HttpStatusCode status)
+    public async Task Masks_a_failure_of_the_patron_types_list_and_sends_no_change(ListOutcome outcome, HttpStatusCode status)
     {
-        var categoriesFail = new FakePatronGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-        var groupsFail = new FakePatronGateways { Groups = ListGatewayResult<GroupValue>.Failed(outcome) };
+        var koha = new FakePatronGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
+        await using var factory = HostWith(koha);
 
-        foreach (var koha in new[] { categoriesFail, groupsFail })
-        {
-            await using var factory = HostWith(koha);
+        using var response = await PutAsync(factory, "42", ValidBody());
 
-            using var response = await PutAsync(factory, "42", ValidBody());
-
-            await ProblemAssert.IsMaskedAsync(response, status);
-            Assert.Null(koha.LastUpdate);
-        }
+        await ProblemAssert.IsMaskedAsync(response, status);
+        Assert.Null(koha.LastUpdate);
     }
 
     [Fact]
@@ -267,18 +258,17 @@ public sealed class UpdatePatronEndpointsTests
 
     /// <summary>
     /// Every value that the test searches the log for is one that a log line cannot hold by chance: each text holds the
-    /// marker <c>Zqx18</c>, and each date is far from the day the test runs.
+    /// marker <c>Zqx18</c>.
     /// </summary>
     [Fact]
     public async Task Logs_no_value_of_a_request_field_on_success_and_failure_paths()
     {
-        var groups = ListGatewayResult<GroupValue>.Listed([new GroupValue("Zqx18Group", "Zqx18GroupName")]);
         var hosts = new[]
         {
-            new FakePatronGateways { Groups = groups },
-            new FakePatronGateways { Groups = groups, Updated = UpdatePatronOutcome.IcAlreadyRegistered },
-            new FakePatronGateways { Groups = groups, Updated = UpdatePatronOutcome.InvalidResponse },
-            new FakePatronGateways { Groups = groups, Stored = StoredPatronGatewayResult.Failed(GetPatronOutcome.NotFound) },
+            new FakePatronGateways(),
+            new FakePatronGateways { Updated = UpdatePatronOutcome.IcAlreadyRegistered },
+            new FakePatronGateways { Updated = UpdatePatronOutcome.InvalidResponse },
+            new FakePatronGateways { Stored = StoredPatronGatewayResult.Failed(GetPatronOutcome.NotFound) },
         };
         var text = new StringBuilder();
         var statuses = new List<HttpStatusCode>();
@@ -309,7 +299,7 @@ public sealed class UpdatePatronEndpointsTests
                 HttpStatusCode.NotFound, HttpStatusCode.BadRequest,
             ],
             statuses);
-        string[] values = ["Zqx18", "陈美玲", "1987-03-29", "2093-11-17", "zqx18-ic-907315", "ZQX18IC907315", "zqx18.email@zqx18.example"];
+        string[] values = ["Zqx18", "陈美玲", "zqx18-ic-907315", "ZQX18IC907315", "zqx18.email@zqx18.example"];
         var logged = text.ToString();
         Assert.All(values, value => Assert.DoesNotContain(value, logged, StringComparison.Ordinal));
     }
@@ -319,10 +309,6 @@ public sealed class UpdatePatronEndpointsTests
         ["firstName"] = "Zqx18FirstName",
         ["lastName"] = "Zqx18LastName",
         ["chineseName"] = "Zqx18陈美玲",
-        ["dateEnrolled"] = "1987-03-29",
-        ["expiryDate"] = "2093-11-17",
-        ["patronTypeId"] = "M3",
-        ["groupId"] = "Zqx18Group",
         ["gender"] = "female",
         ["ic"] = "zqx18-ic-907315",
         ["mobile"] = "Zqx18 Mobile 6127",
@@ -340,10 +326,8 @@ public sealed class UpdatePatronEndpointsTests
         new(services =>
         {
             services.RemoveAll<IListPatronCategoriesGateway>();
-            services.RemoveAll<IListPatronGroupsGateway>();
             services.RemoveAll<IUpdatePatronGateway>();
             services.AddSingleton<IListPatronCategoriesGateway>(koha);
-            services.AddSingleton<IListPatronGroupsGateway>(koha);
             services.AddSingleton<IUpdatePatronGateway>(koha);
         });
 

@@ -22,7 +22,7 @@ public sealed class ListPatronTypesUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            [new PatronTypeResponse("M3", "3-book patron", 0m, null, null, null, null, null, null, null, null), new PatronTypeResponse("M5", "5-book patron", 30.5m, null, null, null, null, null, null, null, null)],
+            [new PatronTypeResponse("M3", "3-book patron", 0m, null, null, null, null, null, null, null, null, null), new PatronTypeResponse("M5", "5-book patron", 30.5m, null, null, null, null, null, null, null, null, null)],
             result.Value);
     }
 
@@ -82,7 +82,24 @@ public sealed class ListPatronTypesUseCaseTests
 
         var result = await ExecuteAsync(gateway);
 
-        Assert.Equal([new PatronTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null, null, null), new PatronTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null, null, null)], result.Value);
+        Assert.Equal([new PatronTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null, null, null, null), new PatronTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null, null, null, null)], result.Value);
+    }
+
+    [Theory]
+    [InlineData(1, "2027-01-10")]
+    [InlineData(12, "2027-12-11")]
+    [InlineData(null, null)]
+    [InlineData(2, null)]
+    [InlineData(24, null)]
+    public async Task Rule_028_5_gives_each_type_the_expiration_date_of_a_patron_added_today_or_null(int? months, string? end)
+    {
+        var gateway = new FakeListPatronCategoriesGateway(new PatronCategory("M", "Patron", 0m, IsStaff: false, MembershipMonths: months));
+
+        var result = await ExecuteAsync(gateway);
+
+        var type = Assert.Single(result.Value!);
+        Assert.Equal(months, type.MembershipMonths);
+        Assert.Equal(end is null ? null : DateOnly.Parse(end, System.Globalization.CultureInfo.InvariantCulture), type.NewMembershipEnd);
     }
 
     public static TheoryData<ListOutcome, string> Failures => new()
@@ -118,13 +135,13 @@ public sealed class ListPatronTypesUseCaseTests
             ]),
         };
 
-        var result = await new ListPatronTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
             [
-                new PatronTypeResponse("FREE", "Free patron", 0m, null, null, null, null, null, null, null, null),
-                new PatronTypeResponse("GOLD", "Gold", 30m, 12, 3, 21, 2, 14, 0.5m, 5, 3),
+                new PatronTypeResponse("FREE", "Free patron", 0m, null, null, null, null, null, null, null, null, null),
+                new PatronTypeResponse("GOLD", "Gold", 30m, 12, 3, 21, 2, 14, 0.5m, 5, 3, new DateOnly(2027, 12, 11)),
             ],
             result.Value);
         Assert.Equal(["categories", "rules"], koha.Calls);
@@ -139,9 +156,9 @@ public sealed class ListPatronTypesUseCaseTests
                 [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, null, 2, null, null, null, 4))]),
         };
 
-        var result = await new ListPatronTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([new PatronTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null, null, 4)], result.Value);
+        Assert.Equal([new PatronTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null, null, 4, null)], result.Value);
     }
 
     [Theory]
@@ -153,7 +170,7 @@ public sealed class ListPatronTypesUseCaseTests
             Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(outcome),
         };
 
-        var result = await new ListPatronTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error!.Definition.Code);
@@ -168,7 +185,7 @@ public sealed class ListPatronTypesUseCaseTests
     {
         var koha = new FakePatronTypeKoha { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
 
-        var result = await new ListPatronTypesUseCase(koha, koha).ExecuteAsync(TestContext.Current.CancellationToken);
+        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(code, result.Error!.Definition.Code);
         Assert.Equal(["categories"], koha.Calls);
@@ -176,5 +193,5 @@ public sealed class ListPatronTypesUseCaseTests
 
     private static Task<Minioasis.Application.Shared.Results.ApplicationResult<IReadOnlyList<PatronTypeResponse>>> ExecuteAsync(
         FakeListPatronCategoriesGateway gateway) =>
-        new ListPatronTypesUseCase(gateway, new FakePatronTypeKoha()).ExecuteAsync(TestContext.Current.CancellationToken);
+        new ListPatronTypesUseCase(gateway, new FakePatronTypeKoha(), LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
 }

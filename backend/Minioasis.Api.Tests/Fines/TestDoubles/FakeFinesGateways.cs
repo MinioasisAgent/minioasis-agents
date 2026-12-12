@@ -66,7 +66,7 @@ internal sealed class FakeFinesGateways :
 
     public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, GetPatronGatewayResult.Found(new GetPatronResponse(
-            "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", "FAMILY", PatronGender.Female,
+            "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
             null, null, null, null, null, null, null, null, null, null, Expired: false)));
 
     public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>

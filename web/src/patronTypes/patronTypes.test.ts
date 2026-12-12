@@ -3,6 +3,7 @@ import type { Failure } from "@/api/failure";
 import type { PatronType } from "@/patrons/answers";
 import {
   addFields,
+  changeFieldsOf,
   emptyAddValues,
   fieldOfFailure,
   limitFields,
@@ -13,6 +14,7 @@ import {
   scaledValue,
   shownAmount,
   shownCount,
+  shownMembership,
 } from "./patronTypes";
 
 const threeBook: PatronType = {
@@ -27,6 +29,7 @@ const threeBook: PatronType = {
   finePerDay: 0.5,
   reservationsAllowed: 5,
   pickupDays: 3,
+  newMembershipEnd: "2027-12-11",
 };
 
 const notSetType: PatronType = {
@@ -41,6 +44,7 @@ const notSetType: PatronType = {
   finePerDay: null,
   reservationsAllowed: null,
   pickupDays: null,
+  newMembershipEnd: null,
 };
 
 test.each([
@@ -58,6 +62,19 @@ test("a value that Koha does not hold is shown as Not set", () => {
   expect(shownCount(null)).toBe("Not set");
 });
 
+test.each([
+  [1, "1 month"],
+  [12, "1 year"],
+  [3, "Not usable"],
+  [24, "Not usable"],
+  [null, "Not usable"],
+])(
+  "the membership length %s is shown as %s (brief 028, step 2)",
+  (months, shown) => {
+    expect(shownMembership(months)).toBe(shown);
+  },
+);
+
 test("a whole number is shown as it is, 0 included", () => {
   expect(shownCount(0)).toBe("0");
   expect(shownCount(21)).toBe("21");
@@ -68,8 +85,6 @@ const messages = {
   bookLimit: "The book limit must be a whole number from 1 to 99.",
   enrolmentFee:
     "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
-  membershipMonths:
-    "The membership length must be a whole number of months from 1 to 120.",
   loanDays: "The loan days must be a whole number from 1 to 365.",
   renewals: "The renewals must be a whole number from 0 to 99.",
   renewalDays: "The renewal days must be a whole number from 1 to 365.",
@@ -135,6 +150,18 @@ describe("patronTypeProblems", () => {
     });
   });
 
+  test.each(["1", "12"])(
+    "Membership, a list, accepts its choice %s (brief 028, step 3)",
+    (months) => {
+      expect(
+        patronTypeProblems(addFields, {
+          ...filledAdd,
+          membershipMonths: months,
+        }),
+      ).toEqual({});
+    },
+  );
+
   test("a number field that the browser does not read as a number has the value '', so it is required", () => {
     // The browser gives a number input the value "" when its content is not a
     // number, such as "1e" or "abc".
@@ -149,7 +176,6 @@ describe("patronTypeProblems", () => {
   // Each range of brief 004, part 3, at its two ends and just beyond them.
   test.each<[keyof typeof messages, string, string, string, string]>([
     ["bookLimit", "1", "99", "0", "100"],
-    ["membershipMonths", "1", "120", "0", "121"],
     ["loanDays", "1", "365", "0", "366"],
     ["renewals", "0", "99", "-1", "100"],
     ["renewalDays", "1", "365", "0", "366"],
@@ -287,6 +313,14 @@ test.each([
   expect(fieldOfFailure(problem(code), limitFields)).toBe(field);
 });
 
+test("the 409 patron_types.fine_fixed names Fine per day only while the form has it (brief 028, step 4)", () => {
+  const fineFixed = problem("patron_types.fine_fixed", 409);
+  expect(fieldOfFailure(fineFixed, changeFieldsOf(notSetType))).toBe(
+    "finePerDay",
+  );
+  expect(fieldOfFailure(fineFixed, changeFieldsOf(threeBook))).toBe(undefined);
+});
+
 test.each([
   ["patron_types.invalid_request", addFields],
   ["patron_types.not_found", limitFields],
@@ -314,6 +348,41 @@ test("the Change form opens with the type's present limits", () => {
     finePerDay: "0.5",
     reservationsAllowed: "5",
     pickupDays: "3",
+  });
+});
+
+describe("Fine per day in the Change form (brief 028, step 4)", () => {
+  test("a fine that is set is not a field", () => {
+    expect(changeFieldsOf(threeBook)).toEqual([
+      "bookLimit",
+      "loanDays",
+      "renewals",
+      "renewalDays",
+      "reservationsAllowed",
+      "pickupDays",
+    ]);
+  });
+
+  test("a fine that is Not set is a field, empty and required", () => {
+    const fields = changeFieldsOf(notSetType);
+    expect(fields).toEqual(limitFields);
+    expect(
+      patronTypeProblems(fields, {
+        ...limitValuesOf(notSetType),
+        bookLimit: "3",
+        loanDays: "21",
+        renewals: "0",
+        renewalDays: "14",
+        reservationsAllowed: "5",
+        pickupDays: "3",
+      }),
+    ).toEqual({ finePerDay: required });
+  });
+
+  test("a fine that is set is sent as the type has it", () => {
+    expect(
+      limitsOf({ ...limitValuesOf(threeBook), bookLimit: "4" }),
+    ).toMatchObject({ bookLimit: 4, finePerDay: 0.5 });
   });
 });
 
@@ -347,13 +416,25 @@ test("the Add form sends the name as typed and each number as a JSON number", ()
   );
 });
 
+test.each([
+  ["1", 1],
+  ["12", 12],
+])(
+  "the Add form sends the Membership choice %s as %d (brief 028, rule 7)",
+  (choice, months) => {
+    expect(
+      newPatronTypeOf({ ...filledAdd, membershipMonths: choice })
+        .membershipMonths,
+    ).toBe(months);
+  },
+);
+
 test("the Add form sends a value out of range as it is: the backend judges it", () => {
   const body = newPatronTypeOf({
     ...emptyAddValues(),
     name: "x",
     bookLimit: "0",
     enrolmentFee: "-0.01",
-    membershipMonths: "1.5",
     loanDays: "400",
     renewals: "-1",
     renewalDays: "0",
@@ -362,7 +443,6 @@ test("the Add form sends a value out of range as it is: the backend judges it", 
   expect(body).toMatchObject({
     bookLimit: 0,
     enrolmentFee: -0.01,
-    membershipMonths: 1.5,
     loanDays: 400,
     renewals: -1,
     renewalDays: 0,

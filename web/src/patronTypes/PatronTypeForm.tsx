@@ -14,6 +14,10 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import {
   changedFields,
@@ -25,6 +29,7 @@ import { cn } from "@/lib/utils";
 import {
   fieldLabels,
   fieldOfFailure,
+  membershipChoices,
   patronTypeProblems,
   type AddField,
   type FormValues,
@@ -211,6 +216,27 @@ export function PatronTypeForm<Field extends AddField>({
               const id = `${formId}-${field}`;
               const messageId = `${id}-message`;
               const problem = problems[field];
+              const control = {
+                ref: (element: HTMLElement | null) => {
+                  if (element === null) {
+                    inputs.current.delete(field);
+                  } else {
+                    inputs.current.set(field, element);
+                  }
+                },
+                id,
+                name: field,
+                value: values[field],
+                "data-changed": (edits && changed.has(field)) || undefined,
+                onChange: (event: { target: { value: string } }) => {
+                  change(field, event.target.value);
+                },
+                "aria-required": true,
+                "aria-invalid":
+                  problem !== undefined || field === invalidField || undefined,
+                "aria-describedby":
+                  problem === undefined ? undefined : messageId,
+              };
               return (
                 <div
                   key={field}
@@ -224,35 +250,38 @@ export function PatronTypeForm<Field extends AddField>({
                     {fieldLabels[field]}
                     <RequiredMark />
                   </Label>
-                  <Input
-                    ref={(element) => {
-                      if (element === null) {
-                        inputs.current.delete(field);
-                      } else {
-                        inputs.current.set(field, element);
-                      }
-                    }}
-                    id={id}
-                    name={field}
-                    {...(field === "name"
-                      ? { type: "text", autoComplete: "off" }
-                      : { type: "number", inputMode: "decimal", step: "any" })}
-                    value={values[field]}
-                    readOnly={busy}
-                    data-changed={(edits && changed.has(field)) || undefined}
-                    onChange={(event) => {
-                      change(field, event.target.value);
-                    }}
-                    aria-required
-                    aria-invalid={
-                      problem !== undefined ||
-                      field === invalidField ||
-                      undefined
-                    }
-                    aria-describedby={
-                      problem === undefined ? undefined : messageId
-                    }
-                  />
+                  {field === "membershipMonths" ? (
+                    // A select has no read-only state: a change while the
+                    // form waits for an answer is ignored.
+                    <NativeSelect
+                      {...control}
+                      aria-readonly={busy || undefined}
+                    >
+                      <NativeSelectOption value="">
+                        Choose a length
+                      </NativeSelectOption>
+                      {membershipChoices.map((choice) => (
+                        <NativeSelectOption
+                          key={choice.value}
+                          value={choice.value}
+                        >
+                          {choice.label}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  ) : (
+                    <Input
+                      {...control}
+                      {...(field === "name"
+                        ? { type: "text", autoComplete: "off" }
+                        : {
+                            type: "number",
+                            inputMode: "decimal",
+                            step: "any",
+                          })}
+                      readOnly={busy}
+                    />
+                  )}
                   {problem !== undefined && (
                     <p id={messageId} className="text-small text-destructive">
                       {problem}

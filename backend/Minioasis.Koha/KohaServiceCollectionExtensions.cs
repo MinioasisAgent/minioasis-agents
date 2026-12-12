@@ -74,7 +74,6 @@ public static class KohaServiceCollectionExtensions
 
         services.AddScoped<IGetItemGateway, KohaGetItemAdapter>();
         services.AddScoped<IListPatronCategoriesGateway, KohaListPatronCategoriesAdapter>();
-        services.AddScoped<IListPatronGroupsGateway, KohaListPatronGroupsAdapter>();
         services.AddScoped<IAddPatronGateway, KohaAddPatronAdapter>();
         services.AddScoped<IGetPatronGateway, KohaGetPatronAdapter>();
         services.AddScoped<IUpdatePatronGateway, KohaUpdatePatronAdapter>();

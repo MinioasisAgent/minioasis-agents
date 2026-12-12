@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-12
 
 # Browser-check helpers
 
@@ -34,6 +34,7 @@ Start the test Koha machine first (`scripts/test-koha-machine.sh start`) and the
    MINIOASIS_STORAGE_URL=http://127.0.0.1:5101/s3 \
    MINIOASIS_STORAGE_ACCESS_KEY_ID=minioasis-test-storage-key-id \
    MINIOASIS_STORAGE_SECRET_ACCESS_KEY=minioasis-test-storage-secret-not-a-real-secret \
+   MINIOASIS_TIME_ZONE=Asia/Kuala_Lumpur \
    dotnet run --project Minioasis.Api --no-launch-profile
    ```
 
