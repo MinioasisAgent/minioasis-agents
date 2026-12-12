@@ -49,6 +49,7 @@ internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
         && !text.Contains('?', StringComparison.Ordinal)
         && !text.Contains('#', StringComparison.Ordinal);
 
+    // HTTP is permitted only on loopback
     private static bool IsAllowedScheme(Uri uri) =>
         uri.Scheme == Uri.UriSchemeHttps
         || (uri.Scheme == Uri.UriSchemeHttp && string.Equals(uri.Host, LoopbackHost, StringComparison.Ordinal));

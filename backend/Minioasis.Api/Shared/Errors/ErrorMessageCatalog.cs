@@ -14,10 +14,7 @@ internal sealed class ErrorMessageCatalog
 
     private readonly IReadOnlyDictionary<string, ErrorMessage> messages;
 
-    private ErrorMessageCatalog(IReadOnlyDictionary<string, ErrorMessage> messages)
-    {
-        this.messages = messages;
-    }
+    private ErrorMessageCatalog(IReadOnlyDictionary<string, ErrorMessage> messages) => this.messages = messages;
 
     /// <summary>
     /// Reads the messages and checks them against the registry and the errors of HTTP itself.
@@ -32,6 +29,7 @@ internal sealed class ErrorMessageCatalog
         ArgumentNullException.ThrowIfNull(httpErrors);
 
         var problems = new List<string>();
+        // key : error_code; val : whether or not the error is visible to client.
         var clientVisibleByCode = new Dictionary<string, bool>(StringComparer.Ordinal);
         CheckRegistry(registry, clientVisibleByCode, problems);
         CheckHttpErrors(httpErrors, clientVisibleByCode, problems);
@@ -147,7 +145,7 @@ internal sealed class ErrorMessageCatalog
 
             foreach (var entry in document.RootElement.EnumerateObject())
             {
-                var message = ReadMessage(entry, problems);
+                var message = ReadMessage(entry, problems); // read msg from each error
                 if (message is not null && !messages.TryAdd(entry.Name, message))
                 {
                     problems.Add($"The message {entry.Name} appears more than once.");
@@ -236,6 +234,7 @@ internal sealed class ErrorMessageCatalog
         Dictionary<string, ErrorMessage> messages,
         List<string> problems)
     {
+        // val : whether or not the error is visible to client.
         foreach (var code in clientVisibleByCode.Where(pair => pair.Value).Select(pair => pair.Key))
         {
             if (!messages.ContainsKey(code))
@@ -252,7 +251,7 @@ internal sealed class ErrorMessageCatalog
             }
             else if (!clientVisible)
             {
-                problems.Add($"The message {code} belongs to a server failure, which is never shown to a client.");
+                problems.Add($"The message {code} belongs to a server failure, which is never shown to a client. Remove this message.");
             }
         }
     }

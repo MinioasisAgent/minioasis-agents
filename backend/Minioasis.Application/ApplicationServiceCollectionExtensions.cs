@@ -19,7 +19,7 @@ public static class ApplicationServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.TryAddSingleton(ApplicationErrorRegistry.Default);
+        services.TryAddSingleton(ApplicationErrorRegistry.Default); // Discover all errors written in C# (Minioasis.Application)
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IGetItemUseCase, GetItemUseCase>();
         services.AddScoped<IAddMemberUseCase, AddMemberUseCase>();

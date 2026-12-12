@@ -25,6 +25,9 @@ internal sealed class KohaBearerHandler(KohaAccessTokenProvider tokens) : Delega
             return response;
         }
 
+        // token is invalid. Retry if and only if the request is GET.
+        // It might be too conservative. Might consider to retry all types of requests.
+        // Written on 11 Dec 2026
         tokens.Invalidate(token);
         if (request.Method != HttpMethod.Get)
         {
@@ -53,6 +56,7 @@ internal sealed class KohaBearerHandler(KohaAccessTokenProvider tokens) : Delega
         }
     }
 
+    // It does not copy CONTENT because only GET operations are retried. See SendAsync
     private static HttpRequestMessage CreateRetry(HttpRequestMessage original, string token)
     {
         var retry = new HttpRequestMessage(original.Method, original.RequestUri)
