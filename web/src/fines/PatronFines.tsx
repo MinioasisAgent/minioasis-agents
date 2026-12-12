@@ -68,6 +68,8 @@ import {
  *   the amounts and both tables again (steps 4 to 7), and after a failure
  *   hides "Pay" and "Waive" for one minute, then loads everything again.
  * - `tables` changes each time both tables must start again at page 1.
+ * - `changed` loads the amounts and both tables again, after an upgrade or
+ *   a renewal of the membership wrote to the patron's account (brief 029).
  */
 export function usePatronFines(patronId: string): {
   fines: FinesState;
@@ -76,6 +78,7 @@ export function usePatronFines(patronId: string): {
   held: boolean;
   tables: number;
   answered: (view: FinesAnswerView) => void;
+  changed: () => void;
 } {
   const [fines, dispatch] = useReducer(nextFines, loadingFines);
   const [load, setLoad] = useState(0);
@@ -126,7 +129,7 @@ export function usePatronFines(patronId: string): {
     }
   }
 
-  return { fines, reload, answer, held, tables, answered };
+  return { fines, reload, answer, held, tables, answered, changed: reloadAll };
 }
 
 /** The row "Owes" of the summary card (step 1). Brief 024, step 2, removed the row "Late books". */
