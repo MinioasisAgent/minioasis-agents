@@ -3725,7 +3725,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Copy"
+                  "$ref": "#/components/schemas/AddedCopy"
                 },
                 "example": {
                   "id": "17",
@@ -7685,9 +7685,9 @@
           }
         }
       },
-      "Copy": {
+      "AddedCopy": {
         "type": "object",
-        "description": "One copy of a title, which is a Koha item.",
+        "description": "The copy that addCopy created. It has no status or checkout counts, because Koha computes a copy's status only when it lists a title's items; getTitle sends them.",
         "required": [
           "id",
           "barcode",
@@ -7719,10 +7719,50 @@
               "null"
             ],
             "description": "Koha's acquisition_source of the item, or null (brief 026)."
+          }
+        }
+      },
+      "Copy": {
+        "type": "object",
+        "description": "One copy of a title, which is a Koha item, as getTitle lists it.",
+        "required": [
+          "id",
+          "barcode",
+          "shelfMark",
+          "source",
+          "status",
+          "checkoutCount",
+          "lastCheckout"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's item_id, as a decimal string."
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's external_id, or null when the item has none."
+          },
+          "shelfMark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's callnumber, or null."
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's acquisition_source of the item, or null (brief 026)."
           },
           "status": {
             "type": "array",
-            "description": "Koha's statuses of the item, its _status, unchanged and in Koha's order, such as [\"checked_out\", \"on_hold\"] (brief 027, rule 1). The frontend chooses the words. getTitle always sends it. addCopy's answer leaves it out, because Koha computes the status only when it lists a title's items.",
+            "description": "Koha's statuses of the item, its _status, unchanged and in Koha's order, such as [\"checked_out\", \"on_hold\"] (brief 027, rule 1). The frontend chooses the words.",
             "items": {
               "type": "string"
             }
@@ -7730,7 +7770,7 @@
           "checkoutCount": {
             "type": "integer",
             "minimum": 0,
-            "description": "Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. getTitle always sends it. addCopy's answer leaves it out."
+            "description": "Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count."
           },
           "lastCheckout": {
             "type": [
@@ -7738,7 +7778,7 @@
               "null"
             ],
             "format": "date",
-            "description": "Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2). getTitle always sends it. addCopy's answer leaves it out."
+            "description": "Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2)."
           }
         }
       },

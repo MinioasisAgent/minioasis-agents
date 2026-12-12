@@ -1314,7 +1314,18 @@ export interface components {
             /** @description Where the library got the copy: the name of an entry of the source list, compared without regard to letter case (brief 026, part 3, rule 5). Missing, null, or empty after trimming means no source; updateCopy then clears the copy's source in Koha. updateCopy also accepts the source that the copy holds now, even when it is not in the list. The backend writes the entry's name as Koha holds it. */
             source?: string | null;
         };
-        /** @description One copy of a title, which is a Koha item. */
+        /** @description The copy that addCopy created. It has no status or checkout counts, because Koha computes a copy's status only when it lists a title's items; getTitle sends them. */
+        AddedCopy: {
+            /** @description Koha's item_id, as a decimal string. */
+            id: string;
+            /** @description Koha's external_id, or null when the item has none. */
+            barcode: string | null;
+            /** @description Koha's callnumber, or null. */
+            shelfMark: string | null;
+            /** @description Koha's acquisition_source of the item, or null (brief 026). */
+            source: string | null;
+        };
+        /** @description One copy of a title, which is a Koha item, as getTitle lists it. */
         Copy: {
             /** @description Koha's item_id, as a decimal string. */
             id: string;
@@ -1324,15 +1335,15 @@ export interface components {
             shelfMark: string | null;
             /** @description Koha's acquisition_source of the item, or null (brief 026). */
             source: string | null;
-            /** @description Koha's statuses of the item, its _status, unchanged and in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). The frontend chooses the words. getTitle always sends it. addCopy's answer leaves it out, because Koha computes the status only when it lists a title's items. */
-            status?: string[];
-            /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. getTitle always sends it. addCopy's answer leaves it out. */
-            checkoutCount?: number;
+            /** @description Koha's statuses of the item, its _status, unchanged and in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). The frontend chooses the words. */
+            status: string[];
+            /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
+            checkoutCount: number;
             /**
              * Format: date
-             * @description Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2). getTitle always sends it. addCopy's answer leaves it out.
+             * @description Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2).
              */
-            lastCheckout?: string | null;
+            lastCheckout: string | null;
         };
         /** @description A search of the publisher list or the source list for one page (brief 026, part 3, rule 1). */
         CatalogueListSearch: {
@@ -4193,7 +4204,7 @@ export interface operations {
                      *       "source": "Book fair"
                      *     }
                      */
-                    "application/json": components["schemas"]["Copy"];
+                    "application/json": components["schemas"]["AddedCopy"];
                 };
             };
             /** @description The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. Only when every field has passed is Koha asked whether the source is in the source list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." */
