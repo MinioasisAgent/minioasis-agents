@@ -69,9 +69,26 @@ export function boxView(
   };
 }
 
+/** The mark of a value that the record holds but the list does not (step 6). */
+export const notInListMark = "(not in the list)";
+
 /** The label of a value that the record holds but the list does not (step 6). */
 export function notInListLabel(name: string): string {
-  return `${name} (not in the list)`;
+  return `${name} ${notInListMark}`;
+}
+
+/**
+ * Whether the closed box shows the mark "(not in the list)" as its own text
+ * beside the chosen name, so that a long name cannot push the mark out of
+ * sight (step 6). It does while the chosen value is the marked value and
+ * staff have not typed over it.
+ */
+export function showsNotInListMark(
+  value: string,
+  marked: string | undefined,
+  typed: boolean,
+): boolean {
+  return !typed && marked !== undefined && value === marked;
 }
 
 /** The text of the search that tells whether the record's value is in the list: the value, cut to 100 characters (step 6). */

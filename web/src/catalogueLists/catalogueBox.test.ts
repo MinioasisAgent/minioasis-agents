@@ -11,6 +11,7 @@ import {
   noEntriesText,
   noMatchText,
   notInListLabel,
+  showsNotInListMark,
 } from "./catalogueBox";
 
 /** Brief 026, part 2, steps 5 and 6: the Publisher box and the Source box. */
@@ -83,6 +84,14 @@ test("a value that is not in the list is marked, and is the first choice until s
   ]);
   expect(boxChoices(["Linking"], "Old Press", "lin")).toEqual(["Linking"]);
   expect(boxChoices(["Linking"], undefined, "")).toEqual(["Linking"]);
+});
+
+test("the closed box shows the mark beside the marked value until staff type over it (step 6)", () => {
+  expect(showsNotInListMark("Old Press", "Old Press", false)).toBe(true);
+  expect(showsNotInListMark("Old Press", "Old Press", true)).toBe(false);
+  expect(showsNotInListMark("Linking", "Old Press", false)).toBe(false);
+  expect(showsNotInListMark("", "Old Press", false)).toBe(false);
+  expect(showsNotInListMark("Linking", undefined, false)).toBe(false);
 });
 
 test("the page searches for the value cut to 100 characters (step 6)", () => {
