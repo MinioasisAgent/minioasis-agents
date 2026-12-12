@@ -93,7 +93,9 @@ public sealed class ReturnEndpointsTests
         Assert.Equal(traceId, logged.Values["TraceId"]);
         Assert.Equal("returns.reservation_not_set_aside", logged.Values["ErrorCode"]);
         Assert.Equal("hold_auto_fill_failed error_code hold_not_found", logged.Values["KohaCause"]);
-        var logText = string.Join('\n', [logged.Message, .. logged.Values.Select(pair => $"{pair.Key}={pair.Value}")]);
+        // The random trace id is taken out, because its hexadecimal digits can contain the card number 1043 by chance.
+        var logText = string.Join('\n', [logged.Message, .. logged.Values.Select(pair => $"{pair.Key}={pair.Value}")])
+            .Replace(traceId, string.Empty, StringComparison.Ordinal);
         Assert.DoesNotContain("Mei Ling", logText, StringComparison.Ordinal);
         Assert.DoesNotContain("1043", logText, StringComparison.Ordinal);
     }
