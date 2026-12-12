@@ -15,13 +15,14 @@ import {
   upgradeAnswerView,
   upgradeCalculationRows,
   upgradeChoiceLabel,
-  upgradeCollectLine,
+  upgradeCollectLines,
   upgradeUnavailableLine,
 } from "./membership";
 
 /** What the dialogs "Upgrade" and "Renew membership" say (brief 029, part 2, and part 5). */
 
 const type = (id: string, name: string): PatronType => ({
+  deposit: null,
   id,
   name,
   enrolmentFee: 100,
@@ -39,6 +40,14 @@ const type = (id: string, name: string): PatronType => ({
 const patronTypes = [type("ADULT", "Adult"), type("GOLD", "Gold")];
 
 const record: PatronRecord = {
+  status: {
+    state: "active",
+    suspendedBecause: null,
+    owed: 0,
+    deposit: 0,
+    terminatedOn: null,
+    terminationReason: null,
+  },
   id: "42",
   cardNumber: "123",
   firstName: "Mei Ling",
@@ -65,6 +74,7 @@ const record: PatronRecord = {
 
 // The two examples of step 3.
 const yearlyToYearly: UpgradeOption = {
+  depositDifference: 0,
   patronTypeId: "GOLD",
   patronTypeName: "Gold",
   daysLeft: 200,
@@ -80,6 +90,7 @@ const yearlyToYearly: UpgradeOption = {
 };
 
 const monthlyToYearly: UpgradeOption = {
+  depositDifference: 0,
   patronTypeId: "ADULT",
   patronTypeName: "Adult",
   daysLeft: 12,
@@ -148,6 +159,11 @@ describe("the dialog Upgrade (steps 2 and 3)", () => {
       },
       "Gold is booked from 2027-06-30. Upgrade after that date.",
     ],
+    [
+      "the patron is terminated (brief 030, step 9)",
+      { unavailableBecause: "terminated", options: [] },
+      "This patron has been terminated. Use Renew membership to rejoin.",
+    ],
   ] as const)("says why when %s", (_, options, line) => {
     expect(
       upgradeUnavailableLine({ ...options, options: [] }, patronTypes),
@@ -188,15 +204,28 @@ describe("the dialog Upgrade (steps 2 and 3)", () => {
   });
 
   test("says what to collect, and says nothing when there is nothing to collect", () => {
-    expect(upgradeCollectLine(27.4)).toBe(
+    expect(upgradeCollectLines(yearlyToYearly)).toEqual([
       "Collect 27.40 from the patron. Upgrade records it as paid.",
-    );
-    expect(upgradeCollectLine(0)).toBeUndefined();
+    ]);
+    expect(upgradeCollectLines({ ...yearlyToYearly, amount: 0 })).toEqual([]);
+  });
+
+  test("collects the extra deposit with the amount when the new type has a higher deposit (brief 030, step 3)", () => {
+    expect(
+      upgradeCollectLines({ ...yearlyToYearly, depositDifference: 20 }),
+    ).toEqual(["Extra deposit: 20.00", "Collect 47.40 from the patron."]);
+  });
+
+  test("says nothing of a lower deposit at an upgrade", () => {
+    expect(
+      upgradeCollectLines({ ...yearlyToYearly, depositDifference: -20 }),
+    ).toEqual(["Collect 27.40 from the patron. Upgrade records it as paid."]);
   });
 });
 
 describe("the dialog Renew membership (step 4)", () => {
   const sameType: RenewalOption = {
+    depositDifference: 0,
     patronTypeId: "ADULT",
     patronTypeName: "Adult",
     start: "2027-06-30",
@@ -232,8 +261,53 @@ describe("the dialog Renew membership (step 4)", () => {
       term: "2027-06-30 to 2028-06-28",
       fee: "100.00",
       stays: undefined,
-      collect: "Collect 100.00 from the patron. Renew records it as paid.",
+      collect: ["Collect 100.00 from the patron. Renew records it as paid."],
     });
+  });
+
+  test("collects a higher deposit with the fee (brief 030, step 3)", () => {
+    expect(
+      renewalLines({ ...otherType, depositDifference: 25 }, record, patronTypes)
+        .collect,
+    ).toEqual(["Extra deposit: 25.00", "Collect 175.00 from the patron."]);
+  });
+
+  test("hands back the difference of a lower deposit (brief 030, step 3)", () => {
+    expect(
+      renewalLines(
+        { ...otherType, depositDifference: -15 },
+        record,
+        patronTypes,
+      ).collect,
+    ).toEqual([
+      "Collect 150.00 from the patron. Renew records it as paid.",
+      "Hand back 15.00 of the deposit.",
+    ]);
+  });
+
+  test("a terminated patron who rejoins pays the fee and the deposit, and the type changes at once (brief 030, step 9)", () => {
+    const terminated: PatronRecord = {
+      ...record,
+      status: {
+        ...record.status,
+        state: "terminated",
+        terminatedOn: "2026-12-01",
+        terminationReason: "rules_broken",
+      },
+    };
+    const lines = renewalLines(
+      {
+        ...otherType,
+        start: "2026-12-12",
+        end: "2027-12-11",
+        typeChangesOn: "2026-12-12",
+        depositDifference: 50,
+      },
+      terminated,
+      patronTypes,
+    );
+    expect(lines.collect).toEqual(["Collect 200.00: the fee and the deposit."]);
+    expect(lines.stays).toBeUndefined();
   });
 
   test("says until when the current type stays when an unexpired membership changes type", () => {
@@ -275,7 +349,7 @@ describe("the dialog Renew membership (step 4)", () => {
   test("says nothing about collecting a fee of 0", () => {
     expect(
       renewalLines({ ...sameType, fee: 0 }, record, patronTypes).collect,
-    ).toBeUndefined();
+    ).toEqual([]);
   });
 });
 
@@ -416,6 +490,24 @@ describe("the answer to Renew and record payment (steps 5 to 7, part 5)", () => 
       kind: "stopped",
       failure: undefined,
       line: "The renewal was saved, but the payment could not be recorded. Use Pay on the Fines tab.",
+    });
+  });
+
+  test("a rejoin that could not delete TERMINATED tells staff to tell the maintainer (brief 030, part 5)", () => {
+    expect(answer({ ...result, stoppedAt: "termination" })).toEqual({
+      kind: "stopped",
+      failure: undefined,
+      line: "The membership was renewed, but the patron is still terminated. Tell the maintainer.",
+    });
+  });
+
+  test("such a rejoin also tells staff to use Pay when the fee was not recorded as paid", () => {
+    expect(
+      answer({ ...result, payment: "not_confirmed", stoppedAt: "termination" }),
+    ).toEqual({
+      kind: "stopped",
+      failure: undefined,
+      line: "The membership was renewed, but the patron is still terminated. Tell the maintainer. The renewal was saved, but the payment could not be recorded. Use Pay on the Fines tab.",
     });
   });
 });

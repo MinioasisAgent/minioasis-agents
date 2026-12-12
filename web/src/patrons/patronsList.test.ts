@@ -6,6 +6,7 @@ import { dash } from "./display";
 import { orderLine, patronRow, patronsView, totalText } from "./patronsList";
 
 const patron: PatronSummary = {
+  state: "active",
   id: "42",
   cardNumber: "123",
   firstName: "Mei Ling",
@@ -40,7 +41,7 @@ describe("a row of the table (step 4)", () => {
       patronType: "Adult",
       membership: "2026-12-05 to 2027-12-04",
       note: "Prefers large print.",
-      expired: false,
+      state: "active",
     });
   });
 
@@ -76,8 +77,13 @@ describe("a row of the table (step 4)", () => {
     );
   });
 
-  test("keeps the backend's expired mark, which makes the row red", () => {
-    expect(patronRow({ ...patron, expired: true }).expired).toBe(true);
+  test("keeps the backend's state, which colours the row (brief 030, step 6)", () => {
+    expect(patronRow({ ...patron, state: "suspended" }).state).toBe(
+      "suspended",
+    );
+    expect(patronRow({ ...patron, state: "terminated" }).state).toBe(
+      "terminated",
+    );
   });
 });
 
@@ -90,13 +96,13 @@ describe("the lines beside the field (step 2)", () => {
 
   test("an empty field lists every patron newest first; a text lists them in name order", () => {
     expect(orderLine({ text: "", page: 1, pageSize: 20 })).toBe(
-      "Newest first. A red row is a patron whose membership has expired.",
+      "Newest first. A yellow row is a suspended patron. A red row is a terminated patron.",
     );
     expect(orderLine({ text: "  ", page: 1, pageSize: 20 })).toBe(
-      "Newest first. A red row is a patron whose membership has expired.",
+      "Newest first. A yellow row is a suspended patron. A red row is a terminated patron.",
     );
     expect(orderLine({ text: "tan", page: 1, pageSize: 20 })).toBe(
-      "In name order. A red row is a patron whose membership has expired.",
+      "In name order. A yellow row is a suspended patron. A red row is a terminated patron.",
     );
   });
 
@@ -105,10 +111,10 @@ describe("the lines beside the field (step 2)", () => {
       orderLine({ text: "", form, page: 1, pageSize: 20 });
 
     expect(advanced({ city: "Ipoh" })).toBe(
-      "In name order. A red row is a patron whose membership has expired.",
+      "In name order. A yellow row is a suspended patron. A red row is a terminated patron.",
     );
     expect(advanced({ city: " ", gender: "" })).toBe(
-      "Newest first. A red row is a patron whose membership has expired.",
+      "Newest first. A yellow row is a suspended patron. A red row is a terminated patron.",
     );
   });
 });
@@ -154,6 +160,21 @@ describe("what the list area shows after an answer", () => {
       () =>
         Promise.resolve({
           data: { total: 1, patrons: [{ ...patron, gender: "M" }] },
+          response: new Response(null, { status: 200 }),
+        }),
+      isPatronSearchResult,
+    );
+    expect(patronsView(search, outcome)).toEqual({
+      kind: "failed",
+      failure: noAnswer,
+    });
+  });
+
+  test("a patron without a known state counts as no answer (brief 030)", async () => {
+    const outcome = await settle(
+      () =>
+        Promise.resolve({
+          data: { total: 1, patrons: [{ ...patron, state: "expired" }] },
           response: new Response(null, { status: 200 }),
         }),
       isPatronSearchResult,

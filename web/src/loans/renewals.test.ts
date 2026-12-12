@@ -103,6 +103,8 @@ describe("which answers stop Renew all (step 8)", () => {
     ["no answer", noAnswer],
     ["patrons.not_found", problem(404, "patrons.not_found")],
     ["renewals.patron_expired", problem(409, "renewals.patron_expired")],
+    ["patrons.terminated", problem(409, "patrons.terminated")],
+    ["patrons.owes_deposit", problem(409, "patrons.owes_deposit")],
     ["an ended sign-in", problem(401, "auth.unauthenticated")],
     [
       "an ended sign-in without a code",

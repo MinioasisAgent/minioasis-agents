@@ -26,7 +26,7 @@ import {
   type Problems,
 } from "@/lib/saveButton";
 import {
-  chosenFee,
+  chosenFeeLines,
   chosenMembership,
   countryChoices,
   focusAfterFailedAdd,
@@ -39,7 +39,6 @@ import {
   type PatronFormValues,
 } from "./addPatronForm";
 import type { PatronType, NewPatron } from "./answers";
-import { formatFee } from "./display";
 import { fieldAttribute, usePatronFieldParts } from "./PatronFieldParts";
 
 /**
@@ -291,13 +290,14 @@ export function PatronFields({
     register,
   });
   const fee = kind.showsEnrolmentFee
-    ? chosenFee(patronTypes, values.patronTypeId)
+    ? chosenFeeLines(patronTypes, values.patronTypeId)
     : undefined;
   const membership = chosenMembership(patronTypes, values.patronTypeId);
 
-  // The patron type, with the membership and the enrolment fee of the
-  // chosen type below it (brief 028, part 2, step 5). For a type whose
-  // membership length is not usable, the field's message says so.
+  // The patron type, with the membership, the enrolment fee, and the
+  // deposit of the chosen type below it (brief 028, part 2, step 5, and
+  // brief 030, part 2, step 2). For a type whose membership length is not
+  // usable, the field's message says so.
   const patronType = (
     <div
       className="flex flex-col gap-1.5"
@@ -334,12 +334,10 @@ export function PatronFields({
           )}
           {fee !== undefined && (
             <>
-              <p className="text-body">Enrolment fee: {formatFee(fee)}</p>
-              {fee > 0 && (
-                <p className="text-body text-muted-foreground">
-                  Collect this fee from the patron. Add patron records it as
-                  paid.
-                </p>
+              <p className="text-body">{fee.fee}</p>
+              <p className="text-body">{fee.deposit}</p>
+              {fee.collect !== undefined && (
+                <p className="text-body text-muted-foreground">{fee.collect}</p>
               )}
             </>
           )}

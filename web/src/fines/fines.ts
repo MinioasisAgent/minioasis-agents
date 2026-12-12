@@ -1,7 +1,7 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { formatCount } from "@/lib/paging";
-import { dash } from "@/patrons/display";
+import { dash, sumOfAmounts } from "@/patrons/display";
 import type { Charge, Credit, LateBook, PatronFines } from "./answers";
 
 /**
@@ -69,6 +69,32 @@ export function finesSummary(state: FinesState): {
     owes: fines.owed > 0 ? formatAmount(fines.owed) : "Nothing",
     owing: fines.owed > 0,
   };
+}
+
+/**
+ * What follows "Owes: {amount}" above the charges: ", of which deferred:
+ * {amount}" while some of it is deferred, and otherwise nothing (brief 030,
+ * part 2, step 7).
+ */
+export function deferredPart(state: FinesState): string {
+  const deferred = knownFines(state)?.deferredOwed ?? 0;
+  return deferred > 0 ? `, of which deferred: ${formatAmount(deferred)}` : "";
+}
+
+/**
+ * The notice of the Check out tab, or undefined when the patron owes nothing
+ * that is not deferred (brief 030, part 2, step 7). It does not stop the
+ * checkout.
+ */
+export function owesNotice(state: FinesState): string | undefined {
+  const fines = knownFines(state);
+  if (fines === undefined) {
+    return undefined;
+  }
+  const notDeferred = sumOfAmounts(fines.owed, -fines.deferredOwed);
+  return notDeferred > 0
+    ? `This patron owes ${formatAmount(notDeferred)}. Take payment on the Fines tab, or defer the charges.`
+    : undefined;
 }
 
 /** "Fines", or "Fines (5.00)" when the patron owes money (step 2). */
@@ -220,8 +246,10 @@ export interface ChargeRow {
   amount: string;
   owed: string;
   owedAmount: number;
-  /** Whether the charge is still owed, so that it can have "Waive". */
+  /** Whether the charge is still owed, so that it can have "Waive" and "Defer". */
   owing: boolean;
+  /** Whether staff deferred the charge, which then shows "Deferred" and "Undo" (brief 030, part 2, step 7). */
+  deferred: boolean;
 }
 
 export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
@@ -237,6 +265,7 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
       owed: charge.owed > 0 ? formatAmount(charge.owed) : "Settled",
       owedAmount: charge.owed,
       owing: charge.owed > 0,
+      deferred: charge.deferred,
     };
   });
 }

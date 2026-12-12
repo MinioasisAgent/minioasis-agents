@@ -7,13 +7,13 @@ import {
   type SearchListView,
 } from "@/lib/searchList";
 import { searchesForSomething } from "@/lib/searchQuery";
-import type { PatronSearchResult, PatronSummary } from "./answers";
+import type { PatronSearchResult, PatronState, PatronSummary } from "./answers";
 import { dash, formatGender } from "./display";
 
 /**
  * What the patrons list, `/patrons`, shows (brief 016, part 2). This is
  * presentation only: which patrons match, their order, the total, the patron
- * type's name, and whether a patron has expired are all the backend's.
+ * type's name, and each patron's status are all the backend's.
  */
 
 export const noMatchMessage = "No patron matches this search.";
@@ -33,11 +33,15 @@ export function totalText(total: number): string {
   return `Total: ${formatCount(total)} ${total === 1 ? "patron" : "patrons"}`;
 }
 
-/** The line after the total, which says the order of the list (step 2). */
+/** What the colours of the rows mean (brief 030, part 2, step 6). */
+const rowColoursLine =
+  "A yellow row is a suspended patron. A red row is a terminated patron.";
+
+/** The line after the total, which says the order of the list (step 2) and what the colours of the rows mean. */
 export function orderLine(search: Search): string {
   return listsEveryPatron(search)
-    ? "Newest first. A red row is a patron whose membership has expired."
-    : "In name order. A red row is a patron whose membership has expired.";
+    ? `Newest first. ${rowColoursLine}`
+    : `In name order. ${rowColoursLine}`;
 }
 
 /** One row of the table, with every value as staff see it (step 4). */
@@ -52,7 +56,8 @@ export interface PatronRow {
   membership: string;
   /** The whole note, or undefined when Koha holds none. */
   note: string | undefined;
-  expired: boolean;
+  /** The status, which colours the row and fills the column "Status" (brief 030, part 2, step 6). */
+  state: PatronState;
 }
 
 function held(value: string | null): value is string {
@@ -76,7 +81,7 @@ export function patronRow(patron: PatronSummary): PatronRow {
     patronType: shown(patron.patronTypeName),
     membership: `${shown(patron.dateEnrolled)} to ${shown(patron.expiryDate)}`,
     note: held(patron.note) ? patron.note : undefined,
-    expired: patron.expired,
+    state: patron.state,
   };
 }
 

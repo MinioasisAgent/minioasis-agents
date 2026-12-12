@@ -6,7 +6,7 @@ import {
   useState,
   type SyntheticEvent,
 } from "react";
-import { CircleCheckIcon } from "lucide-react";
+import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
+import { owesNotice, type FinesState } from "@/fines/fines";
 import { cn } from "@/lib/utils";
 import { RenewalMessagesView, type Renewals } from "./Renewals";
 import { renewAllButtonText, rowButtonText } from "./renewals";
@@ -78,9 +79,12 @@ export function usePatronLoans(patronId: string): {
  */
 export function CheckOutBook({
   patronId,
+  fines,
   onLoansChanged,
 }: {
   patronId: string;
+  /** The patron's amounts, for the notice of brief 030, part 2, step 7. */
+  fines: FinesState;
   onLoansChanged: () => void;
 }) {
   const inputId = useId();
@@ -129,9 +133,16 @@ export function CheckOutBook({
   }
 
   const empty = view.kind === "empty";
+  const notice = owesNotice(fines);
 
   return (
     <div className="flex flex-col gap-4">
+      {notice !== undefined && (
+        <Alert variant="warning" className="max-w-2xl">
+          <TriangleAlertIcon aria-hidden="true" />
+          <AlertTitle>{notice}</AlertTitle>
+        </Alert>
+      )}
       <form noValidate onSubmit={submit} className="flex flex-col gap-1.5">
         <Label htmlFor={inputId}>Barcode</Label>
         <div className="flex items-center gap-3">

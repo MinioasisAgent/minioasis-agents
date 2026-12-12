@@ -18,6 +18,8 @@ export type EnrolmentFeePayment = AddedPatron["enrolmentFeePayment"];
 export type PatronSearch = components["schemas"]["PatronSearch"];
 export type PatronSearchResult = components["schemas"]["PatronSearchResult"];
 export type PatronSummary = components["schemas"]["PatronSummary"];
+export type PatronStatus = components["schemas"]["PatronStatus"];
+export type PatronState = PatronStatus["state"];
 
 const payments: readonly unknown[] = [
   "none",
@@ -48,7 +50,8 @@ export function isPatronTypeList(data: unknown): data is PatronType[] {
         typeof entry.id === "string" &&
         typeof entry.name === "string" &&
         isFee(entry.enrolmentFee) &&
-        isTextOrNull(entry.newMembershipEnd),
+        isTextOrNull(entry.newMembershipEnd) &&
+        (entry.deposit === null || isFee(entry.deposit)),
     )
   );
 }
@@ -59,16 +62,45 @@ export function isAddedPatron(data: unknown): data is AddedPatron {
     typeof data.id === "string" &&
     data.id !== "" &&
     isFee(data.enrolmentFee) &&
-    isEnrolmentFeePayment(data.enrolmentFeePayment)
+    isEnrolmentFeePayment(data.enrolmentFeePayment) &&
+    isFee(data.deposit)
   );
 }
 
-/** A patron's record. The patron's page shows the status from `expired` (brief 017). */
+const states: readonly unknown[] = [
+  "active",
+  "suspended",
+  "terminated",
+] satisfies PatronState[];
+
+function isPatronState(value: unknown): value is PatronState {
+  return states.includes(value);
+}
+
+/** The status of brief 030, rule 2, which the row "Status" shows. */
+function isPatronStatus(data: unknown): data is PatronStatus {
+  return (
+    isObject(data) &&
+    isPatronState(data.state) &&
+    (data.suspendedBecause === "expired" ||
+      data.suspendedBecause === "owes" ||
+      data.suspendedBecause === null) &&
+    isFee(data.owed) &&
+    isFee(data.deposit) &&
+    isTextOrNull(data.terminatedOn) &&
+    (data.terminationReason === "deposit_withdrawn" ||
+      data.terminationReason === "rules_broken" ||
+      data.terminationReason === null)
+  );
+}
+
+/** A patron's record. The patron's page shows the status from `status` (brief 030). */
 export function isPatronRecord(data: unknown): data is PatronRecord {
   return (
     isObject(data) &&
     typeof data.id === "string" &&
-    typeof data.expired === "boolean"
+    typeof data.expired === "boolean" &&
+    isPatronStatus(data.status)
   );
 }
 
@@ -94,7 +126,8 @@ function isPatronSummary(data: unknown): data is PatronSummary {
       data.gender === "female" ||
       data.gender === null) &&
     isTextOrNull(data.dateEnrolled) &&
-    isTextOrNull(data.note)
+    isTextOrNull(data.note) &&
+    isPatronState(data.state)
   );
 }
 

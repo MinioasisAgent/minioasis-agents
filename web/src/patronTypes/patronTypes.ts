@@ -19,12 +19,14 @@ export type PatronTypeLimits = components["schemas"]["PatronTypeLimits"];
 
 /**
  * The fields of the Add form, in the order of brief 004, part 2, step 3, with
- * the two values of brief 023, part 2, step 10, after "Fine per day".
+ * the two values of brief 023, part 2, step 10, after "Fine per day", and the
+ * deposit of brief 030, part 2, step 1, after the enrolment fee.
  */
 export const addFields = [
   "name",
   "bookLimit",
   "enrolmentFee",
+  "deposit",
   "membershipMonths",
   "loanDays",
   "renewals",
@@ -71,6 +73,7 @@ export const fieldLabels: Record<AddField, string> = {
   name: "Name",
   bookLimit: "Book limit",
   enrolmentFee: "Enrolment fee",
+  deposit: "Deposit",
   membershipMonths: "Membership",
   loanDays: "Loan days",
   renewals: "Renewals",
@@ -126,6 +129,12 @@ const numberChecks: Record<
     max: 999999n,
     message:
       "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
+  },
+  deposit: {
+    places: 0,
+    min: 0n,
+    max: 99999n,
+    message: "The deposit must be a whole amount from 0 to 99999.",
   },
   loanDays: {
     places: 0,
@@ -236,6 +245,7 @@ const fieldOfCode: Readonly<Record<string, AddField>> = {
   "patron_types.name_taken": "name",
   "patron_types.invalid_book_limit": "bookLimit",
   "patron_types.invalid_enrolment_fee": "enrolmentFee",
+  "patron_types.invalid_deposit": "deposit",
   "patron_types.invalid_membership_months": "membershipMonths",
   "patron_types.invalid_loan_days": "loanDays",
   "patron_types.invalid_renewals": "renewals",
@@ -268,6 +278,7 @@ export function emptyAddValues(): FormValues<AddField> {
     name: "",
     bookLimit: "",
     enrolmentFee: "",
+    deposit: "",
     membershipMonths: "",
     loanDays: "",
     renewals: "",
@@ -310,6 +321,7 @@ export function newPatronTypeOf(values: FormValues<AddField>): NewPatronType {
     finePerDay: Number(values.finePerDay),
     reservationsAllowed: Number(values.reservationsAllowed),
     pickupDays: Number(values.pickupDays),
+    deposit: Number(values.deposit),
   };
 }
 

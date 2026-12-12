@@ -15,6 +15,8 @@ export type RenewalOptions = components["schemas"]["RenewalOptions"];
 export type MembershipChange = components["schemas"]["MembershipChange"];
 export type UpgradeResult = components["schemas"]["UpgradeResult"];
 export type RenewalResult = components["schemas"]["RenewalResult"];
+export type Termination = components["schemas"]["Termination"];
+export type TerminationResult = components["schemas"]["TerminationResult"];
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -51,7 +53,8 @@ function isUpgradeOption(data: unknown): data is UpgradeOption {
     isAmount(data.newTypeCost) &&
     isAmount(data.amount) &&
     isText(data.expiryDate) &&
-    typeof data.expiryChanges === "boolean"
+    typeof data.expiryChanges === "boolean" &&
+    isAmount(data.depositDifference)
   );
 }
 
@@ -60,6 +63,7 @@ export function isUpgradeOptions(data: unknown): data is UpgradeOptions {
     isObject(data) &&
     (data.unavailableBecause === "expired" ||
       data.unavailableBecause === "type_booked" ||
+      data.unavailableBecause === "terminated" ||
       data.unavailableBecause === null) &&
     (data.bookedPatronTypeId === undefined ||
       isTextOrNull(data.bookedPatronTypeId)) &&
@@ -77,7 +81,8 @@ function isRenewalOption(data: unknown): data is RenewalOption {
     isText(data.start) &&
     isText(data.end) &&
     isAmount(data.fee) &&
-    isTextOrNull(data.typeChangesOn)
+    isTextOrNull(data.typeChangesOn) &&
+    isAmount(data.depositDifference)
   );
 }
 
@@ -113,7 +118,16 @@ export function isRenewalResult(data: unknown): data is RenewalResult {
     isEnrolmentFeePayment(data.payment) &&
     (data.stoppedAt === "next_type" ||
       data.stoppedAt === "membership" ||
+      data.stoppedAt === "termination" ||
       data.stoppedAt === "payment" ||
       data.stoppedAt === null)
+  );
+}
+
+export function isTerminationResult(data: unknown): data is TerminationResult {
+  return (
+    isObject(data) &&
+    isEnrolmentFeePayment(data.payment) &&
+    (data.stoppedAt === "payment" || data.stoppedAt === null)
   );
 }

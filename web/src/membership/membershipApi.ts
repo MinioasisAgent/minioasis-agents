@@ -1,18 +1,25 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
+import { loadPatronFines } from "@/fines/fineApi";
+import { loadPatronLoans } from "@/loans/loanApi";
+import { loadPatronReservations } from "@/reservations/reservationApi";
 import {
   isRenewalOptions,
   isRenewalResult,
+  isTerminationResult,
   isUpgradeOptions,
   isUpgradeResult,
   type MembershipChange,
   type RenewalOptions,
   type RenewalResult,
+  type Termination,
+  type TerminationResult,
   type UpgradeOptions,
   type UpgradeResult,
 } from "./answers";
+import type { TerminationFacts } from "./termination";
 
-/** The four calls of brief 029, through the one API client (FE-005). */
+/** The four calls of brief 029, and the termination of brief 030, through the one API client (FE-005). */
 
 export function loadUpgradeOptions(
   id: string,
@@ -74,5 +81,56 @@ export function renewMembership(
         body: change,
       }),
     isRenewalResult,
+  );
+}
+
+/**
+ * Reads what the dialog "Terminate" shows (brief 030, part 2, step 8): the
+ * amounts, the loans, and the reservations, which fail together.
+ */
+export async function loadTerminationFacts(
+  id: string,
+  signal: AbortSignal,
+): Promise<Outcome<TerminationFacts>> {
+  const [fines, loans, reservations] = await Promise.all([
+    loadPatronFines(id, signal),
+    loadPatronLoans(id, signal),
+    loadPatronReservations(id, signal),
+  ]);
+  if (!fines.ok) {
+    return fines;
+  }
+  if (!loans.ok) {
+    return loans;
+  }
+  if (!reservations.ok) {
+    return reservations;
+  }
+  return {
+    ok: true,
+    data: {
+      fines: fines.data,
+      loansOrReservations:
+        loans.data.loans.length > 0 ||
+        reservations.data.reservations.length > 0,
+    },
+  };
+}
+
+/**
+ * Terminates the patron, with the amount owed that the dialog showed (brief
+ * 030, rule 7). It takes no abort signal, as `upgradeMembership`.
+ */
+export function terminatePatron(
+  id: string,
+  termination: Termination,
+): Promise<Outcome<TerminationResult>> {
+  return settle(
+    () =>
+      api.POST("/api/v1/patrons/{id}/termination", {
+        params: { path: { id } },
+        body: termination,
+      }),
+    isTerminationResult,
   );
 }

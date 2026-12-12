@@ -29,6 +29,7 @@ import {
 import { thumbnailRowHeight } from "@/photos/thumbnailSize";
 import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
 import { StatusMark } from "@/patrons/StatusMark";
+import { stateLabel } from "@/patrons/status";
 
 /** Every row holds a portrait thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
 const rowHeight = thumbnailRowHeight;
@@ -211,8 +212,11 @@ function PatronsTable({
           <TableRow
             key={row.id}
             className={cn(
-              // Every cell of an expired patron's row is light red.
-              row.expired && "bg-destructive/10 hover:bg-destructive/15",
+              // Every cell of a suspended patron's row is light yellow, and
+              // of a terminated patron's row light red (brief 030, step 6).
+              row.state === "suspended" && "bg-warning/10 hover:bg-warning/15",
+              row.state === "terminated" &&
+                "bg-destructive/10 hover:bg-destructive/15",
             )}
           >
             <TableCell className="text-right text-muted-foreground tabular-nums">
@@ -239,7 +243,7 @@ function PatronsTable({
             <TableCell className="tabular-nums">{row.membership}</TableCell>
             <TableCell>{row.note ?? dash}</TableCell>
             <TableCell>
-              <StatusMark expired={row.expired} />
+              <StatusMark state={row.state} text={stateLabel(row.state)} />
             </TableCell>
           </TableRow>
         ))}

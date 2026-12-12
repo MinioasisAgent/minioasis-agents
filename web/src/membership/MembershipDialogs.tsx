@@ -37,7 +37,7 @@ import {
   upgradeAnswerView,
   upgradeCalculationRows,
   upgradeChoiceLabel,
-  upgradeCollectLine,
+  upgradeCollectLines,
   upgradeUnavailableLine,
   upgradingLine,
   type MembershipAnswerView,
@@ -54,7 +54,7 @@ import {
  * to 7). The patron's page mounts one when staff choose its button and
  * removes it when it closes, so that each opening reads the choices again.
  */
-interface MembershipDialogProps {
+export interface MembershipDialogProps {
   patronId: string;
   /** The record that the page shows: its expiration date is what a request sends (rule 4). */
   record: PatronRecord;
@@ -82,7 +82,7 @@ type Choices<T> =
  * choices again, after a 409 or for "Try again", so that the calculation and
  * the expiration date that a request sends belong together.
  */
-function useChoices<T>(
+export function useChoices<T>(
   patronId: string,
   record: PatronRecord,
   patronTypes: PatronType[],
@@ -157,7 +157,7 @@ function useChoices<T>(
  * success or a stop part-way, it reads the patron again, so that the summary
  * card shows what Koha now holds.
  */
-function useMembershipWrite({
+export function useMembershipWrite({
   patronId,
   patronTypes,
   onRecordRead,
@@ -247,14 +247,16 @@ function AnswerPanel({ answer }: { answer: MembershipAnswerView }) {
 }
 
 /**
- * The frame of both dialogs: the title, the answer to the last write, the
- * body, and the action with its line. "Cancel", Escape, and the close button
- * close the dialog, except while a write runs. A click outside does nothing.
- * After a stop part-way, the action is gone and "Cancel" becomes "Close".
+ * The frame of the dialogs "Upgrade", "Renew membership", and "Terminate"
+ * (brief 030): the title, the answer to the last write, the body, and the
+ * action with its line. "Cancel", Escape, and the close button close the
+ * dialog, except while a write runs. A click outside does nothing. After a
+ * stop part-way, the action is gone and "Cancel" becomes "Close".
  */
-function MembershipDialogFrame({
+export function MembershipDialogFrame({
   title,
   action,
+  actionLabel,
   answer,
   running,
   runningLine,
@@ -265,7 +267,9 @@ function MembershipDialogFrame({
   children,
 }: {
   title: string;
-  action: "upgrade" | "renewal";
+  action: "upgrade" | "renewal" | "termination";
+  /** The text of the button that sends the write. */
+  actionLabel: string;
   answer: MembershipAnswerView | undefined;
   running: boolean;
   runningLine: string;
@@ -311,9 +315,7 @@ function MembershipDialogFrame({
               aria-describedby={lineId}
               onClick={onAct}
             >
-              {action === "upgrade"
-                ? "Upgrade and record payment"
-                : "Renew and record payment"}
+              {actionLabel}
             </Button>
           )}
           <DialogClose render={<Button variant="outline" />} disabled={running}>
@@ -347,7 +349,7 @@ function MembershipDialogFrame({
 }
 
 /** The failure of a read of the choices, with "Try again". */
-function ChoicesFailed({
+export function ChoicesFailed({
   failure,
   onTryAgain,
 }: {
@@ -391,8 +393,7 @@ export function UpgradeDialog(props: MembershipDialogProps) {
     options === undefined
       ? undefined
       : upgradeUnavailableLine(options, patronTypes);
-  const collect =
-    option === undefined ? undefined : upgradeCollectLine(option.amount);
+  const collect = option === undefined ? [] : upgradeCollectLines(option);
 
   function act() {
     if (choices.state !== "loaded" || option === undefined) {
@@ -459,9 +460,12 @@ export function UpgradeDialog(props: MembershipDialogProps) {
             </TableBody>
           </ResizableTable>
         )}
-        {collect !== undefined && write.answer?.kind !== "stopped" && (
-          <p className="text-body tabular-nums">{collect}</p>
-        )}
+        {write.answer?.kind !== "stopped" &&
+          collect.map((line) => (
+            <p key={line} className="text-body tabular-nums">
+              {line}
+            </p>
+          ))}
       </div>
     );
   }
@@ -470,6 +474,7 @@ export function UpgradeDialog(props: MembershipDialogProps) {
     <MembershipDialogFrame
       title="Upgrade"
       action="upgrade"
+      actionLabel="Upgrade and record payment"
       answer={write.answer}
       running={write.running}
       runningLine={upgradingLine}
@@ -571,10 +576,12 @@ export function RenewDialog(props: MembershipDialogProps) {
             {lines.stays !== undefined && (
               <p className="text-body tabular-nums">{lines.stays}</p>
             )}
-            {lines.collect !== undefined &&
-              write.answer?.kind !== "stopped" && (
-                <p className="text-body tabular-nums">{lines.collect}</p>
-              )}
+            {write.answer?.kind !== "stopped" &&
+              lines.collect.map((line) => (
+                <p key={line} className="text-body tabular-nums">
+                  {line}
+                </p>
+              ))}
           </div>
         )}
       </div>
@@ -585,6 +592,7 @@ export function RenewDialog(props: MembershipDialogProps) {
     <MembershipDialogFrame
       title="Renew membership"
       action="renewal"
+      actionLabel="Renew and record payment"
       answer={write.answer}
       running={write.running}
       runningLine={renewingLine}

@@ -15,6 +15,14 @@ import { PatronPage } from "./PatronPage";
  */
 
 const record: PatronRecord = {
+  status: {
+    state: "active",
+    suspendedBecause: null,
+    owed: 0,
+    deposit: 0,
+    terminatedOn: null,
+    terminationReason: null,
+  },
   id: "42",
   cardNumber: "123",
   firstName: "Mei Ling",
