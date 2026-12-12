@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
+import { cn } from "@/lib/utils";
 import { RenewalMessagesView, type Renewals } from "./Renewals";
 import { renewAllButtonText, rowButtonText } from "./renewals";
 import { checkOutBook, loadPatronLoans } from "./loanApi";
@@ -287,7 +288,13 @@ function LoansTable({
     >
       <TableBody>
         {rows.map((row) => (
-          <TableRow key={row.key}>
+          <TableRow
+            key={row.key}
+            className={cn(
+              // Every cell of an overdue loan's row is light red (brief 024, step 3).
+              row.overdue && "bg-destructive/10 hover:bg-destructive/15",
+            )}
+          >
             <TableCell className="text-right tabular-nums">
               {row.number}
             </TableCell>

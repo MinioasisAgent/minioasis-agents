@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
-import type { PatronField } from "@/patrons/addPatronForm";
+import type { PatronField, PatronFormValues } from "@/patrons/addPatronForm";
 import type { PatronGroup, PatronRecord, PatronType } from "@/patrons/answers";
 import { formValuesOfRecord } from "@/patrons/editPatron";
 import { PatronDetailsFields } from "@/patrons/PatronDetails";
@@ -74,17 +74,24 @@ function details({
   changed = new Set<PatronField>(),
   problems = {},
   invalidField,
+  saved = record,
+  values = formValuesOfRecord(saved, [adult], [family]),
 }: {
   changed?: ReadonlySet<PatronField>;
   problems?: Partial<Record<PatronField, string>>;
   invalidField?: PatronField;
+  /** The record that the dialog opened with. */
+  saved?: PatronRecord;
+  /** What the fields hold now. */
+  values?: PatronFormValues;
 } = {}) {
   return renderToStaticMarkup(
     createElement(PatronDetailsFields, {
-      values: formValuesOfRecord(record, [adult], [family]),
+      values,
       problems,
       invalidField,
       changed,
+      stored: formValuesOfRecord(saved, [adult], [family]),
       readOnly: false,
       patronTypes: [adult],
       groups: [family],
@@ -116,11 +123,11 @@ test("before the record arrives, the summary card shows its labels without value
     "Status",
     "Card",
     "Name",
-    "Membership",
+    "Registration date",
+    "Expiration date",
     "Patron type",
     "Group",
     "Owes",
-    "Late books",
   ]);
   expect(card).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(card).toMatch(/>Note<\/span><p\b[^>]*><\/p>/);
@@ -184,7 +191,9 @@ test("the details hold the fields of brief 009 in the order of step 2, with no c
   const html = details();
 
   const labels = [
-    ...html.matchAll(/<(?:label|span)\b[^>]*>([A-Z][A-Za-z]*(?: [a-z]+)?)/g),
+    ...html.matchAll(
+      /<(?:label|span)\b[^>]*>([A-Z][A-Za-z]*(?: [a-z]+| [0-9])?)/g,
+    ),
   ].map((match) => match[1]);
   expect(labels).toEqual([
     "First name",
@@ -196,9 +205,10 @@ test("the details hold the fields of brief 009 in the order of step 2, with no c
     "Email",
     "Patron type",
     "Group",
-    "Date enrolled",
-    "Expiry date",
-    "Address",
+    "Registration date",
+    "Expiration date",
+    "Address 1",
+    "Address 2",
     "City",
     "State",
     "Postcode",
@@ -221,16 +231,8 @@ test("the address lines and Note span two columns", () => {
     /class="[^"]*\bcol-span-2\b/.test(tag),
   );
   expect(wide).toHaveLength(3);
-  expect(
-    /col-span-2[^>]*>(?:(?!col-span-2).)*aria-label="Address line 1"/.test(
-      html,
-    ),
-  ).toBe(true);
-  expect(
-    /col-span-2[^>]*>(?:(?!col-span-2).)*aria-label="Address line 2"/.test(
-      html,
-    ),
-  ).toBe(true);
+  expect(wide[0]).toContain('data-patron-field="addressLine1"');
+  expect(wide[1]).toContain('data-patron-field="addressLine2"');
   expect(wide[2]).toContain('data-patron-field="note"');
 });
 
@@ -257,4 +259,74 @@ test("the backend's message for a field shows directly below it, and marks it in
   expect(html).toMatch(
     /value="900101011234"[^>]*\/?>\s*<p id="[^"]+" class="text-small text-destructive">Another patron already has this IC.<\/p>/,
   );
+});
+
+/** The texts of the options of a field's list, in order, and the chosen one. */
+function options(html: string, field: PatronField) {
+  const select =
+    new RegExp(`data-patron-field="${field}".*?</select>`).exec(html)?.[0] ??
+    "";
+  const all = [...select.matchAll(/<option\b([^>]*)>([^<]*)</g)];
+  return {
+    texts: all.map((match) => match[2]),
+    chosen: all.find((match) => match[1]?.includes("selected"))?.[2],
+  };
+}
+
+test("State and Country are lists that start with the empty choice and show the stored value (brief 024, steps 6 and 7)", () => {
+  const html = details({
+    saved: { ...record, state: "Perak", country: "Malaysia" },
+  });
+
+  const state = options(html, "state");
+  expect(state.texts).toHaveLength(17);
+  expect(state.texts.slice(0, 3)).toEqual(["—", "Johor", "Kedah"]);
+  expect(state.chosen).toBe("Perak");
+  expect(options(html, "country")).toEqual({
+    texts: ["—", "Malaysia"],
+    chosen: "Malaysia",
+  });
+  expect(options(details(), "country").chosen).toBe("—");
+});
+
+test("a stored state or country outside the list is chosen as an extra choice after —, and stays after staff choose another (brief 024, step 8)", () => {
+  const migrated = {
+    ...record,
+    state: "Selangor Darul Ehsan",
+    country: "Singapore",
+  };
+
+  const opened = details({ saved: migrated });
+  expect(options(opened, "state").texts.slice(0, 3)).toEqual([
+    "—",
+    "Selangor Darul Ehsan",
+    "Johor",
+  ]);
+  expect(options(opened, "state").chosen).toBe("Selangor Darul Ehsan");
+  expect(options(opened, "country")).toEqual({
+    texts: ["—", "Singapore", "Malaysia"],
+    chosen: "Singapore",
+  });
+
+  const changed = details({
+    saved: migrated,
+    values: {
+      ...formValuesOfRecord(migrated, [adult], [family]),
+      state: "Selangor",
+      country: "Malaysia",
+    },
+    changed: new Set(["state", "country"] as const),
+  });
+  expect(options(changed, "state").texts[1]).toBe("Selangor Darul Ehsan");
+  expect(options(changed, "state").chosen).toBe("Selangor");
+  expect(options(changed, "country")).toEqual({
+    texts: ["—", "Singapore", "Malaysia"],
+    chosen: "Malaysia",
+  });
+  // A changed list is tinted like every other field (step 9).
+  expect(
+    openingTags(changed, "select").filter((tag) =>
+      tag.includes('data-changed="true"'),
+    ),
+  ).toHaveLength(2);
 });

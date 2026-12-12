@@ -325,8 +325,9 @@ function PatronView({
 
 /**
  * The labels and values of the summary card (step 1). Before the record
- * arrives, the labels show without values (step 5). `moneyRows` are "Owes"
- * and "Late books" (brief 022, part 2, step 1).
+ * arrives, the labels show without values (step 5). The two dates replace
+ * "Membership" (brief 024, step 1). `moneyRows` is "Owes" (brief 022, part 2,
+ * step 1, without "Late books" since brief 024, step 2).
  */
 function SummaryFacts({
   record,
@@ -344,7 +345,8 @@ function SummaryFacts({
     ],
     ["Card", summary?.card],
     ["Name", summary?.name],
-    ["Membership", summary?.membership],
+    ["Registration date", summary?.registrationDate],
+    ["Expiration date", summary?.expirationDate],
     ["Patron type", summary?.patronType],
     ["Group", summary?.group],
     ...moneyRows,
@@ -479,8 +481,8 @@ function EditPatronDialog({
     if (savingNow.current) {
       return;
     }
-    // Choosing a patron type leaves Expiry date as it is; changing Date
-    // enrolled sets it, as brief 009 does (brief 017, step 3).
+    // Choosing a patron type leaves Expiration date as it is; changing
+    // Registration date sets it, as brief 009 does (brief 017, step 3).
     const next = valuesAfterChange(values, field, value, patronTypes, {
       sending: false,
       patronTypeSetsExpiry: false,
@@ -591,6 +593,7 @@ function EditPatronDialog({
           problems={fieldProblems}
           invalidField={fieldMessage?.field}
           changed={changed}
+          stored={saved}
           readOnly={saving}
           patronTypes={patronTypes}
           groups={groups}

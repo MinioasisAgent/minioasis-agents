@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import {
+  newPatronRequest,
   patronFormProblems,
   requiredMessage,
   valuesAfterChange,
@@ -124,6 +125,21 @@ describe("formValuesOfRecord (brief 009, part 2, step 2)", () => {
     expect(values.patronTypeId).toBe("");
     expect(values.groupId).toBe("FAMILY");
   });
+});
+
+test("a state and a country outside the lists are kept, and a save without touching them sends them unchanged (brief 024, step 8)", () => {
+  const values = formValuesOfRecord(
+    { ...record, state: "Selangor Darul Ehsan", country: "Singapore" },
+    [adult],
+    [family],
+  );
+
+  expect(values.state).toBe("Selangor Darul Ehsan");
+  expect(values.country).toBe("Singapore");
+  expect(patronFormProblems(values)).toEqual({});
+  const request = newPatronRequest({ ...values, mobile: "0198765432" });
+  expect(request.state).toBe("Selangor Darul Ehsan");
+  expect(request.country).toBe("Singapore");
 });
 
 test("a migrated patron with a missing required value can be saved only after staff fill it in (step 4)", () => {

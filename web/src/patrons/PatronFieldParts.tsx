@@ -11,6 +11,7 @@ import { RequiredMark } from "@/components/FormParts";
 import type { Problems } from "@/lib/saveButton";
 import {
   chosenFee,
+  listChoices,
   type PatronField,
   type PatronFormValues,
 } from "./addPatronForm";
@@ -35,6 +36,11 @@ export interface PatronFieldPartsProps {
   invalidField: PatronField | undefined;
   /** The fields that differ from the saved record, which are tinted. */
   changed: ReadonlySet<PatronField>;
+  /**
+   * The state and country that the saved record holds. One that is not in
+   * its list shows as an extra choice (brief 024, step 8).
+   */
+  stored: Pick<PatronFormValues, "state" | "country">;
   /** Whether every field is read-only, with its normal look. */
   readOnly: boolean;
   patronTypes: readonly PatronType[];
@@ -53,6 +59,7 @@ export function usePatronFieldParts({
   problems,
   invalidField,
   changed,
+  stored,
   readOnly,
   patronTypes,
   groups,
@@ -248,24 +255,35 @@ export function usePatronFieldParts({
     </div>
   );
 
-  /** One of the two address lines, which have no label of their own (brief 003, part 2, step 1). */
-  const addressLine = (
-    field: "addressLine1" | "addressLine2",
-    className = "",
+  /**
+   * State or Country: a list with the empty choice "—" first, then the stored
+   * value when it is not in the list, then the listed values (brief 024,
+   * steps 6 to 8). Every choice is valid, so the list has no check of its own.
+   */
+  const choice = (
+    field: "state" | "country",
+    label: string,
+    listed: readonly string[],
   ) => (
-    <Input
-      type="text"
-      aria-label={
-        field === "addressLine1" ? "Address line 1" : "Address line 2"
-      }
-      className={className}
-      value={values[field]}
-      readOnly={readOnly}
-      onChange={(event) => {
-        onChange(field, event.target.value);
-      }}
-      {...marks(field)}
-    />
+    <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: field }}>
+      <Label htmlFor={controlId(field)}>{label}</Label>
+      <NativeSelect
+        value={values[field]}
+        onChange={(event) => {
+          onChange(field, event.target.value);
+        }}
+        aria-readonly={readOnly || undefined}
+        {...marks(field)}
+      >
+        <NativeSelectOption value="">—</NativeSelectOption>
+        {listChoices(listed, stored[field]).map((value) => (
+          <NativeSelectOption key={value} value={value}>
+            {value}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {message(field)}
+    </div>
   );
 
   const noteHintId = `${formId}-note-hint`;
@@ -300,8 +318,7 @@ export function usePatronFieldParts({
     patronType,
     group,
     gender,
-    addressLine,
+    choice,
     note,
-    message,
   };
 }
