@@ -186,8 +186,13 @@ test("each copy row has Edit and Remove (steps 4 and 5)", () => {
     createElement(TitleCopies, {
       titleId: "42",
       copies: [
-        { id: "17", barcode: "B000123", shelfMark: null },
-        { id: "18", barcode: "B000124", shelfMark: "851.486" },
+        { id: "17", barcode: "B000123", shelfMark: null, source: null },
+        {
+          id: "18",
+          barcode: "B000124",
+          shelfMark: "851.486",
+          source: "Popular Bookshop",
+        },
       ],
       busy: false,
       reloadFailure: undefined,

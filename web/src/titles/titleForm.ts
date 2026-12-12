@@ -27,6 +27,8 @@ export interface CopyRow {
   key: number;
   barcode: string;
   shelfMark: string;
+  /** The name of an entry of the source list, or the empty string (brief 026, part 2, step 7). */
+  source: string;
   status: CopyRowStatus;
 }
 
@@ -52,14 +54,18 @@ export interface TitleFormValues {
 
 export type TitleTextField = Exclude<keyof TitleFormValues, "copies">;
 
-/** A field of the form: a field of the title, or the barcode or shelf mark of one copy row. */
+/** A field of the form: a field of the title, or the barcode, shelf mark, or source of one copy row. */
 export type TitleFormField =
-  TitleTextField | `copy-${string}-barcode` | `copy-${string}-shelfMark`;
+  | TitleTextField
+  | `copy-${string}-barcode`
+  | `copy-${string}-shelfMark`
+  | `copy-${string}-source`;
 
-export const copyField = (
-  key: number,
-  part: "barcode" | "shelfMark",
-): TitleFormField => `copy-${String(key)}-${part}`;
+/** The fields of one copy row. */
+export type CopyRowPart = "barcode" | "shelfMark" | "source";
+
+export const copyField = (key: number, part: CopyRowPart): TitleFormField =>
+  `copy-${String(key)}-${part}`;
 
 /** The fields of the title, in the order of the form. */
 export const titleFieldOrder: readonly TitleTextField[] = [
@@ -89,15 +95,20 @@ export const isbnMessage =
 export const classMarkMessage =
   "The class mark must be three digits, optionally followed by a point and up to 8 digits.";
 export const authorMessage = "The author must have at most 255 characters.";
-export const publisherMessage =
-  "The publisher must have at most 255 characters.";
 export const subjectMessage = "The subject must have at most 255 characters.";
 export const barcodeMessage = "The barcode must have from 1 to 32 characters.";
 export const shelfMarkMessage =
   "The shelf mark must have at most 255 characters.";
 
-export function emptyCopyRow(key: number): CopyRow {
-  return { key, barcode: "", shelfMark: "", status: { kind: "not-sent" } };
+/** A new copy row. It starts with `source`, the source of the row above it (brief 026, part 2, step 7). */
+export function emptyCopyRow(key: number, source = ""): CopyRow {
+  return {
+    key,
+    barcode: "",
+    shelfMark: "",
+    source,
+    status: { kind: "not-sent" },
+  };
 }
 
 /** An empty form with one empty copy row (step 2). */
@@ -121,7 +132,10 @@ export function sameBarcodeMessage(n: number): string {
   return `Copy ${String(n)} has the same barcode.`;
 }
 
-/** A row whose Barcode and Shelf mark are both empty is ignored (step 5). */
+/**
+ * A row whose Barcode and Shelf mark are both empty is ignored (step 5),
+ * also when it holds a source (brief 026, part 2, step 7).
+ */
 export function isEmptyCopyRow(row: CopyRow): boolean {
   return row.barcode.trim() === "" && row.shelfMark.trim() === "";
 }
@@ -178,9 +192,10 @@ export function titleFormProblems(
     problems.classMark = classMarkMessage;
   }
 
+  // The publisher is chosen from its list, and the backend checks it
+  // (brief 026, part 3, rule 5).
   for (const [field, message] of [
     ["author", authorMessage],
-    ["publisher", publisherMessage],
     ["subject", subjectMessage],
   ] as const) {
     if (values[field].trim().length > 255) {
@@ -263,9 +278,24 @@ export function newTitleRequest(values: TitleFormValues): NewTitle {
   return request;
 }
 
-/** The copy request of one row or of the form "Add a copy". An empty shelf mark is left out. */
-export function newCopyRequest(barcode: string, shelfMark: string): NewCopy {
-  return shelfMark.trim() === "" ? { barcode } : { barcode, shelfMark };
+/**
+ * The copy request of one row, of the form "Add a copy", or of a copy's edit
+ * row. An empty shelf mark and an empty source are left out. `updateCopy`
+ * without a source clears the copy's source (brief 026, part 3, rule 5).
+ */
+export function newCopyRequest(
+  barcode: string,
+  shelfMark: string,
+  source: string,
+): NewCopy {
+  const request: NewCopy = { barcode };
+  if (shelfMark.trim() !== "") {
+    request.shelfMark = shelfMark;
+  }
+  if (source !== "") {
+    request.source = source;
+  }
+  return request;
 }
 
 /**
@@ -310,10 +340,8 @@ export function titleFieldOfFailure(
   return fieldOfCode[failure.code];
 }
 
-/** The field of the form "Add a copy" that a refused copy names, or `undefined`. */
-export function copyFieldOfFailure(
-  failure: Failure,
-): "barcode" | "shelfMark" | undefined {
+/** The field of the form "Add a copy", or of a copy's edit row, that a refused copy names, or `undefined`. */
+export function copyFieldOfFailure(failure: Failure): CopyRowPart | undefined {
   if (failure.kind !== "problem" || failure.code === undefined) {
     return undefined;
   }
@@ -323,6 +351,8 @@ export function copyFieldOfFailure(
       return "barcode";
     case "titles.invalid_shelf_mark":
       return "shelfMark";
+    case "titles.invalid_source":
+      return "source";
     default:
       return undefined;
   }

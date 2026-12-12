@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
 import { RequiredMark } from "@/components/FormParts";
 import {
   NativeSelect,
@@ -128,9 +129,12 @@ export function titleFieldKit({
 
 /**
  * The nine fields of the title, in the order of the form. While the form
- * waits for an answer, every field keeps its normal look: a text field is
- * read-only, and a change of a list is ignored by `onChange` (FE-007).
- * `children` follow the fields in the same grid.
+ * waits for an answer, every field keeps its normal look: a text field and
+ * the Publisher box are read-only, and a change of a list is ignored by
+ * `onChange` (FE-007). Publisher is chosen from the publisher list (brief
+ * 026, part 2, step 5). `heldPublisher` is the publisher that the title holds
+ * on the edit form, which the box marks when the list does not hold it
+ * (step 6). `children` follow the fields in the same grid.
  */
 export function TitleFields({
   kit,
@@ -139,6 +143,7 @@ export function TitleFields({
   materialTypes,
   languages,
   bindings,
+  heldPublisher,
   onChange,
   children,
 }: {
@@ -148,13 +153,14 @@ export function TitleFields({
   materialTypes: readonly Choice[];
   languages: readonly Choice[];
   bindings: readonly Choice[];
+  heldPublisher?: string | null;
   onChange: (field: TitleTextField, value: string) => void;
   children?: ReactNode;
 }) {
   const { controlId, marks, fieldBox } = kit;
 
   const textField = (
-    field: "title" | "isbn" | "classMark" | "author" | "publisher" | "subject",
+    field: "title" | "isbn" | "classMark" | "author" | "subject",
     label: string,
     required = false,
     className = "",
@@ -231,7 +237,22 @@ export function TitleFields({
       {textField("isbn", "ISBN")}
       {textField("classMark", "Class mark")}
       {textField("author", "Author")}
-      {textField("publisher", "Publisher")}
+      {fieldBox(
+        "publisher",
+        <>
+          <Label htmlFor={controlId("publisher")}>Publisher</Label>
+          <CatalogueBox
+            list="publishers"
+            value={values.publisher}
+            held={heldPublisher}
+            readOnly={sending}
+            onChange={(name) => {
+              onChange("publisher", name);
+            }}
+            input={marks("publisher")}
+          />
+        </>,
+      )}
       {textField("subject", "Subject")}
       {listField("languageId", "Language", "Not given", languages)}
       {listField("binding", "Binding", "Not given", bindings)}

@@ -51,7 +51,7 @@ const record: TitleRecord = {
   subject: "",
   language: chinese,
   binding: "thread-bound",
-  copies: [{ id: "17", barcode: "B000123", shelfMark: null }],
+  copies: [{ id: "17", barcode: "B000123", shelfMark: null, source: null }],
 };
 
 const failed = (failure: Failure): Outcome<never> => ({ ok: false, failure });
@@ -202,10 +202,12 @@ test("an empty Barcode of a copy's edit shows 'Scan or type a barcode.'; the oth
   expect(copyEditProblems("B000124", "")).toEqual({});
 });
 
-test("a copy's Save sends the barcode and shelf mark to PUT .../copies/{copyId}; an empty shelf mark is left out (step 4)", async () => {
+test("a copy's Save sends the barcode and shelf mark to PUT .../copies/{copyId}; an empty shelf mark and no source are left out, which clears the source (step 4, and brief 026, part 3, rule 5)", async () => {
   client.PUT.mockResolvedValue(noContent());
 
-  expect(await updateCopy("42", "17", newCopyRequest("B000124", " "))).toEqual({
+  expect(
+    await updateCopy("42", "17", newCopyRequest("B000124", " ", "")),
+  ).toEqual({
     ok: true,
     data: undefined,
   });

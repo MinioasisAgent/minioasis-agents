@@ -5,6 +5,7 @@ import {
   everyCopySaved,
   everyRowSelected,
   firstRefusedRow,
+  newRowSource,
   removeSelectedLabel,
   removeSelectedRows,
   savedOfTotal,
@@ -98,3 +99,22 @@ test("the title's page opens once no copy is left to save, and the focus goes to
 function never(): never {
   throw new Error("Not reached.");
 }
+
+test("a new row starts with the source of the row above it, and the first row with none (brief 026, part 2, step 7)", () => {
+  expect(newRowSource([])).toBe("");
+  expect(
+    newRowSource([
+      { ...copyRow(1, "B1"), source: "Donation" },
+      { ...copyRow(2, "B2"), source: "Popular Bookshop" },
+    ]),
+  ).toBe("Popular Bookshop");
+});
+
+test("changing a row's source keeps its barcode, its shelf mark, and its reason (brief 026, part 2, step 7)", () => {
+  const changed = changeRow(rows, 2, "source", "Donation");
+  expect(changed[1]).toEqual({
+    ...copyRow(2, "B2", refused),
+    source: "Donation",
+  });
+  expect(changeRow(rows, 1, "source", "Donation")).toEqual(rows);
+});

@@ -90,6 +90,7 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
         id: String(index + 1),
         barcode,
         shelfMark: null,
+        source: null,
       })),
     },
   };
@@ -124,7 +125,12 @@ function recordingCalls({
         failure === undefined
           ? {
               ok: true,
-              data: { id: "1", barcode: copy.barcode, shelfMark: null },
+              data: {
+                id: "1",
+                barcode: copy.barcode,
+                shelfMark: null,
+                source: null,
+              },
             }
           : fail(failure),
       );
@@ -192,7 +198,12 @@ test("each copy waits for the answer to the copy before it", async () => {
               release = () => {
                 resolve({
                   ok: true,
-                  data: { id: "1", barcode: "B1", shelfMark: null },
+                  data: {
+                    id: "1",
+                    barcode: "B1",
+                    shelfMark: null,
+                    source: null,
+                  },
                 });
               };
             })

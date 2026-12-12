@@ -1,4 +1,9 @@
-import { isEmptyCopyRow, rowsToSend, type CopyRow } from "./titleForm";
+import {
+  isEmptyCopyRow,
+  rowsToSend,
+  type CopyRow,
+  type CopyRowPart,
+} from "./titleForm";
 
 /**
  * The rows of the section "Copies" of the add title form (brief 019, part 2,
@@ -67,14 +72,14 @@ export function removeSelectedLabel(count: number): string {
 }
 
 /**
- * Changes the barcode or the shelf mark of a row that is not saved. A change
+ * Changes the barcode, the shelf mark, or the source of a row that is not saved. A change
  * of the barcode of a refused row takes away its reason and its red
  * background (step 7). A saved row is read-only.
  */
 export function changeRow(
   rows: readonly CopyRow[],
   key: number,
-  part: "barcode" | "shelfMark",
+  part: CopyRowPart,
   value: string,
 ): CopyRow[] {
   return rows.map((row) => {
@@ -117,4 +122,13 @@ export function everyCopySaved(rows: readonly CopyRow[]): boolean {
 /** The first row that the last save refused, which takes the focus (step 7). */
 export function firstRefusedRow(rows: readonly CopyRow[]): CopyRow | undefined {
   return rows.find((row) => row.status.kind === "refused");
+}
+
+/**
+ * The source that a new row starts with: the source of the row above it, the
+ * last row, because copies that are added together usually come from the
+ * same place (brief 026, part 2, step 7).
+ */
+export function newRowSource(rows: readonly CopyRow[]): string {
+  return rows.at(-1)?.source ?? "";
 }
