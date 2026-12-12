@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { isServerFailureOrNoAnswer } from "@/api/failure";
 import { focusAfterFailedAdd } from "./addPatronForm";
-import type { NewPatron } from "./answers";
+import type { PatronUpdate } from "./answers";
 import { updatePatron } from "./patronApi";
 
 // The API client is replaced, so that each test gives the answer that the
@@ -9,13 +9,9 @@ import { updatePatron } from "./patronApi";
 const put = vi.hoisted(() => vi.fn());
 vi.mock("@/api/api", () => ({ api: { PUT: put } }));
 
-const patron: NewPatron = {
+const patron: PatronUpdate = {
   firstName: "Mei Ling",
   lastName: "Tan",
-  dateEnrolled: "2026-12-04",
-  expiryDate: "2027-12-04",
-  patronTypeId: "ADULT",
-  groupId: "FAMILY",
   gender: "female",
   ic: "900101-01-1234",
   mobile: "0123456789",

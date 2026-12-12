@@ -1,25 +1,25 @@
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { Problems } from "@/lib/saveButton";
-import type { PatronGroup, PatronType, NewPatron } from "./answers";
-import { withMembershipExpiry } from "./membershipExpiry";
+import type { NewPatron, PatronType, PatronUpdate } from "./answers";
 
 /**
  * The logic of the patron form (brief 003, part 2, steps 1 to 5, and
  * brief 009). The form repeats the basic format checks of brief 005, part 3,
  * so that it can show each problem as staff type (FE-002, FE-007). The
- * backend keeps every check, and the form shows its answer too.
+ * backend keeps every check, and the form shows its answer too. Since brief
+ * 028, the backend sets the two dates from the patron type, the group is
+ * gone, and the Edit dialog cannot change the patron type.
  */
 
-/** What staff typed, field by field. An empty field is the empty string. */
-export interface PatronFormValues {
+/**
+ * What staff typed in the fields that the Edit dialog changes (brief 028,
+ * `PatronUpdate`), field by field. An empty field is the empty string.
+ */
+export interface PatronDetailsValues {
   firstName: string;
   lastName: string;
   chineseName: string;
-  dateEnrolled: string;
-  expiryDate: string;
-  patronTypeId: string;
-  groupId: string;
   gender: "" | "male" | "female";
   ic: string;
   mobile: string;
@@ -33,17 +33,19 @@ export interface PatronFormValues {
   note: string;
 }
 
+/** What staff typed in Add patron: the details and the patron type. */
+export interface PatronFormValues extends PatronDetailsValues {
+  patronTypeId: string;
+}
+
+export type PatronDetailsField = keyof PatronDetailsValues;
 export type PatronField = keyof PatronFormValues;
 
-/** Every field, in the order of the form. */
-export const formOrder: readonly PatronField[] = [
+/** Every field of the Edit dialog, in the order of the form. */
+export const detailsOrder: readonly PatronDetailsField[] = [
   "firstName",
   "lastName",
   "chineseName",
-  "dateEnrolled",
-  "expiryDate",
-  "patronTypeId",
-  "groupId",
   "gender",
   "ic",
   "mobile",
@@ -57,25 +59,24 @@ export const formOrder: readonly PatronField[] = [
   "note",
 ];
 
+/** Every field of Add patron, in the order of the form. */
+export const formOrder: readonly PatronField[] = [
+  "firstName",
+  "lastName",
+  "chineseName",
+  "patronTypeId",
+  ...detailsOrder.slice(3),
+];
+
 export const requiredMessage = "This field is required.";
 
 /** The messages of brief 003, part 3, that the form repeats (brief 005, part 3). */
-export const expiryDateMessage =
-  "Expiration date must be a valid date later than Registration date.";
 export const icMessage = "The IC must have from 1 to 32 letters and digits.";
 export const mobileMessage =
   "The mobile number must have from 1 to 32 characters.";
 export const emailMessage = "The email must be a valid email address.";
 export const noteMessage =
   "The note must have at most 1000 characters and must not contain < or >.";
-
-/** A date as an `<input type="date">` holds it, `YYYY-MM-DD`, in the browser's own time zone. */
-export function localDate(now: Date): string {
-  const year = String(now.getFullYear()).padStart(4, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 /**
  * The values that the list State offers after its empty choice "—", written
@@ -117,19 +118,13 @@ export function listChoices(
     : [stored, ...listed];
 }
 
-/**
- * An empty form, with Registration date filled in with today's date and
- * Country with "Malaysia" (brief 024, decision 5).
- */
-export function emptyForm(today: string): PatronFormValues {
+/** An empty form, with Country filled in with "Malaysia" (brief 024, decision 5). */
+export function emptyForm(): PatronFormValues {
   return {
     firstName: "",
     lastName: "",
     chineseName: "",
-    dateEnrolled: today,
-    expiryDate: "",
     patronTypeId: "",
-    groupId: "",
     gender: "",
     ic: "",
     mobile: "",
@@ -145,23 +140,40 @@ export function emptyForm(today: string): PatronFormValues {
 }
 
 /**
- * Every problem of the form at once (brief 005, part 3). White space around a
- * text field is ignored, as in the backend. The length limits other than the
- * mobile number's are left to the backend (brief 005, part 3).
+ * Every problem of Add patron at once (brief 005, part 3): the problems of
+ * the details, and a patron type that is not chosen or whose membership
+ * length is not usable (brief 028, part 2, step 5). Such a type keeps "Add
+ * patron" disabled, and its line shows below the list as the field's message.
  */
 export function patronFormProblems(
   values: PatronFormValues,
+  patronTypes: readonly PatronType[],
 ): Problems<PatronField> {
-  const problems: Problems<PatronField> = {};
-  const text = (field: PatronField) => values[field].trim();
+  const problems: Problems<PatronField> = patronDetailsProblems(values);
+  if (values.patronTypeId === "") {
+    problems.patronTypeId = requiredMessage;
+  } else if (
+    chosenMembership(patronTypes, values.patronTypeId)?.kind === "unusable"
+  ) {
+    problems.patronTypeId = unusableMembershipMessage;
+  }
+  return problems;
+}
+
+/**
+ * Every problem of the details at once (brief 005, part 3). White space
+ * around a text field is ignored, as in the backend. The length limits other
+ * than the mobile number's are left to the backend (brief 005, part 3).
+ */
+export function patronDetailsProblems(
+  values: PatronDetailsValues,
+): Problems<PatronDetailsField> {
+  const problems: Problems<PatronDetailsField> = {};
+  const text = (field: PatronDetailsField) => values[field].trim();
 
   for (const field of [
     "firstName",
     "lastName",
-    "dateEnrolled",
-    "expiryDate",
-    "patronTypeId",
-    "groupId",
     "gender",
     "ic",
     "mobile",
@@ -169,16 +181,6 @@ export function patronFormProblems(
     if (text(field) === "") {
       problems[field] = requiredMessage;
     }
-  }
-
-  // An <input type="date"> holds "" or YYYY-MM-DD, so the text order is the
-  // date order.
-  if (
-    problems.expiryDate === undefined &&
-    values.dateEnrolled !== "" &&
-    values.expiryDate <= values.dateEnrolled
-  ) {
-    problems.expiryDate = expiryDateMessage;
   }
 
   if (
@@ -216,44 +218,13 @@ function isEmailShape(email: string): boolean {
 }
 
 /**
- * The form's values after staff changed `field`, with Expiration date set from
- * the membership length (brief 004, part 2, step 10). On the edit patron form,
- * choosing a patron type leaves Expiration date as it is (brief 009, part 2,
- * step 2). While the form waits for an answer, nothing changes, so that what
- * is on screen is what was sent (brief 005, part 2, step 6).
+ * The edit request, with what staff typed. The backend removes the white
+ * space and checks every field. An optional field that is empty is left out.
  */
-export function valuesAfterChange<Field extends PatronField>(
-  values: PatronFormValues,
-  field: Field,
-  value: PatronFormValues[Field],
-  patronTypes: readonly PatronType[],
-  {
-    sending,
-    patronTypeSetsExpiry,
-  }: { sending: boolean; patronTypeSetsExpiry: boolean },
-): PatronFormValues {
-  if (sending) {
-    return values;
-  }
-  const changed = { ...values, [field]: value };
-  if (field === "patronTypeId" && !patronTypeSetsExpiry) {
-    return changed;
-  }
-  return withMembershipExpiry(changed, field, patronTypes);
-}
-
-/**
- * The add request, with what staff typed. The backend removes the white space
- * and checks every field. An optional field that is empty is left out.
- */
-export function newPatronRequest(values: PatronFormValues): NewPatron {
-  const request: NewPatron = {
+export function patronUpdateRequest(values: PatronDetailsValues): PatronUpdate {
+  const request: PatronUpdate = {
     firstName: values.firstName,
     lastName: values.lastName,
-    dateEnrolled: values.dateEnrolled,
-    expiryDate: values.expiryDate,
-    patronTypeId: values.patronTypeId,
-    groupId: values.groupId,
     gender: values.gender,
     ic: values.ic,
     mobile: values.mobile,
@@ -264,6 +235,11 @@ export function newPatronRequest(values: PatronFormValues): NewPatron {
     }
   }
   return request;
+}
+
+/** The add request: the edit request with the patron type. */
+export function newPatronRequest(values: PatronFormValues): NewPatron {
+  return { ...patronUpdateRequest(values), patronTypeId: values.patronTypeId };
 }
 
 /** The optional fields, in the order of the form. */
@@ -277,23 +253,21 @@ const optionalFields = [
   "postcode",
   "country",
   "note",
-] as const satisfies readonly (PatronField & keyof NewPatron)[];
+] as const satisfies readonly (PatronDetailsField & keyof PatronUpdate)[];
 
 /** The field that each public code of an invalid field names (brief 003, part 3). For the address, it is its first field. */
 const fieldOfCode: Readonly<Record<string, PatronField>> = {
   "patrons.invalid_first_name": "firstName",
   "patrons.invalid_last_name": "lastName",
   "patrons.invalid_chinese_name": "chineseName",
-  "patrons.invalid_date_enrolled": "dateEnrolled",
-  "patrons.invalid_expiry_date": "expiryDate",
   "patrons.invalid_patron_type": "patronTypeId",
-  "patrons.invalid_group": "groupId",
   "patrons.invalid_gender": "gender",
   "patrons.invalid_ic": "ic",
   "patrons.invalid_mobile": "mobile",
   "patrons.invalid_email": "email",
   "patrons.invalid_address": "addressLine1",
   "patrons.invalid_note": "note",
+  "patrons.unusable_membership_length": "patronTypeId",
 };
 
 /** The field that a failed add names, which then gets the keyboard focus, or `undefined`. */
@@ -323,38 +297,26 @@ export function focusAfterFailedAdd(failure: Failure): FocusAfterFailedAdd {
   return field === undefined ? { kind: "panel" } : { kind: "field", field };
 }
 
-/** What the add page shows in place of the form, or the form with its two lists (brief 003, part 2, step 2). */
+/** What the add page shows in place of the form, or the form with its list of patron types (brief 003, part 2, step 2). */
 export type FormListsState =
   | { kind: "failed"; failure: Failure }
   | { kind: "empty"; message: string }
-  | { kind: "ready"; patronTypes: PatronType[]; groups: PatronGroup[] };
+  | { kind: "ready"; patronTypes: PatronType[] };
 
 export const noPatronTypesMessage =
   "No patron types are set up in Koha. Ask the maintainer.";
-export const noGroupsMessage =
-  "No groups are set up in Koha. Ask the maintainer.";
 
-/**
- * A failure of either list comes first, the patron types' before the groups'.
- * Then an empty list, the patron types before the groups.
- */
+/** A failure of the list comes first, then an empty list. */
 export function formListsState(
   patronTypes: Outcome<PatronType[]>,
-  groups: Outcome<PatronGroup[]>,
 ): FormListsState {
   if (!patronTypes.ok) {
     return { kind: "failed", failure: patronTypes.failure };
   }
-  if (!groups.ok) {
-    return { kind: "failed", failure: groups.failure };
-  }
   if (patronTypes.data.length === 0) {
     return { kind: "empty", message: noPatronTypesMessage };
   }
-  if (groups.data.length === 0) {
-    return { kind: "empty", message: noGroupsMessage };
-  }
-  return { kind: "ready", patronTypes: patronTypes.data, groups: groups.data };
+  return { kind: "ready", patronTypes: patronTypes.data };
 }
 
 /** The enrolment fee of the chosen patron type, or `undefined` while none is chosen. */
@@ -366,4 +328,45 @@ export function chosenFee(
     return undefined;
   }
   return patronTypes.find((type) => type.id === patronTypeId)?.enrolmentFee;
+}
+
+export const unusableMembershipMessage =
+  "This patron type has no usable membership length. Ask the maintainer.";
+
+/**
+ * The membership of a patron added today with the chosen patron type (brief
+ * 028, part 2, step 5), or `undefined` while none is chosen. The backend
+ * gives the expiration date as `newMembershipEnd`; the form only shows it
+ * (brief 028, decision 6). A type without that date, or whose length is
+ * neither 1 month nor 1 year, is not usable.
+ */
+export type ChosenMembership =
+  { kind: "usable"; line: string } | { kind: "unusable" };
+
+export function chosenMembership(
+  patronTypes: readonly PatronType[],
+  patronTypeId: string,
+): ChosenMembership | undefined {
+  const type = patronTypes.find((entry) => entry.id === patronTypeId);
+  if (type === undefined) {
+    return undefined;
+  }
+  const length = membershipLength(type.membershipMonths);
+  if (type.newMembershipEnd === null || length === undefined) {
+    return { kind: "unusable" };
+  }
+  return {
+    kind: "usable",
+    line: `Membership: from today to ${type.newMembershipEnd} (${length})`,
+  };
+}
+
+/** "1 month" for 1, "1 year" for 12, and `undefined` for any other length (brief 028, part 3). */
+export function membershipLength(
+  months: number | null,
+): "1 month" | "1 year" | undefined {
+  if (months === 1) {
+    return "1 month";
+  }
+  return months === 12 ? "1 year" : undefined;
 }

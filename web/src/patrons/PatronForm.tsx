@@ -13,7 +13,12 @@ import type { Outcome } from "@/api/settle";
 import { FailureAlert } from "@/components/FailureAlert";
 import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { SaveBlockedLine } from "@/components/FormParts";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import {
   changedFields,
   saveBlockedReason,
@@ -21,19 +26,21 @@ import {
   type Problems,
 } from "@/lib/saveButton";
 import {
+  chosenFee,
+  chosenMembership,
   countryChoices,
   focusAfterFailedAdd,
   formOrder,
   patronFormProblems,
   newPatronRequest,
   stateChoices,
-  valuesAfterChange,
   type FocusAfterFailedAdd,
   type PatronField,
   type PatronFormValues,
 } from "./addPatronForm";
-import type { PatronGroup, PatronType, NewPatron } from "./answers";
-import { usePatronFieldParts } from "./PatronFieldParts";
+import type { PatronType, NewPatron } from "./answers";
+import { formatFee } from "./display";
+import { fieldAttribute, usePatronFieldParts } from "./PatronFieldParts";
 
 /**
  * The add patron form (brief 003, part 2, steps 1 to 7). It follows FE-007
@@ -53,8 +60,6 @@ export interface PatronFormKind {
   afterServerFailure: string;
   /** Whether "Enrolment fee:" shows below the chosen patron type. */
   showsEnrolmentFee: boolean;
-  /** Whether choosing a patron type sets Expiration date (brief 004, part 2, step 10). */
-  patronTypeSetsExpiry: boolean;
 }
 
 /**
@@ -67,7 +72,6 @@ export function PatronForm<Saved>({
   kind,
   initialValues,
   patronTypes,
-  groups,
   beside,
   save,
   onSaved,
@@ -76,7 +80,6 @@ export function PatronForm<Saved>({
   /** The values that the form starts with. */
   initialValues: () => PatronFormValues;
   patronTypes: PatronType[];
-  groups: PatronGroup[];
   /**
    * What stands beside the fields, such as Add patron's portrait (brief 018,
    * part 2, step 1). It is told whether the form waits for its answer.
@@ -133,15 +136,12 @@ export function PatronForm<Saved>({
     field: Field,
     value: PatronFormValues[Field],
   ) {
-    // Choosing a patron type, or changing Registration date, can also set
-    // Expiration date from the membership length (brief 004, part 2,
-    // step 10). Nothing changes while the form waits for an answer. A field
-    // that the change sets counts as changed by staff, so that its message
-    // shows.
-    const next = valuesAfterChange(values, field, value, patronTypes, {
-      sending: sendingNow.current,
-      patronTypeSetsExpiry: kind.patronTypeSetsExpiry,
-    });
+    // Nothing changes while the form waits for an answer, so that what is on
+    // screen is what was sent (brief 005, part 2, step 6).
+    if (sendingNow.current) {
+      return;
+    }
+    const next = { ...values, [field]: value };
     setValues(next);
     const touched = changedFields(formOrder, next, values);
     if (touched.size > 0) {
@@ -149,7 +149,7 @@ export function PatronForm<Saved>({
     }
   }
 
-  const problems = patronFormProblems(values);
+  const problems = patronFormProblems(values, patronTypes);
   const blockedReason = saveBlockedReason({ kind: "add" }, problems);
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
@@ -211,7 +211,6 @@ export function PatronForm<Saved>({
               blockedReason={blockedReason}
               sending={sending}
               patronTypes={patronTypes}
-              groups={groups}
               onChange={change}
               register={(field) => (element) => {
                 controls.current[field] = element;
@@ -260,7 +259,6 @@ export function PatronFields({
   blockedReason,
   sending,
   patronTypes,
-  groups,
   onChange,
   register,
 }: {
@@ -274,7 +272,6 @@ export function PatronFields({
   blockedReason: string | undefined;
   sending: boolean;
   patronTypes: PatronType[];
-  groups: PatronGroup[];
   onChange: <Field extends PatronField>(
     field: Field,
     value: PatronFormValues[Field],
@@ -290,12 +287,66 @@ export function PatronFields({
     // A new patron has no stored state or country to keep.
     stored: { state: "", country: "" },
     readOnly: sending,
-    patronTypes,
-    groups,
-    showsEnrolmentFee: kind.showsEnrolmentFee,
     onChange,
     register,
   });
+  const fee = kind.showsEnrolmentFee
+    ? chosenFee(patronTypes, values.patronTypeId)
+    : undefined;
+  const membership = chosenMembership(patronTypes, values.patronTypeId);
+
+  // The patron type, with the membership and the enrolment fee of the
+  // chosen type below it (brief 028, part 2, step 5). For a type whose
+  // membership length is not usable, the field's message says so.
+  const patronType = (
+    <div
+      className="flex flex-col gap-1.5"
+      {...{ [fieldAttribute]: "patronTypeId" }}
+    >
+      <Label htmlFor={parts.controlId("patronTypeId")}>
+        {patronLabels.patronType}
+        <RequiredMark />
+      </Label>
+      {/* Until the list arrives, it holds only its placeholder (brief 005,
+          part 2, step 5). A select has no read-only state: a change while
+          the fields are read-only is ignored. */}
+      <NativeSelect
+        value={values.patronTypeId}
+        onChange={(event) => {
+          onChange("patronTypeId", event.target.value);
+        }}
+        aria-readonly={sending || undefined}
+        aria-required
+        {...parts.marks("patronTypeId")}
+      >
+        <NativeSelectOption value="">Choose a patron type</NativeSelectOption>
+        {patronTypes.map((type) => (
+          <NativeSelectOption key={type.id} value={type.id}>
+            {type.name}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {parts.message("patronTypeId")}
+      {(membership?.kind === "usable" || fee !== undefined) && (
+        <div role="status" className="flex flex-col gap-0.5">
+          {membership?.kind === "usable" && (
+            <p className="text-body">{membership.line}</p>
+          )}
+          {fee !== undefined && (
+            <>
+              <p className="text-body">Enrolment fee: {formatFee(fee)}</p>
+              {fee > 0 && (
+                <p className="text-body text-muted-foreground">
+                  Collect this fee from the patron. Add patron records it as
+                  paid.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
 
   // As many columns as fit, each at least 190px wide, filled row by row in
   // the order of brief 003, part 2, step 1 (brief 015, part 2, step 2).
@@ -304,10 +355,7 @@ export function PatronFields({
       {parts.text("firstName", patronLabels.firstName, true)}
       {parts.text("lastName", patronLabels.lastName, true)}
       {parts.text("chineseName", patronLabels.chineseName, false)}
-      {parts.date("dateEnrolled", patronLabels.dateEnrolled)}
-      {parts.date("expiryDate", patronLabels.expiryDate)}
-      {parts.patronType()}
-      {parts.group()}
+      {patronType}
       {parts.gender()}
       {parts.text("ic", patronLabels.ic, true)}
       {parts.text("mobile", patronLabels.mobile, true)}

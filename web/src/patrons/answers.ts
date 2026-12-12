@@ -8,10 +8,10 @@ import type { components } from "@/api/generated/schema";
  */
 
 export type PatronType = components["schemas"]["PatronType"];
-export type PatronGroup = components["schemas"]["PatronGroup"];
 export type PatronAdvancedSearch =
   components["schemas"]["PatronAdvancedSearch"];
 export type NewPatron = components["schemas"]["NewPatron"];
+export type PatronUpdate = components["schemas"]["PatronUpdate"];
 export type AddedPatron = components["schemas"]["Patron"];
 export type PatronRecord = components["schemas"]["PatronRecord"];
 export type EnrolmentFeePayment = AddedPatron["enrolmentFeePayment"];
@@ -47,19 +47,8 @@ export function isPatronTypeList(data: unknown): data is PatronType[] {
         isObject(entry) &&
         typeof entry.id === "string" &&
         typeof entry.name === "string" &&
-        isFee(entry.enrolmentFee),
-    )
-  );
-}
-
-export function isPatronGroupList(data: unknown): data is PatronGroup[] {
-  return (
-    Array.isArray(data) &&
-    data.every(
-      (entry) =>
-        isObject(entry) &&
-        typeof entry.id === "string" &&
-        typeof entry.name === "string",
+        isFee(entry.enrolmentFee) &&
+        isTextOrNull(entry.newMembershipEnd),
     )
   );
 }

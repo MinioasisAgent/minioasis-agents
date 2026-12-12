@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import {
   fillInFieldsReason,
   noChangesReason,
+  saveBlockedReason,
   type Problems,
 } from "@/lib/saveButton";
 import {
@@ -14,13 +15,14 @@ import {
   formOrder,
   patronFormProblems,
   type PatronField,
+  type PatronFormValues,
 } from "@/patrons/addPatronForm";
 import type { PatronType } from "@/patrons/answers";
 import {
   AddPatronTypeForm,
   ChangePatronTypeForm,
 } from "@/patronTypes/PatronTypeForms";
-import { PatronFields } from "@/patrons/PatronForm";
+import { PatronFields, PatronForm } from "@/patrons/PatronForm";
 import { emptySearchQuery } from "@/lib/searchQuery";
 import { patronsMemory, patronsView } from "@/patrons/patronsList";
 import {
@@ -68,22 +70,21 @@ function expectNothingDisabled(html: string) {
   expect(html).not.toMatch(/aria-disabled="true"|\sdata-disabled[=\s>]/);
 }
 
-test("the add patron page draws the whole form at once, with only its button disabled, before the lists arrive", () => {
+test("the add patron page draws the whole form at once, with only its button disabled, before the list arrives", () => {
   const html = firstRender("/patrons/new", "/patrons/new", AddPatronPage);
 
   expect(html).not.toContain("Loading");
   expect(html).toContain("First name");
-  // Patron type, Group, State, and Country (brief 024, steps 6 and 7).
+  // Patron type, State, and Country (brief 024, steps 6 and 7, and brief
+  // 028, step 5).
   const selects = openingTags(html, "select");
-  expect(selects).toHaveLength(4);
-  // Until the lists arrive, each holds only its placeholder (brief 005, step 5).
-  for (const field of ["patronTypeId", "groupId"]) {
-    const select =
-      new RegExp(`data-patron-field="${field}".*?</select>`).exec(html)?.[0] ??
-      "";
-    expect(openingTags(select, "option")).toHaveLength(1);
-  }
+  expect(selects).toHaveLength(3);
+  // Until the list arrives, it holds only its placeholder (brief 005, step 5).
+  const select =
+    /data-patron-field="patronTypeId".*?<\/select>/.exec(html)?.[0] ?? "";
+  expect(openingTags(select, "option")).toHaveLength(1);
   expect(html).not.toContain("Enrolment fee");
+  expect(html).not.toContain("Membership");
   expectOnlySaveDisabled(html, "Add patron", fillInFieldsReason);
   // No field is read-only, and no field shows a message before staff change it.
   expect(openingTags(html, "input").some(readOnly)).toBe(false);
@@ -134,7 +135,44 @@ const adult: PatronType = {
   finePerDay: 0.2,
   reservationsAllowed: 5,
   pickupDays: 3,
+  newMembershipEnd: "2027-12-11",
 };
+/** A type whose length in Koha is neither 1 month nor 1 year. */
+const quarterly: PatronType = {
+  ...adult,
+  id: "QUARTER",
+  name: "Quarterly",
+  membershipMonths: 3,
+  newMembershipEnd: null,
+};
+/** A type whose fine per day is Not set. */
+const noFine: PatronType = {
+  ...adult,
+  id: "NOFINE",
+  name: "No fine",
+  membershipMonths: 1,
+  newMembershipEnd: "2027-01-10",
+  finePerDay: null,
+};
+
+test("the Membership column shows 1 month, 1 year, or Not usable (brief 028, step 2)", () => {
+  const html = renderToStaticMarkup(
+    createElement(PatronTypesTable, {
+      types: [adult, noFine, quarterly],
+      onChange: () => undefined,
+    }),
+  );
+
+  const headings = [...html.matchAll(/<th\b[^>]*>([^<]*)</g)].map(
+    (match) => match[1],
+  );
+  expect(headings).toContain("Membership");
+  expect(html).not.toContain("Membership (months)");
+  const rows = html.split("<tr").slice(2);
+  expect(rows[0]).toContain(">1 year</td>");
+  expect(rows[1]).toContain(">1 month</td>");
+  expect(rows[2]).toContain(">Not usable</td>");
+});
 
 test("the Change button of each row is never disabled, also while the list loads again", () => {
   const html = renderToStaticMarkup(
@@ -149,17 +187,20 @@ test("the Change button of each row is never disabled, also while the list loads
   expectNothingDisabled(html);
 });
 
-function addPatronFields(sending: boolean, problems: Problems<PatronField>) {
+function addPatronFields(
+  sending: boolean,
+  problems: Problems<PatronField>,
+  values: PatronFormValues = emptyForm(),
+) {
   return renderToStaticMarkup(
     createElement(PatronFields, {
       kind: addPatronKind,
-      values: emptyForm("2026-12-08"),
+      values,
       problems,
       invalidField: undefined,
-      blockedReason: undefined,
+      blockedReason: saveBlockedReason({ kind: "add" }, problems),
       sending,
-      patronTypes: [adult],
-      groups: [{ id: "FAMILY", name: "Family" }],
+      patronTypes: [adult, quarterly],
       onChange: () => undefined,
       register: () => () => undefined,
     }),
@@ -177,12 +218,15 @@ const controls = (html: string) => [
 ];
 
 test("every message shows directly below its field, all at once, and marks the field as invalid", () => {
-  const problems = patronFormProblems({
-    ...emptyForm("2026-12-08"),
-    ic: "!",
-    email: "mei@",
-    note: "<b>",
-  });
+  const problems = patronFormProblems(
+    {
+      ...emptyForm(),
+      ic: "!",
+      email: "mei@",
+      note: "<b>",
+    },
+    [adult],
+  );
   const html = addPatronFields(false, problems);
 
   const messages = [
@@ -213,7 +257,8 @@ test("every message shows directly below its field, all at once, and marks the f
     );
     expect(between).not.toMatch(/data-patron-field=|<fieldset/);
   }
-  expectNothingDisabled(html);
+  // Only Add patron is disabled, because the form has problems.
+  expect(html.match(/\sdisabled[=\s>]/g)).toHaveLength(1);
 });
 
 test("while the add waits for its answer, every field is read-only with its normal look, and the button is not disabled", () => {
@@ -226,8 +271,8 @@ test("while the add waits for its answer, every field is read-only with its norm
     ),
     ...openingTags(html, "textarea"),
   ];
-  // Twelve text and date fields and Note; State and Country are lists.
-  expect(textControls.length).toBeGreaterThanOrEqual(13);
+  // Ten text fields and Note; Patron type, State, and Country are lists.
+  expect(textControls).toHaveLength(11);
   expect(textControls.every(readOnly)).toBe(true);
   expect(
     openingTags(html, "select").every((tag) =>
@@ -248,29 +293,86 @@ test("before staff choose Add patron, the form is not read-only and says nothing
   expect(html).not.toContain("Adding the patron…");
 });
 
-test("Add patron names the dates and address lines as brief 024 does, and starts with State — and Country Malaysia (steps 4 to 7)", () => {
+test("Add patron has no date and no group, names the address lines as brief 024 does, and starts with State — and Country Malaysia (brief 024, steps 4 to 7, and brief 028, step 5)", () => {
   const html = addPatronFields(false, {});
 
   const labels = [...html.matchAll(/<label\b[^>]*>([^<]*)</g)].map(
     (match) => match[1],
   );
-  expect(labels).toEqual(
-    expect.arrayContaining([
-      "Registration date",
-      "Expiration date",
-      "Address 1",
-      "Address 2",
-      "State",
-      "Country",
-    ]),
-  );
-  expect(html).not.toMatch(/Date enrolled|Expiry date|<legend|<fieldset/);
+  expect(labels).toEqual([
+    "First name",
+    "Last name",
+    "Chinese name",
+    "Patron type",
+    // The labels of the two choices of Gender, which hold their buttons first.
+    "",
+    "",
+    "IC",
+    "Mobile",
+    "Email",
+    "Address 1",
+    "Address 2",
+    "City",
+    "State",
+    "Postcode",
+    "Country",
+    "Note",
+  ]);
+  expect(html).not.toContain('type="date"');
+  expect(html).not.toMatch(/Group|<legend|<fieldset/);
   const chosen = (field: string) =>
     new RegExp(
       `data-patron-field="${field}".*?<option\\b[^>]*selected=""[^>]*>([^<]*)<`,
     ).exec(html)?.[1];
   expect(chosen("state")).toBe("—");
   expect(chosen("country")).toBe("Malaysia");
+});
+
+const filledPatron = (patronTypeId: string): PatronFormValues => ({
+  ...emptyForm(),
+  firstName: "Mei Ling",
+  lastName: "Tan",
+  patronTypeId,
+  gender: "female",
+  ic: "900101-01-1234",
+  mobile: "012-345 6789",
+});
+
+/** The add patron form as it opens with `values`. */
+function addPatronForm(values: PatronFormValues) {
+  return renderToStaticMarkup(
+    createElement(PatronForm, {
+      kind: addPatronKind,
+      initialValues: () => values,
+      patronTypes: [adult, quarterly],
+      save: () => Promise.resolve({ ok: true as const, data: undefined }),
+      onSaved: () => undefined,
+    }),
+  );
+}
+
+test("a chosen patron type shows the membership from the backend's date, in the page's format, and then the enrolment fee (brief 028, step 5)", () => {
+  const html = addPatronForm(filledPatron("ADULT"));
+
+  expect(html).toContain(
+    '<p class="text-body">Membership: from today to 2027-12-11 (1 year)</p><p class="text-body">Enrolment fee: 10.00</p>',
+  );
+  expect(disabled(button(html, "Add patron"))).toBe(false);
+});
+
+test("a patron type without a usable membership length says so and keeps Add patron disabled (brief 028, step 5)", () => {
+  const values = filledPatron("QUARTER");
+  const html = addPatronForm(values);
+
+  expect(html).not.toContain("Membership:");
+  expect(html).toContain("Enrolment fee: 10.00");
+  expectOnlySaveDisabled(html, "Add patron", fillInFieldsReason);
+
+  // Once staff have chosen the type, its line shows below the list.
+  const problems = patronFormProblems(values, [adult, quarterly]);
+  expect(addPatronFields(false, problems, values)).toMatch(
+    /<\/select>.*<p id="[^"]+" class="text-small text-destructive">This patron type has no usable membership length. Ask the maintainer.<\/p>/,
+  );
 });
 
 /**
@@ -297,8 +399,9 @@ test("while the patron type form waits for its answer, it says Saving…, and it
   const html = changeForm(true);
 
   expect(html).toContain("Saving…");
+  // The six limits; the fine per day is set, so it is not a field.
   const inputs = openingTags(html, "input");
-  expect(inputs).toHaveLength(7);
+  expect(inputs).toHaveLength(6);
   expect(inputs.every(readOnly)).toBe(true);
   expect(button(html, "Close")).not.toBe("");
   expect(inputs.some(disabled)).toBe(false);
@@ -311,12 +414,47 @@ test("the Change patron type form opens with Save disabled, because nothing has 
   expect(html).not.toMatch(/\sdata-changed=/);
 });
 
+test("Change patron type shows a fine per day that is set with the values that cannot be changed, and its notes (brief 028, step 4)", () => {
+  const html = changeForm(false);
+
+  const facts = [...html.matchAll(/<dt\b[^>]*>([^<]*)<\/dt><dd>([^<]*)</g)].map(
+    ([, label, value]) => [label, value],
+  );
+  expect(facts).toEqual([
+    ["Name", "Adult"],
+    ["Enrolment fee", "10.00"],
+    ["Membership", "1 year"],
+    ["Fine per day", "0.20"],
+  ]);
+  expect(html).toContain("These values cannot be changed here.");
+  expect(html).not.toMatch(/<label\b[^>]*>Fine per day/);
+  expect(html).toContain(
+    "A change to the loan days or the renewal days applies to loans and renewals that are made after it. Loans that exist keep their due date.</p>",
+  );
+  expect(html).not.toContain("A changed fine per day");
+});
+
+test("Change patron type of a type whose fine per day is Not set has the field, empty and required (brief 028, step 4)", () => {
+  const html = inDialog(
+    createElement(ChangePatronTypeForm, { type: noFine, ...handlers(false) }),
+  );
+
+  expect(html).not.toMatch(/<dt\b[^>]*>Fine per day/);
+  expect(html).toMatch(/<label\b[^>]*>Fine per day/);
+  const fine = openingTags(html, "input").find((tag) =>
+    tag.includes('name="finePerDay"'),
+  );
+  expect(fine).toMatch(/value=""/);
+  expect(fine).toMatch(/aria-required="true"/);
+  expect(html).toContain("These values cannot be changed here.");
+});
+
 test("the empty Add patron type form is not read-only, shows no message, and its Add button is disabled", () => {
   const html = inDialog(createElement(AddPatronTypeForm, handlers(false)));
 
   expect(html).not.toContain("Saving…");
   const inputs = openingTags(html, "input");
-  expect(inputs).toHaveLength(10);
+  expect(inputs).toHaveLength(9);
   expect(inputs.some(readOnly)).toBe(false);
   expect(html).not.toContain("This field is required.");
   expect(html).not.toContain('aria-invalid="true"');
@@ -531,4 +669,26 @@ test("Back to the patrons list shows the same advanced search: its form, values,
   expect(html).toMatch(/<button[^>]*>Simple search<\/button>/);
   expect(html).toContain("Total: 3 patrons");
   expect(html).toContain("In name order.");
+});
+
+test("Add patron type offers Membership as a list of 1 month and 1 year, with the note of brief 028, step 3", () => {
+  const html = inDialog(createElement(AddPatronTypeForm, handlers(false)));
+
+  expect(html).toMatch(/<label\b[^>]*>Membership<span/);
+  const select =
+    /<select\b[^>]*name="membershipMonths"[^>]*>.*?<\/select>/.exec(
+      html,
+    )?.[0] ?? "";
+  expect(
+    [...select.matchAll(/<option\b[^>]*value="([^"]*)"[^>]*>([^<]*)</g)].map(
+      ([, value, text]) => [value, text],
+    ),
+  ).toEqual([
+    ["", "Choose a length"],
+    ["1", "1 month"],
+    ["12", "1 year"],
+  ]);
+  expect(html).toContain(
+    "The name, the enrolment fee, the membership length, and the fine per day cannot be changed later, and a patron type cannot be deleted here. The maintainer does both in Koha.",
+  );
 });
