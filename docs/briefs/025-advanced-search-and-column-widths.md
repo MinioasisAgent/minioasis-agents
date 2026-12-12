@@ -3,7 +3,7 @@
 
 # 025 — Advanced search and fitted column widths
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature only reads from Koha, with the calls that the two lists already make, so a mistake cannot change a record.
 - **Changes data in Koha:** no
 - **Related:** Built after briefs 026 and 027, because the titles list shows their columns and a copy's source comes from brief 026. It changes `FE-009` (brief 020, part 2), brief 010 (the titles list), brief 016 (the patrons list), and brief 023, step 2 ("Find a title").
