@@ -76,6 +76,10 @@
   --color-on-success: var(--on-success);
   --color-warning: var(--warning);
   --color-on-warning: var(--on-warning);
+  --color-suspended: var(--suspended);
+  --color-suspended-mark: var(--suspended-mark);
+  --color-suspended-row: var(--suspended-row);
+  --color-suspended-row-hover: var(--suspended-row-hover);
   --color-info: var(--info);
   --color-on-info: var(--on-info);
   --color-sidebar: var(--sidebar);
@@ -99,6 +103,10 @@
  * form (FE-007): #EAF3FF in light, #102A4C in dark.
  * Status colours (--info, --destructive, --success, --warning) and the greys
  * are not from the palette.
+ * A suspended patron is yellow (brief 030, steps 5 and 6): --suspended is its
+ * status text, --suspended-mark its dot, and --suspended-row and
+ * --suspended-row-hover its row on the Patrons list. --warning is amber and
+ * would tint a row almost the same as the red row of a terminated patron.
  */
 
 /*
@@ -132,6 +140,10 @@
   --on-success: #ffffff;
   --warning: #b45309;
   --on-warning: #ffffff;
+  --suspended: #854d0e;
+  --suspended-mark: #eab308;
+  --suspended-row: #fef9c3;
+  --suspended-row-hover: #fef08a;
   --info: #1d4ed8;
   --on-info: #ffffff;
   --sidebar: #fafafa;
@@ -167,6 +179,10 @@
   --on-success: #022c22;
   --warning: #fbbf24;
   --on-warning: #1c1103;
+  --suspended: #facc15;
+  --suspended-mark: #facc15;
+  --suspended-row: #2b2508;
+  --suspended-row-hover: #3a320a;
   --info: #60a5fa;
   --on-info: #0a1a3a;
   --sidebar: #0f0f12;

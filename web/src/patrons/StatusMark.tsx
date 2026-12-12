@@ -3,7 +3,7 @@ import type { PatronState } from "./answers";
 
 const tones: Record<PatronState, { text: string; dot: string }> = {
   active: { text: "text-success", dot: "bg-success" },
-  suspended: { text: "text-warning", dot: "bg-warning" },
+  suspended: { text: "text-suspended", dot: "bg-suspended-mark" },
   terminated: { text: "text-destructive", dot: "bg-destructive" },
 };
 

@@ -214,7 +214,8 @@ function PatronsTable({
             className={cn(
               // Every cell of a suspended patron's row is light yellow, and
               // of a terminated patron's row light red (brief 030, step 6).
-              row.state === "suspended" && "bg-warning/10 hover:bg-warning/15",
+              row.state === "suspended" &&
+                "bg-suspended-row hover:bg-suspended-row-hover",
               row.state === "terminated" &&
                 "bg-destructive/10 hover:bg-destructive/15",
             )}
