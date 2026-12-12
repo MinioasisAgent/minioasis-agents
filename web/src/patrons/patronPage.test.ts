@@ -40,6 +40,8 @@ const record: PatronRecord = {
   country: null,
   note: null,
   expired: false,
+  nextPatronTypeId: null,
+  nextPatronTypeFrom: null,
 };
 
 const adult: PatronType = {

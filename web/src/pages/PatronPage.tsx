@@ -27,6 +27,8 @@ import {
 } from "@/fines/PatronFines";
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import { RenewBook, useRenewals, type Renewals } from "@/loans/Renewals";
+import { nextPatronTypeValue } from "@/membership/membership";
+import { RenewDialog, UpgradeDialog } from "@/membership/MembershipDialogs";
 import {
   detailsOrder,
   patronDetailsProblems,
@@ -174,6 +176,12 @@ function PatronView({
   const [editing, setEditing] = useState(false);
   // True after a save, until staff edit again (step 3).
   const [justSaved, setJustSaved] = useState(false);
+  // The open dialog of brief 029, and the line above the card after a
+  // success (part 2, step 5), until staff open a dialog again.
+  const [membershipDialog, setMembershipDialog] = useState<
+    "upgrade" | "renew" | undefined
+  >();
+  const [membershipLine, setMembershipLine] = useState<string | undefined>();
   const loans = usePatronLoans(id);
   const fines = usePatronFines(id);
   const renewals = useRenewals(id, loans.reload);
@@ -197,6 +205,12 @@ function PatronView({
   function tryAgain() {
     setRecord(loadingEditPage);
     setAttempt((count) => count + 1);
+  }
+
+  function openMembershipDialog(dialog: "upgrade" | "renew") {
+    setJustSaved(false);
+    setMembershipLine(undefined);
+    setMembershipDialog(dialog);
   }
 
   // A patron that Koha does not have: there is nothing to show, change, or
@@ -241,10 +255,64 @@ function PatronView({
       <SummaryFacts
         record={ready ? record.record : undefined}
         summary={summary}
+        nextPatronType={
+          ready
+            ? nextPatronTypeValue(record.record, record.patronTypes)
+            : undefined
+        }
+        membershipActions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!ready}
+              onClick={() => {
+                openMembershipDialog("upgrade");
+              }}
+            >
+              Upgrade
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!ready}
+              onClick={() => {
+                openMembershipDialog("renew");
+              }}
+            >
+              Renew membership
+            </Button>
+          </>
+        }
         moneyRows={finesSummaryRows(fines.fines)}
       />
     );
   }
+
+  const membershipProps =
+    ready && membershipDialog !== undefined
+      ? {
+          patronId: id,
+          record: record.record,
+          patronTypes: record.patronTypes,
+          onClose: () => {
+            setMembershipDialog(undefined);
+          },
+          // While the dialog is open, only a record that was read replaces
+          // the card, so that a failed read does not close the dialog.
+          onRecordRead: (next: EditPageState) => {
+            if (next.kind === "ready") {
+              setRecord(next);
+            }
+          },
+          onFinesChanged: fines.changed,
+          onDone: (line: string, next: EditPageState) => {
+            setMembershipDialog(undefined);
+            setMembershipLine(line);
+            setRecord(next);
+          },
+        }
+      : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -252,6 +320,12 @@ function PatronView({
         {patronTitle(ready ? record.record : undefined)}
       </h1>
       {panels}
+      {membershipLine !== undefined && (
+        <Alert role="status" variant="success" className="max-w-2xl">
+          <CircleCheckIcon aria-hidden="true" />
+          <AlertTitle>{membershipLine}</AlertTitle>
+        </Alert>
+      )}
 
       <section
         aria-label="Patron summary"
@@ -274,6 +348,7 @@ function PatronView({
             aria-describedby={justSaved ? lineId : undefined}
             onClick={() => {
               setJustSaved(false);
+              setMembershipLine(undefined);
               setEditing(true);
             }}
           >
@@ -307,6 +382,15 @@ function PatronView({
         />
       )}
 
+      {/* A new dialog for each opening, so that it reads the choices again
+          (brief 029, part 2, steps 2 to 7). */}
+      {membershipProps !== undefined &&
+        (membershipDialog === "upgrade" ? (
+          <UpgradeDialog {...membershipProps} />
+        ) : (
+          <RenewDialog {...membershipProps} />
+        ))}
+
       <PatronActions
         patronId={id}
         onLoansChanged={loans.reload}
@@ -332,16 +416,24 @@ function PatronView({
  * The labels and values of the summary card (step 1). Before the record
  * arrives, the labels show without values (step 5). The two dates replace
  * "Membership" (brief 024, step 1), and "Group" is gone (brief 028, part 2,
- * step 6). `moneyRows` is "Owes" (brief 022, part 2,
+ * step 6). "Upgrade" and "Renew membership" follow the expiration date, and
+ * "Next patron type" shows only when a type is booked (brief 029, part 2,
+ * step 1). `moneyRows` is "Owes" (brief 022, part 2,
  * step 1, without "Late books" since brief 024, step 2).
  */
 function SummaryFacts({
   record,
   summary,
+  nextPatronType,
+  membershipActions,
   moneyRows,
 }: {
   record: PatronRecord | undefined;
   summary: PatronSummary | undefined;
+  /** "{type} from {date}" when a type is booked (brief 029, part 2, step 1). */
+  nextPatronType: string | undefined;
+  /** "Upgrade" and "Renew membership", beside the membership dates (brief 029, part 2, step 1). */
+  membershipActions: ReactNode;
   moneyRows: [string, ReactNode][];
 }) {
   const rows: [string, ReactNode][] = [
@@ -352,8 +444,17 @@ function SummaryFacts({
     [patronLabels.card, summary?.card],
     ["Name", summary?.name],
     [patronLabels.dateEnrolled, summary?.registrationDate],
-    [patronLabels.expiryDate, summary?.expirationDate],
+    [
+      patronLabels.expiryDate,
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span>{summary?.expirationDate}</span>
+        <span className="flex gap-2">{membershipActions}</span>
+      </span>,
+    ],
     [patronLabels.patronType, summary?.patronType],
+    ...(nextPatronType === undefined
+      ? []
+      : [["Next patron type", nextPatronType] satisfies [string, ReactNode]]),
     ...moneyRows,
   ];
 

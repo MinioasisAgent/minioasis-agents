@@ -6,6 +6,7 @@ using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
+using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Renewals.Abstractions;
 using Minioasis.Application.Reservations.Abstractions;
@@ -17,6 +18,7 @@ using Minioasis.Koha.CatalogueLists.Adapters;
 using Minioasis.Koha.Fines.Adapters;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
+using Minioasis.Koha.Memberships.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Renewals.Adapters;
 using Minioasis.Koha.Reservations.Adapters;
@@ -110,6 +112,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IPlaceReservationGateway, KohaPlaceReservationAdapter>();
         services.AddScoped<ICancelReservationGateway, KohaCancelReservationAdapter>();
         services.AddScoped<IListReadyReservationsGateway, KohaListReadyReservationsAdapter>();
+        services.AddScoped<IMembershipGateway, KohaMembershipAdapter>();
         return services;
     }
 

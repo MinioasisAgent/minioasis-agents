@@ -1,0 +1,139 @@
+using Minioasis.Application.Fines.Models;
+using Minioasis.Application.Memberships.Abstractions;
+using Minioasis.Application.Memberships.Errors;
+using Minioasis.Application.Memberships.Models;
+using Minioasis.Application.Memberships.Outcomes;
+using Minioasis.Application.Memberships.Requests;
+using Minioasis.Application.Memberships.Responses;
+using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Results;
+
+namespace Minioasis.Application.Memberships.UseCases;
+
+/// <summary>
+/// Upgrades a patron's membership (brief 029, rules 1 to 5). Every check is made before the first write, and the guard
+/// of rule 4 compares the amount and the expiration date that the dialog showed with the calculation. The writes are
+/// a charge of the amount, the new category, and a payment for that charge, in this order; after a write fails, no
+/// further write is made (part 5).
+/// </summary>
+internal sealed class UpgradeMembershipUseCase(
+    MembershipReader reader,
+    IMembershipGateway memberships,
+    LibraryCalendar calendar) : IUpgradeMembershipUseCase
+{
+    private const string Operation = MembershipOperationNames.Upgrade;
+
+    public async Task<ApplicationResult<UpgradeResponse>> ExecuteAsync(
+        ChangeMembershipRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!PatronId.TryCreate(request.PatronId, out var patronId))
+        {
+            return Failure(PatronErrorDefinitions.InvalidIdentifier);
+        }
+
+        if (!MembershipChange.TryCreate(request, out var change))
+        {
+            return Failure(MembershipErrorDefinitions.InvalidRequest);
+        }
+
+        var (context, error) = await reader.ReadAsync(patronId, cancellationToken);
+        if (error is not null)
+        {
+            return Failure(error, patronId);
+        }
+
+        var newType = context!.TypeOf(change.PatronTypeId);
+        if (newType is null)
+        {
+            return Failure(PatronErrorDefinitions.InvalidPatronType);
+        }
+
+        if (MembershipRules.LengthInDays(newType.MembershipMonths) is null)
+        {
+            return Failure(PatronErrorDefinitions.UnusableMembershipLength);
+        }
+
+        var membership = context.Membership;
+        var today = calendar.Today();
+        if (MembershipRules.IsExpired(membership.ExpiryDate, today))
+        {
+            return Failure(MembershipErrorDefinitions.Expired);
+        }
+
+        if (membership.Booking is { } booking)
+        {
+            var bookedName = context.TypeOf(booking.PatronTypeId) is { } bookedType ? MembershipRules.Name(bookedType) : booking.PatronTypeId;
+            return MembershipFailure.TypeBooked<UpgradeResponse>(bookedName, booking.From, Operation);
+        }
+
+        if (!MembershipRules.IsUpgrade(context.CurrentType, newType))
+        {
+            return Failure(MembershipErrorDefinitions.NotAnUpgrade);
+        }
+
+        var quote = MembershipRules.Quote(context.CurrentType, newType, membership.ExpiryDate, today);
+        if (quote.Amount < 0m)
+        {
+            return Failure(MembershipErrorDefinitions.CreditExceedsFee);
+        }
+
+        if (change.Amount != quote.Amount || change.ExpiryDate != membership.ExpiryDate)
+        {
+            return Failure(MembershipErrorDefinitions.Changed);
+        }
+
+        return await WriteAsync(patronId, membership, quote, cancellationToken);
+    }
+
+    /// <summary>Rule 5 and part 5: an amount of 0 skips the charge and the payment.</summary>
+    private async Task<ApplicationResult<UpgradeResponse>> WriteAsync(
+        PatronId patronId,
+        StoredMembership membership,
+        UpgradeOptionResponse quote,
+        CancellationToken cancellationToken)
+    {
+        ChargeId? charge = null;
+        if (quote.Amount > 0m)
+        {
+            var charged = await memberships.ChargeAsync(patronId, MembershipCharge.Upgrade, quote.Amount, cancellationToken);
+            if (!charged.IsDone)
+            {
+                return Failure(MembershipReader.ErrorOf(charged.Outcome));
+            }
+
+            charge = charged.Value;
+        }
+
+        var update = new MembershipUpdate(quote.PatronTypeId, quote.ExpiryChanges ? quote.ExpiryDate : null, DateRenewed: null);
+        var updated = await memberships.UpdateMembershipAsync(patronId, membership, update, cancellationToken);
+        if (updated != MembershipGatewayOutcome.Done)
+        {
+            return charge is null
+                ? Failure(MembershipReader.ErrorOf(updated))
+                : Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.PatronType);
+        }
+
+        if (charge is null)
+        {
+            return Answer(quote, MembershipPayment.None, stoppedAt: null);
+        }
+
+        var paid = await memberships.RecordPaymentAsync(patronId, charge, quote.Amount, cancellationToken);
+        return paid == MembershipGatewayOutcome.Done
+            ? Answer(quote, MembershipPayment.Recorded, stoppedAt: null)
+            : Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.Payment);
+    }
+
+    private static ApplicationResult<UpgradeResponse> Answer(UpgradeOptionResponse quote, MembershipPayment payment, UpgradeStep? stoppedAt) =>
+        ApplicationResult<UpgradeResponse>.Success(
+            new UpgradeResponse(quote.PatronTypeId, quote.ExpiryDate, quote.Amount, payment, stoppedAt));
+
+    private static ApplicationResult<UpgradeResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
+        MembershipFailure.Of<UpgradeResponse>(definition, Operation, patronId);
+}

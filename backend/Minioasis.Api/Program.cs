@@ -4,6 +4,7 @@ using Minioasis.Api.Covers.Endpoints;
 using Minioasis.Api.Fines.Endpoints;
 using Minioasis.Api.Items.Endpoints;
 using Minioasis.Api.Loans.Endpoints;
+using Minioasis.Api.Memberships.Endpoints;
 using Minioasis.Api.Patrons.Endpoints;
 using Minioasis.Api.Portraits.Endpoints;
 using Minioasis.Api.Renewals.Endpoints;
@@ -44,5 +45,6 @@ app.MapTitleEndpoints();
 app.MapCatalogueListEndpoints();
 app.MapFineEndpoints();
 app.MapReservationEndpoints();
+app.MapMembershipEndpoints();
 
 app.Run();
