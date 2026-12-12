@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-12
 
 # Limitations
 
@@ -15,11 +15,35 @@ Add an entry when a limitation of another system changes what Minioasis can offe
 
 **Evidence.** `contracts/official_koha_openapi.json` holds two operations for the path `/patron_categories`: `get` and `post`. It holds no path for a single patron category. Koha's public source code agrees: the file `api/v1/swagger/paths/patron_categories.yaml` holds only `listPatronCategories` and `addCategory`, both at the tag `v26.11.00` and on the development branch `main` (read on 2026-12-04). On the test Koha (Koha 26.11, 2026-12-04), `PUT /patron_categories/SPIKE` and `DELETE /patron_categories/SPIKE` both answered 404.
 
-**Consequence.** A member type in Minioasis is a Koha patron category together with Koha circulation rules. The patron category holds the name, the enrolment fee, and the membership length of the member type. Minioasis can therefore set these three values when a member type is created, and cannot change them afterwards. Minioasis also cannot delete a member type. The book limit, the loan length, the number of renewals, the length of a renewal, and the overdue fine per day are circulation rules, which the REST API can change at any time (`PUT /circulation_rules`), so this limitation does not affect them. Brief 004 (`docs/briefs/004-manage-member-types.md`) describes the capability.
+**Consequence.** A member type in Minioasis is a Koha patron category together with Koha circulation rules. The patron category holds the name, the enrolment fee, and the membership length of the member type. Since brief 030 the category also holds the deposit, as its checkout charge limit (`no_issues_charge`). Minioasis can therefore set these four values when a member type is created, and cannot change them afterwards. Minioasis also cannot delete a member type. The book limit, the loan length, the number of renewals, the length of a renewal, and the overdue fine per day are circulation rules, which the REST API can change at any time (`PUT /circulation_rules`), so this limitation does not affect them. Brief 004 (`docs/briefs/004-manage-member-types.md`) describes the capability.
 
 **Decision (the maintainer, 2026-12-04).** The maintainer changes the name, the enrolment fee, or the membership length of an existing member type in Koha's staff interface, and deletes a member type there. Minioasis reads member types from Koha on every request, so it shows a changed value without any further step. The reason is that these values change rarely, and the alternatives, a Koha plugin that adds the missing routes or storage of member types in Minioasis, add software that must be maintained permanently. The consequence is that staff depend on the maintainer for these changes.
 
 **When to review.** Review this entry when the project moves to a Koha version whose REST API can change or delete a patron category.
+
+### Koha counts a membership only in calendar months
+
+**Limitation.** Koha calculates a patron's expiration date from the patron category as a number of calendar months, or as a fixed date. It cannot count a membership in days.
+
+**Evidence.** Koha's source at `v26.11.00`, `Koha/Patron/Category.pm`, `get_expiry_date`: the date is the start date plus `enrolmentperiod` months, or `enrolmentperioddate`.
+
+**Consequence.** A month in Minioasis is 30 days and a year is 365 days (brief 028), so Minioasis calculates the expiration date itself and sends it to Koha. Koha's own renewal in its staff interface would use calendar months, so the maintainer does not renew patrons there.
+
+**Decision (the maintainer, 2026-12-12).** Minioasis calculates every membership date (brief 028, decision 1).
+
+**When to review.** Review this entry when Koha can count an enrolment period in days.
+
+### A patron restriction cannot be added through the REST API
+
+**Limitation.** Koha's patron restrictions (debarments) block checkouts, renewals, and reservations in Koha itself. The REST API of Koha 26.11 can read whether a patron is restricted (`restricted`, read-only), and has no route that adds or removes a restriction.
+
+**Evidence.** `contracts/official_koha_openapi.json` has no path for patron restrictions. On the test Koha (Koha 26.11, 2026-12-12), `GET /patrons/1/restrictions` answered 404.
+
+**Consequence.** A terminated patron is marked with the patron attribute `TERMINATED`, and Minioasis, not Koha, refuses services to that patron (brief 030, decision 6).
+
+**Decision (the maintainer, 2026-12-12).** Accepted with brief 030.
+
+**When to review.** Review this entry when Koha's REST API can add a patron restriction.
 
 ## Accepted risks
 
