@@ -16,14 +16,8 @@ export type TitleSearchResult = components["schemas"]["TitleSearchResult"];
 export type TitleListEntry = components["schemas"]["TitleListEntry"];
 export type NewCopy = components["schemas"]["NewCopy"];
 export type Copy = components["schemas"]["Copy"];
-/**
- * A copy as the title's page lists it. getTitle always sends the status and
- * the checkouts of each copy; only the answer to addCopy leaves them out.
- */
-export type ListedCopy = Required<Copy>;
-export type TitleRecord = Omit<components["schemas"]["Title"], "copies"> & {
-  copies: ListedCopy[];
-};
+export type AddedCopy = components["schemas"]["AddedCopy"];
+export type TitleRecord = components["schemas"]["Title"];
 export type Binding = NonNullable<NewTitle["binding"]>;
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -87,7 +81,8 @@ export function isTitleSearchResult(data: unknown): data is TitleSearchResult {
   );
 }
 
-export function isCopy(data: unknown): data is Copy {
+/** The answer to addCopy: the copy without its status and checkouts. */
+export function isAddedCopy(data: unknown): data is AddedCopy {
   return (
     isObject(data) &&
     isId(data.id) &&
@@ -97,13 +92,15 @@ export function isCopy(data: unknown): data is Copy {
   );
 }
 
-function isListedCopy(data: unknown): data is ListedCopy {
+/** A copy as getTitle lists it, with its status and checkouts (brief 027). */
+function isCopy(data: unknown): data is Copy {
   return (
-    isCopy(data) &&
+    isObject(data) &&
     Array.isArray(data.status) &&
     data.status.every((code) => typeof code === "string") &&
     isCount(data.checkoutCount) &&
-    isTextOrNull(data.lastCheckout)
+    isTextOrNull(data.lastCheckout) &&
+    isAddedCopy(data)
   );
 }
 
@@ -124,6 +121,6 @@ export function isTitleRecord(data: unknown): data is TitleRecord {
     isCount(data.checkoutCount) &&
     isTextOrNull(data.lastCheckout) &&
     Array.isArray(data.copies) &&
-    data.copies.every(isListedCopy)
+    data.copies.every(isCopy)
   );
 }

@@ -6,7 +6,7 @@ import {
 import type { Outcome } from "@/api/settle";
 import type { Preparation, PreparedPhoto } from "@/photos/preparePhoto";
 import type {
-  Copy,
+  AddedCopy,
   NewCopy,
   NewTitle,
   TitleCreated,
@@ -29,7 +29,7 @@ import { newCopyRequest, rowsToSend, type CopyRow } from "./titleForm";
 /** The calls of the save, replaced in tests. */
 export interface TitleSaveCalls {
   addTitle: (title: NewTitle) => Promise<Outcome<TitleCreated>>;
-  addCopy: (titleId: string, copy: NewCopy) => Promise<Outcome<Copy>>;
+  addCopy: (titleId: string, copy: NewCopy) => Promise<Outcome<AddedCopy>>;
   putCover: (
     titleId: string,
     photo: PreparedPhoto,

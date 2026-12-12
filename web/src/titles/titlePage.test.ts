@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { isTitleRecord, type TitleRecord } from "./answers";
+import { isAddedCopy, isTitleRecord, type TitleRecord } from "./answers";
 import {
   addCopyView,
   loadingTitlePage,
@@ -85,7 +85,9 @@ test("a title's answer holds the status and the checkouts of each copy (brief 02
     shelfMark: null,
     source: null,
   };
+  expect(isAddedCopy(addedCopy)).toBe(true);
   expect(isTitleRecord({ ...record, copies: [addedCopy] })).toBe(false);
+  expect(isAddedCopy({ ...addedCopy, id: undefined })).toBe(false);
   expect(isTitleRecord({ ...record, checkoutCount: undefined })).toBe(false);
 });
 

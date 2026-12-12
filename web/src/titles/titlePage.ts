@@ -2,7 +2,7 @@ import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { formatCount } from "@/lib/paging";
 import { dash } from "@/patrons/display";
-import type { Copy, TitleRecord } from "./answers";
+import type { AddedCopy, Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
 import { lastCheckoutText, lastModifiedText } from "./usage";
 
@@ -136,7 +136,7 @@ export type AddCopyView =
   | { kind: "refused"; failure: Failure }
   | { kind: "unknown"; failure: Failure };
 
-export function addCopyView(outcome: Outcome<Copy>): AddCopyView {
+export function addCopyView(outcome: Outcome<AddedCopy>): AddCopyView {
   if (outcome.ok) {
     return { kind: "added" };
   }

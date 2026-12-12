@@ -19,7 +19,7 @@ import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody } from "@/components/ui/table";
-import type { ListedCopy } from "./answers";
+import type { Copy } from "./answers";
 import { CopyListRow } from "./CopyListRow";
 import {
   copyMayHaveBeenRemovedText,
@@ -86,20 +86,20 @@ export function TitleCopies({
   onCopiesChanged,
 }: {
   titleId: string;
-  copies: ListedCopy[] | undefined;
+  copies: Copy[] | undefined;
   busy: boolean;
   reloadFailure: Failure | undefined;
   onCopiesChanged: () => void;
 }) {
   const headingId = useId();
   // The copy that staff chose to remove, while the question shows.
-  const [toRemove, setToRemove] = useState<ListedCopy | undefined>();
+  const [toRemove, setToRemove] = useState<Copy | undefined>();
   const [removal, setRemoval] = useState<CopyRemovalView>({ kind: "none" });
   const [removing, setRemoving] = useState(false);
   // Set at once, so that one press is one request (FE-007).
   const removingNow = useRef(false);
 
-  async function remove(copy: ListedCopy) {
+  async function remove(copy: Copy) {
     if (removingNow.current) {
       return;
     }

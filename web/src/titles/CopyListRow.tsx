@@ -14,7 +14,7 @@ import {
   shownProblems,
   type FormKind,
 } from "@/lib/saveButton";
-import type { ListedCopy } from "./answers";
+import type { Copy } from "./answers";
 import {
   copyChangeMayNotHaveBeenSavedText,
   copyEditProblems,
@@ -63,7 +63,7 @@ export function CopyListRow({
   /** The row's number in the list, shown under "#" (brief 019, part 2, step 11). */
   number: number;
   titleId: string;
-  copy: ListedCopy;
+  copy: Copy;
   /** Called after a save, so that the list reloads. */
   onSaved: () => void;
   /** Called when staff choose "Remove", so that the section asks first. */
@@ -326,7 +326,7 @@ function CopyUsageCells({
   copy,
   className,
 }: {
-  copy: ListedCopy;
+  copy: Copy;
   className?: string;
 }) {
   return (
