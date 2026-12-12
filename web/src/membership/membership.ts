@@ -115,7 +115,12 @@ export function firstRenewalChoice(options: RenewalOptions): string {
 export interface RenewalLines {
   term: string;
   fee: string;
-  /** "The patron stays …", only when an unexpired membership changes type. */
+  /**
+   * "The patron stays …", only when an unexpired membership with no booked
+   * type changes type. While a type is booked, the summary card already shows
+   * "Next patron type", and the current type ends the day before the booked
+   * date, which the frontend does not calculate.
+   */
   stays: string | undefined;
   /** "Collect …", or undefined when the fee is 0. */
   collect: string | undefined;
@@ -126,7 +131,10 @@ export function renewalLines(
   record: PatronRecord,
   patronTypes: readonly PatronType[],
 ): RenewalLines {
-  const changesLater = !record.expired && option.typeChangesOn !== null;
+  const changesLater =
+    !record.expired &&
+    record.nextPatronTypeId === null &&
+    option.typeChangesOn !== null;
   return {
     term: `${option.start} to ${option.end}`,
     fee: formatAmount(option.fee),
