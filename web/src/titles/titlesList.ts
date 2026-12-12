@@ -7,11 +7,14 @@ import {
 } from "@/lib/searchList";
 import { dash } from "@/patrons/display";
 import type { TitleListEntry, TitleSearch, TitleSearchResult } from "./answers";
+import { lastCheckoutText, lastModifiedDate } from "./usage";
 
 /**
  * What the titles list, `/titles`, shows (brief 010, part 2). This is
  * presentation only: which titles match, their order, whether more follow,
- * the material type's name, and the number of copies are all the backend's.
+ * the material type's name, the number of copies, and the checkouts are all
+ * the backend's. Brief 027, part 2, step 3, adds the last change and the
+ * checkouts.
  */
 
 export const orderLine =
@@ -28,7 +31,9 @@ export interface TitleRow {
   authorAndIsbn: string;
   materialType: string;
   copies: string;
-  added: string;
+  checkouts: string;
+  lastCheckout: string;
+  lastModified: string;
 }
 
 function shown(value: string | null): string {
@@ -42,7 +47,9 @@ export function titleRow(entry: TitleListEntry): TitleRow {
     authorAndIsbn: `${shown(entry.author)} · ${shown(entry.isbn)}`,
     materialType: shown(entry.materialTypeName),
     copies: formatCount(entry.copyCount),
-    added: shown(entry.dateAdded),
+    checkouts: formatCount(entry.checkoutCount),
+    lastCheckout: lastCheckoutText(entry.lastCheckout),
+    lastModified: lastModifiedDate(entry.lastModified),
   };
 }
 

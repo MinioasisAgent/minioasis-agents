@@ -31,6 +31,9 @@ const record: TitleRecord = {
   subject: null,
   language: { id: "chi", name: "Chinese" },
   binding: "Leather",
+  lastModified: null,
+  checkoutCount: 0,
+  lastCheckout: null,
   copies: [],
 };
 
@@ -186,12 +189,23 @@ test("each copy row has Edit and Remove (steps 4 and 5)", () => {
     createElement(TitleCopies, {
       titleId: "42",
       copies: [
-        { id: "17", barcode: "B000123", shelfMark: null, source: null },
+        {
+          id: "17",
+          barcode: "B000123",
+          shelfMark: null,
+          source: null,
+          status: ["available"],
+          checkoutCount: 0,
+          lastCheckout: null,
+        },
         {
           id: "18",
           barcode: "B000124",
           shelfMark: "851.486",
           source: "Popular Bookshop",
+          status: ["available"],
+          checkoutCount: 0,
+          lastCheckout: null,
         },
       ],
       busy: false,

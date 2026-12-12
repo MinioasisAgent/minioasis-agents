@@ -128,6 +128,9 @@ test("the title's page has Source after Shelf mark, and Add a copy has the Sourc
     "Barcode",
     "Shelf mark",
     "Source",
+    "Status",
+    "Checkouts",
+    "Last checkout",
     "Actions",
   ]);
   const form = html.slice(
@@ -143,8 +146,24 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
     createElement(TitleCopies, {
       titleId: "42",
       copies: [
-        { id: "17", barcode: "B1", shelfMark: null, source: "Donation" },
-        { id: "18", barcode: "B2", shelfMark: null, source: null },
+        {
+          id: "17",
+          barcode: "B1",
+          shelfMark: null,
+          source: "Donation",
+          status: ["available"],
+          checkoutCount: 0,
+          lastCheckout: null,
+        },
+        {
+          id: "18",
+          barcode: "B2",
+          shelfMark: null,
+          source: null,
+          status: ["available"],
+          checkoutCount: 0,
+          lastCheckout: null,
+        },
       ],
       busy: false,
       reloadFailure: undefined,
@@ -168,6 +187,9 @@ test("Edit title shows the title's publisher in the Publisher box (step 6)", () 
     subject: null,
     language: null,
     binding: null,
+    lastModified: null,
+    checkoutCount: 0,
+    lastCheckout: null,
     copies: [],
   };
   const html = renderToStaticMarkup(

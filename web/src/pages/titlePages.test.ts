@@ -188,7 +188,7 @@ test("the title's page draws its labels, cover box, copies, and Add a copy at on
   const html = page("/titles/42", "/titles/:id", createElement(TitlePage));
 
   expect(html).toContain(">Title</h1>");
-  expect(openingTags(html, "dt")).toHaveLength(9);
+  expect(openingTags(html, "dt")).toHaveLength(12);
   expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(html).toContain(">Copies</h2>");
   expect(html).toMatch(/<th\b[^>]*>#</);

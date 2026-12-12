@@ -14,9 +14,16 @@ export type TitleCreated = components["schemas"]["TitleCreated"];
 export type TitleSearch = components["schemas"]["TitleSearch"];
 export type TitleSearchResult = components["schemas"]["TitleSearchResult"];
 export type TitleListEntry = components["schemas"]["TitleListEntry"];
-export type TitleRecord = components["schemas"]["Title"];
 export type NewCopy = components["schemas"]["NewCopy"];
 export type Copy = components["schemas"]["Copy"];
+/**
+ * A copy as the title's page lists it. getTitle always sends the status and
+ * the checkouts of each copy; only the answer to addCopy leaves them out.
+ */
+export type ListedCopy = Required<Copy>;
+export type TitleRecord = Omit<components["schemas"]["Title"], "copies"> & {
+  copies: ListedCopy[];
+};
 export type Binding = NonNullable<NewTitle["binding"]>;
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -25,6 +32,10 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function isTextOrNull(value: unknown): value is string | null {
   return typeof value === "string" || value === null;
+}
+
+function isCount(value: unknown): value is number {
+  return Number.isInteger(value);
 }
 
 function isId(value: unknown): value is string {
@@ -60,8 +71,10 @@ function isTitleListEntry(data: unknown): data is TitleListEntry {
     isTextOrNull(data.author) &&
     isTextOrNull(data.isbn) &&
     isTextOrNull(data.materialTypeName) &&
-    Number.isInteger(data.copyCount) &&
-    isTextOrNull(data.dateAdded)
+    isCount(data.copyCount) &&
+    isTextOrNull(data.lastModified) &&
+    isCount(data.checkoutCount) &&
+    isTextOrNull(data.lastCheckout)
   );
 }
 
@@ -84,6 +97,16 @@ export function isCopy(data: unknown): data is Copy {
   );
 }
 
+function isListedCopy(data: unknown): data is ListedCopy {
+  return (
+    isCopy(data) &&
+    Array.isArray(data.status) &&
+    data.status.every((code) => typeof code === "string") &&
+    isCount(data.checkoutCount) &&
+    isTextOrNull(data.lastCheckout)
+  );
+}
+
 export function isTitleRecord(data: unknown): data is TitleRecord {
   return (
     isObject(data) &&
@@ -97,7 +120,10 @@ export function isTitleRecord(data: unknown): data is TitleRecord {
     isTextOrNull(data.subject) &&
     (data.language === null || isCodeAndName(data.language)) &&
     isTextOrNull(data.binding) &&
+    isTextOrNull(data.lastModified) &&
+    isCount(data.checkoutCount) &&
+    isTextOrNull(data.lastCheckout) &&
     Array.isArray(data.copies) &&
-    data.copies.every(isCopy)
+    data.copies.every(isListedCopy)
   );
 }

@@ -26,14 +26,24 @@ import { titlePath } from "@/titles/saveTitle";
 /** Every row holds a cover thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
 const rowHeight = thumbnailRowHeight;
 
-/** The columns of the list (step 4), with their normal widths (FE-009). */
+/**
+ * The columns of the list (step 4, and brief 027, part 2, step 3), with their
+ * normal widths (FE-009).
+ */
 const columns: TableColumn[] = [
   { key: "number", header: "#", width: 56, className: "text-right" },
   { key: "cover", header: "Cover", width: 114 },
   { key: "title", header: "Title, author and ISBN", width: 420 },
   { key: "materialType", header: "Material type", width: 160 },
   { key: "copies", header: "Copies", width: 80, className: "text-right" },
-  { key: "added", header: "Added", width: 120 },
+  {
+    key: "checkouts",
+    header: "Checkouts",
+    width: 100,
+    className: "text-right",
+  },
+  { key: "lastCheckout", header: "Last checkout", width: 130 },
+  { key: "lastModified", header: "Last modified", width: 130 },
 ];
 
 /** Reads one page of titles and turns the answer into what the list shows. */
@@ -180,7 +190,11 @@ function TitlesTable({
             <TableCell className="text-right tabular-nums">
               {row.copies}
             </TableCell>
-            <TableCell className="tabular-nums">{row.added}</TableCell>
+            <TableCell className="text-right tabular-nums">
+              {row.checkouts}
+            </TableCell>
+            <TableCell className="tabular-nums">{row.lastCheckout}</TableCell>
+            <TableCell className="tabular-nums">{row.lastModified}</TableCell>
           </TableRow>
         ))}
       </TableBody>
