@@ -244,12 +244,12 @@ public sealed class PlaceReservationUseCaseTests
     [Fact]
     public async Task Rule_023_6_a_refusal_for_another_reason_carries_kohas_code_as_the_reason()
     {
-        var gateway = Gateway(placed: PlaceReservationGatewayResult.Refused("noReservesAllowed"));
+        var gateway = Gateway(placed: PlaceReservationGatewayResult.Refused("ageRestricted"));
 
         var result = await ExecuteAsync(gateway, "977");
 
         Assert.Equal("reservations.refused", result.Error!.Definition.Code);
-        Assert.Equal("noReservesAllowed", result.Error.Metadata["reason"]);
+        Assert.Equal("ageRestricted", result.Error.Metadata["reason"]);
     }
 
     [Theory]
