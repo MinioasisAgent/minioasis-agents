@@ -1,4 +1,4 @@
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useId, useState, type Ref } from "react";
 import { Combobox } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
@@ -13,6 +13,8 @@ import {
   heldSearchText,
   markedHeldValue,
   notInListLabel,
+  notInListMark,
+  showsNotInListMark,
   typeMoreText,
   type BoxView,
 } from "./catalogueBox";
@@ -69,6 +71,10 @@ export function CatalogueBox({
   const [search, setSearch] = useState<BoxSearch>({ text: "", delay: 0 });
   const [view, setView] = useState<BoxView>({ kind: "waiting" });
   const [marked, setMarked] = useState<string | undefined>();
+  // Whether staff have typed over the chosen value since they last chose
+  // one or closed the list.
+  const [typed, setTyped] = useState(false);
+  const markId = useId();
 
   // Step 6: the page searches the list for the record's value, cut to 100
   // characters, and marks the value when no returned entry has its name.
@@ -119,20 +125,33 @@ export function CatalogueBox({
   const choices = boxChoices(names, marked, search.text);
   const label = (name: string) =>
     name === marked ? notInListLabel(name) : name;
+  // Step 6: the closed box shows the name and, as its own text that never
+  // shrinks, the mark; a long name is cut with an ellipsis instead of the mark.
+  const showsMark = showsNotInListMark(value, marked, typed);
+  const describedBy =
+    [input["aria-describedby"], showsMark ? markId : undefined]
+      .filter((id) => id !== undefined)
+      .join(" ") || undefined;
 
   return (
     <Combobox.Root<string>
       items={choices}
       value={value === "" ? null : value}
       onValueChange={(next) => {
+        setTyped(false);
         onChange(next ?? "");
       }}
-      itemToStringLabel={label}
+      // The field shows the chosen name; the mark follows it as its own text.
+      itemToStringLabel={(name) => name}
       // The backend chooses the entries; the box shows them as they come.
       filter={null}
       readOnly={readOnly}
       onOpenChange={(next) => {
         setOpen(next);
+        if (!next) {
+          // Closing the list puts the chosen name back in the field.
+          setTyped(false);
+        }
         if (next) {
           // An opened list shows every entry until staff type.
           setSearch({ text: "", delay: 0 });
@@ -140,22 +159,41 @@ export function CatalogueBox({
       }}
       onInputValueChange={(text, { reason }) => {
         if (reason === "input-change") {
+          setTyped(true);
           setSearch({ text, delay: typingDelayMs });
         }
       }}
     >
-      <Combobox.InputGroup className={cn("relative w-full", className)}>
+      <Combobox.InputGroup
+        // Pointing at the box shows the whole value, mark included.
+        title={value === "" ? undefined : label(value)}
+        // The group draws the box, so that the field, the mark, and the
+        // button sit side by side inside one border.
+        className={cn(
+          "flex h-9 w-full items-center rounded-md border border-input bg-background text-body shadow-xs transition-colors has-aria-invalid:border-destructive has-data-changed:bg-changed has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring",
+          className,
+        )}
+      >
         <Combobox.Input
           {...input}
+          aria-describedby={describedBy}
           autoComplete="off"
-          className="h-9 w-full min-w-0 rounded-md border border-input bg-background py-1 pr-9 pl-3 text-body text-foreground shadow-xs transition-colors placeholder:text-muted-foreground aria-invalid:border-destructive data-changed:bg-changed"
+          className="h-full min-w-0 flex-1 bg-transparent py-1 pl-3 text-ellipsis text-foreground outline-none placeholder:text-muted-foreground"
         />
+        {showsMark && (
+          <span
+            id={markId}
+            className="shrink-0 pl-1 text-small whitespace-nowrap text-muted-foreground"
+          >
+            {notInListMark}
+          </span>
+        )}
         <Combobox.Trigger
           aria-label="Open the list"
           // The field opens the list too, so the button stays out of the
           // order of the Tab key, which moves from field to field.
           tabIndex={-1}
-          className="absolute top-0 right-0 flex h-9 w-9 items-center justify-center text-muted-foreground"
+          className="flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground"
         >
           <ChevronDownIcon aria-hidden="true" className="size-4" />
         </Combobox.Trigger>
