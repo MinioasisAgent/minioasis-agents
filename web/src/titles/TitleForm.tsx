@@ -406,7 +406,6 @@ export function TitleForm({
                     }}
                   />
                 ),
-                width: 44,
               },
               ...copyFormColumns,
             ]}
@@ -429,6 +428,10 @@ export function TitleForm({
                       type="text"
                       autoComplete="off"
                       aria-label={`Barcode of copy ${String(index + 1)}`}
+                      // A barcode field is 320px wide (brief 015, part 2,
+                      // step 2), so that its column fits it, and narrows
+                      // with a narrowed column (FE-009).
+                      className="w-80 max-w-full"
                       value={row.barcode}
                       readOnly={sending}
                       onChange={(event) => {
@@ -492,15 +495,15 @@ export function TitleForm({
 }
 
 /**
- * The columns of the section "Copies" after its check box, with their normal
- * widths (FE-009). A barcode field keeps 320px (brief 015, part 2, step 2).
+ * The columns of the section "Copies" after its check box, each as wide as
+ * its content (FE-009).
  */
 const copyFormColumns: TableColumn[] = [
-  { key: "number", header: "#", width: 48 },
-  { key: "barcode", header: "Barcode", width: 344 },
-  { key: "shelfMark", header: "Shelf mark", width: 240 },
-  { key: "source", header: "Source", width: 200 },
-  { key: "status", header: "Status", width: 280 },
+  { key: "number", header: "#" },
+  { key: "barcode", header: "Barcode" },
+  { key: "shelfMark", header: "Shelf mark" },
+  { key: "source", header: "Source" },
+  { key: "status", header: "Status" },
 ];
 
 /**

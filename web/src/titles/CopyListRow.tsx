@@ -211,8 +211,10 @@ export function CopyListRow({
           type="text"
           autoComplete="off"
           aria-label={label}
-          // The field fills its column, whose normal width keeps a barcode
-          // field 320px wide (brief 015, part 2, step 2, and FE-009).
+          // A barcode field is 320px wide (brief 015, part 2, step 2), so
+          // that its column fits it, and narrows with a narrowed column
+          // (FE-009).
+          className={name === "barcode" ? "w-80 max-w-full" : undefined}
           value={values[name]}
           // While a request runs, the field keeps what was sent.
           readOnly={sending}

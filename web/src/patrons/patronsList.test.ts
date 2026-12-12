@@ -89,14 +89,26 @@ describe("the lines beside the field (step 2)", () => {
   });
 
   test("an empty field lists every patron newest first; a text lists them in name order", () => {
-    expect(orderLine("")).toBe(
+    expect(orderLine({ text: "", page: 1, pageSize: 20 })).toBe(
       "Newest first. A red row is a patron whose membership has expired.",
     );
-    expect(orderLine("  ")).toBe(
+    expect(orderLine({ text: "  ", page: 1, pageSize: 20 })).toBe(
       "Newest first. A red row is a patron whose membership has expired.",
     );
-    expect(orderLine("tan")).toBe(
+    expect(orderLine({ text: "tan", page: 1, pageSize: 20 })).toBe(
       "In name order. A red row is a patron whose membership has expired.",
+    );
+  });
+
+  test("an advanced search lists the patrons in name order, and one with no box filled lists every patron newest first (brief 025, step 5)", () => {
+    const advanced = (form: Record<string, string>) =>
+      orderLine({ text: "", form, page: 1, pageSize: 20 });
+
+    expect(advanced({ city: "Ipoh" })).toBe(
+      "In name order. A red row is a patron whose membership has expired.",
+    );
+    expect(advanced({ city: " ", gender: "" })).toBe(
+      "Newest first. A red row is a patron whose membership has expired.",
     );
   });
 });

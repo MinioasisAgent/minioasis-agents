@@ -3,7 +3,7 @@
 
 # 025 — Advanced search and fitted column widths
 
-- **Status:** draft
+- **Status:** built
 - **Size:** small. The feature only reads from Koha, with the calls that the two lists already make, so a mistake cannot change a record.
 - **Changes data in Koha:** no
 - **Related:** Built after briefs 026 and 027, because the titles list shows their columns and a copy's source comes from brief 026. It changes `FE-009` (brief 020, part 2), brief 010 (the titles list), brief 016 (the patrons list), and brief 023, step 2 ("Find a title").
@@ -65,7 +65,7 @@ No route changes. The request schemas `PatronSearch` and `TitleSearch` each gain
 | --- | --- | --- | --- |
 | `advanced` is not an object, a field has the wrong type, a date is not `YYYY-MM-DD`, a list value is not one that the contract names, or `advanced` is given with a text that is not empty | 400 | `patrons.invalid_request` or `titles.invalid_request` | "Invalid request" / "The request must be a JSON object." |
 | A text field, without white space around it, is longer than 100 characters | 400 | `patrons.invalid_search` or `titles.invalid_search` | "Invalid search" / "Type at most 100 characters." |
-| A "from" date is after its "to" date | 400 | `patrons.invalid_search` or `titles.invalid_search` | "Invalid search" / "The first date must not be after the second." (new detail) |
+| A "from" date is after its "to" date | 400 | `patrons.invalid_date_range` or `titles.invalid_date_range` (new codes) | "Invalid search" / "The first date must not be after the second." |
 | Koha fails, times out, or cannot be reached | as brief 001 | as brief 001 | masked, with the trace identifier |
 
 **Koha calls, all reads:** the calls of briefs 010 and 016, with more conditions in `q`. For titles with a filled copy box, the backend first reads one page of matching title numbers, with the copy conditions, and then reads those titles again by number, with all their copies.
@@ -85,7 +85,7 @@ No route changes. The request schemas `PatronSearch` and `TitleSearch` each gain
 
 ## 4. Decisions
 
-tundx decided on 2026-12-11 that every table's column fits its content by default and that a double-click on a header border returns that default; that every search keeps its simple field and gains an advanced search over every field of its data; and that "Find a title" uses the titles list's search and shows its results in a scrollable list. On 2026-12-12 tundx chose, on decision cards: columns fit again whenever the rows change; the advanced form has one box per field; class mark, subject, language, and binding are left out for now.
+tundx decided on 2026-12-11 that every table's column fits its content by default and that a double-click on a header border returns that default; that every search keeps its simple field and gains an advanced search over every field of its data; and that "Find a title" uses the titles list's search and shows its results in a scrollable list. On 2026-12-12 tundx chose, on decision cards: columns fit again whenever the rows change; the advanced form has one box per field; class mark, subject, language, and binding are left out for now. During the build, tundx chose decision 9.
 
 Evidence marked "test Koha" is from Koha 26.11 on 2026-12-11.
 
@@ -99,6 +99,7 @@ Evidence marked "test Koha" is from Koha 26.11 on 2026-12-11.
 | 6. Titles are searched by "Date added", not by "Last modified". | Koha's `timestamp`. | `creation_date` is a plain date, which Koha filtered correctly (test Koha). `timestamp` is a time that Koha compares only with a time zone, which Minioasis has no setting for. |
 | 7. Copy status offers only the five statuses that are single fields of the copy. | Every status of brief 027. | Koha computes Available, Reserved, In transit, and the others in `Koha/Item.pm`; its API cannot filter on them. Minioasis does not recompute them (brief 027, decision 1). |
 | 8. Text boxes match "contains", list boxes match exactly, dates match a range. | A choice of operators. | One rule per kind of box is all that one library desk needs (tundx, card). |
+| 9. A date pair in the wrong order has its own codes, `patrons.invalid_date_range` and `titles.invalid_date_range`. | A second detail for `patrons.invalid_search` and `titles.invalid_search`. | The coding rules allow one message for each code (`ER-002`, `ER-011`). tundx chose the new codes on 2026-12-12, during the build. Staff see the same title and detail. |
 
 **Not included:** the four MARC fields of decision 5; searches by checkout counts or Last modified; saved searches; searching the patron types page and the other short lists, which have no search.
 

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, test } from "vitest";
+import { emptySearchQuery } from "@/lib/searchQuery";
 import type { TitleListEntry } from "@/titles/answers";
 import { titlesMemory, titlesView } from "@/titles/titlesList";
 import { TitlesPage } from "./TitlesPage";
@@ -42,7 +43,11 @@ function rememberedTitlesPage(
   );
   titlesMemory.remember({
     entry,
-    text,
+    query: {
+      ...emptySearchQuery,
+      text,
+      applied: { text, form: undefined, page },
+    },
     list: view.kind === "list" ? view.list : undefined,
   });
   return titlesPage(entry);
@@ -135,4 +140,40 @@ test("a search that matches no title and a library without titles show different
   const noTitles = rememberedTitlesPage("no titles", "", 1, false, []);
   expect(noTitles).toContain("No titles yet.");
   expect(noTitles).not.toContain("<table");
+});
+
+test("the field has Advanced search beside it (brief 025, step 4)", () => {
+  expect(titlesPage()).toMatch(/<button[^>]*>Advanced search<\/button>/);
+});
+
+test("Back to the titles list shows the same form, values, and page of an advanced search (brief 025, step 8)", () => {
+  const form = { author: "Saint", copyStatus: "lost" };
+  const view = titlesView(
+    { text: "", form, page: 2, pageSize: 20 },
+    { ok: true, data: { hasMore: false, titles: [prince] } },
+  );
+  titlesMemory.remember({
+    entry: "advanced",
+    query: {
+      text: "",
+      advancedOpen: true,
+      form: { ...form, title: "little" },
+      applied: { text: "", form, page: 2 },
+    },
+    list: view.kind === "list" ? view.list : undefined,
+  });
+  const html = titlesPage("advanced");
+
+  // The form replaces the field, with the values that staff typed.
+  expect(html).not.toContain("Title, author or ISBN</label>");
+  expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Search<\/button>/);
+  expect(html).toMatch(/<button[^>]*>Clear<\/button>/);
+  expect(html).toMatch(/<button[^>]*>Simple search<\/button>/);
+  expect(html).toContain('value="Saint"');
+  expect(html).toContain('value="little"');
+  expect(html).toMatch(/<option[^>]*value="lost" selected=""/);
+  // The page and its rows are those of the last search.
+  expect(html).toContain(">The Little Prince</a>");
+  expect(html).toMatch(/>21<\/td>/);
+  expect(html).toContain(">Page 2</p>");
 });

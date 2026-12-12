@@ -1,3 +1,4 @@
+import { patronLabels } from "./labels";
 import {
   useEffect,
   useId,
@@ -300,26 +301,36 @@ export function PatronFields({
   // the order of brief 003, part 2, step 1 (brief 015, part 2, step 2).
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
-      {parts.text("firstName", "First name", true)}
-      {parts.text("lastName", "Last name", true)}
-      {parts.text("chineseName", "Chinese name", false)}
-      {parts.date("dateEnrolled", "Registration date")}
-      {parts.date("expiryDate", "Expiration date")}
+      {parts.text("firstName", patronLabels.firstName, true)}
+      {parts.text("lastName", patronLabels.lastName, true)}
+      {parts.text("chineseName", patronLabels.chineseName, false)}
+      {parts.date("dateEnrolled", patronLabels.dateEnrolled)}
+      {parts.date("expiryDate", patronLabels.expiryDate)}
       {parts.patronType()}
       {parts.group()}
       {parts.gender()}
-      {parts.text("ic", "IC", true)}
-      {parts.text("mobile", "Mobile", true)}
-      {parts.text("email", "Email", false)}
+      {parts.text("ic", patronLabels.ic, true)}
+      {parts.text("mobile", patronLabels.mobile, true)}
+      {parts.text("email", patronLabels.email, false)}
 
       <div className="col-span-full grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-6 gap-y-2.5">
-        {parts.text("addressLine1", "Address 1", false, "col-span-2")}
-        {parts.text("addressLine2", "Address 2", false, "col-span-2")}
+        {parts.text(
+          "addressLine1",
+          patronLabels.addressLine1,
+          false,
+          "col-span-2",
+        )}
+        {parts.text(
+          "addressLine2",
+          patronLabels.addressLine2,
+          false,
+          "col-span-2",
+        )}
         {/* City starts the row below the two address lines. */}
-        {parts.text("city", "City", false, "col-start-1")}
-        {parts.choice("state", "State", stateChoices)}
-        {parts.text("postcode", "Postcode", false)}
-        {parts.choice("country", "Country", countryChoices)}
+        {parts.text("city", patronLabels.city, false, "col-start-1")}
+        {parts.choice("state", patronLabels.state, stateChoices)}
+        {parts.text("postcode", patronLabels.postcode, false)}
+        {parts.choice("country", patronLabels.country, countryChoices)}
       </div>
 
       {parts.note("col-span-full")}

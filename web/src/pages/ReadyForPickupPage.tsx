@@ -23,14 +23,14 @@ import {
  */
 const rowHeight = 20 + 2 * 6 + 1;
 
-/** The columns of "Ready for pickup", with their normal widths (FE-009). */
+/** The columns of "Ready for pickup", each as wide as its content (FE-009). */
 const readyColumns: TableColumn[] = [
-  { key: "title", header: "Title", width: 320 },
-  { key: "barcode", header: "Barcode", width: 160 },
-  { key: "patron", header: "Patron", width: 256 },
-  { key: "mobile", header: "Mobile", width: 140 },
-  { key: "readySince", header: "Ready since", width: 120 },
-  { key: "lastDay", header: "Last day", width: 120 },
+  { key: "title", header: "Title" },
+  { key: "barcode", header: "Barcode" },
+  { key: "patron", header: "Patron" },
+  { key: "mobile", header: "Mobile" },
+  { key: "readySince", header: "Ready since" },
+  { key: "lastDay", header: "Last day" },
 ];
 
 /**

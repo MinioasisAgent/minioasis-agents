@@ -79,6 +79,10 @@
     "title": "Invalid search",
     "detail": "Type at most 100 characters."
   },
+  "patrons.invalid_date_range": {
+    "title": "Invalid search",
+    "detail": "The first date must not be after the second."
+  },
   "patrons.invalid_page": {
     "title": "Invalid page",
     "detail": "The page must be at least 1, and the page size from 1 to 100."
@@ -321,6 +325,10 @@
   "titles.invalid_search": {
     "title": "Invalid search",
     "detail": "Type at most 100 characters."
+  },
+  "titles.invalid_date_range": {
+    "title": "Invalid search",
+    "detail": "The first date must not be after the second."
   },
   "titles.invalid_page": {
     "title": "Invalid page",

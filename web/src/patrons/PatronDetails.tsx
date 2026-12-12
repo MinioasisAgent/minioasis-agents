@@ -1,3 +1,4 @@
+import { patronLabels } from "./labels";
 import { countryChoices, stateChoices } from "./addPatronForm";
 import {
   usePatronFieldParts,
@@ -25,23 +26,33 @@ export function PatronDetailsFields(
 
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
-      {parts.text("firstName", "First name", true)}
-      {parts.text("lastName", "Last name", true)}
-      {parts.text("chineseName", "Chinese name", false)}
+      {parts.text("firstName", patronLabels.firstName, true)}
+      {parts.text("lastName", patronLabels.lastName, true)}
+      {parts.text("chineseName", patronLabels.chineseName, false)}
       {parts.gender()}
-      {parts.text("ic", "IC", true)}
-      {parts.text("mobile", "Mobile", true)}
-      {parts.text("email", "Email", false)}
+      {parts.text("ic", patronLabels.ic, true)}
+      {parts.text("mobile", patronLabels.mobile, true)}
+      {parts.text("email", patronLabels.email, false)}
       {parts.patronType()}
       {parts.group()}
-      {parts.date("dateEnrolled", "Registration date")}
-      {parts.date("expiryDate", "Expiration date")}
-      {parts.text("addressLine1", "Address 1", false, "col-span-2")}
-      {parts.text("addressLine2", "Address 2", false, "col-span-2")}
-      {parts.text("city", "City", false)}
-      {parts.choice("state", "State", stateChoices)}
-      {parts.text("postcode", "Postcode", false)}
-      {parts.choice("country", "Country", countryChoices)}
+      {parts.date("dateEnrolled", patronLabels.dateEnrolled)}
+      {parts.date("expiryDate", patronLabels.expiryDate)}
+      {parts.text(
+        "addressLine1",
+        patronLabels.addressLine1,
+        false,
+        "col-span-2",
+      )}
+      {parts.text(
+        "addressLine2",
+        patronLabels.addressLine2,
+        false,
+        "col-span-2",
+      )}
+      {parts.text("city", patronLabels.city, false)}
+      {parts.choice("state", patronLabels.state, stateChoices)}
+      {parts.text("postcode", patronLabels.postcode, false)}
+      {parts.choice("country", patronLabels.country, countryChoices)}
       {parts.note("col-span-2")}
     </div>
   );

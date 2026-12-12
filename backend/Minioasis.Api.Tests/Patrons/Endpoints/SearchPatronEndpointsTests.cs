@@ -214,6 +214,106 @@ public sealed class SearchPatronEndpointsTests
         Assert.DoesNotContain("2090-01-02", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Brief_025_every_field_of_advanced_reaches_the_advanced_search_of_koha()
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """
+            {"text":" ","page":2,"pageSize":10,"advanced":{
+              "cardNumber":"0219","firstName":"mei","lastName":"tan","chineseName":"美玲","ic":"9001","mobile":"345",
+              "email":"tan@","addressLine1":"Jalan","addressLine2":"Taman","city":"Ipoh","state":"Perak","postcode":"301",
+              "country":"Malaysia","note":"cash","patronTypeId":"FREE","groupId":"Family","gender":"female",
+              "dateEnrolledFrom":"2026-01-01","dateEnrolledTo":"2026-12-31","expiryDateFrom":null,"expiryDateTo":"2027-06-30"}}
+            """);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var search = koha.LastAdvancedSearch!;
+        Assert.Null(koha.LastSearch);
+        Assert.Equal("219", search.CardNumber);
+        Assert.Equal(
+            ["mei", "tan", "美玲", "9001", "345", "tan@", "Jalan", "Taman", "Ipoh", "Perak", "301", "Malaysia", "cash"],
+            search.Texts.Select(text => Assert.Single(text.Words)));
+        Assert.Equal(("FREE", "Family", PatronGender.Female), (search.PatronTypeId, search.GroupId, search.Gender));
+        Assert.Equal((new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)), (search.DateEnrolled.From!.Value, search.DateEnrolled.To!.Value));
+        Assert.Equal(((DateOnly?)null, (DateOnly?)new DateOnly(2027, 6, 30)), (search.ExpiryDate.From, search.ExpiryDate.To));
+        Assert.Equal((PatronOrder.ByName, 2, 10), (koha.LastOrder, koha.LastPage!.Number, koha.LastPage.Size));
+    }
+
+    [Fact]
+    public async Task Brief_025_advanced_null_is_the_simple_search()
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"text":"tan","page":1,"pageSize":20,"advanced":null}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("tan", koha.LastSearch!.Text);
+        Assert.Null(koha.LastAdvancedSearch);
+    }
+
+    public static TheoryData<string, string> MalformedAdvancedBodies => new()
+    {
+        { "advanced a string", """{"text":"","page":1,"pageSize":20,"advanced":"tan"}""" },
+        { "advanced an array", """{"text":"","page":1,"pageSize":20,"advanced":[]}""" },
+        { "a field the contract does not name", """{"text":"","page":1,"pageSize":20,"advanced":{"surname":"tan"}}""" },
+        { "a field of the wrong type", """{"text":"","page":1,"pageSize":20,"advanced":{"postcode":30100}}""" },
+        { "a date that is not YYYY-MM-DD", """{"text":"","page":1,"pageSize":20,"advanced":{"dateEnrolledFrom":"1/12/2026"}}""" },
+        { "a gender outside the contract", """{"text":"","page":1,"pageSize":20,"advanced":{"gender":"F"}}""" },
+        { "advanced with a text", """{"text":"tan","page":1,"pageSize":20,"advanced":{"city":"Ipoh"}}""" },
+    };
+
+    [Theory]
+    [MemberData(nameof(MalformedAdvancedBodies))]
+    public async Task Brief_025_returns_400_invalid_request_for_each_refused_advanced_without_calling_koha(string name, string body)
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, body);
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "patrons.invalid_request", "Invalid request", "The request must be a JSON object.");
+        Assert.True(koha.Calls == 0, name);
+    }
+
+    [Fact]
+    public async Task Brief_025_returns_400_invalid_search_for_a_field_of_more_than_100_characters()
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, $$$"""{"text":"","page":1,"pageSize":20,"advanced":{"note":"{{{new string('a', 101)}}}"}}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "patrons.invalid_search", "Invalid search", "Type at most 100 characters.");
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Theory]
+    [InlineData("dateEnrolled")]
+    [InlineData("expiryDate")]
+    public async Task Brief_025_returns_400_invalid_date_range_for_a_from_date_after_its_to_date(string pair)
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, $$$"""{"text":"","page":1,"pageSize":20,"advanced":{"{{{pair}}}From":"2026-12-02","{{{pair}}}To":"2026-12-01"}}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "patrons.invalid_date_range", "Invalid search", "The first date must not be after the second.");
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Fact]
+    public async Task Brief_025_masks_a_koha_failure_of_an_advanced_search()
+    {
+        await using var factory = HostWith(new FakePatronGateways { Search = SearchPatronsGatewayResult.Failed(ListOutcome.InvalidResponse) });
+
+        using var response = await PostAsync(factory, """{"text":"","page":1,"pageSize":20,"advanced":{"city":"Ipoh"}}""");
+
+        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.BadGateway);
+    }
+
     private static ApiTestHostFactory HostWith(FakePatronGateways koha) =>
         new(services =>
         {

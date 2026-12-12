@@ -14,6 +14,7 @@ import type {
   TitleFormValues,
   TitleTextField,
 } from "./titleForm";
+import { titleFieldLabels } from "./labels";
 
 /**
  * The title's fields of brief 013, part 2, step 2, which the add title form
@@ -226,21 +227,23 @@ export function TitleFields({
     // As many columns as fit, each at least 190px wide (brief 015, part 2,
     // step 2).
     <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
-      {textField("title", "Title", true, "col-span-2")}
+      {textField("title", titleFieldLabels.title, true, "col-span-2")}
       {listField(
         "materialTypeId",
-        "Material type",
+        titleFieldLabels.materialType,
         "Choose a material type",
         materialTypes,
         true,
       )}
-      {textField("isbn", "ISBN")}
-      {textField("classMark", "Class mark")}
-      {textField("author", "Author")}
+      {textField("isbn", titleFieldLabels.isbn)}
+      {textField("classMark", titleFieldLabels.classMark)}
+      {textField("author", titleFieldLabels.author)}
       {fieldBox(
         "publisher",
         <>
-          <Label htmlFor={controlId("publisher")}>Publisher</Label>
+          <Label htmlFor={controlId("publisher")}>
+            {titleFieldLabels.publisher}
+          </Label>
           <CatalogueBox
             list="publishers"
             value={values.publisher}
@@ -253,9 +256,14 @@ export function TitleFields({
           />
         </>,
       )}
-      {textField("subject", "Subject")}
-      {listField("languageId", "Language", "Not given", languages)}
-      {listField("binding", "Binding", "Not given", bindings)}
+      {textField("subject", titleFieldLabels.subject)}
+      {listField(
+        "languageId",
+        titleFieldLabels.language,
+        "Not given",
+        languages,
+      )}
+      {listField("binding", titleFieldLabels.binding, "Not given", bindings)}
       {children}
     </div>
   );

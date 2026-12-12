@@ -47,27 +47,24 @@ import {
 export const noCopiesText = "No copies yet.";
 
 /**
- * The columns of the title's copies, with their normal widths (FE-009). A
- * barcode field keeps 320px (brief 015, part 2, step 2).
+ * The columns of the title's copies, each as wide as its content (FE-009).
  */
 const copyColumns: TableColumn[] = [
-  { key: "number", header: "#", width: 48 },
-  { key: "barcode", header: "Barcode", width: 344 },
-  { key: "shelfMark", header: "Shelf mark", width: 240 },
-  { key: "source", header: "Source", width: 200 },
+  { key: "number", header: "#" },
+  { key: "barcode", header: "Barcode" },
+  { key: "shelfMark", header: "Shelf mark" },
+  { key: "source", header: "Source" },
   // Brief 027, part 2, step 1.
-  { key: "status", header: "Status", width: 200 },
+  { key: "status", header: "Status" },
   {
     key: "checkouts",
     header: "Checkouts",
-    width: 100,
     className: "text-right",
   },
-  { key: "lastCheckout", header: "Last checkout", width: 130 },
+  { key: "lastCheckout", header: "Last checkout" },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
-    width: 320,
   },
 ];
 

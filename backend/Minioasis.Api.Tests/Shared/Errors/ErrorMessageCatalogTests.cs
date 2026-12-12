@@ -390,6 +390,19 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal((title, detail), (message.Title, message.Detail));
     }
 
+    [Theory]
+    [InlineData("patrons.invalid_date_range")]
+    [InlineData("titles.invalid_date_range")]
+    public void The_shipped_message_file_holds_the_message_of_each_date_range_code_of_brief_025(string code)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        Assert.Equal(new ErrorMessage("Invalid search", "The first date must not be after the second."), catalog.Get(code));
+    }
+
     [Fact]
     public void Behavior_003_17_refuses_a_conflict_definition_without_a_message()
     {

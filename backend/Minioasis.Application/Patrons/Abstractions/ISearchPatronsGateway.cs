@@ -23,4 +23,17 @@ public interface ISearchPatronsGateway
         PatronOrder order,
         ListPage page,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the patrons that meet every filled field of <paramref name="search"/> (brief 025, part 3, rules 1 and 2)
+    /// and whose patron category is none of <paramref name="excludedCategoryCodes"/>, in the same way as the other
+    /// overload: ordered by <paramref name="order"/>, one page, with the number of all matches. The search is not
+    /// <see cref="PatronAdvancedSearch.IsEmpty"/>.
+    /// </summary>
+    Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+        PatronAdvancedSearch search,
+        IReadOnlyCollection<string> excludedCategoryCodes,
+        PatronOrder order,
+        ListPage page,
+        CancellationToken cancellationToken);
 }

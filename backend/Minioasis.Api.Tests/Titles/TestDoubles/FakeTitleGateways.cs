@@ -44,6 +44,9 @@ internal sealed class FakeTitleGateways :
     /// <summary>The search and the page of every search, in order.</summary>
     public ConcurrentQueue<(TitleSearch Search, ListPage Page)> Searches { get; } = new();
 
+    /// <summary>The advanced searches of brief 025.</summary>
+    public ConcurrentQueue<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = new();
+
     public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
 
     public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null));
@@ -102,6 +105,13 @@ internal sealed class FakeTitleGateways :
     {
         calls.Enqueue("searchTitles");
         Searches.Enqueue((search, page));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
+    }
+
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
+    {
+        calls.Enqueue("searchTitlesAdvanced");
+        AdvancedSearches.Enqueue((search, page));
         return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
     }
 

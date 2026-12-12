@@ -1023,7 +1023,7 @@ export interface components {
             /** @description A whole number from 1 to 99. */
             pickupDays: number;
         };
-        /** @description A patron search for one page (briefs 006 and 016, part 3). */
+        /** @description A patron search for one page (briefs 006 and 016, part 3; brief 025 adds advanced). */
         PatronSearch: {
             /** @description What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest may have at most 100 characters. An empty text matches every patron. */
             text: string;
@@ -1031,6 +1031,68 @@ export interface components {
             page: number;
             /** @description The number of patrons on one page, from 1 to 100. */
             pageSize: number;
+            /** @description The advanced search (brief 025). When it is given and not null, text must be empty after trimming. */
+            advanced?: components["schemas"]["PatronAdvancedSearch"] | null;
+        };
+        /** @description The advanced search of the patrons list (brief 025, part 2, step 6). Every field is optional; a missing value, null, and a text that is empty after trimming are not filled. A patron matches when it meets every filled field. */
+        PatronAdvancedSearch: {
+            /** @description Matched as the simple search matches a card number (brief 006). At most 100 characters after trimming. */
+            cardNumber?: string | null;
+            /** @description The first name. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            firstName?: string | null;
+            /** @description The last name. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            lastName?: string | null;
+            /** @description The Chinese name (Koha's other_name). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            chineseName?: string | null;
+            /** @description The IC. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            ic?: string | null;
+            /** @description The mobile number (Koha's phone). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            mobile?: string | null;
+            /** @description The email. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            email?: string | null;
+            /** @description Address 1 (Koha's address). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            addressLine1?: string | null;
+            /** @description Address 2 (Koha's address2). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            addressLine2?: string | null;
+            /** @description The city. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            city?: string | null;
+            /** @description The state. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            state?: string | null;
+            /** @description The postcode (Koha's postal_code). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            postcode?: string | null;
+            /** @description The country. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            country?: string | null;
+            /** @description The note (Koha's staff_notes). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            note?: string | null;
+            /** @description A patron type's id, as listPatronTypes gives it, matched exactly. */
+            patronTypeId?: string | null;
+            /** @description A group's id, as listPatronGroups gives it, matched exactly. */
+            groupId?: string | null;
+            /**
+             * @description male matches Koha's M, female matches Koha's F.
+             * @enum {string|null}
+             */
+            gender?: "male" | "female" | null;
+            /**
+             * Format: date
+             * @description The first date enrolled that matches, included.
+             */
+            dateEnrolledFrom?: string | null;
+            /**
+             * Format: date
+             * @description The last date enrolled that matches, included. Not before dateEnrolledFrom.
+             */
+            dateEnrolledTo?: string | null;
+            /**
+             * Format: date
+             * @description The first expiry date that matches, included.
+             */
+            expiryDateFrom?: string | null;
+            /**
+             * Format: date
+             * @description The last expiry date that matches, included. Not before expiryDateFrom.
+             */
+            expiryDateTo?: string | null;
         };
         /** @description One page of the result of a patron search (briefs 006 and 016, part 3). */
         PatronSearchResult: {
@@ -1226,7 +1288,7 @@ export interface components {
             /** @description Koha's biblio_id, as a decimal string. */
             id: string;
         };
-        /** @description A title search for one page (brief 010, part 3). */
+        /** @description A title search for one page (brief 010, part 3; brief 025 adds advanced). */
         TitleSearch: {
             /** @description What staff typed: words of a title, an author, or an ISBN. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
             text: string;
@@ -1234,6 +1296,42 @@ export interface components {
             page: number;
             /** @description The number of titles on one page, from 1 to 100. */
             pageSize: number;
+            /** @description The advanced search (brief 025). When it is given and not null, text must be empty after trimming. */
+            advanced?: components["schemas"]["TitleAdvancedSearch"] | null;
+        };
+        /** @description The advanced search of the titles list and of Find a title (brief 025, part 2, step 6). Every field is optional; a missing value, null, and a text that is empty after trimming are not filled. A title matches when it meets every filled field; it meets the copy fields when one of its copies meets every filled copy field. */
+        TitleAdvancedSearch: {
+            /** @description The title. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            title?: string | null;
+            /** @description The author. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            author?: string | null;
+            /** @description The ISBN; hyphens in a word are ignored (brief 010, rule 1). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            isbn?: string | null;
+            /** @description The publisher. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            publisher?: string | null;
+            /** @description A material type's id, as listMaterialTypes gives it, matched exactly. */
+            materialTypeId?: string | null;
+            /**
+             * Format: date
+             * @description The first date added that matches, included.
+             */
+            dateAddedFrom?: string | null;
+            /**
+             * Format: date
+             * @description The last date added that matches, included. Not before dateAddedFrom.
+             */
+            dateAddedTo?: string | null;
+            /** @description A copy's barcode. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            copyBarcode?: string | null;
+            /** @description A copy's shelf mark. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            copyShelfMark?: string | null;
+            /** @description A copy's source (brief 026). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            copySource?: string | null;
+            /**
+             * @description checked_out: Koha's checked_out_date is set. lost, withdrawn, damaged, not_for_loan: Koha's lost_status, withdrawn, damaged_status, or not_for_loan_status is not 0.
+             * @enum {string|null}
+             */
+            copyStatus?: "checked_out" | "lost" | "withdrawn" | "damaged" | "not_for_loan" | null;
         };
         /** @description One page of the result of a title search (brief 010, part 3). It holds no total, because Koha's list of titles sends none (brief 010, decision 1). */
         TitleSearchResult: {
@@ -2101,7 +2199,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronSearchResult"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." patrons.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request must be a JSON object." patrons.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." patrons.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3819,7 +3917,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleSearchResult"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. titles.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." titles.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. titles.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request must be a JSON object." titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;

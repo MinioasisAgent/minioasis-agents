@@ -46,14 +46,13 @@ import {
 /** A row holds one line of text and a small "Remove" button: 32px, the cell's 6px above and below it, and the row's 1px line. */
 const rowHeight = 32 + 2 * 6 + 1;
 
-/** The columns of each section's table (step 2), with their normal widths (FE-009). */
+/** The columns of each section's table (step 2), each as wide as its content (FE-009). */
 const columns: TableColumn[] = [
-  { key: "number", header: "#", width: 56, className: "text-right" },
-  { key: "name", header: "Name", width: 280 },
+  { key: "number", header: "#", className: "text-right" },
+  { key: "name", header: "Name" },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
-    width: 104,
   },
 ];
 

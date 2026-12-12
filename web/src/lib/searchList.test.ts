@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import {
   listMemory,
+  sameSearch,
   nextSearchList,
   searchListView,
   typingDelayMs,
   type SearchListState,
 } from "./searchList";
+import { emptySearchQuery } from "./searchQuery";
 
 /** The list of these tests: the search it answers and its rows. */
 interface Page {
@@ -57,20 +59,21 @@ describe("Back to the page (brief 016, step 9)", () => {
   test("shows the last list again only on the history entry where it was shown", () => {
     const memory = listMemory<Page>();
     const list = { ...search, rows: [] };
-    memory.remember({ entry: "first", text: "tan mei", list });
+    const query = { ...emptySearchQuery, text: "tan mei" };
+    memory.remember({ entry: "first", query, list });
 
-    expect(memory.recall("first")).toEqual({
-      entry: "first",
-      text: "tan mei",
-      list,
-    });
+    expect(memory.recall("first")).toEqual({ entry: "first", query, list });
     expect(memory.recall("other")).toBeUndefined();
   });
 
   test("each page has its own memory", () => {
     const patrons = listMemory<Page>();
     const titles = listMemory<Page>();
-    patrons.remember({ entry: "first", text: "tan", list: undefined });
+    patrons.remember({
+      entry: "first",
+      query: emptySearchQuery,
+      list: undefined,
+    });
 
     expect(titles.recall("first")).toBeUndefined();
   });
@@ -80,4 +83,19 @@ test("the page asks for the list 300 milliseconds after the last key (brief 016,
   // The tests run without a DOM, so they cannot type into the page; the page
   // waits exactly this long before it asks.
   expect(typingDelayMs).toBe(300);
+});
+
+test("Back shows the remembered list without a request only when it is the same page of the same search (brief 025, step 8)", () => {
+  const simple = { text: "", page: 2, pageSize: 20 };
+  const advanced = { ...simple, form: { city: "Ipoh", state: "" } };
+
+  expect(sameSearch(advanced, { ...simple, form: { city: "Ipoh" } })).toBe(
+    true,
+  );
+  expect(sameSearch(advanced, { ...simple, form: { city: "Kuala" } })).toBe(
+    false,
+  );
+  expect(sameSearch(advanced, simple)).toBe(false);
+  expect(sameSearch(advanced, { ...advanced, page: 1 })).toBe(false);
+  expect(sameSearch(advanced, { ...advanced, pageSize: 10 })).toBe(false);
 });

@@ -517,12 +517,12 @@ function PagedSection<Row>({
 }
 
 const chargeColumns: TableColumn[] = [
-  { key: "date", header: "Date", width: 120 },
-  { key: "charge", header: "Charge", width: 200 },
-  { key: "book", header: "Book", width: 320 },
-  { key: "amount", header: "Amount", width: 100, className: "text-right" },
-  { key: "owed", header: "Owed", width: 100, className: "text-right" },
-  { key: "action", header: "", width: 100 },
+  { key: "date", header: "Date" },
+  { key: "charge", header: "Charge" },
+  { key: "book", header: "Book" },
+  { key: "amount", header: "Amount", className: "text-right" },
+  { key: "owed", header: "Owed", className: "text-right" },
+  { key: "action", header: "" },
 ];
 
 /** "Charges" (steps 5 and 8). */
@@ -604,9 +604,9 @@ function ChargesSection({
 }
 
 const creditColumns: TableColumn[] = [
-  { key: "date", header: "Date", width: 120 },
-  { key: "kind", header: "Kind", width: 160 },
-  { key: "amount", header: "Amount", width: 100, className: "text-right" },
+  { key: "date", header: "Date" },
+  { key: "kind", header: "Kind" },
+  { key: "amount", header: "Amount", className: "text-right" },
 ];
 
 /** "Payments and waivers" (step 9). */
@@ -664,10 +664,10 @@ function CreditsSection({
 }
 
 const lateBookColumns: TableColumn[] = [
-  { key: "book", header: "Book", width: 360 },
-  { key: "dueDate", header: "Due date", width: 120 },
-  { key: "daysLate", header: "Days late", width: 100, className: "text-right" },
-  { key: "fine", header: "Fine so far", width: 110, className: "text-right" },
+  { key: "book", header: "Book" },
+  { key: "dueDate", header: "Due date" },
+  { key: "daysLate", header: "Days late", className: "text-right" },
+  { key: "fine", header: "Fine so far", className: "text-right" },
 ];
 
 /**

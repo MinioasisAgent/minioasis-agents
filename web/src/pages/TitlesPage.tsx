@@ -14,6 +14,8 @@ import { thumbnailRowHeight } from "@/photos/thumbnailSize";
 import type { Search } from "@/lib/searchList";
 import { useSearchList } from "@/lib/useSearchList";
 import { searchTitles } from "@/titles/titleApi";
+import { TitleAdvancedSearch } from "@/titles/TitleAdvancedSearch";
+import { titleSearchRequest } from "@/titles/titleSearch";
 import {
   emptyListMessage,
   orderLine,
@@ -27,28 +29,30 @@ import { titlePath } from "@/titles/saveTitle";
 const rowHeight = thumbnailRowHeight;
 
 /**
- * The columns of the list (step 4, and brief 027, part 2, step 3), with their
- * normal widths (FE-009).
+ * The columns of the list (step 4, and brief 027, part 2, step 3), each as
+ * wide as its content (FE-009).
  */
 const columns: TableColumn[] = [
-  { key: "number", header: "#", width: 56, className: "text-right" },
-  { key: "cover", header: "Cover", width: 114 },
-  { key: "title", header: "Title, author and ISBN", width: 420 },
-  { key: "materialType", header: "Material type", width: 160 },
-  { key: "copies", header: "Copies", width: 80, className: "text-right" },
+  { key: "number", header: "#", className: "text-right" },
+  { key: "cover", header: "Cover" },
+  { key: "title", header: "Title, author and ISBN" },
+  { key: "materialType", header: "Material type" },
+  { key: "copies", header: "Copies", className: "text-right" },
   {
     key: "checkouts",
     header: "Checkouts",
-    width: 100,
     className: "text-right",
   },
-  { key: "lastCheckout", header: "Last checkout", width: 130 },
-  { key: "lastModified", header: "Last modified", width: 130 },
+  { key: "lastCheckout", header: "Last checkout" },
+  { key: "lastModified", header: "Last modified" },
 ];
 
 /** Reads one page of titles and turns the answer into what the list shows. */
 async function loadTitlesPage(search: Search, signal: AbortSignal) {
-  return titlesView(search, await searchTitles(search, signal));
+  return titlesView(
+    search,
+    await searchTitles(titleSearchRequest(search), signal),
+  );
 }
 
 /**
@@ -65,9 +69,10 @@ export function TitlesPage() {
 function TitlesList({ entry }: { entry: string }) {
   const inputId = useId();
   const messageId = `${inputId}-message`;
-  // The list follows the typing (step 3), "Try again" repeats the last
-  // request, and Back shows the same text, page, and rows (step 7).
-  const { text, setText, setPage, tryAgain, state, listArea } = useSearchList({
+  // The list follows the typing in the field (step 3) or the form's "Search"
+  // (brief 025, step 5), "Try again" repeats the last request, and Back shows
+  // the same field or form, page, and rows (step 7, and brief 025, step 8).
+  const { query, change, setPage, tryAgain, state, listArea } = useSearchList({
     entry,
     memory: titlesMemory,
     rowHeight,
@@ -105,6 +110,10 @@ function TitlesList({ entry }: { entry: string }) {
     );
   }
 
+  const orderText = (
+    <p className="text-body text-muted-foreground">{orderLine}</p>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
@@ -120,28 +129,51 @@ function TitlesList({ entry }: { entry: string }) {
         aria-label="Find titles"
         className="flex flex-col gap-1.5"
       >
-        <Label htmlFor={inputId}>Title, author or ISBN</Label>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Input
-            id={inputId}
-            className="w-80"
-            type="text"
-            autoFocus
-            autoComplete="off"
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-            }}
-            aria-invalid={view.kind === "invalid" || undefined}
-            aria-describedby={view.kind === "invalid" ? messageId : undefined}
+        {query.advancedOpen ? (
+          <TitleAdvancedSearch
+            query={query}
+            change={change}
+            refusal={view.kind === "invalid" ? view.failure : undefined}
+            beside={orderText}
           />
-          <p className="text-body text-muted-foreground">{orderLine}</p>
-        </div>
-        {view.kind === "invalid" && (
-          <p id={messageId} className="text-small text-destructive">
-            <span className="font-medium">{view.failure.title}</span>
-            {view.failure.detail !== undefined && ` ${view.failure.detail}`}
-          </p>
+        ) : (
+          <>
+            <Label htmlFor={inputId}>Title, author or ISBN</Label>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <div className="flex gap-2">
+                <Input
+                  id={inputId}
+                  className="w-80"
+                  type="text"
+                  autoFocus
+                  autoComplete="off"
+                  value={query.text}
+                  onChange={(event) => {
+                    change({ kind: "typed", text: event.target.value });
+                  }}
+                  aria-invalid={view.kind === "invalid" || undefined}
+                  aria-describedby={
+                    view.kind === "invalid" ? messageId : undefined
+                  }
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    change({ kind: "advanced-opened" });
+                  }}
+                >
+                  Advanced search
+                </Button>
+              </div>
+              {orderText}
+            </div>
+            {view.kind === "invalid" && (
+              <p id={messageId} className="text-small text-destructive">
+                <span className="font-medium">{view.failure.title}</span>
+                {view.failure.detail !== undefined && ` ${view.failure.detail}`}
+              </p>
+            )}
+          </>
         )}
       </div>
 

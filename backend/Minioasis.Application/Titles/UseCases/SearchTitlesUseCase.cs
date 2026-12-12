@@ -11,8 +11,9 @@ using Minioasis.Application.Titles.Responses;
 namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
-/// Lists one page of the titles, newest first, all of them or those found by title, author, or ISBN
-/// (<c>searchTitles</c>, brief 010, part 3).
+/// Lists one page of the titles, newest first, all of them, those found by title, author, or ISBN
+/// (<c>searchTitles</c>, brief 010, part 3), or those that meet every filled field of the advanced search (brief 025,
+/// part 3). An advanced search with no field filled is the search with an empty text.
 /// </summary>
 /// <remarks>
 /// The material types are read first, because each title's material type name comes from that list (rule 5). When a
@@ -34,6 +35,20 @@ internal sealed class SearchTitlesUseCase(
             return Failure(TitleErrorDefinitions.InvalidRequest);
         }
 
+        TitleAdvancedSearch? advanced = null;
+        if (request.Advanced is not null)
+        {
+            if (request.Text.Trim().Length > 0)
+            {
+                return Failure(TitleErrorDefinitions.InvalidRequest);
+            }
+
+            if (TitleAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
+            {
+                return Failure(error);
+            }
+        }
+
         if (!TitleSearch.TryCreate(request.Text, out var search))
         {
             return Failure(TitleErrorDefinitions.InvalidSearch);
@@ -50,7 +65,12 @@ internal sealed class SearchTitlesUseCase(
             return Failure(ListRules.ErrorOf(materialTypes.Outcome));
         }
 
-        var found = await searchGateway.SearchTitlesAsync(search, page, cancellationToken);
+        Task<ListGatewayResult<FoundTitle>> ReadAsync(ListPage pageToRead) =>
+            advanced is { IsEmpty: false }
+                ? searchGateway.SearchTitlesAsync(advanced, pageToRead, cancellationToken)
+                : searchGateway.SearchTitlesAsync(search, pageToRead, cancellationToken);
+
+        var found = await ReadAsync(page);
         if (!found.IsListed)
         {
             return Failure(ListRules.ErrorOf(found.Outcome));
@@ -59,7 +79,7 @@ internal sealed class SearchTitlesUseCase(
         var hasMore = false;
         if (found.Entries.Count >= page.Size && FirstTitleOfNextPage(page) is { } next)
         {
-            var following = await searchGateway.SearchTitlesAsync(search, next, cancellationToken);
+            var following = await ReadAsync(next);
             if (!following.IsListed)
             {
                 return Failure(ListRules.ErrorOf(following.Outcome));

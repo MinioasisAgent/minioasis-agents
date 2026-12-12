@@ -18,7 +18,7 @@ namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
 /// Reads one page of Koha's patrons with one <c>listPatrons</c> request, and translates Koha's answer into an outcome
-/// (brief 006, part 3; brief 016, part 3; ER-010).
+/// (brief 006, part 3; brief 016, part 3; brief 025, part 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, for the reasons of <see cref="KohaGetPatronAdapter"/>:
@@ -28,8 +28,8 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// the excluded categories with <c>-not_in</c>; brief 006, part 4, records how the test Koha (26.11) answered it.
 /// Because the categories are left out inside Koha's query, Koha's <c>X-Total-Count</c> and its pages count only the
 /// other patrons (brief 016, rule 4). With <c>x-koha-embed</c>, a column of the patron is named with <c>me.</c>, the
-/// order included (test Koha, 26.11, 2026-12-10). The URL holds the search text, so no log line of this class holds
-/// the URL.
+/// order included (test Koha, 26.11, 2026-12-10). The advanced search joins its conditions with <c>-and</c>. The URL
+/// holds the search values, so no log line of this class holds the URL.
 /// </remarks>
 internal sealed partial class KohaSearchPatronsAdapter(
     IHttpClientFactory httpClientFactory,
@@ -39,7 +39,7 @@ internal sealed partial class KohaSearchPatronsAdapter(
     private const string NameOrder = "+me.surname,+me.firstname,+me.patron_id";
     private const string NewestFirstOrder = "-me.patron_id";
 
-    public async Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
         PatronSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,
@@ -50,8 +50,49 @@ internal sealed partial class KohaSearchPatronsAdapter(
         ArgumentNullException.ThrowIfNull(excludedCategoryCodes);
         ArgumentNullException.ThrowIfNull(page);
 
+        var query = new JsonObject();
+        if (!search.MatchesEveryPatron)
+        {
+            query["-or"] = Ways(search);
+        }
+
+        return ReadAsync(query, excludedCategoryCodes, order, page, cancellationToken);
+    }
+
+    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+        PatronAdvancedSearch search,
+        IReadOnlyCollection<string> excludedCategoryCodes,
+        PatronOrder order,
+        ListPage page,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(excludedCategoryCodes);
+        ArgumentNullException.ThrowIfNull(page);
+
+        return ReadAsync(new JsonObject { ["-and"] = Conditions(search) }, excludedCategoryCodes, order, page, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads one page with <paramref name="query"/>, to which it adds the excluded categories with <c>-not_in</c>
+    /// (brief 006, rule 3). An empty query is not sent.
+    /// </summary>
+    private async Task<SearchPatronsGatewayResult> ReadAsync(
+        JsonObject query,
+        IReadOnlyCollection<string> excludedCategoryCodes,
+        PatronOrder order,
+        ListPage page,
+        CancellationToken cancellationToken)
+    {
+        if (excludedCategoryCodes.Count > 0)
+        {
+            query["me.category_id"] = new JsonObject
+            {
+                ["-not_in"] = new JsonArray([.. excludedCategoryCodes.Select(code => JsonValue.Create(code))]),
+            };
+        }
+
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
-        var query = Query(search, excludedCategoryCodes);
         var orderBy = order switch
         {
             PatronOrder.NewestFirst => NewestFirstOrder,
@@ -97,28 +138,73 @@ internal sealed partial class KohaSearchPatronsAdapter(
     }
 
     /// <summary>
-    /// The query of brief 006, part 3, rule 2, without the excluded categories (rule 3). The IC condition is one object,
-    /// because Koha found nothing when its two parts were joined with <c>-and</c> (brief 006, part 4). A search that
-    /// matches every patron has no condition on the four ways (brief 016, rule 1), so the query can be empty.
+    /// The conditions of brief 025, part 3, rules 1 and 2, one for each filled field and one for each word of a text
+    /// field, all of which a patron must meet. The IC is the patron attribute <c>IC</c>: each word is one object with the
+    /// attribute's code, so that every word must be in the same IC (test Koha, 26.11, 2026-12-12).
     /// </summary>
-    private static JsonObject Query(PatronSearch search, IReadOnlyCollection<string> excludedCategoryCodes)
+    private static JsonArray Conditions(PatronAdvancedSearch search)
     {
-        var query = new JsonObject();
-        if (!search.MatchesEveryPatron)
+        var conditions = new JsonArray();
+        if (search.CardNumber is { } cardNumber)
         {
-            query["-or"] = Ways(search);
+            conditions.Add(new JsonObject { ["me.cardnumber"] = cardNumber });
         }
 
-        if (excludedCategoryCodes.Count > 0)
+        foreach (var text in search.Texts)
         {
-            query["me.category_id"] = new JsonObject
+            foreach (var word in text.Words)
             {
-                ["-not_in"] = new JsonArray([.. excludedCategoryCodes.Select(code => JsonValue.Create(code))]),
-            };
+                conditions.Add(text.Field == PatronTextField.Ic
+                    ? new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = KohaQuery.Contains(word) }
+                    : new JsonObject { [Column(text.Field)] = KohaQuery.Contains(word) });
+            }
         }
 
-        return query;
+        if (search.PatronTypeId is { } patronTypeId)
+        {
+            conditions.Add(new JsonObject { ["me.category_id"] = patronTypeId });
+        }
+
+        if (search.GroupId is { } groupId)
+        {
+            conditions.Add(new JsonObject { ["me.statistics_1"] = groupId });
+        }
+
+        if (search.Gender is { } gender)
+        {
+            conditions.Add(new JsonObject { ["me.gender"] = gender == PatronGender.Male ? "M" : "F" });
+        }
+
+        if (search.DateEnrolled.IsFilled)
+        {
+            conditions.Add(new JsonObject { ["me.date_enrolled"] = KohaQuery.Between(search.DateEnrolled) });
+        }
+
+        if (search.ExpiryDate.IsFilled)
+        {
+            conditions.Add(new JsonObject { ["me.expiry_date"] = KohaQuery.Between(search.ExpiryDate) });
+        }
+
+        return conditions;
     }
+
+    /// <summary>The column of Koha's patron that a text field searches, named with <c>me.</c> because of the embed.</summary>
+    private static string Column(PatronTextField field) => field switch
+    {
+        PatronTextField.FirstName => "me.firstname",
+        PatronTextField.LastName => "me.surname",
+        PatronTextField.ChineseName => "me.other_name",
+        PatronTextField.Mobile => "me.phone",
+        PatronTextField.Email => "me.email",
+        PatronTextField.AddressLine1 => "me.address",
+        PatronTextField.AddressLine2 => "me.address2",
+        PatronTextField.City => "me.city",
+        PatronTextField.State => "me.state",
+        PatronTextField.Postcode => "me.postal_code",
+        PatronTextField.Country => "me.country",
+        PatronTextField.Note => "me.staff_notes",
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, "A field without a column."),
+    };
 
     /// <summary>The four ways of a match, of which a patron must match one.</summary>
     private static JsonArray Ways(PatronSearch search)

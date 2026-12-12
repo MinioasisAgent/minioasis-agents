@@ -14,6 +14,8 @@ import { useSearchList } from "@/lib/useSearchList";
 import { cn } from "@/lib/utils";
 import { dash } from "@/patrons/display";
 import { searchPatrons } from "@/patrons/patronApi";
+import { PatronAdvancedSearch } from "@/patrons/PatronAdvancedSearch";
+import { patronSearchRequest } from "@/patrons/patronSearch";
 import {
   listsEveryPatron,
   noMatchMessage,
@@ -31,21 +33,24 @@ import { StatusMark } from "@/patrons/StatusMark";
 /** Every row holds a portrait thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
 const rowHeight = thumbnailRowHeight;
 
-/** The columns of the list (step 4), with their normal widths (FE-009). */
+/** The columns of the list (step 4), each as wide as its content (FE-009). */
 const columns: TableColumn[] = [
-  { key: "number", header: "#", width: 56, className: "text-right" },
-  { key: "portrait", header: "Portrait", width: 114 },
-  { key: "name", header: "Name, gender and IC", width: 240 },
-  { key: "mobile", header: "Mobile", width: 124 },
-  { key: "patronType", header: "Patron type", width: 140 },
-  { key: "membership", header: "Membership", width: 232 },
-  { key: "note", header: "Note", width: 220 },
-  { key: "status", header: "Status", width: 96 },
+  { key: "number", header: "#", className: "text-right" },
+  { key: "portrait", header: "Portrait" },
+  { key: "name", header: "Name, gender and IC" },
+  { key: "mobile", header: "Mobile" },
+  { key: "patronType", header: "Patron type" },
+  { key: "membership", header: "Membership" },
+  { key: "note", header: "Note" },
+  { key: "status", header: "Status" },
 ];
 
 /** Reads one page of patrons and turns the answer into what the list shows. */
 async function loadPatronsPage(search: Search, signal: AbortSignal) {
-  return patronsView(search, await searchPatrons(search, signal));
+  return patronsView(
+    search,
+    await searchPatrons(patronSearchRequest(search), signal),
+  );
 }
 
 /**
@@ -62,9 +67,11 @@ export function PatronsPage() {
 function PatronsList({ entry }: { entry: string }) {
   const inputId = useId();
   const messageId = `${inputId}-message`;
-  // The list follows the typing (step 3), "Try again" repeats the last
-  // request (step 8), and Back shows the same text, page, and rows (step 9).
-  const { text, setText, setPage, tryAgain, state, listArea } = useSearchList({
+  // The list follows the typing in the field (step 3) or the form's "Search"
+  // (brief 025, step 5), "Try again" repeats the last request (step 8), and
+  // Back shows the same field or form, page, and rows (step 9, and brief 025,
+  // step 8).
+  const { query, change, setPage, tryAgain, state, listArea } = useSearchList({
     entry,
     memory: patronsMemory,
     rowHeight,
@@ -90,7 +97,7 @@ function PatronsList({ entry }: { entry: string }) {
   } else if (list?.total === 0) {
     content = (
       <p className="text-body">
-        {listsEveryPatron(list.text) ? noPatronsMessage : noMatchMessage}
+        {listsEveryPatron(list) ? noPatronsMessage : noMatchMessage}
       </p>
     );
   } else if (list !== undefined) {
@@ -104,6 +111,14 @@ function PatronsList({ entry }: { entry: string }) {
       </div>
     );
   }
+
+  // The total and the order of the list, beside the field or the form's buttons (step 2).
+  const summary = list !== undefined && (
+    <p className="flex flex-wrap gap-x-3 text-body">
+      <span className="font-medium tabular-nums">{totalText(list.total)}</span>
+      <span className="text-muted-foreground">{orderLine(list)}</span>
+    </p>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -120,37 +135,51 @@ function PatronsList({ entry }: { entry: string }) {
         aria-label="Find patrons"
         className="flex flex-col gap-1.5"
       >
-        <Label htmlFor={inputId}>Card number, name, IC or mobile</Label>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Input
-            id={inputId}
-            className="w-80"
-            type="text"
-            autoFocus
-            autoComplete="off"
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-            }}
-            aria-invalid={view.kind === "invalid" || undefined}
-            aria-describedby={view.kind === "invalid" ? messageId : undefined}
+        {query.advancedOpen ? (
+          <PatronAdvancedSearch
+            query={query}
+            change={change}
+            refusal={view.kind === "invalid" ? view.failure : undefined}
+            beside={summary}
           />
-          {list !== undefined && (
-            <p className="flex flex-wrap gap-x-3 text-body">
-              <span className="font-medium tabular-nums">
-                {totalText(list.total)}
-              </span>
-              <span className="text-muted-foreground">
-                {orderLine(list.text)}
-              </span>
-            </p>
-          )}
-        </div>
-        {view.kind === "invalid" && (
-          <p id={messageId} className="text-small text-destructive">
-            <span className="font-medium">{view.failure.title}</span>
-            {view.failure.detail !== undefined && ` ${view.failure.detail}`}
-          </p>
+        ) : (
+          <>
+            <Label htmlFor={inputId}>Card number, name, IC or mobile</Label>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <div className="flex gap-2">
+                <Input
+                  id={inputId}
+                  className="w-80"
+                  type="text"
+                  autoFocus
+                  autoComplete="off"
+                  value={query.text}
+                  onChange={(event) => {
+                    change({ kind: "typed", text: event.target.value });
+                  }}
+                  aria-invalid={view.kind === "invalid" || undefined}
+                  aria-describedby={
+                    view.kind === "invalid" ? messageId : undefined
+                  }
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    change({ kind: "advanced-opened" });
+                  }}
+                >
+                  Advanced search
+                </Button>
+              </div>
+              {summary}
+            </div>
+            {view.kind === "invalid" && (
+              <p id={messageId} className="text-small text-destructive">
+                <span className="font-medium">{view.failure.title}</span>
+                {view.failure.detail !== undefined && ` ${view.failure.detail}`}
+              </p>
+            )}
+          </>
         )}
       </div>
 

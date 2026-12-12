@@ -203,6 +203,81 @@ public sealed class SearchTitlesUseCaseTests
         Assert.Equal(2, koha.Searches.Count);
     }
 
+    [Fact]
+    public async Task Rule_025_4_an_advanced_search_reads_its_page_and_the_first_title_of_the_next_page_with_the_same_search()
+    {
+        var koha = new FakeTitleKoha();
+        koha.SearchResults.Enqueue(Titles(Title(9), Title(8)));
+        koha.SearchResults.Enqueue(Titles(Title(3)));
+
+        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+            new SearchTitlesRequest("", 3, 2, new TitleAdvancedSearchRequest { CopyBarcode = "000123", CopyStatus = "lost" }),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Value!.HasMore);
+        Assert.Equal(["9", "8"], result.Value.Titles.Select(title => title.Id));
+        Assert.Equal(["listMaterialTypes", "searchTitlesAdvanced", "searchTitlesAdvanced"], koha.Calls);
+        Assert.Empty(koha.Searches);
+        Assert.Equal([(3, 2), (7, 1)], koha.AdvancedSearches.Select(call => (call.Page.Number, call.Page.Size)));
+        Assert.Same(koha.AdvancedSearches[0].Search, koha.AdvancedSearches[1].Search);
+        Assert.Equal(CopyStatusFilter.Lost, koha.AdvancedSearches[0].Search.CopyStatus);
+    }
+
+    [Fact]
+    public async Task An_advanced_search_with_no_field_filled_lists_every_title_as_an_empty_text_does()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+            new SearchTitlesRequest(" ", 1, 20, new TitleAdvancedSearchRequest { Title = " ", CopyStatus = null }),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(koha.AdvancedSearches);
+        Assert.True(Assert.Single(koha.Searches).Search.MatchesEveryTitle);
+    }
+
+    public static TheoryData<string, string, TitleAdvancedSearchRequest, string> RefusedAdvancedSearches => new()
+    {
+        { "advanced with a text", "prince", new TitleAdvancedSearchRequest { Title = "Prince" }, "titles.invalid_request" },
+        { "a copy status outside the contract", "", new TitleAdvancedSearchRequest { CopyStatus = "reserved" }, "titles.invalid_request" },
+        { "a date that is not YYYY-MM-DD", "", new TitleAdvancedSearchRequest { DateAddedFrom = "20261201" }, "titles.invalid_request" },
+        { "a text of 101 characters", "", new TitleAdvancedSearchRequest { Publisher = new string('a', 101) }, "titles.invalid_search" },
+        { "dates reversed", "", new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-02", DateAddedTo = "2026-12-01" }, "titles.invalid_date_range" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedAdvancedSearches))]
+    public async Task Refuses_each_advanced_search_of_the_error_table_without_reading_koha(
+        string name, string text, TitleAdvancedSearchRequest advanced, string code)
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+            new SearchTitlesRequest(text, 1, 20, advanced),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(code == result.Error?.Definition.Code, name);
+        Assert.Equal("titles.search", result.Error!.Operation);
+        Assert.Empty(koha.Calls);
+    }
+
+    [Theory]
+    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
+    public async Task A_failure_to_read_an_advanced_search_returns_its_error(ListOutcome outcome, string code)
+    {
+        var koha = new FakeTitleKoha();
+        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(outcome));
+
+        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+            new SearchTitlesRequest("", 1, 20, new TitleAdvancedSearchRequest { Author = "Lat" }),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+    }
+
     private static FoundTitle Title(int id) => new(FakeTitleKoha.Title(id), $"T{id}", null, null, "BK", Copies(1), Modified);
 
     private static CheckoutSummary[] Copies(int count) => [.. Enumerable.Repeat(new CheckoutSummary(0, null), count)];

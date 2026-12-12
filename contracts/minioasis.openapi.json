@@ -665,7 +665,7 @@
               }
             },
             "400": {
-              "description": "The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title \"Invalid request\", detail \"The request must be a JSON object.\" patrons.invalid_search: the text, without the white space around it, has more than 100 characters; title \"Invalid search\", detail \"Type at most 100 characters.\" patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
+              "description": "The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title \"Invalid request\", detail \"The request must be a JSON object.\" patrons.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title \"Invalid search\", detail \"Type at most 100 characters.\" patrons.invalid_date_range: a date ending in From of advanced is after its date ending in To; title \"Invalid search\", detail \"The first date must not be after the second.\" patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
               "content": {
                 "application/problem+json": {
                   "schema": {
@@ -3179,7 +3179,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid, checked without a call to Koha. titles.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title \"Invalid request\", detail \"The request must be a JSON object.\" titles.invalid_search: the text, without the white space around it, has more than 100 characters; title \"Invalid search\", detail \"Type at most 100 characters.\" titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
+            "description": "The request is not valid, checked without a call to Koha. titles.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title \"Invalid request\", detail \"The request must be a JSON object.\" titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title \"Invalid search\", detail \"Type at most 100 characters.\" titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title \"Invalid search\", detail \"The first date must not be after the second.\" titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6865,7 +6865,7 @@
       },
         "PatronSearch": {
           "type": "object",
-          "description": "A patron search for one page (briefs 006 and 016, part 3).",
+          "description": "A patron search for one page (briefs 006 and 016, part 3; brief 025 adds advanced).",
           "required": [
             "text",
             "page",
@@ -6886,6 +6886,180 @@
               "minimum": 1,
               "maximum": 100,
               "description": "The number of patrons on one page, from 1 to 100."
+            },
+            "advanced": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PatronAdvancedSearch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The advanced search (brief 025). When it is given and not null, text must be empty after trimming."
+            }
+          }
+        },
+        "PatronAdvancedSearch": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The advanced search of the patrons list (brief 025, part 2, step 6). Every field is optional; a missing value, null, and a text that is empty after trimming are not filled. A patron matches when it meets every filled field.",
+          "properties": {
+            "cardNumber": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Matched as the simple search matches a card number (brief 006). At most 100 characters after trimming."
+            },
+            "firstName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The first name. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "lastName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The last name. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "chineseName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The Chinese name (Koha's other_name). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "ic": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The IC. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "mobile": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The mobile number (Koha's phone). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The email. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "addressLine1": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Address 1 (Koha's address). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "addressLine2": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Address 2 (Koha's address2). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "city": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The city. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The state. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "postcode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The postcode (Koha's postal_code). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "country": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The country. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The note (Koha's staff_notes). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+            },
+            "patronTypeId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A patron type's id, as listPatronTypes gives it, matched exactly."
+            },
+            "groupId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A group's id, as listPatronGroups gives it, matched exactly."
+            },
+            "gender": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "male",
+                "female",
+                null
+              ],
+              "description": "male matches Koha's M, female matches Koha's F."
+            },
+            "dateEnrolledFrom": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The first date enrolled that matches, included."
+            },
+            "dateEnrolledTo": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The last date enrolled that matches, included. Not before dateEnrolledFrom."
+            },
+            "expiryDateFrom": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The first expiry date that matches, included."
+            },
+            "expiryDateTo": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The last expiry date that matches, included. Not before expiryDateFrom."
             }
           }
         },
@@ -7413,7 +7587,7 @@
       },
       "TitleSearch": {
         "type": "object",
-        "description": "A title search for one page (brief 010, part 3).",
+        "description": "A title search for one page (brief 010, part 3; brief 025 adds advanced).",
         "required": [
           "text",
           "page",
@@ -7434,6 +7608,111 @@
             "minimum": 1,
             "maximum": 100,
             "description": "The number of titles on one page, from 1 to 100."
+          },
+          "advanced": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TitleAdvancedSearch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The advanced search (brief 025). When it is given and not null, text must be empty after trimming."
+          }
+        }
+      },
+      "TitleAdvancedSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The advanced search of the titles list and of Find a title (brief 025, part 2, step 6). Every field is optional; a missing value, null, and a text that is empty after trimming are not filled. A title matches when it meets every filled field; it meets the copy fields when one of its copies meets every filled copy field.",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The author. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+          },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ISBN; hyphens in a word are ignored (brief 010, rule 1). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The publisher. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+          },
+          "materialTypeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A material type's id, as listMaterialTypes gives it, matched exactly."
+          },
+          "dateAddedFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The first date added that matches, included."
+          },
+          "dateAddedTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last date added that matches, included. Not before dateAddedFrom."
+          },
+          "copyBarcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A copy's barcode. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+          },
+          "copyShelfMark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A copy's shelf mark. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+          },
+          "copySource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A copy's source (brief 026). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters."
+          },
+          "copyStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "checked_out",
+              "lost",
+              "withdrawn",
+              "damaged",
+              "not_for_loan",
+              null
+            ],
+            "description": "checked_out: Koha's checked_out_date is set. lost, withdrawn, damaged, not_for_loan: Koha's lost_status, withdrawn, damaged_status, or not_for_loan_status is not 0."
           }
         }
       },

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Outcomes;
@@ -227,6 +228,112 @@ public sealed class KohaSearchPatronsAdapterTests
         Assert.DoesNotContain("88123456789012", text, StringComparison.Ordinal);
         Assert.DoesNotContain("1999-01-02", text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Rules_025_1_to_3_join_every_filled_field_with_and_beside_the_excluded_staff_categories()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons($"[{FullPatron}]", "1")));
+        var search = Advanced(new PatronAdvancedSearchRequest
+        {
+            CardNumber = "0219",
+            FirstName = "mei ling",
+            LastName = "Tan",
+            ChineseName = "美玲",
+            Ic = "9001 1234",
+            Mobile = "345",
+            Email = "tan@",
+            AddressLine1 = "Jalan 5%",
+            AddressLine2 = "Taman",
+            City = "Ipoh",
+            State = "Perak",
+            Postcode = "301",
+            Country = "Malaysia",
+            Note = "cash",
+            PatronTypeId = "FREE",
+            GroupId = "Family",
+            Gender = "male",
+            DateEnrolledFrom = "2026-01-01",
+            DateEnrolledTo = "2026-12-31",
+            ExpiryDateTo = "2027-06-30",
+        });
+
+        var result = await host.Resolve<ISearchPatronsGateway>()
+            .SearchPatronsAsync(search, ["S1"], PatronOrder.ByName, Page(2, 10), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+        Assert.Equal((1, "51"), (result.Total, Assert.Single(result.Patrons!).Id));
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal("/api/v1/patrons", request.Uri.AbsolutePath);
+        Assert.Equal(["extended_attributes"], request.Headers.GetValues("x-koha-embed"));
+        var query = Query(request.Uri);
+        Assert.Equal(("2", "10", "+me.surname,+me.firstname,+me.patron_id"), (query["_page"], query["_per_page"], query["_order_by"]));
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    {
+                      "-and": [
+                        { "me.cardnumber": "219" },
+                        { "me.firstname": { "-like": "%mei%" } },
+                        { "me.firstname": { "-like": "%ling%" } },
+                        { "me.surname": { "-like": "%Tan%" } },
+                        { "me.other_name": { "-like": "%美玲%" } },
+                        { "extended_attributes.code": "IC", "extended_attributes.attribute": { "-like": "%9001%" } },
+                        { "extended_attributes.code": "IC", "extended_attributes.attribute": { "-like": "%1234%" } },
+                        { "me.phone": { "-like": "%345%" } },
+                        { "me.email": { "-like": "%tan@%" } },
+                        { "me.address": { "-like": "%Jalan%" } },
+                        { "me.address": { "-like": "%5\\%%" } },
+                        { "me.address2": { "-like": "%Taman%" } },
+                        { "me.city": { "-like": "%Ipoh%" } },
+                        { "me.state": { "-like": "%Perak%" } },
+                        { "me.postal_code": { "-like": "%301%" } },
+                        { "me.country": { "-like": "%Malaysia%" } },
+                        { "me.staff_notes": { "-like": "%cash%" } },
+                        { "me.category_id": "FREE" },
+                        { "me.statistics_1": "Family" },
+                        { "me.gender": "M" },
+                        { "me.date_enrolled": { ">=": "2026-01-01", "<=": "2026-12-31" } },
+                        { "me.expiry_date": { "<=": "2027-06-30" } }
+                      ],
+                      "me.category_id": { "-not_in": [ "S1" ] }
+                    }
+                    """),
+                JsonNode.Parse(query["q"])),
+            query["q"]);
+    }
+
+    [Theory]
+    [InlineData("female", "F")]
+    [InlineData("male", "M")]
+    public async Task Rule_025_1_sends_the_gender_as_kohas_letter(string gender, string letter)
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
+
+        await host.Resolve<ISearchPatronsGateway>()
+            .SearchPatronsAsync(Advanced(new PatronAdvancedSearchRequest { Gender = gender }), [], PatronOrder.ByName, Page(1, 20), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+        var query = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "-and": [ { "me.gender": "{{letter}}" } ] }"""), query), query.ToJsonString());
+    }
+
+    [Fact]
+    public async Task An_advanced_search_translates_a_failure_of_koha_and_logs_no_search_value()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, "{}")));
+
+        var result = await host.Resolve<ISearchPatronsGateway>()
+            .SearchPatronsAsync(Advanced(new PatronAdvancedSearchRequest { AddressLine1 = "StreetZqx06" }), [], PatronOrder.ByName, Page(1, 20), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+        var text = string.Join('\n', host.Logs.Entries.Select(entry => entry.AllText));
+        Assert.Contains("/api/v1/patrons", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Zqx06", text, StringComparison.Ordinal);
+    }
+
+    private static PatronAdvancedSearch Advanced(PatronAdvancedSearchRequest request) =>
+        PatronAdvancedSearch.TryCreate(request, out var search) is null ? search! : throw new ArgumentException("Not a valid search.", nameof(request));
 
     private static HttpResponseMessage Patrons(string json, params string?[] totals)
     {

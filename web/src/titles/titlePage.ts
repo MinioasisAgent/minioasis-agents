@@ -5,6 +5,7 @@ import { dash } from "@/patrons/display";
 import type { AddedCopy, Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
 import { lastCheckoutText, lastModifiedText } from "./usage";
+import { titleFieldLabels } from "./labels";
 
 /**
  * What the title's page shows (brief 013, part 2, steps 10 and 11). The page
@@ -68,15 +69,15 @@ export interface TitleRow {
 }
 
 export const titleLabels = [
-  "Title",
-  "Material type",
-  "ISBN",
-  "Class mark",
-  "Author",
-  "Publisher",
-  "Subject",
-  "Language",
-  "Binding",
+  titleFieldLabels.title,
+  titleFieldLabels.materialType,
+  titleFieldLabels.isbn,
+  titleFieldLabels.classMark,
+  titleFieldLabels.author,
+  titleFieldLabels.publisher,
+  titleFieldLabels.subject,
+  titleFieldLabels.language,
+  titleFieldLabels.binding,
   // Brief 027, part 2, step 2.
   "Last modified",
   "Checkouts",

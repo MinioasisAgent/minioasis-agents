@@ -4,14 +4,16 @@ import { windowPageSize } from "./paging";
 /**
  * Tells `onPageSize` how many rows of `rowHeight` pixels fit between the top
  * of the list, the element `list`, and the bottom of the window (FE-008). It
- * measures when the list opens, before the browser paints, and again each
- * time the window's height changes. The page then decides whether the size
- * changed.
+ * measures when the list opens, before the browser paints, again each time
+ * the window's height changes, and again when `layout` changes, such as when
+ * an advanced search's form takes the place of the simple field and moves
+ * the list down. The page then decides whether the size changed.
  */
 export function useWindowPageSize(
   list: RefObject<HTMLElement | null>,
   rowHeight: number,
   onPageSize: (pageSize: number) => void,
+  layout?: unknown,
 ): void {
   const report = useEffectEvent(onPageSize);
 
@@ -33,5 +35,5 @@ export function useWindowPageSize(
     return () => {
       window.removeEventListener("resize", measure);
     };
-  }, [list, rowHeight]);
+  }, [list, rowHeight, layout]);
 }

@@ -19,7 +19,7 @@ internal static class JsonCatalogueListRequestMapper
         CatalogueList list,
         HttpRequest request,
         CancellationToken cancellationToken) =>
-        await JsonSearchRequestBody.ReadAsync(request, cancellationToken) is { } body
+        await JsonSearchRequestBody.ReadAsync(request, advancedNames: null, cancellationToken) is { } body
             ? new SearchCatalogueListRequest(list, body.Text, body.Page, body.PageSize)
             : SearchCatalogueListRequest.Malformed(list);
 

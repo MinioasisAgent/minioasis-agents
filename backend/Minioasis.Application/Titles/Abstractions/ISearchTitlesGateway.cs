@@ -16,4 +16,12 @@ public interface ISearchTitlesGateway
     /// Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the titles of <paramref name="page"/> among those that meet every filled field of
+    /// <paramref name="search"/> (brief 025, part 3, rules 1, 2, and 6), in the same order as the other overload. Each
+    /// title comes with all of its copies, also when a copy field is filled (rule 5). The search is not
+    /// <see cref="TitleAdvancedSearch.IsEmpty"/>.
+    /// </summary>
+    Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken);
 }

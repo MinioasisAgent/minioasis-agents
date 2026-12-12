@@ -3,6 +3,7 @@ import { fakeStorage } from "@/test/fakeStorage";
 import {
   columnWidthAfterDrag,
   columnWidthsKey,
+  fittedColumnWidth,
   loadColumnWidths,
   minColumnWidth,
   parseColumnWidths,
@@ -12,7 +13,28 @@ import {
   withoutColumnWidth,
 } from "./columnWidths";
 
-/** The widths of a table's columns (FE-009, brief 020, part 2, steps 9 to 11). */
+/**
+ * The widths of a table's columns (FE-009, brief 020, part 2, steps 9 to 11,
+ * and brief 025, part 2, steps 1 to 3).
+ */
+
+describe("a column that staff have not resized (brief 025, step 1)", () => {
+  test("is as wide as its widest content, in whole pixels rounded up", () => {
+    expect(fittedColumnWidth(123)).toBe(123);
+    expect(fittedColumnWidth(123.2)).toBe(124);
+  });
+
+  test("is at least 40 and at most 400 pixels", () => {
+    expect(fittedColumnWidth(12)).toBe(40);
+    expect(fittedColumnWidth(399.5)).toBe(400);
+    expect(fittedColumnWidth(1250)).toBe(400);
+  });
+
+  test("shows its fitted width, and no width before the table has measured it", () => {
+    expect(shownColumnWidth({}, { note: 180 }, "note")).toBe(180);
+    expect(shownColumnWidth({}, undefined, "note")).toBeUndefined();
+  });
+});
 
 describe("dragging a handle (step 9)", () => {
   test("changes the width by the distance that the pointer moved", () => {
@@ -35,17 +57,19 @@ describe("dragging a handle (step 9)", () => {
     const widths = withColumnWidth({ name: 300, note: 180 }, "note", 260);
 
     expect(widths).toEqual({ name: 300, note: 260 });
-    expect(shownColumnWidth(widths, "mobile", 124)).toBe(124);
+    expect(shownColumnWidth(widths, { mobile: 124 }, "mobile")).toBe(124);
   });
 });
 
-describe("double-clicking a handle (step 10)", () => {
-  test("returns that column to its normal width, and only that column", () => {
+describe("double-clicking a handle (brief 025, step 3)", () => {
+  test("forgets the dragged width of that column only, which then fits its content", () => {
     const widths = withoutColumnWidth({ name: 300, note: 180 }, "note");
+    const fitted = { name: 240, note: 220 };
 
     expect(widths).toEqual({ name: 300 });
-    expect(shownColumnWidth(widths, "note", 220)).toBe(220);
-    expect(shownColumnWidth(widths, "name", 240)).toBe(300);
+    expect(shownColumnWidth(widths, fitted, "note")).toBe(220);
+    // A dragged column keeps its width and does not fit again.
+    expect(shownColumnWidth(widths, fitted, "name")).toBe(300);
   });
 });
 
@@ -74,7 +98,7 @@ describe("the widths that the browser keeps (step 11)", () => {
     expect(loadColumnWidths(() => storage, "recentReturns")).toEqual({});
   });
 
-  test("leave nothing behind once every column has its normal width again", () => {
+  test("leave nothing behind once every column fits its content again", () => {
     const storage = fakeStorage();
     storeColumnWidths(() => storage, "patrons", { note: 320 });
     storeColumnWidths(() => storage, "patrons", {});
@@ -82,7 +106,7 @@ describe("the widths that the browser keeps (step 11)", () => {
     expect(storage.length).toBe(0);
   });
 
-  test("a browser that refuses storage shows the normal widths, and nothing fails", () => {
+  test("a browser that refuses storage keeps no dragged width, and nothing fails", () => {
     const refused = (): Storage => {
       throw new Error("The operation is insecure.");
     };
