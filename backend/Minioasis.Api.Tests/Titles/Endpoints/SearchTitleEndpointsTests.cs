@@ -29,10 +29,17 @@ public sealed class SearchTitleEndpointsTests
         var koha = new FakeTitleGateways();
         koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Listed(
         [
-            new FoundTitle(FakeTitleGateways.Title(42), "The Little Prince", "Saint-Exupéry", "9780156012195", "BK", 2, new DateOnly(2026, 12, 9)),
-            new FoundTitle(FakeTitleGateways.Title(41), null, null, null, null, 0, null),
+            new FoundTitle(
+                FakeTitleGateways.Title(42),
+                "The Little Prince",
+                "Saint-Exupéry",
+                "9780156012195",
+                "BK",
+                [new(7, new DateOnly(2026, 12, 11)), new(0, null)],
+                new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8))),
+            new FoundTitle(FakeTitleGateways.Title(41), null, null, null, null, [], null),
         ]));
-        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Listed([new FoundTitle(FakeTitleGateways.Title(7), null, null, null, null, 0, null)]));
+        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Listed([new FoundTitle(FakeTitleGateways.Title(7), null, null, null, null, [], null)]));
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, """{"text":"  little 978-0 ","page":3,"pageSize":2,"other":1}""");
@@ -46,9 +53,10 @@ public sealed class SearchTitleEndpointsTests
                   "hasMore": true,
                   "titles": [
                     { "id": "42", "title": "The Little Prince", "author": "Saint-Exupéry", "isbn": "9780156012195",
-                      "materialTypeName": "Book", "copyCount": 2, "dateAdded": "2026-12-09" },
+                      "materialTypeName": "Book", "copyCount": 2, "lastModified": "2026-12-10T14:05:31+08:00",
+                      "checkoutCount": 7, "lastCheckout": "2026-12-11" },
                     { "id": "41", "title": null, "author": null, "isbn": null, "materialTypeName": null, "copyCount": 0,
-                      "dateAdded": null }
+                      "lastModified": null, "checkoutCount": 0, "lastCheckout": null }
                   ]
                 }
                 """),

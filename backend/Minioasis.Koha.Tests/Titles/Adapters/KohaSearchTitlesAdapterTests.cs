@@ -11,13 +11,13 @@ using Xunit;
 
 namespace Minioasis.Koha.Tests.Titles.Adapters;
 
-/// <summary><c>searchTitles</c>'s read of Koha's titles, brief 010, part 3.</summary>
+/// <summary><c>searchTitles</c>'s read of Koha's titles, briefs 010 and 027, part 3.</summary>
 public sealed class KohaSearchTitlesAdapterTests
 {
     /// <summary>Two entries shaped as the test Koha (26.11) returned them to <c>listBiblio</c> with <c>x-koha-embed: items</c> on 2026-12-10, shortened.</summary>
     private const string Biblios = """
         [
-          {"abstract":null,"author":"羅智成","biblio_id":352,"copyright_date":null,"creation_date":"2026-12-10","isbn":"9789570812345","item_type":"BK","items":[{"item_id":7,"external_id":"B1"},{"item_id":8,"external_id":"B2"}],"publisher":"聯經","serial":false,"timestamp":"2026-12-10T00:17:21+08:00","title":"光之書"},
+          {"abstract":null,"author":"羅智成","biblio_id":352,"copyright_date":null,"creation_date":"2026-12-10","isbn":"9789570812345","item_type":"BK","items":[{"item_id":7,"external_id":"B1","checkouts_count":3,"last_checkout_date":"2026-11-02"},{"item_id":8,"external_id":"B2","checkouts_count":null,"last_checkout_date":null}],"publisher":"聯經","serial":false,"timestamp":"2026-12-10T00:17:21+08:00","title":"光之書"},
           {"abstract":null,"author":"","biblio_id":90,"creation_date":null,"isbn":null,"item_type":null,"items":[],"serial":false,"title":null}
         ]
         """;
@@ -71,19 +71,22 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
-    public async Task Rule_5_returns_each_title_with_its_material_type_code_copy_count_and_date_added()
+    public async Task Rule_5_and_rules_027_2_and_4_return_each_title_with_its_material_type_code_copies_and_timestamp()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
 
         var result = await SearchAsync(host, "", Page(1, 20));
 
         Assert.True(result.IsListed);
-        Assert.Equal(
-            [
-                new FoundTitle(Title(352), "光之書", "羅智成", "9789570812345", "BK", 2, new DateOnly(2026, 12, 10)),
-                new FoundTitle(Title(90), null, null, null, null, 0, null),
-            ],
-            result.Entries);
+        Assert.Equal(2, result.Entries.Count);
+        var first = result.Entries[0];
+        Assert.Equal((Title(352), "光之書", "羅智成", "9789570812345", "BK"), (first.Id, first.Title, first.Author, first.Isbn, first.MaterialTypeCode));
+        Assert.Equal([new CheckoutSummary(3, new DateOnly(2026, 11, 2)), new CheckoutSummary(0, null)], first.Copies);
+        Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 17, 21, TimeSpan.FromHours(8)), first.LastModified);
+        Assert.Equal(TimeSpan.FromHours(8), first.LastModified!.Value.Offset);
+        var second = result.Entries[1];
+        Assert.Equal((Title(90), null, null, null, null, null), (second.Id, second.Title, second.Author, second.Isbn, second.MaterialTypeCode, second.LastModified));
+        Assert.Empty(second.Copies);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> KohaAnswers => new()
@@ -106,7 +109,12 @@ public sealed class KohaSearchTitlesAdapterTests
         { "items null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":null}]"""), ListOutcome.InvalidResponse },
         { "title a number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"title":5}]"""), ListOutcome.InvalidResponse },
         { "item_type a number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"item_type":5}]"""), ListOutcome.InvalidResponse },
-        { "creation_date not a date", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"creation_date":"2026-12-10T08:00:00"}]"""), ListOutcome.InvalidResponse },
+        { "timestamp without offset", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"timestamp":"2026-12-10T08:00:00"}]"""), ListOutcome.InvalidResponse },
+        { "timestamp a number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"timestamp":5}]"""), ListOutcome.InvalidResponse },
+        { "item not an object", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[7]}]"""), ListOutcome.InvalidResponse },
+        { "checkouts_count negative", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"checkouts_count":-1}]}]"""), ListOutcome.InvalidResponse },
+        { "checkouts_count text", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"checkouts_count":"2"}]}]"""), ListOutcome.InvalidResponse },
+        { "last_checkout_date not a date", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"last_checkout_date":"2026-12-10T08:00:00"}]}]"""), ListOutcome.InvalidResponse },
         { "author an unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"author":"\ud800"}]"""), ListOutcome.InvalidResponse },
         { "isbn invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"isbn":"97#"}]""", "#"), ListOutcome.InvalidResponse },
     };

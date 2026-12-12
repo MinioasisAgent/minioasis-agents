@@ -99,7 +99,8 @@ public sealed class TitleTestKohaChecks
         Assert.Single(await titles.ItemsAsync(first));
         Assert.Empty(await titles.ItemsAsync(second));
         var read = await GetTitleAsync(host, first);
-        Assert.Equal([new CopyResponse(copy.Value.Id, barcode, "851.486 8563:2", null)], read.Copies);
+        var stored = Assert.Single(read.Copies);
+        Assert.Equal((copy.Value.Id, barcode, "851.486 8563:2", null), (stored.Id, stored.Barcode, stored.ShelfMark, stored.Source));
     }
 
     [Fact]
@@ -187,7 +188,7 @@ public sealed class TitleTestKohaChecks
         return result.Value;
     }
 
-    private static Task<ApplicationResult<CopyResponse>> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null) =>
+    private static Task<ApplicationResult<CopyCreatedResponse>> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null) =>
         host.Resolve<IAddCopyUseCase>()
             .ExecuteAsync(
                 new AddCopyRequest(titleId)

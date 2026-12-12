@@ -10,10 +10,10 @@ using Xunit;
 
 namespace Minioasis.Application.Tests.Titles.UseCases;
 
-/// <summary><c>searchTitles</c>, brief 010, part 3.</summary>
+/// <summary><c>searchTitles</c>, briefs 010 and 027, part 3.</summary>
 public sealed class SearchTitlesUseCaseTests
 {
-    private static readonly DateOnly Added = new(2026, 12, 9);
+    private static readonly DateTimeOffset Modified = new(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8));
 
     [Fact]
     public async Task Rule_5_returns_each_title_with_its_material_type_name_and_copy_count_in_the_order_of_the_gateway()
@@ -23,11 +23,11 @@ public sealed class SearchTitlesUseCaseTests
             MaterialTypes = ListGatewayResult<CatalogueValue>.Listed([new("BK", "Book"), new("NONAME", null), new("EMPTY", "")]),
         };
         koha.SearchResults.Enqueue(Titles(
-            new FoundTitle(FakeTitleKoha.Title(42), "The Little Prince", "Saint-Exupéry", "9780156012195", "BK", 2, Added),
-            new FoundTitle(FakeTitleKoha.Title(41), "光之書", "羅智成", null, "NONAME", 0, null),
-            new FoundTitle(FakeTitleKoha.Title(40), null, null, null, "EMPTY", 1, Added),
-            new FoundTitle(FakeTitleKoha.Title(39), "Gone", null, null, "OLD", 0, Added),
-            new FoundTitle(FakeTitleKoha.Title(38), "Plain", null, null, null, 0, null)));
+            new FoundTitle(FakeTitleKoha.Title(42), "The Little Prince", "Saint-Exupéry", "9780156012195", "BK", Copies(2), Modified),
+            new FoundTitle(FakeTitleKoha.Title(41), "光之書", "羅智成", null, "NONAME", [], null),
+            new FoundTitle(FakeTitleKoha.Title(40), null, null, null, "EMPTY", Copies(1), Modified),
+            new FoundTitle(FakeTitleKoha.Title(39), "Gone", null, null, "OLD", [], Modified),
+            new FoundTitle(FakeTitleKoha.Title(38), "Plain", null, null, null, [], null)));
 
         var result = await ExecuteAsync(koha, "  prince ", 1, 20);
 
@@ -35,17 +35,56 @@ public sealed class SearchTitlesUseCaseTests
         Assert.False(result.Value.HasMore);
         Assert.Equal(
             [
-                new("42", "The Little Prince", "Saint-Exupéry", "9780156012195", "Book", 2, Added),
-                new("41", "光之書", "羅智成", null, "NONAME", 0, null),
-                new("40", null, null, null, "EMPTY", 1, Added),
-                new("39", "Gone", null, null, "OLD", 0, Added),
-                new TitleListEntryResponse("38", "Plain", null, null, null, 0, null),
+                new("42", "The Little Prince", "Saint-Exupéry", "9780156012195", "Book", 2, Modified, 0, null),
+                new("41", "光之書", "羅智成", null, "NONAME", 0, null, 0, null),
+                new("40", null, null, null, "EMPTY", 1, Modified, 0, null),
+                new("39", "Gone", null, null, "OLD", 0, Modified, 0, null),
+                new TitleListEntryResponse("38", "Plain", null, null, null, 0, null, 0, null),
             ],
             result.Value.Titles);
         Assert.Equal(["listMaterialTypes", "searchTitles"], koha.Calls);
         var (search, page) = Assert.Single(koha.Searches);
         Assert.Equal([new TitleSearchWord("prince", "prince")], search.Words);
         Assert.Equal((1, 20), (page.Number, page.Size));
+    }
+
+    [Fact]
+    public async Task Rule_027_3_each_title_has_the_sum_of_its_copies_checkouts_and_their_latest_last_checkout()
+    {
+        var koha = new FakeTitleKoha();
+        koha.SearchResults.Enqueue(Titles(
+            new FoundTitle(
+                FakeTitleKoha.Title(42),
+                "T",
+                null,
+                null,
+                null,
+                [new(3, new DateOnly(2026, 11, 2)), new(0, null), new(4, new DateOnly(2026, 12, 11)), new(1, new DateOnly(2025, 1, 5))],
+                Modified),
+            new FoundTitle(FakeTitleKoha.Title(41), "U", null, null, null, [new(0, null), new(0, null)], Modified)));
+
+        var result = await ExecuteAsync(koha, "", 1, 20);
+
+        Assert.Equal(
+            [(4, 8, new DateOnly(2026, 12, 11)), (2, 0, (DateOnly?)null)],
+            result.Value!.Titles.Select(title => (title.CopyCount, title.CheckoutCount, title.LastCheckout)));
+    }
+
+    [Fact]
+    public async Task Rule_027_4_each_title_keeps_the_offset_of_its_last_modified_time()
+    {
+        var koha = new FakeTitleKoha();
+        var utc = new DateTimeOffset(2026, 12, 10, 6, 5, 31, TimeSpan.Zero);
+        koha.SearchResults.Enqueue(Titles(
+            new FoundTitle(FakeTitleKoha.Title(42), "T", null, null, null, [], Modified),
+            new FoundTitle(FakeTitleKoha.Title(41), "U", null, null, null, [], utc)));
+
+        var result = await ExecuteAsync(koha, "", 1, 20);
+
+        Assert.Equal(
+            [TimeSpan.FromHours(8), TimeSpan.Zero],
+            result.Value!.Titles.Select(title => title.LastModified!.Value.Offset));
+        Assert.Equal([Modified, utc], result.Value.Titles.Select(title => title.LastModified!.Value));
     }
 
     [Fact]
@@ -164,7 +203,9 @@ public sealed class SearchTitlesUseCaseTests
         Assert.Equal(2, koha.Searches.Count);
     }
 
-    private static FoundTitle Title(int id) => new(FakeTitleKoha.Title(id), $"T{id}", null, null, "BK", 1, Added);
+    private static FoundTitle Title(int id) => new(FakeTitleKoha.Title(id), $"T{id}", null, null, "BK", Copies(1), Modified);
+
+    private static CheckoutSummary[] Copies(int count) => [.. Enumerable.Repeat(new CheckoutSummary(0, null), count)];
 
     private static ListGatewayResult<FoundTitle> Titles(params FoundTitle[] titles) => ListGatewayResult<FoundTitle>.Listed(titles);
 
