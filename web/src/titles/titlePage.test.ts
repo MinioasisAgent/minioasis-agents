@@ -23,7 +23,7 @@ const record: TitleRecord = {
   subject: "",
   language: { id: "chi", name: "Chinese" },
   binding: "thread-bound",
-  copies: [{ id: "17", barcode: "B000123", shelfMark: null }],
+  copies: [{ id: "17", barcode: "B000123", shelfMark: null, source: null }],
 };
 
 const notFound: Failure = {

@@ -17,7 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { putCover } from "@/covers/coverApi";
+import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
+import { noCoverPhotoText, putCover } from "@/covers/coverApi";
 import { PhotoFileInput } from "@/photos/PhotoFileInput";
 import { coverPhoto } from "@/photos/preparePhoto";
 import { useObjectUrl } from "@/photos/useObjectUrl";
@@ -31,6 +32,7 @@ import {
   copyCount,
   everyRowSelected,
   isSelectable,
+  newRowSource,
   removeSelectedLabel,
   removeSelectedRows,
   savedOfTotal,
@@ -69,6 +71,7 @@ import {
   titleFieldOfFailure,
   titleFormProblems,
   type CopyRow,
+  type CopyRowPart,
   type TitleFormField,
   type TitleFormValues,
 } from "./titleForm";
@@ -172,9 +175,14 @@ export function TitleForm({
     }
     const key = nextRowKey.current;
     nextRowKey.current += 1;
+    // A new row starts with the source of the row above it (brief 026,
+    // part 2, step 7).
     setValues((current) => ({
       ...current,
-      copies: [...current.copies, emptyCopyRow(key)],
+      copies: [
+        ...current.copies,
+        emptyCopyRow(key, newRowSource(current.copies)),
+      ],
     }));
     setFocusRequest({ kind: "field", field: copyField(key, "barcode") });
   }
@@ -282,19 +290,19 @@ export function TitleForm({
   const guardLeaving =
     saved !== undefined && opening === undefined && rowsToSend(rows).length > 0;
 
-  const setRow = (
-    key: number,
-    part: "barcode" | "shelfMark",
-    value: string,
-  ) => {
+  const setRow = (key: number, part: CopyRowPart, value: string) => {
     update(
       (current) => ({
         ...current,
         copies: changeRow(current.copies, key, part, value),
       }),
-      // A copy row that is not empty needs its barcode, so a change of
-      // either field shows the messages of both.
-      [copyField(key, "barcode"), copyField(key, "shelfMark")],
+      // A copy row that is not empty needs its barcode, so a change of its
+      // Barcode or Shelf mark shows the messages of both. A row that holds
+      // only a source is ignored (brief 026, part 2, step 7), so a change of
+      // the source shows no message.
+      part === "source"
+        ? []
+        : [copyField(key, "barcode"), copyField(key, "shelfMark")],
     );
   };
 
@@ -321,21 +329,10 @@ export function TitleForm({
         onSubmit={(event) => void submit(event)}
         className="flex flex-col gap-6"
       >
-        <TitleFields
-          kit={kit}
-          values={values}
-          // Once Koha holds the title, its fields are read-only: the title is
-          // never sent twice (brief 019, step 7).
-          sending={sending || saved !== undefined}
-          materialTypes={materialTypes}
-          languages={languages}
-          bindings={bindings}
-          onChange={(field, value) => {
-            if (saved === undefined) {
-              update((current) => ({ ...current, [field]: value }), [field]);
-            }
-          }}
-        >
+        {/* The cover photo stands in its own column at the left of the
+            title's fields, as the portrait stands on Add patron (brief 026,
+            part 2, step 9). */}
+        <div className="flex items-start gap-8">
           <CoverPhotoField
             photo={photo.choice}
             readOnly={saved !== undefined}
@@ -347,7 +344,27 @@ export function TitleForm({
             onRemove={removePhoto}
           />
           <PhotoFileInput ref={fileInput} onFile={choosePhoto} />
-        </TitleFields>
+          <div className="min-w-0 flex-1">
+            <TitleFields
+              kit={kit}
+              values={values}
+              // Once Koha holds the title, its fields are read-only: the
+              // title is never sent twice (brief 019, step 7).
+              sending={sending || saved !== undefined}
+              materialTypes={materialTypes}
+              languages={languages}
+              bindings={bindings}
+              onChange={(field, value) => {
+                if (saved === undefined) {
+                  update(
+                    (current) => ({ ...current, [field]: value }),
+                    [field],
+                  );
+                }
+              }}
+            />
+          </div>
+        </div>
 
         <section
           aria-labelledby={`${formId}-copies`}
@@ -436,6 +453,21 @@ export function TitleForm({
                       {...marks(copyField(row.key, "shelfMark"))}
                     />,
                   )}
+                  sourceField={fieldBox(
+                    copyField(row.key, "source"),
+                    <CatalogueBox
+                      list="sources"
+                      value={row.source}
+                      readOnly={sending}
+                      onChange={(name) => {
+                        setRow(row.key, "source", name);
+                      }}
+                      input={{
+                        ...marks(copyField(row.key, "source")),
+                        "aria-label": `Source of copy ${String(index + 1)}`,
+                      }}
+                    />,
+                  )}
                 />
               ))}
             </TableBody>
@@ -467,11 +499,13 @@ const copyFormColumns: TableColumn[] = [
   { key: "number", header: "#", width: 48 },
   { key: "barcode", header: "Barcode", width: 344 },
   { key: "shelfMark", header: "Shelf mark", width: 240 },
+  { key: "source", header: "Source", width: 200 },
   { key: "status", header: "Status", width: 280 },
 ];
 
 /**
- * One row of the section "Copies" (brief 019, part 2, steps 1, 3, 4, and 7).
+ * One row of the section "Copies" (brief 019, part 2, steps 1, 3, 4, and 7,
+ * with the source of brief 026, part 2, step 7).
  * A saved row is read-only and shows "Saved" in green. A refused row has a
  * light red background, and its Status gives the reason in red.
  */
@@ -482,6 +516,7 @@ function CopyFormRow({
   onSelect,
   barcodeField,
   shelfMarkField,
+  sourceField,
 }: {
   row: CopyRow;
   number: number;
@@ -489,6 +524,7 @@ function CopyFormRow({
   onSelect: () => void;
   barcodeField: ReactNode;
   shelfMarkField: ReactNode;
+  sourceField: ReactNode;
 }) {
   const { status } = row;
   return (
@@ -516,6 +552,7 @@ function CopyFormRow({
         <>
           <TableCell>{row.barcode.trim()}</TableCell>
           <TableCell>{row.shelfMark.trim()}</TableCell>
+          <TableCell>{row.source}</TableCell>
           <TableCell className="text-success">Saved</TableCell>
         </>
       ) : (
@@ -526,6 +563,9 @@ function CopyFormRow({
           </TableCell>
           <TableCell className="align-top whitespace-normal">
             {shelfMarkField}
+          </TableCell>
+          <TableCell className="align-top whitespace-normal">
+            {sourceField}
           </TableCell>
           <TableCell className="pt-3.5 align-top whitespace-normal text-destructive">
             {status.kind === "refused" ? status.reason : ""}
@@ -602,7 +642,12 @@ export function keepEnterInCopyRow(
   }
 }
 
-/** The optional cover photo of the form (brief 012, part 2, steps 2 and 3, and decision "The Add a title form"). */
+/**
+ * The optional cover photo of the form (brief 012, part 2, steps 2 and 3), in
+ * its own column at the left of the title's fields, as the portrait stands on
+ * Add patron (brief 026, part 2, step 9): the box of 180 × 240 pixels at the
+ * top, and the photo's buttons and messages under it.
+ */
 function CoverPhotoField({
   photo,
   readOnly,
@@ -615,7 +660,6 @@ function CoverPhotoField({
   onChoose: () => void;
   onRemove: () => void;
 }) {
-  const labelId = useId();
   const messageId = useId();
   const preview = useObjectUrl(
     photo.kind === "ready" ? photo.photo.thumbnail : undefined,
@@ -624,48 +668,47 @@ function CoverPhotoField({
   return (
     <div
       role="group"
-      aria-labelledby={labelId}
-      className="col-span-2 flex flex-col gap-1.5"
+      aria-label="Cover photo"
+      className="flex w-45 shrink-0 flex-col items-start gap-2"
     >
-      <span id={labelId} className="text-label">
-        Cover photo
-      </span>
-      <div className="flex items-center gap-3">
-        {/* 180 × 240 pixels; the cover keeps its own shape inside the box
-            (brief 020, part 2, step 7). */}
-        {preview !== undefined && (
-          <div className="flex h-60 w-45 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-            <img
-              src={preview}
-              alt="Chosen cover photo"
-              className="h-full w-full object-contain"
-            />
-          </div>
-        )}
-        {readOnly ? null : photo.kind === "ready" ? (
-          <>
-            <Button variant="outline" onClick={onChoose}>
-              Replace photo
-            </Button>
-            <Button variant="outline" onClick={onRemove}>
-              Remove photo
-            </Button>
-          </>
+      {/* The cover keeps its own shape inside the box (brief 020, part 2,
+          step 7). */}
+      <div className="flex h-60 w-45 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+        {preview === undefined ? (
+          <span className="px-2 text-center text-small text-muted-foreground">
+            {noCoverPhotoText}
+          </span>
         ) : (
-          <Button
-            variant="outline"
-            onClick={onChoose}
-            aria-describedby={photo.kind === "failed" ? messageId : undefined}
-          >
-            Add cover photo
-          </Button>
-        )}
-        {photo.kind === "preparing" && (
-          <p role="status" className="text-muted-foreground">
-            Preparing the photo…
-          </p>
+          <img
+            src={preview}
+            alt="Chosen cover photo"
+            className="h-full w-full object-contain"
+          />
         )}
       </div>
+      {readOnly ? null : photo.kind === "ready" ? (
+        <>
+          <Button variant="outline" onClick={onChoose}>
+            Replace photo
+          </Button>
+          <Button variant="outline" onClick={onRemove}>
+            Remove photo
+          </Button>
+        </>
+      ) : (
+        <Button
+          variant="outline"
+          onClick={onChoose}
+          aria-describedby={photo.kind === "failed" ? messageId : undefined}
+        >
+          Add cover photo
+        </Button>
+      )}
+      {photo.kind === "preparing" && (
+        <p role="status" className="text-small text-muted-foreground">
+          Preparing the photo…
+        </p>
+      )}
       {photo.kind === "failed" && (
         <p id={messageId} role="alert" className="text-small text-destructive">
           {photo.message}

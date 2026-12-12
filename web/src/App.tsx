@@ -7,6 +7,7 @@ import {
 import { AppShell } from "@/app/AppShell";
 import { AddPatronPage } from "@/pages/AddPatronPage";
 import { AddTitlePage } from "@/pages/AddTitlePage";
+import { CatalogueListsPage } from "@/pages/CatalogueListsPage";
 import { EditTitlePage } from "@/pages/EditTitlePage";
 import { HomePage } from "@/pages/HomePage";
 import { PatronPage } from "@/pages/PatronPage";
@@ -36,6 +37,7 @@ export const pageRoutes = (
     <Route path="titles/:id" element={<TitlePage />} />
     <Route path="titles/:id/edit" element={<EditTitlePage />} />
     <Route path="patron-types" element={<PatronTypesPage />} />
+    <Route path="catalogue-lists" element={<CatalogueListsPage />} />
     <Route path="*" element={<NotFoundPage />} />
   </>
 );

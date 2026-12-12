@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
 import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -36,7 +37,12 @@ import {
   reloadsCopies,
   type AddCopyView,
 } from "./titlePage";
-import { copyFieldOfFailure, copyProblems, newCopyRequest } from "./titleForm";
+import {
+  copyFieldOfFailure,
+  copyProblems,
+  newCopyRequest,
+  type CopyRowPart,
+} from "./titleForm";
 
 export const noCopiesText = "No copies yet.";
 
@@ -48,6 +54,7 @@ const copyColumns: TableColumn[] = [
   { key: "number", header: "#", width: 48 },
   { key: "barcode", header: "Barcode", width: 344 },
   { key: "shelfMark", header: "Shelf mark", width: 240 },
+  { key: "source", header: "Source", width: 200 },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
@@ -217,6 +224,12 @@ export function CopyRemovalPanel({ view }: { view: CopyRemovalView }) {
 
 type CopyField = "barcode" | "shelfMark";
 
+/**
+ * The form "Add a copy" (brief 013, part 2, step 10), with the Source box of
+ * brief 026, part 2, step 8. After a copy is added, Barcode and Shelf mark
+ * empty, and the form keeps the chosen source, so that staff can scan the
+ * next copy at once.
+ */
 function AddCopyForm({
   titleId,
   onCopiesChanged,
@@ -226,16 +239,20 @@ function AddCopyForm({
 }) {
   const headingId = useId();
   const formId = useId();
-  const [values, setValues] = useState({ barcode: "", shelfMark: "" });
+  const [values, setValues] = useState({
+    barcode: "",
+    shelfMark: "",
+    source: "",
+  });
   // The fields that staff have changed, which show their messages (FE-007).
   const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
     () => new Set(),
   );
   const [view, setView] = useState<AddCopyView>({ kind: "none" });
   const [sending, setSending] = useState(false);
-  const controls = useRef<Partial<Record<CopyField, HTMLInputElement | null>>>(
-    {},
-  );
+  const controls = useRef<
+    Partial<Record<CopyRowPart, HTMLInputElement | null>>
+  >({});
   // Set at once, so that one press is one request (FE-007).
   const sendingNow = useRef(false);
 
@@ -259,7 +276,7 @@ function AddCopyForm({
     setView({ kind: "none" });
     const outcome = await addCopy(
       titleId,
-      newCopyRequest(values.barcode, values.shelfMark),
+      newCopyRequest(values.barcode, values.shelfMark, values.source),
     );
     sendingNow.current = false;
     setSending(false);
@@ -267,8 +284,13 @@ function AddCopyForm({
     const next = addCopyView(outcome);
     setView(next);
     if (next.kind === "added") {
-      // The form empties, and Barcode keeps the focus for the next copy.
-      setValues({ barcode: "", shelfMark: "" });
+      // Barcode and Shelf mark empty, the source stays, and Barcode keeps
+      // the focus for the next copy.
+      setValues((current) => ({
+        barcode: "",
+        shelfMark: "",
+        source: current.source,
+      }));
       setChangedByStaff(new Set());
       controls.current.barcode?.focus();
     } else {
@@ -333,10 +355,30 @@ function AddCopyForm({
         noValidate
         aria-labelledby={headingId}
         onSubmit={(event) => void submit(event)}
-        className="grid grid-cols-[320px_minmax(190px,1fr)_auto_auto] items-start gap-x-3 gap-y-1.5"
+        className="grid grid-cols-[320px_minmax(190px,1fr)_minmax(190px,1fr)_auto_auto] items-start gap-x-3 gap-y-1.5"
       >
         {field("barcode", "Barcode")}
         {field("shelfMark", "Shelf mark")}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${formId}-source`}>Source</Label>
+          <CatalogueBox
+            list="sources"
+            value={values.source}
+            readOnly={sending}
+            onChange={(name) => {
+              if (!sendingNow.current) {
+                setValues((current) => ({ ...current, source: name }));
+              }
+            }}
+            input={{
+              id: `${formId}-source`,
+              ref: (element) => {
+                controls.current.source = element;
+              },
+              "aria-invalid": invalidField === "source" || undefined,
+            }}
+          />
+        </div>
         {/* The label's height, so that the button lines up with the fields. */}
         <Button
           type="submit"

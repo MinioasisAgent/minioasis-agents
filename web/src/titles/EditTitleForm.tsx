@@ -147,6 +147,7 @@ export function EditTitleForm({
           materialTypes={choices.materialTypes}
           languages={choices.languages}
           bindings={choices.bindings}
+          heldPublisher={title.publisher}
           onChange={(field, value) => {
             // What is on screen while the form waits is what was sent.
             if (!sendingNow.current) {
