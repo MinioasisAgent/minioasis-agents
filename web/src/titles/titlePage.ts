@@ -1,8 +1,10 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { formatCount } from "@/lib/paging";
 import { dash } from "@/patrons/display";
 import type { Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
+import { lastCheckoutText, lastModifiedText } from "./usage";
 
 /**
  * What the title's page shows (brief 013, part 2, steps 10 and 11). The page
@@ -75,6 +77,10 @@ export const titleLabels = [
   "Subject",
   "Language",
   "Binding",
+  // Brief 027, part 2, step 2.
+  "Last modified",
+  "Checkouts",
+  "Last checkout",
 ];
 
 const shown = (value: string | null | undefined) =>
@@ -99,6 +105,9 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
     shown(title.subject),
     shown(title.language?.name),
     bindingName(title.binding),
+    lastModifiedText(title.lastModified),
+    formatCount(title.checkoutCount),
+    lastCheckoutText(title.lastCheckout),
   ];
   return titleLabels.map((label, index) => ({
     label,

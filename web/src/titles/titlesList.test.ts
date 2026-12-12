@@ -19,7 +19,9 @@ const entry: TitleListEntry = {
   isbn: "9780156012195",
   materialTypeName: "Book",
   copyCount: 2,
-  dateAdded: "2026-12-09",
+  lastModified: "2026-12-10T23:05:31+08:00",
+  checkoutCount: 1234,
+  lastCheckout: "2026-12-11",
 };
 
 const search = { text: "", page: 2, pageSize: 20 };
@@ -32,11 +34,14 @@ describe("a row of the table (step 4)", () => {
       authorAndIsbn: "Antoine de Saint-Exupéry · 9780156012195",
       materialType: "Book",
       copies: "2",
-      added: "2026-12-09",
+      checkouts: "1,234",
+      lastCheckout: "2026-12-11",
+      // The date as the value writes it, in the library's time (brief 027, rule 4).
+      lastModified: "2026-12-10",
     });
   });
 
-  test("shows a dash for each value that Koha does not hold", () => {
+  test("shows a dash for each value that Koha does not hold, and Never for no checkout", () => {
     expect(
       titleRow({
         ...entry,
@@ -45,7 +50,9 @@ describe("a row of the table (step 4)", () => {
         isbn: null,
         materialTypeName: null,
         copyCount: 0,
-        dateAdded: null,
+        lastModified: null,
+        checkoutCount: 0,
+        lastCheckout: null,
       }),
     ).toEqual({
       id: "42",
@@ -53,7 +60,9 @@ describe("a row of the table (step 4)", () => {
       authorAndIsbn: `${dash} · ${dash}`,
       materialType: dash,
       copies: "0",
-      added: dash,
+      checkouts: "0",
+      lastCheckout: "Never",
+      lastModified: dash,
     });
   });
 });

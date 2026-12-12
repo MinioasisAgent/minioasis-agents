@@ -19,7 +19,7 @@ import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody } from "@/components/ui/table";
-import type { Copy } from "./answers";
+import type { ListedCopy } from "./answers";
 import { CopyListRow } from "./CopyListRow";
 import {
   copyMayHaveBeenRemovedText,
@@ -55,6 +55,15 @@ const copyColumns: TableColumn[] = [
   { key: "barcode", header: "Barcode", width: 344 },
   { key: "shelfMark", header: "Shelf mark", width: 240 },
   { key: "source", header: "Source", width: 200 },
+  // Brief 027, part 2, step 1.
+  { key: "status", header: "Status", width: 200 },
+  {
+    key: "checkouts",
+    header: "Checkouts",
+    width: 100,
+    className: "text-right",
+  },
+  { key: "lastCheckout", header: "Last checkout", width: 130 },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
@@ -77,20 +86,20 @@ export function TitleCopies({
   onCopiesChanged,
 }: {
   titleId: string;
-  copies: Copy[] | undefined;
+  copies: ListedCopy[] | undefined;
   busy: boolean;
   reloadFailure: Failure | undefined;
   onCopiesChanged: () => void;
 }) {
   const headingId = useId();
   // The copy that staff chose to remove, while the question shows.
-  const [toRemove, setToRemove] = useState<Copy | undefined>();
+  const [toRemove, setToRemove] = useState<ListedCopy | undefined>();
   const [removal, setRemoval] = useState<CopyRemovalView>({ kind: "none" });
   const [removing, setRemoving] = useState(false);
   // Set at once, so that one press is one request (FE-007).
   const removingNow = useRef(false);
 
-  async function remove(copy: Copy) {
+  async function remove(copy: ListedCopy) {
     if (removingNow.current) {
       return;
     }

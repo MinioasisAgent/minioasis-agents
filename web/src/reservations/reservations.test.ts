@@ -181,7 +181,9 @@ describe("Find a title (step 2)", () => {
         isbn: null,
         materialTypeName: "Book",
         copyCount: 1200,
-        dateAdded: "2026-12-09",
+        lastModified: null,
+        checkoutCount: 0,
+        lastCheckout: null,
       })),
     },
   });
