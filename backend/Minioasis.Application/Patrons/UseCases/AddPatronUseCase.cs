@@ -68,7 +68,8 @@ internal sealed class AddPatronUseCase(
             created.Patron.FirstName,
             created.Patron.LastName,
             patronType.EnrolmentFee,
-            payment));
+            payment,
+            patronType.DepositOrZero));
     }
 
     private static ApplicationErrorDefinition ErrorOf(AddPatronOutcome outcome) => outcome switch

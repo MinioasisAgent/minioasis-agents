@@ -1,4 +1,5 @@
 using Minioasis.Application.Patrons.Models;
+using System.Globalization;
 using System.Text.Json;
 
 namespace Minioasis.Koha.Patrons.Adapters;
@@ -42,6 +43,64 @@ internal static class KohaPatronJson
         KohaNextTypeValue.TryParse(AttributeValue(patron, KohaPatronAttributeTypes.NextType), out var patronTypeId, out var from)
             ? (patronTypeId, from)
             : null;
+
+    /// <summary>
+    /// The termination of the first extended attribute of the type <c>TERMINATED</c>, or <c>null</c> when there is none
+    /// (brief 030, rule 2). A value that <see cref="KohaTerminatedValue"/> cannot read still terminates the patron.
+    /// </summary>
+    public static PatronTermination? Termination(JsonElement patron)
+    {
+        foreach (var attribute in Attributes(patron, KohaPatronAttributeTypes.Terminated))
+        {
+            return KohaTerminatedValue.TryParse(Text(attribute, "value"), out var on, out var reason)
+                ? new PatronTermination(on, reason)
+                : new PatronTermination(null, null);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Each extended attribute of the type <c>DEFERRED</c> with a positive <c>extended_attribute_id</c> and a value
+    /// that is a positive charge number (brief 030, rule 5). Any other such attribute is ignored.
+    /// </summary>
+    public static IReadOnlyList<PatronDeferral> Deferrals(JsonElement patron)
+    {
+        var deferrals = new List<PatronDeferral>();
+        foreach (var attribute in Attributes(patron, KohaPatronAttributeTypes.Deferred))
+        {
+            if (attribute.TryGetProperty("extended_attribute_id", out var id)
+                && id.ValueKind == JsonValueKind.Number
+                && id.TryGetInt32(out var attributeId)
+                && attributeId > 0
+                && int.TryParse(Text(attribute, "value"), NumberStyles.None, CultureInfo.InvariantCulture, out var chargeId)
+                && chargeId > 0)
+            {
+                deferrals.Add(new PatronDeferral(attributeId, chargeId));
+            }
+        }
+
+        return deferrals;
+    }
+
+    /// <summary>Whether the patron has an extended attribute of the type <c>TERMINATED</c>.</summary>
+    public static bool IsTerminated(JsonElement patron) => Attributes(patron, KohaPatronAttributeTypes.Terminated).Any();
+
+    private static IEnumerable<JsonElement> Attributes(JsonElement patron, string type)
+    {
+        if (!patron.TryGetProperty(ExtendedAttributes, out var attributes) || attributes.ValueKind != JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var attribute in attributes.EnumerateArray())
+        {
+            if (attribute.ValueKind == JsonValueKind.Object && Text(attribute, "type") == type)
+            {
+                yield return attribute;
+            }
+        }
+    }
 
     private static string? AttributeValue(JsonElement patron, string type)
     {

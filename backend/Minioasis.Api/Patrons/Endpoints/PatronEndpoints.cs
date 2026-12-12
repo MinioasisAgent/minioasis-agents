@@ -14,6 +14,7 @@ internal static class PatronEndpoints
         endpoints.MapPost("/api/v1/patrons/search", SearchPatronsAsync);
         endpoints.MapGet("/api/v1/patrons/{id}", GetPatronAsync);
         endpoints.MapPut("/api/v1/patrons/{id}", UpdatePatronAsync);
+        endpoints.MapPost("/api/v1/patrons/{id}/termination", TerminatePatronAsync);
         endpoints.MapGet("/api/v1/patron-types", ListPatronTypesAsync);
         endpoints.MapPost("/api/v1/patron-types", AddPatronTypeAsync);
         endpoints.MapPut("/api/v1/patron-types/{id}/limits", SetPatronTypeLimitsAsync);
@@ -64,6 +65,17 @@ internal static class PatronEndpoints
     {
         var fields = await JsonAddPatronRequestMapper.ReadAsync(context.Request, cancellationToken);
         return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdatePatronRequest(id, fields), cancellationToken), context);
+    }
+
+    private static async Task<IResult> TerminatePatronAsync(
+        string id,
+        ITerminatePatronUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonTerminatePatronRequestMapper.ReadAsync(id, context.Request, cancellationToken);
+        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, TerminationResultBody.From);
     }
 
     private static async Task<IResult> ListPatronTypesAsync(

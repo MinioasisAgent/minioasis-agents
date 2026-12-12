@@ -15,6 +15,11 @@ namespace Minioasis.Application.Patrons.Responses;
 /// read.
 /// </param>
 /// <param name="NextPatronTypeFrom">The day the booked type starts, or null with <paramref name="NextPatronTypeId"/>.</param>
+/// <param name="Termination">The patron's termination, or null when the patron is not terminated (brief 030, rule 2).</param>
+/// <param name="Deferrals">The patron's attributes <c>DEFERRED</c> whose value is a charge number (brief 030, rule 5).</param>
+/// <param name="Status">
+/// The patron's status, which <c>getPatron</c> calculates (brief 030, rule 2); null as the gateway returns the record.
+/// </param>
 public sealed record GetPatronResponse(
     string Id,
     string? CardNumber,
@@ -37,4 +42,7 @@ public sealed record GetPatronResponse(
     string? Note,
     bool Expired,
     string? NextPatronTypeId = null,
-    DateOnly? NextPatronTypeFrom = null);
+    DateOnly? NextPatronTypeFrom = null,
+    PatronTermination? Termination = null,
+    IReadOnlyList<PatronDeferral>? Deferrals = null,
+    PatronStatus? Status = null);

@@ -12,7 +12,8 @@ internal sealed record PatronBody(
     string FirstName,
     string LastName,
     decimal EnrolmentFee,
-    string EnrolmentFeePayment)
+    string EnrolmentFeePayment,
+    decimal Deposit)
 {
     public static PatronBody From(AddPatronResponse response)
     {
@@ -29,6 +30,7 @@ internal sealed record PatronBody(
                 PaymentState.Recorded => "recorded",
                 PaymentState.NotConfirmed => "not_confirmed",
                 _ => throw new ArgumentOutOfRangeException(nameof(response), response.EnrolmentFeePayment, "No such state of payment."),
-            });
+            },
+            response.Deposit);
     }
 }

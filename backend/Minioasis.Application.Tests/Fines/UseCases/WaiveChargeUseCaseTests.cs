@@ -6,9 +6,13 @@ using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
+using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Fines.UseCases;
@@ -120,8 +124,42 @@ public sealed class WaiveChargeUseCaseTests
     private static FinesGatewayResult<AccountCharge> Charge(decimal owed) =>
         FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.ChargeOf("OVERDUE", 1.25m, owed));
 
+    [Fact]
+    public async Task Rule_030_5_after_the_waiver_the_deferrals_of_that_charge_are_deleted_and_others_are_kept()
+    {
+        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
+        var marks = new FakePatronMarkGateway();
+
+        var result = await ExecuteAsync(account, "42", "153", deferrals: [new(7, 153), new(8, 154), new(9, 153)], marks: marks);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["undefer 7", "undefer 9"], marks.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_030_5_a_failed_deletion_after_the_waiver_changes_nothing_in_the_answer()
+    {
+        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
+        var marks = new FakePatronMarkGateway { RemoveOutcome = PatronMarkOutcome.Unavailable };
+
+        var result = await ExecuteAsync(account, "42", "153", deferrals: [new(7, 153)], marks: marks);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Rule_030_5_a_failed_waiver_deletes_no_deferral()
+    {
+        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m), WriteOutcome = FinesGatewayOutcome.Unavailable };
+        var marks = new FakePatronMarkGateway();
+
+        await ExecuteAsync(account, "42", "153", deferrals: [new(7, 153)], marks: marks);
+
+        Assert.Empty(marks.Writes);
+    }
+
     private static FinesGatewayResult<PatronAccount> Credit(decimal credit) =>
-        FinesGatewayResult<PatronAccount>.Read(new PatronAccount(1.25m, credit));
+        FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(1.25m, credit));
 
     private static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected)
     {
@@ -134,7 +172,12 @@ public sealed class WaiveChargeUseCaseTests
         FakePatronAccountGateway account,
         string id,
         string? chargeId,
-        bool staff = false) =>
-        new WaiveChargeUseCase(new FinesPatronReader(FinesPatrons.Patron(staff ? "S" : "M3"), FinesPatrons.Categories()), account)
+        bool staff = false,
+        IReadOnlyList<PatronDeferral>? deferrals = null,
+        FakePatronMarkGateway? marks = null) =>
+        new WaiveChargeUseCase(
+            new FinesPatronReader(FinesPatrons.Patron(staff ? "S" : "M3", deferrals), FinesPatrons.Categories()),
+            account,
+            new DeferralCleanup(marks ?? new FakePatronMarkGateway()))
             .ExecuteAsync(new WaiveChargeRequest(id, chargeId), TestContext.Current.CancellationToken);
 }

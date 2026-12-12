@@ -21,7 +21,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
     private const string Token = "tok-9a7c2e41d5";
 
     [Fact]
-    public async Task Behavior_004_04_sends_post_patron_categories_with_exactly_the_five_fields()
+    public async Task Behavior_004_04_and_brief_030_rule_1_send_post_patron_categories_with_exactly_the_six_fields()
     {
         using var host = new KohaTestHost(api: Answer(() => Created("3BOOKPATRO")));
 
@@ -36,7 +36,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
         using var body = JsonDocument.Parse(request.Body!);
         var root = body.RootElement;
         Assert.Equal(
-            ["category_type", "enrolment_fee", "enrolment_period", "name", "patron_category_id"],
+            ["category_type", "enrolment_fee", "enrolment_period", "name", "no_issues_charge", "patron_category_id"],
             root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal("3BOOKPATRO", root.GetProperty("patron_category_id").GetString());
         Assert.Equal("3-book patron", root.GetProperty("name").GetString());
@@ -45,6 +45,8 @@ public sealed class KohaAddPatronCategoryAdapterTests
         Assert.Equal(JsonValueKind.Number, root.GetProperty("enrolment_period").ValueKind);
         Assert.Equal(12, root.GetProperty("enrolment_period").GetInt32());
         Assert.Equal("A", root.GetProperty("category_type").GetString());
+        Assert.Equal(JsonValueKind.Number, root.GetProperty("no_issues_charge").ValueKind);
+        Assert.Equal(50, root.GetProperty("no_issues_charge").GetInt32());
     }
 
     [Fact]
@@ -334,10 +336,10 @@ public sealed class KohaAddPatronCategoryAdapterTests
             .AddPatronCategoryAsync(code, patronType ?? PatronType(), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static NewPatronType PatronType(string name = "Gold", string enrolmentFee = "30", string membershipMonths = "12")
+    private static NewPatronType PatronType(string name = "Gold", string enrolmentFee = "30", string membershipMonths = "12", string deposit = "50")
     {
         Assert.True(NewPatronType.TryCreate(
-            new AddPatronTypeRequest(name, "3", enrolmentFee, membershipMonths, "21", "2", "14", "0.5", "5", "3"),
+            new AddPatronTypeRequest(name, "3", enrolmentFee, membershipMonths, "21", "2", "14", "0.5", "5", "3", deposit),
             out var patronType,
             out _));
         return patronType;

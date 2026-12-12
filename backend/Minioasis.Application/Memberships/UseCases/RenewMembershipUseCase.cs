@@ -14,10 +14,11 @@ using Minioasis.Application.Shared.Results;
 namespace Minioasis.Application.Memberships.UseCases;
 
 /// <summary>
-/// Renews a patron's membership (brief 029, rules 6 to 8). Every check is made before the first write, and the guard of
-/// rule 4 compares the fee and the expiration date that the dialog showed with Koha's. The writes are a charge of the
-/// fee, the booking of a type when one is needed, the new expiration date, and a payment for the charge, in this order;
-/// after a write fails, no further write is made (part 5).
+/// Renews a patron's membership (brief 029, rules 6 to 8), which also lets a terminated patron rejoin (brief 030, rule
+/// 8). Every check is made before the first write, and the guard of rule 4 compares the fee and the expiration date
+/// that the dialog showed with Koha's. The writes are a charge of the fee, the booking of a type when one is needed,
+/// the new expiration date, the deletion of the attribute <c>TERMINATED</c> for a terminated patron, and a payment for
+/// the charge, in this order; after a write fails, no further write is made (part 5).
 /// </summary>
 internal sealed class RenewMembershipUseCase(
     MembershipReader reader,
@@ -78,8 +79,8 @@ internal sealed class RenewMembershipUseCase(
         var plan = new RenewalPlan(
             fee,
             term.NeedsBooking(newType.Code) ? new BookedType(newType.Code, term.Start) : null,
-            new MembershipUpdate(term.Expired ? newType.Code : membership.CategoryCode, newMembership.ExpiryDate, term.Today),
-            term.Expired || typeChangesOn is null ? null : new BookedType(newType.Code, typeChangesOn.Value));
+            new MembershipUpdate(term.Restarts ? newType.Code : membership.CategoryCode, newMembership.ExpiryDate, term.Today),
+            term.Restarts || typeChangesOn is null ? null : new BookedType(newType.Code, typeChangesOn.Value));
         return await WriteAsync(patronId, membership, plan, cancellationToken);
     }
 
@@ -118,6 +119,13 @@ internal sealed class RenewMembershipUseCase(
         if (updated != MembershipGatewayOutcome.Done)
         {
             return written ? Answer(plan, charge, RenewalStep.Membership) : Failure(MembershipReader.ErrorOf(updated));
+        }
+
+        // Brief 030, rule 8: a terminated patron rejoins once the membership is renewed.
+        if (membership.TerminationId is { } terminationId
+            && await memberships.RemoveAttributeAsync(patronId, terminationId, cancellationToken) != MembershipGatewayOutcome.Done)
+        {
+            return Answer(plan, charge, RenewalStep.Termination);
         }
 
         if (charge is null)

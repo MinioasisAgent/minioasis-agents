@@ -8,6 +8,7 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 
@@ -18,11 +19,13 @@ namespace Minioasis.Application.Loans.UseCases;
 /// </summary>
 /// <remarks>
 /// The request is checked without a call to Koha (rule 1). The patron is read first, because Koha's availability
-/// request answers 500 for a patron that does not exist (rule 2). The gateway then makes the one write, which is
-/// never repeated (part 5; EX-010).
+/// request answers 500 for a patron that does not exist (rule 2). A terminated patron, and a patron who owes at least
+/// the deposit, are refused before anything is written (brief 030, rule 3). The gateway then makes the one write,
+/// which is never repeated (part 5; EX-010).
 /// </remarks>
 internal sealed class CheckOutBookUseCase(
     IGetPatronGateway patronGateway,
+    PatronStanding standing,
     ICheckOutBookGateway checkOutGateway,
     TimeProvider timeProvider) : ICheckOutBookUseCase
 {
@@ -60,6 +63,12 @@ internal sealed class CheckOutBookUseCase(
                 GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
                 _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
             };
+        }
+
+        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron.Patron, cancellationToken);
+        if (refusal is not null)
+        {
+            return Failure(refusal, refusalMetadata);
         }
 
         var result = await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);

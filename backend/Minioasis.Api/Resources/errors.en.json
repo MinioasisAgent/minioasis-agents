@@ -75,6 +75,22 @@
     "title": "Invalid search",
     "detail": "The first date must not be after the second."
   },
+  "patrons.terminated": {
+    "title": "Patron terminated",
+    "detail": "This patron has been terminated."
+  },
+  "patrons.owes_deposit": {
+    "title": "Owes the deposit",
+    "detail": "The patron owes {owed}, which is at least the deposit of {deposit}. Take payment first."
+  },
+  "patrons.loans_or_reservations": {
+    "title": "Books on loan or reservations",
+    "detail": "Return the patron's books and cancel the reservations first."
+  },
+  "patrons.owed_changed": {
+    "title": "The amount owed has changed",
+    "detail": "Check the new amounts."
+  },
   "patrons.invalid_page": {
     "title": "Invalid page",
     "detail": "The page must be at least 1, and the page size from 1 to 100."
@@ -146,6 +162,10 @@
   "patron_types.invalid_pickup_days": {
     "title": "Invalid pickup days",
     "detail": "The pickup days must be a whole number from 1 to 99."
+  },
+  "patron_types.invalid_deposit": {
+    "title": "Invalid deposit",
+    "detail": "The deposit must be a whole amount from 0 to 99999."
   },
   "patron_types.name_taken": {
     "title": "Name already used",
@@ -465,6 +485,14 @@
   "fines.already_settled": {
     "title": "Already settled",
     "detail": "This charge has already been paid or waived."
+  },
+  "fines.already_deferred": {
+    "title": "Already deferred",
+    "detail": "This charge is already deferred."
+  },
+  "fines.not_deferred": {
+    "title": "Not deferred",
+    "detail": "This charge is not deferred."
   },
   "fines.unapplied_credit": {
     "title": "Credit not applied",

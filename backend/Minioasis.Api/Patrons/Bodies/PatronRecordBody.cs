@@ -30,7 +30,8 @@ internal sealed record PatronRecordBody(
     string? Note,
     bool Expired,
     string? NextPatronTypeId,
-    DateOnly? NextPatronTypeFrom)
+    DateOnly? NextPatronTypeFrom,
+    PatronStatusBody Status)
 {
     public static PatronRecordBody From(GetPatronResponse response)
     {
@@ -62,6 +63,8 @@ internal sealed record PatronRecordBody(
             response.Note,
             response.Expired,
             response.NextPatronTypeId,
-            response.NextPatronTypeFrom);
+            response.NextPatronTypeFrom,
+            PatronStatusBody.From(response.Status
+                ?? throw new ArgumentException("The record has no status.", nameof(response))));
     }
 }

@@ -21,7 +21,8 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Memberships.Adapters;
 
 /// <summary>
-/// Reads a patron's membership from Koha and makes the writes of brief 029 (rules 5, 7, and 9), and translates Koha's
+/// Reads a patron's membership from Koha and makes the writes of brief 029 (rules 5, 7, and 9) and the deletion of the
+/// attribute <c>TERMINATED</c> of brief 030 (rule 8), and translates Koha's
 /// answers into outcomes (ER-010). Each write is sent one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
@@ -142,13 +143,13 @@ internal sealed partial class KohaMembershipAdapter(
         return exchange.Status is 200 or 204 ? MembershipGatewayOutcome.Done : Failed("updatePatron", patronId, exchange);
     }
 
-    public async Task<MembershipGatewayOutcome> RemoveBookingAsync(PatronId patronId, int bookingId, CancellationToken cancellationToken)
+    public async Task<MembershipGatewayOutcome> RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patronId);
 
         using var exchange = await SendAsync(
             HttpMethod.Delete,
-            $"patrons/{patronId}/extended_attributes/{bookingId.ToString(CultureInfo.InvariantCulture)}",
+            $"patrons/{patronId}/extended_attributes/{attributeId.ToString(CultureInfo.InvariantCulture)}",
             body: null,
             cancellationToken);
 
@@ -224,7 +225,8 @@ internal sealed partial class KohaMembershipAdapter(
     /// A JSON object whose <c>patron_id</c> is the requested number, with <c>category_id</c> and <c>library_id</c> as
     /// strings that are not empty, <c>surname</c> as a string or <c>null</c>, <c>expiry_date</c> as a date, and
     /// <c>extended_attributes</c> as an array, is the membership. An attribute <c>NEXT_TYPE</c> must have a positive
-    /// <c>extended_attribute_id</c> and a value that <see cref="KohaNextTypeValue"/> can read. Any other answer is an
+    /// <c>extended_attribute_id</c> and a value that <see cref="KohaNextTypeValue"/> can read, and an attribute
+    /// <c>TERMINATED</c> a positive <c>extended_attribute_id</c>. Any other answer is an
     /// invalid response, and nothing is written.
     /// </summary>
     private static StoredMembership? ReadMembership(JsonDocument? answer, PatronId patronId)
@@ -243,12 +245,13 @@ internal sealed partial class KohaMembershipAdapter(
             || ReadableJson.Text(patron, "library_id") is not { Length: > 0 } libraryCode
             || !TryTextOrNull(patron, "surname", out var surname)
             || !DateOnly.TryParseExact(ReadableJson.Text(patron, "expiry_date"), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var expiryDate)
-            || !TryBooking(patron, out var booking))
+            || !TryBooking(patron, out var booking)
+            || !TryTermination(patron, out var terminationId))
         {
             return null;
         }
 
-        return new StoredMembership(surname, libraryCode, categoryCode, expiryDate, booking);
+        return new StoredMembership(surname, libraryCode, categoryCode, expiryDate, booking, terminationId);
     }
 
     /// <summary>The first attribute <c>NEXT_TYPE</c> as a booking, <c>null</c> when there is none, or false when it cannot be read.</summary>
@@ -283,6 +286,41 @@ internal sealed partial class KohaMembershipAdapter(
             }
 
             booking = new StoredBooking(attributeId, patronTypeId, from);
+            return true;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The <c>extended_attribute_id</c> of the attribute <c>TERMINATED</c> (brief 030, rule 8), <c>null</c> when there is
+    /// none, or false when it cannot be read. <see cref="TryBooking"/> has already checked that the array is there.
+    /// </summary>
+    private static bool TryTermination(IReadOnlyDictionary<string, JsonElement> patron, out int? terminationId)
+    {
+        terminationId = null;
+        foreach (var element in patron[KohaPatronJson.ExtendedAttributes].EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            var attribute = ReadableJson.Properties(element);
+            if (ReadableJson.Text(attribute, "type") != KohaPatronAttributeTypes.Terminated)
+            {
+                continue;
+            }
+
+            if (!attribute.TryGetValue("extended_attribute_id", out var idElement)
+                || idElement.ValueKind != JsonValueKind.Number
+                || !idElement.TryGetInt32(out var attributeId)
+                || attributeId <= 0)
+            {
+                return false;
+            }
+
+            terminationId = attributeId;
             return true;
         }
 

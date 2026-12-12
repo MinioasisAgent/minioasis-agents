@@ -11,7 +11,7 @@ namespace Minioasis.Application.Memberships.UseCases;
 
 /// <summary>
 /// Lists the possible upgrades of a patron's membership, each with every line of its calculation (brief 029, part 2,
-/// steps 2 and 3, and rules 1 to 3). Writes nothing.
+/// steps 2 and 3, and rules 1 to 3). A terminated patron has none (brief 030, rule 9). Writes nothing.
 /// </summary>
 internal sealed class ListUpgradeOptionsUseCase(MembershipReader reader, LibraryCalendar calendar) : IListUpgradeOptionsUseCase
 {
@@ -34,6 +34,11 @@ internal sealed class ListUpgradeOptionsUseCase(MembershipReader reader, Library
 
         var membership = context!.Membership;
         var today = calendar.Today();
+        if (membership.IsTerminated)
+        {
+            return Unavailable(UpgradeUnavailableReason.Terminated, booking: null);
+        }
+
         if (MembershipRules.IsExpired(membership.ExpiryDate, today))
         {
             return Unavailable(UpgradeUnavailableReason.Expired, booking: null);

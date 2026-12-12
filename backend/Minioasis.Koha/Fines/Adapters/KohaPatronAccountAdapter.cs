@@ -259,19 +259,48 @@ internal sealed partial class KohaPatronAccountAdapter(
         }
     }
 
-    /// <summary>The two totals; Koha writes the unapplied credit as a number of 0 or less.</summary>
+    /// <summary>
+    /// The two totals, the balance, and the owed amount of each outstanding debit (brief 030, rule 2, and step 7);
+    /// Koha writes the unapplied credit as a number of 0 or less. A line without a positive <c>account_line_id</c> or
+    /// an <c>amount_outstanding</c> is an invalid response.
+    /// </summary>
     private static PatronAccount? ReadAccount(JsonDocument? answer)
     {
         var account = KohaAccountJson.Object(answer?.RootElement);
         return account is not null
+            && KohaAccountJson.Amount(account, "balance") is { } balance
             && account.TryGetValue("outstanding_debits", out var debits)
             && KohaAccountJson.Object(debits) is { } debitTotals
             && KohaAccountJson.Amount(debitTotals, "total") is { } owed
+            && ReadOwedCharges(debitTotals) is { } owedCharges
             && account.TryGetValue("outstanding_credits", out var credits)
             && KohaAccountJson.Object(credits) is { } creditTotals
             && KohaAccountJson.Amount(creditTotals, "total") is { } credit
-                ? new PatronAccount(owed, Math.Abs(credit))
+                ? new PatronAccount(owed, Math.Abs(credit), balance, owedCharges)
                 : null;
+    }
+
+    private static Dictionary<int, decimal>? ReadOwedCharges(IReadOnlyDictionary<string, JsonElement> debitTotals)
+    {
+        if (!debitTotals.TryGetValue("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var owedCharges = new Dictionary<int, decimal>();
+        foreach (var line in lines.EnumerateArray())
+        {
+            if (KohaAccountJson.Object(line) is not { } properties
+                || KohaAccountJson.PositiveNumber(properties, "account_line_id") is not { } id
+                || KohaAccountJson.Amount(properties, "amount_outstanding") is not { } owed)
+            {
+                return null;
+            }
+
+            owedCharges[id] = owed;
+        }
+
+        return owedCharges;
     }
 
     /// <summary>

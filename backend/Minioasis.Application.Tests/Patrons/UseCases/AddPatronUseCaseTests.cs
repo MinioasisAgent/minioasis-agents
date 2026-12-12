@@ -30,7 +30,7 @@ public sealed class AddPatronUseCaseTests
         var result = await ExecuteAsync(PatronRequests.Valid());
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 0m, EnrolmentFeePayment.None), result.Value);
+        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 0m, EnrolmentFeePayment.None, 0m), result.Value);
         Assert.Equal(["add"], patrons.Calls);
         Assert.Equal("Mei Ling", patrons.LastPatron!.Details.FirstName);
         Assert.Equal("900101011234", patrons.LastPatron.Details.Ic);
@@ -106,7 +106,7 @@ public sealed class AddPatronUseCaseTests
         var result = await ExecuteAsync(WithPatronType("M5"));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 30m, EnrolmentFeePayment.NotConfirmed), result.Value);
+        Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 30m, EnrolmentFeePayment.NotConfirmed, 0m), result.Value);
         Assert.Equal(["add", "payment"], patrons.Calls);
     }
 

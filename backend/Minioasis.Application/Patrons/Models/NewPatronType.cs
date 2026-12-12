@@ -5,16 +5,21 @@ namespace Minioasis.Application.Patrons.Models;
 
 /// <summary>
 /// A patron type to add: the name without the white space around it, the enrolment fee, the membership length, and
-/// the seven limits, each valid by the field rules of brief 004, part 3, brief 023, part 2, step 10, and brief 028, rule 7.
+/// the seven limits, and the deposit, each valid by the field rules of brief 004, part 3, brief 023, part 2, step 10,
+/// brief 028, rule 7, and brief 030, part 3.
 /// </summary>
 public sealed record NewPatronType
 {
-    private NewPatronType(string name, decimal enrolmentFee, int membershipMonths, PatronTypeLimits limits)
+    /// <summary>The largest deposit that staff can enter (brief 030, step 1).</summary>
+    private const int MaxDeposit = 99999;
+
+    private NewPatronType(string name, decimal enrolmentFee, int membershipMonths, PatronTypeLimits limits, int deposit)
     {
         Name = name;
         EnrolmentFee = enrolmentFee;
         MembershipMonths = membershipMonths;
         Limits = limits;
+        Deposit = deposit;
     }
 
     public string Name
@@ -37,8 +42,15 @@ public sealed record NewPatronType
         get;
     }
 
+    /// <summary>The deposit, a whole amount, which Koha stores as the category's checkout charge limit (brief 030, rule 1).</summary>
+    public int Deposit
+    {
+        get;
+    }
+
     /// <summary>
-    /// Checks the body, then the ten values in the order of the table of brief 004, part 3, and names the first that is not valid.
+    /// Checks the body, then the ten values in the order of the table of brief 004, part 3, then the deposit, which is
+    /// the last property of the contract's <c>NewPatronType</c>, and names the first that is not valid.
     /// The name is checked after the white space around it is removed, as <see cref="string.Trim()"/> removes it, and
     /// its length is counted in UTF-16 code units (brief 003, part 3).
     /// </summary>
@@ -97,7 +109,13 @@ public sealed record NewPatronType
             return false;
         }
 
-        patronType = new NewPatronType(name, enrolmentFee, membershipMonths, limits);
+        if (!NumberLiteral.TryReadWholeNumber(request.Deposit, 0, MaxDeposit, out var deposit))
+        {
+            invalidField = PatronTypeField.Deposit;
+            return false;
+        }
+
+        patronType = new NewPatronType(name, enrolmentFee, membershipMonths, limits, deposit);
         return true;
     }
 }

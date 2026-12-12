@@ -3,7 +3,7 @@ import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { PatronType } from "./answers";
 import {
-  chosenFee,
+  chosenFeeLines,
   chosenMembership,
   countryChoices,
   detailsOrder,
@@ -59,6 +59,7 @@ const type = (
     newMembershipEnd: null,
   },
 ): PatronType => ({
+  deposit: null,
   id,
   name: id,
   enrolmentFee,
@@ -493,16 +494,41 @@ describe("chosenMembership (brief 028, part 2, step 5)", () => {
   });
 });
 
-describe("chosenFee", () => {
-  const types = [type("M3", 10), type("FREE", 0)];
+describe("chosenFeeLines (brief 030, part 2, step 2)", () => {
+  const types = [
+    { ...type("M3", 10), deposit: 50 },
+    { ...type("FREE", 0), deposit: null },
+    { ...type("PAID", 10.1), deposit: 0 },
+    { ...type("DEPOSIT", 0), deposit: 20 },
+  ];
 
   test("is undefined while no patron type is chosen", () => {
-    expect(chosenFee(types, "")).toBeUndefined();
+    expect(chosenFeeLines(types, "")).toBeUndefined();
   });
 
-  test("is the fee of the chosen patron type", () => {
-    expect(chosenFee(types, "M3")).toBe(10);
-    expect(chosenFee(types, "FREE")).toBe(0);
+  test("collects the fee and the deposit together when the type has a deposit", () => {
+    expect(chosenFeeLines(types, "M3")).toEqual({
+      fee: "Enrolment fee: 10.00",
+      deposit: "Deposit: 50.00",
+      collect: "Collect 60.00 from the patron.",
+    });
+    expect(chosenFeeLines(types, "DEPOSIT")?.collect).toBe(
+      "Collect 20.00 from the patron.",
+    );
+  });
+
+  test("keeps the line of brief 003 for a type without a deposit, which counts as 0", () => {
+    expect(chosenFeeLines(types, "PAID")).toEqual({
+      fee: "Enrolment fee: 10.10",
+      deposit: "Deposit: 0.00",
+      collect:
+        "Collect this fee from the patron. Add patron records it as paid.",
+    });
+    expect(chosenFeeLines(types, "FREE")).toEqual({
+      fee: "Enrolment fee: 0.00",
+      deposit: "Deposit: 0.00",
+      collect: undefined,
+    });
   });
 });
 

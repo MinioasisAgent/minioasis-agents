@@ -8,6 +8,7 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
+using Minioasis.Application.Patrons.Models;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -62,7 +63,7 @@ public sealed class FineEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "total": 31, "charges": [{ "id": "153", "date": "2026-12-11T10:08:42+08:00", "kind": "overdue", "itemId": "232",
-                  "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5 }] }
+                  "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5, "deferred": false }] }
                 """),
             body), body?.ToJsonString());
         Assert.Equal((2, 10), (koha.LastPage!.Number, koha.LastPage.Size));
@@ -101,7 +102,7 @@ public sealed class FineEndpointsTests
     [Fact]
     public async Task Pay_fines_with_a_changed_amount_answers_409_naming_the_amount_owed_now()
     {
-        var koha = new FakeFinesGateways { Account = new PatronAccount(6.5m, 0m) };
+        var koha = new FakeFinesGateways { Account = new PatronAccount(6.5m, 0m, 6.5m, new Dictionary<int, decimal>()) };
         await using var factory = HostWith(koha);
 
         using var response = await PayAsync(factory, """{"amount":5}""");
@@ -137,6 +138,77 @@ public sealed class FineEndpointsTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Defer_charge_answers_204_and_stores_the_charge_number()
+    {
+        var koha = new FakeFinesGateways { Charge = OwedCharge() };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/fines/charges/153/deferral", content: null, Token);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["defer 153"], koha.Marks);
+    }
+
+    [Fact]
+    public async Task Defer_charge_of_a_deferred_charge_answers_409_already_deferred()
+    {
+        var koha = new FakeFinesGateways { Charge = OwedCharge(), Deferrals = [new PatronDeferral(7, 153)] };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/fines/charges/153/deferral", content: null, Token);
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "fines.already_deferred", "Already deferred", "This charge is already deferred.");
+        Assert.Empty(koha.Marks);
+    }
+
+    [Fact]
+    public async Task Undefer_charge_answers_204_and_deletes_the_attribute()
+    {
+        var koha = new FakeFinesGateways { Charge = OwedCharge(), Deferrals = [new PatronDeferral(7, 153)] };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().DeleteAsync("/api/v1/patrons/42/fines/charges/153/deferral", Token);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["undefer 7"], koha.Marks);
+    }
+
+    [Fact]
+    public async Task Undefer_charge_of_a_charge_that_is_not_deferred_answers_409_not_deferred()
+    {
+        var koha = new FakeFinesGateways { Charge = OwedCharge() };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().DeleteAsync("/api/v1/patrons/42/fines/charges/153/deferral", Token);
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "fines.not_deferred", "Not deferred", "This charge is not deferred.");
+    }
+
+    [Fact]
+    public async Task The_fines_and_the_charges_name_what_is_deferred()
+    {
+        var koha = new FakeFinesGateways
+        {
+            Account = new PatronAccount(6.5m, 0m, 6.5m, new Dictionary<int, decimal> { [153] = 1.5m, [154] = 5m }),
+            Charges = new AccountPage<AccountCharge>(1, [OwedCharge().Value!]),
+            Deferrals = [new PatronDeferral(7, 153)],
+        };
+        await using var factory = HostWith(koha);
+
+        using var fines = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/fines", Token);
+        using var charges = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/fines/charges?page=1&pageSize=10", Token);
+
+        Assert.Equal(1.5m, JsonNode.Parse(await fines.Content.ReadAsStringAsync(Token))!["deferredOwed"]!.GetValue<decimal>());
+        Assert.True(JsonNode.Parse(await charges.Content.ReadAsStringAsync(Token))!["charges"]![0]!["deferred"]!.GetValue<bool>());
+    }
+
+    private static FinesGatewayResult<AccountCharge> OwedCharge() =>
+        FinesGatewayResult<AccountCharge>.Read(new AccountCharge(
+            153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, 1.5m, 1.5m));
+
     private static ApiTestHostFactory HostWith(FakeFinesGateways koha) =>
         new(services =>
         {
@@ -150,6 +222,8 @@ public sealed class FineEndpointsTests
             services.AddSingleton<IPatronAccountGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IFineEstimateGateway>(koha);
+            services.RemoveAll<IPatronMarkGateway>();
+            services.AddSingleton<IPatronMarkGateway>(koha);
         });
 
     private static Task<HttpResponseMessage> PayAsync(ApiTestHostFactory factory, string body, string contentType = "application/json")

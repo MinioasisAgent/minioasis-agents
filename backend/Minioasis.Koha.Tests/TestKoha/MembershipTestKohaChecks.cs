@@ -89,8 +89,8 @@ public sealed class MembershipTestKohaChecks
         Assert.Equal((Spike, from), (booking.PatronTypeId, booking.From));
         Assert.Equal($"{Spike} {from:yyyy-MM-dd}", AttributeValue(await patrons.GetAsync(patron), "NEXT_TYPE"));
 
-        var removed = await gateway.RemoveBookingAsync(Id(patron), booking.Id, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        var removedAgain = await gateway.RemoveBookingAsync(Id(patron), booking.Id, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var removed = await gateway.RemoveAttributeAsync(Id(patron), booking.Id, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var removedAgain = await gateway.RemoveAttributeAsync(Id(patron), booking.Id, Cancellation).WaitAsync(CheckLimit, Cancellation);
         var after = await gateway.ReadMembershipAsync(Id(patron), Cancellation).WaitAsync(CheckLimit, Cancellation);
 
         Assert.Equal((MembershipGatewayOutcome.Done, MembershipGatewayOutcome.Done), (removed, removedAgain));
@@ -227,7 +227,7 @@ public sealed class MembershipTestKohaChecks
 
         // The test cannot wait for the booked day, so it books the type again from today.
         var stored = await gateway.ReadMembershipAsync(Id(patron), Cancellation);
-        Assert.Equal(MembershipGatewayOutcome.Done, await gateway.RemoveBookingAsync(Id(patron), stored.Value!.Booking!.Id, Cancellation));
+        Assert.Equal(MembershipGatewayOutcome.Done, await gateway.RemoveAttributeAsync(Id(patron), stored.Value!.Booking!.Id, Cancellation));
         Assert.Equal(MembershipGatewayOutcome.Done, await gateway.BookPatronTypeAsync(Id(patron), Free, Today, Cancellation));
 
         var read = await host.Resolve<IGetPatronUseCase>()

@@ -107,6 +107,20 @@ public sealed class UpgradeMembershipUseCaseTests
     }
 
     [Fact]
+    public async Task Rule_030_4_a_terminated_patron_is_refused_without_a_write()
+    {
+        var gateway = new FakeMembershipGateway
+        {
+            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(YearlyExpiry, terminationId: 77))
+        };
+
+        var result = await ExecuteAsync(gateway, "PLAT", 27.40m, "2027-06-29");
+
+        Assert.Same(PatronErrorDefinitions.Terminated, result.Error!.Definition);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
     public async Task Rule_8_an_upgrade_while_a_type_is_booked_is_refused_with_the_type_and_its_day()
     {
         var gateway = Gateway(YearlyExpiry, "GOLD", new StoredBooking(998, "SILVER", new DateOnly(2027, 6, 30)));

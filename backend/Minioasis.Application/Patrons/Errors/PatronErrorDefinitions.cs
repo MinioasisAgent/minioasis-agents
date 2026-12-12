@@ -63,4 +63,23 @@ public static class PatronErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("patrons.invalid_page", ApplicationErrorCategory.Validation);
+
+    /// <summary>The patron has the attribute <c>TERMINATED</c> (brief 030, rules 3, 4, and 6).</summary>
+    public static readonly ApplicationErrorDefinition Terminated =
+        new("patrons.terminated", ApplicationErrorCategory.Conflict);
+
+    /// <summary>
+    /// The patron owes at least the deposit (brief 030, rule 3). The placeholders <c>{owed}</c> and <c>{deposit}</c>
+    /// hold the two amounts with two decimal places.
+    /// </summary>
+    public static readonly ApplicationErrorDefinition OwesDeposit =
+        new("patrons.owes_deposit", ApplicationErrorCategory.Conflict);
+
+    /// <summary>A termination while the patron has a loan or a reservation (brief 030, rule 6).</summary>
+    public static readonly ApplicationErrorDefinition LoansOrReservations =
+        new("patrons.loans_or_reservations", ApplicationErrorCategory.Conflict);
+
+    /// <summary>The amount owed differs, in cents, from the amount that the termination dialog showed (brief 030, rule 7).</summary>
+    public static readonly ApplicationErrorDefinition OwedChanged =
+        new("patrons.owed_changed", ApplicationErrorCategory.Conflict);
 }

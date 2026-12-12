@@ -47,13 +47,13 @@ public sealed class SearchPatronEndpointsTests
                   "patrons": [
                     { "id": "42", "cardNumber": "1043", "firstName": "Mei Ling", "lastName": "Tan", "chineseName": "陈美玲",
                       "ic": "900101011234", "mobile": "012-345 6789", "patronTypeName": "Patron 3", "gender": "female",
-                      "dateEnrolled": "2026-12-05", "expiryDate": "2027-12-04", "expired": false, "note": "Pays in cash" },
+                      "dateEnrolled": "2026-12-05", "expiryDate": "2027-12-04", "expired": false, "note": "Pays in cash", "state": "active" },
                     { "id": "43", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
                       "mobile": null, "patronTypeName": "NONE", "gender": "male", "dateEnrolled": null, "expiryDate": null,
-                      "expired": true, "note": null },
+                      "expired": true, "note": null, "state": "suspended" },
                     { "id": "44", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
                       "mobile": null, "patronTypeName": "NONE", "gender": null, "dateEnrolled": null, "expiryDate": null,
-                      "expired": false, "note": null }
+                      "expired": false, "note": null, "state": "active" }
                   ]
                 }
                 """),

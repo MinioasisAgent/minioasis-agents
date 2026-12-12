@@ -124,6 +124,7 @@ test("the patron types page draws its button and table headings at once, with no
 });
 
 const adult: PatronType = {
+  deposit: null,
   id: "ADULT",
   name: "Adult",
   enrolmentFee: 10,
@@ -423,6 +424,7 @@ test("Change patron type shows a fine per day that is set with the values that c
   expect(facts).toEqual([
     ["Name", "Adult"],
     ["Enrolment fee", "10.00"],
+    ["Deposit", "Not set"],
     ["Membership", "1 year"],
     ["Fine per day", "0.20"],
   ]);
@@ -454,7 +456,7 @@ test("the empty Add patron type form is not read-only, shows no message, and its
 
   expect(html).not.toContain("Saving…");
   const inputs = openingTags(html, "input");
-  expect(inputs).toHaveLength(9);
+  expect(inputs).toHaveLength(10);
   expect(inputs.some(readOnly)).toBe(false);
   expect(html).not.toContain("This field is required.");
   expect(html).not.toContain('aria-invalid="true"');
@@ -485,6 +487,7 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
         total: 41,
         patrons: [
           {
+            state: "suspended",
             id: "42",
             cardNumber: "123",
             firstName: "Mei Ling",
@@ -544,10 +547,10 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
   // Nothing covers the row, so the note is under the pointer and the row's
   // text can be selected.
   expect(html).not.toMatch(/\safter:|\sbefore:/);
-  expect(html).toContain(">Expired</span>");
-  // Every cell of an expired patron's row is light red.
+  expect(html).toContain(">Suspended</span>");
+  // Every cell of a suspended patron's row is light yellow (brief 030, step 6).
   expect(
-    openingTags(html, "tr").filter((tag) => tag.includes("bg-destructive/10")),
+    openingTags(html, "tr").filter((tag) => tag.includes("bg-suspended-row")),
   ).toHaveLength(1);
   expect(button(html, "Previous")).not.toMatch(/\sdisabled[=\s>]/);
   expect(button(html, "Next")).not.toMatch(/\sdisabled[=\s>]/);
@@ -689,6 +692,6 @@ test("Add patron type offers Membership as a list of 1 month and 1 year, with th
     ["12", "1 year"],
   ]);
   expect(html).toContain(
-    "The name, the enrolment fee, the membership length, and the fine per day cannot be changed later, and a patron type cannot be deleted here. The maintainer does both in Koha.",
+    "The name, the enrolment fee, the deposit, the membership length, and the fine per day cannot be changed later, and a patron type cannot be deleted here. The maintainer does both in Koha.",
   );
 });

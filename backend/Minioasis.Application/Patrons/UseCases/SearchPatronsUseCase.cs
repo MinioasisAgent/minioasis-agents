@@ -88,18 +88,21 @@ internal sealed class SearchPatronsUseCase(
             return Failure(ListRules.ErrorOf(result.Outcome));
         }
 
-        var names = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var types = new Dictionary<string, PatronCategory>(StringComparer.Ordinal);
         foreach (var category in categories.Entries)
         {
-            names.TryAdd(category.Code, category.Name);
+            types.TryAdd(category.Code, category);
         }
 
         return ApplicationResult<PatronSearchResponse>.Success(
-            new PatronSearchResponse(result.Total, [.. result.Patrons.Select(patron => ToResponse(patron, names))]));
+            new PatronSearchResponse(result.Total, [.. result.Patrons.Select(patron => ToResponse(patron, types))]));
     }
 
-    private static PatronSummaryResponse ToResponse(FoundPatron patron, Dictionary<string, string?> names) =>
-        new(
+    /// <summary>The status comes from the same answer and the same category list (brief 030, rule 2, and decision 8).</summary>
+    private static PatronSummaryResponse ToResponse(FoundPatron patron, Dictionary<string, PatronCategory> types)
+    {
+        var type = types.GetValueOrDefault(patron.CategoryCode);
+        return new(
             patron.Id,
             patron.CardNumber,
             patron.FirstName,
@@ -107,12 +110,18 @@ internal sealed class SearchPatronsUseCase(
             patron.ChineseName,
             patron.Ic,
             patron.Mobile,
-            ListRules.NameOrCode(names.GetValueOrDefault(patron.CategoryCode), patron.CategoryCode),
+            ListRules.NameOrCode(type?.Name, patron.CategoryCode),
             patron.Gender,
             patron.DateEnrolled,
             patron.ExpiryDate,
             patron.Expired,
-            patron.Note);
+            patron.Note,
+            PatronStatusRules.Of(
+                patron.Terminated ? new PatronTermination(null, null) : null,
+                patron.Expired,
+                patron.Balance,
+                type?.DepositOrZero ?? 0).State);
+    }
 
     private static ApplicationResult<PatronSearchResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<PatronSearchResponse>.Failure(

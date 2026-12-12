@@ -10,6 +10,8 @@ import {
 } from "./answers";
 import {
   chargeRows,
+  deferredPart,
+  owesNotice,
   creditRows,
   finesAnswerView,
   finesSummary,
@@ -27,6 +29,7 @@ import {
 } from "./fines";
 
 const fines: PatronFines = {
+  deferredOwed: 0,
   owed: 5,
   unappliedCredit: 0,
   lateBooks: [
@@ -51,6 +54,7 @@ const loaded = (data: Partial<PatronFines> = {}): FinesState => ({
 const failed: FinesState = { state: "failed", failure: noAnswer };
 
 const charge: Charge = {
+  deferred: false,
   id: "71",
   date: "2026-12-11T10:15:00+08:00",
   kind: "overdue",
@@ -243,6 +247,7 @@ describe("the tables (steps 8 to 10)", () => {
         owed: "2.50",
         owedAmount: 2.5,
         owing: true,
+        deferred: false,
       },
     ]);
   });
@@ -339,5 +344,41 @@ describe("the answers are usable", () => {
 
   test("an answer without the amount owed is no usable answer", () => {
     expect(isPatronFines({ ...fines, owed: undefined })).toBe(false);
+  });
+});
+
+describe("deferred charges (brief 030, part 2, step 7)", () => {
+  test("a row says whether its charge is deferred", () => {
+    expect(chargeRows([{ ...charge, deferred: true }])[0]?.deferred).toBe(true);
+  });
+
+  test("Owes adds the deferred part only when some of it is deferred", () => {
+    expect(deferredPart(loaded({ deferredOwed: 2.5 }))).toBe(
+      ", of which deferred: 2.50",
+    );
+    expect(deferredPart(loaded())).toBe("");
+    expect(deferredPart(failed)).toBe("");
+  });
+
+  test("the Check out notice counts only the charges that are not deferred", () => {
+    expect(owesNotice(loaded({ owed: 5, deferredOwed: 2.3 }))).toBe(
+      "This patron owes 2.70. Take payment on the Fines tab, or defer the charges.",
+    );
+  });
+
+  test("there is no notice when every charge is deferred, nothing is owed, or the amounts are not known", () => {
+    expect(owesNotice(loaded({ owed: 5, deferredOwed: 5 }))).toBeUndefined();
+    expect(owesNotice(loaded({ owed: 0 }))).toBeUndefined();
+    expect(owesNotice(loadingFines)).toBeUndefined();
+    expect(owesNotice(failed)).toBeUndefined();
+  });
+
+  test("an answer without deferredOwed, or a charge without deferred, is no usable answer", () => {
+    const withoutDeferredOwed: Partial<PatronFines> = { ...fines };
+    delete withoutDeferredOwed.deferredOwed;
+    expect(isPatronFines(withoutDeferredOwed)).toBe(false);
+    const withoutDeferred: Partial<Charge> = { ...charge };
+    delete withoutDeferred.deferred;
+    expect(isChargePage({ total: 1, charges: [withoutDeferred] })).toBe(false);
   });
 });

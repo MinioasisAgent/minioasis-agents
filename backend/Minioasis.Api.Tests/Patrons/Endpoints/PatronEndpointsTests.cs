@@ -76,7 +76,7 @@ public sealed class PatronEndpointsTests
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         var body = await ReadJsonAsync(response);
         Assert.Equal(
-            ["cardNumber", "enrolmentFee", "enrolmentFeePayment", "firstName", "id", "lastName"],
+            ["cardNumber", "deposit", "enrolmentFee", "enrolmentFeePayment", "firstName", "id", "lastName"],
             body.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal("42", body.GetProperty("id").GetString());
         Assert.Equal("1043", body.GetProperty("cardNumber").GetString());
@@ -85,6 +85,7 @@ public sealed class PatronEndpointsTests
         Assert.Equal(JsonValueKind.Number, body.GetProperty("enrolmentFee").ValueKind);
         Assert.Equal(0m, body.GetProperty("enrolmentFee").GetDecimal());
         Assert.Equal("none", body.GetProperty("enrolmentFeePayment").GetString());
+        Assert.Equal(JsonValueKind.Number, body.GetProperty("deposit").ValueKind);
 
         var patron = koha.LastNewPatron!;
         Assert.Equal("Mei Ling", patron.Details.FirstName);
@@ -589,7 +590,8 @@ public sealed class PatronEndpointsTests
                   "gender": "female", "ic": "900101011234", "mobile": "012-345 6789", "email": "meiling@example.com",
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
                   "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
-                  "expired": false, "nextPatronTypeId": null, "nextPatronTypeFrom": null
+                  "expired": false, "nextPatronTypeId": null, "nextPatronTypeFrom": null,
+                  "status": { "state": "active", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": null, "terminationReason": null }
                 }
                 """),
             JsonNode.Parse(body.GetRawText())));
@@ -612,6 +614,44 @@ public sealed class PatronEndpointsTests
         Assert.Equal(("M5", "2027-06-30"), (body.GetProperty("nextPatronTypeId").GetString(), body.GetProperty("nextPatronTypeFrom").GetString()));
     }
 
+    [Fact]
+    public async Task Rule_030_2_the_record_of_a_terminated_patron_names_the_date_and_the_reason()
+    {
+        await using var factory = HostWith(new FakePatronGateways
+        {
+            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+                "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
+                Expired: false, Termination: new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.DepositWithdrawn))),
+        });
+
+        using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
+
+        var status = (await ReadJsonAsync(response)).GetProperty("status");
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{ "state": "terminated", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": "2027-02-01", "terminationReason": "deposit_withdrawn" }"""),
+            JsonNode.Parse(status.GetRawText())), status.GetRawText());
+    }
+
+    [Fact]
+    public async Task Rule_030_2_the_record_of_a_patron_who_owes_the_deposit_names_the_amounts()
+    {
+        var koha = new FakePatronGateways
+        {
+            Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50)]),
+            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+                "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
+                Expired: false)),
+        };
+        await using var factory = HostWith(koha, new FakeStandingGateways { Balance = 60.004m });
+
+        using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
+
+        var status = (await ReadJsonAsync(response)).GetProperty("status");
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{ "state": "suspended", "suspendedBecause": "owes", "owed": 60, "deposit": 50, "terminatedOn": null, "terminationReason": null }"""),
+            JsonNode.Parse(status.GetRawText())), status.GetRawText());
+    }
+
     [Theory]
     [InlineData(PatronGender.Male, "male")]
     [InlineData(null, null)]
@@ -628,10 +668,10 @@ public sealed class PatronEndpointsTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadJsonAsync(response);
-        Assert.Equal(22, body.EnumerateObject().Count());
+        Assert.Equal(23, body.EnumerateObject().Count());
         Assert.Equal(expected, body.GetProperty("gender").GetString());
         Assert.All(
-            body.EnumerateObject().Where(property => property.Name is not ("id" or "lastName" or "gender" or "expired")),
+            body.EnumerateObject().Where(property => property.Name is not ("id" or "lastName" or "gender" or "expired" or "status")),
             property => Assert.Equal(JsonValueKind.Null, property.Value.ValueKind));
     }
 
@@ -735,10 +775,10 @@ public sealed class PatronEndpointsTests
             JsonNode.DeepEquals(
                 JsonNode.Parse("""
                     [
-                      {"id":"A","name":"Adult","enrolmentFee":30,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null},
-                      {"id":"B","name":"adult","enrolmentFee":12.5,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null},
-                      {"id":"D","name":"D","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null},
-                      {"id":"C","name":"Zebra","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null}
+                      {"id":"A","name":"Adult","enrolmentFee":30,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null,"deposit":null},
+                      {"id":"B","name":"adult","enrolmentFee":12.5,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null,"deposit":null},
+                      {"id":"D","name":"D","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null,"deposit":null},
+                      {"id":"C","name":"Zebra","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null,"deposit":null}
                     ]
                     """),
                 JsonNode.Parse(body.GetRawText())),
@@ -916,7 +956,7 @@ public sealed class PatronEndpointsTests
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 
-    private static ApiTestHostFactory HostWith(FakePatronGateways koha) =>
+    private static ApiTestHostFactory HostWith(FakePatronGateways koha, FakeStandingGateways? standing = null) =>
         new(services =>
         {
             services.RemoveAll<IListPatronCategoriesGateway>();
@@ -929,6 +969,7 @@ public sealed class PatronEndpointsTests
             services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
             services.RemoveAll<LibraryCalendar>();
             services.AddSingleton(PatronCalendars.December12);
+            services.AddStanding(standing ?? new(), categories: false);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, JsonObject body)

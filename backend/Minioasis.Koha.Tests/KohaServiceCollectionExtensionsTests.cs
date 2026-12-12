@@ -151,6 +151,15 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void Resolves_the_patron_mark_gateway_to_its_koha_adapter()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaPatronMarkAdapter>(scope.ServiceProvider.GetRequiredService<IPatronMarkGateway>());
+    }
+
+    [Fact]
     public void Resolves_the_membership_gateway_to_its_koha_adapter()
     {
         using var services = BuildServices();

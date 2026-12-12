@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-13
 
 # Roadmap
 
@@ -40,7 +40,7 @@ The order below is a proposal. The maintainer decides it.
 | 025 | Advanced search and fitted column widths | `docs/briefs/025-advanced-search-and-column-widths.md` | The maintainer's requests of 2026-12-11. Every table column fits its content until staff resize it. The patrons list, the titles list, and "Find a title" keep their simple field and gain an advanced search with one box for each field that Koha can search. "Find a title" shows up to 50 titles in a box that scrolls. Built on 2026-12-12. |
 | 028 | Membership dates, a fixed fine, and no group | `docs/briefs/028-membership-dates.md` | The maintainer's requests of 2026-12-12. A patron type lasts 1 month (30 days) or 1 year (365 days), and Minioasis calculates the dates when a patron is added. Staff can no longer edit a patron's type or dates, the fine per day of a type cannot change once set, and the group is removed. Built on 2026-12-12. |
 | 029 | Upgrade and renew a membership | `docs/briefs/029-upgrade-and-renew-membership.md` | The maintainer's requests of 2026-12-12. Staff upgrade a membership during its term and pay only the difference, and renew at any time; a type chosen at renewal starts with the new term. Built on 2026-12-12. |
-| 030 | Deposit, deferred fines, and the patron's status | `docs/briefs/030-deposit-and-patron-status.md` | The maintainer's requests of 2026-12-12. Each patron type has a deposit. A patron is suspended when the membership has expired or the patron owes at least the deposit, and is terminated when the deposit is withdrawn or the rules are broken. Staff can defer a fine. Built after brief 029. |
+| 030 | Deposit, deferred fines, and the patron's status | `docs/briefs/030-deposit-and-patron-status.md` | The maintainer's requests of 2026-12-12. Each patron type has a deposit. A patron is suspended when the membership has expired or the patron owes at least the deposit, and is terminated when the deposit is withdrawn or the rules are broken. Staff can defer a fine. Built on 2026-12-13. |
 
 ## Ideas not yet scheduled
 
@@ -74,4 +74,5 @@ The maintainer orders these. None is approved.
 - **Cancel a booked patron type** (noted in the check of brief 029). A type booked at a renewal cannot be cancelled. Until its day, an upgrade is refused and a further renewal must use the booked type.
 - **One date format on the membership screens** (noted in the check of brief 029). The patron's page shows dates as 2027-02-01, while the detail text of `membership.type_booked` says "booked from 01/02/2027", as the brief's examples do. The maintainer chooses one format.
 - **The browser-check forwarder can drop a write** (noted in the check of brief 029). `tools/browser-check/cf_forwarder.py` closes each connection without saying so, and .NET does not resend a write, so a browser check can show a false "stopped" answer. Sending `Connection: close` would fix it.
+- **Red text on a terminated patron's row** (noted in the check of brief 030). In the light theme, the red word "Terminated" on the red row has a contrast of 4.1 to 1, slightly below the usual 4.5 to 1. It is readable, and the row's colour and the dot say the same.
 - **Mutation testing,** to measure how strong the tests are. It needs a new tool, so it is Level 2.

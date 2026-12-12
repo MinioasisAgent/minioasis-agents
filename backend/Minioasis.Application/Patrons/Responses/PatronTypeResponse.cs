@@ -8,6 +8,7 @@ namespace Minioasis.Application.Patrons.Responses;
 /// The expiration date of a patron added today with this type, or null when its membership length is neither 1 nor
 /// 12 months (brief 028, rule 5).
 /// </param>
+/// <param name="Deposit">The deposit, or null when Koha holds none (brief 030, rule 1).</param>
 public sealed record PatronTypeResponse(
     string Id,
     string Name,
@@ -20,4 +21,5 @@ public sealed record PatronTypeResponse(
     decimal? FinePerDay,
     int? ReservationsAllowed,
     int? PickupDays,
-    DateOnly? NewMembershipEnd);
+    DateOnly? NewMembershipEnd,
+    int? Deposit = null);

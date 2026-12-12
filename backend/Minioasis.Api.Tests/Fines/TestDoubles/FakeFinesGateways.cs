@@ -8,8 +8,12 @@ using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Reservations.Abstractions;
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Reservations.Results;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using System.Globalization;
@@ -21,11 +25,30 @@ namespace Minioasis.Api.Tests.Fines.TestDoubles;
 /// 42 is of the category <c>M3</c>; Koha holds no staff category here.
 /// </summary>
 internal sealed class FakeFinesGateways :
-    IGetPatronGateway, IListPatronCategoriesGateway, IPatronAccountGateway, IListPatronLoansGateway, IFineEstimateGateway
+    IGetPatronGateway, IListPatronCategoriesGateway, IPatronAccountGateway, IListPatronLoansGateway, IFineEstimateGateway,
+    IListPatronReservationsGateway, IPatronMarkGateway
 {
+    private readonly List<string> marks = [];
     private int calls;
 
-    public PatronAccount Account { get; set; } = new(5m, 0m);
+    /// <summary>The patron's attributes <c>DEFERRED</c> (brief 030, rule 5).</summary>
+    public IReadOnlyList<PatronDeferral> Deferrals { get; set; } = [];
+
+    public PatronTermination? Termination
+    {
+        get; set;
+    }
+
+    public IReadOnlyList<StoredReservation> Reservations { get; set; } = [];
+
+    public PatronMarkOutcome MarkOutcome { get; set; } = PatronMarkOutcome.Done;
+
+    public FinesGatewayOutcome PayOutcome { get; set; } = FinesGatewayOutcome.Done;
+
+    /// <summary>Each mark written, in order: <c>defer 153</c>, <c>undefer 7</c>, or <c>terminate 2026-12-12 RulesBroken</c>.</summary>
+    public IReadOnlyList<string> Marks => marks;
+
+    public PatronAccount Account { get; set; } = new(5m, 0m, 5m, new Dictionary<int, decimal>());
 
     public IReadOnlyList<CurrentLoan> Loans { get; set; } = [];
 
@@ -67,7 +90,7 @@ internal sealed class FakeFinesGateways :
     public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, GetPatronGatewayResult.Found(new GetPatronResponse(
             "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
-            null, null, null, null, null, null, null, null, null, null, Expired: false)));
+            null, null, null, null, null, null, null, null, null, null, Expired: false, Termination: Termination, Deferrals: Deferrals)));
 
     public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
         Record(null, ListGatewayResult<PatronCategory>.Listed([new PatronCategory("M3", "Member", 0m, IsStaff: false)]));
@@ -90,7 +113,7 @@ internal sealed class FakeFinesGateways :
     public Task<FinesGatewayOutcome> PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
     {
         PaidAmount = amount;
-        return Record(patronId, FinesGatewayOutcome.Done);
+        return Record(patronId, PayOutcome);
     }
 
     public Task<FinesGatewayOutcome> WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken) =>
@@ -107,6 +130,28 @@ internal sealed class FakeFinesGateways :
 
     public Task<FinesGatewayResult<IReadOnlySet<DateOnly>>> ListClosedDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
         Record(null, FinesGatewayResult<IReadOnlySet<DateOnly>>.Read(new HashSet<DateOnly>()));
+
+    public Task<ListPatronReservationsGatewayResult> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Record(patronId, ListPatronReservationsGatewayResult.Listed(Reservations));
+
+    public Task<PatronMarkOutcome> AddDeferralAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
+        Mark(patronId, $"defer {chargeId}");
+
+    public Task<PatronMarkOutcome> RemoveDeferralAsync(PatronId patronId, PatronDeferral deferral, CancellationToken cancellationToken) =>
+        Mark(patronId, $"undefer {deferral.AttributeId}");
+
+    public Task<PatronMarkOutcome> AddTerminationAsync(PatronId patronId, DateOnly on, TerminationReason reason, CancellationToken cancellationToken) =>
+        Mark(patronId, $"terminate {on:yyyy-MM-dd} {reason}");
+
+    private Task<PatronMarkOutcome> Mark(PatronId patronId, string mark)
+    {
+        lock (marks)
+        {
+            marks.Add(mark);
+        }
+
+        return Record(patronId, MarkOutcome);
+    }
 
     private Task<T> Record<T>(PatronId? patronId, T answer)
     {

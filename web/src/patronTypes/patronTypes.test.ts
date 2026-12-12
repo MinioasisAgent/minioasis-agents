@@ -30,6 +30,7 @@ const threeBook: PatronType = {
   reservationsAllowed: 5,
   pickupDays: 3,
   newMembershipEnd: "2027-12-11",
+  deposit: 50,
 };
 
 const notSetType: PatronType = {
@@ -45,6 +46,7 @@ const notSetType: PatronType = {
   reservationsAllowed: null,
   pickupDays: null,
   newMembershipEnd: null,
+  deposit: null,
 };
 
 test.each([
@@ -85,6 +87,7 @@ const messages = {
   bookLimit: "The book limit must be a whole number from 1 to 99.",
   enrolmentFee:
     "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
+  deposit: "The deposit must be a whole amount from 0 to 99999.",
   loanDays: "The loan days must be a whole number from 1 to 365.",
   renewals: "The renewals must be a whole number from 0 to 99.",
   renewalDays: "The renewal days must be a whole number from 1 to 365.",
@@ -98,6 +101,7 @@ const filledAdd = {
   name: "3-book patron",
   bookLimit: "3",
   enrolmentFee: "10",
+  deposit: "50",
   membershipMonths: "12",
   loanDays: "21",
   renewals: "0",
@@ -129,6 +133,7 @@ describe("patronTypeProblems", () => {
       name: required,
       bookLimit: messages.bookLimit,
       enrolmentFee: required,
+      deposit: required,
       membershipMonths: required,
       renewals: required,
       renewalDays: required,
@@ -180,6 +185,7 @@ describe("patronTypeProblems", () => {
     ["renewals", "0", "99", "-1", "100"],
     ["renewalDays", "1", "365", "0", "366"],
     ["enrolmentFee", "0", "9999.99", "-0.01", "10000"],
+    ["deposit", "0", "99999", "-1", "100000"],
     ["finePerDay", "0", "999.99", "-0.01", "1000"],
     ["reservationsAllowed", "0", "99", "-1", "100"],
     ["pickupDays", "1", "99", "0", "100"],
@@ -245,6 +251,33 @@ describe("patronTypeProblems", () => {
       ).toBe(valid ? undefined : messages.enrolmentFee);
     },
   );
+});
+
+test.each([
+  ["50", true],
+  ["50.0", true],
+  ["50.5", false],
+])(
+  "a deposit is a whole amount (brief 030, step 1): %s is valid: %s",
+  (text, valid) => {
+    expect(
+      patronTypeProblems(addFields, { ...filledAdd, deposit: text }).deposit,
+    ).toBe(valid ? undefined : messages.deposit);
+  },
+);
+
+test("the answer patron_types.invalid_deposit names the field Deposit", () => {
+  expect(
+    fieldOfFailure(
+      {
+        kind: "problem",
+        status: 400,
+        title: "Invalid deposit",
+        code: "patron_types.invalid_deposit",
+      },
+      addFields,
+    ),
+  ).toBe("deposit");
 });
 
 describe("scaledValue", () => {
@@ -403,6 +436,7 @@ test("the Add form sends the name as typed and each number as a JSON number", ()
     name: "  3-book patron  ",
     bookLimit: "3",
     enrolmentFee: "10.50",
+    deposit: "50",
     membershipMonths: "12",
     loanDays: "21",
     renewals: "0",
@@ -412,7 +446,7 @@ test("the Add form sends the name as typed and each number as a JSON number", ()
     pickupDays: "3",
   });
   expect(JSON.stringify(body)).toBe(
-    '{"name":"  3-book patron  ","bookLimit":3,"enrolmentFee":10.5,"membershipMonths":12,"loanDays":21,"renewals":0,"renewalDays":14,"finePerDay":0.1,"reservationsAllowed":0,"pickupDays":3}',
+    '{"name":"  3-book patron  ","bookLimit":3,"enrolmentFee":10.5,"membershipMonths":12,"loanDays":21,"renewals":0,"renewalDays":14,"finePerDay":0.1,"reservationsAllowed":0,"pickupDays":3,"deposit":50}',
   );
 });
 

@@ -29,8 +29,10 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IGetItemUseCase, GetItemUseCase>();
         services.AddScoped<IAddPatronUseCase, AddPatronUseCase>();
+        services.AddScoped<PatronStanding>();
         services.AddScoped<IGetPatronUseCase, GetPatronUseCase>();
         services.AddScoped<IUpdatePatronUseCase, UpdatePatronUseCase>();
+        services.AddScoped<ITerminatePatronUseCase, TerminatePatronUseCase>();
         services.AddScoped<ISearchPatronsUseCase, SearchPatronsUseCase>();
         services.AddScoped<IListPatronTypesUseCase, ListPatronTypesUseCase>();
         services.AddScoped<IAddPatronTypeUseCase, AddPatronTypeUseCase>();
@@ -66,6 +68,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IListPatronCreditsUseCase, ListPatronCreditsUseCase>();
         services.AddScoped<IPayFinesUseCase, PayFinesUseCase>();
         services.AddScoped<IWaiveChargeUseCase, WaiveChargeUseCase>();
+        services.AddScoped<DeferralCleanup>();
+        services.AddScoped<IDeferChargeUseCase, ChargeDeferralUseCase>();
+        services.AddScoped<IUndeferChargeUseCase, ChargeDeferralUseCase>();
         services.AddScoped<IListPatronReservationsUseCase, ListPatronReservationsUseCase>();
         services.AddScoped<IPlaceReservationUseCase, PlaceReservationUseCase>();
         services.AddScoped<ICancelReservationUseCase, CancelReservationUseCase>();

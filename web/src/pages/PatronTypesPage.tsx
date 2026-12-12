@@ -170,6 +170,7 @@ const patronTypeColumns: TableColumn[] = [
     header: "Enrolment fee",
     className: right,
   },
+  { key: "deposit", header: "Deposit", className: right },
   { key: "membershipMonths", header: "Membership" },
   { key: "loanDays", header: "Loan days", className: right },
   { key: "renewals", header: "Renewals", className: right },
@@ -211,6 +212,9 @@ export function PatronTypesTable({
             </TableCell>
             <TableCell className={number}>
               {shownAmount(type.enrolmentFee)}
+            </TableCell>
+            <TableCell className={number}>
+              {shownAmount(type.deposit)}
             </TableCell>
             <TableCell>{shownMembership(type.membershipMonths)}</TableCell>
             <TableCell className={number}>

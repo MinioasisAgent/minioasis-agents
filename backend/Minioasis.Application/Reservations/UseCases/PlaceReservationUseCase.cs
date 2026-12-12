@@ -2,6 +2,7 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Errors;
 using Minioasis.Application.Reservations.Outcomes;
@@ -19,12 +20,13 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// </summary>
 /// <remarks>
 /// The request is checked without a call to Koha (rule 1). Three reads follow, each of which can end the request
-/// before anything is written: the patron (rule 2), the title's copies (rule 3), and the title's current reservations
+/// before anything is written: the patron (rule 2; brief 030, rule 3, which also reads the deposit and the balance), the title's copies (rule 3), and the title's current reservations
 /// (rule 4). Minioasis checks a copy on the shelf itself, because Koha's <c>POST /holds</c> ignores the rule
 /// <c>onshelfholds</c> (decision 3). The gateway then makes the one write, which is never repeated (part 5; EX-010).
 /// </remarks>
 internal sealed class PlaceReservationUseCase(
     IGetPatronGateway patrons,
+    PatronStanding standing,
     IPlaceReservationGateway reservations) : IPlaceReservationUseCase
 {
     public async Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(
@@ -59,6 +61,12 @@ internal sealed class PlaceReservationUseCase(
                 GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
                 _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
             };
+        }
+
+        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron.Patron, cancellationToken);
+        if (refusal is not null)
+        {
+            return Failure(refusal, refusalMetadata);
         }
 
         if (patron.Patron.Expired)

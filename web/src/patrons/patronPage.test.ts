@@ -20,6 +20,14 @@ import {
  */
 
 const record: PatronRecord = {
+  status: {
+    state: "active",
+    suspendedBecause: null,
+    owed: 0,
+    deposit: 0,
+    terminatedOn: null,
+    terminationReason: null,
+  },
   id: "42",
   cardNumber: "123",
   firstName: "Mei Ling",
@@ -45,6 +53,7 @@ const record: PatronRecord = {
 };
 
 const adult: PatronType = {
+  deposit: null,
   id: "ADULT",
   name: "Adult",
   enrolmentFee: 10,
@@ -135,6 +144,15 @@ describe("the summary card (step 1)", () => {
     delete withoutExpired.expired;
     expect(isPatronRecord(withoutExpired)).toBe(false);
     expect(isPatronRecord({ ...record, expired: "false" })).toBe(false);
+  });
+
+  test("a record without a usable status is no usable answer (brief 030)", () => {
+    const withoutStatus: Partial<PatronRecord> = { ...record };
+    delete withoutStatus.status;
+    expect(isPatronRecord(withoutStatus)).toBe(false);
+    expect(
+      isPatronRecord({ ...record, status: { ...record.status, state: "x" } }),
+    ).toBe(false);
   });
 });
 

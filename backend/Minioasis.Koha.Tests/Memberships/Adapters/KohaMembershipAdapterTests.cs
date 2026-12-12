@@ -50,6 +50,32 @@ public sealed class KohaMembershipAdapterTests
         Assert.Null(result.Value!.Booking);
     }
 
+    [Fact]
+    public async Task Brief_030_rule_9_reads_the_number_of_the_attribute_terminated_for_a_rejoin()
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 990, ["type"] = "TERMINATED", ["value"] = "2027-02-01 rules" },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
+
+        Assert.Equal(990, result.Value!.TerminationId);
+        Assert.True(result.Value.IsTerminated);
+    }
+
+    [Fact]
+    public async Task A_patron_without_terminated_is_not_terminated()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(KohaPatrons.FullPatron(51))));
+
+        var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
+
+        Assert.False(result.Value!.IsTerminated);
+    }
+
     public static TheoryData<string, string, object?> UnreadableMemberships => new()
     {
         { "expiry_date null", "expiry_date", null },
@@ -59,6 +85,7 @@ public sealed class KohaMembershipAdapterTests
         { "NEXT_TYPE without a date", "extended_attributes", Attribute(998, "SILVER") },
         { "NEXT_TYPE with a bad date", "extended_attributes", Attribute(998, "SILVER 05/12/2027") },
         { "NEXT_TYPE without an id", "extended_attributes", Attribute(null, "SILVER 2027-12-05") },
+        { "TERMINATED without an id", "extended_attributes", new object[] { new Dictionary<string, object?> { ["type"] = "TERMINATED", ["value"] = "2027-02-01 rules" } } },
     };
 
     /// <summary>A membership that cannot be read is an invalid response, so nothing is written.</summary>
@@ -190,7 +217,7 @@ public sealed class KohaMembershipAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, body)));
 
-        var outcome = await Gateway(host).RemoveBookingAsync(KohaPatrons.Id(51), 998, Token);
+        var outcome = await Gateway(host).RemoveAttributeAsync(KohaPatrons.Id(51), 998, Token);
 
         Assert.Equal(expected, outcome);
         var request = Assert.Single(host.Api.Requests);

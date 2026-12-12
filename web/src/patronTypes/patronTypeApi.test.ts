@@ -18,6 +18,7 @@ const threeBook = {
   reservationsAllowed: 5,
   pickupDays: 3,
   newMembershipEnd: "2027-12-11",
+  deposit: 50,
 };
 
 const notSet = {
@@ -33,6 +34,7 @@ const notSet = {
   reservationsAllowed: null,
   pickupDays: null,
   newMembershipEnd: null,
+  deposit: null,
 };
 
 test("a list whose eight values are numbers or null is usable, an empty one too", () => {
@@ -88,6 +90,8 @@ test.each([
   ["an entry without a name", { id: "GOLD", enrolmentFee: 0 }],
   ["an entry without a fee", { id: "GOLD", name: "Gold" }],
   ["a fine per day as a string", { ...threeBook, finePerDay: "0.5" }],
+  ["a deposit as a string", { ...threeBook, deposit: "50" }],
+  ["no deposit", { ...notSet, deposit: undefined }],
 ])("the answer of an add with %s is no usable answer", (_, data) => {
   expect(isPatronType(data)).toBe(false);
 });

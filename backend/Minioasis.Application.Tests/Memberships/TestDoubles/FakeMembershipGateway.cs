@@ -55,6 +55,7 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
         get; private set;
     }
 
+    /// <summary>The attribute that the last removal named: a booking or the termination.</summary>
     public int? RemovedBooking
     {
         get; private set;
@@ -66,8 +67,12 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     }
 
     /// <summary>A membership of the type <c>GOLD</c> in the library <c>MAIN</c>.</summary>
-    public static StoredMembership Membership(DateOnly expiryDate, string categoryCode = "GOLD", StoredBooking? booking = null) =>
-        new("Tan", "MAIN", categoryCode, expiryDate, booking);
+    public static StoredMembership Membership(
+        DateOnly expiryDate,
+        string categoryCode = "GOLD",
+        StoredBooking? booking = null,
+        int? terminationId = null) =>
+        new("Tan", "MAIN", categoryCode, expiryDate, booking, terminationId);
 
     public Task<MembershipGatewayResult<StoredMembership>> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken)
     {
@@ -110,10 +115,10 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
         return Task.FromResult(UpdateOutcome);
     }
 
-    public Task<MembershipGatewayOutcome> RemoveBookingAsync(PatronId patronId, int bookingId, CancellationToken cancellationToken)
+    public Task<MembershipGatewayOutcome> RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
     {
         Record("remove", patronId);
-        RemovedBooking = bookingId;
+        RemovedBooking = attributeId;
         return Task.FromResult(RemoveOutcome);
     }
 

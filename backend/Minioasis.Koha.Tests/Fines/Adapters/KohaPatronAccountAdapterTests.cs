@@ -23,8 +23,37 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
 
-        Assert.Equal(new PatronAccount(5m, 0.5m), result.Value);
+        Assert.Equal((5m, 0.5m, 4.5m), (result.Value!.Owed, result.Value.UnappliedCredit, result.Value.Balance));
+        Assert.Empty(result.Value.OwedCharges);
         Assert.Equal(new Uri("https://koha.test/api/v1/patrons/42/account"), Assert.Single(host.Api.Requests).Uri);
+    }
+
+    [Fact]
+    public async Task Brief_030_rule_5_reads_what_is_still_owed_on_each_outstanding_charge()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """
+            {"balance":6,"outstanding_credits":{"lines":[],"total":0},
+             "outstanding_debits":{"total":6,"lines":[{"account_line_id":153,"amount":5,"amount_outstanding":4.5},{"account_line_id":154,"amount":1.5,"amount_outstanding":1.5}]}}
+            """)));
+
+        var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
+
+        Assert.Equal(new Dictionary<int, decimal> { [153] = 4.5m, [154] = 1.5m }, result.Value!.OwedCharges);
+    }
+
+    [Theory]
+    [InlineData("""{"outstanding_credits":{"lines":[],"total":0},"outstanding_debits":{"lines":[],"total":5}}""")]
+    [InlineData("""{"balance":5,"outstanding_credits":{"lines":[],"total":0},"outstanding_debits":{"total":5}}""")]
+    [InlineData("""{"balance":5,"outstanding_credits":{"lines":[],"total":0},"outstanding_debits":{"total":5,"lines":[{"amount_outstanding":5}]}}""")]
+    public async Task Brief_030_an_account_without_its_balance_or_readable_charge_lines_is_an_invalid_response(string json)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
+
+        Assert.Equal(FinesGatewayOutcome.InvalidResponse, result.Outcome);
     }
 
     [Fact]

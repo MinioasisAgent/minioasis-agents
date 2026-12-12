@@ -76,10 +76,14 @@ internal static class MembershipRules
             newTypeCost,
             newTypeCost - credit,
             newExpiry,
-            ExpiryChanges: !sameLength);
+            ExpiryChanges: !sameLength,
+            DepositDifference: candidate.DepositOrZero - current.DepositOrZero);
     }
 
-    /// <summary>Rule 6: a renewal starts on the day after the expiration date, or today when the membership has expired.</summary>
-    public static DateOnly RenewalStart(DateOnly expiryDate, DateOnly today) =>
-        IsExpired(expiryDate, today) ? today : expiryDate.AddDays(1);
+    /// <summary>
+    /// Brief 030, rule 9: the deposit to collect, above 0, or to hand back, below 0, when the patron renews with
+    /// <paramref name="chosen"/>; a terminated patron pays the whole deposit again.
+    /// </summary>
+    public static decimal RenewalDepositDifference(PatronCategory current, PatronCategory chosen, bool terminated) =>
+        terminated ? chosen.DepositOrZero : chosen.DepositOrZero - current.DepositOrZero;
 }

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Minioasis.Api.Tests.Patrons.TestDoubles;
 using Minioasis.Api.Tests.Reservations.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
@@ -377,7 +378,7 @@ public sealed class ReservationEndpointsTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), body), body?.ToJsonString());
     }
 
-    private static ApiTestHostFactory HostWith(FakeReservationGateways koha) =>
+    private static ApiTestHostFactory HostWith(FakeReservationGateways koha, FakeStandingGateways? standing = null) =>
         new(services =>
         {
             services.RemoveAll<IGetPatronGateway>();
@@ -390,6 +391,7 @@ public sealed class ReservationEndpointsTests
             services.AddSingleton<IPlaceReservationGateway>(koha);
             services.AddSingleton<ICancelReservationGateway>(koha);
             services.AddSingleton<IListReadyReservationsGateway>(koha);
+            services.AddStanding(standing ?? new());
         });
 
     private static Task<HttpResponseMessage> PlaceAsync(ApiTestHostFactory factory, string id, string body)

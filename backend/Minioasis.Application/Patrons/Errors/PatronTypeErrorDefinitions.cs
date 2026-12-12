@@ -41,6 +41,10 @@ public static class PatronTypeErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidPickupDays =
         new("patron_types.invalid_pickup_days", ApplicationErrorCategory.Validation);
 
+    /// <summary>A deposit that is not a whole number from 0 to 99999 (brief 030, part 3).</summary>
+    public static readonly ApplicationErrorDefinition InvalidDeposit =
+        new("patron_types.invalid_deposit", ApplicationErrorCategory.Validation);
+
     public static readonly ApplicationErrorDefinition NameTaken =
         new("patron_types.name_taken", ApplicationErrorCategory.Conflict);
 

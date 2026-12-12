@@ -23,6 +23,7 @@ internal sealed record UpgradeOptionsBody(
                 null => null,
                 UpgradeUnavailableReason.Expired => "expired",
                 UpgradeUnavailableReason.TypeBooked => "type_booked",
+                UpgradeUnavailableReason.Terminated => "terminated",
                 _ => throw new ArgumentOutOfRangeException(nameof(response), response.UnavailableBecause, "No such reason."),
             },
             response.BookedPatronTypeId,

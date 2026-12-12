@@ -32,10 +32,10 @@ public sealed class RenewalUseCaseTests
         Assert.Equal("GOLD", result.Value!.LastTermPatronTypeId);
         Assert.Equal(
             [
-                new RenewalOptionResponse("GOLD", "A Gold", Start, new DateOnly(2028, 6, 28), 100m, null),
-                new RenewalOptionResponse("PLAT", "B Platinum", Start, new DateOnly(2028, 6, 28), 150m, Start),
-                new RenewalOptionResponse("SILVER", "C Silver", Start, new DateOnly(2028, 6, 28), 50m, Start),
-                new RenewalOptionResponse("MONTH", "D Monthly", Start, new DateOnly(2027, 7, 29), 10m, Start),
+                new RenewalOptionResponse("GOLD", "A Gold", Start, new DateOnly(2028, 6, 28), 100m, null, 0m),
+                new RenewalOptionResponse("PLAT", "B Platinum", Start, new DateOnly(2028, 6, 28), 150m, Start, 30m),
+                new RenewalOptionResponse("SILVER", "C Silver", Start, new DateOnly(2028, 6, 28), 50m, Start, -20m),
+                new RenewalOptionResponse("MONTH", "D Monthly", Start, new DateOnly(2027, 7, 29), 10m, Start, -50m),
             ],
             result.Value.Options);
         Assert.Equal(0, gateway.Writes);
@@ -300,6 +300,78 @@ public sealed class RenewalUseCaseTests
         Assert.Same(PatronErrorDefinitions.NotFound, renewal.Error!.Definition);
         Assert.Equal(0, gateway.Writes);
     }
+
+    [Fact]
+    public async Task Rule_030_9_options_of_a_terminated_patron_start_today_and_carry_the_whole_deposit()
+    {
+        var gateway = Terminated(Expiry);
+
+        var result = await ListAsync(gateway);
+
+        var today = LibraryCalendars.Today;
+        Assert.All(result.Value!.Options, option => Assert.Equal(today, option.Start));
+        Assert.Equal([null, today, today, today], result.Value.Options.Select(option => option.TypeChangesOn));
+        Assert.Equal([50m, 80m, 30m, 0m], result.Value.Options.Select(option => option.DepositDifference));
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_030_8_a_terminated_patron_rejoins_today_with_the_new_type_and_the_termination_is_deleted_before_the_payment()
+    {
+        var gateway = Terminated(Expiry);
+
+        var result = await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
+
+        Assert.Equal(new RenewalResponse(new DateOnly(2027, 12, 11), null, null, 50m, MembershipPayment.Recorded, null), result.Value);
+        Assert.Equal(["read", "charge", "update", "remove", "pay"], gateway.Calls);
+        Assert.Equal(new MembershipUpdate("SILVER", new DateOnly(2027, 12, 11), LibraryCalendars.Today), gateway.Updated!.Value.Update);
+        Assert.Equal(77, gateway.RemovedBooking);
+    }
+
+    [Fact]
+    public async Task Rule_030_8_a_terminated_patron_rejoins_with_the_same_type_when_the_fee_is_0()
+    {
+        var free = Gold with
+        {
+            EnrolmentFee = 0m
+        };
+        var gateway = Terminated(Expiry);
+
+        var result = await RenewAsync(gateway, "GOLD", 0m, "2027-06-29", [free]);
+
+        Assert.Equal(new RenewalResponse(new DateOnly(2027, 12, 11), null, null, 0m, MembershipPayment.None, null), result.Value);
+        Assert.Equal(["read", "update", "remove"], gateway.Calls);
+    }
+
+    [Fact]
+    public async Task Part_030_5_when_deleting_the_termination_fails_the_renewal_stops_there_and_records_no_payment()
+    {
+        var gateway = Terminated(Expiry);
+        gateway.RemoveOutcome = MembershipGatewayOutcome.Unavailable;
+
+        var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
+
+        Assert.Equal(new RenewalResponse(new DateOnly(2027, 12, 11), null, null, 100m, MembershipPayment.NotConfirmed, RenewalStep.Termination), result.Value);
+        Assert.Equal(["read", "charge", "update", "remove"], gateway.Calls);
+    }
+
+    [Fact]
+    public async Task Part_030_5_when_the_new_term_fails_for_a_terminated_patron_the_termination_stays()
+    {
+        var gateway = Terminated(Expiry);
+        gateway.UpdateOutcome = MembershipGatewayOutcome.Unavailable;
+
+        var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
+
+        Assert.Equal(RenewalStep.Membership, result.Value!.StoppedAt);
+        Assert.Equal(["read", "charge", "update"], gateway.Calls);
+    }
+
+    private static FakeMembershipGateway Terminated(DateOnly expiryDate) =>
+        new()
+        {
+            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(expiryDate, "GOLD", terminationId: 77))
+        };
 
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null) =>
         new()

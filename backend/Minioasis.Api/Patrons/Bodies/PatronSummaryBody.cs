@@ -19,7 +19,8 @@ internal sealed record PatronSummaryBody(
     string? DateEnrolled,
     string? ExpiryDate,
     bool Expired,
-    string? Note)
+    string? Note,
+    string State)
 {
     public static PatronSummaryBody From(PatronSummaryResponse response)
     {
@@ -42,6 +43,7 @@ internal sealed record PatronSummaryBody(
             response.DateEnrolled,
             response.ExpiryDate,
             response.Expired,
-            response.Note);
+            response.Note,
+            PatronStatusBody.StateName(response.State));
     }
 }

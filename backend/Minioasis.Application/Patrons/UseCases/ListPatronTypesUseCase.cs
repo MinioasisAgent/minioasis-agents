@@ -66,7 +66,8 @@ internal sealed class ListPatronTypesUseCase(
             limits.FinePerDay,
             limits.ReservationsAllowed,
             limits.PickupDays,
-            PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate);
+            PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate,
+            category.Deposit);
 
     private static ApplicationResult<IReadOnlyList<PatronTypeResponse>> Failure(ListOutcome outcome) =>
         ApplicationResult<IReadOnlyList<PatronTypeResponse>>.Failure(

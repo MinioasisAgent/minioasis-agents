@@ -25,7 +25,7 @@ public sealed class GetPatronFinesUseCaseTests
     [Fact]
     public async Task Rule_2_returns_the_amount_owed_and_the_unapplied_credit_rounded_and_reads_no_rule_without_a_late_loan()
     {
-        var account = new FakePatronAccountGateway { Account = FinesGatewayResult<PatronAccount>.Read(new PatronAccount(5.005m, 0.333m)) };
+        var account = new FakePatronAccountGateway { Account = FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(5.005m, 0.333m)) };
         var estimates = new FakeFineEstimateGateway();
 
         var result = await ExecuteAsync(account, estimates, Loan("2026-12-11T23:59:00+08:00"));
@@ -161,6 +161,31 @@ public sealed class GetPatronFinesUseCaseTests
         var result = await ExecuteAsync(new FakePatronAccountGateway(), estimates, Loan("2026-12-01T23:59:00+08:00"));
 
         Assert.Equal(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
+    }
+
+    [Fact]
+    public async Task Step_030_7_deferred_owed_sums_what_the_deferred_charges_still_owe_and_ignores_settled_and_foreign_charges()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Account = FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(
+                6.5m,
+                0m,
+                owedCharges: new Dictionary<int, decimal> { [153] = 1.255m, [154] = 2m, [155] = 3.245m })),
+        };
+
+        var result = await new GetPatronFinesUseCase(
+                new FinesPatronReader(
+                    FinesPatrons.Patron(deferrals: [new(7, 153), new(8, 153), new(9, 155), new(10, 999)]),
+                    FinesPatrons.Categories()),
+                account,
+                new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed([])),
+                new FakeFineEstimateGateway(),
+                new FixedTimeProvider(Now))
+            .ExecuteAsync(new GetPatronFinesRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(4.5m, result.Value!.DeferredOwed);
+        Assert.Equal(6.5m, result.Value.Owed);
     }
 
     private static CurrentLoan Loan(string dueAt, int itemId = 232) =>

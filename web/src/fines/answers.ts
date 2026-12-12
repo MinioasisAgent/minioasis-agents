@@ -62,6 +62,7 @@ export function isPatronFines(data: unknown): data is PatronFines {
     isAmount(data.owed) &&
     isAmount(data.unappliedCredit) &&
     isAmount(data.lateBooksEstimate) &&
+    isAmount(data.deferredOwed) &&
     Array.isArray(data.lateBooks) &&
     data.lateBooks.every(isLateBook)
   );
@@ -77,7 +78,8 @@ function isCharge(data: unknown): data is Charge {
     isTextOrNull(data.title) &&
     isTextOrNull(data.barcode) &&
     isAmount(data.amount) &&
-    isAmount(data.owed)
+    isAmount(data.owed) &&
+    typeof data.deferred === "boolean"
   );
 }
 

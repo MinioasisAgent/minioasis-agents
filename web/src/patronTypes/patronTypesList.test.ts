@@ -11,6 +11,7 @@ import {
 } from "./patronTypesList";
 
 const saved: PatronType = {
+  deposit: null,
   id: "3BOOKMEMBE",
   name: "3-book patron",
   enrolmentFee: 10,
