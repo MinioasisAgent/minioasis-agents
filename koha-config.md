@@ -38,7 +38,6 @@ Needed by brief 003 (`docs/briefs/003-add-member.md`).
 | System preference `RequirePaymentType` | Administration, System preferences | Don't require | Minioasis records the payment of the enrolment fee without a payment type. With the preference on, Koha refuses such a payment (Koha's source, `Koha/REST/V1/Patrons/Account.pm`, `add_credit`; not tried), and every new member of a type with a fee would owe the fee. |
 | System preference `ExtendedPatronAttributes` | Administration, System preferences | Enable | It turns patron attributes on, which hold the IC. |
 | Patron attribute type `IC` | Administration, Patron attribute types | Code exactly `IC`; "Unique identifier" ticked; "Repeatable" not ticked | It holds the member's IC. "Unique identifier" makes Koha refuse a second member with the same IC, which is the only protection against adding a member twice. |
-| The groups | Administration, Authorized values, category `Bsort1` | One authorised value for each group, for example the value `FAMILY` with the description "Family" | Minioasis offers these as the "Group" list and stores the chosen value in the patron field `statistics_1`. With no value, staff cannot add a member. |
 | The member types | Administration, Patron categories | One patron category for each member type, with its enrolment fee. Its category type is not "Staff". | Minioasis offers these as the "Member type" list. With none, staff cannot add a member. Staff create them in Minioasis (brief 004). |
 | The service account's patron category | The patron's record | A category of the type "Staff" | Minioasis leaves categories of the type "Staff" out of the member types (the maintainer's decision, 2026-12-04), so the service account's own category is never offered to staff. |
 | The present members | Imported before production use | Each with its card number as a plain number without leading zeros, and its IC in the attribute `IC`, in upper case and without spaces or hyphens | Koha continues the card numbers from the highest number that it holds, and recognizes a returning member only by an IC in this form. |
@@ -72,7 +71,7 @@ These preferences decide what the overdue fine does in Koha. Minioasis works wit
 
 | System preference | Effect |
 | --- | --- |
-| `noissuescharge` | Koha refuses a loan to a member who owes more than this amount (section 2). Unpaid overdue fines count toward it. Koha's default is 5 (Koha's source at `v26.11.00`, `installer/data/mysql/mandatory/sysprefs.sql`), and the test Koha has the value 5 (read on 2026-12-04). A patron category can have its own amount, which replaces the preference for its members (`Koha/Patron.pm`, `is_patron_inside_charge_limits`); Koha's REST API sets it only when a category is created, and Minioasis does not send it. |
+| `noissuescharge` | Koha refuses a loan to a member who owes more than this amount (section 2). Unpaid overdue fines count toward it. Koha's default is 5 (Koha's source at `v26.11.00`, `installer/data/mysql/mandatory/sysprefs.sql`), and the test Koha has the value 5 (read on 2026-12-04). A patron category can have its own amount, which replaces the preference for its members (`Koha/Patron.pm`, `is_patron_inside_charge_limits`); Koha's REST API sets it only when a category is created. Since brief 030 it holds the deposit of the patron type (section 12). |
 | `finesMode` and `CalculateFinesOnReturn`, and Koha's scheduled job `fines.pl` | Whether and when Koha adds an overdue fine to a member's account. Section 9 sets them (brief 022). |
 | `MaxFine` | The highest total of overdue fines that one member can owe. Koha's default is empty, which means no maximum. |
 | `ManualRenewalPeriodBase` | Whether the renewal days of a member type count from the loan's due date or from the day of the renewal. |
@@ -91,7 +90,7 @@ Minioasis refuses every loan that Koha would allow only after a confirmation (br
 
 | System preference | Effect in Minioasis |
 | --- | --- |
-| `AllFinesNeedOverride` | On: a member who owes any amount is refused. Off: only a debt above `noissuescharge` is refused. |
+| `AllFinesNeedOverride` | Section 12 requires "Don't require". On, a member who owes any amount would be refused. |
 | `CheckPrevCheckout` | On: a member who borrowed the same title before is refused. |
 | `CircConfirmItemParts` | On: a book with accompanying materials is refused. |
 | `AllowMultipleIssuesOnABiblio` | Off: a member cannot borrow a second copy of a title. |
@@ -123,7 +122,7 @@ Needed by brief 009 (`docs/briefs/009-edit-member.md`).
 | What | Where in Koha | Required value | Why |
 | --- | --- | --- | --- |
 | System preference `FeeOnChangePatronCategory` | Administration, System preferences | Don't charge | When staff change a member's type, Koha would otherwise charge the new type's enrolment fee, and nobody would see or record it in Minioasis. The maintainer decided on 2026-12-08 that a change of type charges no fee. |
-| Patron attribute types | Administration, Patron attribute types | `IC` is the only one | An edit replaces all of a member's patron attributes with the IC (brief 009, part 4). A second attribute type would lose its values at each edit. |
+| Patron attribute types | Administration, Patron attribute types | `IC` and the three types of section 12, and no other | Since brief 028, an edit keeps every attribute other than the IC unchanged. An attribute type that no brief names is never shown in Minioasis. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-08): with `FeeOnChangePatronCategory` on, as the test Koha has it today, moving a member from `FREE` to `SPIKE` left the member owing 30. The maintainer turns it off in the test Koha and in production Koha.
 
@@ -152,7 +151,7 @@ Koha's circulation rules decide how often a loan can be renewed and for how long
 
 | Setting | Effect |
 | --- | --- |
-| `FineNoRenewals` | Koha refuses a renewal when the patron owes more than this amount. Koha's default is 100. |
+| `FineNoRenewals` | Section 12 requires it empty. Koha would otherwise refuse a renewal when the patron owes more than this amount (Koha's default 100). |
 | `RestrictionBlockRenewing` | On: Koha refuses a renewal while the patron has a restriction. Koha's default is off. |
 | `OverduesBlockRenewing` | "block": Koha refuses every renewal while the patron has any overdue book. "allow", Koha's default, and "blockitem" change nothing, because Minioasis refuses an overdue loan itself (brief 021, rule 4). |
 | The rental charge of an item type (Administration, Item types) | Above 0: Koha charges the patron again at each renewal. Minioasis does not show it. |
@@ -198,7 +197,7 @@ Needed by brief 023 (`docs/briefs/023-reservations.md`). Section 5 already requi
 | System preference `ExpireReservesMaxPickUpDelay` | The same | Allow | Koha's nightly job cancels a reservation that is ready for pickup after its last day. |
 | System preference `ExpireReservesAutoFill` | The same | Do | When the nightly job cancels such a reservation, Koha sets the book aside for the next patron in the queue. |
 | System preference `ExpireReservesMaxPickUpDelayCharge` | The same | 0 | A patron who does not collect a book is not charged. |
-| System preference `maxoutstanding` | The same | The maintainer's choice | Koha refuses a reservation when the patron owes more than this amount (Koha's default 5), and Minioasis shows "Patron owes money". An unpaid enrolment fee counts. |
+| System preference `maxoutstanding` | The same | Empty (section 12) | Koha would otherwise refuse a reservation when the patron owes more than this amount (Koha's default 5). Minioasis refuses a reservation for a patron who owes at least the deposit (brief 030). |
 | The nightly job `cancel_expired_holds.pl` | The server's daily cron | Runs every day | The Debian package's daily cron (`debian/koha-core.koha-common.cron.daily`) runs it for every enabled Koha. Without it, a reservation that is ready for pickup is never cancelled. |
 
 Confirmed in Koha's source at `v26.11.00`: `Koha/REST/V1/Holds.pm`, `C4/Reserves.pm` (`CanItemBeReserved`, `CancelExpiredReserves`), `Koha/Hold.pm` (`cancel`, `set_waiting`), and the defaults in `installer/data/mysql/mandatory/sysprefs.sql`. On the test Koha (2026-12-11), `HoldsAutoFill` is on; the default rule has "Holds per record" 1 and "Holds allowed (total)" 10; `ReservesMaxPickUpDelay` is 7; and `ExpireReservesMaxPickUpDelay` and `ExpireReservesAutoFill` are off. Confirmed on the test Koha (2026-12-11) by a spike and by the check of brief 023: `POST /holds` placed a reservation while a copy was on the shelf (decision 3); it placed one for an expired patron, so Minioasis checks rule 2 itself; it refused with 403 and the error "Hold cannot be placed. Reason: tooManyReserves" when the patron type allowed 1 reservation, and "Reason: tooManyHoldsForThisRecord" for a second reservation of a title; it answered 500, not 404, for a title that does not exist; a return set the book aside with the last day 4 days after the day it was set aside, from the patron type's `holds_pickup_period` 4, although `ReservesMaxPickUpDelay` is 7; and a check-out of that book to its patron filled the reservation. The check did not set `ExpireReservesMaxPickUpDelay` or `ExpireReservesAutoFill`, because Koha's REST API cannot set a system preference; they matter only to the nightly job, which the check does not run. Whether the test Koha's server runs the nightly job is not known.
@@ -213,3 +212,24 @@ Needed by brief 026 (`docs/briefs/026-catalogue-lists.md`).
 | The vendors of the type `Publisher` and of the type `Source` | Acquisitions, Vendors | Staff keep them on the page "Catalogue lists". The maintainer does not edit them in Koha. | A vendor of another type never appears in Minioasis. A vendor that the maintainer gives one of these two types appears in its list. |
 
 Confirmed on the test Koha (Koha 26.11, 2026-12-11): the service account created, filtered by `type` and `name`, paged with `X-Total-Count`, and deleted vendors. The test Koha held no vendor before the check and holds none after it.
+
+## 12. Membership, deposit, and the patron's status
+
+Needed by brief 028 (`docs/briefs/028-membership-dates.md`), brief 029 (`docs/briefs/029-upgrade-and-renew-membership.md`), and brief 030 (`docs/briefs/030-deposit-and-patron-status.md`). The maintainer sets these in production Koha only when these briefs are transferred, because Minioasis must already refuse services to a suspended patron when Koha stops doing so.
+
+| What | Where in Koha | Required value | Why |
+| --- | --- | --- | --- |
+| System preference `AllFinesNeedOverride` | Administration, System preferences | Don't require | A patron who owes less than the deposit may borrow (brief 030). With the preference on, Minioasis refuses every loan to a patron who owes any amount (section 4). |
+| System preferences `FineNoRenewals` and `maxoutstanding` | Administration, System preferences | Empty | Minioasis refuses a loan renewal and a reservation for a patron who owes at least the deposit (brief 030, rule 3). An empty value makes Koha skip its own check (`C4/Circulation.pm`, `CanBookBeRenewed`; `Koha/Patron.pm`, `can_place_holds`). |
+| The enrollment period of each patron type | Administration, Patron categories | 1 month or 12 months | Minioasis offers only these two lengths, a month of 30 days and a year of 365 days (brief 028). A type with another length is shown as "Not usable". |
+| The checkout charge limit of each patron type | Administration, Patron categories | The deposit of the type | Minioasis reads it as the deposit (brief 030, rule 1), and Koha refuses a loan when the patron owes more than it. A type that Minioasis creates gets it from the form. |
+| The fine amount of each patron type | Administration, Circulation and fine rules | Do not change it once set | Koha charges the rate that applies on the day of the return, so a change alters the fines of every book on loan (brief 028, decision 4). |
+| Debit type `UPGRADE` | Administration, Debit types | Code `UPGRADE`, description "Membership upgrade fee" | Minioasis charges an upgrade with it (brief 029, rule 5). A renewal uses Koha's built-in `ACCOUNT_RENEW`. |
+| Patron attribute type `TERMINATED` | Administration, Patron attribute types | Not repeatable, not unique | It marks a terminated patron, with the date and the reason (brief 030, rule 6). |
+| Patron attribute type `NEXT_TYPE` | Administration, Patron attribute types | Not repeatable, not unique | It holds the patron type booked at a renewal and the day it starts (brief 029, rule 8). |
+| Patron attribute type `DEFERRED` | Administration, Patron attribute types | Repeatable, not unique | It holds the number of each deferred charge (brief 030, rule 5). |
+| System preference `FeeOnChangePatronCategory` | Administration, System preferences | Don't charge (section 6) | Minioasis charges an upgrade itself, and a booked type switches without a fee. |
+
+After brief 028 is transferred, the maintainer may delete the values of the authorised value category `Bsort1`. Minioasis no longer reads them, and the values stored in patrons' `statistics_1` stay unchanged.
+
+Confirmed in Koha's source at `v26.11.00`: `Koha/Patron/Category.pm` (`get_expiry_date`), `Koha/Patron.pm` (`is_expired`, `is_patron_inside_charge_limits`), and `Koha/REST/V1/Patrons/Account.pm` (`add_debit`, which accepts any existing debit type). On the test Koha (Koha 26.11, 2026-12-12, read only): `AllFinesNeedOverride` 1, `FineNoRenewals` 100, `maxoutstanding` 5, `FeeOnChangePatronCategory` 0; every patron type except `TEST` has the enrollment period 12 and no checkout charge limit; `GET /patrons` answered with `account_balance` embedded; `GET /patrons/1/restrictions` answered 404. Not yet tried: a category created with `no_issues_charge`, and a debit of the type `UPGRADE` or `ACCOUNT_RENEW` through the API.
