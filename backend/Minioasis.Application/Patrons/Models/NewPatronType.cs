@@ -5,7 +5,7 @@ namespace Minioasis.Application.Patrons.Models;
 
 /// <summary>
 /// A patron type to add: the name without the white space around it, the enrolment fee, the membership length, and
-/// the seven limits, each valid by the field rules of brief 004, part 3, and brief 023, part 2, step 10.
+/// the seven limits, each valid by the field rules of brief 004, part 3, brief 023, part 2, step 10, and brief 028, rule 7.
 /// </summary>
 public sealed record NewPatronType
 {
@@ -75,7 +75,9 @@ public sealed record NewPatronType
             return false;
         }
 
-        if (!NumberLiteral.TryReadWholeNumber(request.MembershipMonths, 1, 120, out var membershipMonths))
+        // Brief 028, rule 7: a month of 30 days or a year of 365 days.
+        if (!NumberLiteral.TryReadWholeNumber(request.MembershipMonths, 1, 12, out var membershipMonths)
+            || membershipMonths is not (1 or 12))
         {
             invalidField = PatronTypeField.MembershipMonths;
             return false;

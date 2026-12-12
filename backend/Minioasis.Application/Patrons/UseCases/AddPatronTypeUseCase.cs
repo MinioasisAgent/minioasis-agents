@@ -22,7 +22,8 @@ namespace Minioasis.Application.Patrons.UseCases;
 internal sealed class AddPatronTypeUseCase(
     IListPatronCategoriesGateway categories,
     IAddPatronCategoryGateway patronCategories,
-    ISetPatronTypeLimitsGateway limits) : IAddPatronTypeUseCase
+    ISetPatronTypeLimitsGateway limits,
+    LibraryCalendar calendar) : IAddPatronTypeUseCase
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -75,7 +76,8 @@ internal sealed class AddPatronTypeUseCase(
             patronType.Limits.RenewalDays,
             patronType.Limits.FinePerDay,
             patronType.Limits.ReservationsAllowed,
-            patronType.Limits.PickupDays));
+            patronType.Limits.PickupDays,
+            PatronMembership.StartingOn(calendar.Today(), patronType.MembershipMonths)?.ExpiryDate));
     }
 
     private static ApplicationResult<PatronTypeResponse> Failure(ApplicationErrorDefinition definition) =>

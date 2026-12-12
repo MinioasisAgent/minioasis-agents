@@ -19,10 +19,7 @@ internal static class KohaPatrons
         FirstName = SubmittedField.Of("Mei Ling"),
         LastName = SubmittedField.Of("Tan"),
         ChineseName = SubmittedField.Of("陈美玲"),
-        DateEnrolled = SubmittedField.Of("2026-12-04"),
-        ExpiryDate = SubmittedField.Of("2027-12-04"),
         PatronTypeId = SubmittedField.Of("M3"),
-        GroupId = SubmittedField.Of("FAMILY"),
         Gender = SubmittedField.Of("female"),
         Ic = SubmittedField.Of("900101-01-1234"),
         Mobile = SubmittedField.Of("012-345 6789"),
@@ -57,6 +54,18 @@ internal static class KohaPatrons
             $"The test request is not valid: {error?.Code}.");
         return patron;
     }
+
+    /// <summary>The fields of an edit: those of <see cref="Valid"/>, or of <paramref name="request"/>.</summary>
+    public static PatronDetails Details(AddPatronRequest? request = null)
+    {
+        Assert.True(
+            PatronDetails.TryCreate(request ?? Valid(), out var details, out var error),
+            $"The test request is not valid: {error?.Code}.");
+        return details;
+    }
+
+    /// <summary>A membership far from the day the test runs, as the add sends it.</summary>
+    public static PatronMembership Membership { get; } = new(new DateOnly(1987, 3, 29), new DateOnly(2093, 11, 17));
 
     public static PatronId Id(int value)
     {
@@ -133,18 +142,15 @@ internal static class KohaPatrons
 
     /// <summary>
     /// A valid request for the tests of behavior 18, whose every searched value is one that a log line cannot hold by
-    /// chance. Each text holds the marker <c>Zqx18</c>; each date is far from the day the test runs; the patron type and
-    /// the gender are codes that the tests do not search for.
+    /// chance. Each text holds the marker <c>Zqx18</c>; the patron type and the gender are codes that the tests do not
+    /// search for. <see cref="Membership"/> holds dates far from the day the test runs.
     /// </summary>
     public static AddPatronRequest Distinctive() => new()
     {
         FirstName = SubmittedField.Of("Zqx18FirstName"),
         LastName = SubmittedField.Of("Zqx18LastName"),
         ChineseName = SubmittedField.Of("Zqx18陈美玲"),
-        DateEnrolled = SubmittedField.Of("1987-03-29"),
-        ExpiryDate = SubmittedField.Of("2093-11-17"),
         PatronTypeId = SubmittedField.Of("M3"),
-        GroupId = SubmittedField.Of("Zqx18Group"),
         Gender = SubmittedField.Of("female"),
         Ic = SubmittedField.Of("Zqx18-Ic-907315"),
         Mobile = SubmittedField.Of("Zqx18 Mobile 6127"),

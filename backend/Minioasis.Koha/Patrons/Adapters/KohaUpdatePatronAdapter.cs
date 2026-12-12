@@ -9,7 +9,6 @@ using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
-using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -18,14 +17,16 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Reads a patron's category and library (<c>getPatron</c>) and changes the patron (<c>updatePatron</c>), and
-/// translates Koha's answers (brief 009, part 3; ER-010). The change is sent one time and is never repeated (EX-010).
+/// Reads the patron with its extended attributes (<c>getPatron</c>) and changes the patron (<c>updatePatron</c>), and
+/// translates Koha's answers (brief 009, part 3; brief 028, rule 4; ER-010). The change is sent one time and is never
+/// repeated (EX-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by the generated client. The generated <c>updatePatron</c> writes its body with
 /// the serializer settings of the add, which leave out every property that is <c>null</c>; rule 5 needs each empty
-/// optional field sent as <c>null</c>, so that Koha clears it. The generated <c>getPatron</c> would read the whole answer
-/// into the generated <c>Patron</c> type, where only two fields are needed. The paths, methods, and fields come from
+/// optional field sent as <c>null</c>, so that Koha clears it. The generated <c>getPatron</c> cannot send
+/// <c>x-koha-embed</c>, and would read the whole answer into the generated <c>Patron</c> type, where only the fields
+/// that the edit sends back are needed. The paths, methods, and fields come from
 /// <c>getPatron</c> and <c>updatePatron</c> in <c>contracts/patrons.openapi.json</c> (EX-001). No log line holds a field
 /// of the patron or Koha's error text, which can repeat the IC (brief 003, part 3, "Logging").
 /// </remarks>
@@ -45,6 +46,7 @@ internal sealed partial class KohaUpdatePatronAdapter(
 
         using var request = new HttpRequestMessage(HttpMethod.Get, PatronUri(patronId));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Add(KohaPatronJson.EmbedHeader, KohaPatronJson.ExtendedAttributes);
 
         try
         {
@@ -79,17 +81,17 @@ internal sealed partial class KohaUpdatePatronAdapter(
 
     public async Task<UpdatePatronOutcome> UpdatePatronAsync(
         PatronId patronId,
-        NewPatron patron,
-        string libraryCode,
+        PatronDetails details,
+        StoredPatron stored,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(patron);
-        ArgumentException.ThrowIfNullOrEmpty(libraryCode);
+        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(stored);
 
         using var request = new HttpRequestMessage(HttpMethod.Put, PatronUri(patronId))
         {
-            Content = new StringContent(ToPatron(patron, libraryCode).ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = new StringContent(ToPatron(details, stored).ToJsonString(), Encoding.UTF8, "application/json"),
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
@@ -127,46 +129,56 @@ internal sealed partial class KohaUpdatePatronAdapter(
     }
 
     /// <summary>
-    /// The body of rule 5, and no other field: the mapping of brief 003, part 3, without <c>userid</c>, with each absent
-    /// optional field as <c>null</c>; <c>preferred_name</c> as the first name; the IC as the one extended attribute; and
-    /// the patron's current library. Koha therefore keeps the card number and <c>userid</c>.
+    /// The body of brief 009, rule 5, and no other field: the mapping of brief 003, part 3, without <c>userid</c>, with
+    /// each absent optional field as <c>null</c>; <c>preferred_name</c> as the first name; and the patron's current
+    /// library. The category, both dates, and <c>statistics_1</c> are sent as Koha holds them, and the extended
+    /// attributes are every stored attribute other than the IC, followed by the new IC (brief 028, rule 4): Koha
+    /// replaces all of a patron's attributes with the ones sent. Koha therefore keeps the card number and <c>userid</c>.
     /// </summary>
-    private static JsonObject ToPatron(NewPatron patron, string libraryCode) => new()
+    private static JsonObject ToPatron(PatronDetails details, StoredPatron stored)
     {
-        ["firstname"] = patron.FirstName,
-        ["surname"] = patron.LastName,
-        ["other_name"] = patron.ChineseName,
-        ["date_enrolled"] = Date(patron.DateEnrolled),
-        ["expiry_date"] = Date(patron.ExpiryDate),
-        ["category_id"] = patron.PatronTypeId,
-        ["statistics_1"] = patron.GroupId,
-        ["gender"] = patron.Gender == PatronGender.Male ? "M" : "F",
-        ["extended_attributes"] = new JsonArray(new JsonObject
+        var attributes = new JsonArray();
+        foreach (var attribute in stored.Attributes.Where(attribute => attribute.Type != KohaPatronAttributeTypes.Ic))
         {
-            ["type"] = KohaPatronAttributeTypes.Ic,
-            ["value"] = patron.Ic,
-        }),
-        ["phone"] = patron.Mobile,
-        ["email"] = patron.Email,
-        ["address"] = patron.AddressLine1,
-        ["address2"] = patron.AddressLine2,
-        ["city"] = patron.City,
-        ["state"] = patron.State,
-        ["postal_code"] = patron.Postcode,
-        ["country"] = patron.Country,
-        ["staff_notes"] = patron.Note,
-        ["preferred_name"] = patron.FirstName,
-        ["library_id"] = libraryCode,
-    };
+            attributes.Add(new JsonObject { ["type"] = attribute.Type, ["value"] = attribute.Value });
+        }
 
-    private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        attributes.Add(new JsonObject { ["type"] = KohaPatronAttributeTypes.Ic, ["value"] = details.Ic });
+
+        return new JsonObject
+        {
+            ["firstname"] = details.FirstName,
+            ["surname"] = details.LastName,
+            ["other_name"] = details.ChineseName,
+            ["date_enrolled"] = stored.DateEnrolled,
+            ["expiry_date"] = stored.ExpiryDate,
+            ["category_id"] = stored.CategoryCode,
+            ["statistics_1"] = stored.Group,
+            ["gender"] = details.Gender == PatronGender.Male ? "M" : "F",
+            ["extended_attributes"] = attributes,
+            ["phone"] = details.Mobile,
+            ["email"] = details.Email,
+            ["address"] = details.AddressLine1,
+            ["address2"] = details.AddressLine2,
+            ["city"] = details.City,
+            ["state"] = details.State,
+            ["postal_code"] = details.Postcode,
+            ["country"] = details.Country,
+            ["staff_notes"] = details.Note,
+            ["preferred_name"] = details.FirstName,
+            ["library_id"] = stored.LibraryCode,
+        };
+    }
 
     private Uri PatronUri(PatronId patronId) => new(options.Value.ApiBaseAddress, $"patrons/{patronId}");
 
     /// <summary>
     /// A JSON object whose <c>patron_id</c> is the requested number, with <c>category_id</c> and <c>library_id</c> as
-    /// strings that are not empty, is the patron. Any other answer is an invalid response: without the category, rule 4
-    /// cannot be checked, and without the library, the change cannot keep it.
+    /// strings that are not empty, <c>date_enrolled</c>, <c>expiry_date</c>, and <c>statistics_1</c> each as a string or
+    /// <c>null</c>, and <c>extended_attributes</c> as an array of objects whose <c>type</c> and <c>value</c> are
+    /// strings, is the patron. Any other answer is an invalid response, and nothing is written: without the category,
+    /// brief 009, rule 4, cannot be checked, and a value that cannot be read could not be sent back unchanged (brief
+    /// 028, rule 4).
     /// </summary>
     private static StoredPatron? ReadStoredPatron(JsonDocument? answer, PatronId patronId)
     {
@@ -182,8 +194,60 @@ internal sealed partial class KohaUpdatePatronAdapter(
             && number == patronId.Value
             && ReadableJson.Text(properties, "category_id") is { Length: > 0 } categoryCode
             && ReadableJson.Text(properties, "library_id") is { Length: > 0 } libraryCode
-                ? new StoredPatron(categoryCode, libraryCode)
+            && TryTextOrNull(properties, "date_enrolled", out var dateEnrolled)
+            && TryTextOrNull(properties, "expiry_date", out var expiryDate)
+            && TryTextOrNull(properties, "statistics_1", out var group)
+            && TryAttributes(properties, out var attributes)
+                ? new StoredPatron(categoryCode, libraryCode, dateEnrolled, expiryDate, group, attributes)
                 : null;
+    }
+
+    /// <summary>Whether the property is present and is <c>null</c> or a string that can be read.</summary>
+    private static bool TryTextOrNull(IReadOnlyDictionary<string, JsonElement> properties, string name, out string? value)
+    {
+        value = null;
+        if (!properties.TryGetValue(name, out var element))
+        {
+            return false;
+        }
+
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        value = ReadableJson.Text(element);
+        return value is not null;
+    }
+
+    /// <summary>Every extended attribute, or false when the array or one of its entries cannot be read.</summary>
+    private static bool TryAttributes(IReadOnlyDictionary<string, JsonElement> properties, out IReadOnlyList<PatronAttribute> attributes)
+    {
+        attributes = [];
+        if (!properties.TryGetValue(KohaPatronJson.ExtendedAttributes, out var array) || array.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        var read = new List<PatronAttribute>();
+        foreach (var element in array.EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            var attribute = ReadableJson.Properties(element);
+            if (ReadableJson.Text(attribute, "type") is not { Length: > 0 } type || ReadableJson.Text(attribute, "value") is not { } value)
+            {
+                return false;
+            }
+
+            read.Add(new PatronAttribute(type, value));
+        }
+
+        attributes = read;
+        return true;
     }
 
     /// <summary>The <c>error_code</c> of an error answer, or <c>null</c> when it has none that can be read.</summary>

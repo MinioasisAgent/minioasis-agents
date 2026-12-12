@@ -250,7 +250,6 @@ public sealed class KohaSearchPatronsAdapterTests
             Country = "Malaysia",
             Note = "cash",
             PatronTypeId = "FREE",
-            GroupId = "Family",
             Gender = "male",
             DateEnrolledFrom = "2026-01-01",
             DateEnrolledTo = "2026-12-31",
@@ -290,7 +289,6 @@ public sealed class KohaSearchPatronsAdapterTests
                         { "me.country": { "-like": "%Malaysia%" } },
                         { "me.staff_notes": { "-like": "%cash%" } },
                         { "me.category_id": "FREE" },
-                        { "me.statistics_1": "Family" },
                         { "me.gender": "M" },
                         { "me.date_enrolled": { ">=": "2026-01-01", "<=": "2026-12-31" } },
                         { "me.expiry_date": { "<=": "2027-06-30" } }

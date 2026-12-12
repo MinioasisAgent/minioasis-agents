@@ -17,7 +17,6 @@ public sealed class PatronAdvancedSearch
         bool matchesNoPatron,
         IReadOnlyList<SearchTextCondition<PatronTextField>> texts,
         string? patronTypeId,
-        string? groupId,
         PatronGender? gender,
         SearchDateRange dateEnrolled,
         SearchDateRange expiryDate)
@@ -26,7 +25,6 @@ public sealed class PatronAdvancedSearch
         MatchesNoPatron = matchesNoPatron;
         Texts = texts;
         PatronTypeId = patronTypeId;
-        GroupId = groupId;
         Gender = gender;
         DateEnrolled = dateEnrolled;
         ExpiryDate = expiryDate;
@@ -63,12 +61,6 @@ public sealed class PatronAdvancedSearch
         get;
     }
 
-    /// <summary>The group's code that a patron's group must equal, or <c>null</c>.</summary>
-    public string? GroupId
-    {
-        get;
-    }
-
     /// <summary>The gender that a patron's gender must equal, or <c>null</c>.</summary>
     public PatronGender? Gender
     {
@@ -93,7 +85,6 @@ public sealed class PatronAdvancedSearch
         && !MatchesNoPatron
         && Texts.Count == 0
         && PatronTypeId is null
-        && GroupId is null
         && Gender is null
         && !DateEnrolled.IsFilled
         && !ExpiryDate.IsFilled;
@@ -154,7 +145,6 @@ public sealed class PatronAdvancedSearch
                     .Select(text => new SearchTextCondition<PatronTextField>(text.Field, AdvancedSearchInput.Words(text.Text!))),
             ],
             AdvancedSearchInput.Filled(request.PatronTypeId),
-            AdvancedSearchInput.Filled(request.GroupId),
             gender,
             dateEnrolled,
             expiryDate);

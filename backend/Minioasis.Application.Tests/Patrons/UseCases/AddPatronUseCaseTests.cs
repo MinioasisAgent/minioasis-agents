@@ -16,13 +16,12 @@ namespace Minioasis.Application.Tests.Patrons.UseCases;
 
 public sealed class AddPatronUseCaseTests
 {
-    private static readonly PatronCategory FreeType = new("M3", "3-book patron", 0m, IsStaff: false);
-    private static readonly PatronCategory PaidType = new("M5", "5-book patron", 30m, IsStaff: false);
-    private static readonly PatronCategory StaffType = new("STAFF", "Staff", 0m, IsStaff: true);
-    private static readonly GroupValue Family = new("FAMILY", "Family");
+    private static readonly PatronCategory FreeType = new("M3", "3-book patron", 0m, IsStaff: false, MembershipMonths: 12);
+    private static readonly PatronCategory PaidType = new("M5", "5-book patron", 30m, IsStaff: false, MembershipMonths: 12);
+    private static readonly PatronCategory MonthlyType = new("M1", "Monthly patron", 0m, IsStaff: false, MembershipMonths: 1);
+    private static readonly PatronCategory StaffType = new("STAFF", "Staff", 0m, IsStaff: true, MembershipMonths: 12);
 
-    private readonly FakeListPatronCategoriesGateway categories = new(FreeType, PaidType, StaffType);
-    private readonly FakeListPatronGroupsGateway groups = new(Family);
+    private FakeListPatronCategoriesGateway categories = new(FreeType, PaidType, MonthlyType, StaffType);
     private FakeAddPatronGateway patrons = new(Added(42, "1043", "Mei Ling", "Tan"));
 
     [Fact]
@@ -33,8 +32,37 @@ public sealed class AddPatronUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(new AddPatronResponse("42", "1043", "Mei Ling", "Tan", 0m, EnrolmentFeePayment.None), result.Value);
         Assert.Equal(["add"], patrons.Calls);
-        Assert.Equal("Mei Ling", patrons.LastPatron!.FirstName);
-        Assert.Equal("900101011234", patrons.LastPatron.Ic);
+        Assert.Equal("Mei Ling", patrons.LastPatron!.Details.FirstName);
+        Assert.Equal("900101011234", patrons.LastPatron.Details.Ic);
+    }
+
+    [Theory]
+    [InlineData("M1", "2027-01-10")]
+    [InlineData("M3", "2027-12-11")]
+    public async Task Rule_028_1_sends_today_and_the_expiration_date_of_the_patron_types_length(string patronType, string expiryDate)
+    {
+        var result = await ExecuteAsync(WithPatronType(patronType));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            new PatronMembership(LibraryCalendars.Today, DateOnly.Parse(expiryDate, System.Globalization.CultureInfo.InvariantCulture)),
+            patrons.LastMembership);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(2)]
+    [InlineData(6)]
+    [InlineData(24)]
+    public async Task Rule_028_2_refuses_a_patron_type_whose_length_is_neither_1_nor_12_months_and_writes_nothing(int? months)
+    {
+        categories = new FakeListPatronCategoriesGateway(new PatronCategory("M3", "3-book patron", 0m, IsStaff: false, MembershipMonths: months));
+
+        var result = await ExecuteAsync(PatronRequests.Valid());
+
+        AssertFailure(result, PatronErrorDefinitions.UnusableMembershipLength);
+        Assert.Empty(result.Error!.Metadata);
+        Assert.Empty(patrons.Calls);
     }
 
     [Fact]
@@ -119,26 +147,12 @@ public sealed class AddPatronUseCaseTests
     [InlineData("NOPE")]
     [InlineData("m3")]
     [InlineData("M")]
-    public async Task Behavior_07_refuses_a_patron_type_that_is_not_in_the_list_without_reading_the_groups(string patronType)
+    public async Task Behavior_07_refuses_a_patron_type_that_is_not_in_the_list(string patronType)
     {
         var result = await ExecuteAsync(WithPatronType(patronType));
 
         AssertFailure(result, PatronErrorDefinitions.InvalidPatronType);
         Assert.Equal(1, categories.Calls);
-        Assert.Equal(0, groups.Calls);
-        Assert.Empty(patrons.Calls);
-    }
-
-    [Theory]
-    [InlineData("NOPE")]
-    [InlineData("family")]
-    [InlineData("FAMIL")]
-    public async Task Behavior_07_refuses_a_group_that_is_not_in_the_list(string group)
-    {
-        var result = await ExecuteAsync(PatronRequests.With(nameof(AddPatronRequest.GroupId), SubmittedField.Of(group)));
-
-        AssertFailure(result, PatronErrorDefinitions.InvalidGroup);
-        Assert.Equal(1, groups.Calls);
         Assert.Empty(patrons.Calls);
     }
 
@@ -162,25 +176,9 @@ public sealed class AddPatronUseCaseTests
     [MemberData(nameof(ListFailures))]
     public async Task Behavior_12_a_failure_of_the_patron_types_gives_its_error_and_nothing_is_created(ListOutcome outcome, string code)
     {
-        var failing = new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(outcome));
+        categories = new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(outcome));
 
-        var result = await new AddPatronUseCase(failing, groups, patrons)
-            .ExecuteAsync(PatronRequests.Valid(), TestContext.Current.CancellationToken);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.add", result.Error.Operation);
-        Assert.Equal(0, groups.Calls);
-        Assert.Empty(patrons.Calls);
-    }
-
-    [Theory]
-    [MemberData(nameof(ListFailures))]
-    public async Task Behavior_12_a_failure_of_the_groups_gives_its_error_and_nothing_is_created(ListOutcome outcome, string code)
-    {
-        var failing = new FakeListPatronGroupsGateway(ListGatewayResult<GroupValue>.Failed(outcome));
-
-        var result = await new AddPatronUseCase(categories, failing, patrons)
-            .ExecuteAsync(PatronRequests.Valid(), TestContext.Current.CancellationToken);
+        var result = await ExecuteAsync(PatronRequests.Valid());
 
         Assert.Equal(code, result.Error!.Definition.Code);
         Assert.Equal("patrons.add", result.Error.Operation);
@@ -223,12 +221,11 @@ public sealed class AddPatronUseCaseTests
     }
 
     private Task<ApplicationResult<AddPatronResponse>> ExecuteAsync(AddPatronRequest request) =>
-        new AddPatronUseCase(categories, groups, patrons).ExecuteAsync(request, TestContext.Current.CancellationToken);
+        new AddPatronUseCase(categories, patrons, LibraryCalendars.On()).ExecuteAsync(request, TestContext.Current.CancellationToken);
 
     private void AssertNoKohaCall()
     {
         Assert.Equal(0, categories.Calls);
-        Assert.Equal(0, groups.Calls);
         Assert.Empty(patrons.Calls);
     }
 

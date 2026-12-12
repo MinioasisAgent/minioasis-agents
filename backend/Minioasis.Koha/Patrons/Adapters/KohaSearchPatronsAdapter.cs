@@ -165,11 +165,6 @@ internal sealed partial class KohaSearchPatronsAdapter(
             conditions.Add(new JsonObject { ["me.category_id"] = patronTypeId });
         }
 
-        if (search.GroupId is { } groupId)
-        {
-            conditions.Add(new JsonObject { ["me.statistics_1"] = groupId });
-        }
-
         if (search.Gender is { } gender)
         {
             conditions.Add(new JsonObject { ["me.gender"] = gender == PatronGender.Male ? "M" : "F" });

@@ -22,10 +22,7 @@ public sealed class NewPatronTests
         [nameof(AddPatronRequest.FirstName)] = "patrons.invalid_first_name",
         [nameof(AddPatronRequest.LastName)] = "patrons.invalid_last_name",
         [nameof(AddPatronRequest.ChineseName)] = "patrons.invalid_chinese_name",
-        [nameof(AddPatronRequest.DateEnrolled)] = "patrons.invalid_date_enrolled",
-        [nameof(AddPatronRequest.ExpiryDate)] = "patrons.invalid_expiry_date",
         [nameof(AddPatronRequest.PatronTypeId)] = "patrons.invalid_patron_type",
-        [nameof(AddPatronRequest.GroupId)] = "patrons.invalid_group",
         [nameof(AddPatronRequest.Gender)] = "patrons.invalid_gender",
         [nameof(AddPatronRequest.Ic)] = "patrons.invalid_ic",
         [nameof(AddPatronRequest.Mobile)] = "patrons.invalid_mobile",
@@ -44,7 +41,6 @@ public sealed class NewPatronTests
         [nameof(AddPatronRequest.FirstName)] = 255,
         [nameof(AddPatronRequest.LastName)] = 255,
         [nameof(AddPatronRequest.PatronTypeId)] = 10,
-        [nameof(AddPatronRequest.GroupId)] = 80,
         [nameof(AddPatronRequest.Ic)] = 32,
         [nameof(AddPatronRequest.Mobile)] = 32,
     };
@@ -80,28 +76,11 @@ public sealed class NewPatronTests
             data.Add(field, Text, LongValue(field, maximum + 1));
         }
 
-        foreach (var field in new[] { nameof(AddPatronRequest.DateEnrolled), nameof(AddPatronRequest.ExpiryDate), nameof(AddPatronRequest.Gender) })
-        {
-            data.Add(field, Absent, null);
-            data.Add(field, Wrong, null);
-            data.Add(field, Text, "");
-            data.Add(field, Text, "   ");
-        }
+        data.Add(nameof(AddPatronRequest.Gender), Absent, null);
+        data.Add(nameof(AddPatronRequest.Gender), Wrong, null);
+        data.Add(nameof(AddPatronRequest.Gender), Text, "");
+        data.Add(nameof(AddPatronRequest.Gender), Text, "   ");
 
-        foreach (var field in new[] { nameof(AddPatronRequest.DateEnrolled), nameof(AddPatronRequest.ExpiryDate) })
-        {
-            data.Add(field, Text, "2026-02-30");
-            data.Add(field, Text, "04/12/2026");
-            data.Add(field, Text, " 2026-12-04");
-            data.Add(field, Text, "2026-12-04 ");
-            data.Add(field, Text, "2026-1-04");
-            data.Add(field, Text, "+2026-12-04");
-            data.Add(field, Text, "２０２６-12-04");
-            data.Add(field, Text, "2026-12-04T00:00:00");
-        }
-
-        data.Add(nameof(AddPatronRequest.ExpiryDate), Text, "2026-12-04");
-        data.Add(nameof(AddPatronRequest.ExpiryDate), Text, "2026-12-03");
         data.Add(nameof(AddPatronRequest.Gender), Text, "M");
         data.Add(nameof(AddPatronRequest.Gender), Text, "other");
         data.Add(nameof(AddPatronRequest.Gender), Text, "Male");
@@ -219,24 +198,21 @@ public sealed class NewPatronTests
     {
         Assert.True(NewPatron.TryCreate(PatronRequests.Valid(), out var patron, out _));
 
-        Assert.Equal("Mei Ling", patron.FirstName);
-        Assert.Equal("Tan", patron.LastName);
-        Assert.Equal("陈美玲", patron.ChineseName);
-        Assert.Equal(new DateOnly(2026, 12, 4), patron.DateEnrolled);
-        Assert.Equal(new DateOnly(2027, 12, 4), patron.ExpiryDate);
+        Assert.Equal("Mei Ling", patron.Details.FirstName);
+        Assert.Equal("Tan", patron.Details.LastName);
+        Assert.Equal("陈美玲", patron.Details.ChineseName);
         Assert.Equal("M3", patron.PatronTypeId);
-        Assert.Equal("FAMILY", patron.GroupId);
-        Assert.Equal(PatronGender.Female, patron.Gender);
-        Assert.Equal("900101011234", patron.Ic);
-        Assert.Equal("012-345 6789", patron.Mobile);
-        Assert.Equal("meiling@example.com", patron.Email);
-        Assert.Equal("12 Jalan Example", patron.AddressLine1);
-        Assert.Equal("Taman Example", patron.AddressLine2);
-        Assert.Equal("Kuala Lumpur", patron.City);
-        Assert.Equal("Wilayah Persekutuan", patron.State);
-        Assert.Equal("50000", patron.Postcode);
-        Assert.Equal("Malaysia", patron.Country);
-        Assert.Equal("Prefers a phone call.", patron.Note);
+        Assert.Equal(PatronGender.Female, patron.Details.Gender);
+        Assert.Equal("900101011234", patron.Details.Ic);
+        Assert.Equal("012-345 6789", patron.Details.Mobile);
+        Assert.Equal("meiling@example.com", patron.Details.Email);
+        Assert.Equal("12 Jalan Example", patron.Details.AddressLine1);
+        Assert.Equal("Taman Example", patron.Details.AddressLine2);
+        Assert.Equal("Kuala Lumpur", patron.Details.City);
+        Assert.Equal("Wilayah Persekutuan", patron.Details.State);
+        Assert.Equal("50000", patron.Details.Postcode);
+        Assert.Equal("Malaysia", patron.Details.Country);
+        Assert.Equal("Prefers a phone call.", patron.Details.Note);
     }
 
     [Theory]
@@ -245,24 +221,7 @@ public sealed class NewPatronTests
     public void Behavior_04_accepts_the_gender_male_or_female(string text, PatronGender expected)
     {
         Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Gender), SubmittedField.Of(text)), out var patron, out _));
-        Assert.Equal(expected, patron.Gender);
-    }
-
-    [Theory]
-    [InlineData("2024-02-29", "2024-03-01")]
-    [InlineData("2026-12-31", "2027-01-01")]
-    [InlineData("0001-01-01", "9999-12-31")]
-    public void Behavior_04_accepts_calendar_dates_with_the_expiry_date_later(string enrolled, string expiry)
-    {
-        var request = PatronRequests.Valid() with
-        {
-            DateEnrolled = SubmittedField.Of(enrolled),
-            ExpiryDate = SubmittedField.Of(expiry),
-        };
-
-        Assert.True(NewPatron.TryCreate(request, out var patron, out _));
-        Assert.Equal(DateOnly.ParseExact(enrolled, "yyyy-MM-dd"), patron.DateEnrolled);
-        Assert.Equal(DateOnly.ParseExact(expiry, "yyyy-MM-dd"), patron.ExpiryDate);
+        Assert.Equal(expected, patron.Details.Gender);
     }
 
     [Theory]
@@ -271,7 +230,7 @@ public sealed class NewPatronTests
     public void Behavior_04_accepts_an_email_with_one_at_sign_inside(string email)
     {
         Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Email), SubmittedField.Of(email)), out var patron, out _));
-        Assert.Equal(email, patron.Email);
+        Assert.Equal(email, patron.Details.Email);
     }
 
     [Fact]
@@ -280,7 +239,7 @@ public sealed class NewPatronTests
         const string note = "R&D, 50% \"off\"; call 5-6pm\nsecond line";
 
         Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Note), SubmittedField.Of(note)), out var patron, out _));
-        Assert.Equal(note, patron.Note);
+        Assert.Equal(note, patron.Details.Note);
     }
 
     [Fact]
@@ -302,8 +261,7 @@ public sealed class NewPatronTests
         var order = new[]
         {
             nameof(AddPatronRequest.FirstName), nameof(AddPatronRequest.LastName), nameof(AddPatronRequest.ChineseName),
-            nameof(AddPatronRequest.DateEnrolled), nameof(AddPatronRequest.ExpiryDate), nameof(AddPatronRequest.PatronTypeId),
-            nameof(AddPatronRequest.GroupId), nameof(AddPatronRequest.Gender), nameof(AddPatronRequest.Ic),
+            nameof(AddPatronRequest.PatronTypeId), nameof(AddPatronRequest.Gender), nameof(AddPatronRequest.Ic),
             nameof(AddPatronRequest.Mobile), nameof(AddPatronRequest.Email), nameof(AddPatronRequest.AddressLine1),
             nameof(AddPatronRequest.Note),
         };
@@ -347,7 +305,6 @@ public sealed class NewPatronTests
             LastName = SubmittedField.Of("\tTan\n"),
             ChineseName = SubmittedField.Of("　陈美玲　"),
             PatronTypeId = SubmittedField.Of(" M3 "),
-            GroupId = SubmittedField.Of(" FAMILY "),
             Mobile = SubmittedField.Of(" 012 "),
             Email = SubmittedField.Of(" a@b.c "),
             AddressLine1 = SubmittedField.Of(" 1 "),
@@ -361,15 +318,14 @@ public sealed class NewPatronTests
 
         Assert.True(NewPatron.TryCreate(request, out var patron, out _));
 
-        Assert.Equal("Mei Ling", patron.FirstName);
-        Assert.Equal("Tan", patron.LastName);
-        Assert.Equal("陈美玲", patron.ChineseName);
+        Assert.Equal("Mei Ling", patron.Details.FirstName);
+        Assert.Equal("Tan", patron.Details.LastName);
+        Assert.Equal("陈美玲", patron.Details.ChineseName);
         Assert.Equal("M3", patron.PatronTypeId);
-        Assert.Equal("FAMILY", patron.GroupId);
-        Assert.Equal("012", patron.Mobile);
-        Assert.Equal("a@b.c", patron.Email);
-        Assert.Equal(["1", "2", "C", "S", "5", "M"], [patron.AddressLine1, patron.AddressLine2, patron.City, patron.State, patron.Postcode, patron.Country]);
-        Assert.Equal("N", patron.Note);
+        Assert.Equal("012", patron.Details.Mobile);
+        Assert.Equal("a@b.c", patron.Details.Email);
+        Assert.Equal(["1", "2", "C", "S", "5", "M"], [patron.Details.AddressLine1, patron.Details.AddressLine2, patron.Details.City, patron.Details.State, patron.Details.Postcode, patron.Details.Country]);
+        Assert.Equal("N", patron.Details.Note);
     }
 
     [Fact]
@@ -389,7 +345,7 @@ public sealed class NewPatronTests
     public void Behavior_06_normalizes_the_ic(string text, string expected)
     {
         Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), SubmittedField.Of(text)), out var patron, out _));
-        Assert.Equal(expected, patron.Ic);
+        Assert.Equal(expected, patron.Details.Ic);
     }
 
     [Fact]
@@ -398,7 +354,7 @@ public sealed class NewPatronTests
         var thirtyTwo = string.Join("-", Enumerable.Repeat("ABCD", 8));
 
         Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), SubmittedField.Of(thirtyTwo)), out var patron, out _));
-        Assert.Equal(32, patron.Ic.Length);
+        Assert.Equal(32, patron.Details.Ic.Length);
     }
 
     private static SubmittedField Field(string kind, string? text) => kind switch
@@ -416,15 +372,15 @@ public sealed class NewPatronTests
 
     private static string? OptionalValue(NewPatron patron, string field) => field switch
     {
-        nameof(AddPatronRequest.ChineseName) => patron.ChineseName,
-        nameof(AddPatronRequest.Email) => patron.Email,
-        nameof(AddPatronRequest.AddressLine1) => patron.AddressLine1,
-        nameof(AddPatronRequest.AddressLine2) => patron.AddressLine2,
-        nameof(AddPatronRequest.City) => patron.City,
-        nameof(AddPatronRequest.State) => patron.State,
-        nameof(AddPatronRequest.Postcode) => patron.Postcode,
-        nameof(AddPatronRequest.Country) => patron.Country,
-        nameof(AddPatronRequest.Note) => patron.Note,
+        nameof(AddPatronRequest.ChineseName) => patron.Details.ChineseName,
+        nameof(AddPatronRequest.Email) => patron.Details.Email,
+        nameof(AddPatronRequest.AddressLine1) => patron.Details.AddressLine1,
+        nameof(AddPatronRequest.AddressLine2) => patron.Details.AddressLine2,
+        nameof(AddPatronRequest.City) => patron.Details.City,
+        nameof(AddPatronRequest.State) => patron.Details.State,
+        nameof(AddPatronRequest.Postcode) => patron.Details.Postcode,
+        nameof(AddPatronRequest.Country) => patron.Details.Country,
+        nameof(AddPatronRequest.Note) => patron.Details.Note,
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Not an optional field."),
     };
 }

@@ -18,10 +18,8 @@ public sealed class UpdatePatronUseCaseTests
 {
     private static readonly PatronCategory FreeType = new("M3", "3-book patron", 0m, IsStaff: false);
     private static readonly PatronCategory StaffType = new("STAFF", "Staff", 0m, IsStaff: true);
-    private static readonly GroupValue Family = new("FAMILY", "Family");
 
     private readonly FakeListPatronCategoriesGateway categories = new(FreeType, StaffType);
-    private readonly FakeListPatronGroupsGateway groups = new(Family);
     private FakeUpdatePatronGateway patrons = Gateway(Stored("M3", "BRANCH2"));
 
     [Fact]
@@ -34,11 +32,42 @@ public sealed class UpdatePatronUseCaseTests
         Assert.Equal(["read", "update"], patrons.Calls);
         Assert.Equal(42, patrons.ReadPatronId!.Value);
         Assert.Equal(42, patrons.UpdatedPatronId!.Value);
-        Assert.Equal("BRANCH2", patrons.UpdatedLibraryCode);
-        Assert.Equal("Mei Ling", patrons.UpdatedPatron!.FirstName);
-        Assert.Equal("900101011234", patrons.UpdatedPatron.Ic);
+        Assert.Equal("BRANCH2", patrons.UpdatedStored!.LibraryCode);
+        Assert.Equal("Mei Ling", patrons.UpdatedDetails!.FirstName);
+        Assert.Equal("900101011234", patrons.UpdatedDetails.Ic);
         Assert.Equal(1, categories.Calls);
-        Assert.Equal(1, groups.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_028_4_sends_the_stored_record_back_to_the_gateway_as_it_was_read()
+    {
+        var stored = new StoredPatron(
+            "M3",
+            "BRANCH2",
+            "2020-01-01",
+            "2020-12-31",
+            "FAMILY",
+            [new PatronAttribute("IC", "OLD1"), new PatronAttribute("NEXT_TYPE", "M5 2021-01-01")]);
+        patrons = Gateway(StoredPatronGatewayResult.Found(stored));
+
+        var result = await ExecuteAsync("42", PatronRequests.Valid());
+
+        Assert.True(result.IsSuccess);
+        Assert.Same(stored, patrons.UpdatedStored);
+    }
+
+    [Theory]
+    [InlineData("NOPE")]
+    [InlineData("STAFF")]
+    [InlineData(null)]
+    public async Task Rule_028_4_ignores_a_patron_type_in_the_request(string? patronType)
+    {
+        var result = await ExecuteAsync(
+            "42",
+            PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), patronType is null ? SubmittedField.Absent : SubmittedField.Of(patronType)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("M3", patrons.UpdatedStored!.CategoryCode);
     }
 
     [Theory]
@@ -79,30 +108,6 @@ public sealed class UpdatePatronUseCaseTests
 
         AssertFailure(result, PatronErrorDefinitions.InvalidIc);
         AssertNoKohaCall();
-    }
-
-    [Theory]
-    [InlineData("NOPE")]
-    [InlineData("m3")]
-    [InlineData("STAFF")]
-    public async Task Rule_009_3_refuses_a_patron_type_that_is_not_in_the_list_without_reading_the_patron(string patronType)
-    {
-        var result = await ExecuteAsync("42", PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), SubmittedField.Of(patronType)));
-
-        AssertFailure(result, PatronErrorDefinitions.InvalidPatronType);
-        Assert.Equal(0, groups.Calls);
-        Assert.Empty(patrons.Calls);
-    }
-
-    [Theory]
-    [InlineData("NOPE")]
-    [InlineData("family")]
-    public async Task Rule_009_3_refuses_a_group_that_is_not_in_the_list_without_reading_the_patron(string group)
-    {
-        var result = await ExecuteAsync("42", PatronRequests.With(nameof(AddPatronRequest.GroupId), SubmittedField.Of(group)));
-
-        AssertFailure(result, PatronErrorDefinitions.InvalidGroup);
-        Assert.Empty(patrons.Calls);
     }
 
     [Fact]
@@ -153,22 +158,7 @@ public sealed class UpdatePatronUseCaseTests
     {
         var failing = new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(outcome));
 
-        var result = await new UpdatePatronUseCase(failing, groups, patrons)
-            .ExecuteAsync(new UpdatePatronRequest("42", PatronRequests.Valid()), TestContext.Current.CancellationToken);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.update", result.Error.Operation);
-        Assert.Equal(0, groups.Calls);
-        Assert.Empty(patrons.Calls);
-    }
-
-    [Theory]
-    [MemberData(nameof(ListFailures))]
-    public async Task A_failure_of_the_groups_gives_its_error_and_nothing_is_written(ListOutcome outcome, string code)
-    {
-        var failing = new FakeListPatronGroupsGateway(ListGatewayResult<GroupValue>.Failed(outcome));
-
-        var result = await new UpdatePatronUseCase(categories, failing, patrons)
+        var result = await new UpdatePatronUseCase(failing, patrons)
             .ExecuteAsync(new UpdatePatronRequest("42", PatronRequests.Valid()), TestContext.Current.CancellationToken);
 
         Assert.Equal(code, result.Error!.Definition.Code);
@@ -220,13 +210,12 @@ public sealed class UpdatePatronUseCaseTests
     }
 
     private Task<ApplicationResult<UpdatePatronResponse>> ExecuteAsync(string? id, AddPatronRequest fields) =>
-        new UpdatePatronUseCase(categories, groups, patrons)
+        new UpdatePatronUseCase(categories, patrons)
             .ExecuteAsync(new UpdatePatronRequest(id, fields), TestContext.Current.CancellationToken);
 
     private void AssertNoKohaCall()
     {
         Assert.Equal(0, categories.Calls);
-        Assert.Equal(0, groups.Calls);
         Assert.Empty(patrons.Calls);
     }
 
@@ -238,7 +227,7 @@ public sealed class UpdatePatronUseCaseTests
     }
 
     private static StoredPatronGatewayResult Stored(string categoryCode, string libraryCode) =>
-        StoredPatronGatewayResult.Found(new StoredPatron(categoryCode, libraryCode));
+        StoredPatronGatewayResult.Found(new StoredPatron(categoryCode, libraryCode, "2026-12-04", "2027-12-03", null, []));
 
     private static FakeUpdatePatronGateway Gateway(
         StoredPatronGatewayResult read,

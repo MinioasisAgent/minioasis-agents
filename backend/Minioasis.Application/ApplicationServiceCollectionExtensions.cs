@@ -32,7 +32,6 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IUpdatePatronUseCase, UpdatePatronUseCase>();
         services.AddScoped<ISearchPatronsUseCase, SearchPatronsUseCase>();
         services.AddScoped<IListPatronTypesUseCase, ListPatronTypesUseCase>();
-        services.AddScoped<IListPatronGroupsUseCase, ListPatronGroupsUseCase>();
         services.AddScoped<IAddPatronTypeUseCase, AddPatronTypeUseCase>();
         services.AddScoped<ISetPatronTypeLimitsUseCase, SetPatronTypeLimitsUseCase>();
         services.AddScoped<ICheckOutBookUseCase, CheckOutBookUseCase>();

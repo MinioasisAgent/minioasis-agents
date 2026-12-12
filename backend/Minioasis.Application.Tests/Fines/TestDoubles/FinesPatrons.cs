@@ -11,7 +11,7 @@ internal static class FinesPatrons
 {
     public static FakeGetPatronGateway Patron(string category = "M3") =>
         new(GetPatronGatewayResult.Found(new GetPatronResponse(
-            "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", category, "FAMILY", PatronGender.Female,
+            "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", category, PatronGender.Female,
             null, null, null, null, null, null, null, null, null, null, Expired: false)));
 
     public static FakeGetPatronGateway Missing() => new(GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound));

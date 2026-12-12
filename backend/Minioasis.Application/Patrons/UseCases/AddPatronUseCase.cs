@@ -11,13 +11,14 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// Adds a patron (brief 003, part 3): checks every field, then the patron type and the group against Koha's lists,
-/// creates the patron, and records the payment of the enrolment fee when the patron type has one.
+/// Adds a patron (brief 003, part 3): checks every field, then the patron type against Koha's list, calculates the
+/// membership from the type's length (brief 028, rules 1 and 2), creates the patron, and records the payment of the
+/// enrolment fee when the patron type has one.
 /// </summary>
 internal sealed class AddPatronUseCase(
     IListPatronCategoriesGateway categories,
-    IListPatronGroupsGateway groups,
-    IAddPatronGateway patrons) : IAddPatronUseCase
+    IAddPatronGateway patrons,
+    LibraryCalendar calendar) : IAddPatronUseCase
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -45,18 +46,13 @@ internal sealed class AddPatronUseCase(
             return Failure(PatronErrorDefinitions.InvalidPatronType);
         }
 
-        var groupList = await groups.ListPatronGroupsAsync(cancellationToken);
-        if (!groupList.IsListed)
+        var membership = PatronMembership.StartingOn(calendar.Today(), patronType.MembershipMonths);
+        if (membership is null)
         {
-            return Failure(ListRules.ErrorOf(groupList.Outcome));
+            return Failure(PatronErrorDefinitions.UnusableMembershipLength);
         }
 
-        if (!groupList.Entries.Any(group => string.Equals(group.Code, patron.GroupId, StringComparison.Ordinal)))
-        {
-            return Failure(PatronErrorDefinitions.InvalidGroup);
-        }
-
-        var created = await patrons.AddPatronAsync(patron, cancellationToken);
+        var created = await patrons.AddPatronAsync(patron, membership, cancellationToken);
         if (!created.IsAdded)
         {
             return Failure(ErrorOf(created.Outcome));

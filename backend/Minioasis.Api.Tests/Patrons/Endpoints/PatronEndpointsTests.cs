@@ -31,10 +31,7 @@ public sealed class PatronEndpointsTests
         ("firstName", "patrons.invalid_first_name", true),
         ("lastName", "patrons.invalid_last_name", true),
         ("chineseName", "patrons.invalid_chinese_name", false),
-        ("dateEnrolled", "patrons.invalid_date_enrolled", true),
-        ("expiryDate", "patrons.invalid_expiry_date", true),
         ("patronTypeId", "patrons.invalid_patron_type", true),
-        ("groupId", "patrons.invalid_group", true),
         ("gender", "patrons.invalid_gender", true),
         ("ic", "patrons.invalid_ic", true),
         ("mobile", "patrons.invalid_mobile", true),
@@ -53,10 +50,7 @@ public sealed class PatronEndpointsTests
         ["firstName"] = "Mei Ling",
         ["lastName"] = "Tan",
         ["chineseName"] = "陈美玲",
-        ["dateEnrolled"] = "2026-12-04",
-        ["expiryDate"] = "2027-12-04",
         ["patronTypeId"] = "M3",
-        ["groupId"] = "FAMILY",
         ["gender"] = "female",
         ["ic"] = "900101-01-1234",
         ["mobile"] = "012-345 6789",
@@ -93,24 +87,64 @@ public sealed class PatronEndpointsTests
         Assert.Equal("none", body.GetProperty("enrolmentFeePayment").GetString());
 
         var patron = koha.LastNewPatron!;
-        Assert.Equal("Mei Ling", patron.FirstName);
-        Assert.Equal("Tan", patron.LastName);
-        Assert.Equal("陈美玲", patron.ChineseName);
-        Assert.Equal(new DateOnly(2026, 12, 4), patron.DateEnrolled);
-        Assert.Equal(new DateOnly(2027, 12, 4), patron.ExpiryDate);
+        Assert.Equal("Mei Ling", patron.Details.FirstName);
+        Assert.Equal("Tan", patron.Details.LastName);
+        Assert.Equal("陈美玲", patron.Details.ChineseName);
         Assert.Equal("M3", patron.PatronTypeId);
-        Assert.Equal("FAMILY", patron.GroupId);
-        Assert.Equal(PatronGender.Female, patron.Gender);
-        Assert.Equal("900101011234", patron.Ic);
-        Assert.Equal("012-345 6789", patron.Mobile);
-        Assert.Equal("meiling@example.com", patron.Email);
-        Assert.Equal("12 Jalan Example", patron.AddressLine1);
-        Assert.Equal("Taman Example", patron.AddressLine2);
-        Assert.Equal("Kuala Lumpur", patron.City);
-        Assert.Equal("Wilayah Persekutuan", patron.State);
-        Assert.Equal("50000", patron.Postcode);
-        Assert.Equal("Malaysia", patron.Country);
-        Assert.Equal("Prefers a phone call.", patron.Note);
+        Assert.Equal(PatronGender.Female, patron.Details.Gender);
+        Assert.Equal("900101011234", patron.Details.Ic);
+        Assert.Equal("012-345 6789", patron.Details.Mobile);
+        Assert.Equal("meiling@example.com", patron.Details.Email);
+        Assert.Equal("12 Jalan Example", patron.Details.AddressLine1);
+        Assert.Equal("Taman Example", patron.Details.AddressLine2);
+        Assert.Equal("Kuala Lumpur", patron.Details.City);
+        Assert.Equal("Wilayah Persekutuan", patron.Details.State);
+        Assert.Equal("50000", patron.Details.Postcode);
+        Assert.Equal("Malaysia", patron.Details.Country);
+        Assert.Equal("Prefers a phone call.", patron.Details.Note);
+
+        // Brief 028, rule 1: the dates come from the library's calendar, which this host fixes at 12/12/2026.
+        Assert.Equal(new PatronMembership(new DateOnly(2026, 12, 12), new DateOnly(2027, 12, 11)), koha.LastMembership);
+    }
+
+    /// <summary>
+    /// Brief 028, part 3: the request has no dates and no group. When a client still sends them, they are ignored, like
+    /// any property that NewPatron does not name.
+    /// </summary>
+    [Fact]
+    public async Task Rule_028_1_ignores_dates_and_a_group_in_the_request()
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+        var request = ValidBody();
+        request["dateEnrolled"] = "2020-01-01";
+        request["expiryDate"] = "not a date";
+        request["groupId"] = 5;
+
+        using var response = await PostAsync(factory, request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(new DateOnly(2026, 12, 12), koha.LastMembership!.DateEnrolled);
+    }
+
+    [Fact]
+    public async Task Rule_028_2_returns_400_unusable_membership_length_and_creates_nothing()
+    {
+        var koha = new FakePatronGateways
+        {
+            Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 6)]),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, ValidBody());
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "patrons.unusable_membership_length",
+            "No usable membership length",
+            "This patron type has no usable membership length. Ask the maintainer.");
+        Assert.Null(koha.LastNewPatron);
     }
 
     [Theory]
@@ -148,8 +182,8 @@ public sealed class PatronEndpointsTests
         using var response = await PostAsync(factory, request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Null(koha.LastNewPatron!.Email);
-        Assert.Null(koha.LastNewPatron.Note);
+        Assert.Null(koha.LastNewPatron!.Details.Email);
+        Assert.Null(koha.LastNewPatron.Details.Note);
     }
 
     [Theory]
@@ -395,7 +429,7 @@ public sealed class PatronEndpointsTests
         using var response = await factory.CreateStaffClient().PostAsync(PatronsRoute, content, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal("Mei Ling", koha.LastNewPatron!.FirstName);
+        Assert.Equal("Mei Ling", koha.LastNewPatron!.Details.FirstName);
     }
 
     /// <summary>A contract name written with a valid escape, here <c>first\u004eame</c>, is still that name.</summary>
@@ -411,7 +445,7 @@ public sealed class PatronEndpointsTests
         using var response = await factory.CreateStaffClient().PostAsync(PatronsRoute, content, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal("Mei Ling", koha.LastNewPatron!.FirstName);
+        Assert.Equal("Mei Ling", koha.LastNewPatron!.Details.FirstName);
     }
 
     /// <summary>When a property occurs twice, the last one counts, as with System.Text.Json's deserializer.</summary>
@@ -426,7 +460,7 @@ public sealed class PatronEndpointsTests
         using var response = await factory.CreateStaffClient().PostAsync(PatronsRoute, content, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal("Mei Ling", koha.LastNewPatron!.FirstName);
+        Assert.Equal("Mei Ling", koha.LastNewPatron!.Details.FirstName);
     }
 
     [Fact]
@@ -519,20 +553,15 @@ public sealed class PatronEndpointsTests
     [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
     [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
     [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_003_12_masks_a_failure_of_either_list_during_a_create(ListOutcome outcome, HttpStatusCode status)
+    public async Task Behavior_003_12_masks_a_failure_of_the_patron_types_during_a_create(ListOutcome outcome, HttpStatusCode status)
     {
-        var categoriesFail = new FakePatronGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-        var groupsFail = new FakePatronGateways { Groups = ListGatewayResult<GroupValue>.Failed(outcome) };
+        var koha = new FakePatronGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
+        await using var factory = HostWith(koha);
 
-        foreach (var koha in new[] { categoriesFail, groupsFail })
-        {
-            await using var factory = HostWith(koha);
+        using var response = await PostAsync(factory, ValidBody());
 
-            using var response = await PostAsync(factory, ValidBody());
-
-            await ProblemAssert.IsMaskedAsync(response, status);
-            Assert.Null(koha.LastNewPatron);
-        }
+        await ProblemAssert.IsMaskedAsync(response, status);
+        Assert.Null(koha.LastNewPatron);
     }
 
     [Fact]
@@ -541,7 +570,7 @@ public sealed class PatronEndpointsTests
         var koha = new FakePatronGateways
         {
             Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
-                "42", "1043", "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "M3", "FAMILY", PatronGender.Female,
+                "42", "1043", "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
                 "900101011234", "012-345 6789", "meiling@example.com", "12 Jalan Example", "Taman Example", "Kuala Lumpur",
                 "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call.", Expired: false)),
         };
@@ -556,7 +585,7 @@ public sealed class PatronEndpointsTests
             JsonNode.Parse("""
                 {
                   "id": "42", "cardNumber": "1043", "firstName": "Mei Ling", "lastName": "Tan", "chineseName": "陈美玲",
-                  "dateEnrolled": "2026-12-04", "expiryDate": "2027-12-04", "patronTypeId": "M3", "groupId": "FAMILY",
+                  "dateEnrolled": "2026-12-04", "expiryDate": "2027-12-04", "patronTypeId": "M3",
                   "gender": "female", "ic": "900101011234", "mobile": "012-345 6789", "email": "meiling@example.com",
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
                   "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
@@ -575,7 +604,7 @@ public sealed class PatronEndpointsTests
         await using var factory = HostWith(new FakePatronGateways
         {
             Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
-                "42", null, null, "Tan", null, null, null, null, null, gender, null, null, null, null, null, null, null, null, null, null,
+                "42", null, null, "Tan", null, null, null, null, gender, null, null, null, null, null, null, null, null, null, null,
                 Expired: false)),
         });
 
@@ -583,7 +612,7 @@ public sealed class PatronEndpointsTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadJsonAsync(response);
-        Assert.Equal(21, body.EnumerateObject().Count());
+        Assert.Equal(20, body.EnumerateObject().Count());
         Assert.Equal(expected, body.GetProperty("gender").GetString());
         Assert.All(
             body.EnumerateObject().Where(property => property.Name is not ("id" or "lastName" or "gender" or "expired")),
@@ -599,7 +628,7 @@ public sealed class PatronEndpointsTests
         await using var factory = HostWith(new FakePatronGateways
         {
             Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
-                "42", null, null, "Tan", null, null, expiryDate, null, null, null, null, null, null, null, null, null, null,
+                "42", null, null, "Tan", null, null, expiryDate, null, null, null, null, null, null, null, null, null,
                 null, null, null, Expired: expired)),
         });
 
@@ -690,49 +719,23 @@ public sealed class PatronEndpointsTests
             JsonNode.DeepEquals(
                 JsonNode.Parse("""
                     [
-                      {"id":"A","name":"Adult","enrolmentFee":30,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
-                      {"id":"B","name":"adult","enrolmentFee":12.5,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
-                      {"id":"D","name":"D","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
-                      {"id":"C","name":"Zebra","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null}
+                      {"id":"A","name":"Adult","enrolmentFee":30,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null},
+                      {"id":"B","name":"adult","enrolmentFee":12.5,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null},
+                      {"id":"D","name":"D","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null},
+                      {"id":"C","name":"Zebra","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"newMembershipEnd":null}
                     ]
                     """),
                 JsonNode.Parse(body.GetRawText())),
             body.GetRawText());
     }
 
-    [Fact]
-    public async Task Behavior_003_14_returns_the_groups_ordered_by_name()
-    {
-        await using var factory = HostWith(new FakePatronGateways
-        {
-            Groups = ListGatewayResult<GroupValue>.Listed(
-            [
-                new GroupValue("SINGLE", "Single"),
-                new GroupValue("FAMILY", "Family"),
-                new GroupValue("NONE", ""),
-            ]),
-        });
-
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patron-groups", TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await ReadJsonAsync(response);
-        Assert.True(
-            JsonNode.DeepEquals(
-                JsonNode.Parse("""[{"id":"FAMILY","name":"Family"},{"id":"NONE","name":"NONE"},{"id":"SINGLE","name":"Single"}]"""),
-                JsonNode.Parse(body.GetRawText())),
-            body.GetRawText());
-    }
-
     [Theory]
     [InlineData("/api/v1/patron-types")]
-    [InlineData("/api/v1/patron-groups")]
     public async Task Behavior_003_19_returns_200_with_an_empty_list_when_koha_holds_none(string route)
     {
         await using var factory = HostWith(new FakePatronGateways
         {
             Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("S", "Staff", 0m, IsStaff: true)]),
-            Groups = ListGatewayResult<GroupValue>.Listed([]),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync(route, TestContext.Current.CancellationToken);
@@ -745,9 +748,6 @@ public sealed class PatronEndpointsTests
     [InlineData("/api/v1/patron-types", "patrons.list_types", ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
     [InlineData("/api/v1/patron-types", "patrons.list_types", ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
     [InlineData("/api/v1/patron-types", "patrons.list_types", ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    [InlineData("/api/v1/patron-groups", "patrons.list_groups", ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData("/api/v1/patron-groups", "patrons.list_groups", ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData("/api/v1/patron-groups", "patrons.list_groups", ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
     public async Task Behavior_003_15_masks_each_koha_failure_of_a_list_and_logs_the_operation(
         string route,
         string operation,
@@ -757,7 +757,6 @@ public sealed class PatronEndpointsTests
         await using var factory = HostWith(new FakePatronGateways
         {
             Categories = ListGatewayResult<PatronCategory>.Failed(outcome),
-            Groups = ListGatewayResult<GroupValue>.Failed(outcome),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync(route, TestContext.Current.CancellationToken);
@@ -775,7 +774,6 @@ public sealed class PatronEndpointsTests
         var services = scope.ServiceProvider;
 
         Assert.Equal("KohaListPatronCategoriesAdapter", services.GetRequiredService<IListPatronCategoriesGateway>().GetType().Name);
-        Assert.Equal("KohaListPatronGroupsAdapter", services.GetRequiredService<IListPatronGroupsGateway>().GetType().Name);
         Assert.Equal("KohaAddPatronAdapter", services.GetRequiredService<IAddPatronGateway>().GetType().Name);
         Assert.Equal("KohaGetPatronAdapter", services.GetRequiredService<IGetPatronGateway>().GetType().Name);
         Assert.Equal("KohaSearchPatronsAdapter", services.GetRequiredService<ISearchPatronsGateway>().GetType().Name);
@@ -783,7 +781,7 @@ public sealed class PatronEndpointsTests
         Assert.Equal("GetPatronUseCase", services.GetRequiredService<IGetPatronUseCase>().GetType().Name);
         Assert.Equal("SearchPatronsUseCase", services.GetRequiredService<ISearchPatronsUseCase>().GetType().Name);
         Assert.Equal("ListPatronTypesUseCase", services.GetRequiredService<IListPatronTypesUseCase>().GetType().Name);
-        Assert.Equal("ListPatronGroupsUseCase", services.GetRequiredService<IListPatronGroupsUseCase>().GetType().Name);
+        Assert.Equal("LibraryCalendar", services.GetRequiredService<LibraryCalendar>().GetType().Name);
     }
 
     /// <summary>
@@ -796,19 +794,17 @@ public sealed class PatronEndpointsTests
     {
         const string cardNumber = "80417263950318";
         var record = GetPatronGatewayResult.Found(new GetPatronResponse(
-            "42", cardNumber, "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "1987-03-29", "2093-11-17", "M3",
-            "Zqx18Group", PatronGender.Female, "ZQX18IC907315", "Zqx18 Mobile 6127", "zqx18.email@zqx18.example",
+            "42", cardNumber, "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "1987-03-29", "2093-11-17", "M3", PatronGender.Female, "ZQX18IC907315", "Zqx18 Mobile 6127", "zqx18.email@zqx18.example",
             "Zqx18 Address One", "Zqx18 Address Two", "Zqx18City", "Zqx18State", "Zqx18Postcode", "Zqx18Country",
             "Zqx18 Note", Expired: false));
         var added = AddPatronGatewayResult.Added(
             new AddedPatron(FakePatronGateways.Id(42), cardNumber, "Zqx18FirstName", "Zqx18LastName"));
-        var groups = ListGatewayResult<GroupValue>.Listed([new GroupValue("Zqx18Group", "Zqx18GroupName")]);
         var hosts = new[]
         {
-            new FakePatronGateways { Patron = record, Added = added, Groups = groups },
-            new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.IcAlreadyRegistered), Groups = groups },
-            new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.InvalidResponse), Groups = groups },
-            new FakePatronGateways { Added = added, Payment = EnrolmentFeePayment.NotConfirmed, Groups = groups },
+            new FakePatronGateways { Patron = record, Added = added },
+            new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.IcAlreadyRegistered) },
+            new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.InvalidResponse) },
+            new FakePatronGateways { Added = added, Payment = EnrolmentFeePayment.NotConfirmed },
         };
         var text = new StringBuilder();
         var statuses = new List<HttpStatusCode>();
@@ -860,10 +856,7 @@ public sealed class PatronEndpointsTests
         ["firstName"] = "Zqx18FirstName",
         ["lastName"] = "Zqx18LastName",
         ["chineseName"] = "Zqx18陈美玲",
-        ["dateEnrolled"] = "1987-03-29",
-        ["expiryDate"] = "2093-11-17",
         ["patronTypeId"] = "M3",
-        ["groupId"] = "Zqx18Group",
         ["gender"] = "female",
         ["ic"] = "zqx18-ic-907315",
         ["mobile"] = "Zqx18 Mobile 6127",
@@ -882,10 +875,7 @@ public sealed class PatronEndpointsTests
         "patrons.invalid_first_name" => "Invalid first name",
         "patrons.invalid_last_name" => "Invalid last name",
         "patrons.invalid_chinese_name" => "Invalid Chinese name",
-        "patrons.invalid_date_enrolled" => "Invalid registration date",
-        "patrons.invalid_expiry_date" => "Invalid expiration date",
         "patrons.invalid_patron_type" => "Invalid patron type",
-        "patrons.invalid_group" => "Invalid group",
         "patrons.invalid_gender" => "Invalid gender",
         "patrons.invalid_ic" => "Invalid IC",
         "patrons.invalid_mobile" => "Invalid mobile number",
@@ -900,10 +890,7 @@ public sealed class PatronEndpointsTests
         "patrons.invalid_first_name" => "The first name must have from 1 to 255 characters.",
         "patrons.invalid_last_name" => "The last name must have from 1 to 255 characters.",
         "patrons.invalid_chinese_name" => "The Chinese name must have at most 255 characters.",
-        "patrons.invalid_date_enrolled" => "Registration date must be a valid date.",
-        "patrons.invalid_expiry_date" => "Expiration date must be a valid date later than Registration date.",
         "patrons.invalid_patron_type" => "Choose a patron type from the list.",
-        "patrons.invalid_group" => "Choose a group from the list.",
         "patrons.invalid_gender" => "Choose Male or Female.",
         "patrons.invalid_ic" => "The IC must have from 1 to 32 letters and digits.",
         "patrons.invalid_mobile" => "The mobile number must have from 1 to 32 characters.",
@@ -917,15 +904,15 @@ public sealed class PatronEndpointsTests
         new(services =>
         {
             services.RemoveAll<IListPatronCategoriesGateway>();
-            services.RemoveAll<IListPatronGroupsGateway>();
             services.RemoveAll<IAddPatronGateway>();
             services.RemoveAll<IGetPatronGateway>();
             services.RemoveAll<IListPatronTypeLimitsGateway>();
             services.AddSingleton<IListPatronCategoriesGateway>(koha);
-            services.AddSingleton<IListPatronGroupsGateway>(koha);
             services.AddSingleton<IAddPatronGateway>(koha);
             services.AddSingleton<IGetPatronGateway>(koha);
             services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
+            services.RemoveAll<LibraryCalendar>();
+            services.AddSingleton(PatronCalendars.December12);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, JsonObject body)

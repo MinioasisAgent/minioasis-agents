@@ -53,17 +53,15 @@ public sealed class ErrorMessageCatalogTests
             catalog.Get("request_refused"));
     }
 
-    /// <summary>The titles and details of brief 003, part 3, word for word.</summary>
+    /// <summary>The titles and details of brief 003, part 3, as brief 028, part 3, changes them, word for word.</summary>
     public static TheoryData<string, string, string> PatronMessages => new()
     {
         { "patrons.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "patrons.invalid_first_name", "Invalid first name", "The first name must have from 1 to 255 characters." },
         { "patrons.invalid_last_name", "Invalid last name", "The last name must have from 1 to 255 characters." },
         { "patrons.invalid_chinese_name", "Invalid Chinese name", "The Chinese name must have at most 255 characters." },
-        { "patrons.invalid_date_enrolled", "Invalid registration date", "Registration date must be a valid date." },
-        { "patrons.invalid_expiry_date", "Invalid expiration date", "Expiration date must be a valid date later than Registration date." },
         { "patrons.invalid_patron_type", "Invalid patron type", "Choose a patron type from the list." },
-        { "patrons.invalid_group", "Invalid group", "Choose a group from the list." },
+        { "patrons.unusable_membership_length", "No usable membership length", "This patron type has no usable membership length. Ask the maintainer." },
         { "patrons.invalid_gender", "Invalid gender", "Choose Male or Female." },
         { "patrons.invalid_ic", "Invalid IC", "The IC must have from 1 to 32 letters and digits." },
         { "patrons.invalid_mobile", "Invalid mobile number", "The mobile number must have from 1 to 32 characters." },
@@ -87,19 +85,20 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal(new ErrorMessage(title, detail), catalog.Get(code));
     }
 
-    /// <summary>The titles and details of brief 004, part 3, word for word.</summary>
+    /// <summary>The titles and details of brief 004, part 3, as brief 028, part 3, changes them, word for word.</summary>
     public static TheoryData<string, string, string> PatronTypeMessages => new()
     {
         { "patron_types.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "patron_types.invalid_name", "Invalid name", "The name must have from 1 to 50 characters." },
         { "patron_types.invalid_book_limit", "Invalid book limit", "The book limit must be a whole number from 1 to 99." },
         { "patron_types.invalid_enrolment_fee", "Invalid enrolment fee", "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." },
-        { "patron_types.invalid_membership_months", "Invalid membership length", "The membership length must be a whole number of months from 1 to 120." },
+        { "patron_types.invalid_membership_months", "Invalid membership length", "The membership length must be 1 month or 1 year." },
         { "patron_types.invalid_loan_days", "Invalid loan days", "The loan days must be a whole number from 1 to 365." },
         { "patron_types.invalid_renewals", "Invalid renewals", "The renewals must be a whole number from 0 to 99." },
         { "patron_types.invalid_renewal_days", "Invalid renewal days", "The renewal days must be a whole number from 1 to 365." },
         { "patron_types.invalid_fine_per_day", "Invalid fine per day", "The fine per day must be an amount from 0 to 999.99, with at most two decimal places." },
         { "patron_types.name_taken", "Name already used", "Another patron type already has this name." },
+        { "patron_types.fine_fixed", "Fine per day cannot be changed", "The fine per day of a patron type cannot be changed once it is set." },
         { "patron_types.not_found", "Patron type not found", "No patron type was found with this identifier." },
     };
 

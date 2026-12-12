@@ -19,7 +19,6 @@ public sealed record GetPatronResponse(
     string? DateEnrolled,
     string? ExpiryDate,
     string? PatronTypeId,
-    string? GroupId,
     PatronGender? Gender,
     string? Ic,
     string? Mobile,

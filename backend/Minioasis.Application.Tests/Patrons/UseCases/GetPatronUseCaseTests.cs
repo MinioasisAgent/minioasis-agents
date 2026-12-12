@@ -13,7 +13,7 @@ namespace Minioasis.Application.Tests.Patrons.UseCases;
 public sealed class GetPatronUseCaseTests
 {
     private static readonly GetPatronResponse Record = new(
-        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", "FAMILY", PatronGender.Female,
+        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
         "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false);
 
     [Fact]

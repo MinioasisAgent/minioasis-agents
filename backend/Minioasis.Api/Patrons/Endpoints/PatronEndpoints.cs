@@ -17,7 +17,6 @@ internal static class PatronEndpoints
         endpoints.MapGet("/api/v1/patron-types", ListPatronTypesAsync);
         endpoints.MapPost("/api/v1/patron-types", AddPatronTypeAsync);
         endpoints.MapPut("/api/v1/patron-types/{id}/limits", SetPatronTypeLimitsAsync);
-        endpoints.MapGet("/api/v1/patron-groups", ListPatronGroupsAsync);
         return endpoints;
     }
 
@@ -101,14 +100,4 @@ internal static class PatronEndpoints
         var request = await JsonPatronTypeRequestMapper.ReadSetLimitsAsync(id, context.Request, cancellationToken);
         return mapper.MapNoContent(await useCase.ExecuteAsync(request, cancellationToken), context);
     }
-
-    private static async Task<IResult> ListPatronGroupsAsync(
-        IListPatronGroupsUseCase useCase,
-        ApplicationResultHttpMapper mapper,
-        HttpContext context,
-        CancellationToken cancellationToken) =>
-        mapper.Map(
-            await useCase.ExecuteAsync(cancellationToken),
-            context,
-            groups => groups.Select(PatronGroupBody.From).ToList());
 }

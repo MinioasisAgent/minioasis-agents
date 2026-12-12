@@ -11,13 +11,13 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// Edits a patron (brief 009, part 3): checks the Koha number and every field as add patron does, then the patron type
-/// and the group against Koha's lists, reads the patron, answers "not found" for a patron of a category of the type
-/// "Staff", and only then changes the patron.
+/// Edits a patron (brief 009, part 3): checks the Koha number and every field as add patron does, reads Koha's patron
+/// categories and the patron, answers "not found" for a patron of a category of the type "Staff", and only then
+/// changes the patron. The edit keeps the patron type, both dates, the group, and every attribute other than the IC as
+/// it read them (brief 028, rule 4).
 /// </summary>
 internal sealed class UpdatePatronUseCase(
     IListPatronCategoriesGateway categories,
-    IListPatronGroupsGateway groups,
     IUpdatePatronGateway patrons) : IUpdatePatronUseCase
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
@@ -33,7 +33,7 @@ internal sealed class UpdatePatronUseCase(
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
         }
 
-        if (!NewPatron.TryCreate(request.Fields, out var patron, out var invalid))
+        if (!PatronDetails.TryCreate(request.Fields, out var details, out var invalid))
         {
             return Failure(invalid);
         }
@@ -42,23 +42,6 @@ internal sealed class UpdatePatronUseCase(
         if (!categoryList.IsListed)
         {
             return Failure(ListRules.ErrorOf(categoryList.Outcome));
-        }
-
-        if (!PatronListRules.PatronTypes(categoryList.Entries)
-            .Any(category => string.Equals(category.Code, patron.PatronTypeId, StringComparison.Ordinal)))
-        {
-            return Failure(PatronErrorDefinitions.InvalidPatronType);
-        }
-
-        var groupList = await groups.ListPatronGroupsAsync(cancellationToken);
-        if (!groupList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(groupList.Outcome));
-        }
-
-        if (!groupList.Entries.Any(group => string.Equals(group.Code, patron.GroupId, StringComparison.Ordinal)))
-        {
-            return Failure(PatronErrorDefinitions.InvalidGroup);
         }
 
         var stored = await patrons.ReadPatronAsync(patronId, cancellationToken);
@@ -74,7 +57,7 @@ internal sealed class UpdatePatronUseCase(
             return Failure(PatronErrorDefinitions.NotFound, patronId);
         }
 
-        var updated = await patrons.UpdatePatronAsync(patronId, patron, stored.Patron.LibraryCode, cancellationToken);
+        var updated = await patrons.UpdatePatronAsync(patronId, details, stored.Patron, cancellationToken);
         return updated == UpdatePatronOutcome.Updated
             ? ApplicationResult<UpdatePatronResponse>.Success(new UpdatePatronResponse(patronId.ToString()))
             : Failure(ErrorOf(updated), patronId);

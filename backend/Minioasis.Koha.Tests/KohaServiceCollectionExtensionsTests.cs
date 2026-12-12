@@ -89,7 +89,6 @@ public sealed class KohaServiceCollectionExtensionsTests
         using var scope = services.CreateScope();
 
         Assert.IsType<KohaListPatronCategoriesAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronCategoriesGateway>());
-        Assert.IsType<KohaListPatronGroupsAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronGroupsGateway>());
         Assert.IsType<KohaAddPatronAdapter>(scope.ServiceProvider.GetRequiredService<IAddPatronGateway>());
         Assert.IsType<KohaGetPatronAdapter>(scope.ServiceProvider.GetRequiredService<IGetPatronGateway>());
         Assert.IsType<KohaUpdatePatronAdapter>(scope.ServiceProvider.GetRequiredService<IUpdatePatronGateway>());
