@@ -596,26 +596,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/patron-groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the patron groups
-         * @description Brief 003. Every authorised value of Koha's category Bsort1 that Koha's list returns. An entry without a description in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.
-         */
-        get: operations["listPatronGroups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/returns": {
         parameters: {
             query?: never;
@@ -846,7 +826,7 @@ export interface components {
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
         };
-        /** @description The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
+        /** @description The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. Brief 028: the backend sets the registration date to today and the expiration date from the patron type; the request has no dates and no group. */
         NewPatron: {
             /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
             firstName: string;
@@ -854,14 +834,8 @@ export interface components {
             lastName: string;
             /** @description Optional. The whole Chinese name, at most 255 characters. White space around the value is removed before it is checked. */
             chineseName?: string | null;
-            /** @description A calendar date written as YYYY-MM-DD. It is compared exactly: white space around it makes it invalid. */
-            dateEnrolled: string;
-            /** @description A calendar date written as YYYY-MM-DD, later than dateEnrolled. */
-            expiryDate: string;
             /** @description The id of an entry of listPatronTypes, 1 to 10 characters. White space around the value is removed before it is checked. */
             patronTypeId: string;
-            /** @description The id of an entry of listPatronGroups, 1 to 80 characters. White space around the value is removed before it is checked. */
-            groupId: string;
             /** @description Exactly male or female. White space around it makes it invalid. */
             gender: string;
             /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another patron. */
@@ -911,7 +885,7 @@ export interface components {
             name: string;
             /** @description The enrolment fee of the type in Koha. 0 when the type has none. */
             enrolmentFee: number;
-            /** @description The membership length in months: Koha's enrolment_period of the category. */
+            /** @description The membership length in months: Koha's enrolment_period of the category. Minioasis can use only 1 (30 days) and 12 (365 days); the frontend shows any other value as "Not usable" (brief 028). */
             membershipMonths: number | null;
             /** @description How many items a patron of this type may have on loan at once, counted over all item types: Koha's rule maxissueqty. */
             bookLimit: number | null;
@@ -927,13 +901,11 @@ export interface components {
             reservationsAllowed: number | null;
             /** @description How many days a book that is ready for pickup waits for the patron: Koha's rule holds_pickup_period (brief 023). */
             pickupDays: number | null;
-        };
-        /** @description One group, which is an authorised value of Koha's category Bsort1. */
-        PatronGroup: {
-            /** @description The authorised value, which Koha stores in the patron's statistics_1. */
-            id: string;
-            /** @description The authorised value's description. */
-            name: string;
+            /**
+             * Format: date
+             * @description The expiration date of a patron added today with this type (brief 028, rule 5), or null when membershipMonths is neither 1 nor 12.
+             */
+            newMembershipEnd: string | null;
         };
         /** @description One patron's record (brief 003, part 3, and brief 017, part 3). Every property except id and expired is null when Koha holds no value for it or holds an empty string. */
         PatronRecord: {
@@ -953,8 +925,6 @@ export interface components {
             expiryDate: string | null;
             /** @description Koha's category_id, which is the id of an entry of listPatronTypes. */
             patronTypeId: string | null;
-            /** @description Koha's statistics_1, which is the id of an entry of listPatronGroups. */
-            groupId: string | null;
             /**
              * @description male for Koha's M, female for Koha's F, and null for every other value.
              * @enum {string|null}
@@ -991,8 +961,11 @@ export interface components {
             bookLimit: number;
             /** @description An amount from 0 to 9999.99. */
             enrolmentFee: number;
-            /** @description A whole number from 1 to 120. */
-            membershipMonths: number;
+            /**
+             * @description 1 for a month of 30 days, 12 for a year of 365 days (brief 028, rule 7).
+             * @enum {integer}
+             */
+            membershipMonths: 1 | 12;
             /** @description A whole number from 1 to 365. */
             loanDays: number;
             /** @description A whole number from 0 to 99. */
@@ -1066,8 +1039,6 @@ export interface components {
             note?: string | null;
             /** @description A patron type's id, as listPatronTypes gives it, matched exactly. */
             patronTypeId?: string | null;
-            /** @description A group's id, as listPatronGroups gives it, matched exactly. */
-            groupId?: string | null;
             /**
              * @description male matches Koha's M, female matches Koha's F.
              * @enum {string|null}
@@ -1637,6 +1608,37 @@ export interface components {
             total: number;
             reservations: components["schemas"]["ReadyReservation"][];
         };
+        /** @description The editable fields of a patron (brief 028, part 3). The patron type, the registration date, and the expiration date change only through upgradeMembership and renewMembership (brief 029). */
+        PatronUpdate: {
+            /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
+            firstName: string;
+            /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
+            lastName: string;
+            /** @description Optional. The whole Chinese name, at most 255 characters. White space around the value is removed before it is checked. */
+            chineseName?: string | null;
+            /** @description Exactly male or female. White space around it makes it invalid. */
+            gender: string;
+            /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another patron. */
+            ic: string;
+            /** @description 1 to 32 characters. White space around the value is removed before it is checked. */
+            mobile: string;
+            /** @description Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked. */
+            email?: string | null;
+            /** @description Optional. The first line of the address, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
+            addressLine1?: string | null;
+            /** @description Optional. The second line of the address, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
+            addressLine2?: string | null;
+            /** @description Optional. The city, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
+            city?: string | null;
+            /** @description Optional. The state, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
+            state?: string | null;
+            /** @description Optional. The postcode, at most 32 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
+            postcode?: string | null;
+            /** @description Optional. The country, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
+            country?: string | null;
+            /** @description Optional. For the library's internal use. At most 1000 characters, none of which is < or >. White space around the value is removed before it is checked. */
+            note?: string | null;
+        };
     };
     responses: {
         /** @description Brief 002. The header Cf-Access-Jwt-Assertion is missing or empty, or its token fails a check. The body never says which check failed. In production, Cloudflare Access can also answer 401 itself, before the request reaches the backend; that answer is not Problem Details (FE-004). */
@@ -1820,10 +1822,7 @@ export interface operations {
                  *       "firstName": "Mei Ling",
                  *       "lastName": "Tan",
                  *       "chineseName": "陈美玲",
-                 *       "dateEnrolled": "2026-12-04",
-                 *       "expiryDate": "2027-12-04",
                  *       "patronTypeId": "M3",
-                 *       "groupId": "FAMILY",
                  *       "gender": "female",
                  *       "ic": "900101-01-1234",
                  *       "mobile": "012-345 6789",
@@ -1860,7 +1859,7 @@ export interface operations {
                     "application/json": components["schemas"]["Patron"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and then whether the group exists; both comparisons are exact and distinguish letter case. Each title and detail is in brief 003, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and the comparison is exact and distinguish letter case. Each title and detail is in brief 003, part 3. patrons.unusable_membership_length: the patron type's enrolment_period in Koha is neither 1 nor 12 (brief 028, rule 2); nothing is written. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1869,9 +1868,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 400,
-                     *       "title": "Invalid expiration date",
-                     *       "detail": "Expiration date must be a valid date later than Registration date.",
-                     *       "code": "patrons.invalid_expiry_date",
+                     *       "title": "Invalid IC",
+                     *       "detail": "The IC must be 12 digits.",
+                     *       "code": "patrons.invalid_ic",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1879,7 +1878,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_date_enrolled" | "patrons.invalid_expiry_date" | "patrons.invalid_patron_type" | "patrons.invalid_group" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
+                        code: "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_patron_type" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note" | "patrons.unusable_membership_length";
                     };
                 };
             };
@@ -1947,7 +1946,6 @@ export interface operations {
                      *       "dateEnrolled": "2026-12-04",
                      *       "expiryDate": "2027-12-04",
                      *       "patronTypeId": "M3",
-                     *       "groupId": "FAMILY",
                      *       "gender": "female",
                      *       "ic": "900101011234",
                      *       "mobile": "012-345 6789",
@@ -2041,10 +2039,6 @@ export interface operations {
                  *       "firstName": "Mei Ling",
                  *       "lastName": "Tan",
                  *       "chineseName": "陈美玲",
-                 *       "dateEnrolled": "2026-12-04",
-                 *       "expiryDate": "2027-12-04",
-                 *       "patronTypeId": "M3",
-                 *       "groupId": "FAMILY",
                  *       "gender": "female",
                  *       "ic": "900101-01-1234",
                  *       "mobile": "012-345 6789",
@@ -2058,7 +2052,7 @@ export interface operations {
                  *       "note": "Prefers a phone call."
                  *     }
                  */
-                "application/json": components["schemas"]["NewPatron"];
+                "application/json": components["schemas"]["PatronUpdate"];
             };
         };
         responses: {
@@ -2069,7 +2063,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description patrons.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addPatron: in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and then whether the group exists. Nothing is written. Each title and detail is in brief 003, part 3. */
+            /** @description patrons.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addPatron: in the order of the properties of PatronUpdate, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Nothing is written. Each title and detail is in brief 003, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2088,7 +2082,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_date_enrolled" | "patrons.invalid_expiry_date" | "patrons.invalid_patron_type" | "patrons.invalid_group" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
+                        code: "patrons.invalid_identifier" | "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
                     };
                 };
             };
@@ -3226,6 +3220,29 @@ export interface operations {
                         status: 404;
                         /** @enum {unknown} */
                         code: "patron_types.not_found" | "not_found";
+                    };
+                };
+            };
+            /** @description patron_types.fine_fixed: Koha holds a usable fine per day for the type and finePerDay differs from it, compared in cents (brief 028, rule 6). Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Fine per day cannot be changed",
+                     *       "detail": "The fine per day of a patron type cannot be changed once it is set.",
+                     *       "code": "patron_types.fine_fixed",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "patron_types.fine_fixed";
                     };
                 };
             };
@@ -4884,46 +4901,6 @@ export interface operations {
                 };
             };
             500: components["responses"]["ServerFailure"];
-            503: components["responses"]["ServerFailure"];
-        };
-    };
-    listPatronGroups: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
-                "X-Requested-With": components["parameters"]["RequestedWith"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The groups. The array is empty when Koha holds none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": "FAMILY",
-                     *         "name": "Family"
-                     *       },
-                     *       {
-                     *         "id": "SINGLE",
-                     *         "name": "Single"
-                     *       }
-                     *     ]
-                     */
-                    "application/json": components["schemas"]["PatronGroup"][];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            500: components["responses"]["ServerFailure"];
-            502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
         };
     };
