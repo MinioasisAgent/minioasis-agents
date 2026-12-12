@@ -50,6 +50,7 @@ internal static class JsonTitleRequestMapper
         {
             Barcode = Field(body, "barcode"),
             ShelfMark = Field(body, "shelfMark"),
+            Source = Field(body, "source"),
         };
     }
 

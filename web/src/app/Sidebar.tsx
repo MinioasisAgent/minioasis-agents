@@ -3,6 +3,7 @@ import {
   BookOpenIcon,
   BookPlusIcon,
   LibraryIcon,
+  ListIcon,
   LayoutDashboardIcon,
   TagsIcon,
   Undo2Icon,
@@ -108,6 +109,12 @@ export function Sidebar() {
             <NavLink to="/patron-types" className={entryClassName}>
               <TagsIcon aria-hidden="true" className="size-4" />
               Patron types
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/catalogue-lists" className={entryClassName}>
+              <ListIcon aria-hidden="true" className="size-4" />
+              Catalogue lists
             </NavLink>
           </li>
         </ul>

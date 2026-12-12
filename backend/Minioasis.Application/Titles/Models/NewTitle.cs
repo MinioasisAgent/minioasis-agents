@@ -8,8 +8,8 @@ namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
 /// The fields of a title to add, after every rule of brief 013, rules 2 to 5, that needs no call to the library
-/// system has passed. Whether the material type and the language exist is checked afterwards, against the library
-/// system's lists.
+/// system has passed. Whether the material type, the language, and the publisher exist is checked afterwards, against
+/// the library system's lists (brief 026, rule 5).
 /// </summary>
 public sealed class NewTitle
 {
@@ -162,6 +162,27 @@ public sealed class NewTitle
             Binding = binding,
         };
         return null;
+    }
+
+    /// <summary>
+    /// The same title with <paramref name="publisher"/>, which the use case has checked against the publisher list
+    /// (brief 026, rule 5).
+    /// </summary>
+    public NewTitle WithPublisher(string publisher)
+    {
+        ArgumentNullException.ThrowIfNull(publisher);
+        return new NewTitle
+        {
+            Title = Title,
+            MaterialTypeId = MaterialTypeId,
+            Isbn = Isbn,
+            ClassMark = ClassMark,
+            Author = Author,
+            Publisher = publisher,
+            Subject = Subject,
+            LanguageId = LanguageId,
+            Binding = Binding,
+        };
     }
 
     private static bool TryOptionalText(SubmittedField field, out string? value)

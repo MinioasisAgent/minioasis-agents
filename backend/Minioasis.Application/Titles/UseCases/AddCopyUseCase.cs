@@ -1,3 +1,5 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
@@ -11,10 +13,13 @@ using System.Globalization;
 namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
-/// Adds a copy to a title (brief 013, <c>addCopy</c>): checks the title's number, then the fields, then creates the
-/// copy. The copy is sent one time and never again (rule 9).
+/// Adds a copy to a title (brief 013, <c>addCopy</c>): checks the title's number, then the fields, then the source
+/// against the source list (brief 026, rule 5), then creates the copy. The copy is sent one time and never again
+/// (rule 9).
 /// </summary>
-internal sealed class AddCopyUseCase(IAddCopyGateway copies) : IAddCopyUseCase
+internal sealed class AddCopyUseCase(
+    IFindCatalogueEntryGateway catalogueEntries,
+    IAddCopyGateway copies) : IAddCopyUseCase
 {
     public async Task<ApplicationResult<CopyResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
     {
@@ -30,13 +35,30 @@ internal sealed class AddCopyUseCase(IAddCopyGateway copies) : IAddCopyUseCase
             return Failure(invalid, TitleRules.NoMetadata);
         }
 
+        if (copy.Source is not null)
+        {
+            var source = await TitleRules.ListedNameAsync(
+                catalogueEntries,
+                CatalogueList.Sources,
+                copy.Source,
+                TitleErrorDefinitions.InvalidSource,
+                cancellationToken);
+            if (!source.IsListed)
+            {
+                return Failure(source.Error, TitleRules.NoMetadata);
+            }
+
+            copy = copy.WithSource(source.Name);
+        }
+
         var created = await copies.AddCopyAsync(titleId, copy, cancellationToken);
         if (created.IsAdded)
         {
             return ApplicationResult<CopyResponse>.Success(new CopyResponse(
                 created.Copy.Id.ToString(CultureInfo.InvariantCulture),
                 created.Copy.Barcode,
-                created.Copy.ShelfMark));
+                created.Copy.ShelfMark,
+                created.Copy.Source));
         }
 
         return created.Outcome switch

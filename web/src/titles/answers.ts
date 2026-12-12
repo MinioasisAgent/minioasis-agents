@@ -79,7 +79,8 @@ export function isCopy(data: unknown): data is Copy {
     isObject(data) &&
     isId(data.id) &&
     isTextOrNull(data.barcode) &&
-    isTextOrNull(data.shelfMark)
+    isTextOrNull(data.shelfMark) &&
+    isTextOrNull(data.source)
   );
 }
 

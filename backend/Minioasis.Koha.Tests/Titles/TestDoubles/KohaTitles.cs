@@ -50,8 +50,11 @@ internal static class KohaTitles
             : throw new ArgumentException($"The test title is not valid: {error.Code}.");
     }
 
-    public static NewCopy Copy(string barcode, string? shelfMark = null) =>
-        NewCopy.TryCreate(new AddCopyRequest("1") { Barcode = SubmittedField.Of(barcode), ShelfMark = Field(shelfMark) }, out var copy, out var error)
+    public static NewCopy Copy(string barcode, string? shelfMark = null, string? source = null) =>
+        NewCopy.TryCreate(
+            new AddCopyRequest("1") { Barcode = SubmittedField.Of(barcode), ShelfMark = Field(shelfMark), Source = Field(source) },
+            out var copy,
+            out var error)
             ? copy
             : throw new ArgumentException($"The test copy is not valid: {error.Code}.");
 

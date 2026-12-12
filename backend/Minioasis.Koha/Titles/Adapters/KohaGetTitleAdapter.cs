@@ -132,7 +132,11 @@ internal sealed partial class KohaGetTitleAdapter(
                 return null;
             }
 
-            copies.Add(new StoredCopy(item.Item_id, item.External_id, item.Callnumber));
+            copies.Add(new StoredCopy(
+                item.Item_id,
+                item.External_id,
+                item.Callnumber,
+                KohaCopySource.Read(item.Acquisition_source)));
         }
 
         return copies;

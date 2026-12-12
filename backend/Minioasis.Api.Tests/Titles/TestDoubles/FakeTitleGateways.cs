@@ -1,3 +1,5 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
@@ -8,7 +10,8 @@ using System.Collections.Concurrent;
 namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The six gateways of the title capability that briefs 010 and 013 read or write, answering with what the test sets and recording each call.
+/// The six gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateway that
+/// checks a publisher or a source (brief 026), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleGateways :
     IListMaterialTypesGateway,
@@ -16,7 +19,8 @@ internal sealed class FakeTitleGateways :
     IAddTitleGateway,
     ISearchTitlesGateway,
     IGetTitleGateway,
-    IAddCopyGateway
+    IAddCopyGateway,
+    IFindCatalogueEntryGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
 
@@ -42,7 +46,17 @@ internal sealed class FakeTitleGateways :
 
     public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), []);
 
-    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null));
+    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null));
+
+    /// <summary>The entries of the publisher list and the source list; a read for a name returns those whose name it is.</summary>
+    public List<(CatalogueList List, CatalogueEntry Entry)> CatalogueEntries
+    {
+        get;
+    } =
+    [
+        (CatalogueList.Publishers, new CatalogueEntry(5, "聯經")),
+        (CatalogueList.Sources, new CatalogueEntry(8, "Book Fair")),
+    ];
 
     /// <summary>Every call, in order; empty when Koha was not called.</summary>
     public IReadOnlyList<string> Calls => [.. calls];
@@ -104,5 +118,19 @@ internal sealed class FakeTitleGateways :
         RequestedTitleId = titleId;
         SentCopy = copy;
         return Task.FromResult(AddCopyResult);
+    }
+
+    public Task<ListGatewayResult<CatalogueEntry>> FindCatalogueEntriesAsync(
+        CatalogueList list,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"find {list} {name}");
+        return Task.FromResult(ListGatewayResult<CatalogueEntry>.Listed(
+        [
+            .. CatalogueEntries
+                .Where(held => held.List == list && string.Equals(held.Entry.Name, name, StringComparison.OrdinalIgnoreCase))
+                .Select(held => held.Entry),
+        ]));
     }
 }

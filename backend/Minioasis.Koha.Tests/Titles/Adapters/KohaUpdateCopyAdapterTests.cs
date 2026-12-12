@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
+using Minioasis.Application.Titles.Results;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using Minioasis.Koha.Tests.Titles.TestDoubles;
 using System.Net;
@@ -13,28 +14,91 @@ namespace Minioasis.Koha.Tests.Titles.Adapters;
 public sealed class KohaUpdateCopyAdapterTests
 {
     [Fact]
-    public async Task Rule_5_sends_one_put_with_only_the_barcode_and_the_shelf_mark()
+    public async Task Rule_5_sends_one_put_with_only_the_barcode_the_shelf_mark_and_the_source()
     {
         using var host = new KohaTestHost(api: Answer(Updated));
 
-        var outcome = await UpdateAsync(host, KohaTitles.Copy("b000123", "851.486 8563:2"));
+        var outcome = await UpdateAsync(host, KohaTitles.Copy("b000123", "851.486 8563:2", "誠品書店"));
 
         Assert.Equal(UpdateCopyOutcome.Updated, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items/17"), request.Uri);
         Assert.Equal("application/json", request.MediaType);
-        AssertBody("""{ "external_id": "b000123", "callnumber": "851.486 8563:2" }""", request.Body);
+        AssertBody("""{ "external_id": "b000123", "callnumber": "851.486 8563:2", "acquisition_source": "誠品書店" }""", request.Body);
     }
 
     [Fact]
-    public async Task Rule_5_an_empty_shelf_mark_is_sent_as_null_so_that_koha_clears_it()
+    public async Task Rule_5_an_empty_shelf_mark_and_no_source_are_sent_as_null_so_that_koha_clears_them()
     {
         using var host = new KohaTestHost(api: Answer(Updated));
 
         await UpdateAsync(host, KohaTitles.Copy("B1"));
 
-        AssertBody("""{ "external_id": "B1", "callnumber": null }""", Assert.Single(host.Api.Requests).Body);
+        AssertBody("""{ "external_id": "B1", "callnumber": null, "acquisition_source": null }""", Assert.Single(host.Api.Requests).Body);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_the_read_of_the_copy_asks_for_the_item_and_returns_its_source()
+    {
+        using var host = new KohaTestHost(api: Answer(
+            () => KohaResponses.Json(HttpStatusCode.OK, KohaResponses.ItemJson(17, 42, "B1", null, "誠品書店"))));
+
+        var result = await ReadAsync(host);
+
+        Assert.Equal((ReadCopyOutcome.Found, "誠品書店"), (result.Outcome, result.Source));
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(new Uri("https://koha.test/api/v1/items/17"), request.Uri);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_an_item_without_a_source_has_none()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Item(17, 42, "B1", null)));
+
+        var result = await ReadAsync(host);
+
+        Assert.Equal((ReadCopyOutcome.Found, (string?)null), (result.Outcome, result.Source));
+    }
+
+    [Fact]
+    public async Task Rule_026_5_an_item_of_another_title_is_not_found()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Item(17, 99, "B1", null)));
+
+        Assert.Equal(ReadCopyOutcome.CopyNotFound, (await ReadAsync(host)).Outcome);
+    }
+
+    public static TheoryData<string, Func<HttpResponseMessage>, ReadCopyOutcome> KohaReadAnswers => new()
+    {
+        { "404 not_found", () => KohaResponses.ItemNotFound(), ReadCopyOutcome.CopyNotFound },
+        { "404 without a code", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), ReadCopyOutcome.InvalidResponse },
+        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), ReadCopyOutcome.AuthenticationFailed },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong"}"""), ReadCopyOutcome.Unavailable },
+        { "200 with another item", () => KohaResponses.Item(18, 42, "B1", null), ReadCopyOutcome.InvalidResponse },
+    };
+
+    [Theory]
+    [MemberData(nameof(KohaReadAnswers))]
+    public async Task Rule_026_5_the_read_of_the_copy_translates_each_answer_as_in_brief_001(
+        string name,
+        Func<HttpResponseMessage> answer,
+        ReadCopyOutcome expected)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var outcome = (await ReadAsync(host)).Outcome;
+
+        Assert.True(expected == outcome, $"{name}: expected {expected}, got {outcome}.");
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_connection_failure_during_the_read_of_the_copy_is_unavailable()
+    {
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
+
+        Assert.Equal(ReadCopyOutcome.Unavailable, (await ReadAsync(host)).Outcome);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, UpdateCopyOutcome> KohaAnswers => new()
@@ -125,6 +189,11 @@ public sealed class KohaUpdateCopyAdapterTests
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
+
+    private static Task<CopySourceGatewayResult> ReadAsync(KohaTestHost host) =>
+        host.Resolve<IUpdateCopyGateway>()
+            .ReadCopySourceAsync(KohaTitles.Id(42), KohaTitles.CopyId(17), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static Task<UpdateCopyOutcome> UpdateAsync(KohaTestHost host, NewCopy copy) =>
         host.Resolve<IUpdateCopyGateway>()

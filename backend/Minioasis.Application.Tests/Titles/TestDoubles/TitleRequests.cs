@@ -29,10 +29,11 @@ internal static class TitleRequests
         Binding = SubmittedField.Of("paperback"),
     };
 
-    public static AddCopyRequest Copy(string? id, string? barcode, string? shelfMark = null) =>
+    public static AddCopyRequest Copy(string? id, string? barcode, string? shelfMark = null, string? source = null) =>
         new(id)
         {
             Barcode = barcode is null ? SubmittedField.Absent : SubmittedField.Of(barcode),
             ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+            Source = source is null ? SubmittedField.Absent : SubmittedField.Of(source),
         };
 }

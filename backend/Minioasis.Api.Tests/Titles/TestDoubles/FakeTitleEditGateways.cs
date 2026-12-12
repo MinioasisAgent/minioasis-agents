@@ -46,6 +46,8 @@ internal sealed class FakeTitleEditGateways :
 
     public DeleteCopyOutcome DeleteCopyResult { get; set; } = DeleteCopyOutcome.Deleted;
 
+    public CopySourceGatewayResult CopySourceResult { get; set; } = CopySourceGatewayResult.Found(null);
+
     /// <summary>Every call with the numbers it was given, in order; empty when Koha was not called.</summary>
     public IReadOnlyList<string> Calls => [.. calls];
 
@@ -107,6 +109,12 @@ internal sealed class FakeTitleEditGateways :
         calls.Enqueue($"updateCopy {titleId} {copyId}");
         SentCopy = copy;
         return Task.FromResult(UpdateCopyResult);
+    }
+
+    public Task<CopySourceGatewayResult> ReadCopySourceAsync(TitleId titleId, ItemId copyId, CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"readCopySource {titleId} {copyId}");
+        return Task.FromResult(CopySourceResult);
     }
 
     public Task<GetItemGatewayResult> GetItemAsync(ItemId itemId, CancellationToken cancellationToken)

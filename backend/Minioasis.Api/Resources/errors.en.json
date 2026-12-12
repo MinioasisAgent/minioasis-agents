@@ -348,7 +348,7 @@
   },
   "titles.invalid_publisher": {
     "title": "Invalid publisher",
-    "detail": "The publisher must have at most 255 characters."
+    "detail": "Choose a publisher from the list."
   },
   "titles.invalid_subject": {
     "title": "Invalid subject",
@@ -369,6 +369,10 @@
   "titles.invalid_shelf_mark": {
     "title": "Invalid shelf mark",
     "detail": "The shelf mark must have at most 255 characters."
+  },
+  "titles.invalid_source": {
+    "title": "Invalid source",
+    "detail": "Choose a source from the list."
   },
   "titles.invalid_identifier": {
     "title": "Invalid title identifier",
@@ -493,5 +497,33 @@
   "reservations.ready_for_pickup": {
     "title": "Ready for pickup",
     "detail": "This book is waiting for the patron. Koha cancels the reservation after its last day."
+  },
+  "catalogue_lists.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "catalogue_lists.invalid_search": {
+    "title": "Invalid search",
+    "detail": "Type at most 100 characters."
+  },
+  "catalogue_lists.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "catalogue_lists.invalid_name": {
+    "title": "Invalid name",
+    "detail": "The name must have from 1 to 255 characters."
+  },
+  "catalogue_lists.name_in_use": {
+    "title": "Name already in the list",
+    "detail": "{name} is already in the list."
+  },
+  "catalogue_lists.invalid_identifier": {
+    "title": "Invalid identifier",
+    "detail": "The identifier must be a valid positive identifier."
+  },
+  "catalogue_lists.not_found": {
+    "title": "Entry not found",
+    "detail": "This entry was already removed."
   }
 }

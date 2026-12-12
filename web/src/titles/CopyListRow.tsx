@@ -4,6 +4,7 @@ import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
 import { SaveBlockedLine } from "@/components/FormParts";
 import {
   changedFields,
@@ -20,11 +21,15 @@ import {
 } from "./editTitle";
 import { updateCopy } from "./titleApi";
 import { copyCell } from "./titlePage";
-import { copyFieldOfFailure, newCopyRequest } from "./titleForm";
+import {
+  copyFieldOfFailure,
+  newCopyRequest,
+  type CopyRowPart,
+} from "./titleForm";
 
 type CopyField = "barcode" | "shelfMark";
 
-const copyFields: readonly CopyField[] = ["barcode", "shelfMark"];
+const copyFields: readonly CopyRowPart[] = ["barcode", "shelfMark", "source"];
 
 /**
  * What Enter does in a copy's edit (brief 014, part 2, step 4). A barcode
@@ -39,7 +44,8 @@ export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
 /**
  * One row of the list "Copies" (brief 013, part 2, step 10), with "Edit" and
  * "Remove" (brief 014, part 2, steps 4 and 5). "Edit" turns the row into
- * Barcode and Shelf mark fields with "Save" and "Cancel", which follow FE-007
+ * Barcode and Shelf mark fields and the Source box (brief 026, part 2,
+ * step 8) with "Save" and "Cancel", which follow FE-007
  * as an edit form (brief 015, part 2, step 6). A failure is shown
  * under the row, which keeps what staff typed. Each row keeps its own edit,
  * so a reload of the list leaves the edits of other rows as they are.
@@ -62,7 +68,11 @@ export function CopyListRow({
 }) {
   const [editing, setEditing] = useState(false);
   // The copy's values when the edit started, and what staff typed since.
-  const [saved, setSaved] = useState({ barcode: "", shelfMark: "" });
+  const [saved, setSaved] = useState({
+    barcode: "",
+    shelfMark: "",
+    source: "",
+  });
   const [values, setValues] = useState(saved);
   // The fields that staff have changed, which show their messages (FE-007).
   const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
@@ -70,9 +80,9 @@ export function CopyListRow({
   );
   const [view, setView] = useState<CopyEditView>({ kind: "none" });
   const [sending, setSending] = useState(false);
-  const controls = useRef<Partial<Record<CopyField, HTMLInputElement | null>>>(
-    {},
-  );
+  const controls = useRef<
+    Partial<Record<CopyRowPart, HTMLInputElement | null>>
+  >({});
   // Set at once, so that one press is one request (FE-007).
   const sendingNow = useRef(false);
   const mounted = useRef(false);
@@ -94,6 +104,7 @@ export function CopyListRow({
     const start = {
       barcode: copy.barcode ?? "",
       shelfMark: copy.shelfMark ?? "",
+      source: copy.source ?? "",
     };
     setSaved(start);
     setValues(start);
@@ -128,7 +139,7 @@ export function CopyListRow({
     const outcome = await updateCopy(
       titleId,
       copy.id,
-      newCopyRequest(values.barcode, values.shelfMark),
+      newCopyRequest(values.barcode, values.shelfMark, values.source),
     );
     sendingNow.current = false;
     if (!mounted.current) {
@@ -154,6 +165,7 @@ export function CopyListRow({
         <TableCell>{number}</TableCell>
         <TableCell>{copyCell(copy.barcode)}</TableCell>
         <TableCell>{copyCell(copy.shelfMark)}</TableCell>
+        <TableCell>{copyCell(copy.source)}</TableCell>
         <TableCell className="text-right">
           <div className="inline-flex gap-2">
             <Button
@@ -247,6 +259,29 @@ export function CopyListRow({
         <TableCell className="align-top">
           {field("shelfMark", "Shelf mark")}
         </TableCell>
+        <TableCell className="align-top">
+          {/* A source that the copy holds but the list does not is shown as
+              "{name} (not in the list)" (brief 026, part 2, step 6). */}
+          <CatalogueBox
+            list="sources"
+            value={values.source}
+            held={saved.source}
+            readOnly={sending}
+            onChange={(name) => {
+              if (!sendingNow.current) {
+                setValues((current) => ({ ...current, source: name }));
+              }
+            }}
+            input={{
+              ref: (element) => {
+                controls.current.source = element;
+              },
+              "aria-label": "Source",
+              "data-changed": changed.has("source") || undefined,
+              "aria-invalid": invalidField === "source" || undefined,
+            }}
+          />
+        </TableCell>
         <TableCell className="text-right align-top whitespace-normal">
           <div className="inline-flex gap-2">
             <Button
@@ -268,7 +303,7 @@ export function CopyListRow({
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (
         <TableRow>
-          <TableCell colSpan={4} className="whitespace-normal">
+          <TableCell colSpan={5} className="whitespace-normal">
             <CopyEditFailure view={view} />
           </TableCell>
         </TableRow>

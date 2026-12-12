@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
@@ -10,6 +11,7 @@ using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
+using Minioasis.Koha.CatalogueLists.Adapters;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
@@ -145,6 +147,18 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaPlaceReservationAdapter>(scope.ServiceProvider.GetRequiredService<IPlaceReservationGateway>());
         Assert.IsType<KohaCancelReservationAdapter>(scope.ServiceProvider.GetRequiredService<ICancelReservationGateway>());
         Assert.IsType<KohaListReadyReservationsAdapter>(scope.ServiceProvider.GetRequiredService<IListReadyReservationsGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_four_catalogue_list_gateways_to_their_koha_adapters_with_one_list_adapter_per_scope()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        var search = Assert.IsType<KohaListVendorsAdapter>(scope.ServiceProvider.GetRequiredService<ISearchCatalogueListGateway>());
+        Assert.Same(search, scope.ServiceProvider.GetRequiredService<IFindCatalogueEntryGateway>());
+        Assert.IsType<KohaAddCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IAddCatalogueEntryGateway>());
+        Assert.IsType<KohaDeleteCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IDeleteCatalogueEntryGateway>());
     }
 
     [Fact]
