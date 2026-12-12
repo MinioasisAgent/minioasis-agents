@@ -257,6 +257,21 @@ describe("the dialog Renew membership (step 4)", () => {
     ).toBeUndefined();
   });
 
+  test("says nothing of the kind while a type is booked, whose term the summary card shows", () => {
+    expect(
+      renewalLines(
+        { ...otherType, start: "2028-06-30", end: "2029-06-28" },
+        {
+          ...record,
+          expiryDate: "2028-06-29",
+          nextPatronTypeId: "GOLD",
+          nextPatronTypeFrom: "2027-06-30",
+        },
+        patronTypes,
+      ).stays,
+    ).toBeUndefined();
+  });
+
   test("says nothing about collecting a fee of 0", () => {
     expect(
       renewalLines({ ...sameType, fee: 0 }, record, patronTypes).collect,
