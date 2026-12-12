@@ -72,10 +72,16 @@ test("the add patron page draws the whole form at once, with only its button dis
 
   expect(html).not.toContain("Loading");
   expect(html).toContain("First name");
+  // Patron type, Group, State, and Country (brief 024, steps 6 and 7).
   const selects = openingTags(html, "select");
-  expect(selects).toHaveLength(2);
+  expect(selects).toHaveLength(4);
   // Until the lists arrive, each holds only its placeholder (brief 005, step 5).
-  expect(openingTags(html, "option")).toHaveLength(2);
+  for (const field of ["patronTypeId", "groupId"]) {
+    const select =
+      new RegExp(`data-patron-field="${field}".*?</select>`).exec(html)?.[0] ??
+      "";
+    expect(openingTags(select, "option")).toHaveLength(1);
+  }
   expect(html).not.toContain("Enrolment fee");
   expectOnlySaveDisabled(html, "Add patron", fillInFieldsReason);
   // No field is read-only, and no field shows a message before staff change it.
@@ -219,7 +225,8 @@ test("while the add waits for its answer, every field is read-only with its norm
     ),
     ...openingTags(html, "textarea"),
   ];
-  expect(textControls.length).toBeGreaterThanOrEqual(14);
+  // Twelve text and date fields and Note; State and Country are lists.
+  expect(textControls.length).toBeGreaterThanOrEqual(13);
   expect(textControls.every(readOnly)).toBe(true);
   expect(
     openingTags(html, "select").every((tag) =>
@@ -238,6 +245,31 @@ test("before staff choose Add patron, the form is not read-only and says nothing
   expect(controls(html).some(readOnly)).toBe(false);
   expect(html).not.toContain("aria-readonly");
   expect(html).not.toContain("Adding the patron…");
+});
+
+test("Add patron names the dates and address lines as brief 024 does, and starts with State — and Country Malaysia (steps 4 to 7)", () => {
+  const html = addPatronFields(false, {});
+
+  const labels = [...html.matchAll(/<label\b[^>]*>([^<]*)</g)].map(
+    (match) => match[1],
+  );
+  expect(labels).toEqual(
+    expect.arrayContaining([
+      "Registration date",
+      "Expiration date",
+      "Address 1",
+      "Address 2",
+      "State",
+      "Country",
+    ]),
+  );
+  expect(html).not.toMatch(/Date enrolled|Expiry date|<legend|<fieldset/);
+  const chosen = (field: string) =>
+    new RegExp(
+      `data-patron-field="${field}".*?<option\\b[^>]*selected=""[^>]*>([^<]*)<`,
+    ).exec(html)?.[1];
+  expect(chosen("state")).toBe("—");
+  expect(chosen("country")).toBe("Malaysia");
 });
 
 /**

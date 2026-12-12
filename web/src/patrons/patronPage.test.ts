@@ -82,7 +82,7 @@ describe("the summary card (step 1)", () => {
     ).toBe("Patron");
   });
 
-  test("shows the card, the name, the membership, the patron type and group by name, and the note", () => {
+  test("shows the card, the name, the registration and expiration dates, the patron type and group by name, and the note", () => {
     expect(
       patronSummary(
         { ...record, note: "Prefers large print.\nCall first." },
@@ -92,7 +92,8 @@ describe("the summary card (step 1)", () => {
     ).toEqual({
       card: "0123",
       name: "Tan, Mei Ling 陈美玲",
-      membership: "2026-12-04 to 2027-06-30",
+      registrationDate: "2026-12-04",
+      expirationDate: "2027-06-30",
       patronType: "Adult",
       group: "Family",
       note: "Prefers large print.\nCall first.",
@@ -125,7 +126,8 @@ describe("the summary card (step 1)", () => {
     expect(summary).toEqual({
       card: "—",
       name: "—",
-      membership: "— to 2027-06-30",
+      registrationDate: "—",
+      expirationDate: "2027-06-30",
       patronType: "—",
       group: "—",
       note: "—",

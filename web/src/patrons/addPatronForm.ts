@@ -61,7 +61,7 @@ export const requiredMessage = "This field is required.";
 
 /** The messages of brief 003, part 3, that the form repeats (brief 005, part 3). */
 export const expiryDateMessage =
-  "Expiry date must be a valid date later than Date enrolled.";
+  "Expiration date must be a valid date later than Registration date.";
 export const icMessage = "The IC must have from 1 to 32 letters and digits.";
 export const mobileMessage =
   "The mobile number must have from 1 to 32 characters.";
@@ -77,7 +77,50 @@ export function localDate(now: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-/** An empty form, with Date enrolled filled in with today's date. */
+/**
+ * The values that the list State offers after its empty choice "—", written
+ * exactly as Koha stores them (brief 024, step 6 and rule 1).
+ */
+export const stateChoices: readonly string[] = [
+  "Johor",
+  "Kedah",
+  "Kelantan",
+  "Kuala Lumpur",
+  "Labuan",
+  "Melaka",
+  "Negeri Sembilan",
+  "Pahang",
+  "Perak",
+  "Perlis",
+  "Pulau Pinang",
+  "Putrajaya",
+  "Sabah",
+  "Sarawak",
+  "Selangor",
+  "Terengganu",
+];
+
+/** The values that the list Country offers after its empty choice "—" (brief 024, step 7 and rule 1). */
+export const countryChoices: readonly string[] = ["Malaysia"];
+
+/**
+ * The values of a list after its empty choice "—". A stored value that is not
+ * in the list comes first, so that a migrated patron keeps it when staff save
+ * without touching the field (brief 024, step 8).
+ */
+export function listChoices(
+  listed: readonly string[],
+  stored: string,
+): readonly string[] {
+  return stored === "" || listed.includes(stored)
+    ? listed
+    : [stored, ...listed];
+}
+
+/**
+ * An empty form, with Registration date filled in with today's date and
+ * Country with "Malaysia" (brief 024, decision 5).
+ */
 export function emptyForm(today: string): PatronFormValues {
   return {
     firstName: "",
@@ -96,7 +139,7 @@ export function emptyForm(today: string): PatronFormValues {
     city: "",
     state: "",
     postcode: "",
-    country: "",
+    country: "Malaysia",
     note: "",
   };
 }
@@ -173,9 +216,9 @@ function isEmailShape(email: string): boolean {
 }
 
 /**
- * The form's values after staff changed `field`, with Expiry date set from the
- * membership length (brief 004, part 2, step 10). On the edit patron form,
- * choosing a patron type leaves Expiry date as it is (brief 009, part 2,
+ * The form's values after staff changed `field`, with Expiration date set from
+ * the membership length (brief 004, part 2, step 10). On the edit patron form,
+ * choosing a patron type leaves Expiration date as it is (brief 009, part 2,
  * step 2). While the form waits for an answer, nothing changes, so that what
  * is on screen is what was sent (brief 005, part 2, step 6).
  */

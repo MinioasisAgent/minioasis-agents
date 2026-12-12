@@ -20,10 +20,12 @@ import {
   type Problems,
 } from "@/lib/saveButton";
 import {
+  countryChoices,
   focusAfterFailedAdd,
   formOrder,
   patronFormProblems,
   newPatronRequest,
+  stateChoices,
   valuesAfterChange,
   type FocusAfterFailedAdd,
   type PatronField,
@@ -50,7 +52,7 @@ export interface PatronFormKind {
   afterServerFailure: string;
   /** Whether "Enrolment fee:" shows below the chosen patron type. */
   showsEnrolmentFee: boolean;
-  /** Whether choosing a patron type sets Expiry date (brief 004, part 2, step 10). */
+  /** Whether choosing a patron type sets Expiration date (brief 004, part 2, step 10). */
   patronTypeSetsExpiry: boolean;
 }
 
@@ -130,10 +132,11 @@ export function PatronForm<Saved>({
     field: Field,
     value: PatronFormValues[Field],
   ) {
-    // Choosing a patron type, or changing Date enrolled, can also set Expiry
-    // date from the membership length (brief 004, part 2, step 10). Nothing
-    // changes while the form waits for an answer. A field that the change
-    // sets counts as changed by staff, so that its message shows.
+    // Choosing a patron type, or changing Registration date, can also set
+    // Expiration date from the membership length (brief 004, part 2,
+    // step 10). Nothing changes while the form waits for an answer. A field
+    // that the change sets counts as changed by staff, so that its message
+    // shows.
     const next = valuesAfterChange(values, field, value, patronTypes, {
       sending: sendingNow.current,
       patronTypeSetsExpiry: kind.patronTypeSetsExpiry,
@@ -283,6 +286,8 @@ export function PatronFields({
     problems,
     invalidField,
     changed: new Set(),
+    // A new patron has no stored state or country to keep.
+    stored: { state: "", country: "" },
     readOnly: sending,
     patronTypes,
     groups,
@@ -298,8 +303,8 @@ export function PatronFields({
       {parts.text("firstName", "First name", true)}
       {parts.text("lastName", "Last name", true)}
       {parts.text("chineseName", "Chinese name", false)}
-      {parts.date("dateEnrolled", "Date enrolled")}
-      {parts.date("expiryDate", "Expiry date")}
+      {parts.date("dateEnrolled", "Registration date")}
+      {parts.date("expiryDate", "Expiration date")}
       {parts.patronType()}
       {parts.group()}
       {parts.gender()}
@@ -307,16 +312,15 @@ export function PatronFields({
       {parts.text("mobile", "Mobile", true)}
       {parts.text("email", "Email", false)}
 
-      <fieldset className="col-span-full grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-6 gap-y-2.5">
-        <legend className="mb-1.5 text-label">Address</legend>
-        {parts.addressLine("addressLine1", "col-span-2")}
-        {parts.addressLine("addressLine2", "col-span-2")}
+      <div className="col-span-full grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-6 gap-y-2.5">
+        {parts.text("addressLine1", "Address 1", false, "col-span-2")}
+        {parts.text("addressLine2", "Address 2", false, "col-span-2")}
         {/* City starts the row below the two address lines. */}
         {parts.text("city", "City", false, "col-start-1")}
-        {parts.text("state", "State", false)}
+        {parts.choice("state", "State", stateChoices)}
         {parts.text("postcode", "Postcode", false)}
-        {parts.text("country", "Country", false)}
-      </fieldset>
+        {parts.choice("country", "Country", countryChoices)}
+      </div>
 
       {parts.note("col-span-full")}
 
