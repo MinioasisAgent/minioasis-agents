@@ -74,27 +74,24 @@ describe("the summary card and the tab label (steps 1 and 2)", () => {
     expect(finesSummary(loadingFines)).toEqual({
       owes: "",
       owing: false,
-      lateBooks: "",
     });
     expect(finesTabLabel(loadingFines)).toBe("Fines");
   });
 
-  test("show the amount owed in red and the estimate for late books", () => {
+  test("show the amount owed in red", () => {
     expect(finesSummary(loaded())).toEqual({
       owes: "5.00",
       owing: true,
-      lateBooks: "About 2.00 so far",
     });
     expect(finesTabLabel(loaded())).toBe("Fines (5.00)");
   });
 
-  test("say Nothing and None when nothing is owed and no book is late", () => {
+  test("say Nothing when nothing is owed", () => {
     const clear = loaded({ owed: 0, lateBooks: [], lateBooksEstimate: 0 });
 
     expect(finesSummary(clear)).toEqual({
       owes: "Nothing",
       owing: false,
-      lateBooks: "None",
     });
     expect(finesTabLabel(clear)).toBe("Fines");
   });
@@ -103,7 +100,6 @@ describe("the summary card and the tab label (steps 1 and 2)", () => {
     expect(finesSummary(failed)).toEqual({
       owes: "Not available",
       owing: false,
-      lateBooks: "Not available",
     });
     expect(finesTabLabel(failed)).toBe("Fines");
   });

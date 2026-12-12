@@ -48,8 +48,10 @@ export interface PatronSummary {
   /** The card number with at least four digits: `123` is `0123`. */
   card: string;
   name: string;
-  /** "{date enrolled} to {expiry date}". */
-  membership: string;
+  /** The date enrolled in Koha, shown as "Registration date" (brief 024, step 1). */
+  registrationDate: string;
+  /** The expiry date in Koha, shown as "Expiration date" (brief 024, step 1). */
+  expirationDate: string;
   patronType: string;
   group: string;
   /** The whole note, or a dash when there is none. */
@@ -71,7 +73,8 @@ export function patronSummary(
   return {
     card: held(record.cardNumber) ? formatCardNumber(record.cardNumber) : dash,
     name: name === "" ? dash : name,
-    membership: `${shown(record.dateEnrolled)} to ${shown(record.expiryDate)}`,
+    registrationDate: shown(record.dateEnrolled),
+    expirationDate: shown(record.expiryDate),
     patronType: named(record.patronTypeId, patronTypes),
     group: named(record.groupId, groups),
     note: shown(record.note),
