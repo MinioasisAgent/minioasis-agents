@@ -92,7 +92,7 @@ Step 10 changes `listPatronTypes`, `addPatronType`, and `setPatronTypeLimits`. `
    | Koha's code or status | Response |
    | --- | --- |
    | `expired` | `reservations.patron_expired` |
-   | `hold_limit`, `tooManyReserves`, `tooManyReservesToday` | `reservations.limit_reached` |
+   | `hold_limit`, `tooManyReserves`, `tooManyReservesToday`, `noReservesAllowed` | `reservations.limit_reached` |
    | `tooManyHoldsForThisRecord`, `itemAlreadyOnHold` | `reservations.already_reserved` |
    | `debt_limit` | `reservations.patron_owes` |
    | `restricted`, `card_lost`, `bad_address` | `reservations.patron_blocked` |

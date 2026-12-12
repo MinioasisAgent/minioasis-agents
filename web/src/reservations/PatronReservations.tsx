@@ -15,11 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
-import {
-  nextSearchList,
-  typingDelayMs,
-  type SearchListState,
-} from "@/lib/searchList";
+import { typingDelayMs } from "@/lib/searchList";
 import { searchTitles } from "@/titles/titleApi";
 import {
   cancelReservation,
@@ -35,7 +31,9 @@ import {
   foundTitlesLine,
   foundTitlesView,
   loadingReservations,
+  nextFoundTitles,
   nextReservations,
+  noFoundTitles,
   noReservationsMessage,
   reservationRows,
   reservationsHeading,
@@ -43,7 +41,6 @@ import {
   searchesFor,
   type ActionView,
   type FoundTitle,
-  type FoundTitles,
   type ReservationRow,
   type ReservationsList,
 } from "./reservations";
@@ -205,13 +202,9 @@ function ActionPanel({ view }: { view: ActionView }) {
   }
 }
 
-const waitingForTitles: SearchListState<FoundTitles> = {
-  view: { kind: "waiting" },
-  loading: false,
-};
-
 /**
- * "Find a title" (step 2). While the field is empty, no titles are shown.
+ * "Find a title" (step 2). While the field is empty, no titles are shown,
+ * and emptying it forgets the earlier titles.
  * While staff type, it shows the first five titles that match, with the
  * search of brief 010: 300 milliseconds after the last key, it asks for the
  * new text, and a newer request aborts the older one.
@@ -233,13 +226,16 @@ function FindTitle({
   const [searchText, setSearchText] = useState(text);
   // Each "Try again" has its own number, which repeats the last request.
   const [attempt, setAttempt] = useState(0);
-  const [state, dispatch] = useReducer(
-    nextSearchList<FoundTitles>,
-    waitingForTitles,
-  );
+  const [state, dispatch] = useReducer(nextFoundTitles, noFoundTitles);
 
   useEffect(() => {
     if (text === searchText) {
+      return undefined;
+    }
+    if (!searchesFor(text)) {
+      // An empty field takes effect at once. The change of the search text
+      // aborts a request that is still running, and then forgets the titles.
+      setSearchText(text);
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -252,6 +248,9 @@ function FindTitle({
 
   useEffect(() => {
     if (!searchesFor(searchText)) {
+      // This runs after the cleanup has aborted the earlier request, so no
+      // late answer can bring the earlier titles back.
+      dispatch({ kind: "cleared" });
       return undefined;
     }
     const search = { text: searchText, page: 1, pageSize: findTitlesPageSize };
