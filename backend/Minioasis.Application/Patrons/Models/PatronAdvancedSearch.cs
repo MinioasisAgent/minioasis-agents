@@ -140,7 +140,7 @@ public sealed class PatronAdvancedSearch
 
         if (dateEnrolled.IsReversed || expiryDate.IsReversed)
         {
-            return PatronErrorDefinitions.DatesReversed;
+            return PatronErrorDefinitions.InvalidDateRange;
         }
 
         var cardNumberDigits = cardNumber is not null && cardNumber.All(char.IsAsciiDigit) && cardNumber.TrimStart('0') is { Length: > 0 } number

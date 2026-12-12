@@ -93,7 +93,7 @@ public sealed class TitleAdvancedSearch
 
         if (dateAdded.IsReversed)
         {
-            return TitleErrorDefinitions.DatesReversed;
+            return TitleErrorDefinitions.InvalidDateRange;
         }
 
         search = new TitleAdvancedSearch(

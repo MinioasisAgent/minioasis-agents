@@ -45,7 +45,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
             return CreateMasked(status, context);
         }
 
-        var message = messages.Get(error.Definition.MessageKey);
+        var message = messages.Get(error.Definition.Code);
         return Write(new ProblemResponse(
             status,
             message.Title,

@@ -79,7 +79,7 @@
     "title": "Invalid search",
     "detail": "Type at most 100 characters."
   },
-  "patrons.invalid_search#dates_reversed": {
+  "patrons.invalid_date_range": {
     "title": "Invalid search",
     "detail": "The first date must not be after the second."
   },
@@ -326,7 +326,7 @@
     "title": "Invalid search",
     "detail": "Type at most 100 characters."
   },
-  "titles.invalid_search#dates_reversed": {
+  "titles.invalid_date_range": {
     "title": "Invalid search",
     "detail": "The first date must not be after the second."
   },

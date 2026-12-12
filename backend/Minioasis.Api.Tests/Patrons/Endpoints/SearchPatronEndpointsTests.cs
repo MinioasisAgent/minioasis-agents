@@ -293,14 +293,14 @@ public sealed class SearchPatronEndpointsTests
     [Theory]
     [InlineData("dateEnrolled")]
     [InlineData("expiryDate")]
-    public async Task Brief_025_returns_400_invalid_search_with_the_new_detail_for_a_from_date_after_its_to_date(string pair)
+    public async Task Brief_025_returns_400_invalid_date_range_for_a_from_date_after_its_to_date(string pair)
     {
         var koha = new FakePatronGateways();
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, $$$"""{"text":"","page":1,"pageSize":20,"advanced":{"{{{pair}}}From":"2026-12-02","{{{pair}}}To":"2026-12-01"}}""");
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "patrons.invalid_search", "Invalid search", "The first date must not be after the second.");
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "patrons.invalid_date_range", "Invalid search", "The first date must not be after the second.");
         Assert.Equal(0, koha.Calls);
     }
 

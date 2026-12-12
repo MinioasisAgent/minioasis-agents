@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_026_and_the_variants_of_brief_025()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_026()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -109,7 +109,7 @@ public sealed class ApplicationErrorRegistryTests
             ["patrons.invalid_request"] = ApplicationErrorCategory.Validation,
             ["patrons.not_found"] = ApplicationErrorCategory.NotFound,
             ["patrons.invalid_search"] = ApplicationErrorCategory.Validation,
-            ["patrons.invalid_search#dates_reversed"] = ApplicationErrorCategory.Validation,
+            ["patrons.invalid_date_range"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_page"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_book_limit"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_enrolment_fee"] = ApplicationErrorCategory.Validation,
@@ -191,7 +191,7 @@ public sealed class ApplicationErrorRegistryTests
             ["titles.invalid_publisher"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_request"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_search"] = ApplicationErrorCategory.Validation,
-            ["titles.invalid_search#dates_reversed"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_date_range"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_shelf_mark"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_source"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_subject"] = ApplicationErrorCategory.Validation,
@@ -202,7 +202,7 @@ public sealed class ApplicationErrorRegistryTests
         Assert.Equal(
             expected.OrderBy(pair => pair.Key, StringComparer.Ordinal),
             ApplicationErrorRegistry.Default.Definitions
-                .Select(definition => KeyValuePair.Create(definition!.MessageKey, definition.Category))
+                .Select(definition => KeyValuePair.Create(definition!.Code, definition.Category))
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal));
     }
 

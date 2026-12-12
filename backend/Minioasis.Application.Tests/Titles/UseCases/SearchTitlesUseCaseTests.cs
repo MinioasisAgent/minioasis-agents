@@ -243,7 +243,7 @@ public sealed class SearchTitlesUseCaseTests
         { "a copy status outside the contract", "", new TitleAdvancedSearchRequest { CopyStatus = "reserved" }, "titles.invalid_request" },
         { "a date that is not YYYY-MM-DD", "", new TitleAdvancedSearchRequest { DateAddedFrom = "20261201" }, "titles.invalid_request" },
         { "a text of 101 characters", "", new TitleAdvancedSearchRequest { Publisher = new string('a', 101) }, "titles.invalid_search" },
-        { "dates reversed", "", new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-02", DateAddedTo = "2026-12-01" }, "titles.invalid_search" },
+        { "dates reversed", "", new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-02", DateAddedTo = "2026-12-01" }, "titles.invalid_date_range" },
     };
 
     [Theory]

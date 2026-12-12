@@ -171,7 +171,7 @@ public sealed class PatronAdvancedSearchTests
     [Theory]
     [InlineData("2026-12-31", "2026-12-30", null, null)]
     [InlineData(null, null, "2027-01-02", "2027-01-01")]
-    public void Refuses_a_from_date_after_its_to_date_with_the_detail_of_reversed_dates(
+    public void Refuses_a_from_date_after_its_to_date_as_an_invalid_date_range(
         string? enrolledFrom, string? enrolledTo, string? expiryFrom, string? expiryTo)
     {
         var request = new PatronAdvancedSearchRequest
@@ -184,8 +184,8 @@ public sealed class PatronAdvancedSearchTests
 
         var error = PatronAdvancedSearch.TryCreate(request, out _);
 
-        Assert.Same(PatronErrorDefinitions.DatesReversed, error);
-        Assert.Equal("patrons.invalid_search", error!.Code);
+        Assert.Same(PatronErrorDefinitions.InvalidDateRange, error);
+        Assert.Equal("patrons.invalid_date_range", error!.Code);
     }
 
     [Fact]

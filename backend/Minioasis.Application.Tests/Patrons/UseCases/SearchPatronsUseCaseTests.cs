@@ -259,7 +259,7 @@ public sealed class SearchPatronsUseCaseTests
         { "a gender outside the contract", "", new PatronAdvancedSearchRequest { Gender = "other" }, "patrons.invalid_request" },
         { "a date that is not YYYY-MM-DD", "", new PatronAdvancedSearchRequest { ExpiryDateTo = "2026-12-1" }, "patrons.invalid_request" },
         { "a text of 101 characters", "", new PatronAdvancedSearchRequest { Email = new string('a', 101) }, "patrons.invalid_search" },
-        { "dates reversed", "", new PatronAdvancedSearchRequest { DateEnrolledFrom = "2026-12-02", DateEnrolledTo = "2026-12-01" }, "patrons.invalid_search" },
+        { "dates reversed", "", new PatronAdvancedSearchRequest { DateEnrolledFrom = "2026-12-02", DateEnrolledTo = "2026-12-01" }, "patrons.invalid_date_range" },
     };
 
     [Theory]

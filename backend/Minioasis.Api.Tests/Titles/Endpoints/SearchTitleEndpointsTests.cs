@@ -230,14 +230,14 @@ public sealed class SearchTitleEndpointsTests
     }
 
     [Fact]
-    public async Task Brief_025_returns_400_invalid_search_with_the_new_detail_for_a_date_added_from_after_its_to()
+    public async Task Brief_025_returns_400_invalid_date_range_for_a_date_added_from_after_its_to()
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, """{"text":"","page":1,"pageSize":20,"advanced":{"dateAddedFrom":"2026-12-02","dateAddedTo":"2026-12-01"}}""");
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_search", "Invalid search", "The first date must not be after the second.");
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_date_range", "Invalid search", "The first date must not be after the second.");
         Assert.Empty(koha.Calls);
     }
 

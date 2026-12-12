@@ -118,12 +118,12 @@ public sealed class TitleAdvancedSearchTests
     }
 
     [Fact]
-    public void Refuses_a_date_added_from_after_its_to_with_the_detail_of_reversed_dates_and_accepts_the_same_day()
+    public void Refuses_a_date_added_from_after_its_to_as_an_invalid_date_range_and_accepts_the_same_day()
     {
         var error = TitleAdvancedSearch.TryCreate(new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-02", DateAddedTo = "2026-12-01" }, out _);
 
-        Assert.Same(TitleErrorDefinitions.DatesReversed, error);
-        Assert.Equal("titles.invalid_search", error!.Code);
+        Assert.Same(TitleErrorDefinitions.InvalidDateRange, error);
+        Assert.Equal("titles.invalid_date_range", error!.Code);
         Assert.Null(TitleAdvancedSearch.TryCreate(new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-01", DateAddedTo = "2026-12-01" }, out _));
     }
 
