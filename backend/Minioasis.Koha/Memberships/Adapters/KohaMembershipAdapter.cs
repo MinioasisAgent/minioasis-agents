@@ -25,10 +25,10 @@ namespace Minioasis.Koha.Memberships.Adapters;
 /// answers into outcomes (ER-010). Each write is sent one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
-/// The requests are built here, so that each body holds exactly the properties that the brief names. The paths,
-/// methods, and bodies come from <c>getPatron</c>, <c>updatePatron</c>, and <c>addPatronCredit</c> in
-/// <c>contracts/patrons.openapi.json</c>, and from <c>addPatronDebit</c>, <c>addPatronAttribute</c>, and
-/// <c>deletePatronAttribute</c> in <c>contracts/official_koha_openapi.json</c> (EX-001). The change of the patron
+/// The requests are built here and not by the generated client, as in the neighbouring adapters, so that each body
+/// holds exactly the properties that the brief names. The paths, methods, and bodies come from <c>getPatron</c>,
+/// <c>updatePatron</c>, <c>addPatronDebit</c>, <c>addPatronCredit</c>, <c>addPatronAttribute</c>, and
+/// <c>deletePatronAttribute</c> in <c>contracts/patrons.openapi.json</c> (EX-001). The change of the patron
 /// sends only the surname, the library, and the category, which Koha requires, and the dates that change: Koha 26.11
 /// keeps every property that a <c>PUT</c> leaves out, the extended attributes included (test Koha, 2026-12-13). No log
 /// line holds a value of the patron's record.
