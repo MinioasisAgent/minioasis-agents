@@ -24,12 +24,12 @@
     "detail": "The Chinese name must have at most 255 characters."
   },
   "patrons.invalid_date_enrolled": {
-    "title": "Invalid date enrolled",
-    "detail": "Date enrolled must be a valid date."
+    "title": "Invalid registration date",
+    "detail": "Registration date must be a valid date."
   },
   "patrons.invalid_expiry_date": {
-    "title": "Invalid expiry date",
-    "detail": "Expiry date must be a valid date later than Date enrolled."
+    "title": "Invalid expiration date",
+    "detail": "Expiration date must be a valid date later than Registration date."
   },
   "patrons.invalid_patron_type": {
     "title": "Invalid patron type",

@@ -129,7 +129,7 @@ export function usePatronFines(patronId: string): {
   return { fines, reload, answer, held, tables, answered };
 }
 
-/** The values of the rows "Owes" and "Late books" of the summary card (step 1). */
+/** The row "Owes" of the summary card (step 1). Brief 024, step 2, removed the row "Late books". */
 export function finesSummaryRows(fines: FinesState): [string, ReactNode][] {
   const summary = finesSummary(fines);
   return [
@@ -141,7 +141,6 @@ export function finesSummaryRows(fines: FinesState): [string, ReactNode][] {
         summary.owes
       ),
     ],
-    ["Late books", summary.lateBooks],
   ];
 }
 

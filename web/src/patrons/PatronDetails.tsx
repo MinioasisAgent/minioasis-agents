@@ -1,3 +1,4 @@
+import { countryChoices, stateChoices } from "./addPatronForm";
 import {
   usePatronFieldParts,
   type PatronFieldPartsProps,
@@ -8,6 +9,8 @@ import {
  * keeps brief 017, part 2, step 2): the fields of brief 009's form in as many
  * columns as fit, each at least 190px wide (brief 015, part 2, step 2). The
  * address lines and Note span two columns. The card number is not a field.
+ * `stored` is the saved record, whose state or country stays a choice when
+ * it is not in its list (brief 024, step 8).
  *
  * There is no `<form>` and no submit button, so Enter in a field saves
  * nothing; only "Save changes" saves (brief 017, part 2, step 3).
@@ -31,30 +34,14 @@ export function PatronDetailsFields(
       {parts.text("email", "Email", false)}
       {parts.patronType()}
       {parts.group()}
-      {parts.date("dateEnrolled", "Date enrolled")}
-      {parts.date("expiryDate", "Expiry date")}
-
-      {/* The two address lines have no label of their own (brief 003, part 2,
-          step 1). "Address" stands above the first, for sighted staff; each
-          line has its own accessible name. */}
-      <div className="col-span-2 flex flex-col gap-1.5">
-        <span aria-hidden="true" className="text-label">
-          Address
-        </span>
-        {parts.addressLine("addressLine1")}
-        {parts.message("addressLine1")}
-      </div>
-      <div className="col-span-2 flex flex-col gap-1.5">
-        {/* Keeps the second line level with the first. */}
-        <span aria-hidden="true" className="text-label">
-          &nbsp;
-        </span>
-        {parts.addressLine("addressLine2")}
-      </div>
+      {parts.date("dateEnrolled", "Registration date")}
+      {parts.date("expiryDate", "Expiration date")}
+      {parts.text("addressLine1", "Address 1", false, "col-span-2")}
+      {parts.text("addressLine2", "Address 2", false, "col-span-2")}
       {parts.text("city", "City", false)}
-      {parts.text("state", "State", false)}
+      {parts.choice("state", "State", stateChoices)}
       {parts.text("postcode", "Postcode", false)}
-      {parts.text("country", "Country", false)}
+      {parts.choice("country", "Country", countryChoices)}
       {parts.note("col-span-2")}
     </div>
   );

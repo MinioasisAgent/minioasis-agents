@@ -256,12 +256,16 @@ public sealed class KohaPlaceReservationAdapterTests
     public async Task The_logs_hold_no_patron_data_and_no_kohas_answer()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
-            HttpStatusCode.InternalServerError, """{"error":"Patron 42 Mei Ling Tan failed"}""")));
+            HttpStatusCode.InternalServerError, """{"error":"Patron 9817654 Mei Ling Tan failed"}""")));
 
-        await PlaceAsync(host);
+        // The patron id has seven digits because HttpClient logs elapsed times such as "0.0142ms",
+        // which a short id like 42 can match by chance.
+        await host.Resolve<IPlaceReservationGateway>()
+            .PlaceReservationAsync(Patron(9817654), Title(977), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
         Assert.All(host.Logs.Entries, entry => Assert.DoesNotContain("Mei Ling", entry.Message, StringComparison.Ordinal));
-        Assert.All(host.Logs.Entries, entry => Assert.DoesNotContain("42", entry.Message, StringComparison.Ordinal));
+        Assert.All(host.Logs.Entries, entry => Assert.DoesNotContain("9817654", entry.Message, StringComparison.Ordinal));
     }
 
     private static Task<ListTitleCopiesGatewayResult> CopiesAsync(KohaTestHost host, int titleId) =>

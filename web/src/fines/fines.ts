@@ -50,28 +50,24 @@ function knownFines(state: FinesState): PatronFines | undefined {
 export const notAvailable = "Not available";
 
 /**
- * The rows "Owes" and "Late books" of the summary card (step 1). `owing` is
- * true when "Owes" shows an amount, which the card shows in red.
+ * The row "Owes" of the summary card (step 1, which brief 024, step 2,
+ * keeps). `owing` is true when "Owes" shows an amount, which the card shows
+ * in red.
  */
 export function finesSummary(state: FinesState): {
   owes: string;
   owing: boolean;
-  lateBooks: string;
 } {
   if (state.state === "failed") {
-    return { owes: notAvailable, owing: false, lateBooks: notAvailable };
+    return { owes: notAvailable, owing: false };
   }
   const fines = state.fines;
   if (fines === undefined) {
-    return { owes: "", owing: false, lateBooks: "" };
+    return { owes: "", owing: false };
   }
   return {
     owes: fines.owed > 0 ? formatAmount(fines.owed) : "Nothing",
     owing: fines.owed > 0,
-    lateBooks:
-      fines.lateBooks.length > 0
-        ? `About ${formatAmount(fines.lateBooksEstimate)} so far`
-        : "None",
   };
 }
 

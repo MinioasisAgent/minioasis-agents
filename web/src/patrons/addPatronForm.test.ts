@@ -4,25 +4,29 @@ import type { Outcome } from "@/api/settle";
 import type { PatronGroup, PatronType } from "./answers";
 import {
   chosenFee,
+  countryChoices,
   emptyForm,
   fieldOfFailure,
   focusAfterFailedAdd,
   formListsState,
   formOrder,
+  listChoices,
   localDate,
   patronFormProblems,
   newPatronRequest,
   noGroupsMessage,
   noPatronTypesMessage,
   requiredMessage,
+  stateChoices,
   valuesAfterChange,
   type PatronField,
   type PatronFormValues,
 } from "./addPatronForm";
 
 // The literal texts of brief 005, part 3, so that a change of wording fails.
+// Brief 024, step 4, renamed the dates in the first.
 const expiryDateMessage =
-  "Expiry date must be a valid date later than Date enrolled.";
+  "Expiration date must be a valid date later than Registration date.";
 const icMessage = "The IC must have from 1 to 32 letters and digits.";
 const emailMessage = "The email must be a valid email address.";
 const noteMessage =
@@ -55,17 +59,77 @@ test("localDate is the browser's own date, as YYYY-MM-DD", () => {
   expect(localDate(new Date(2027, 0, 1, 0, 0))).toBe("2027-01-01");
 });
 
-test("an empty form has Date enrolled filled in with today's date, and nothing else", () => {
+test("an empty form has Registration date filled in with today's date, Country with Malaysia, and nothing else", () => {
   const form = emptyForm("2026-12-04");
+  const filledIn = ["dateEnrolled", "country"];
 
   expect(form.dateEnrolled).toBe("2026-12-04");
+  // Brief 024, step 7: State starts with "—", Country with "Malaysia".
+  expect(form.state).toBe("");
+  expect(form.country).toBe("Malaysia");
   expect(
-    Object.entries(form).filter(([field]) => field !== "dateEnrolled"),
+    Object.entries(form).filter(([field]) => !filledIn.includes(field)),
   ).toEqual(
     Object.keys(form)
-      .filter((field) => field !== "dateEnrolled")
+      .filter((field) => !filledIn.includes(field))
       .map((field) => [field, ""]),
   );
+});
+
+describe("the lists State and Country (brief 024, steps 6 to 8)", () => {
+  test("offer exactly the values of rule 1, in its order", () => {
+    expect(listChoices(stateChoices, "")).toEqual([
+      "Johor",
+      "Kedah",
+      "Kelantan",
+      "Kuala Lumpur",
+      "Labuan",
+      "Melaka",
+      "Negeri Sembilan",
+      "Pahang",
+      "Perak",
+      "Perlis",
+      "Pulau Pinang",
+      "Putrajaya",
+      "Sabah",
+      "Sarawak",
+      "Selangor",
+      "Terengganu",
+    ]);
+    expect(listChoices(countryChoices, "")).toEqual(["Malaysia"]);
+  });
+
+  test("a stored value in the list adds no choice", () => {
+    expect(listChoices(stateChoices, "Selangor")).toBe(stateChoices);
+    expect(listChoices(countryChoices, "Malaysia")).toBe(countryChoices);
+  });
+
+  test("a stored value outside the list comes first, as it is written", () => {
+    expect(listChoices(stateChoices, "Selangor Darul Ehsan")).toEqual([
+      "Selangor Darul Ehsan",
+      ...stateChoices,
+    ]);
+    expect(listChoices(countryChoices, "Singapore")).toEqual([
+      "Singapore",
+      "Malaysia",
+    ]);
+    // The spelling is the stored one: a different case is another value.
+    expect(listChoices(countryChoices, "MALAYSIA")[0]).toBe("MALAYSIA");
+  });
+
+  test("a new patron is sent with Malaysia and without a state, unless staff choose otherwise", () => {
+    const request = newPatronRequest({ ...filled, country: "Malaysia" });
+    expect(request.country).toBe("Malaysia");
+    expect(request).not.toHaveProperty("state");
+
+    const noCountry = newPatronRequest({
+      ...filled,
+      state: "Johor",
+      country: "",
+    });
+    expect(noCountry.state).toBe("Johor");
+    expect(noCountry).not.toHaveProperty("country");
+  });
 });
 
 describe("patronFormProblems", () => {
@@ -161,7 +225,7 @@ describe("patronFormProblems", () => {
     ["a year before", "2025-12-05", true],
     ["a day after", "2026-12-05", false],
   ])(
-    "an Expiry date %s Date enrolled is refused: %s",
+    "an Expiration date %s Registration date is refused: %s",
     (_, expiryDate, refused) => {
       expect(
         patronFormProblems({
@@ -173,7 +237,7 @@ describe("patronFormProblems", () => {
     },
   );
 
-  test("Expiry date is not compared while Date enrolled is empty", () => {
+  test("Expiration date is not compared while Registration date is empty", () => {
     expect(
       patronFormProblems({
         ...filled,

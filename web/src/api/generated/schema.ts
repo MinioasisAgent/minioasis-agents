@@ -1732,8 +1732,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 400,
-                     *       "title": "Invalid Expiry Date",
-                     *       "detail": "Expiry date must be a valid date later than Date enrolled.",
+                     *       "title": "Invalid expiration date",
+                     *       "detail": "Expiration date must be a valid date later than Registration date.",
                      *       "code": "patrons.invalid_expiry_date",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
