@@ -1,3 +1,6 @@
+using Minioasis.Application.Fines.Models;
+using Minioasis.Application.Fines.Outcomes;
+using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Memberships.Results;
@@ -9,6 +12,8 @@ using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Memberships.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -29,8 +34,77 @@ public sealed class GetPatronUseCaseTests
         var result = await UseCase(gateway).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
-        Assert.Same(Record, result.Value);
+        Assert.Equal(Record, result.Value! with
+        {
+            Status = null
+        });
         Assert.Equal(42, gateway.LastPatronId!.Value);
+    }
+
+    public static TheoryData<decimal, int?, bool, PatronState, SuspensionReason?, decimal> Statuses => new()
+    {
+        { 49.99m, 50, false, PatronState.Active, null, 49.99m },
+        { 50m, 50, false, PatronState.Suspended, SuspensionReason.Owes, 50m },
+        { 50.004m, 50, false, PatronState.Suspended, SuspensionReason.Owes, 50m },
+        { 0.01m, null, false, PatronState.Suspended, SuspensionReason.Owes, 0.01m },
+        { 0m, null, false, PatronState.Active, null, 0m },
+        { -3m, 0, false, PatronState.Active, null, 0m },
+        { 0m, 50, true, PatronState.Suspended, SuspensionReason.Expired, 0m },
+        { 80m, 50, true, PatronState.Suspended, SuspensionReason.Expired, 80m },
+    };
+
+    [Theory]
+    [MemberData(nameof(Statuses))]
+    public async Task Rule_030_2_the_status_comes_from_the_expiration_the_balance_and_the_deposit_of_the_type(
+        decimal balance,
+        int? deposit,
+        bool expired,
+        PatronState state,
+        SuspensionReason? reason,
+        decimal owed)
+    {
+        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record with
+        {
+            Expired = expired
+        }));
+
+        var result = await UseCase(gateway, standing: PatronStandings.Of(balance, deposit)).ExecuteAsync(
+            new GetPatronRequest("42"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(new PatronStatus(state, reason, owed, deposit ?? 0, null, null), result.Value!.Status);
+    }
+
+    [Fact]
+    public async Task Rule_030_2_a_terminated_patron_is_terminated_whatever_the_expiration_and_the_balance()
+    {
+        var terminated = Record with
+        {
+            Expired = true,
+            Termination = new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.RulesBroken)
+        };
+        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated));
+
+        var result = await UseCase(gateway, standing: PatronStandings.Of(80m)).ExecuteAsync(
+            new GetPatronRequest("42"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            new PatronStatus(PatronState.Terminated, null, 80m, 50m, new DateOnly(2027, 2, 1), TerminationReason.RulesBroken),
+            result.Value!.Status);
+    }
+
+    [Fact]
+    public async Task Rule_030_2_when_the_balance_cannot_be_read_nothing_is_returned_in_part()
+    {
+        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record));
+        var accounts = new FakePatronAccountGateway();
+        var standing = PatronStandings.Of(accounts: accounts);
+        accounts.Account = FinesGatewayResult<PatronAccount>.Failed(FinesGatewayOutcome.Unavailable);
+
+        var result = await UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
     }
 
     [Theory]
@@ -93,7 +167,10 @@ public sealed class GetPatronUseCaseTests
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
-        Assert.Same(Switched, result.Value);
+        Assert.Equal(Switched, result.Value! with
+        {
+            Status = null
+        });
         Assert.Equal(["read", "update", "remove"], memberships.Calls);
         Assert.Equal(new MembershipUpdate("M5", null, null), memberships.Updated!.Value.Update);
         Assert.Equal(998, memberships.RemovedBooking);
@@ -114,7 +191,10 @@ public sealed class GetPatronUseCaseTests
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
-        Assert.Same(Switched, result.Value);
+        Assert.Equal(Switched, result.Value! with
+        {
+            Status = null
+        });
         Assert.Equal(["read", "update", "remove"], memberships.Calls);
     }
 
@@ -131,7 +211,10 @@ public sealed class GetPatronUseCaseTests
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
-        Assert.Same(booked, result.Value);
+        Assert.Equal(booked, result.Value! with
+        {
+            Status = null
+        });
         Assert.Empty(memberships.Calls);
     }
 
@@ -150,7 +233,10 @@ public sealed class GetPatronUseCaseTests
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(booked, result.Value);
+        Assert.Equal(booked, result.Value! with
+        {
+            Status = null
+        });
         Assert.Equal(["read", "update"], memberships.Calls);
     }
 
@@ -172,7 +258,10 @@ public sealed class GetPatronUseCaseTests
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
-        Assert.Same(stillBooked, result.Value);
+        Assert.Equal(stillBooked, result.Value! with
+        {
+            Status = null
+        });
         Assert.Equal(["read", "update", "remove"], memberships.Calls);
     }
 
@@ -189,7 +278,10 @@ public sealed class GetPatronUseCaseTests
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
-        Assert.Same(booked, result.Value);
+        Assert.Equal(booked, result.Value! with
+        {
+            Status = null
+        });
     }
 
     [Fact]
@@ -205,7 +297,10 @@ public sealed class GetPatronUseCaseTests
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
-        Assert.Same(booked, result.Value);
+        Assert.Equal(booked, result.Value! with
+        {
+            Status = null
+        });
         Assert.Equal(["read"], memberships.Calls);
         Assert.Equal(1, gateway.Calls);
     }
@@ -216,6 +311,9 @@ public sealed class GetPatronUseCaseTests
             Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(new DateOnly(2027, 6, 29), "M3", booking))
         };
 
-    private static GetPatronUseCase UseCase(FakeGetPatronGateway gateway, FakeMembershipGateway? memberships = null) =>
-        new(gateway, new BookedTypeSwitch(memberships ?? new FakeMembershipGateway()), LibraryCalendars.On());
+    private static GetPatronUseCase UseCase(
+        FakeGetPatronGateway gateway,
+        FakeMembershipGateway? memberships = null,
+        PatronStanding? standing = null) =>
+        new(gateway, new BookedTypeSwitch(memberships ?? new FakeMembershipGateway()), standing ?? PatronStandings.Of(), LibraryCalendars.On());
 }

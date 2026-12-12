@@ -40,7 +40,7 @@ public sealed class MembershipEndpointsTests
                 { "unavailableBecause": null, "bookedPatronTypeId": null, "bookedFrom": null, "options": [{
                   "patronTypeId": "PLAT", "patronTypeName": "Platinum", "daysLeft": 200, "currentFee": 100, "currentDays": 365,
                   "credit": 54.79, "newFee": 150, "newDays": 365, "newTypeCost": 82.19, "amount": 27.40,
-                  "expiryDate": "2027-06-29", "expiryChanges": false }] }
+                  "expiryDate": "2027-06-29", "expiryChanges": false, "depositDifference": 0 }] }
                 """),
             body), body?.ToJsonString());
         Assert.Equal(42, koha.LastPatronId!.Value);
@@ -118,6 +118,43 @@ public sealed class MembershipEndpointsTests
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
         Assert.Equal("expired", body["unavailableBecause"]!.GetValue<string>());
         Assert.Empty(body["options"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task List_upgrade_options_of_a_terminated_patron_names_the_reason_terminated()
+    {
+        var koha = new FakeMembershipGateways { Membership = new("Tan", "MAIN", "GOLD", new DateOnly(2027, 6, 29), null, TerminationId: 990) };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/membership/upgrade-options", Token);
+
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal("terminated", body["unavailableBecause"]!.GetValue<string>());
+        Assert.Empty(body["options"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Rule_030_9_a_rejoin_starts_today_and_ends_the_termination_and_a_failed_end_names_the_step_termination()
+    {
+        var koha = new FakeMembershipGateways { Membership = new("Tan", "MAIN", "GOLD", new DateOnly(2027, 6, 29), null, TerminationId: 990) };
+        await using var factory = HostWith(koha);
+        using var options = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/membership/renewal-options", Token);
+        var gold = JsonNode.Parse(await options.Content.ReadAsStringAsync(Token))!["options"]!.AsArray()
+            .Single(option => option!["patronTypeId"]!.GetValue<string>() == "GOLD")!;
+        Assert.Equal("2026-12-12", gold["start"]!.GetValue<string>());
+        const string request = """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""";
+
+        using var rejoined = await PostAsync(factory, "renewal", request);
+
+        Assert.Equal(HttpStatusCode.OK, rejoined.StatusCode);
+        Assert.Contains("remove 990", koha.Calls);
+        Assert.Null(JsonNode.Parse(await rejoined.Content.ReadAsStringAsync(Token))!["stoppedAt"]);
+
+        koha.RemoveOutcome = MembershipGatewayOutcome.Unavailable;
+        using var stopped = await PostAsync(factory, "renewal", request);
+
+        var body = JsonNode.Parse(await stopped.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal(("not_confirmed", "termination"), (body["payment"]!.GetValue<string>(), body["stoppedAt"]!.GetValue<string>()));
     }
 
     [Fact]
@@ -211,8 +248,8 @@ public sealed class MembershipEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "lastTermPatronTypeId": "GOLD", "options": [
-                  { "patronTypeId": "GOLD", "patronTypeName": "Gold", "start": "2027-06-30", "end": "2028-06-28", "fee": 100, "typeChangesOn": null },
-                  { "patronTypeId": "PLAT", "patronTypeName": "Platinum", "start": "2027-06-30", "end": "2028-06-28", "fee": 150, "typeChangesOn": "2027-06-30" }
+                  { "patronTypeId": "GOLD", "patronTypeName": "Gold", "start": "2027-06-30", "end": "2028-06-28", "fee": 100, "typeChangesOn": null, "depositDifference": 0 },
+                  { "patronTypeId": "PLAT", "patronTypeName": "Platinum", "start": "2027-06-30", "end": "2028-06-28", "fee": 150, "typeChangesOn": "2027-06-30", "depositDifference": 0 }
                 ] }
                 """),
             body), body?.ToJsonString());

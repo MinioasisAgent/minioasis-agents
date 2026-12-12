@@ -1,7 +1,10 @@
+using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Reservations.Errors;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Requests;
@@ -294,6 +297,52 @@ public sealed class PlaceReservationUseCaseTests
         Assert.Equal(0, gateway.Writes);
     }
 
+    [Fact]
+    public async Task Rule_030_3_refuses_a_terminated_patron_before_any_other_read_or_write()
+    {
+        var gateway = Gateway();
+        var terminated = PatronRecord(expired: true) with
+        {
+            Termination = new PatronTermination(null, null)
+        };
+
+        var result = await ExecuteAsync(new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated)), gateway, "42", "977");
+
+        Assert.Same(PatronErrorDefinitions.Terminated, result.Error!.Definition);
+        Assert.Equal(0, gateway.CopyReads);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_refuses_a_patron_who_owes_the_deposit_before_any_other_read_or_write()
+    {
+        var gateway = Gateway();
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(PatronRecord(expired: false))),
+            gateway,
+            "42",
+            "977",
+            PatronStandings.Of(50m, 50));
+
+        Assert.Same(PatronErrorDefinitions.OwesDeposit, result.Error!.Definition);
+        Assert.Equal(0, gateway.CopyReads);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_an_expired_membership_keeps_its_own_refusal_when_the_patron_also_owes()
+    {
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(PatronRecord(expired: true))),
+            Gateway(),
+            "42",
+            "977",
+            PatronStandings.Of(80m, 50));
+
+        Assert.Same(ReservationErrorDefinitions.PatronExpired, result.Error!.Definition);
+    }
+
     private static GetPatronResponse PatronRecord(bool expired) => new(
         "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
         "900101011234", "012", null, null, null, null, null, null, null, null, Expired: expired);
@@ -319,7 +368,8 @@ public sealed class PlaceReservationUseCaseTests
         FakeGetPatronGateway patrons,
         FakePlaceReservationGateway gateway,
         string patronId,
-        string? titleId) =>
-        new PlaceReservationUseCase(patrons, gateway)
+        string? titleId,
+        PatronStanding? standing = null) =>
+        new PlaceReservationUseCase(patrons, standing ?? PatronStandings.Of(), gateway)
             .ExecuteAsync(new PlaceReservationRequest(patronId, titleId), TestContext.Current.CancellationToken);
 }

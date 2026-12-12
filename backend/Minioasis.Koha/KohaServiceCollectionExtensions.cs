@@ -113,6 +113,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<ICancelReservationGateway, KohaCancelReservationAdapter>();
         services.AddScoped<IListReadyReservationsGateway, KohaListReadyReservationsAdapter>();
         services.AddScoped<IMembershipGateway, KohaMembershipAdapter>();
+        services.AddScoped<IPatronMarkGateway, KohaPatronMarkAdapter>();
         return services;
     }
 

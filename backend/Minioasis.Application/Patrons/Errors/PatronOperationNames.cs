@@ -10,4 +10,5 @@ public static class PatronOperationNames
     public const string ListTypes = "patrons.list_types";
     public const string Search = "patrons.search";
     public const string Update = "patrons.update";
+    public const string Terminate = "patrons.terminate";
 }

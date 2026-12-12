@@ -10,4 +10,6 @@ public static class FineOperationNames
     public const string ListCredits = "fines.list_credits";
     public const string Pay = "fines.pay";
     public const string Waive = "fines.waive";
+    public const string Defer = "fines.defer";
+    public const string Undefer = "fines.undefer";
 }

@@ -27,7 +27,7 @@ public sealed class ListUpgradeOptionsUseCaseTests
 
         var option = Assert.Single(result.Value!.Options);
         Assert.Equal(
-            new UpgradeOptionResponse("PLAT", "B Platinum", 200, 100m, 365, 54.79m, 150m, 365, 82.19m, 27.40m, new DateOnly(2027, 6, 29), false),
+            new UpgradeOptionResponse("PLAT", "B Platinum", 200, 100m, 365, 54.79m, 150m, 365, 82.19m, 27.40m, new DateOnly(2027, 6, 29), false, 30m),
             option);
         Assert.Null(result.Value.UnavailableBecause);
         Assert.Equal(0, gateway.Writes);
@@ -47,7 +47,7 @@ public sealed class ListUpgradeOptionsUseCaseTests
 
         var option = Assert.Single(result.Value!.Options);
         Assert.Equal(
-            new UpgradeOptionResponse("YEAR", "Yearly", 12, 10m, 30, 4.00m, 100m, 365, 100m, 96.00m, new DateOnly(2027, 12, 11), true),
+            new UpgradeOptionResponse("YEAR", "Yearly", 12, 10m, 30, 4.00m, 100m, 365, 100m, 96.00m, new DateOnly(2027, 12, 11), true, 50m),
             option);
     }
 
@@ -133,6 +133,21 @@ public sealed class ListUpgradeOptionsUseCaseTests
         var result = await ExecuteAsync(gateway, monthly, cheapYear, Platinum);
 
         Assert.Equal(["PLAT"], result.Value!.Options.Select(option => option.PatronTypeId));
+    }
+
+    [Fact]
+    public async Task Rule_030_9_a_terminated_patron_has_no_upgrade_also_when_expired()
+    {
+        var gateway = new FakeMembershipGateway
+        {
+            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(new DateOnly(2026, 12, 11), terminationId: 77))
+        };
+
+        var result = await ExecuteAsync(gateway, All);
+
+        Assert.Equal(UpgradeUnavailableReason.Terminated, result.Value!.UnavailableBecause);
+        Assert.Empty(result.Value.Options);
+        Assert.Equal(0, gateway.Writes);
     }
 
     [Fact]

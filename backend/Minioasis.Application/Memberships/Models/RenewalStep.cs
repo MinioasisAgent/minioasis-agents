@@ -11,6 +11,9 @@ public enum RenewalStep
     /// <summary>The change of the expiration date, the renewal date, and, for an expired membership, the patron type.</summary>
     Membership,
 
+    /// <summary>The deletion of the attribute <c>TERMINATED</c> when a terminated patron rejoins (brief 030, part 5).</summary>
+    Termination,
+
     /// <summary>The payment of the charge.</summary>
     Payment,
 }

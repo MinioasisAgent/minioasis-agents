@@ -12,7 +12,8 @@ using System.Globalization;
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Lists one page of a patron's charges in Koha's order, each with its kind (brief 022, step 8, and rule 8).
+/// Lists one page of a patron's charges in Koha's order, each with its kind (brief 022, step 8, and rule 8) and whether
+/// it is deferred (brief 030, rule 5).
 /// </summary>
 internal sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
     : IListPatronChargesUseCase
@@ -33,7 +34,7 @@ internal sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatro
             return Failure(FineErrorDefinitions.InvalidPage);
         }
 
-        var (_, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -56,7 +57,8 @@ internal sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatro
                     charge.Title,
                     charge.Barcode,
                     FinesRules.Round(charge.Amount),
-                    FinesRules.Round(charge.Owed))),
+                    FinesRules.Round(charge.Owed),
+                    FinesRules.IsDeferred(patron!, charge.Id, charge.Owed))),
             ]));
     }
 

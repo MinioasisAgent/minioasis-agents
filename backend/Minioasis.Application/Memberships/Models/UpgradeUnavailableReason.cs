@@ -10,4 +10,7 @@ public enum UpgradeUnavailableReason
 
     /// <summary>Another patron type is booked from a later date (rule 8).</summary>
     TypeBooked,
+
+    /// <summary>The patron is terminated, and rejoins by a renewal (brief 030, rule 9).</summary>
+    Terminated,
 }

@@ -40,10 +40,11 @@ public sealed class PatronTypeEndpointsTests
         ("finePerDay", "patron_types.invalid_fine_per_day"),
         ("reservationsAllowed", "patron_types.invalid_reservations"),
         ("pickupDays", "patron_types.invalid_pickup_days"),
+        ("deposit", "patron_types.invalid_deposit"),
     ];
 
     private static JsonObject ValidAddBody() => JsonBody("""
-        {"name":"3-book patron","bookLimit":3,"enrolmentFee":10,"membershipMonths":12,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3}
+        {"name":"3-book patron","bookLimit":3,"enrolmentFee":10,"membershipMonths":12,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
         """);
 
     private static JsonObject ValidLimitsBody() => JsonBody("""
@@ -59,7 +60,7 @@ public sealed class PatronTypeEndpointsTests
         {
             Categories = ListGatewayResult<PatronCategory>.Listed(
             [
-                new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12),
+                new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
                 new PatronCategory("FREE", "Free patron", 0m, IsStaff: false),
                 new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
             ]),
@@ -74,8 +75,8 @@ public sealed class PatronTypeEndpointsTests
         AssertJson(
             """
             [
-              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
-              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3}
+              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"deposit":null},
+              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
             ]
             """,
             await response.Content.ReadAsStringAsync(Cancellation));
@@ -127,9 +128,10 @@ public sealed class PatronTypeEndpointsTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         AssertJson(
-            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3}""",
+            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
+        Assert.Equal(50, koha.CreatedType!.Deposit);
     }
 
     [Fact]
@@ -238,6 +240,7 @@ public sealed class PatronTypeEndpointsTests
         ("renewalDays", 1, 365),
         ("reservationsAllowed", 0, 99),
         ("pickupDays", 1, 99),
+        ("deposit", 0, 99999),
     ];
 
     private static readonly (string Property, decimal Maximum)[] Amounts =
@@ -552,7 +555,7 @@ public sealed class PatronTypeEndpointsTests
     }
 
     public static TheoryData<string, string?> InvalidLimitValues =>
-        [.. InvalidValues().Where(value => value.Property is not ("name" or "enrolmentFee" or "membershipMonths"))];
+        [.. InvalidValues().Where(value => value.Property is not ("name" or "enrolmentFee" or "membershipMonths" or "deposit"))];
 
     [Theory]
     [MemberData(nameof(InvalidLimitValues))]
@@ -878,6 +881,7 @@ public sealed class PatronTypeEndpointsTests
         "patron_types.invalid_fine_per_day" => "Invalid fine per day",
         "patron_types.invalid_reservations" => "Invalid reservations",
         "patron_types.invalid_pickup_days" => "Invalid pickup days",
+        "patron_types.invalid_deposit" => "Invalid deposit",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 
@@ -893,6 +897,7 @@ public sealed class PatronTypeEndpointsTests
         "patron_types.invalid_fine_per_day" => "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
         "patron_types.invalid_reservations" => "The reservations must be a whole number from 0 to 99.",
         "patron_types.invalid_pickup_days" => "The pickup days must be a whole number from 1 to 99.",
+        "patron_types.invalid_deposit" => "The deposit must be a whole amount from 0 to 99999.",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 

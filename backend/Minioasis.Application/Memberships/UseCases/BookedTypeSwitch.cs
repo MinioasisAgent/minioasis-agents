@@ -28,7 +28,7 @@ internal sealed class BookedTypeSwitch(IMembershipGateway memberships)
         var update = new MembershipUpdate(booking.PatronTypeId, ExpiryDate: null, DateRenewed: null);
         if (await memberships.UpdateMembershipAsync(patronId, read.Value, update, cancellationToken) == MembershipGatewayOutcome.Done)
         {
-            await memberships.RemoveBookingAsync(patronId, booking.Id, cancellationToken);
+            await memberships.RemoveAttributeAsync(patronId, booking.Id, cancellationToken);
         }
 
         return true;

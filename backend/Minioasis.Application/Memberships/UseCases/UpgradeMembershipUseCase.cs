@@ -14,7 +14,7 @@ using Minioasis.Application.Shared.Results;
 namespace Minioasis.Application.Memberships.UseCases;
 
 /// <summary>
-/// Upgrades a patron's membership (brief 029, rules 1 to 5). Every check is made before the first write, and the guard
+/// Upgrades a patron's membership (brief 029, rules 1 to 5), and refuses a terminated patron (brief 030, rule 4). Every check is made before the first write, and the guard
 /// of rule 4 compares the amount and the expiration date that the dialog showed with the calculation. The writes are
 /// a charge of the amount, the new category, and a payment for that charge, in this order; after a write fails, no
 /// further write is made (part 5).
@@ -61,6 +61,11 @@ internal sealed class UpgradeMembershipUseCase(
 
         var membership = context.Membership;
         var today = calendar.Today();
+        if (membership.IsTerminated)
+        {
+            return Failure(PatronErrorDefinitions.Terminated);
+        }
+
         if (MembershipRules.IsExpired(membership.ExpiryDate, today))
         {
             return Failure(MembershipErrorDefinitions.Expired);

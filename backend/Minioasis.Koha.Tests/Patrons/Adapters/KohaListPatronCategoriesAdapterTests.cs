@@ -182,6 +182,37 @@ public sealed class KohaListPatronCategoriesAdapterTests
         Assert.Equal(ListOutcome.InvalidResponse, result.Outcome);
     }
 
+    [Theory]
+    [InlineData(""","no_issues_charge":50""", 50)]
+    [InlineData(""","no_issues_charge":0""", 0)]
+    [InlineData(""","no_issues_charge":null""", null)]
+    [InlineData("", null)]
+    public async Task Brief_030_rule_1_reads_the_deposit_from_the_checkout_charge_limit_and_none_as_null(string property, int? expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            $$"""[{"patron_category_id":"A","category_type":"A"{{property}}}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.True(result.IsListed);
+        Assert.Equal(expected, Assert.Single(result.Entries).Deposit);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("2.5")]
+    public async Task Brief_030_reports_a_checkout_charge_limit_that_is_not_a_whole_amount_as_an_invalid_response(string limit)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            $$"""[{"patron_category_id":"A","category_type":"A","no_issues_charge":{{limit}}}]""")));
+
+        var result = await ListAsync(host);
+
+        Assert.Equal(ListOutcome.InvalidResponse, result.Outcome);
+    }
+
     [Fact]
     public async Task Behavior_004_02_reads_a_missing_enrolment_period_as_no_membership_length()
     {

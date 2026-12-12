@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Minioasis.Api.Tests.Loans.TestDoubles;
+using Minioasis.Api.Tests.Patrons.TestDoubles;
 using Minioasis.Api.Tests.Renewals.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
@@ -317,7 +318,7 @@ public sealed class RenewalEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
-    private static ApiTestHostFactory HostWith(FakeRenewalGateways koha) =>
+    private static ApiTestHostFactory HostWith(FakeRenewalGateways koha, FakeStandingGateways? standing = null) =>
         new(services =>
         {
             services.RemoveAll<IGetPatronGateway>();
@@ -328,6 +329,7 @@ public sealed class RenewalEndpointsTests
             services.AddSingleton<IFindItemByBarcodeGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IRenewLoanGateway>(koha);
+            services.AddStanding(standing ?? new());
         });
 
     private static Task<HttpResponseMessage> RenewAsync(ApiTestHostFactory factory, string id, string itemId) =>

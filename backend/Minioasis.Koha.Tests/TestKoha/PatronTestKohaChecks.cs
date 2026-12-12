@@ -231,7 +231,11 @@ public sealed partial class PatronTestKohaChecks
                 "Malaysia",
                 "Prefers a phone call.",
                 Expired: false),
-            result.Value);
+            result.Value with
+            {
+                Deferrals = null,
+                Status = null
+            });
         var read = Assert.Single(host.Api.Exchanges, exchange => exchange.Method == HttpMethod.Get && exchange.Uri.AbsolutePath.EndsWith($"/patrons/{added.Value.Id}", StringComparison.Ordinal));
         Assert.Equal("extended_attributes", read.KohaHeaders["x-koha-embed"]);
     }
@@ -522,14 +526,21 @@ public sealed partial class PatronTestKohaChecks
         return result;
     }
 
-    /// <summary>The patron's record as Minioasis reads it (brief 003).</summary>
+    /// <summary>
+    /// The patron's record as Minioasis reads it (brief 003), without the deferrals and the status of brief 030, which
+    /// <c>DepositTestKohaChecks</c> checks.
+    /// </summary>
     private static async Task<GetPatronResponse> ReadAsync(TestKohaHost host, string id)
     {
         var read = await host.Resolve<IGetPatronUseCase>()
             .ExecuteAsync(new GetPatronRequest(id), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(read.IsSuccess, $"Expected the patron, got {read.Error?.Definition.Code}.");
-        return read.Value;
+        return read.Value with
+        {
+            Deferrals = null,
+            Status = null
+        };
     }
 
     private static async Task<ApplicationResult<UpdatePatronResponse>> UpdateAsync(

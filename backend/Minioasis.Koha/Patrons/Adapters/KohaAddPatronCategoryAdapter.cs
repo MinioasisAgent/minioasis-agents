@@ -22,7 +22,7 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// <remarks>
 /// The request is built here and not by the generated client, because the generated <c>Patron_category</c> type
 /// would also send each of its other properties with a default value, and brief 004, part 3, allows exactly five
-/// fields (brief 004, part 7). The path, the method, and the header come from <c>addCategory</c> in
+/// fields (brief 004, part 7), to which brief 030, rule 1, adds the deposit as <c>no_issues_charge</c>. The path, the method, and the header come from <c>addCategory</c> in
 /// <c>contracts/patron_categories.openapi.json</c> (EX-001). Only <c>patron_category_id</c> is read from the answer,
 /// because no value of the answer of <c>addPatronType</c> is taken from Koha (brief 004, part 3).
 /// </remarks>
@@ -85,7 +85,7 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
         }
     }
 
-    /// <summary>Exactly the five fields of brief 004, part 3, "What Minioasis sends to Koha".</summary>
+    /// <summary>Exactly the five fields of brief 004, part 3, "What Minioasis sends to Koha", and the deposit (brief 030, rule 1).</summary>
     private static JsonObject Body(string code, NewPatronType patronType) => new()
     {
         ["patron_category_id"] = code,
@@ -93,6 +93,7 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
         ["enrolment_fee"] = patronType.EnrolmentFee,
         ["enrolment_period"] = patronType.MembershipMonths,
         ["category_type"] = AdultCategoryType,
+        ["no_issues_charge"] = patronType.Deposit,
     };
 
     /// <summary>

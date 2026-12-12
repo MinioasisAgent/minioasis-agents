@@ -2,13 +2,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Minioasis.Api.Tests.Loans.TestDoubles;
+using Minioasis.Api.Tests.Patrons.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
 using System.Net;
 using System.Text;
@@ -232,6 +235,43 @@ public sealed class LoanEndpointsTests
     }
 
     [Fact]
+    public async Task Rule_030_3_a_patron_who_owes_the_deposit_gets_409_owes_deposit_with_both_amounts_and_nothing_is_checked_out()
+    {
+        var koha = new FakeLoanGateways();
+        var standing = new FakeStandingGateways
+        {
+            Balance = 50m,
+            Categories = [new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50)],
+        };
+        await using var factory = HostWith(koha, standing);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001"}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "patrons.owes_deposit", "Owes the deposit",
+            "The patron owes 50.00, which is at least the deposit of 50.00. Take payment first.");
+        Assert.Null(koha.LastBarcode);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_a_terminated_patron_gets_409_terminated()
+    {
+        var koha = new FakeLoanGateways
+        {
+            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+                "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
+                null, null, null, null, null, null, null, null, null, null, Expired: false,
+                Termination: new PatronTermination(new DateOnly(2026, 11, 1), TerminationReason.RulesBroken))),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001"}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "patrons.terminated", "Patron terminated", "This patron has been terminated.");
+        Assert.Null(koha.LastBarcode);
+    }
+
+    [Fact]
     public async Task Rule_007_4_a_refusal_for_another_reason_names_kohas_codes()
     {
         await using var factory = HostWith(new FakeLoanGateways { CheckOut = CheckOutBookGatewayResult.Refused(["AGE_RESTRICTION", "BIBLIO_ALREADY_ISSUED"]) });
@@ -304,7 +344,7 @@ public sealed class LoanEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
-    private static ApiTestHostFactory HostWith(FakeLoanGateways koha) =>
+    private static ApiTestHostFactory HostWith(FakeLoanGateways koha, FakeStandingGateways? standing = null) =>
         new(services =>
         {
             services.RemoveAll<IGetPatronGateway>();
@@ -315,6 +355,7 @@ public sealed class LoanEndpointsTests
             services.AddSingleton<ICheckOutBookGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IGetRenewalsAllowedGateway>(koha);
+            services.AddStanding(standing ?? new());
         });
 
     private static Task<HttpResponseMessage> CheckOutAsync(ApiTestHostFactory factory, string id, string body)

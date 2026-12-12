@@ -10,7 +10,7 @@ namespace Minioasis.Application.Memberships.UseCases;
 
 /// <summary>
 /// Lists the renewal of a patron's membership with each usable patron type (brief 029, part 2, step 4, and rules 6 and
-/// 8). Writes nothing.
+/// 8), each with the deposit difference of brief 030, rule 9. Writes nothing.
 /// </summary>
 internal sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCalendar calendar) : IListRenewalOptionsUseCase
 {
@@ -45,7 +45,8 @@ internal sealed class ListRenewalOptionsUseCase(MembershipReader reader, Library
                     term.Start,
                     entry.Membership!.ExpiryDate,
                     MembershipRules.Round(entry.Type.EnrolmentFee),
-                    term.TypeChangesOn(entry.Type.Code))),
+                    term.TypeChangesOn(entry.Type.Code),
+                    MembershipRules.RenewalDepositDifference(context.CurrentType, entry.Type, membership.IsTerminated))),
         ];
         return ApplicationResult<RenewalOptionsResponse>.Success(new RenewalOptionsResponse(
             membership.Booking?.PatronTypeId ?? membership.CategoryCode,

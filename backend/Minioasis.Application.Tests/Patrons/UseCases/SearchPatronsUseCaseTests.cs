@@ -39,7 +39,7 @@ public sealed class SearchPatronsUseCaseTests
         Assert.Equal(120, result.Value.Total);
         Assert.Equal(
             [
-                new PatronSummaryResponse("7", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "Patron 3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: true, "Pays in cash"),
+                new PatronSummaryResponse("7", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "Patron 3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: true, "Pays in cash", PatronState.Suspended),
                 new PatronSummaryResponse("3", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "Patron 3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: false, "Pays in cash"),
             ],
             result.Value.Patrons);

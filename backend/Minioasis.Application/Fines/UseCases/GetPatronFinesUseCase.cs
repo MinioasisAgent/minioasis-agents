@@ -14,7 +14,8 @@ using System.Globalization;
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Shows what a patron owes and the unapplied credit (rule 2), and estimates the fine of each late book (rule 7).
+/// Shows what a patron owes, the unapplied credit (rule 2), and what the deferred charges owe (brief 030, step 7),
+/// and estimates the fine of each late book (rule 7).
 /// The fine rules, the system preference, and the closed days are read only when a loan is late. When a read fails,
 /// nothing is returned in part.
 /// </summary>
@@ -36,7 +37,7 @@ internal sealed class GetPatronFinesUseCase(
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
         }
 
-        var (categoryCode, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -73,7 +74,7 @@ internal sealed class GetPatronFinesUseCase(
         List<LateBookResponse> lateBooks = [];
         if (late.Count > 0)
         {
-            var estimated = await EstimateAsync(late, categoryCode!, now, cancellationToken);
+            var estimated = await EstimateAsync(late, patron!.PatronTypeId!, now, cancellationToken);
             if (estimated.Error is not null)
             {
                 return Failure(estimated.Error);
@@ -86,7 +87,8 @@ internal sealed class GetPatronFinesUseCase(
             FinesRules.Round(account.Value.Owed),
             FinesRules.Round(account.Value.UnappliedCredit),
             lateBooks,
-            FinesRules.Round(lateBooks.Sum(book => book.EstimatedFine))));
+            FinesRules.Round(lateBooks.Sum(book => book.EstimatedFine)),
+            FinesRules.Round(FinesRules.DeferredOwed(patron!, account.Value))));
     }
 
     private async Task<(List<LateBookResponse>? Books, ApplicationErrorDefinition? Error)> EstimateAsync(

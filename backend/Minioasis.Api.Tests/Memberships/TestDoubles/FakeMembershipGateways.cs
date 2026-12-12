@@ -33,6 +33,8 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
 
     public MembershipGatewayOutcome PayOutcome { get; set; } = MembershipGatewayOutcome.Done;
 
+    public MembershipGatewayOutcome RemoveOutcome { get; set; } = MembershipGatewayOutcome.Done;
+
     public List<string> Calls { get; } = [];
 
     public PatronId? LastPatronId
@@ -67,10 +69,10 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
         return Task.FromResult(UpdateOutcome);
     }
 
-    public Task<MembershipGatewayOutcome> RemoveBookingAsync(PatronId patronId, int bookingId, CancellationToken cancellationToken)
+    public Task<MembershipGatewayOutcome> RemoveAttributeAsync(PatronId patronId, int bookingId, CancellationToken cancellationToken)
     {
         Record($"remove {bookingId}", patronId);
-        return Task.FromResult(MembershipGatewayOutcome.Done);
+        return Task.FromResult(RemoveOutcome);
     }
 
     public Task<MembershipGatewayOutcome> RecordPaymentAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)

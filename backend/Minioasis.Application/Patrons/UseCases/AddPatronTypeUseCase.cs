@@ -77,7 +77,8 @@ internal sealed class AddPatronTypeUseCase(
             patronType.Limits.FinePerDay,
             patronType.Limits.ReservationsAllowed,
             patronType.Limits.PickupDays,
-            PatronMembership.StartingOn(calendar.Today(), patronType.MembershipMonths)?.ExpiryDate));
+            PatronMembership.StartingOn(calendar.Today(), patronType.MembershipMonths)?.ExpiryDate,
+            patronType.Deposit));
     }
 
     private static ApplicationResult<PatronTypeResponse> Failure(ApplicationErrorDefinition definition) =>

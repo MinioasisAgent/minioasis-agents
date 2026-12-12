@@ -32,7 +32,8 @@ internal static class JsonPatronTypeRequestMapper
             Number(body, "renewalDays"),
             Number(body, "finePerDay"),
             Number(body, "reservationsAllowed"),
-            Number(body, "pickupDays"));
+            Number(body, "pickupDays"),
+            Number(body, "deposit"));
     }
 
     public static async Task<SetPatronTypeLimitsRequest> ReadSetLimitsAsync(

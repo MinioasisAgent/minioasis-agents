@@ -31,6 +31,7 @@ public sealed class KohaUpdatePatronAdapterTests
             new PatronAttribute("IC", "OLD900101"),
             new PatronAttribute("DEFERRED", "17"),
             new PatronAttribute("DEFERRED", "18"),
+            new PatronAttribute("TERMINATED", "2026-11-01 rules"),
         ]);
 
     [Fact]
@@ -216,6 +217,7 @@ public sealed class KohaUpdatePatronAdapterTests
                 { "type": "NEXT_TYPE", "value": "M5 2021-01-01" },
                 { "type": "DEFERRED", "value": "17" },
                 { "type": "DEFERRED", "value": "18" },
+                { "type": "TERMINATED", "value": "2026-11-01 rules" },
                 { "type": "IC", "value": "900101011234" }
               ],
               "phone": "012-345 6789",

@@ -73,7 +73,8 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
             if (category is null
                 || string.IsNullOrEmpty(category.Patron_category_id)
                 || category.Category_type is null
-                || !TryReadFee(category.Enrolment_fee, out var fee))
+                || !TryReadFee(category.Enrolment_fee, out var fee)
+                || !TryReadDeposit(category.No_issues_charge, out var deposit))
             {
                 return Failed(KohaFailure.InvalidResponse, statusCode: 200);
             }
@@ -83,7 +84,8 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
                 category.Name,
                 fee,
                 IsStaff: category.Category_type == StaffCategoryType,
-                MembershipMonths: MembershipMonthsOf(category.Enrolment_period)));
+                MembershipMonths: MembershipMonthsOf(category.Enrolment_period),
+                Deposit: deposit));
         }
 
         return ListGatewayResult<PatronCategory>.Listed(entries);
@@ -106,6 +108,27 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
         }
 
         fee = (decimal)kohaFee.Value;
+        return true;
+    }
+
+    /// <summary>
+    /// The deposit is <c>no_issues_charge</c>, which Koha stores as a whole number (brief 030, rule 1). <c>null</c> or
+    /// missing is no deposit. One that is negative, has a fraction, or is too large for an <see cref="int"/> is not valid.
+    /// </summary>
+    private static bool TryReadDeposit(double? kohaDeposit, out int? deposit)
+    {
+        deposit = null;
+        if (kohaDeposit is not { } value)
+        {
+            return true;
+        }
+
+        if (value < 0 || value > int.MaxValue || Math.Floor(value) != value)
+        {
+            return false;
+        }
+
+        deposit = (int)value;
         return true;
     }
 

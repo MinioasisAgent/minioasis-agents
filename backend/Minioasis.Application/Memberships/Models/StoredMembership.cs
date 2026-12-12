@@ -13,9 +13,17 @@ namespace Minioasis.Application.Memberships.Models;
 /// <param name="CategoryCode">The code of the patron's category: the current patron type.</param>
 /// <param name="ExpiryDate">The expiration date of the membership.</param>
 /// <param name="Booking">The patron type booked at a renewal (rule 8), or <c>null</c>.</param>
+/// <param name="TerminationId">
+/// The library system's number of the stored attribute <c>TERMINATED</c> of a terminated patron, which rejoining deletes
+/// (brief 030, rule 8), or <c>null</c> when the patron is not terminated.
+/// </param>
 public sealed record StoredMembership(
     string? Surname,
     string LibraryCode,
     string CategoryCode,
     DateOnly ExpiryDate,
-    StoredBooking? Booking);
+    StoredBooking? Booking,
+    int? TerminationId = null)
+{
+    public bool IsTerminated => TerminationId is not null;
+}

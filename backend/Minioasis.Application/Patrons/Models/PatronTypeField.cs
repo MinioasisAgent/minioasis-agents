@@ -17,4 +17,5 @@ public enum PatronTypeField
     FinePerDay,
     ReservationsAllowed,
     PickupDays,
+    Deposit,
 }

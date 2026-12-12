@@ -8,6 +8,7 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Abstractions;
 using Minioasis.Application.Renewals.Errors;
 using Minioasis.Application.Renewals.Outcomes;
@@ -21,13 +22,14 @@ namespace Minioasis.Application.Renewals.UseCases;
 /// Renews a patron's loan of one book, named by its item number or found by its barcode (brief 021, part 3).
 /// </summary>
 /// <remarks>
-/// The request is checked without a call to Koha (rule 1). The patron is read first, and an expired membership renews
-/// nothing (rule 2). The barcode, when given, is matched exactly (rule 3). The loan must be one of the patron's current
+/// The request is checked without a call to Koha (rule 1). The patron is read first; a terminated patron, an expired
+/// membership, and a patron who owes at least the deposit renew nothing (rule 2; brief 030, rule 3). The barcode, when given, is matched exactly (rule 3). The loan must be one of the patron's current
 /// loans (rule 5), and it must not be overdue (rule 4). Only then does the gateway make the one write, which is never
 /// repeated (rule 11; EX-010).
 /// </remarks>
 internal sealed class RenewLoanUseCase(
     IGetPatronGateway patronGateway,
+    PatronStanding standing,
     IFindItemByBarcodeGateway itemGateway,
     IListPatronLoansGateway loansGateway,
     IRenewLoanGateway renewalGateway,
@@ -93,6 +95,12 @@ internal sealed class RenewLoanUseCase(
                 GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, operation),
                 _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
             };
+        }
+
+        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron.Patron, cancellationToken);
+        if (refusal is not null)
+        {
+            return Failure(refusal, operation, refusalMetadata);
         }
 
         if (patron.Patron.Expired)

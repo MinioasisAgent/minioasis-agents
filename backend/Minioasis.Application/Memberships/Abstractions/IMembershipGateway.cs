@@ -40,8 +40,11 @@ public interface IMembershipGateway
         MembershipUpdate update,
         CancellationToken cancellationToken);
 
-    /// <summary>Removes the stored booking <paramref name="bookingId"/>. A booking that is already gone counts as removed.</summary>
-    Task<MembershipGatewayOutcome> RemoveBookingAsync(PatronId patronId, int bookingId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Removes the stored attribute <paramref name="attributeId"/>: a booking (brief 029, rule 9) or the termination
+    /// (brief 030, rule 8). An attribute that is already gone counts as removed.
+    /// </summary>
+    Task<MembershipGatewayOutcome> RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken);
 
     /// <summary>Records a payment of <paramref name="amount"/> for the one charge <paramref name="chargeId"/>.</summary>
     Task<MembershipGatewayOutcome> RecordPaymentAsync(
