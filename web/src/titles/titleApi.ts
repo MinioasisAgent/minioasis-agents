@@ -25,15 +25,22 @@ export function loadTitleLists(
   signal: AbortSignal,
 ): Promise<[Outcome<MaterialType[]>, Outcome<Language[]>]> {
   return Promise.all([
-    settle(
-      () => api.GET("/api/v1/material-types", { signal }),
-      isMaterialTypeList,
-    ),
+    loadMaterialTypes(signal),
     settle(() => api.GET("/api/v1/languages", { signal }), isLanguageList),
   ]);
 }
 
-/** Reads one page of the titles that match the text, newest first (brief 010). */
+/** The material types, which Add title and the advanced search of titles offer (brief 025, step 6). */
+export function loadMaterialTypes(
+  signal: AbortSignal,
+): Promise<Outcome<MaterialType[]>> {
+  return settle(
+    () => api.GET("/api/v1/material-types", { signal }),
+    isMaterialTypeList,
+  );
+}
+
+/** Reads one page of the titles that match the text or the advanced search, newest first (briefs 010 and 025). */
 export function searchTitles(
   search: TitleSearch,
   signal: AbortSignal,

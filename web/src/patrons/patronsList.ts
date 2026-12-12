@@ -3,13 +3,11 @@ import { formatCount } from "@/lib/paging";
 import {
   listMemory,
   searchListView,
+  type Search,
   type SearchListView,
 } from "@/lib/searchList";
-import type {
-  PatronSearch,
-  PatronSearchResult,
-  PatronSummary,
-} from "./answers";
+import { searchesForSomething } from "@/lib/searchQuery";
+import type { PatronSearchResult, PatronSummary } from "./answers";
 import { dash, formatGender } from "./display";
 
 /**
@@ -21,9 +19,13 @@ import { dash, formatGender } from "./display";
 export const noMatchMessage = "No patron matches this search.";
 export const noPatronsMessage = "No patrons yet.";
 
-/** Whether the search lists every patron, newest first, rather than the patrons that match a text (step 2). */
-export function listsEveryPatron(text: string): boolean {
-  return text.trim() === "";
+/**
+ * Whether the search lists every patron, newest first, rather than the
+ * patrons that match a text or the filled boxes of an advanced search (step
+ * 2, and brief 025, step 5).
+ */
+export function listsEveryPatron(search: Search): boolean {
+  return !searchesForSomething(search);
 }
 
 /** "Total: N patrons" beside the field (step 2). */
@@ -32,8 +34,8 @@ export function totalText(total: number): string {
 }
 
 /** The line after the total, which says the order of the list (step 2). */
-export function orderLine(text: string): string {
-  return listsEveryPatron(text)
+export function orderLine(search: Search): string {
+  return listsEveryPatron(search)
     ? "Newest first. A red row is a patron whose membership has expired."
     : "In name order. A red row is a patron whose membership has expired.";
 }
@@ -79,14 +81,14 @@ export function patronRow(patron: PatronSummary): PatronRow {
 }
 
 /** One page of the list, as the backend answered the search `search`. */
-export interface PatronsPage extends PatronSearch {
+export interface PatronsPage extends Search {
   total: number;
   rows: PatronRow[];
 }
 
 /** What the list area shows after the answer `outcome` to the search `search` (steps 4 to 8). */
 export function patronsView(
-  search: PatronSearch,
+  search: Search,
   outcome: Outcome<PatronSearchResult>,
 ): SearchListView<PatronsPage> {
   return searchListView(outcome, ({ total, patrons }) => ({

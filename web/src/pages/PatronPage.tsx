@@ -49,6 +49,7 @@ import {
 } from "@/patrons/editPatron";
 import { PatronDetailsFields } from "@/patrons/PatronDetails";
 import { loadPatron, loadPatronLists, updatePatron } from "@/patrons/patronApi";
+import { patronLabels } from "@/patrons/labels";
 import {
   portraitNotSavedTitle,
   readPatronAdded,
@@ -343,12 +344,12 @@ function SummaryFacts({
       "Status",
       record === undefined ? "" : <StatusMark expired={record.expired} />,
     ],
-    ["Card", summary?.card],
+    [patronLabels.card, summary?.card],
     ["Name", summary?.name],
-    ["Registration date", summary?.registrationDate],
-    ["Expiration date", summary?.expirationDate],
-    ["Patron type", summary?.patronType],
-    ["Group", summary?.group],
+    [patronLabels.dateEnrolled, summary?.registrationDate],
+    [patronLabels.expiryDate, summary?.expirationDate],
+    [patronLabels.patronType, summary?.patronType],
+    [patronLabels.group, summary?.group],
     ...moneyRows,
   ];
 

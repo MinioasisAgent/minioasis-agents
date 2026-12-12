@@ -1,5 +1,6 @@
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { sameForm, type AdvancedForm, type SearchQuery } from "./searchQuery";
 
 /**
  * The state of a list that staff search by typing and read one page at a
@@ -11,11 +12,26 @@ import type { Outcome } from "@/api/settle";
 /** How long the page waits after the last key before it asks for the list (brief 016, step 3). */
 export const typingDelayMs = 300;
 
-/** One request for the list: the text, the page counted from 1, and the page size. */
+/**
+ * One request for the list: the text, the page counted from 1, and the page
+ * size. `form` holds the boxes of an advanced search (brief 025), whose text
+ * is empty.
+ */
 export interface Search {
   text: string;
+  form?: AdvancedForm | undefined;
   page: number;
   pageSize: number;
+}
+
+/** Whether two requests ask for the same page of the same search. */
+export function sameSearch(a: Search, b: Search): boolean {
+  return (
+    a.text === b.text &&
+    a.page === b.page &&
+    a.pageSize === b.pageSize &&
+    sameForm(a.form, b.form)
+  );
 }
 
 /**
@@ -72,14 +88,15 @@ export function nextSearchList<List>(
 
 /**
  * The last list of a page, kept in memory only, so that Back from a record's
- * page shows the same text, the same page, and its rows again, while the text
- * stays out of the address, the browser's history, and its storage. It
- * belongs to one history entry: a new visit to the page starts empty.
+ * page shows the same text or form, the same page, and its rows again, while
+ * what staff searched for stays out of the address, the browser's history,
+ * and its storage (brief 016, step 7, and brief 025, step 8). It belongs to
+ * one history entry: a new visit to the page starts empty.
  */
 export interface RememberedList<List> {
   entry: string;
-  /** The text in the field, which may be newer than the list's text. */
-  text: string;
+  /** The field or the form, which may be newer than the list's search. */
+  query: SearchQuery;
   list: List | undefined;
 }
 

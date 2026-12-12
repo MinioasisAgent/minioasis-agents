@@ -40,15 +40,15 @@ import {
 /** Every row holds a cover thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
 const rowHeight = thumbnailRowHeight;
 
-/** The columns of "Recent returns", with their normal widths (FE-009). */
+/** The columns of "Recent returns", each as wide as its content (FE-009). */
 const returnColumns: TableColumn[] = [
-  { key: "number", header: "#", width: 56, className: "text-right" },
-  { key: "cover", header: "Cover", width: 114 },
-  { key: "returned", header: "Returned", width: 160 },
-  { key: "title", header: "Title", width: 320 },
-  { key: "barcode", header: "Barcode", width: 208 },
-  { key: "patron", header: "Patron", width: 256 },
-  { key: "dueDate", header: "Due date", width: 120 },
+  { key: "number", header: "#", className: "text-right" },
+  { key: "cover", header: "Cover" },
+  { key: "returned", header: "Returned" },
+  { key: "title", header: "Title" },
+  { key: "barcode", header: "Barcode" },
+  { key: "patron", header: "Patron" },
+  { key: "dueDate", header: "Due date" },
 ];
 
 /** The return page, `/returns` (brief 008, part 2, and brief 016, part 2, step 10). */

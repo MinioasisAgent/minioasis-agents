@@ -8,6 +8,7 @@ import {
   type SearchListState,
   type SearchListView,
 } from "@/lib/searchList";
+import { searchesForSomething, type AdvancedForm } from "@/lib/searchQuery";
 import { dash, formatCardNumber } from "@/patrons/display";
 import type { TitleSearchResult } from "@/titles/answers";
 import { noMatchMessage } from "@/titles/titlesList";
@@ -34,8 +35,8 @@ export const readyIntro =
   "Koha cancels a reservation in the night after its last day and gives the book to the next patron in the queue. Put back on the shelf any book on the pickup shelf that this list no longer shows. If a book is still listed after its last day, tell the maintainer.";
 export const noReadyMessage = "No books are ready for pickup.";
 
-/** "Find a title" shows the first five titles that match (step 2). */
-export const findTitlesPageSize = 5;
+/** "Find a title" shows the first 50 titles that match (brief 025, step 9). */
+export const findTitlesPageSize = 50;
 
 function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
@@ -189,7 +190,7 @@ export interface FoundTitle {
   copies: string;
 }
 
-/** The titles that match the text `text`, at most five, and whether more match. */
+/** The titles that match the text `text`, at most 50, and whether more match. */
 export interface FoundTitles {
   text: string;
   hasMore: boolean;
@@ -214,9 +215,15 @@ export function foundTitlesView(
   }));
 }
 
-/** Whether "Find a title" searches for the text in its field: not while it is empty (step 2). */
-export function searchesFor(text: string): boolean {
-  return text.trim() !== "";
+/**
+ * Whether "Find a title" searches: not while its field is empty (step 2),
+ * nor for an advanced search with no filled box (brief 025, step 9).
+ */
+export function searchesFor(search: {
+  text: string;
+  form?: AdvancedForm | undefined;
+}): boolean {
+  return searchesForSomething(search);
 }
 
 /** The titles of "Find a title" before any answer: the table's headings and no row. */

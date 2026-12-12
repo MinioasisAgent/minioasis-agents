@@ -157,37 +157,33 @@ export function PatronTypesPage() {
 
 const right = "text-right";
 
-/** The columns of the table, with their normal widths (FE-009). */
+/** The columns of the table, each as wide as its content (FE-009). */
 const patronTypeColumns: TableColumn[] = [
-  { key: "name", header: "Name", width: 200 },
-  { key: "bookLimit", header: "Book limit", width: 104, className: right },
+  { key: "name", header: "Name" },
+  { key: "bookLimit", header: "Book limit", className: right },
   {
     key: "enrolmentFee",
     header: "Enrolment fee",
-    width: 124,
     className: right,
   },
   {
     key: "membershipMonths",
     header: "Membership (months)",
-    width: 192,
     className: right,
   },
-  { key: "loanDays", header: "Loan days", width: 104, className: right },
-  { key: "renewals", header: "Renewals", width: 104, className: right },
-  { key: "renewalDays", header: "Renewal days", width: 120, className: right },
-  { key: "finePerDay", header: "Fine per day", width: 116, className: right },
+  { key: "loanDays", header: "Loan days", className: right },
+  { key: "renewals", header: "Renewals", className: right },
+  { key: "renewalDays", header: "Renewal days", className: right },
+  { key: "finePerDay", header: "Fine per day", className: right },
   {
     key: "reservationsAllowed",
     header: "Reservations",
-    width: 120,
     className: right,
   },
-  { key: "pickupDays", header: "Pickup days", width: 112, className: right },
+  { key: "pickupDays", header: "Pickup days", className: right },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
-    width: 104,
   },
 ];
 

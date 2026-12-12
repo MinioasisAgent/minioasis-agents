@@ -9,6 +9,8 @@ import type { components } from "@/api/generated/schema";
 
 export type PatronType = components["schemas"]["PatronType"];
 export type PatronGroup = components["schemas"]["PatronGroup"];
+export type PatronAdvancedSearch =
+  components["schemas"]["PatronAdvancedSearch"];
 export type NewPatron = components["schemas"]["NewPatron"];
 export type AddedPatron = components["schemas"]["Patron"];
 export type PatronRecord = components["schemas"]["PatronRecord"];

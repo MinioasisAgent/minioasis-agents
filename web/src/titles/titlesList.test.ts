@@ -143,6 +143,14 @@ describe("an empty list (step 6)", () => {
 
   test("with a text, no title matches it", () => {
     expect(emptyListMessage(empty("prince"))).toBe(noMatchMessage);
+    // Brief 025, step 5: an advanced search with a filled box matches no
+    // title; one with no filled box lists every title.
+    expect(emptyListMessage({ ...empty(""), form: { author: "Lee" } })).toBe(
+      noMatchMessage,
+    );
+    expect(emptyListMessage({ ...empty(""), form: { author: " " } })).toBe(
+      noTitlesMessage,
+    );
     expect(noMatchMessage).toBe("No title matches this search.");
   });
 
