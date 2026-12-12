@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_023()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_026()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -156,6 +156,13 @@ public sealed class ApplicationErrorRegistryTests
             ["reservations.patron_blocked"] = ApplicationErrorCategory.Conflict,
             ["reservations.refused"] = ApplicationErrorCategory.Conflict,
             ["reservations.ready_for_pickup"] = ApplicationErrorCategory.Conflict,
+            ["catalogue_lists.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["catalogue_lists.invalid_search"] = ApplicationErrorCategory.Validation,
+            ["catalogue_lists.invalid_page"] = ApplicationErrorCategory.Validation,
+            ["catalogue_lists.invalid_name"] = ApplicationErrorCategory.Validation,
+            ["catalogue_lists.name_in_use"] = ApplicationErrorCategory.Conflict,
+            ["catalogue_lists.invalid_identifier"] = ApplicationErrorCategory.Validation,
+            ["catalogue_lists.not_found"] = ApplicationErrorCategory.NotFound,
             ["returns.book_not_found"] = ApplicationErrorCategory.NotFound,
             ["returns.invalid_barcode"] = ApplicationErrorCategory.Validation,
             ["returns.invalid_request"] = ApplicationErrorCategory.Validation,
@@ -184,6 +191,7 @@ public sealed class ApplicationErrorRegistryTests
             ["titles.invalid_request"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_search"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_shelf_mark"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_source"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_subject"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_title"] = ApplicationErrorCategory.Validation,
             ["titles.not_found"] = ApplicationErrorCategory.NotFound,

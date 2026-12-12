@@ -1,3 +1,5 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
@@ -12,11 +14,13 @@ namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
 /// Adds a title (brief 013, <c>addTitle</c>): checks every field, then the material type and the language against the
-/// library system's lists, then creates the title. The title is sent one time and never again (rule 9).
+/// library system's lists, then the publisher against the publisher list (brief 026, rule 5), then creates the title.
+/// The title is sent one time and never again (rule 9).
 /// </summary>
 internal sealed class AddTitleUseCase(
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
+    IFindCatalogueEntryGateway catalogueEntries,
     IAddTitleGateway titles) : IAddTitleUseCase
 {
     public async Task<ApplicationResult<TitleCreatedResponse>> ExecuteAsync(
@@ -50,6 +54,22 @@ internal sealed class AddTitleUseCase(
         if (title.LanguageId is not null && !Contains(languageList.Entries, title.LanguageId))
         {
             return Failure(TitleErrorDefinitions.InvalidLanguage);
+        }
+
+        if (title.Publisher is not null)
+        {
+            var publisher = await TitleRules.ListedNameAsync(
+                catalogueEntries,
+                CatalogueList.Publishers,
+                title.Publisher,
+                TitleErrorDefinitions.InvalidPublisher,
+                cancellationToken);
+            if (!publisher.IsListed)
+            {
+                return Failure(publisher.Error);
+            }
+
+            title = title.WithPublisher(publisher.Name);
         }
 
         var created = await titles.AddTitleAsync(title, cancellationToken);

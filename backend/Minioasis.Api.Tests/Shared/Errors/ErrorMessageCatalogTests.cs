@@ -323,7 +323,34 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal((title, detail), (message.Title, message.Detail));
     }
 
-    /// <summary>The titles and details of briefs 013 and 014, part 3, word for word.</summary>
+    /// <summary>The titles and details of brief 026, part 3, word for word.</summary>
+    public static TheoryData<string, string, string> CatalogueListMessages => new()
+    {
+        { "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "catalogue_lists.invalid_search", "Invalid search", "Type at most 100 characters." },
+        { "catalogue_lists.invalid_page", "Invalid page", "The page must be at least 1, and the page size from 1 to 100." },
+        { "catalogue_lists.invalid_name", "Invalid name", "The name must have from 1 to 255 characters." },
+        { "catalogue_lists.name_in_use", "Name already in the list", "{name} is already in the list." },
+        { "catalogue_lists.invalid_identifier", "Invalid identifier", "The identifier must be a valid positive identifier." },
+        { "catalogue_lists.not_found", "Entry not found", "This entry was already removed." },
+    };
+
+    [Theory]
+    [MemberData(nameof(CatalogueListMessages))]
+    public void The_shipped_message_file_holds_each_message_of_brief_026(string code, string title, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        var message = catalog.Get(code);
+        Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
+    /// <summary>
+    /// The titles and details of briefs 013 and 014, part 3, word for word, with the changes of brief 026, part 3.
+    /// </summary>
     public static TheoryData<string, string, string> TitleMessages => new()
     {
         { "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
@@ -332,12 +359,13 @@ public sealed class ErrorMessageCatalogTests
         { "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X." },
         { "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
         { "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
-        { "titles.invalid_publisher", "Invalid publisher", "The publisher must have at most 255 characters." },
+        { "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list." },
         { "titles.invalid_subject", "Invalid subject", "The subject must have at most 255 characters." },
         { "titles.invalid_language", "Invalid language", "Choose a language from the list." },
         { "titles.invalid_binding", "Invalid binding", "Choose a binding from the list." },
         { "titles.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { "titles.invalid_shelf_mark", "Invalid shelf mark", "The shelf mark must have at most 255 characters." },
+        { "titles.invalid_source", "Invalid source", "Choose a source from the list." },
         { "titles.invalid_identifier", "Invalid title identifier", "The title identifier must be a valid positive identifier." },
         { "titles.not_found", "Title not found", "No title was found with identifier {id}." },
         { "titles.barcode_in_use", "Barcode already in use", "Another copy already has the barcode {barcode}." },

@@ -5,6 +5,7 @@ using Minioasis.Api.Tests.Covers.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
+using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Covers.Abstractions;
 using Minioasis.Application.Covers.Outcomes;
 using Minioasis.Application.Items.Abstractions;
@@ -124,7 +125,34 @@ public sealed class TitleEditEndpointsTests
 
         await AssertNoContentAsync(response);
         Assert.Equal(["updateCopy 42 17"], host.Edit.Calls);
-        Assert.Equal(("B2", null), (host.Edit.SentCopy!.Barcode, host.Edit.SentCopy.ShelfMark));
+        Assert.Equal(("B2", null, null), (host.Edit.SentCopy!.Barcode, host.Edit.SentCopy.ShelfMark, host.Edit.SentCopy.Source));
+    }
+
+    [Fact]
+    public async Task Rule_026_5_an_edit_of_a_copy_with_another_source_reads_the_copy_and_the_list_and_sends_the_lists_spelling()
+    {
+        var host = new Gateways();
+        host.Edit.CopySourceResult = CopySourceGatewayResult.Found("Old Shop");
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2","source":"BOOK FAIR"}""");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["readCopySource 42 17", "updateCopy 42 17"], host.Edit.Calls);
+        Assert.Equal(["find Sources BOOK FAIR"], host.Lists.Calls);
+        Assert.Equal("Book Fair", host.Edit.SentCopy!.Source);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_an_edit_of_a_title_with_a_publisher_that_is_not_in_the_list_answers_400_with_its_text()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42", """{"title":"x","materialTypeId":"BK","publisher":"Unknown Press"}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list.");
+        Assert.DoesNotContain(host.Edit.Calls, call => call.StartsWith("updateTitle", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -270,6 +298,7 @@ public sealed class TitleEditEndpointsTests
             services.RemoveAll<IDeleteCopyGateway>();
             services.RemoveAll<IGetItemGateway>();
             services.RemoveAll<ICoverStorageGateway>();
+            services.RemoveAll<IFindCatalogueEntryGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(host.Lists);
             services.AddSingleton<IListLanguagesGateway>(host.Lists);
             services.AddSingleton<IUpdateTitleGateway>(host.Edit);
@@ -278,6 +307,7 @@ public sealed class TitleEditEndpointsTests
             services.AddSingleton<IDeleteCopyGateway>(host.Edit);
             services.AddSingleton<IGetItemGateway>(host.Edit);
             services.AddSingleton<ICoverStorageGateway>(host.Covers);
+            services.AddSingleton<IFindCatalogueEntryGateway>(host.Lists);
         });
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");

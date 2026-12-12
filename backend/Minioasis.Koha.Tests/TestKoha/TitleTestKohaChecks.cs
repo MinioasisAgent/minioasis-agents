@@ -42,7 +42,12 @@ public sealed class TitleTestKohaChecks
         using var host = new TestKohaHost(settings!);
         using var client = host.CreateApiClient();
         await using var titles = new TestKohaTitles(client);
+        await using var vendors = new TestKohaVendors(client);
         var unique = TestKohaTitles.UniqueBarcode();
+
+        // Brief 026, rule 5: the publisher must be an entry of the publisher list.
+        var publisher = $"聯經出版公司 {unique}";
+        await vendors.CreateAsync(publisher, "Publisher");
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
         {
@@ -51,7 +56,7 @@ public sealed class TitleTestKohaChecks
             Isbn = SubmittedField.Of("957-08-1234-x"),
             ClassMark = SubmittedField.Of("851.486"),
             Author = SubmittedField.Of("羅智成"),
-            Publisher = SubmittedField.Of("聯經出版公司"),
+            Publisher = SubmittedField.Of(publisher),
             Subject = SubmittedField.Of("現代詩"),
             LanguageId = SubmittedField.Of("chi"),
             Binding = SubmittedField.Of("thread-bound"),
@@ -59,7 +64,7 @@ public sealed class TitleTestKohaChecks
 
         var title = await GetTitleAsync(host, added);
         Assert.Equal(
-            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", "聯經出版公司", "現代詩", "chi", "thread-bound"),
+            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", publisher, "現代詩", "chi", "thread-bound"),
             (title.Id, title.Title, title.MaterialType?.Id, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language?.Id, title.Binding));
         Assert.Equal("Chinese", title.Language?.Name);
         Assert.Empty(title.Copies);
@@ -94,7 +99,7 @@ public sealed class TitleTestKohaChecks
         Assert.Single(await titles.ItemsAsync(first));
         Assert.Empty(await titles.ItemsAsync(second));
         var read = await GetTitleAsync(host, first);
-        Assert.Equal([new CopyResponse(copy.Value.Id, barcode, "851.486 8563:2")], read.Copies);
+        Assert.Equal([new CopyResponse(copy.Value.Id, barcode, "851.486 8563:2", null)], read.Copies);
     }
 
     [Fact]

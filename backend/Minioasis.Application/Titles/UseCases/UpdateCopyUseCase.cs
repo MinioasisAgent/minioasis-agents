@@ -1,3 +1,5 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
@@ -12,10 +14,13 @@ namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
 /// Edits a copy of a title (brief 014, <c>updateCopy</c>): checks the title's number, the copy's number, and then the
-/// fields as add copy does, and then changes only the copy's barcode and shelf mark. The change is sent one time and
-/// never again (rule 8).
+/// fields as add copy does. A source that is given is kept when the copy holds it now, and is otherwise checked
+/// against the source list (brief 026, rule 5). Then only the copy's barcode, shelf mark, and source change; a copy
+/// saved without a source loses its source. The change is sent one time and never again (rule 8).
 /// </summary>
-internal sealed class UpdateCopyUseCase(IUpdateCopyGateway copies) : IUpdateCopyUseCase
+internal sealed class UpdateCopyUseCase(
+    IFindCatalogueEntryGateway catalogueEntries,
+    IUpdateCopyGateway copies) : IUpdateCopyUseCase
 {
     public async Task<ApplicationResult<CopyChangedResponse>> ExecuteAsync(
         UpdateCopyRequest request,
@@ -36,6 +41,46 @@ internal sealed class UpdateCopyUseCase(IUpdateCopyGateway copies) : IUpdateCopy
         if (!NewCopy.TryCreate(request.Fields, out var copy, out var invalid))
         {
             return Failure(invalid, TitleRules.NoMetadata);
+        }
+
+        if (copy.Source is not null)
+        {
+            var held = await copies.ReadCopySourceAsync(titleId, copyId, cancellationToken);
+            switch (held.Outcome)
+            {
+                case ReadCopyOutcome.Found:
+                    break;
+                case ReadCopyOutcome.CopyNotFound:
+                    return Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId));
+                case ReadCopyOutcome.AuthenticationFailed:
+                    return Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata);
+                case ReadCopyOutcome.InvalidResponse:
+                    return Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata);
+                case ReadCopyOutcome.Unavailable:
+                    return Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata);
+                default:
+                    throw new InvalidOperationException($"The gateway returned the unknown outcome {held.Outcome}.");
+            }
+
+            if (TitleRules.IsHeld(copy.Source, held.Source))
+            {
+                copy = copy.WithSource(held.Source!.Trim());
+            }
+            else
+            {
+                var source = await TitleRules.ListedNameAsync(
+                    catalogueEntries,
+                    CatalogueList.Sources,
+                    copy.Source,
+                    TitleErrorDefinitions.InvalidSource,
+                    cancellationToken);
+                if (!source.IsListed)
+                {
+                    return Failure(source.Error, TitleRules.NoMetadata);
+                }
+
+                copy = copy.WithSource(source.Name);
+            }
         }
 
         var updated = await copies.UpdateCopyAsync(titleId, copyId, copy, cancellationToken);

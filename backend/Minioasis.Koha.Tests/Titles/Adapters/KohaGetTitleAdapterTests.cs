@@ -88,15 +88,20 @@ public sealed class KohaGetTitleAdapterTests
     }
 
     [Fact]
-    public async Task Returns_each_item_with_its_number_barcode_and_call_number_in_kohas_order()
+    public async Task Returns_each_item_with_its_number_barcode_call_number_and_source_in_kohas_order()
     {
         using var host = new KohaTestHost(api: Answers(
             KohaTitles.Marc(KohaTitles.CompleteRecord),
-            KohaTitles.Items(KohaResponses.ItemJson(30, 42, "B3", null), KohaResponses.ItemJson(17, 42, null, "851.486 8563:2"))));
+            KohaTitles.Items(
+                KohaResponses.ItemJson(30, 42, "B3", null, "誠品書店"),
+                KohaResponses.ItemJson(17, 42, null, "851.486 8563:2"),
+                KohaResponses.ItemJson(18, 42, null, null, ""))));
 
         var result = await GetAsync(host);
 
-        Assert.Equal([new StoredCopy(30, "B3", null), new StoredCopy(17, null, "851.486 8563:2")], result.Copies);
+        Assert.Equal(
+            [new StoredCopy(30, "B3", null, "誠品書店"), new StoredCopy(17, null, "851.486 8563:2", null), new StoredCopy(18, null, null, null)],
+            result.Copies);
     }
 
     [Fact]

@@ -33,7 +33,7 @@ public sealed class UpdateTitleUseCaseTests
         Assert.Equal(new TitleChangedResponse("42"), result.Value);
         Assert.Equal(
             [
-                "listMaterialTypes", "listLanguages", "readTitleRecord", "updateTitle", "listCopyMaterialTypes",
+                "listMaterialTypes", "listLanguages", "readTitleRecord", "findPublisher 聯經", "updateTitle", "listCopyMaterialTypes",
                 "setCopyMaterialType 17 BK", "setCopyMaterialType 19 BK", "setCopyMaterialType 20 BK",
             ],
             koha.Calls);
@@ -286,11 +286,68 @@ public sealed class UpdateTitleUseCaseTests
         Assert.Single(koha.Calls, call => call == "updateTitle");
     }
 
+    [Fact]
+    public async Task Rule_026_5_a_publisher_in_another_letter_case_is_written_as_the_list_spells_it()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Publisher = SubmittedField.Of("linking PUBLISHING")
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Contains("findPublisher linking PUBLISHING", koha.Calls);
+        Assert.Equal("Linking Publishing", koha.SentTitle!.Publisher);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_publisher_that_is_neither_in_the_list_nor_held_by_the_record_is_refused_without_a_write()
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = "Old Press" }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Publisher = SubmittedField.Of("New Press")
+        });
+
+        AssertError(result, "titles.invalid_publisher");
+        Assert.DoesNotContain("updateTitle", koha.Calls);
+    }
+
+    [Theory]
+    [InlineData("Old Press")]
+    [InlineData(" old press ")]
+    public async Task Rule_026_5_the_publisher_that_the_record_holds_now_is_kept_without_reading_the_list(string publisher)
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = " Old Press" }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Publisher = SubmittedField.Of(publisher)
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.DoesNotContain(koha.Calls, call => call.StartsWith("findPublisher", StringComparison.Ordinal));
+        Assert.Equal("Old Press", koha.SentTitle!.Publisher);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_failed_read_of_the_publisher_list_is_reported_without_a_write()
+    {
+        var koha = new FakeTitleKoha { CatalogueListFailure = ListOutcome.Unavailable };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Complete);
+
+        AssertError(result, "koha.unavailable");
+        Assert.DoesNotContain("updateTitle", koha.Calls);
+    }
+
     private static TitleRecordGatewayResult Record(StoredTitle fields) =>
         TitleRecordGatewayResult.Found(new TitleRecord(fields, "the record"));
 
     private static Task<ApplicationResult<TitleChangedResponse>> UpdateAsync(FakeTitleKoha koha, string id, AddTitleRequest fields) =>
-        new UpdateTitleUseCase(koha, koha, koha).ExecuteAsync(new UpdateTitleRequest(id, fields), TestContext.Current.CancellationToken);
+        new UpdateTitleUseCase(koha, koha, koha, koha).ExecuteAsync(new UpdateTitleRequest(id, fields), TestContext.Current.CancellationToken);
 
     private static void AssertError(ApplicationResult<TitleChangedResponse> result, string code)
     {

@@ -29,7 +29,7 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task Returns_every_field_with_the_names_of_the_material_type_and_the_language()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, [new StoredCopy(17, "B000123", "851.486 8563:2")]) };
+        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, [new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店")]) };
 
         var title = await FoundAsync(koha, "42");
 
@@ -37,7 +37,7 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal(
             ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812345", "851.486", "羅智成", "聯經", "現代詩", new LanguageResponse("chi", "Chinese"), "paperback"),
             (title.Id, title.Title, title.MaterialType, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language, title.Binding));
-        Assert.Equal([new CopyResponse("17", "B000123", "851.486 8563:2")], title.Copies);
+        Assert.Equal([new CopyResponse("17", "B000123", "851.486 8563:2", "誠品書店")], title.Copies);
         Assert.Equal(["getTitle", "listMaterialTypes", "listLanguages"], koha.Calls);
     }
 
@@ -46,13 +46,13 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(Stored, [new StoredCopy(30, "C", null), new StoredCopy(4, "A", null), new StoredCopy(17, null, "S")]),
+            GetTitleResult = GetTitleGatewayResult.Found(Stored, [new StoredCopy(30, "C", null, null), new StoredCopy(4, "A", null, null), new StoredCopy(17, null, "S", null)]),
         };
 
         var title = await FoundAsync(koha, "42");
 
         Assert.Equal(["4", "17", "30"], title.Copies.Select(copy => copy.Id));
-        Assert.Equal(new CopyResponse("17", null, "S"), title.Copies[1]);
+        Assert.Equal(new CopyResponse("17", null, "S", null), title.Copies[1]);
     }
 
     [Fact]

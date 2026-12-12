@@ -13,7 +13,8 @@ namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
 /// Gets a title and its copies (brief 013, <c>getTitle</c>): the record and its copies, then the material types and the
-/// languages, for the names of the title's material type and language (rule 8).
+/// languages, for the names of the title's material type and language (rule 8). Each copy carries its source (brief
+/// 026).
 /// </summary>
 internal sealed class GetTitleUseCase(
     IGetTitleGateway titles,
@@ -73,7 +74,8 @@ internal sealed class GetTitleUseCase(
                     .Select(copy => new CopyResponse(
                         copy.Id.ToString(CultureInfo.InvariantCulture),
                         copy.Barcode,
-                        copy.ShelfMark)),
+                        copy.ShelfMark,
+                        copy.Source)),
             ],
         });
     }
