@@ -864,6 +864,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Defer a charge
+         * @description Brief 030, rule 5. Adds the patron attribute DEFERRED with the charge number. The charge stays owed.
+         */
+        post: operations["deferCharge"];
+        /**
+         * Undo the deferral of a charge
+         * @description Brief 030, rule 5. Deletes every DEFERRED attribute with the charge number.
+         */
+        delete: operations["undeferCharge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/termination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Terminate a patron
+         * @description Brief 030, rules 6 and 7. Refused while the patron has a loan or a reservation. Adds the attribute TERMINATED, then, for deposit_withdrawn and an amount owed above 0, records a PAYMENT credit of the whole amount owed. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
+         */
+        post: operations["terminatePatron"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -956,6 +1000,8 @@ export interface components {
              * @enum {string}
              */
             enrolmentFeePayment: "none" | "recorded" | "not_confirmed";
+            /** @description The deposit of the patron type, which staff collect (brief 030, step 2). Minioasis does not record it in Koha. */
+            deposit: number;
         };
         /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the eight values after enrolmentFee is null when Koha holds no usable value for it. */
         PatronType: {
@@ -986,6 +1032,8 @@ export interface components {
              * @description The expiration date of a patron added today with this type (brief 028, rule 5), or null when membershipMonths is neither 1 nor 12.
              */
             newMembershipEnd: string | null;
+            /** @description The deposit: Koha's no_issues_charge of the category, or null when Koha holds none, which counts as 0 (brief 030, rule 1). */
+            deposit: number | null;
         };
         /** @description One patron's record (brief 003, part 3, and brief 017, part 3). Every property except id and expired is null when Koha holds no value for it or holds an empty string. */
         PatronRecord: {
@@ -1039,6 +1087,7 @@ export interface components {
              * @description The day the booked type starts, or null.
              */
             nextPatronTypeFrom: string | null;
+            status: components["schemas"]["PatronStatus"];
         };
         /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         NewPatronType: {
@@ -1065,6 +1114,8 @@ export interface components {
             reservationsAllowed: number;
             /** @description A whole number from 1 to 99. */
             pickupDays: number;
+            /** @description The deposit, a whole amount. Sent to Koha as no_issues_charge, which Koha stores as an integer (brief 030, rule 1). */
+            deposit: number;
         };
         /** @description The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         PatronTypeLimits: {
@@ -1192,6 +1243,11 @@ export interface components {
             dateEnrolled: string | null;
             /** @description As in PatronRecord: Koha's staff_notes, as Koha returns it. It is plain text for the frontend. null when Koha holds none or holds an empty string. */
             note: string | null;
+            /**
+             * @description The patron's status (brief 030, rule 2).
+             * @enum {unknown}
+             */
+            state: "active" | "suspended" | "terminated";
         };
         /** @description One page of recent returns (brief 016, part 3). */
         RecentReturnPage: {
@@ -1558,6 +1614,8 @@ export interface components {
             lateBooks: components["schemas"]["LateBook"][];
             /** @description The sum of estimatedFine over lateBooks. It is not part of owed and cannot be paid. Rounded to two decimal places. */
             lateBooksEstimate: number;
+            /** @description The sum of the owed amounts of the deferred charges (brief 030, step 7). */
+            deferredOwed: number;
         };
         /** @description One charge on the patron's account: a Koha debit. */
         Charge: {
@@ -1583,6 +1641,8 @@ export interface components {
             amount: number;
             /** @description The amount still owed. 0 when the charge is settled. Rounded to two decimal places. */
             owed: number;
+            /** @description Whether staff deferred this charge (brief 030, rule 5). Always false for a settled charge. */
+            deferred: boolean;
         };
         /** @description One page of a patron's charges (brief 022, step 8). */
         ChargePage: {
@@ -1751,13 +1811,15 @@ export interface components {
             expiryDate: string;
             /** @description True from 1 month to 1 year, when a new year starts today. */
             expiryChanges: boolean;
+            /** @description The new type's deposit minus the current one; staff collect it when it is above 0 (brief 030, rule 9). */
+            depositDifference: number;
         };
         UpgradeOptions: {
             /**
-             * @description Why no upgrade is possible, or null.
+             * @description Why no upgrade is possible, or null. terminated is brief 030, rule 9.
              * @enum {unknown}
              */
-            unavailableBecause: "expired" | "type_booked" | null;
+            unavailableBecause: "expired" | "type_booked" | "terminated" | null;
             bookedPatronTypeId?: string | null;
             /** Format: date */
             bookedFrom?: string | null;
@@ -1769,7 +1831,7 @@ export interface components {
             patronTypeName: string;
             /**
              * Format: date
-             * @description The day after the expiration date, or today for an expired membership (brief 029, rule 6).
+             * @description The day after the expiration date, or today for an expired or terminated membership (brief 029, rule 6; brief 030, rule 8).
              */
             start: string;
             /**
@@ -1784,6 +1846,8 @@ export interface components {
              * @description null when the type is the current one; today when it changes at once; otherwise start, when it is booked.
              */
             typeChangesOn: string | null;
+            /** @description The new type's deposit minus the current one, or the whole deposit for a terminated patron. Above 0: collect it; below 0: hand it back (brief 030, rule 9). */
+            depositDifference: number;
         };
         RenewalOptions: {
             /** @description The booked type, or the current type when none is booked. While a type is booked, only this type can be chosen (brief 029, rule 8). */
@@ -1831,10 +1895,50 @@ export interface components {
              */
             payment: "none" | "recorded" | "not_confirmed";
             /**
-             * @description The step at which the renewal stopped after the debit was recorded (brief 029, part 5), or null when it finished.
+             * @description The step at which the renewal stopped after the debit was recorded (brief 029, part 5), or null when it finished. termination: the membership was renewed but TERMINATED could not be deleted (brief 030, part 5).
              * @enum {unknown}
              */
-            stoppedAt: "next_type" | "membership" | "payment" | null;
+            stoppedAt: "next_type" | "membership" | "termination" | "payment" | null;
+        };
+        /** @description The patron's status (brief 030, rule 2). */
+        PatronStatus: {
+            /** @enum {unknown} */
+            state: "active" | "suspended" | "terminated";
+            /**
+             * @description Why the patron is suspended; expired wins when both apply. null unless state is suspended.
+             * @enum {unknown}
+             */
+            suspendedBecause: "expired" | "owes" | null;
+            /** @description The patron's balance in Koha (account_balance, or balance of the account), rounded to two decimal places, and 0 when it is not above 0. */
+            owed: number;
+            /** @description The deposit of the patron's type. */
+            deposit: number;
+            /**
+             * Format: date
+             * @description The date of the termination, or null.
+             */
+            terminatedOn: string | null;
+            /** @enum {unknown} */
+            terminationReason: "deposit_withdrawn" | "rules_broken" | null;
+        };
+        /** @description The reason and the amount owed that the dialog showed (brief 030, rule 7). */
+        Termination: {
+            /** @enum {unknown} */
+            reason: "deposit_withdrawn" | "rules_broken";
+            /** @description With at most two decimal places. */
+            owed: number;
+        };
+        TerminationResult: {
+            /**
+             * @description As in brief 003.
+             * @enum {unknown}
+             */
+            payment: "none" | "recorded" | "not_confirmed";
+            /**
+             * @description payment when the patron is terminated but the payment of the fines failed (brief 030, part 5); otherwise null.
+             * @enum {unknown}
+             */
+            stoppedAt: "payment" | null;
         };
     };
     responses: {
@@ -2156,7 +2260,15 @@ export interface operations {
                      *       "note": null,
                      *       "expired": false,
                      *       "nextPatronTypeId": null,
-                     *       "nextPatronTypeFrom": null
+                     *       "nextPatronTypeFrom": null,
+                     *       "status": {
+                     *         "state": "active",
+                     *         "suspendedBecause": null,
+                     *         "owed": 0,
+                     *         "deposit": 50,
+                     *         "terminatedOn": null,
+                     *         "terminationReason": null
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["PatronRecord"];
@@ -2614,7 +2726,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "Koha does not allow this loan (BIBLIO_ALREADY_ISSUED). Tell the maintainer." */
+            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "Koha does not allow this loan (BIBLIO_ALREADY_ISSUED). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2633,7 +2745,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "loans.already_on_loan" | "loans.patron_expired" | "loans.patron_blocked" | "loans.patron_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused";
+                        code: "loans.already_on_loan" | "loans.patron_expired" | "loans.patron_blocked" | "loans.patron_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused" | "patrons.terminated" | "patrons.owes_deposit";
                     };
                 };
             };
@@ -2734,7 +2846,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." */
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2753,7 +2865,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused";
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
                     };
                 };
             };
@@ -2858,7 +2970,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." */
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2877,7 +2989,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused";
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
                     };
                 };
             };
@@ -3281,7 +3393,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronType"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3300,7 +3412,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patron_types.invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day";
+                        code: "patron_types.invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_deposit";
                     };
                 };
             };
@@ -6013,7 +6125,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail. */
+            /** @description The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail. patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6032,7 +6144,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "reservations.patron_expired" | "reservations.no_copies" | "reservations.copy_on_shelf" | "reservations.already_reserved" | "reservations.limit_reached" | "reservations.patron_owes" | "reservations.patron_blocked" | "reservations.refused";
+                        code: "reservations.patron_expired" | "reservations.no_copies" | "reservations.copy_on_shelf" | "reservations.already_reserved" | "reservations.limit_reached" | "reservations.patron_owes" | "reservations.patron_blocked" | "reservations.refused" | "patrons.terminated" | "patrons.owes_deposit";
                     };
                 };
             };
@@ -6402,7 +6514,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "membership.not_an_upgrade" | "membership.expired" | "membership.type_booked" | "membership.changed" | "membership.credit_exceeds_fee";
+                        code: "membership.not_an_upgrade" | "membership.expired" | "membership.type_booked" | "membership.changed" | "membership.credit_exceeds_fee" | "patrons.terminated";
                     };
                 };
             };
@@ -6590,6 +6702,325 @@ export interface operations {
                         status: 409;
                         /** @enum {unknown} */
                         code: "membership.type_booked" | "membership.changed";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deferCharge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
+                 * @example 153
+                 */
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. There is no body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid charge identifier",
+                     *       "detail": "The charge identifier must be a valid positive identifier.",
+                     *       "code": "fines.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Charge not found",
+                     *       "detail": "This patron has no such charge.",
+                     *       "code": "fines.charge_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "fines.charge_not_found";
+                    };
+                };
+            };
+            /** @description Nothing is written. fines.already_deferred: the charge is already deferred. fines.already_settled: the charge owes nothing. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Already deferred",
+                     *       "detail": "This charge is already deferred.",
+                     *       "code": "fines.already_deferred",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.already_deferred" | "fines.already_settled";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    undeferCharge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
+                 * @example 153
+                 */
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. There is no body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid charge identifier",
+                     *       "detail": "The charge identifier must be a valid positive identifier.",
+                     *       "code": "fines.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Charge not found",
+                     *       "detail": "This patron has no such charge.",
+                     *       "code": "fines.charge_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "fines.charge_not_found";
+                    };
+                };
+            };
+            /** @description Nothing is written. fines.not_deferred: the charge is not deferred. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Not deferred",
+                     *       "detail": "This charge is not deferred.",
+                     *       "code": "fines.not_deferred",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "fines.not_deferred";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    terminatePatron: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Termination"];
+            };
+        };
+        responses: {
+            /** @description The patron is terminated; stoppedAt says whether the payment failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminationResult"];
+                };
+            };
+            /** @description Nothing is written. patrons.invalid_request: the body is not a valid Termination. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not valid.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "patrons.invalid_request";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            /** @description Nothing is written. The titles and details are in brief 030, part 3. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Patron terminated",
+                     *       "detail": "This patron has been terminated.",
+                     *       "code": "patrons.terminated",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "patrons.terminated" | "patrons.loans_or_reservations" | "patrons.owed_changed" | "fines.unapplied_credit";
                     };
                 };
             };
