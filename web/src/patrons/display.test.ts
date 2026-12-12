@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { enrolmentFeeLine, formatCardNumber, formatFee } from "./display";
+import {
+  depositLine,
+  enrolmentFeeLine,
+  formatCardNumber,
+  formatFee,
+  sumOfAmounts,
+} from "./display";
 
 describe("formatCardNumber", () => {
   test.each([
@@ -42,5 +48,23 @@ describe("the enrolment fee", () => {
 
   test("a payment that was not confirmed shows the fee alone", () => {
     expect(enrolmentFeeLine(30, "not_confirmed")).toBe("Enrolment fee: 30.00");
+  });
+});
+
+describe("sumOfAmounts", () => {
+  test("adds and subtracts in cents, without floating-point error", () => {
+    expect(sumOfAmounts(10.1, 0.2)).toBe(10.3);
+    expect(sumOfAmounts(50, -12.35)).toBe(37.65);
+    expect(sumOfAmounts(0.1, 0.2, 0.3)).toBe(0.6);
+  });
+});
+
+describe("depositLine (brief 030, part 2, step 2)", () => {
+  test("says that the deposit was collected", () => {
+    expect(depositLine(50)).toBe("Deposit: 50.00, collected.");
+  });
+
+  test("says nothing of a deposit of 0", () => {
+    expect(depositLine(0)).toBeUndefined();
   });
 });

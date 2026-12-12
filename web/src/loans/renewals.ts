@@ -66,12 +66,15 @@ export function keepsRenewalBarcode(messages: RenewalMessages): boolean {
 const stopCodes: ReadonlySet<string> = new Set([
   "patrons.not_found",
   "renewals.patron_expired",
+  "patrons.terminated",
+  "patrons.owes_deposit",
 ]);
 
 /**
  * Whether "Renew all" stops after this failure (step 8): after a server
- * failure or no usable answer, after `patrons.not_found` and
- * `renewals.patron_expired`, and when the sign-in has expired (401, FE-004).
+ * failure or no usable answer, after `patrons.not_found`,
+ * `renewals.patron_expired`, and the two refusals of the patron of brief
+ * 030, rule 3, and when the sign-in has expired (401, FE-004).
  */
 export function stopsRenewAll(failure: Failure): boolean {
   if (isServerFailureOrNoAnswer(failure)) {

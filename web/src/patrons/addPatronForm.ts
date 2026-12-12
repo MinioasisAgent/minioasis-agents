@@ -2,6 +2,7 @@ import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { Problems } from "@/lib/saveButton";
 import type { NewPatron, PatronType, PatronUpdate } from "./answers";
+import { formatFee, sumOfAmounts } from "./display";
 
 /**
  * The logic of the patron form (brief 003, part 2, steps 1 to 5, and
@@ -319,15 +320,43 @@ export function formListsState(
   return { kind: "ready", patronTypes: patronTypes.data };
 }
 
-/** The enrolment fee of the chosen patron type, or `undefined` while none is chosen. */
-export function chosenFee(
+/**
+ * The lines below the chosen patron type about money (brief 003, part 2,
+ * step 1, and brief 030, part 2, step 2), or `undefined` while no type is
+ * chosen. A type without a deposit in Koha counts as 0. When the type has a
+ * deposit, staff collect the fee and the deposit together; otherwise the line
+ * of brief 003 says to collect the fee, which Add patron records as paid.
+ */
+export interface FeeLines {
+  fee: string;
+  deposit: string;
+  collect: string | undefined;
+}
+
+export function chosenFeeLines(
   patronTypes: readonly PatronType[],
   patronTypeId: string,
-): number | undefined {
-  if (patronTypeId === "") {
+): FeeLines | undefined {
+  const type =
+    patronTypeId === ""
+      ? undefined
+      : patronTypes.find((entry) => entry.id === patronTypeId);
+  if (type === undefined) {
     return undefined;
   }
-  return patronTypes.find((type) => type.id === patronTypeId)?.enrolmentFee;
+  const deposit = type.deposit ?? 0;
+  let collect: string | undefined;
+  if (deposit > 0) {
+    collect = `Collect ${formatFee(sumOfAmounts(type.enrolmentFee, deposit))} from the patron.`;
+  } else if (type.enrolmentFee > 0) {
+    collect =
+      "Collect this fee from the patron. Add patron records it as paid.";
+  }
+  return {
+    fee: `Enrolment fee: ${formatFee(type.enrolmentFee)}`,
+    deposit: `Deposit: ${formatFee(deposit)}`,
+    collect,
+  };
 }
 
 export const unusableMembershipMessage =

@@ -1,8 +1,10 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   loadRenewalOptions,
+  loadTerminationFacts,
   loadUpgradeOptions,
   renewMembership,
+  terminatePatron,
   upgradeMembership,
 } from "./membershipApi";
 
@@ -114,4 +116,94 @@ test("the choices are read from their routes", async () => {
     "/api/v1/patrons/{id}/membership/renewal-options",
     { params: { path: { id: "42" } }, signal },
   );
+});
+
+test("a termination sends the reason and the amount owed that the dialog showed (brief 030, rule 7)", async () => {
+  const result = { payment: "recorded", stoppedAt: null };
+  client.POST.mockResolvedValue(ok(result));
+  const body = { reason: "deposit_withdrawn" as const, owed: 12.35 };
+
+  expect(await terminatePatron("42", body)).toEqual({ ok: true, data: result });
+  expect(client.POST).toHaveBeenCalledWith("/api/v1/patrons/{id}/termination", {
+    params: { path: { id: "42" } },
+    body,
+  });
+});
+
+test("a termination answer of another shape is no usable answer", async () => {
+  client.POST.mockResolvedValue(ok({ payment: "recorded", stoppedAt: "x" }));
+
+  expect(
+    await terminatePatron("42", { reason: "rules_broken", owed: 0 }),
+  ).toEqual({ ok: false, failure: { kind: "no-answer" } });
+});
+
+describe("the facts of the dialog Terminate (brief 030, step 8)", () => {
+  const signal = new AbortController().signal;
+  const fines = {
+    owed: 12.35,
+    unappliedCredit: 0,
+    lateBooks: [],
+    lateBooksEstimate: 0,
+    deferredOwed: 0,
+  };
+  const loan = {
+    itemId: "1",
+    bibliographicRecordId: "1",
+    barcode: "MO-1",
+    title: "A",
+    checkoutDate: "2026-12-01",
+    dueDate: "2026-12-15",
+    overdue: false,
+    renewals: 0,
+  };
+  const reservation = {
+    id: "5",
+    titleId: "1",
+    title: "A",
+    reservedOn: "2026-12-01",
+    state: "queued",
+    queuePosition: 1,
+    barcode: null,
+    lastDay: null,
+  };
+  const answers = (loans: unknown[], reservations: unknown[]) => {
+    client.GET.mockImplementation((path: string) => {
+      if (path === "/api/v1/patrons/{id}/fines") {
+        return Promise.resolve(ok(fines));
+      }
+      if (path === "/api/v1/patrons/{id}/loans") {
+        return Promise.resolve(ok({ loans, renewalsAllowed: 2 }));
+      }
+      return Promise.resolve(ok({ reservations }));
+    });
+  };
+
+  test("a patron with neither loans nor reservations may be terminated", async () => {
+    answers([], []);
+    expect(await loadTerminationFacts("42", signal)).toEqual({
+      ok: true,
+      data: { fines, loansOrReservations: false },
+    });
+  });
+
+  test.each([
+    ["a loan", [loan], []],
+    ["a reservation", [], [reservation]],
+  ])("a patron with %s may not", async (_, loans, reservations) => {
+    answers(loans, reservations);
+    const outcome = await loadTerminationFacts("42", signal);
+    expect(outcome.ok && outcome.data.loansOrReservations).toBe(true);
+  });
+
+  test("a failed read of one of them fails the whole", async () => {
+    answers([], []);
+    client.GET.mockImplementationOnce(() =>
+      Promise.resolve({
+        error: undefined,
+        response: new Response("bad", { status: 502 }),
+      }),
+    );
+    expect((await loadTerminationFacts("42", signal)).ok).toBe(false);
+  });
 });

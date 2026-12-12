@@ -10,6 +10,7 @@ import {
   limitsOf,
   limitValuesOf,
   newPatronTypeOf,
+  shownAmount,
   shownMembership,
 } from "./patronTypes";
 
@@ -35,9 +36,9 @@ export function AddPatronTypeForm(handlers: FormHandlers) {
       unknownOutcomeText="The patron type may have been added. Close this form and look at the list. If the type is there with values that are not set, wait one minute, then choose Change and set them."
       noteBelowForm={
         <p className="text-body text-muted-foreground">
-          The name, the enrolment fee, the membership length, and the fine per
-          day cannot be changed later, and a patron type cannot be deleted here.
-          The maintainer does both in Koha.
+          The name, the enrolment fee, the deposit, the membership length, and
+          the fine per day cannot be changed later, and a patron type cannot be
+          deleted here. The maintainer does both in Koha.
         </p>
       }
     />
@@ -47,7 +48,8 @@ export function AddPatronTypeForm(handlers: FormHandlers) {
 /**
  * Brief 004, part 2, steps 7 to 9, as brief 028, part 2, step 4, changes
  * them: a fine per day that is set is shown with the name and cannot be
- * changed.
+ * changed. The deposit is shown and cannot be changed, as the enrolment fee
+ * (brief 030, part 2, step 1).
  */
 export function ChangePatronTypeForm({
   type,
@@ -70,6 +72,8 @@ export function ChangePatronTypeForm({
             <dd>{type.name}</dd>
             <dt className="text-label">{fieldLabels.enrolmentFee}</dt>
             <dd>{formatFee(type.enrolmentFee)}</dd>
+            <dt className="text-label">{fieldLabels.deposit}</dt>
+            <dd>{shownAmount(type.deposit)}</dd>
             <dt className="text-label">{fieldLabels.membershipMonths}</dt>
             <dd>{shownMembership(type.membershipMonths)}</dd>
             {type.finePerDay !== null && (

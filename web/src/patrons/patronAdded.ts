@@ -13,6 +13,8 @@ import {
 export interface PatronAdded {
   enrolmentFee: number;
   enrolmentFeePayment: EnrolmentFeePayment;
+  /** The deposit that staff collected (brief 030, part 2, step 2). */
+  deposit: number;
   portraitNotSaved: boolean;
 }
 
@@ -28,6 +30,7 @@ export function patronAddedState(
     patronAdded: {
       enrolmentFee: patron.enrolmentFee,
       enrolmentFeePayment: patron.enrolmentFeePayment,
+      deposit: patron.deposit,
       portraitNotSaved,
     },
   };
@@ -42,17 +45,19 @@ export function readPatronAdded(state: unknown): PatronAdded | undefined {
   if (typeof patronAdded !== "object" || patronAdded === null) {
     return undefined;
   }
-  const { enrolmentFee, enrolmentFeePayment, portraitNotSaved } =
+  const { enrolmentFee, enrolmentFeePayment, deposit, portraitNotSaved } =
     patronAdded as Partial<Record<string, unknown>>;
   if (
     typeof enrolmentFee !== "number" ||
     !Number.isFinite(enrolmentFee) ||
     !isEnrolmentFeePayment(enrolmentFeePayment) ||
+    typeof deposit !== "number" ||
+    !Number.isFinite(deposit) ||
     typeof portraitNotSaved !== "boolean"
   ) {
     return undefined;
   }
-  return { enrolmentFee, enrolmentFeePayment, portraitNotSaved };
+  return { enrolmentFee, enrolmentFeePayment, deposit, portraitNotSaved };
 }
 
 /** The panel after an add whose portrait was not saved (brief 018, part 2, step 5). */

@@ -29,6 +29,7 @@ import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import { RenewBook, useRenewals, type Renewals } from "@/loans/Renewals";
 import { nextPatronTypeValue } from "@/membership/membership";
 import { RenewDialog, UpgradeDialog } from "@/membership/MembershipDialogs";
+import { TerminateDialog } from "@/membership/TerminateDialog";
 import {
   detailsOrder,
   patronDetailsProblems,
@@ -40,6 +41,7 @@ import {
 } from "@/patrons/addPatronForm";
 import type { PatronRecord, PatronType } from "@/patrons/answers";
 import {
+  depositLine,
   enrolmentFeeLine,
   paymentNotConfirmedWarning,
 } from "@/patrons/display";
@@ -77,6 +79,7 @@ import {
   type SaveState,
 } from "@/patrons/patronPage";
 import { StatusMark } from "@/patrons/StatusMark";
+import { statusText } from "@/patrons/status";
 import { PatronReservations } from "@/reservations/PatronReservations";
 import { changedFields, shownProblems } from "@/lib/saveButton";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
@@ -134,6 +137,7 @@ export function PatronPage() {
 /** The panel "Patron added", which shows only when the page was reached from a successful add. */
 function PatronAddedPanel({ added }: { added: PatronAdded }) {
   const notConfirmed = added.enrolmentFeePayment === "not_confirmed";
+  const deposit = depositLine(added.deposit);
 
   return (
     <Alert
@@ -150,6 +154,7 @@ function PatronAddedPanel({ added }: { added: PatronAdded }) {
       <AlertDescription>
         {enrolmentFeeLine(added.enrolmentFee, added.enrolmentFeePayment)}
       </AlertDescription>
+      {deposit !== undefined && <AlertDescription>{deposit}</AlertDescription>}
       {notConfirmed && (
         <AlertDescription className="text-warning">
           {paymentNotConfirmedWarning}
@@ -176,14 +181,21 @@ function PatronView({
   const [editing, setEditing] = useState(false);
   // True after a save, until staff edit again (step 3).
   const [justSaved, setJustSaved] = useState(false);
-  // The open dialog of brief 029, and the line above the card after a
-  // success (part 2, step 5), until staff open a dialog again.
+  // The open dialog of brief 029 or brief 030, and the line above the card
+  // after a success (brief 029, part 2, step 5), until staff open a dialog
+  // again.
   const [membershipDialog, setMembershipDialog] = useState<
-    "upgrade" | "renew" | undefined
+    MembershipDialog | undefined
   >();
   const [membershipLine, setMembershipLine] = useState<string | undefined>();
   const loans = usePatronLoans(id);
-  const fines = usePatronFines(id);
+  // Bumped after a payment or a waiver, so that the patron is read again
+  // without clearing the card: the status depends on what the patron owes
+  // (brief 030, rule 2).
+  const [refresh, setRefresh] = useState(0);
+  const fines = usePatronFines(id, () => {
+    setRefresh((count) => count + 1);
+  });
   const renewals = useRenewals(id, loans.reload);
   const lineId = useId();
 
@@ -202,12 +214,39 @@ function PatronView({
     };
   }, [id, attempt]);
 
+  // Only a record that was read replaces the card, so that a failed read
+  // does not hide the patron's details.
+  useEffect(() => {
+    if (refresh === 0) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    void loadPatron(id, controller.signal).then((patron) => {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setRecord((current) => {
+        if (current.kind !== "ready") {
+          return current;
+        }
+        const next = editPageState(patron, {
+          ok: true,
+          data: current.patronTypes,
+        });
+        return next.kind === "ready" ? next : current;
+      });
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [id, refresh]);
+
   function tryAgain() {
     setRecord(loadingEditPage);
     setAttempt((count) => count + 1);
   }
 
-  function openMembershipDialog(dialog: "upgrade" | "renew") {
+  function openMembershipDialog(dialog: MembershipDialog) {
     setJustSaved(false);
     setMembershipLine(undefined);
     setMembershipDialog(dialog);
@@ -259,6 +298,19 @@ function PatronView({
           ready
             ? nextPatronTypeValue(record.record, record.patronTypes)
             : undefined
+        }
+        terminateAction={
+          ready && record.record.status.state !== "terminated" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                openMembershipDialog("terminate");
+              }}
+            >
+              Terminate
+            </Button>
+          ) : undefined
         }
         membershipActions={
           <>
@@ -384,12 +436,17 @@ function PatronView({
 
       {/* A new dialog for each opening, so that it reads the choices again
           (brief 029, part 2, steps 2 to 7). */}
-      {membershipProps !== undefined &&
-        (membershipDialog === "upgrade" ? (
-          <UpgradeDialog {...membershipProps} />
-        ) : (
-          <RenewDialog {...membershipProps} />
-        ))}
+      {membershipProps !== undefined && membershipDialog === "upgrade" && (
+        <UpgradeDialog {...membershipProps} />
+      )}
+      {membershipProps !== undefined && membershipDialog === "renew" && (
+        <RenewDialog {...membershipProps} />
+      )}
+      {/* Brief 030, part 2, step 8. It stays open after a stop part-way,
+          when the card no longer shows "Terminate". */}
+      {membershipProps !== undefined && membershipDialog === "terminate" && (
+        <TerminateDialog {...membershipProps} />
+      )}
 
       <PatronActions
         patronId={id}
@@ -412,24 +469,31 @@ function PatronView({
   );
 }
 
+/** The dialogs of the summary card (briefs 029 and 030). */
+type MembershipDialog = "upgrade" | "renew" | "terminate";
+
 /**
  * The labels and values of the summary card (step 1). Before the record
  * arrives, the labels show without values (step 5). The two dates replace
  * "Membership" (brief 024, step 1), and "Group" is gone (brief 028, part 2,
  * step 6). "Upgrade" and "Renew membership" follow the expiration date, and
  * "Next patron type" shows only when a type is booked (brief 029, part 2,
- * step 1). `moneyRows` is "Owes" (brief 022, part 2,
+ * step 1). The row "Status" shows the status of brief 030, part 2, step 5,
+ * with "Terminate" (step 8). `moneyRows` is "Owes" (brief 022, part 2,
  * step 1, without "Late books" since brief 024, step 2).
  */
 function SummaryFacts({
   record,
   summary,
   nextPatronType,
+  terminateAction,
   membershipActions,
   moneyRows,
 }: {
   record: PatronRecord | undefined;
   summary: PatronSummary | undefined;
+  /** "Terminate" beside the status, for a patron who is not terminated (brief 030, part 2, step 8). */
+  terminateAction: ReactNode;
   /** "{type} from {date}" when a type is booked (brief 029, part 2, step 1). */
   nextPatronType: string | undefined;
   /** "Upgrade" and "Renew membership", beside the membership dates (brief 029, part 2, step 1). */
@@ -439,7 +503,17 @@ function SummaryFacts({
   const rows: [string, ReactNode][] = [
     [
       "Status",
-      record === undefined ? "" : <StatusMark expired={record.expired} />,
+      record === undefined ? (
+        ""
+      ) : (
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <StatusMark
+            state={record.status.state}
+            text={statusText(record.status)}
+          />
+          {terminateAction}
+        </span>
+      ),
     ],
     [patronLabels.card, summary?.card],
     ["Name", summary?.name],
@@ -791,7 +865,11 @@ function PatronActions({
       key: "check-out",
       label: "Check out",
       panel: (
-        <CheckOutBook patronId={patronId} onLoansChanged={onLoansChanged} />
+        <CheckOutBook
+          patronId={patronId}
+          fines={fines.fines}
+          onLoansChanged={onLoansChanged}
+        />
       ),
     },
     { key: "renew", label: "Renew", panel: <RenewBook renewals={renewals} /> },
