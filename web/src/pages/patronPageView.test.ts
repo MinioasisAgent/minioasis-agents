@@ -35,6 +35,8 @@ const record: PatronRecord = {
   country: null,
   note: null,
   expired: false,
+  nextPatronTypeId: null,
+  nextPatronTypeFrom: null,
 };
 
 function firstRender() {
@@ -91,7 +93,7 @@ const button = (html: string, text: string) =>
 
 const disabled = (tag: string) => /\sdisabled[=\s>]/.test(tag);
 
-test("before the record arrives, the summary card shows its labels without values, without Group, Edit is disabled, and no Loading… shows (step 5, brief 028, step 6)", () => {
+test("before the record arrives, the summary card shows its labels without values, without Group, Edit, Upgrade, and Renew membership are disabled, and no Loading… shows (step 5, brief 028, step 6, brief 029, step 1)", () => {
   const html = firstRender();
 
   expect(html).toContain(">Patron</h1>");
@@ -113,6 +115,12 @@ test("before the record arrives, the summary card shows its labels without value
   expect(card).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(card).toMatch(/>Note<\/span><p\b[^>]*><\/p>/);
   expect(disabled(button(card, "<svg[^>]*>.*?</svg>Edit"))).toBe(true);
+  // Upgrade and Renew membership sit beside the expiration date, disabled
+  // until the record arrives (brief 029, part 2, step 1).
+  const expiry =
+    /Expiration date<\/dt><dd\b[^>]*>(.*?)<\/dd>/.exec(card)?.[1] ?? "";
+  expect(disabled(button(expiry, "Upgrade"))).toBe(true);
+  expect(disabled(button(expiry, "Renew membership"))).toBe(true);
   // The details are edited in the dialog, which is not open.
   expect(html).not.toContain("Edit patron");
   expect(
