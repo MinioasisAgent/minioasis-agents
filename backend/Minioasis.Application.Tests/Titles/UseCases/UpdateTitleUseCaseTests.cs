@@ -317,7 +317,7 @@ public sealed class UpdateTitleUseCaseTests
 
     [Theory]
     [InlineData("Old Press")]
-    [InlineData(" old press ")]
+    [InlineData(" Old Press ")]
     public async Task Rule_026_5_the_publisher_that_the_record_holds_now_is_kept_without_reading_the_list(string publisher)
     {
         var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = " Old Press" }) };
@@ -330,6 +330,21 @@ public sealed class UpdateTitleUseCaseTests
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
         Assert.DoesNotContain(koha.Calls, call => call.StartsWith("findPublisher", StringComparison.Ordinal));
         Assert.Equal("Old Press", koha.SentTitle!.Publisher);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_publisher_that_differs_from_the_held_one_only_in_letter_case_is_written_as_the_list_spells_it()
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = "LINKING PUBLISHING" }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            Publisher = SubmittedField.Of("Linking Publishing")
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Contains("findPublisher Linking Publishing", koha.Calls);
+        Assert.Equal("Linking Publishing", koha.SentTitle!.Publisher);
     }
 
     [Fact]

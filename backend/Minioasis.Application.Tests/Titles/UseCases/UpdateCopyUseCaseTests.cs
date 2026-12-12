@@ -49,7 +49,7 @@ public sealed class UpdateCopyUseCaseTests
 
     [Theory]
     [InlineData("Old Shop")]
-    [InlineData(" OLD shop ")]
+    [InlineData(" Old Shop ")]
     public async Task Rule_026_5_the_source_that_the_copy_holds_now_is_kept_without_reading_the_list(string source)
     {
         var koha = new FakeTitleKoha { CopySourceResult = CopySourceGatewayResult.Found("Old Shop ") };
@@ -71,6 +71,18 @@ public sealed class UpdateCopyUseCaseTests
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
         Assert.Equal(["readCopySource", "findSource book fair", "updateCopy"], koha.Calls);
+        Assert.Equal("Book Fair", koha.SentCopy!.Source);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_source_that_differs_from_the_held_one_only_in_letter_case_is_sent_as_the_list_spells_it()
+    {
+        var koha = new FakeTitleKoha { CopySourceResult = CopySourceGatewayResult.Found("BOOK FAIR") };
+
+        var result = await UpdateAsync(koha, "42", "17", "B1", source: "Book Fair");
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(["readCopySource", "findSource Book Fair", "updateCopy"], koha.Calls);
         Assert.Equal("Book Fair", koha.SentCopy!.Source);
     }
 

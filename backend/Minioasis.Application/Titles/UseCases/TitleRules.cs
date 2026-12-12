@@ -55,11 +55,12 @@ internal static class TitleRules
 
     /// <summary>
     /// Whether <paramref name="value"/> is the value that the record holds now, which an edit accepts even when it is
-    /// not in its list (brief 026, rule 5). The held value is trimmed, as the value is, and the two are compared
-    /// without regard to letter case, as against the list.
+    /// not in its list (brief 026, rule 5). The held value is trimmed, as the value is, and the two must be equal
+    /// exactly. A value that differs only in letter case is not the held value: it is checked against the list, so
+    /// that the list's spelling is written.
     /// </summary>
     public static bool IsHeld(string value, string? held) =>
-        string.Equals(value, held?.Trim(), StringComparison.OrdinalIgnoreCase);
+        string.Equals(value, held?.Trim(), StringComparison.Ordinal);
 
     /// <summary>The value for the placeholder <c>{id}</c> of <c>titles.not_found</c>.</summary>
     public static Dictionary<string, string> IdentifierMetadata(TitleId titleId) =>

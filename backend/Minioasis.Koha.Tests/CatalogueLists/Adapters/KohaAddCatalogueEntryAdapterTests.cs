@@ -36,6 +36,7 @@ public sealed class KohaAddCatalogueEntryAdapterTests
         { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), AddCatalogueEntryOutcome.AuthenticationFailed },
         { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), AddCatalogueEntryOutcome.Unavailable },
         { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong"}"""), AddCatalogueEntryOutcome.Unavailable },
+        { "503", () => KohaResponses.Status(HttpStatusCode.ServiceUnavailable), AddCatalogueEntryOutcome.Unavailable },
         { "cut off", () => KohaResponses.CutOff(HttpStatusCode.Created, """{"id":1"""), AddCatalogueEntryOutcome.Unavailable },
         { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"x","path":"/body/name"}]}"""), AddCatalogueEntryOutcome.InvalidResponse },
         { "200", () => One(Vendor(12, "A", "Publisher")), AddCatalogueEntryOutcome.InvalidResponse },
