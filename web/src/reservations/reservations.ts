@@ -1,7 +1,13 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { formatCount } from "@/lib/paging";
-import { searchListView, type SearchListView } from "@/lib/searchList";
+import {
+  nextSearchList,
+  searchListView,
+  type SearchListEvent,
+  type SearchListState,
+  type SearchListView,
+} from "@/lib/searchList";
 import { dash, formatCardNumber } from "@/patrons/display";
 import type { TitleSearchResult } from "@/titles/answers";
 import { noMatchMessage } from "@/titles/titlesList";
@@ -211,6 +217,30 @@ export function foundTitlesView(
 /** Whether "Find a title" searches for the text in its field: not while it is empty (step 2). */
 export function searchesFor(text: string): boolean {
   return text.trim() !== "";
+}
+
+/** The titles of "Find a title" before any answer: the table's headings and no row. */
+export const noFoundTitles: SearchListState<FoundTitles> = {
+  view: { kind: "waiting" },
+  loading: false,
+};
+
+/** A load of the titles, or `cleared` when the field becomes empty. */
+export type FoundTitlesEvent =
+  SearchListEvent<FoundTitles> | { kind: "cleared" };
+
+/**
+ * The next state of "Find a title". An empty field forgets the titles, so
+ * that new text never shows, with working "Reserve" buttons, the titles of
+ * the text before the field was emptied.
+ */
+export function nextFoundTitles(
+  state: SearchListState<FoundTitles>,
+  event: FoundTitlesEvent,
+): SearchListState<FoundTitles> {
+  return event.kind === "cleared"
+    ? noFoundTitles
+    : nextSearchList(state, event);
 }
 
 /** The line below the titles that "Find a title" shows, if any (step 2). */

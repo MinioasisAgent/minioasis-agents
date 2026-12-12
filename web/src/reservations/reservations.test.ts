@@ -17,8 +17,10 @@ import {
   foundTitlesView,
   loadingReady,
   loadingReservations,
+  nextFoundTitles,
   nextReady,
   nextReservations,
+  noFoundTitles,
   readyPatronCell,
   readyRows,
   readyTotalLine,
@@ -182,6 +184,28 @@ describe("Find a title (step 2)", () => {
         dateAdded: "2026-12-09",
       })),
     },
+  });
+
+  test("an emptied field forgets the earlier titles, so new text never shows them", () => {
+    const earlier = nextFoundTitles(
+      nextFoundTitles(noFoundTitles, { kind: "load-started" }),
+      {
+        kind: "load-ended",
+        view: foundTitlesView("prince", answer(false, 2)),
+      },
+    );
+    expect(earlier.view.kind).toBe("list");
+    // While staff type, the earlier rows stay until the new answer arrives.
+    expect(nextFoundTitles(earlier, { kind: "load-started" }).view).toBe(
+      earlier.view,
+    );
+
+    const cleared = nextFoundTitles(earlier, { kind: "cleared" });
+    expect(cleared).toEqual(noFoundTitles);
+    expect(nextFoundTitles(cleared, { kind: "load-started" })).toEqual({
+      view: { kind: "waiting" },
+      loading: true,
+    });
   });
 
   test("shows each title with its author, ISBN, and copies, and a dash for a value Koha does not hold", () => {
