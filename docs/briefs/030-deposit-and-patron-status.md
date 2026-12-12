@@ -3,7 +3,7 @@
 
 # 030 — Deposit, deferred fines, and the patron's status
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** risky. Termination handles money and makes up to two writes to Koha, and the new status decides who may borrow.
 - **Changes data in Koha:** yes
 - **Related:** briefs 003 and 004 (add patron and patron types, which gain the deposit), briefs 017 and 020 (the "Status" row), brief 028 (membership dates and the edit that keeps patron attributes), brief 029 (upgrade and renewal, which this brief extends), brief 022 (the Fines tab), brief 016 (the Patrons list), and briefs 007, 021, and 023 (check out, renew a loan, and reservations, which gain a refusal).

@@ -3,7 +3,7 @@
 
 # 029 — Upgrade and renew a membership
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** risky. Each action handles money and makes up to three writes to Koha, and it can stop between them.
 - **Changes data in Koha:** yes
 - **Related:** brief 028 (membership lengths, `MINIOASIS_TIME_ZONE`, and the edit that keeps patron attributes), brief 022 (the Fines tab, whose Pay and Waive repair a half-finished action), brief 003 (how the enrolment fee is recorded as paid), briefs 017, 020, and 024 (the summary card, which gains two buttons and a row), and brief 030 (the deposit, which this brief does not handle).
