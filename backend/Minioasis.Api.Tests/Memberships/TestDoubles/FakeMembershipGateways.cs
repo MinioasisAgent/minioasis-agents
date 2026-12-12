@@ -11,13 +11,27 @@ namespace Minioasis.Api.Tests.Memberships.TestDoubles;
 
 /// <summary>
 /// The gateways of the membership capability, answering with what the test sets and recording what reached them. Koha
-/// holds the yearly types <c>GOLD</c> (100.00) and <c>PLAT</c> (150.00); patron 42 is <c>GOLD</c> until 29/06/2027.
+/// holds the yearly types <c>GOLD</c> (100.00) and <c>PLAT</c> (150.00) unless the test sets others; patron 42 is
+/// <c>GOLD</c> until 29/06/2027.
 /// </summary>
 internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMembershipGateway
 {
     public StoredMembership Membership { get; set; } = new("Tan", "MAIN", "GOLD", new DateOnly(2027, 6, 29), null);
 
+    public PatronCategory[] Types
+    {
+        get; set;
+    } =
+    [
+        new PatronCategory("GOLD", "Gold", 100m, IsStaff: false, MembershipMonths: 12),
+        new PatronCategory("PLAT", "Platinum", 150m, IsStaff: false, MembershipMonths: 12),
+    ];
+
+    public MembershipGatewayOutcome BookOutcome { get; set; } = MembershipGatewayOutcome.Done;
+
     public MembershipGatewayOutcome UpdateOutcome { get; set; } = MembershipGatewayOutcome.Done;
+
+    public MembershipGatewayOutcome PayOutcome { get; set; } = MembershipGatewayOutcome.Done;
 
     public List<string> Calls { get; } = [];
 
@@ -27,11 +41,7 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
     }
 
     public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(ListGatewayResult<PatronCategory>.Listed(
-        [
-            new PatronCategory("GOLD", "Gold", 100m, IsStaff: false, MembershipMonths: 12),
-            new PatronCategory("PLAT", "Platinum", 150m, IsStaff: false, MembershipMonths: 12),
-        ]));
+        Task.FromResult(ListGatewayResult<PatronCategory>.Listed(Types));
 
     public Task<MembershipGatewayResult<StoredMembership>> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken)
     {
@@ -48,7 +58,7 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
     public Task<MembershipGatewayOutcome> BookPatronTypeAsync(PatronId patronId, string patronTypeId, DateOnly from, CancellationToken cancellationToken)
     {
         Record($"book {patronTypeId} {from:yyyy-MM-dd}", patronId);
-        return Task.FromResult(MembershipGatewayOutcome.Done);
+        return Task.FromResult(BookOutcome);
     }
 
     public Task<MembershipGatewayOutcome> UpdateMembershipAsync(PatronId patronId, StoredMembership stored, MembershipUpdate update, CancellationToken cancellationToken)
@@ -66,7 +76,7 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
     public Task<MembershipGatewayOutcome> RecordPaymentAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)
     {
         Record($"pay {chargeId} {amount}", patronId);
-        return Task.FromResult(MembershipGatewayOutcome.Done);
+        return Task.FromResult(PayOutcome);
     }
 
     private void Record(string call, PatronId patronId)

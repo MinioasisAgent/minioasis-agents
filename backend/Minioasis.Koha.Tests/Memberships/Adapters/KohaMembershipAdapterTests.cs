@@ -211,6 +211,20 @@ public sealed class KohaMembershipAdapterTests
         AssertBody("""{"credit_type":"PAYMENT","amount":27.40,"account_lines_ids":[458],"library_id":"MAIN"}""", request.Body);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, MembershipGatewayOutcome.InvalidResponse)]
+    [InlineData(HttpStatusCode.InternalServerError, MembershipGatewayOutcome.Unavailable)]
+    public async Task Part_5_an_error_answer_to_the_payment_is_not_a_recorded_payment(HttpStatusCode status, MembershipGatewayOutcome expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
+        Assert.True(ChargeId.TryCreate("458", out var chargeId));
+
+        var outcome = await Gateway(host).RecordPaymentAsync(KohaPatrons.Id(51), chargeId, 27.40m, Token);
+
+        Assert.Equal(expected, outcome);
+        Assert.Single(host.Api.Requests);
+    }
+
     [Fact]
     public async Task Part_5_a_write_is_sent_one_time_and_the_deadline_makes_it_unavailable()
     {

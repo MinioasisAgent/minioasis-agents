@@ -95,6 +95,81 @@ public sealed class MembershipEndpointsTests
     }
 
     [Fact]
+    public async Task Upgrade_that_stops_at_the_payment_answers_200_with_the_step()
+    {
+        var koha = new FakeMembershipGateways { PayOutcome = MembershipGatewayOutcome.Unavailable };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal(("not_confirmed", "payment"), (body["payment"]!.GetValue<string>(), body["stoppedAt"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task List_upgrade_options_of_an_expired_membership_names_the_reason()
+    {
+        var koha = new FakeMembershipGateways { Membership = new("Tan", "MAIN", "GOLD", new DateOnly(2026, 12, 1), null) };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/membership/upgrade-options", Token);
+
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal("expired", body["unavailableBecause"]!.GetValue<string>());
+        Assert.Empty(body["options"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Upgrade_of_an_expired_membership_answers_409_membership_expired()
+    {
+        var koha = new FakeMembershipGateways { Membership = new("Tan", "MAIN", "GOLD", new DateOnly(2026, 12, 1), null) };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2026-12-01"}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "membership.expired", "Membership expired", "The membership has expired. Use Renew membership.");
+        Assert.Equal(["read"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Upgrade_to_a_cheaper_type_answers_409_membership_not_an_upgrade()
+    {
+        var koha = new FakeMembershipGateways { Membership = new("Tan", "MAIN", "PLAT", new DateOnly(2027, 6, 29), null) };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"GOLD","amount":0,"expiryDate":"2027-06-29"}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "membership.not_an_upgrade", "Not an upgrade",
+            "Choose a dearer type of the same length, or a yearly type for a monthly membership.");
+        Assert.Equal(["read"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Upgrade_whose_credit_exceeds_the_new_fee_answers_409_membership_credit_exceeds_fee()
+    {
+        var koha = new FakeMembershipGateways
+        {
+            Types =
+            [
+                new("MONTH", "Monthly", 60m, IsStaff: false, MembershipMonths: 1),
+                new("GOLD", "Gold", 50m, IsStaff: false, MembershipMonths: 12),
+            ],
+            Membership = new("Tan", "MAIN", "MONTH", new DateOnly(2027, 1, 10), null),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"GOLD","amount":0,"expiryDate":"2027-01-10"}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "membership.credit_exceeds_fee", "Upgrade not possible",
+            "The credit is larger than the fee of the new type.");
+        Assert.Equal(["read"], koha.Calls);
+    }
+
+    [Fact]
     public async Task Upgrade_with_a_changed_amount_answers_409_membership_changed()
     {
         await using var factory = HostWith(new FakeMembershipGateways());
@@ -160,6 +235,45 @@ public sealed class MembershipEndpointsTests
                 """),
             body), body?.ToJsonString());
         Assert.Equal(["read", "charge Renewal 150", "book PLAT 2027-06-30", "update GOLD 2028-06-28", "pay 458 150"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Renewal_that_stops_at_the_booking_answers_200_with_the_step_next_type()
+    {
+        var koha = new FakeMembershipGateways { BookOutcome = MembershipGatewayOutcome.Unavailable };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"PLAT","amount":150,"expiryDate":"2027-06-29"}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal(("not_confirmed", "next_type"), (body["payment"]!.GetValue<string>(), body["stoppedAt"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Renewal_that_stops_at_the_expiration_date_answers_200_with_the_step_membership()
+    {
+        var koha = new FakeMembershipGateways { UpdateOutcome = MembershipGatewayOutcome.Unavailable };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal(("not_confirmed", "membership"), (body["payment"]!.GetValue<string>(), body["stoppedAt"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Renewal_that_stops_at_the_payment_answers_200_with_the_step_payment()
+    {
+        var koha = new FakeMembershipGateways { PayOutcome = MembershipGatewayOutcome.Unavailable };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!;
+        Assert.Equal(("not_confirmed", "payment"), (body["payment"]!.GetValue<string>(), body["stoppedAt"]!.GetValue<string>()));
     }
 
     [Fact]

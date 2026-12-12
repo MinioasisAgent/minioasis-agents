@@ -254,6 +254,24 @@ public sealed class RenewalUseCaseTests
     }
 
     [Fact]
+    public async Task Part_5_with_a_fee_of_0_and_no_booking_the_expiration_date_is_the_first_write_and_its_failure_answers_the_koha_error()
+    {
+        var free = Gold with
+        {
+            Code = "FREE",
+            Name = "Free",
+            EnrolmentFee = 0m
+        };
+        var gateway = Gateway(Expiry, "FREE");
+        gateway.UpdateOutcome = MembershipGatewayOutcome.Unavailable;
+
+        var result = await RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]);
+
+        Assert.Equal("koha.unavailable", result.Error!.Definition.Code);
+        Assert.Equal(["read", "update"], gateway.Calls);
+    }
+
+    [Fact]
     public async Task Part_5_with_a_fee_of_0_a_failed_expiration_date_after_the_booking_answers_200_stopped_at_membership()
     {
         var free = Gold with
