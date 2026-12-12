@@ -5,15 +5,16 @@ import { fakeStorage } from "@/test/fakeStorage";
 import { ResizableTable, type TableColumn } from "./ResizableTable";
 
 /**
- * The shared table of FE-009 (brief 020, part 2, steps 9 to 12). The server
- * renderer draws the table as the page first shows it; the drag itself is
- * checked in a browser.
+ * The shared table of FE-009 (brief 020, part 2, steps 9 to 12, and brief
+ * 025, part 2, steps 1 to 3). The server renderer draws the table as it is
+ * before it measures its content; the measuring and the drag are checked in
+ * a browser.
  */
 
 const columns: TableColumn[] = [
-  { key: "number", header: "#", width: 56, className: "text-right" },
-  { key: "name", header: "Name", width: 240 },
-  { key: "note", header: "Note", width: 220 },
+  { key: "number", header: "#", className: "text-right" },
+  { key: "name", header: "Name" },
+  { key: "note", header: "Note" },
 ];
 
 function draw(storageKey: string) {
@@ -22,29 +23,30 @@ function draw(storageKey: string) {
   );
 }
 
+/** The width of each column, or undefined for a column without one. */
 const colWidths = (html: string) =>
-  [...html.matchAll(/<col style="width:(\d+)px"/g)].map((match) =>
-    Number(match[1]),
+  [...html.matchAll(/<col(?: style="width:(\d+)px")?\/>/g)].map((match) =>
+    match[1] === undefined ? undefined : Number(match[1]),
   );
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("each column starts at its normal width, and the table is as wide as its columns", () => {
+test("before it measures its content, the table names no width, so that the browser sizes each column to its content", () => {
   vi.stubGlobal("window", { localStorage: fakeStorage() });
   const html = draw("patrons");
 
-  expect(colWidths(html)).toEqual([56, 240, 220]);
-  expect(html).toContain('style="width:516px"');
-  expect(html).toMatch(/class="[^"]*\btable-fixed\b/);
+  expect(colWidths(html)).toEqual([undefined, undefined, undefined]);
+  expect(html).toMatch(/<table[^>]*class="[^"]*\btable-auto\b/);
+  expect(html).not.toMatch(/<table[^>]*style=/);
   // The table scrolls sideways when it is wider than its area.
   expect(html).toMatch(
     /data-slot="table-container" class="[^"]*overflow-x-auto/,
   );
 });
 
-test("the widths that this browser keeps for the table are shown, and another table's are not", () => {
+test("a column keeps the width that staff dragged in this browser, and another table's widths are not used", () => {
   const storage = fakeStorage();
   storage.setItem("minioasis.columnWidths.patrons", '{"note":400}');
   storage.setItem("minioasis.columnWidths.titles", '{"name":90}');
@@ -52,8 +54,7 @@ test("the widths that this browser keeps for the table are shown, and another ta
 
   const html = draw("patrons");
 
-  expect(colWidths(html)).toEqual([56, 240, 400]);
-  expect(html).toContain('style="width:696px"');
+  expect(colWidths(html)).toEqual([undefined, undefined, 400]);
 });
 
 test("every header has a handle on its right border, and keeps its own classes", () => {
@@ -78,12 +79,12 @@ test("a header and a cell cut text that does not fit with …, on one line", () 
   );
 });
 
-test("a browser without storage shows the normal widths", () => {
+test("a browser without storage draws the table, with no dragged width", () => {
   vi.stubGlobal("window", {
     get localStorage(): Storage {
       throw new Error("The operation is insecure.");
     },
   });
 
-  expect(colWidths(draw("patrons"))).toEqual([56, 240, 220]);
+  expect(colWidths(draw("patrons"))).toEqual([undefined, undefined, undefined]);
 });

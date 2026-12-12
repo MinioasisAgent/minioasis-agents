@@ -255,20 +255,19 @@ export function BooksOnLoan({
 }
 
 /**
- * The columns of "Books on loan", with their normal widths (FE-009). The last
- * column, without a heading, holds "Renew". Together they fit the page beside
- * the sidebar in a window 1500 pixels wide.
+ * The columns of "Books on loan", each as wide as its content (FE-009). The
+ * last column, without a heading, holds "Renew".
  */
 const loanColumns: TableColumn[] = [
-  { key: "number", header: "#", width: 48, className: "text-right" },
-  { key: "cover", header: "Cover", width: 114 },
-  { key: "title", header: "Title", width: 280 },
-  { key: "barcode", header: "Barcode", width: 160 },
-  { key: "checkoutDate", header: "Checkout date", width: 130 },
-  { key: "dueDate", header: "Due date", width: 120 },
-  { key: "renewals", header: "Renewals", width: 100 },
-  { key: "state", header: "State", width: 120 },
-  { key: "renew", header: "", width: 110 },
+  { key: "number", header: "#", className: "text-right" },
+  { key: "cover", header: "Cover" },
+  { key: "title", header: "Title" },
+  { key: "barcode", header: "Barcode" },
+  { key: "checkoutDate", header: "Checkout date" },
+  { key: "dueDate", header: "Due date" },
+  { key: "renewals", header: "Renewals" },
+  { key: "state", header: "State" },
+  { key: "renew", header: "" },
 ];
 
 function LoansTable({

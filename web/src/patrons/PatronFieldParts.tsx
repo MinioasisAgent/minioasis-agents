@@ -17,6 +17,7 @@ import {
 } from "./addPatronForm";
 import type { PatronGroup, PatronType } from "./answers";
 import { formatFee } from "./display";
+import { patronLabels } from "./labels";
 
 /**
  * The fields of the patron form, one by one, which Add patron (brief 003) and
@@ -152,7 +153,7 @@ export function usePatronFieldParts({
       {...{ [fieldAttribute]: "patronTypeId" }}
     >
       <Label htmlFor={controlId("patronTypeId")}>
-        Patron type
+        {patronLabels.patronType}
         <RequiredMark />
       </Label>
       {/* Until the lists arrive, each list holds only its placeholder
@@ -191,7 +192,7 @@ export function usePatronFieldParts({
   const group = () => (
     <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: "groupId" }}>
       <Label htmlFor={controlId("groupId")}>
-        Group
+        {patronLabels.group}
         <RequiredMark />
       </Label>
       <NativeSelect
@@ -218,7 +219,7 @@ export function usePatronFieldParts({
   const gender = () => (
     <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: "gender" }}>
       <span id={genderLabelId} className="flex gap-2 text-label">
-        Gender
+        {patronLabels.gender}
         <RequiredMark />
       </span>
       <RadioGroup
@@ -293,7 +294,7 @@ export function usePatronFieldParts({
       {...{ [fieldAttribute]: "note" }}
     >
       <div className="flex items-baseline gap-3">
-        <Label htmlFor={controlId("note")}>Note</Label>
+        <Label htmlFor={controlId("note")}>{patronLabels.note}</Label>
         <p id={noteHintId} className="text-small text-muted-foreground">
           For library internal use
         </p>

@@ -3,10 +3,12 @@ import { formatCount } from "@/lib/paging";
 import {
   listMemory,
   searchListView,
+  type Search,
   type SearchListView,
 } from "@/lib/searchList";
+import { searchesForSomething } from "@/lib/searchQuery";
 import { dash } from "@/patrons/display";
-import type { TitleListEntry, TitleSearch, TitleSearchResult } from "./answers";
+import type { TitleListEntry, TitleSearchResult } from "./answers";
 import { lastCheckoutText, lastModifiedDate } from "./usage";
 
 /**
@@ -54,14 +56,14 @@ export function titleRow(entry: TitleListEntry): TitleRow {
 }
 
 /** One page of the list, as the backend answered the search `search`. */
-export interface TitlesPage extends TitleSearch {
+export interface TitlesPage extends Search {
   hasMore: boolean;
   rows: TitleRow[];
 }
 
 /** What the list area shows after the answer `outcome` to the search `search` (steps 4 to 7). */
 export function titlesView(
-  search: TitleSearch,
+  search: Search,
   outcome: Outcome<TitleSearchResult>,
 ): SearchListView<TitlesPage> {
   return searchListView(outcome, ({ hasMore, titles }) => ({
@@ -73,7 +75,8 @@ export function titlesView(
 
 /**
  * The text that replaces the table when page 1 holds no title (step 6). The
- * backend matches every title when the text is empty or only white space. A
+ * backend matches every title when the text is empty or only white space,
+ * and when an advanced search has no filled box (brief 025, step 5). A
  * later page without rows, which staff reach when titles were removed since
  * the last page, keeps the table and the paging line, so that "Previous"
  * still works.
@@ -82,7 +85,7 @@ export function emptyListMessage(list: TitlesPage): string | undefined {
   if (list.rows.length > 0 || list.page > 1) {
     return undefined;
   }
-  return list.text.trim() === "" ? noTitlesMessage : noMatchMessage;
+  return searchesForSomething(list) ? noMatchMessage : noTitlesMessage;
 }
 
 /** The last list, so that Back from a title's page shows it again (step 7). */

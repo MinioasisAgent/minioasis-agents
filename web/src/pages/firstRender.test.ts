@@ -21,6 +21,7 @@ import {
   ChangePatronTypeForm,
 } from "@/patronTypes/PatronTypeForms";
 import { PatronFields } from "@/patrons/PatronForm";
+import { emptySearchQuery } from "@/lib/searchQuery";
 import { patronsMemory, patronsView } from "@/patrons/patronsList";
 import {
   AddPatronContent,
@@ -366,7 +367,11 @@ test("Back to the patrons list shows the same text, page, and rows, and the name
   );
   patronsMemory.remember({
     entry: "back",
-    text: "tan",
+    query: {
+      ...emptySearchQuery,
+      text: "tan",
+      applied: { text: "tan", form: undefined, page: 2 },
+    },
     list: view.kind === "list" ? view.list : undefined,
   });
   const html = renderToStaticMarkup(
@@ -453,7 +458,11 @@ function emptyPatronsList(text: string) {
   );
   patronsMemory.remember({
     entry,
-    text,
+    query: {
+      ...emptySearchQuery,
+      text,
+      applied: { text, form: undefined, page: 1 },
+    },
     list: view.kind === "list" ? view.list : undefined,
   });
   return renderToStaticMarkup(
@@ -482,4 +491,44 @@ test("a search that matches no patron and a library without patrons show differe
   expect(noPatrons).toContain("No patrons yet.");
   expect(noPatrons).not.toContain("No patron matches this search.");
   expect(noPatrons).not.toContain("<table");
+});
+
+test("Back to the patrons list shows the same advanced search: its form, values, total, and order (brief 025, steps 5 and 8)", () => {
+  const form = { addressLine1: "Jalan Ipoh", dateEnrolledFrom: "2026-01-01" };
+  const view = patronsView(
+    { text: "", form, page: 1, pageSize: 20 },
+    { ok: true, data: { total: 3, patrons: [] } },
+  );
+  patronsMemory.remember({
+    entry: "advanced",
+    query: {
+      text: "",
+      advancedOpen: true,
+      form,
+      applied: { text: "", form, page: 1 },
+    },
+    list: view.kind === "list" ? view.list : undefined,
+  });
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [{ pathname: "/patrons", key: "advanced" }] },
+      createElement(
+        Routes,
+        null,
+        createElement(Route, {
+          path: "/patrons",
+          element: createElement(PatronsPage),
+        }),
+      ),
+    ),
+  );
+
+  expect(html).not.toContain("Card number, name, IC or mobile");
+  expect(html).toContain(">Address 1</label>");
+  expect(html).toContain('value="Jalan Ipoh"');
+  expect(html).toContain('value="2026-01-01"');
+  expect(html).toMatch(/<button[^>]*>Simple search<\/button>/);
+  expect(html).toContain("Total: 3 patrons");
+  expect(html).toContain("In name order.");
 });

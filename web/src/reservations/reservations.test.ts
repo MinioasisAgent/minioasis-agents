@@ -13,6 +13,7 @@ import {
   actionView,
   cancelledLine,
   cancelQuestion,
+  findTitlesPageSize,
   foundTitlesLine,
   foundTitlesView,
   loadingReady,
@@ -162,9 +163,19 @@ describe("the patron's reservations (step 1)", () => {
 
 describe("Find a title (step 2)", () => {
   test("an empty field, or one of white space only, searches for nothing", () => {
-    expect(searchesFor("")).toBe(false);
-    expect(searchesFor("   ")).toBe(false);
-    expect(searchesFor("prince")).toBe(true);
+    expect(searchesFor({ text: "" })).toBe(false);
+    expect(searchesFor({ text: "   " })).toBe(false);
+    expect(searchesFor({ text: "prince" })).toBe(true);
+  });
+
+  test("an advanced search with no filled box searches for nothing (brief 025, step 9)", () => {
+    expect(searchesFor({ text: "", form: {} })).toBe(false);
+    expect(searchesFor({ text: "", form: { title: "  " } })).toBe(false);
+    expect(searchesFor({ text: "", form: { copyStatus: "lost" } })).toBe(true);
+  });
+
+  test("shows up to 50 titles (brief 025, step 9)", () => {
+    expect(findTitlesPageSize).toBe(50);
   });
 
   const answer = (
@@ -238,8 +249,8 @@ describe("Find a title (step 2)", () => {
   });
 
   test.each([
-    [true, 5, "More titles match. Type more words."],
-    [false, 5, undefined],
+    [true, 50, "More titles match. Type more words."],
+    [false, 50, undefined],
     [false, 0, "No title matches this search."],
   ])(
     "with more titles: %s and %i titles, the line below says %s",

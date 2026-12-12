@@ -15,8 +15,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { typingDelayMs } from "@/lib/searchList";
+import { emptySearchQuery } from "@/lib/searchQuery";
+import { useSearchQuery } from "@/lib/useSearchQuery";
 import { searchTitles } from "@/titles/titleApi";
+import { TitleAdvancedSearch } from "@/titles/TitleAdvancedSearch";
+import { titleSearchRequest } from "@/titles/titleSearch";
 import {
   cancelReservation,
   loadPatronReservations,
@@ -60,7 +63,6 @@ export function PatronReservations({ patronId }: { patronId: string }) {
   const [list, dispatch] = useReducer(nextReservations, loadingReservations);
   // Each load of the table has its own number; a new number loads again.
   const [load, setLoad] = useState(0);
-  const [text, setText] = useState("");
   const [view, setView] = useState<ActionView>({ kind: "none" });
   const [pending, setPending] = useState<Pending>();
   // The row whose "Cancel" asks first (step 4). It stays set while the
@@ -90,9 +92,10 @@ export function PatronReservations({ patronId }: { patronId: string }) {
     setLoad((count) => count + 1);
   }
 
-  async function reserve(title: FoundTitle) {
+  /** Places the reservation, and says whether it was placed. */
+  async function reserve(title: FoundTitle): Promise<boolean> {
     if (running.current) {
-      return;
+      return false;
     }
     running.current = true;
     setView({ kind: "none" });
@@ -104,11 +107,8 @@ export function PatronReservations({ patronId }: { patronId: string }) {
       reservedLine(reservation, title.title),
     );
     setView(next);
-    // Only a placed reservation clears the field (steps 3 and 5).
-    if (next.kind === "done") {
-      setText("");
-    }
     reload();
+    return next.kind === "done";
   }
 
   async function cancel(row: ReservationRow) {
@@ -127,12 +127,7 @@ export function PatronReservations({ patronId }: { patronId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <FindTitle
-        text={text}
-        onTextChange={setText}
-        pending={pending}
-        onReserve={(title) => void reserve(title)}
-      />
+      <FindTitle pending={pending} onReserve={reserve} />
       <ActionPanel view={view} />
       <ReservationsSection
         list={list}
@@ -203,74 +198,80 @@ function ActionPanel({ view }: { view: ActionView }) {
 }
 
 /**
- * "Find a title" (step 2). While the field is empty, no titles are shown,
- * and emptying it forgets the earlier titles.
- * While staff type, it shows the first five titles that match, with the
- * search of brief 010: 300 milliseconds after the last key, it asks for the
- * new text, and a newer request aborts the older one.
+ * "Find a title" (step 2, and brief 025, part 2, step 9), with the search of
+ * the titles list: the simple field, or its advanced search. While the field
+ * is empty, or the form has no filled box, no titles are shown, and emptying
+ * the field forgets the earlier titles. While staff type, it shows up to 50
+ * titles that match: 300 milliseconds after the last key, it asks for the new
+ * text, and a newer request aborts the older one. The form asks on "Search"
+ * and Enter. Only a placed reservation empties the field or the form (steps
+ * 3 and 5).
  */
 function FindTitle({
-  text,
-  onTextChange,
   pending,
   onReserve,
 }: {
-  text: string;
-  onTextChange: (text: string) => void;
   pending: Pending | undefined;
-  onReserve: (title: FoundTitle) => void;
+  onReserve: (title: FoundTitle) => Promise<boolean>;
 }) {
   const inputId = useId();
   const messageId = `${inputId}-message`;
-  // The text of the search that the titles show or load.
-  const [searchText, setSearchText] = useState(text);
+  // An emptied field takes effect at once. The change of the search aborts a
+  // request that is still running, and then forgets the titles.
+  const [query, change] = useSearchQuery(emptySearchQuery, {
+    emptyAtOnce: true,
+  });
   // Each "Try again" has its own number, which repeats the last request.
   const [attempt, setAttempt] = useState(0);
   const [state, dispatch] = useReducer(nextFoundTitles, noFoundTitles);
+  const { applied } = query;
 
   useEffect(() => {
-    if (text === searchText) {
-      return undefined;
-    }
-    if (!searchesFor(text)) {
-      // An empty field takes effect at once. The change of the search text
-      // aborts a request that is still running, and then forgets the titles.
-      setSearchText(text);
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      setSearchText(text);
-    }, typingDelayMs);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text, searchText]);
-
-  useEffect(() => {
-    if (!searchesFor(searchText)) {
+    if (!searchesFor(applied)) {
       // This runs after the cleanup has aborted the earlier request, so no
       // late answer can bring the earlier titles back.
       dispatch({ kind: "cleared" });
       return undefined;
     }
-    const search = { text: searchText, page: 1, pageSize: findTitlesPageSize };
+    const search = {
+      text: applied.text,
+      form: applied.form,
+      page: 1,
+      pageSize: findTitlesPageSize,
+    };
     const controller = new AbortController();
     dispatch({ kind: "load-started" });
-    void searchTitles(search, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({
-          kind: "load-ended",
-          view: foundTitlesView(searchText, outcome),
-        });
-      }
-    });
+    void searchTitles(titleSearchRequest(search), controller.signal).then(
+      (outcome) => {
+        if (!controller.signal.aborted) {
+          dispatch({
+            kind: "load-ended",
+            view: foundTitlesView(applied.text, outcome),
+          });
+        }
+      },
+    );
     return () => {
       controller.abort();
     };
-  }, [searchText, attempt]);
+  }, [applied, attempt]);
 
-  const searching = searchesFor(text);
+  // The field hides the titles as soon as it is emptied; the form shows what
+  // its last search found.
+  const searching = query.advancedOpen
+    ? searchesFor(applied)
+    : searchesFor({ text: query.text });
   const { view, loading } = state;
+  const refusal =
+    searching && view.kind === "invalid" ? view.failure : undefined;
+
+  function reserve(title: FoundTitle) {
+    void onReserve(title).then((placed) => {
+      if (placed) {
+        change({ kind: "emptied" });
+      }
+    });
+  }
 
   let content;
   if (!searching) {
@@ -298,7 +299,7 @@ function FindTitle({
             titles={view.list.titles}
             busy={loading}
             pending={pending}
-            onReserve={onReserve}
+            onReserve={reserve}
           />
         )}
         {line !== undefined && <p className="text-body">{line}</p>}
@@ -311,12 +312,10 @@ function FindTitle({
         titles={[]}
         busy
         pending={pending}
-        onReserve={onReserve}
+        onReserve={reserve}
       />
     );
   }
-
-  const invalid = searching && view.kind === "invalid";
 
   return (
     <div className="flex flex-col gap-4">
@@ -325,24 +324,44 @@ function FindTitle({
         aria-label="Find a title"
         className="flex flex-col gap-1.5"
       >
-        <Label htmlFor={inputId}>Find a title</Label>
-        <Input
-          id={inputId}
-          className="w-80"
-          type="text"
-          autoComplete="off"
-          value={text}
-          onChange={(event) => {
-            onTextChange(event.target.value);
-          }}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? messageId : undefined}
-        />
-        {invalid && (
-          <p id={messageId} className="text-small text-destructive">
-            <span className="font-medium">{view.failure.title}</span>
-            {view.failure.detail !== undefined && ` ${view.failure.detail}`}
-          </p>
+        {query.advancedOpen ? (
+          <TitleAdvancedSearch
+            query={query}
+            change={change}
+            refusal={refusal}
+          />
+        ) : (
+          <>
+            <Label htmlFor={inputId}>Find a title</Label>
+            <div className="flex gap-2">
+              <Input
+                id={inputId}
+                className="w-80"
+                type="text"
+                autoComplete="off"
+                value={query.text}
+                onChange={(event) => {
+                  change({ kind: "typed", text: event.target.value });
+                }}
+                aria-invalid={refusal !== undefined || undefined}
+                aria-describedby={refusal === undefined ? undefined : messageId}
+              />
+              <Button
+                variant="outline"
+                onClick={() => {
+                  change({ kind: "advanced-opened" });
+                }}
+              >
+                Advanced search
+              </Button>
+            </div>
+            {refusal !== undefined && (
+              <p id={messageId} className="text-small text-destructive">
+                <span className="font-medium">{refusal.title}</span>
+                {refusal.detail !== undefined && ` ${refusal.detail}`}
+              </p>
+            )}
+          </>
         )}
       </div>
       {content}
@@ -350,16 +369,15 @@ function FindTitle({
   );
 }
 
-/** The columns of the titles that "Find a title" shows, with their normal widths (FE-009). */
+/** The columns of the titles that "Find a title" shows, each as wide as its content (FE-009). */
 const foundTitleColumns: TableColumn[] = [
-  { key: "title", header: "Title", width: 360 },
-  { key: "author", header: "Author", width: 220 },
-  { key: "isbn", header: "ISBN", width: 160 },
-  { key: "copies", header: "Copies", width: 88, className: "text-right" },
+  { key: "title", header: "Title" },
+  { key: "author", header: "Author" },
+  { key: "isbn", header: "ISBN" },
+  { key: "copies", header: "Copies", className: "text-right" },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
-    width: 136,
   },
 ];
 
@@ -374,38 +392,43 @@ function FoundTitlesTable({
   pending: Pending | undefined;
   onReserve: (title: FoundTitle) => void;
 }) {
+  // A box about six rows tall, which scrolls inside the page, so that the
+  // reservations below it stay where they are (brief 025, step 9).
   return (
-    <ResizableTable
-      storageKey="reservationTitles"
-      columns={foundTitleColumns}
-      aria-busy={busy || undefined}
-    >
-      <TableBody>
-        {titles.map((title) => (
-          <TableRow key={title.id}>
-            <TableCell className="font-medium">{title.title}</TableCell>
-            <TableCell>{title.author}</TableCell>
-            <TableCell className="tabular-nums">{title.isbn}</TableCell>
-            <TableCell className="text-right tabular-nums">
-              {title.copies}
-            </TableCell>
-            <TableCell className="text-right">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onReserve(title);
-                }}
-              >
-                {pending?.kind === "reserve" && pending.titleId === title.id
-                  ? "Reserving…"
-                  : "Reserve"}
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </ResizableTable>
+    <div className="max-h-80 w-fit max-w-full overflow-y-auto rounded-xl border border-border bg-card shadow-xs">
+      <ResizableTable
+        storageKey="reservationTitles"
+        columns={foundTitleColumns}
+        framed={false}
+        aria-busy={busy || undefined}
+      >
+        <TableBody>
+          {titles.map((title) => (
+            <TableRow key={title.id}>
+              <TableCell className="font-medium">{title.title}</TableCell>
+              <TableCell>{title.author}</TableCell>
+              <TableCell className="tabular-nums">{title.isbn}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {title.copies}
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onReserve(title);
+                  }}
+                >
+                  {pending?.kind === "reserve" && pending.titleId === title.id
+                    ? "Reserving…"
+                    : "Reserve"}
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </ResizableTable>
+    </div>
   );
 }
 
@@ -463,16 +486,15 @@ function ReservationsSection({
   );
 }
 
-/** The columns of "Reservations", with their normal widths (FE-009). The last has no heading (step 1). */
+/** The columns of "Reservations", each as wide as its content (FE-009). The last has no heading (step 1). */
 const reservationColumns: TableColumn[] = [
-  { key: "number", header: "#", width: 48, className: "text-right" },
-  { key: "title", header: "Title", width: 360 },
-  { key: "reservedOn", header: "Reserved on", width: 128 },
-  { key: "state", header: "State", width: 300 },
+  { key: "number", header: "#", className: "text-right" },
+  { key: "title", header: "Title" },
+  { key: "reservedOn", header: "Reserved on" },
+  { key: "state", header: "State" },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
-    width: 136,
   },
 ];
 

@@ -12,6 +12,7 @@ export type Language = components["schemas"]["Language"];
 export type NewTitle = components["schemas"]["NewTitle"];
 export type TitleCreated = components["schemas"]["TitleCreated"];
 export type TitleSearch = components["schemas"]["TitleSearch"];
+export type TitleAdvancedSearch = components["schemas"]["TitleAdvancedSearch"];
 export type TitleSearchResult = components["schemas"]["TitleSearchResult"];
 export type TitleListEntry = components["schemas"]["TitleListEntry"];
 export type NewCopy = components["schemas"]["NewCopy"];
