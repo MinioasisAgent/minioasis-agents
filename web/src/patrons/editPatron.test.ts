@@ -50,6 +50,8 @@ const record: PatronRecord = {
   country: "Malaysia",
   note: "Prefers large print",
   expired: false,
+  nextPatronTypeId: null,
+  nextPatronTypeFrom: null,
 };
 
 /** A patron migrated into Koha, with only some values. */
