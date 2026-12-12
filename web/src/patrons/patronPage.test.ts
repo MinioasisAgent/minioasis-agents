@@ -1,12 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { emptyForm, type PatronFormValues } from "./addPatronForm";
-import {
-  isPatronRecord,
-  type PatronGroup,
-  type PatronRecord,
-  type PatronType,
-} from "./answers";
+import { emptyForm, type PatronDetailsValues } from "./addPatronForm";
+import { isPatronRecord, type PatronRecord, type PatronType } from "./answers";
 import {
   canSave,
   closeEditAnswer,
@@ -33,7 +28,6 @@ const record: PatronRecord = {
   dateEnrolled: "2026-12-04",
   expiryDate: "2027-06-30",
   patronTypeId: "ADULT",
-  groupId: "FAMILY",
   gender: "female",
   ic: "900101011234",
   mobile: "0123456789",
@@ -60,8 +54,8 @@ const adult: PatronType = {
   finePerDay: 0.2,
   reservationsAllowed: 5,
   pickupDays: 3,
+  newMembershipEnd: "2027-12-11",
 };
-const family: PatronGroup = { id: "FAMILY", name: "Family" };
 
 describe("the summary card (step 1)", () => {
   test("the title is the last name, the first name, and the Chinese name", () => {
@@ -82,27 +76,24 @@ describe("the summary card (step 1)", () => {
     ).toBe("Patron");
   });
 
-  test("shows the card, the name, the registration and expiration dates, the patron type and group by name, and the note", () => {
+  test("shows the card, the name, the registration and expiration dates, the patron type by name, and the note, without a group (brief 028, step 6)", () => {
     expect(
-      patronSummary(
-        { ...record, note: "Prefers large print.\nCall first." },
-        [adult],
-        [family],
-      ),
+      patronSummary({ ...record, note: "Prefers large print.\nCall first." }, [
+        adult,
+      ]),
     ).toEqual({
       card: "0123",
       name: "Tan, Mei Ling 陈美玲",
       registrationDate: "2026-12-04",
       expirationDate: "2027-06-30",
       patronType: "Adult",
-      group: "Family",
       note: "Prefers large print.\nCall first.",
     });
   });
 
   test("the card number has at least four digits", () => {
     expect(
-      patronSummary({ ...record, cardNumber: "12345" }, [adult], [family]).card,
+      patronSummary({ ...record, cardNumber: "12345" }, [adult]).card,
     ).toBe("12345");
   });
 
@@ -116,11 +107,9 @@ describe("the summary card (step 1)", () => {
         chineseName: null,
         dateEnrolled: null,
         patronTypeId: null,
-        groupId: null,
         note: "",
       },
       [adult],
-      [family],
     );
 
     expect(summary).toEqual({
@@ -129,16 +118,12 @@ describe("the summary card (step 1)", () => {
       registrationDate: "—",
       expirationDate: "2027-06-30",
       patronType: "—",
-      group: "—",
       note: "—",
     });
   });
 
-  test("a patron type or group that is not in its list is shown by its code", () => {
-    const summary = patronSummary(record, [], []);
-
-    expect(summary.patronType).toBe("ADULT");
-    expect(summary.group).toBe("FAMILY");
+  test("a patron type that is not in its list is shown by its code", () => {
+    expect(patronSummary(record, []).patronType).toBe("ADULT");
   });
 
   test("a record without Koha's expired value is no usable answer", () => {
@@ -262,8 +247,8 @@ describe("a refused save names its field (step 7)", () => {
 describe("the answer to a save (step 3, brief 017, steps 6 and 7, and brief 009, step 8)", () => {
   // What the fields hold when staff press Save changes: one field differs
   // from the record.
-  const typed: PatronFormValues = {
-    ...emptyForm("2026-12-04"),
+  const typed: PatronDetailsValues = {
+    ...emptyForm(),
     firstName: "Mei Ling",
     lastName: "Tan",
     ic: "900101011234",

@@ -15,7 +15,11 @@ import {
   ChangePatronTypeForm,
 } from "@/patronTypes/PatronTypeForms";
 import { loadPatronTypes } from "@/patronTypes/patronTypeApi";
-import { shownAmount, shownCount } from "@/patronTypes/patronTypes";
+import {
+  shownAmount,
+  shownCount,
+  shownMembership,
+} from "@/patronTypes/patronTypes";
 import {
   loadingList,
   nextList,
@@ -166,11 +170,7 @@ const patronTypeColumns: TableColumn[] = [
     header: "Enrolment fee",
     className: right,
   },
-  {
-    key: "membershipMonths",
-    header: "Membership (months)",
-    className: right,
-  },
+  { key: "membershipMonths", header: "Membership" },
   { key: "loanDays", header: "Loan days", className: right },
   { key: "renewals", header: "Renewals", className: right },
   { key: "renewalDays", header: "Renewal days", className: right },
@@ -212,9 +212,7 @@ export function PatronTypesTable({
             <TableCell className={number}>
               {shownAmount(type.enrolmentFee)}
             </TableCell>
-            <TableCell className={number}>
-              {shownCount(type.membershipMonths)}
-            </TableCell>
+            <TableCell>{shownMembership(type.membershipMonths)}</TableCell>
             <TableCell className={number}>
               {shownCount(type.loanDays)}
             </TableCell>

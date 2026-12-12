@@ -147,7 +147,7 @@ describe("a filled box (brief 025, part 3)", () => {
         city: "  Ipoh ",
         state: "   ",
         note: "",
-        groupId: undefined,
+        patronTypeId: undefined,
       }),
     ).toEqual({ city: "Ipoh" });
   });

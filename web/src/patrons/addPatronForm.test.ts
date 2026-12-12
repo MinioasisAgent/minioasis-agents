@@ -1,32 +1,32 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import type { PatronGroup, PatronType } from "./answers";
+import type { PatronType } from "./answers";
 import {
   chosenFee,
+  chosenMembership,
   countryChoices,
+  detailsOrder,
   emptyForm,
   fieldOfFailure,
   focusAfterFailedAdd,
   formListsState,
   formOrder,
   listChoices,
-  localDate,
   patronFormProblems,
   newPatronRequest,
-  noGroupsMessage,
   noPatronTypesMessage,
+  patronUpdateRequest,
   requiredMessage,
   stateChoices,
-  valuesAfterChange,
   type PatronField,
   type PatronFormValues,
 } from "./addPatronForm";
 
-// The literal texts of brief 005, part 3, so that a change of wording fails.
-// Brief 024, step 4, renamed the dates in the first.
-const expiryDateMessage =
-  "Expiration date must be a valid date later than Registration date.";
+// The literal texts of brief 005, part 3, and brief 028, part 2, step 5, so
+// that a change of wording fails.
+const unusableMessage =
+  "This patron type has no usable membership length. Ask the maintainer.";
 const icMessage = "The IC must have from 1 to 32 letters and digits.";
 const emailMessage = "The email must be a valid email address.";
 const noteMessage =
@@ -37,10 +37,7 @@ const filled: PatronFormValues = {
   firstName: "Mei Ling",
   lastName: "Tan",
   chineseName: "",
-  dateEnrolled: "2026-12-04",
-  expiryDate: "2027-12-04",
   patronTypeId: "M3",
-  groupId: "FAMILY",
   gender: "female",
   ic: "900101-01-1234",
   mobile: "012-345 6789",
@@ -54,16 +51,39 @@ const filled: PatronFormValues = {
   note: "",
 };
 
-test("localDate is the browser's own date, as YYYY-MM-DD", () => {
-  expect(localDate(new Date(2026, 11, 4, 23, 59))).toBe("2026-12-04");
-  expect(localDate(new Date(2027, 0, 1, 0, 0))).toBe("2027-01-01");
+const type = (
+  id: string,
+  enrolmentFee: number,
+  membership: Pick<PatronType, "membershipMonths" | "newMembershipEnd"> = {
+    membershipMonths: null,
+    newMembershipEnd: null,
+  },
+): PatronType => ({
+  id,
+  name: id,
+  enrolmentFee,
+  bookLimit: null,
+  loanDays: null,
+  renewals: null,
+  renewalDays: null,
+  finePerDay: null,
+  reservationsAllowed: null,
+  pickupDays: null,
+  ...membership,
 });
+const yearly = { membershipMonths: 12, newMembershipEnd: "2027-12-11" };
+const monthly = { membershipMonths: 1, newMembershipEnd: "2027-01-10" };
+/** The patron types that the form offers: M3 is the type of `filled`. */
+const types = [
+  type("M3", 10, yearly),
+  type("MONTH", 2, monthly),
+  type("ODD", 5, { membershipMonths: 3, newMembershipEnd: null }),
+];
 
-test("an empty form has Registration date filled in with today's date, Country with Malaysia, and nothing else", () => {
-  const form = emptyForm("2026-12-04");
-  const filledIn = ["dateEnrolled", "country"];
+test("an empty form has Country filled in with Malaysia, and nothing else", () => {
+  const form = emptyForm();
+  const filledIn = ["country"];
 
-  expect(form.dateEnrolled).toBe("2026-12-04");
   // Brief 024, step 7: State starts with "—", Country with "Malaysia".
   expect(form.state).toBe("");
   expect(form.country).toBe("Malaysia");
@@ -134,33 +154,37 @@ describe("the lists State and Country (brief 024, steps 6 to 8)", () => {
 
 describe("patronFormProblems", () => {
   test("a form filled in as staff do has no problem", () => {
-    expect(patronFormProblems(filled)).toEqual({});
+    expect(patronFormProblems(filled, types)).toEqual({});
     expect(
-      patronFormProblems({
-        ...filled,
-        ic: " 900101-01-1234 ",
-        email: "mei.ling@example.com",
-        note: "Paid in cash",
-        mobile: "012-345 6789 (home)",
-      }),
+      patronFormProblems(
+        {
+          ...filled,
+          ic: " 900101-01-1234 ",
+          email: "mei.ling@example.com",
+          note: "Paid in cash",
+          mobile: "012-345 6789 (home)",
+        },
+        types,
+      ),
     ).toEqual({});
   });
 
   test("names every problem at once, each with its own message", () => {
     expect(
-      patronFormProblems({
-        ...emptyForm("2026-12-04"),
-        firstName: "   ",
-        ic: "9001-01!",
-        email: "mei@",
-        note: "<b>",
-      }),
+      patronFormProblems(
+        {
+          ...emptyForm(),
+          firstName: "   ",
+          ic: "9001-01!",
+          email: "mei@",
+          note: "<b>",
+        },
+        types,
+      ),
     ).toEqual({
       firstName: requiredMessage,
       lastName: requiredMessage,
-      expiryDate: requiredMessage,
       patronTypeId: requiredMessage,
-      groupId: requiredMessage,
       gender: requiredMessage,
       ic: icMessage,
       mobile: requiredMessage,
@@ -172,15 +196,12 @@ describe("patronFormProblems", () => {
   test.each<PatronField>([
     "firstName",
     "lastName",
-    "dateEnrolled",
-    "expiryDate",
     "patronTypeId",
-    "groupId",
     "gender",
     "ic",
     "mobile",
   ])("the required field %s, when empty, is required", (field) => {
-    expect(patronFormProblems({ ...filled, [field]: "" })).toEqual({
+    expect(patronFormProblems({ ...filled, [field]: "" }, types)).toEqual({
       [field]: requiredMessage,
     });
   });
@@ -188,9 +209,11 @@ describe("patronFormProblems", () => {
   test.each<PatronField>(["firstName", "lastName", "ic", "mobile"])(
     "the text field %s of white space only is empty, as in the backend",
     (field) => {
-      expect(patronFormProblems({ ...filled, [field]: " \t " })).toEqual({
-        [field]: requiredMessage,
-      });
+      expect(patronFormProblems({ ...filled, [field]: " \t " }, types)).toEqual(
+        {
+          [field]: requiredMessage,
+        },
+      );
     },
   );
 
@@ -205,46 +228,26 @@ describe("patronFormProblems", () => {
     "country",
     "note",
   ])("the optional field %s may be empty", (field) => {
-    expect(patronFormProblems({ ...filled, [field]: "" })).toEqual({});
+    expect(patronFormProblems({ ...filled, [field]: "" }, types)).toEqual({});
   });
 
-  test("the patron type and the group are required while their lists have not arrived (brief 005, step 5)", () => {
-    // Until the lists arrive, the two lists hold only their placeholder, "".
-    const problems = patronFormProblems({
-      ...filled,
-      patronTypeId: "",
-      groupId: "",
+  test("the patron type is required while its list has not arrived (brief 005, step 5)", () => {
+    // Until the list arrives, it holds only its placeholder, "".
+    expect(patronFormProblems({ ...filled, patronTypeId: "" }, [])).toEqual({
+      patronTypeId: requiredMessage,
     });
-    expect(problems.patronTypeId).toBe(requiredMessage);
-    expect(problems.groupId).toBe(requiredMessage);
   });
 
-  test.each([
-    ["on the same day as", "2026-12-04", true],
-    ["a day before", "2026-12-03", true],
-    ["a year before", "2025-12-05", true],
-    ["a day after", "2026-12-05", false],
-  ])(
-    "an Expiration date %s Registration date is refused: %s",
-    (_, expiryDate, refused) => {
-      expect(
-        patronFormProblems({
-          ...filled,
-          dateEnrolled: "2026-12-04",
-          expiryDate,
-        }).expiryDate,
-      ).toBe(refused ? expiryDateMessage : undefined);
-    },
-  );
-
-  test("Expiration date is not compared while Registration date is empty", () => {
+  test("a patron type of 1 month or 1 year has no problem (brief 028, step 5)", () => {
     expect(
-      patronFormProblems({
-        ...filled,
-        dateEnrolled: "",
-        expiryDate: "2020-01-01",
-      }),
-    ).toEqual({ dateEnrolled: requiredMessage });
+      patronFormProblems({ ...filled, patronTypeId: "MONTH" }, types),
+    ).toEqual({});
+  });
+
+  test("a patron type without a usable membership length keeps Add patron disabled, with its line (brief 028, step 5)", () => {
+    expect(
+      patronFormProblems({ ...filled, patronTypeId: "ODD" }, types),
+    ).toEqual({ patronTypeId: unusableMessage });
   });
 
   test.each([
@@ -263,19 +266,21 @@ describe("patronFormProblems", () => {
     ["with a letter that is not ASCII", "Ä123", false],
     ["with a non-breaking space", "900101\u00a001", false],
   ])("an IC %s is valid: %s", (_, ic, valid) => {
-    expect(patronFormProblems({ ...filled, ic }).ic).toBe(
+    expect(patronFormProblems({ ...filled, ic }, types).ic).toBe(
       valid ? undefined : icMessage,
     );
   });
 
   test("a mobile number of 32 characters is valid, and of 33 is not", () => {
-    expect(patronFormProblems({ ...filled, mobile: "1".repeat(32) })).toEqual(
-      {},
-    );
     expect(
-      patronFormProblems({ ...filled, mobile: ` ${"1".repeat(32)} ` }),
+      patronFormProblems({ ...filled, mobile: "1".repeat(32) }, types),
     ).toEqual({});
-    expect(patronFormProblems({ ...filled, mobile: "1".repeat(33) })).toEqual({
+    expect(
+      patronFormProblems({ ...filled, mobile: ` ${"1".repeat(32)} ` }, types),
+    ).toEqual({});
+    expect(
+      patronFormProblems({ ...filled, mobile: "1".repeat(33) }, types),
+    ).toEqual({
       mobile: mobileMessage,
     });
   });
@@ -289,7 +294,7 @@ describe("patronFormProblems", () => {
     ["two @", "mei@ling@example.com", false],
     ["a space inside", "mei ling@example.com", false],
   ])("an email with %s is valid: %s", (_, email, valid) => {
-    expect(patronFormProblems({ ...filled, email }).email).toBe(
+    expect(patronFormProblems({ ...filled, email }, types).email).toBe(
       valid ? undefined : emailMessage,
     );
   });
@@ -299,73 +304,19 @@ describe("patronFormProblems", () => {
     [">", "a > b", false],
     ["neither", "Paid 30.00 & owes nothing", true],
   ])("a note with %s is valid: %s", (_, note, valid) => {
-    expect(patronFormProblems({ ...filled, note }).note).toBe(
+    expect(patronFormProblems({ ...filled, note }, types).note).toBe(
       valid ? undefined : noteMessage,
     );
   });
 
   test("the order of the form is every field, in the order of brief 003, part 2, step 1", () => {
-    expect(formOrder).toEqual(Object.keys(emptyForm("")));
+    expect(formOrder).toEqual(Object.keys(emptyForm()));
   });
-});
 
-describe("valuesAfterChange", () => {
-  const twelveMonths: PatronType = {
-    id: "ADULT",
-    name: "Adult",
-    enrolmentFee: 10,
-    membershipMonths: 12,
-    bookLimit: 5,
-    loanDays: 14,
-    renewals: 2,
-    renewalDays: 14,
-    finePerDay: 0.2,
-    reservationsAllowed: 5,
-    pickupDays: 3,
-  };
-
-  test("a change that the form makes itself is checked again at once (FE-007)", () => {
-    // Staff had typed an Expiry date on the same day as Date enrolled.
-    const before = { ...filled, patronTypeId: "", expiryDate: "2026-12-04" };
-    expect(patronFormProblems(before).expiryDate).toBe(expiryDateMessage);
-
-    // Choosing the patron type sets Expiry date, and its message goes.
-    const after = valuesAfterChange(
-      before,
-      "patronTypeId",
-      "ADULT",
-      [twelveMonths],
-      { sending: false, patronTypeSetsExpiry: true },
+  test("the Edit dialog has every field but the patron type (brief 028, step 6)", () => {
+    expect(detailsOrder).toEqual(
+      formOrder.filter((field) => field !== "patronTypeId"),
     );
-    expect(after.expiryDate).toBe("2027-12-04");
-    expect(patronFormProblems(after)).toEqual({});
-  });
-
-  test("nothing changes while the form waits for an answer (brief 005, step 6)", () => {
-    expect(
-      valuesAfterChange(filled, "patronTypeId", "ADULT", [twelveMonths], {
-        sending: true,
-        patronTypeSetsExpiry: true,
-      }),
-    ).toBe(filled);
-    expect(
-      valuesAfterChange(filled, "firstName", "Ali", [], {
-        sending: true,
-        patronTypeSetsExpiry: true,
-      }),
-    ).toBe(filled);
-  });
-
-  test("a change of a text field changes that field only", () => {
-    expect(
-      valuesAfterChange(filled, "firstName", "Ali", [], {
-        sending: false,
-        patronTypeSetsExpiry: true,
-      }),
-    ).toEqual({
-      ...filled,
-      firstName: "Ali",
-    });
   });
 });
 
@@ -374,13 +325,23 @@ describe("newPatronRequest", () => {
     expect(newPatronRequest({ ...filled, firstName: "  Mei Ling  " })).toEqual({
       firstName: "  Mei Ling  ",
       lastName: "Tan",
-      dateEnrolled: "2026-12-04",
-      expiryDate: "2027-12-04",
       patronTypeId: "M3",
-      groupId: "FAMILY",
       gender: "female",
       ic: "900101-01-1234",
       mobile: "012-345 6789",
+    });
+  });
+
+  test("the edit request is the same without the patron type (brief 028, part 3)", () => {
+    const { patronTypeId, ...details } = { ...filled, note: "Paid" };
+    expect(patronTypeId).toBe("M3");
+    expect(patronUpdateRequest(details)).toEqual({
+      firstName: "Mei Ling",
+      lastName: "Tan",
+      gender: "female",
+      ic: "900101-01-1234",
+      mobile: "012-345 6789",
+      note: "Paid",
     });
   });
 
@@ -425,10 +386,8 @@ describe("fieldOfFailure", () => {
     ["patrons.invalid_first_name", "firstName"],
     ["patrons.invalid_last_name", "lastName"],
     ["patrons.invalid_chinese_name", "chineseName"],
-    ["patrons.invalid_date_enrolled", "dateEnrolled"],
-    ["patrons.invalid_expiry_date", "expiryDate"],
     ["patrons.invalid_patron_type", "patronTypeId"],
-    ["patrons.invalid_group", "groupId"],
+    ["patrons.unusable_membership_length", "patronTypeId"],
     ["patrons.invalid_gender", "gender"],
     ["patrons.invalid_ic", "ic"],
     ["patrons.invalid_mobile", "mobile"],
@@ -468,20 +427,6 @@ describe("fieldOfFailure", () => {
   });
 });
 
-const type = (id: string, enrolmentFee: number): PatronType => ({
-  id,
-  name: id,
-  enrolmentFee,
-  membershipMonths: null,
-  bookLimit: null,
-  loanDays: null,
-  renewals: null,
-  renewalDays: null,
-  finePerDay: null,
-  reservationsAllowed: null,
-  pickupDays: null,
-});
-const group: PatronGroup = { id: "FAMILY", name: "Family" };
 const masked: Failure = { kind: "internal", status: 503, traceId: "t1" };
 const forbidden: Failure = {
   kind: "problem",
@@ -492,61 +437,59 @@ const ok = <T>(data: T): Outcome<T> => ({ ok: true, data });
 const failed = <T>(failure: Failure): Outcome<T> => ({ ok: false, failure });
 
 describe("formListsState", () => {
-  test("both lists with entries show the form", () => {
-    expect(formListsState(ok([type("M3", 10)]), ok([group]))).toEqual({
+  test("a list with entries shows the form", () => {
+    expect(formListsState(ok([type("M3", 10)]))).toEqual({
       kind: "ready",
       patronTypes: [type("M3", 10)],
-      groups: [group],
     });
   });
 
-  test("a failure of the patron types shows that failure", () => {
-    expect(formListsState(failed(masked), ok([group]))).toEqual({
+  test("a failure of the list shows that failure", () => {
+    expect(formListsState(failed(masked))).toEqual({
       kind: "failed",
       failure: masked,
     });
-  });
-
-  test("a failure of the groups shows that failure", () => {
-    expect(formListsState(ok([type("M3", 0)]), failed(forbidden))).toEqual({
-      kind: "failed",
-      failure: forbidden,
-    });
-  });
-
-  test("when both fail, the patron types' failure shows", () => {
-    expect(formListsState(failed(masked), failed(forbidden))).toEqual({
-      kind: "failed",
-      failure: masked,
-    });
-  });
-
-  test("a failure comes before an empty list", () => {
-    expect(formListsState(ok([]), failed(forbidden))).toEqual({
+    expect(formListsState(failed(forbidden))).toEqual({
       kind: "failed",
       failure: forbidden,
     });
   });
 
   test("no patron types shows its message", () => {
-    expect(formListsState(ok([]), ok([group]))).toEqual({
-      kind: "empty",
-      message: "No patron types are set up in Koha. Ask the maintainer.",
-    });
-  });
-
-  test("no groups shows its message", () => {
-    expect(formListsState(ok([type("M3", 0)]), ok([]))).toEqual({
-      kind: "empty",
-      message: noGroupsMessage,
-    });
-  });
-
-  test("when both are empty, the patron types' message shows", () => {
-    expect(formListsState(ok([]), ok([]))).toEqual({
+    expect(formListsState(ok([]))).toEqual({
       kind: "empty",
       message: noPatronTypesMessage,
     });
+    expect(noPatronTypesMessage).toBe(
+      "No patron types are set up in Koha. Ask the maintainer.",
+    );
+  });
+});
+
+describe("chosenMembership (brief 028, part 2, step 5)", () => {
+  test("is undefined while no patron type is chosen", () => {
+    expect(chosenMembership(types, "")).toBeUndefined();
+  });
+
+  test("shows the backend's expiration date, as it gives it, and the length", () => {
+    expect(chosenMembership(types, "M3")).toEqual({
+      kind: "usable",
+      line: "Membership: from today to 2027-12-11 (1 year)",
+    });
+    expect(chosenMembership(types, "MONTH")).toEqual({
+      kind: "usable",
+      line: "Membership: from today to 2027-01-10 (1 month)",
+    });
+  });
+
+  test("a type without an expiration date from the backend is not usable", () => {
+    expect(chosenMembership(types, "ODD")).toEqual({ kind: "unusable" });
+    expect(
+      chosenMembership(
+        [type("M3", 0, { membershipMonths: 12, newMembershipEnd: null })],
+        "M3",
+      ),
+    ).toEqual({ kind: "unusable" });
   });
 });
 
