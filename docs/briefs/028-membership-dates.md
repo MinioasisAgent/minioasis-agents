@@ -6,7 +6,7 @@
 - **Status:** draft
 - **Size:** normal. The feature writes to Koha when staff add a patron, edit a patron, or add a patron type, so it is not small. It is not risky, because each of these actions still makes one write to Koha, as before.
 - **Changes data in Koha:** yes
-- **Related:** brief 003 (add a patron), brief 004 (patron types), brief 009 and brief 017 (edit a patron), brief 016 and brief 025 (the Patrons list and its advanced search), brief 020 (the summary card). Brief 029 adds upgrade and renewal, which are the only ways to change a patron's type and dates after this brief. Brief 030 adds the deposit and the statuses.
+- **Related:** brief 003 (add a patron), brief 004 (patron types), brief 009 and brief 017 (edit a patron), brief 016 and brief 025 (the Patrons list and its advanced search), brief 020 (the summary card), brief 024 (the names and texts of the two dates). Brief 029 adds upgrade and renewal, which are the only ways to change a patron's type and dates after this brief. Brief 030 adds the deposit and the statuses.
 
 ## 1. Goal
 
@@ -33,7 +33,7 @@ Minioasis calculates a patron's membership dates from the patron type, and staff
 - `updatePatron`: the request schema becomes `PatronUpdate`, which is `NewPatron` without `patronTypeId`.
 - `getPatron`: `PatronRecord` loses `groupId`.
 - `searchPatrons`: `PatronAdvancedSearch` loses `groupId`.
-- `listPatronGroups` and the schema `PatronGroup` are removed, and so is the code `patrons.invalid_group`.
+- `listPatronGroups` and the schema `PatronGroup` are removed. The codes `patrons.invalid_group`, `patrons.invalid_date_enrolled`, and `patrons.invalid_expiry_date` are removed, and `updatePatron` no longer answers `patrons.invalid_patron_type`.
 
 **Error codes and texts.**
 
@@ -63,7 +63,7 @@ Minioasis calculates a patron's membership dates from the patron type, and staff
 
 1. **A membership is 30 or 365 days, with both ends included** (tundx, 2026-12-12). Reason: Koha counts only whole calendar months or a fixed end date (`Koha/Patron/Category.pm`, `get_expiry_date`, at `v26.11.00`), and tundx wants fixed lengths. Koha treats the expiration date as a day on which the patron can still borrow (`Koha/Patron.pm`, `is_expired`: a patron is expired only when the expiration date is before today), which matches "both ends included". Consequence: Minioasis, not Koha, calculates the expiration date.
 2. **The only lengths are 1 month and 1 year** (tundx, 2026-12-12, decision card). Reason: tundx's upgrade rules (brief 029) are written for monthly and yearly types. Consequence: the length stays in Koha's `enrolment_period` as 1 or 12, and no new storage is needed.
-3. **The type and the dates cannot be edited after the add** (tundx, 2026-12-12). Reason: the dates follow from the type, and only an upgrade or a renewal (brief 029) may change them. Consequence: the edit sends Koha's stored values back unchanged (rule 4), because Koha's `PUT /patrons/{patron_id}` replaces the whole record. Migrated patrons keep their imported dates.
+3. **The type and the dates cannot be edited after the add** (tundx, 2026-12-12). Reason: the dates follow from the type, and only an upgrade or a renewal (brief 029) may change them. Consequence: the edit sends Koha's stored values back unchanged (rule 4), because it sends every field of the record (brief 009). Migrated patrons keep their imported dates.
 4. **The fine per day is fixed once set** (tundx, 2026-12-12). Reason: Koha charges the rate that the patron type has on the day a book is returned (`C4/Overdues.pm`, `CalcFine`, with the rules read at the return), so a change would alter the fines of every book already on loan. Koha cannot lock the rule, so the maintainer must not change it in Koha (`koha-config.md`, section 12). Consequence: a different rate needs a new patron type.
 5. **The group is removed** (tundx, 2026-12-12). Minioasis neither shows nor writes `statistics_1`. The values already stored in Koha stay unchanged and unused, and the maintainer may delete the values of `Bsort1` after the transfer.
 6. **The backend calculates the dates; the frontend only shows them.** Reason: the dates are a library rule, which belongs in the backend (`AR-001`). `newMembershipEnd` lets the form show the date before the add without a calculation of its own. If the form stays open past midnight, the shown date is one day early, and the patron's page shows the stored date after the add.
