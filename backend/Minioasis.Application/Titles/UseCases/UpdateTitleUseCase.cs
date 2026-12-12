@@ -1,3 +1,5 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
@@ -12,13 +14,15 @@ namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
 /// Edits a title (brief 014, <c>updateTitle</c>): checks the number and every field as add title does, reads the two
-/// lists and the record, saves the record with only Minioasis's own fields changed, and then gives every copy whose
+/// lists and the record, checks the publisher against the publisher list unless the record holds it now (brief 026,
+/// rule 5), saves the record with only Minioasis's own fields changed, and then gives every copy whose
 /// material type differs the title's material type, one copy after another. Each write is sent one time and never
 /// again (rule 8). Saving the same values again completes the copies that a failure left out (rule 4).
 /// </summary>
 internal sealed class UpdateTitleUseCase(
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
+    IFindCatalogueEntryGateway catalogueEntries,
     IUpdateTitleGateway titles) : IUpdateTitleUseCase
 {
     public async Task<ApplicationResult<TitleChangedResponse>> ExecuteAsync(
@@ -75,6 +79,28 @@ internal sealed class UpdateTitleUseCase(
         if (title.LanguageId is not null && !IsListedOrKept(languageList.Entries, title.LanguageId, current.LanguageId))
         {
             return Failure(TitleErrorDefinitions.InvalidLanguage);
+        }
+
+        // Brief 026, rule 5: the publisher that the record holds now is kept as it is, so the list is read only for
+        // another publisher.
+        if (title.Publisher is not null && TitleRules.IsHeld(title.Publisher, current.Publisher))
+        {
+            title = title.WithPublisher(current.Publisher!.Trim());
+        }
+        else if (title.Publisher is not null)
+        {
+            var publisher = await TitleRules.ListedNameAsync(
+                catalogueEntries,
+                CatalogueList.Publishers,
+                title.Publisher,
+                TitleErrorDefinitions.InvalidPublisher,
+                cancellationToken);
+            if (!publisher.IsListed)
+            {
+                return Failure(publisher.Error);
+            }
+
+            title = title.WithPublisher(publisher.Name);
         }
 
         var saved = await titles.UpdateTitleAsync(titleId, read.Record, title, cancellationToken);

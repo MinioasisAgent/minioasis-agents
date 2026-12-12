@@ -5,8 +5,6 @@ using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Results;
 using Minioasis.Koha.Authentication.Exceptions;
-using Minioasis.Koha.Generated.Biblios;
-using Minioasis.Koha.Generated.Biblios.Contracts;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
@@ -17,43 +15,81 @@ using System.Text.Json;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads one title from Koha as MARC-in-JSON (<c>getBiblio</c>), then its items (<c>getBiblioItems</c>), and
-/// translates Koha's answers into an outcome (brief 013, rules 8 and 10; ER-010).
+/// Reads one title from Koha with three requests, and translates Koha's answers into an outcome (brief 013, rules 8 and
+/// 10; brief 027; ER-010): the record as MARC-in-JSON (<c>getBiblio</c>), the record again as JSON for its
+/// <c>timestamp</c> (<c>getBiblio</c>), and its items with their statuses (<c>getBiblioItems</c>).
 /// </summary>
 /// <remarks>
-/// The request for the record is built here and not by a generated client, because Koha's contract gives
-/// <c>getBiblio</c> no response schema. It goes through the same <see cref="HttpClient"/> and handlers as the
-/// generated clients, to the path of <c>getBiblio</c> in <c>contracts/official_koha_openapi.json</c> (brief 013,
-/// part 3; EX-001).
+/// The requests are built here and not by a generated client, because Koha's contract gives <c>getBiblio</c> no
+/// response schema, and because the generated <c>getBiblioItems</c> cannot send <c>x-koha-embed</c>, which
+/// <c>backend/nswag.json</c> excludes. They go through the same <see cref="HttpClient"/> and handlers as the generated
+/// clients, to the paths and with the parameters of <c>getBiblio</c> and <c>getBiblioItems</c> in
+/// <c>contracts/official_koha_openapi.json</c> (EX-001). Koha computes an item's <c>_status</c> only on
+/// <c>getBiblioItems</c> with <c>x-koha-embed: _status</c> (test Koha, 26.11, 2026-12-11; brief 027, decision 1).
 /// </remarks>
 internal sealed partial class KohaGetTitleAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaGetTitleAdapter> logger) : IGetTitleGateway
 {
+    private const string Json = "application/json";
+    private const string EmbedHeader = "x-koha-embed";
+    private const string StatusEmbed = "_status";
+
     /// <summary>Koha's page size that returns every entry; Koha otherwise returns 20 (brief 013, part 3).</summary>
-    private const int EveryEntry = -1;
+    private const string EveryEntry = "_per_page=-1";
 
     public async Task<GetTitleGatewayResult> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(titleId);
 
+        var biblio = "biblios/" + titleId.Value.ToString(CultureInfo.InvariantCulture);
         try
         {
-            var (outcome, title, status) = await GetRecordAsync(titleId, cancellationToken);
-            if (title is null)
+            StoredTitle title;
+            var (status, answer) = await GetAsync(biblio, KohaMarcTitleRecord.MediaType, embed: null, cancellationToken);
+            using (answer)
             {
-                return Failed(outcome, status);
+                if (status != 200)
+                {
+                    return Failed(Translate(status, HasNotFoundCode(answer)), status);
+                }
+
+                if (answer is null || KohaMarcTitleRecord.Read(answer.RootElement) is not { } record)
+                {
+                    return Failed(GetTitleOutcome.InvalidResponse, status);
+                }
+
+                title = record;
             }
 
-            var copies = await GetCopiesAsync(titleId, cancellationToken);
-            return copies is null
-                ? Failed(GetTitleOutcome.InvalidResponse, statusCode: 200)
-                : GetTitleGatewayResult.Found(title, copies);
-        }
-        catch (KohaServiceException exception)
-        {
-            return Failed(Translate(exception.StatusCode, IsNotFound(exception)), exception.StatusCode);
+            DateTimeOffset? lastModified;
+            (status, answer) = await GetAsync(biblio, Json, embed: null, cancellationToken);
+            using (answer)
+            {
+                if (status != 200)
+                {
+                    return Failed(Translate(status, HasNotFoundCode(answer)), status);
+                }
+
+                if (!TryReadLastModified(answer, out lastModified))
+                {
+                    return Failed(GetTitleOutcome.InvalidResponse, status);
+                }
+            }
+
+            (status, answer) = await GetAsync($"{biblio}/items?{EveryEntry}", Json, StatusEmbed, cancellationToken);
+            using (answer)
+            {
+                if (status != 200)
+                {
+                    return Failed(Translate(status, HasNotFoundCode(answer)), status);
+                }
+
+                return ReadCopies(answer) is { } copies
+                    ? GetTitleGatewayResult.Found(title, lastModified, copies)
+                    : Failed(GetTitleOutcome.InvalidResponse, status);
+            }
         }
         catch (KohaAuthenticationException)
         {
@@ -81,69 +117,115 @@ internal sealed partial class KohaGetTitleAdapter(
         _ => GetTitleOutcome.InvalidResponse,
     };
 
-    private async Task<(GetTitleOutcome Outcome, StoredTitle? Title, int Status)> GetRecordAsync(
-        TitleId titleId,
+    /// <summary>Koha's status code and its answer as JSON, or <c>null</c> as the answer when it is not JSON.</summary>
+    private async Task<(int Status, JsonDocument? Answer)> GetAsync(
+        string path,
+        string mediaType,
+        string? embed,
         CancellationToken cancellationToken)
     {
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            new Uri(options.Value.ApiBaseAddress, "biblios/" + titleId.Value.ToString(CultureInfo.InvariantCulture)));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(KohaMarcTitleRecord.MediaType));
-
-        using var response = await client.SendAsync(request, cancellationToken);
-        var status = (int)response.StatusCode;
-        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        if (status != 200)
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, path));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(mediaType));
+        if (embed is not null)
         {
-            return (Translate(status, HasNotFoundCode(answer)), null, status);
+            request.Headers.Add(EmbedHeader, embed);
         }
 
-        return answer is not null && KohaMarcTitleRecord.Read(answer.RootElement) is { } title
-            ? (GetTitleOutcome.Found, title, status)
-            : (GetTitleOutcome.InvalidResponse, null, status);
+        using var response = await client.SendAsync(request, cancellationToken);
+        return ((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken));
     }
 
-    /// <summary>Every item of the title, or null when one of them has no positive number.</summary>
-    private async Task<List<StoredCopy>?> GetCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
+    /// <summary>The <c>timestamp</c> of a JSON object, as <see cref="KohaTitleJson.TryReadTimestamp"/> reads it.</summary>
+    private static bool TryReadLastModified(JsonDocument? answer, out DateTimeOffset? lastModified)
     {
-        var client = new GeneratedKohaBiblioClient(httpClientFactory.CreateClient(KohaClientNames.Api))
-        {
-            BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,
-        };
+        lastModified = null;
+        return answer?.RootElement is { ValueKind: JsonValueKind.Object } biblio
+            && KohaTitleJson.TryReadTimestamp(ReadableJson.Properties(biblio), out lastModified);
+    }
 
-        var items = await client.GetBiblioItemsAsync(
-            titleId.Value,
-            _match: null,
-            _order_by: null,
-            _page: null,
-            _per_page: EveryEntry,
-            q: null,
-            x_koha_request_id: null,
-            bookable: null,
-            group_by_status: null,
-            cancellationToken);
-
-        var copies = new List<StoredCopy>();
-        foreach (var item in items)
+    /// <summary>
+    /// Every item of the title, or <c>null</c> when the answer is not a JSON array of items. An item is an object with a
+    /// positive <c>item_id</c>; <c>external_id</c>, <c>callnumber</c>, and <c>acquisition_source</c> are each a string,
+    /// <c>null</c>, or missing; <c>_status</c> is an array of strings, which is kept unchanged and in Koha's order
+    /// (brief 027, rule 1); and the checkouts are read as <see cref="KohaTitleJson.TryReadCheckouts"/> reads them.
+    /// </summary>
+    private static List<CopyWithCirculation>? ReadCopies(JsonDocument? answer)
+    {
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } items)
         {
-            if (item is null || item.Item_id <= 0)
+            return null;
+        }
+
+        var copies = new List<CopyWithCirculation>();
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
             {
                 return null;
             }
 
-            copies.Add(new StoredCopy(item.Item_id, item.External_id, item.Callnumber));
+            var properties = ReadableJson.Properties(item);
+            if (!properties.TryGetValue("item_id", out var itemId)
+                || itemId.ValueKind != JsonValueKind.Number
+                || !itemId.TryGetInt32(out var id)
+                || id <= 0
+                || !TryOptionalText(properties, "external_id", out var barcode)
+                || !TryOptionalText(properties, "callnumber", out var shelfMark)
+                || !TryOptionalText(properties, "acquisition_source", out var source)
+                || ReadStatus(properties) is not { } status
+                || !KohaTitleJson.TryReadCheckouts(properties, out var checkouts))
+            {
+                return null;
+            }
+
+            copies.Add(new CopyWithCirculation(
+                new StoredCopy(id, barcode, shelfMark, KohaCopySource.Read(source)),
+                status,
+                checkouts));
         }
 
         return copies;
     }
 
+    /// <summary>The item's <c>_status</c> when it is an array of strings, otherwise <c>null</c>.</summary>
+    private static List<string>? ReadStatus(IReadOnlyDictionary<string, JsonElement> item)
+    {
+        if (!item.TryGetValue("_status", out var codes) || codes.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var status = new List<string>();
+        foreach (var code in codes.EnumerateArray())
+        {
+            if (ReadableJson.Text(code) is not { } text)
+            {
+                return null;
+            }
+
+            status.Add(text);
+        }
+
+        return status;
+    }
+
+    /// <summary>A string, <c>null</c>, or a missing property. A string that cannot be read as text is not valid.</summary>
+    private static bool TryOptionalText(IReadOnlyDictionary<string, JsonElement> properties, string name, out string? value)
+    {
+        value = null;
+        if (!properties.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        value = ReadableJson.Text(element);
+        return value is not null;
+    }
+
     private static bool HasNotFoundCode(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
         && ReadableJson.Text(ReadableJson.Properties(root), "error_code") == "not_found";
-
-    private static bool IsNotFound(KohaServiceException exception) =>
-        exception is KohaServiceException<Error> { Result.Error_code: "not_found" };
 
     private GetTitleGatewayResult Failed(GetTitleOutcome outcome, int? statusCode)
     {

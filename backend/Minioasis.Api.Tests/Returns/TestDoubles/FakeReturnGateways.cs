@@ -1,8 +1,9 @@
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Members.Models;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Shared.Models;
 using System.Globalization;
 
 namespace Minioasis.Api.Tests.Returns.TestDoubles;
@@ -19,7 +20,7 @@ internal sealed class FakeReturnGateways : IReturnBookGateway, IListRecentReturn
         get; set;
     } = ReturnBookGatewayResult.Returned(Book(reservation: null));
 
-    public ListRecentReturnsGatewayResult Recent { get; set; } = ListRecentReturnsGatewayResult.Listed([]);
+    public ListRecentReturnsGatewayResult Recent { get; set; } = ListRecentReturnsGatewayResult.Listed(0, []);
 
     /// <summary>The number of calls to either gateway, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
@@ -29,8 +30,13 @@ internal sealed class FakeReturnGateways : IReturnBookGateway, IListRecentReturn
         get; private set;
     }
 
+    public ListPage? LastPage
+    {
+        get; private set;
+    }
+
     public static ReturnPatron Patron(int id, string? cardNumber, string? firstName, string? lastName) =>
-        new(MemberId.TryCreate(id, out var memberId) ? memberId : throw new ArgumentOutOfRangeException(nameof(id)), cardNumber, firstName, lastName);
+        new(PatronId.TryCreate(id, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(id)), cardNumber, firstName, lastName);
 
     public static DateTimeOffset At(string text) => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture);
 
@@ -51,9 +57,10 @@ internal sealed class FakeReturnGateways : IReturnBookGateway, IListRecentReturn
         return Task.FromResult(Return);
     }
 
-    public Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(CancellationToken cancellationToken)
+    public Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
+        LastPage = page;
         return Task.FromResult(Recent);
     }
 }

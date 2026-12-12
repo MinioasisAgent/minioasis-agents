@@ -4,14 +4,15 @@ using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Covers.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Covers.UseCases;
 
 public sealed class StoreTitleCoverUseCaseTests
 {
-    private static readonly byte[] Standard = CoverBytes.WebP(204_800, fill: 1);
-    private static readonly byte[] Thumbnail = CoverBytes.WebP(20_480, fill: 2);
+    private static readonly byte[] Standard = WebPBytes.WebP(204_800, fill: 1);
+    private static readonly byte[] Thumbnail = WebPBytes.WebP(20_480, fill: 2);
 
     [Fact]
     public async Task Stores_the_standard_image_then_the_thumbnail_with_their_bytes_unchanged()
@@ -74,8 +75,8 @@ public sealed class StoreTitleCoverUseCaseTests
 
     public static TheoryData<byte[], byte[]> InvalidPhotos => new()
     {
-        { CoverBytes.WebP(204_801), Thumbnail },
-        { Standard, CoverBytes.WebP(20_481) },
+        { WebPBytes.WebP(204_801), Thumbnail },
+        { Standard, WebPBytes.WebP(20_481) },
         { [], Thumbnail },
         { Standard, [] },
         { "not a photo at all"u8.ToArray(), Thumbnail },

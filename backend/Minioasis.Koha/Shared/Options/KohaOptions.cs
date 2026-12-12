@@ -31,7 +31,7 @@ internal sealed class KohaOptions
         get; set;
     }
 
-    /// <summary>The code of the library in Koha that every new member belongs to (brief 003, part 3).</summary>
+    /// <summary>The code of the library in Koha that every new patron belongs to (brief 003, part 3).</summary>
     public string? LibraryId
     {
         get; set;

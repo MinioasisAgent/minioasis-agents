@@ -14,13 +14,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
+import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
+import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { TableBody } from "@/components/ui/table";
 import type { Copy } from "./answers";
 import { CopyListRow } from "./CopyListRow";
 import {
@@ -39,13 +37,41 @@ import {
   reloadsCopies,
   type AddCopyView,
 } from "./titlePage";
-import { copyFieldOfFailure, copyProblems, newCopyRequest } from "./titleForm";
+import {
+  copyFieldOfFailure,
+  copyProblems,
+  newCopyRequest,
+  type CopyRowPart,
+} from "./titleForm";
 
 export const noCopiesText = "No copies yet.";
 
 /**
- * The section "Copies" of the title's page: the list of copies and, below it,
- * the form "Add a copy" (brief 013, part 2, step 10). Each row has "Edit"
+ * The columns of the title's copies, each as wide as its content (FE-009).
+ */
+const copyColumns: TableColumn[] = [
+  { key: "number", header: "#" },
+  { key: "barcode", header: "Barcode" },
+  { key: "shelfMark", header: "Shelf mark" },
+  { key: "source", header: "Source" },
+  // Brief 027, part 2, step 1.
+  { key: "status", header: "Status" },
+  {
+    key: "checkouts",
+    header: "Checkouts",
+    className: "text-right",
+  },
+  { key: "lastCheckout", header: "Last checkout" },
+  {
+    key: "actions",
+    header: <span className="sr-only">Actions</span>,
+  },
+];
+
+/**
+ * The section "Copies" of the title's page: the form "Add a copy" and, below
+ * it, the list of copies (brief 013, part 2, step 10, and brief 019, part 2,
+ * step 11). Each row has "Edit"
  * and "Remove" (brief 014, part 2, steps 4 and 5). `copies` is `undefined`
  * until the title has loaded.
  */
@@ -102,20 +128,16 @@ export function TitleCopies({
   } else {
     // Before the title arrives, the table shows its headings and no row.
     list = (
-      <Table aria-busy={busy || undefined}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Barcode</TableHead>
-            <TableHead>Shelf mark</TableHead>
-            <TableHead>
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
+      <ResizableTable
+        storageKey="titleCopies"
+        columns={copyColumns}
+        aria-busy={busy || undefined}
+      >
         <TableBody>
-          {(copies ?? []).map((copy) => (
+          {(copies ?? []).map((copy, index) => (
             <CopyListRow
               key={copy.id}
+              number={index + 1}
               titleId={titleId}
               copy={copy}
               onSaved={onCopiesChanged}
@@ -127,7 +149,7 @@ export function TitleCopies({
             />
           ))}
         </TableBody>
-      </Table>
+      </ResizableTable>
     );
   }
 
@@ -136,6 +158,9 @@ export function TitleCopies({
       <h2 id={headingId} className="text-section-title">
         Copies
       </h2>
+      {/* Above the list, so that its result never moves down as the list
+          grows (brief 019, part 2, step 11). */}
+      <AddCopyForm titleId={titleId} onCopiesChanged={onCopiesChanged} />
       {removing && (
         <p role="status" className="text-muted-foreground">
           Removing the copy…
@@ -176,7 +201,6 @@ export function TitleCopies({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AddCopyForm titleId={titleId} onCopiesChanged={onCopiesChanged} />
     </section>
   );
 }
@@ -206,6 +230,12 @@ export function CopyRemovalPanel({ view }: { view: CopyRemovalView }) {
 
 type CopyField = "barcode" | "shelfMark";
 
+/**
+ * The form "Add a copy" (brief 013, part 2, step 10), with the Source box of
+ * brief 026, part 2, step 8. After a copy is added, Barcode and Shelf mark
+ * empty, and the form keeps the chosen source, so that staff can scan the
+ * next copy at once.
+ */
 function AddCopyForm({
   titleId,
   onCopiesChanged,
@@ -215,36 +245,35 @@ function AddCopyForm({
 }) {
   const headingId = useId();
   const formId = useId();
-  const [values, setValues] = useState({ barcode: "", shelfMark: "" });
-  // Whether staff have pressed "Add copy": from then on, the form is checked
-  // on every change (brief 005, FE-007).
-  const [pressed, setPressed] = useState(false);
+  const [values, setValues] = useState({
+    barcode: "",
+    shelfMark: "",
+    source: "",
+  });
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
+    () => new Set(),
+  );
   const [view, setView] = useState<AddCopyView>({ kind: "none" });
   const [sending, setSending] = useState(false);
-  const controls = useRef<Partial<Record<CopyField, HTMLInputElement | null>>>(
-    {},
-  );
+  const controls = useRef<
+    Partial<Record<CopyRowPart, HTMLInputElement | null>>
+  >({});
   // Set at once, so that one press is one request (FE-007).
   const sendingNow = useRef(false);
 
-  const problems = pressed
-    ? copyProblems(values.barcode, values.shelfMark)
-    : {};
+  const allProblems = copyProblems(values.barcode, values.shelfMark);
+  const blockedReason = saveBlockedReason({ kind: "add" }, allProblems);
+  const problems = shownProblems(allProblems, changedByStaff, { kind: "add" });
+  const blockedLineId = `${formId}-blocked`;
   const invalidField =
     view.kind === "refused" ? copyFieldOfFailure(view.failure) : undefined;
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sendingNow.current) {
-      return;
-    }
-    setPressed(true);
-    const found = copyProblems(values.barcode, values.shelfMark);
-    const first = (["barcode", "shelfMark"] as const).find(
-      (field) => found[field] !== undefined,
-    );
-    if (first !== undefined) {
-      controls.current[first]?.focus();
+    // The button is disabled while the form cannot save, and then Enter in
+    // a field does not submit the form either.
+    if (sendingNow.current || blockedReason !== undefined) {
       return;
     }
 
@@ -253,7 +282,7 @@ function AddCopyForm({
     setView({ kind: "none" });
     const outcome = await addCopy(
       titleId,
-      newCopyRequest(values.barcode, values.shelfMark),
+      newCopyRequest(values.barcode, values.shelfMark, values.source),
     );
     sendingNow.current = false;
     setSending(false);
@@ -261,9 +290,14 @@ function AddCopyForm({
     const next = addCopyView(outcome);
     setView(next);
     if (next.kind === "added") {
-      // The form empties, and Barcode keeps the focus for the next copy.
-      setValues({ barcode: "", shelfMark: "" });
-      setPressed(false);
+      // Barcode and Shelf mark empty, the source stays, and Barcode keeps
+      // the focus for the next copy.
+      setValues((current) => ({
+        barcode: "",
+        shelfMark: "",
+        source: current.source,
+      }));
+      setChangedByStaff(new Set());
       controls.current.barcode?.focus();
     } else {
       const field =
@@ -281,7 +315,10 @@ function AddCopyForm({
     const problem = problems[name];
     return (
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={id}>{label}</Label>
+        <Label htmlFor={id}>
+          {label}
+          {name === "barcode" && <RequiredMark />}
+        </Label>
         <Input
           ref={(element) => {
             controls.current[name] = element;
@@ -296,6 +333,7 @@ function AddCopyForm({
             const value = event.target.value;
             if (!sendingNow.current) {
               setValues((current) => ({ ...current, [name]: value }));
+              setChangedByStaff((current) => new Set([...current, name]));
             }
           }}
           aria-required={name === "barcode" || undefined}
@@ -314,22 +352,53 @@ function AddCopyForm({
   };
 
   return (
-    <div className="flex max-w-2xl flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <h3 id={headingId} className="text-label">
         Add a copy
       </h3>
+      {/* A barcode field keeps 320px (brief 015, part 2, step 2). */}
       <form
         noValidate
         aria-labelledby={headingId}
         onSubmit={(event) => void submit(event)}
-        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5"
+        className="grid grid-cols-[320px_minmax(190px,1fr)_minmax(190px,1fr)_auto_auto] items-start gap-x-3 gap-y-1.5"
       >
         {field("barcode", "Barcode")}
         {field("shelfMark", "Shelf mark")}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${formId}-source`}>Source</Label>
+          <CatalogueBox
+            list="sources"
+            value={values.source}
+            readOnly={sending}
+            onChange={(name) => {
+              if (!sendingNow.current) {
+                setValues((current) => ({ ...current, source: name }));
+              }
+            }}
+            input={{
+              id: `${formId}-source`,
+              ref: (element) => {
+                controls.current.source = element;
+              },
+              "aria-invalid": invalidField === "source" || undefined,
+            }}
+          />
+        </div>
         {/* The label's height, so that the button lines up with the fields. */}
-        <Button type="submit" className="mt-[1.625rem]">
+        <Button
+          type="submit"
+          className="mt-[1.625rem]"
+          disabled={blockedReason !== undefined}
+          aria-describedby={
+            blockedReason === undefined ? undefined : blockedLineId
+          }
+        >
           Add copy
         </Button>
+        <div className="mt-[1.625rem] flex h-9 items-center">
+          <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
+        </div>
       </form>
       {sending && (
         <p role="status" className="text-muted-foreground">

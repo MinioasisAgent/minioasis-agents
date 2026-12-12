@@ -54,29 +54,29 @@ public sealed class ErrorMessageCatalogTests
     }
 
     /// <summary>The titles and details of brief 003, part 3, word for word.</summary>
-    public static TheoryData<string, string, string> MemberMessages => new()
+    public static TheoryData<string, string, string> PatronMessages => new()
     {
-        { "members.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { "members.invalid_first_name", "Invalid first name", "The first name must have from 1 to 255 characters." },
-        { "members.invalid_last_name", "Invalid last name", "The last name must have from 1 to 255 characters." },
-        { "members.invalid_chinese_name", "Invalid Chinese name", "The Chinese name must have at most 255 characters." },
-        { "members.invalid_date_enrolled", "Invalid Date Enrolled", "Date Enrolled must be a valid date." },
-        { "members.invalid_expiry_date", "Invalid Expiry Date", "Expiry Date must be a valid date later than Date Enrolled." },
-        { "members.invalid_member_type", "Invalid member type", "Choose a member type from the list." },
-        { "members.invalid_group", "Invalid group", "Choose a group from the list." },
-        { "members.invalid_gender", "Invalid gender", "Choose Male or Female." },
-        { "members.invalid_ic", "Invalid IC", "The IC must have from 1 to 32 letters and digits." },
-        { "members.invalid_mobile", "Invalid mobile number", "The mobile number must have from 1 to 32 characters." },
-        { "members.invalid_email", "Invalid email", "The email must be a valid email address." },
-        { "members.invalid_address", "Invalid address", "Each part of the address must have at most 255 characters, and the postcode at most 32." },
-        { "members.invalid_note", "Invalid note", "The note must have at most 1000 characters and must not contain < or >." },
-        { "members.ic_already_registered", "IC already registered", "Another member already has this IC." },
-        { "members.invalid_identifier", "Invalid member identifier", "The member identifier must be a valid positive identifier." },
-        { "members.not_found", "Member not found", "No member was found with identifier {id}." },
+        { "patrons.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "patrons.invalid_first_name", "Invalid first name", "The first name must have from 1 to 255 characters." },
+        { "patrons.invalid_last_name", "Invalid last name", "The last name must have from 1 to 255 characters." },
+        { "patrons.invalid_chinese_name", "Invalid Chinese name", "The Chinese name must have at most 255 characters." },
+        { "patrons.invalid_date_enrolled", "Invalid registration date", "Registration date must be a valid date." },
+        { "patrons.invalid_expiry_date", "Invalid expiration date", "Expiration date must be a valid date later than Registration date." },
+        { "patrons.invalid_patron_type", "Invalid patron type", "Choose a patron type from the list." },
+        { "patrons.invalid_group", "Invalid group", "Choose a group from the list." },
+        { "patrons.invalid_gender", "Invalid gender", "Choose Male or Female." },
+        { "patrons.invalid_ic", "Invalid IC", "The IC must have from 1 to 32 letters and digits." },
+        { "patrons.invalid_mobile", "Invalid mobile number", "The mobile number must have from 1 to 32 characters." },
+        { "patrons.invalid_email", "Invalid email", "The email must be a valid email address." },
+        { "patrons.invalid_address", "Invalid address", "Each part of the address must have at most 255 characters, and the postcode at most 32." },
+        { "patrons.invalid_note", "Invalid note", "The note must have at most 1000 characters and must not contain < or >." },
+        { "patrons.ic_already_registered", "IC already registered", "Another patron already has this IC." },
+        { "patrons.invalid_identifier", "Invalid patron identifier", "The patron identifier must be a valid positive identifier." },
+        { "patrons.not_found", "Patron not found", "No patron was found with identifier {id}." },
     };
 
     [Theory]
-    [MemberData(nameof(MemberMessages))]
+    [MemberData(nameof(PatronMessages))]
     public void The_shipped_message_file_holds_each_message_of_brief_003(string code, string title, string detail)
     {
         var catalog = ErrorMessageCatalog.Load(
@@ -88,23 +88,23 @@ public sealed class ErrorMessageCatalogTests
     }
 
     /// <summary>The titles and details of brief 004, part 3, word for word.</summary>
-    public static TheoryData<string, string, string> MemberTypeMessages => new()
+    public static TheoryData<string, string, string> PatronTypeMessages => new()
     {
-        { "member_types.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { "member_types.invalid_name", "Invalid name", "The name must have from 1 to 50 characters." },
-        { "member_types.invalid_book_limit", "Invalid book limit", "The book limit must be a whole number from 1 to 99." },
-        { "member_types.invalid_enrolment_fee", "Invalid enrolment fee", "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." },
-        { "member_types.invalid_membership_months", "Invalid membership length", "The membership length must be a whole number of months from 1 to 120." },
-        { "member_types.invalid_loan_days", "Invalid loan days", "The loan days must be a whole number from 1 to 365." },
-        { "member_types.invalid_renewals", "Invalid renewals", "The renewals must be a whole number from 0 to 99." },
-        { "member_types.invalid_renewal_days", "Invalid renewal days", "The renewal days must be a whole number from 1 to 365." },
-        { "member_types.invalid_fine_per_day", "Invalid fine per day", "The fine per day must be an amount from 0 to 999.99, with at most two decimal places." },
-        { "member_types.name_taken", "Name already used", "Another member type already has this name." },
-        { "member_types.not_found", "Member type not found", "No member type was found with this identifier." },
+        { "patron_types.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "patron_types.invalid_name", "Invalid name", "The name must have from 1 to 50 characters." },
+        { "patron_types.invalid_book_limit", "Invalid book limit", "The book limit must be a whole number from 1 to 99." },
+        { "patron_types.invalid_enrolment_fee", "Invalid enrolment fee", "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." },
+        { "patron_types.invalid_membership_months", "Invalid membership length", "The membership length must be a whole number of months from 1 to 120." },
+        { "patron_types.invalid_loan_days", "Invalid loan days", "The loan days must be a whole number from 1 to 365." },
+        { "patron_types.invalid_renewals", "Invalid renewals", "The renewals must be a whole number from 0 to 99." },
+        { "patron_types.invalid_renewal_days", "Invalid renewal days", "The renewal days must be a whole number from 1 to 365." },
+        { "patron_types.invalid_fine_per_day", "Invalid fine per day", "The fine per day must be an amount from 0 to 999.99, with at most two decimal places." },
+        { "patron_types.name_taken", "Name already used", "Another patron type already has this name." },
+        { "patron_types.not_found", "Patron type not found", "No patron type was found with this identifier." },
     };
 
     [Theory]
-    [MemberData(nameof(MemberTypeMessages))]
+    [MemberData(nameof(PatronTypeMessages))]
     public void The_shipped_message_file_holds_each_message_of_brief_004(string code, string title, string detail)
     {
         var catalog = ErrorMessageCatalog.Load(
@@ -265,14 +265,14 @@ public sealed class ErrorMessageCatalogTests
         { "loans.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "loans.invalid_barcode", "Invalid barcode", "Scan or type a barcode of 1 to 32 characters." },
         { "loans.item_not_found", "Book not found", "No book has the barcode {barcode}." },
-        { "loans.already_on_loan", "Already on loan", "This book is already on loan to this member." },
-        { "loans.member_expired", "Membership expired", "This member's membership has expired, so the member cannot borrow." },
-        { "loans.member_blocked", "Member cannot borrow", "Koha does not allow this member to borrow now, for example because of overdue books or a restriction." },
-        { "loans.member_owes", "Member owes money", "This member owes more than Koha allows for borrowing." },
-        { "loans.too_many", "Book limit reached", "This member already has as many books as the member type allows." },
-        { "loans.on_loan_to_another", "On loan to another member", "This book is on loan to another member. Record its return first." },
-        { "loans.reserved", "Reserved", "This book is reserved for another member." },
-        { "loans.not_for_loan", "Not for loan", "This book cannot be lent: Koha marks it as not for loan, withdrawn, or lost." },
+        { "loans.already_on_loan", "Already on loan", "This book is already on loan to this patron." },
+        { "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow." },
+        { "loans.patron_blocked", "Patron cannot borrow", "Koha does not allow this patron to borrow now, for example because of overdue books or a restriction." },
+        { "loans.patron_owes", "Patron owes money", "This patron owes more than Koha allows for borrowing." },
+        { "loans.too_many", "Book limit reached", "This patron already has as many books as the patron type allows." },
+        { "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Record its return first." },
+        { "loans.reserved", "Reserved", "This book is reserved for another patron." },
+        { "loans.not_for_loan", "Not for loan", "This book cannot be checked out: Koha marks it as not for loan, withdrawn, or lost." },
         { "loans.refused", "Loan refused", "Koha does not allow this loan ({reasons}). Tell the maintainer." },
     };
 
@@ -323,7 +323,34 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal((title, detail), (message.Title, message.Detail));
     }
 
-    /// <summary>The titles and details of briefs 013 and 014, part 3, word for word.</summary>
+    /// <summary>The titles and details of brief 026, part 3, word for word.</summary>
+    public static TheoryData<string, string, string> CatalogueListMessages => new()
+    {
+        { "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "catalogue_lists.invalid_search", "Invalid search", "Type at most 100 characters." },
+        { "catalogue_lists.invalid_page", "Invalid page", "The page must be at least 1, and the page size from 1 to 100." },
+        { "catalogue_lists.invalid_name", "Invalid name", "The name must have from 1 to 255 characters." },
+        { "catalogue_lists.name_in_use", "Name already in the list", "{name} is already in the list." },
+        { "catalogue_lists.invalid_identifier", "Invalid identifier", "The identifier must be a valid positive identifier." },
+        { "catalogue_lists.not_found", "Entry not found", "This entry was already removed." },
+    };
+
+    [Theory]
+    [MemberData(nameof(CatalogueListMessages))]
+    public void The_shipped_message_file_holds_each_message_of_brief_026(string code, string title, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        var message = catalog.Get(code);
+        Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
+    /// <summary>
+    /// The titles and details of briefs 013 and 014, part 3, word for word, with the changes of brief 026, part 3.
+    /// </summary>
     public static TheoryData<string, string, string> TitleMessages => new()
     {
         { "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
@@ -332,12 +359,13 @@ public sealed class ErrorMessageCatalogTests
         { "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X." },
         { "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
         { "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
-        { "titles.invalid_publisher", "Invalid publisher", "The publisher must have at most 255 characters." },
+        { "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list." },
         { "titles.invalid_subject", "Invalid subject", "The subject must have at most 255 characters." },
         { "titles.invalid_language", "Invalid language", "Choose a language from the list." },
         { "titles.invalid_binding", "Invalid binding", "Choose a binding from the list." },
         { "titles.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { "titles.invalid_shelf_mark", "Invalid shelf mark", "The shelf mark must have at most 255 characters." },
+        { "titles.invalid_source", "Invalid source", "Choose a source from the list." },
         { "titles.invalid_identifier", "Invalid title identifier", "The title identifier must be a valid positive identifier." },
         { "titles.not_found", "Title not found", "No title was found with identifier {id}." },
         { "titles.barcode_in_use", "Barcode already in use", "Another copy already has the barcode {barcode}." },
@@ -360,6 +388,19 @@ public sealed class ErrorMessageCatalogTests
 
         var message = catalog.Get(code);
         Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
+    [Theory]
+    [InlineData("patrons.invalid_date_range")]
+    [InlineData("titles.invalid_date_range")]
+    public void The_shipped_message_file_holds_the_message_of_each_date_range_code_of_brief_025(string code)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        Assert.Equal(new ErrorMessage("Invalid search", "The first date must not be after the second."), catalog.Get(code));
     }
 
     [Fact]

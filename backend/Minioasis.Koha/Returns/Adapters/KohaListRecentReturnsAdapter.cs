@@ -4,6 +4,7 @@ using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
@@ -16,8 +17,9 @@ using System.Text.Json;
 namespace Minioasis.Koha.Returns.Adapters;
 
 /// <summary>
-/// Reads the 20 most recent returns from Koha with one <c>listCheckouts</c> request of the returned loans, newest
-/// return first, and translates Koha's answer into an outcome (brief 008, part 3, rule 6; ER-010).
+/// Reads one page of the recent returns from Koha with one <c>listCheckouts</c> request of the returned loans, newest
+/// return first, with Koha's count of all returned loans, and translates Koha's answer into an outcome (brief 008,
+/// part 3, rule 6; brief 016, part 3, rules 6 and 7; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, because the generated method cannot send
@@ -30,12 +32,14 @@ internal sealed partial class KohaListRecentReturnsAdapter(
     IOptions<KohaOptions> options,
     ILogger<KohaListRecentReturnsAdapter> logger) : IListRecentReturnsGateway
 {
-    public async Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(CancellationToken cancellationToken)
+    public async Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(page);
+
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            new Uri(options.Value.ApiBaseAddress, "checkouts?checked_in=true&_order_by=-checkin_date&_per_page=20"));
+            new Uri(options.Value.ApiBaseAddress, $"checkouts?checked_in=true&_order_by=-checkin_date&{KohaPaging.Query(page)}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaLoanJson.EmbedHeader, "item.biblio,patron");
 
@@ -49,8 +53,8 @@ internal sealed partial class KohaListRecentReturnsAdapter(
             }
 
             using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return ReadLoans(answer) is { } loans
-                ? ListRecentReturnsGatewayResult.Listed(loans)
+            return ReadLoans(answer) is { } loans && KohaPaging.TotalCount(response) is { } total && total >= loans.Count
+                ? ListRecentReturnsGatewayResult.Listed(total, loans)
                 : Failed(KohaFailure.InvalidResponse, status);
         }
         catch (KohaAuthenticationException)
@@ -70,7 +74,7 @@ internal sealed partial class KohaListRecentReturnsAdapter(
     /// <summary>
     /// A JSON array of checkouts, each an object with a <c>checkin_date</c> and a <c>due_date</c> in Koha's format, in
     /// Koha's order. An item that Koha no longer holds is embedded as <c>null</c>, and so is a deleted patron (test
-    /// Koha, 26.11, 2026-12-04): the loan is kept, without the book or the member (rule 6). Anything else is an invalid
+    /// Koha, 26.11, 2026-12-04): the loan is kept, without the book or the patron (rule 6). Anything else is an invalid
     /// response (<c>null</c>).
     /// </summary>
     private static List<ReturnedLoan>? ReadLoans(JsonDocument? answer)

@@ -9,6 +9,7 @@ import type { components } from "@/api/generated/schema";
 
 export type BookReturn = components["schemas"]["BookReturn"];
 export type RecentReturn = components["schemas"]["RecentReturn"];
+export type RecentReturnPage = components["schemas"]["RecentReturnPage"];
 export type ReturnPerson = components["schemas"]["ReturnPerson"];
 export type Reservation = components["schemas"]["Reservation"];
 
@@ -49,12 +50,18 @@ export function isRecentReturn(data: unknown): data is RecentReturn {
     isTextOrNull(data.title) &&
     typeof data.returnedAt === "string" &&
     typeof data.dueDate === "string" &&
-    isPersonOrNull(data.member)
+    isPersonOrNull(data.patron)
   );
 }
 
-export function isRecentReturns(data: unknown): data is RecentReturn[] {
-  return Array.isArray(data) && data.every(isRecentReturn);
+export function isRecentReturnPage(data: unknown): data is RecentReturnPage {
+  return (
+    isObject(data) &&
+    typeof data.total === "number" &&
+    Number.isInteger(data.total) &&
+    Array.isArray(data.returns) &&
+    data.returns.every(isRecentReturn)
+  );
 }
 
 export function isBookReturn(data: unknown): data is BookReturn {
@@ -65,7 +72,7 @@ export function isBookReturn(data: unknown): data is BookReturn {
     isTextOrNull(data.title) &&
     typeof data.returnedAt === "string" &&
     typeof data.dueDate === "string" &&
-    isPersonOrNull(data.member) &&
+    isPersonOrNull(data.patron) &&
     isReservationOrNull(data.reservation)
   );
 }

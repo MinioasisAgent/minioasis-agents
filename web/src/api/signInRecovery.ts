@@ -13,7 +13,7 @@ import {
  * outlives the reload and belongs to this tab only. While it is remembered, a
  * 401 does not reload again: the notice shows the backend's Problem Details
  * title and detail, or, when the 401 is not Problem Details, asks the staff
- * member to sign in again. An API call that succeeds forgets the reload.
+ * patron to sign in again. An API call that succeeds forgets the reload.
  *
  * Only a success forgets the reload, so a 401 after the reload never reloads
  * again, even when other failures come between them. When sessionStorage

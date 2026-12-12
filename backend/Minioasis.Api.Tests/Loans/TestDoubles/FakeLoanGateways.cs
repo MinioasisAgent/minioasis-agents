@@ -2,42 +2,49 @@ using Minioasis.Application.Items.Models;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Loans.Results;
-using Minioasis.Application.Members.Abstractions;
-using Minioasis.Application.Members.Models;
-using Minioasis.Application.Members.Outcomes;
-using Minioasis.Application.Members.Responses;
-using Minioasis.Application.Members.Results;
+using Minioasis.Application.Patrons.Abstractions;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.Responses;
+using Minioasis.Application.Patrons.Results;
 using System.Globalization;
 
 namespace Minioasis.Api.Tests.Loans.TestDoubles;
 
 /// <summary>
-/// The three gateways of the loan capability: the read of the member, the loan, and the list of loans, answering with
-/// what the test sets and recording each call.
+/// The four gateways of the loan capability: the read of the patron, the loan, the list of loans, and the read of the
+/// renewals that the patron's type allows, answering with what the test sets and recording each call.
 /// </summary>
-internal sealed class FakeLoanGateways : IGetMemberGateway, ILendBookGateway, IListMemberLoansGateway
+internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway, IListPatronLoansGateway, IGetRenewalsAllowedGateway
 {
     private int calls;
 
-    public GetMemberGatewayResult Member
+    public GetPatronGatewayResult Patron
     {
         get; set;
-    } = GetMemberGatewayResult.Found(new GetMemberResponse(
-        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", "FAMILY", MemberGender.Female,
-        "900101011234", "012", null, null, null, null, null, null, null, null));
+    } = GetPatronGatewayResult.Found(new GetPatronResponse(
+        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", "FAMILY", PatronGender.Female,
+        "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false));
 
-    public LendBookGatewayResult Lend
+    public CheckOutBookGatewayResult CheckOut
     {
         get; set;
-    } = LendBookGatewayResult.Lent(
+    } = CheckOutBookGatewayResult.CheckedOut(
         Loan(232, "2026-12-09T00:21:46+08:00", "2099-12-23T23:59:00+08:00"));
 
-    public ListMemberLoansGatewayResult Loans { get; set; } = ListMemberLoansGatewayResult.Listed([]);
+    public ListPatronLoansGatewayResult Loans { get; set; } = ListPatronLoansGatewayResult.Listed([]);
+
+    public GetRenewalsAllowedGatewayResult RenewalsAllowed { get; set; } = GetRenewalsAllowedGatewayResult.Read(2);
+
+    public string? LastPatronTypeCode
+    {
+        get; private set;
+    }
 
     /// <summary>The number of calls to any of the gateways, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
 
-    public MemberId? LastMemberId
+    public PatronId? LastPatronId
     {
         get; private set;
     }
@@ -47,37 +54,53 @@ internal sealed class FakeLoanGateways : IGetMemberGateway, ILendBookGateway, IL
         get; private set;
     }
 
-    public static CurrentLoan Loan(int itemId, string checkedOutAt, string dueAt, string? barcode = "MO-0001", string? title = "The Little Prince") =>
+    /// <summary>A loan of the item, whose title has the number <paramref name="itemId"/> + 1 and whose loan has the number <paramref name="itemId"/> + 5000.</summary>
+    public static CurrentLoan Loan(
+        int itemId,
+        string checkedOutAt,
+        string dueAt,
+        string? barcode = "MO-0001",
+        string? title = "The Little Prince",
+        int renewals = 0) =>
         new(
+            LoanId.TryCreate(itemId + 5000, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(itemId)),
             ItemId.TryCreate(itemId, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(itemId)),
             itemId + 1,
             barcode,
             title,
             DateTimeOffset.Parse(checkedOutAt, CultureInfo.InvariantCulture),
-            DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture));
+            DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture),
+            renewals);
 
-    public Task<GetMemberGatewayResult> GetMemberAsync(MemberId memberId, CancellationToken cancellationToken)
+    public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        Record(memberId);
-        return Task.FromResult(Member);
+        Record(patronId);
+        return Task.FromResult(Patron);
     }
 
-    public Task<LendBookGatewayResult> LendBookAsync(MemberId memberId, Barcode barcode, CancellationToken cancellationToken)
+    public Task<CheckOutBookGatewayResult> CheckOutBookAsync(PatronId patronId, Barcode barcode, CancellationToken cancellationToken)
     {
-        Record(memberId);
+        Record(patronId);
         LastBarcode = barcode;
-        return Task.FromResult(Lend);
+        return Task.FromResult(CheckOut);
     }
 
-    public Task<ListMemberLoansGatewayResult> ListMemberLoansAsync(MemberId memberId, CancellationToken cancellationToken)
+    public Task<ListPatronLoansGatewayResult> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        Record(memberId);
+        Record(patronId);
         return Task.FromResult(Loans);
     }
 
-    private void Record(MemberId memberId)
+    public Task<GetRenewalsAllowedGatewayResult> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
-        LastMemberId = memberId;
+        LastPatronTypeCode = patronTypeCode;
+        return Task.FromResult(RenewalsAllowed);
+    }
+
+    private void Record(PatronId patronId)
+    {
+        Interlocked.Increment(ref calls);
+        LastPatronId = patronId;
     }
 }

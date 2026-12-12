@@ -33,7 +33,6 @@ function drawForm() {
       createElement(TitleForm, {
         materialTypes: [],
         languages: [],
-        onTitleMayHaveBeenAdded: () => undefined,
       }),
     ),
   );

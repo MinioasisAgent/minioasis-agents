@@ -20,14 +20,14 @@ public static class LoanErrorDefinitions
     public static readonly ApplicationErrorDefinition AlreadyOnLoan =
         new("loans.already_on_loan", ApplicationErrorCategory.Conflict);
 
-    public static readonly ApplicationErrorDefinition MemberExpired =
-        new("loans.member_expired", ApplicationErrorCategory.Conflict);
+    public static readonly ApplicationErrorDefinition PatronExpired =
+        new("loans.patron_expired", ApplicationErrorCategory.Conflict);
 
-    public static readonly ApplicationErrorDefinition MemberBlocked =
-        new("loans.member_blocked", ApplicationErrorCategory.Conflict);
+    public static readonly ApplicationErrorDefinition PatronBlocked =
+        new("loans.patron_blocked", ApplicationErrorCategory.Conflict);
 
-    public static readonly ApplicationErrorDefinition MemberOwes =
-        new("loans.member_owes", ApplicationErrorCategory.Conflict);
+    public static readonly ApplicationErrorDefinition PatronOwes =
+        new("loans.patron_owes", ApplicationErrorCategory.Conflict);
 
     public static readonly ApplicationErrorDefinition TooMany =
         new("loans.too_many", ApplicationErrorCategory.Conflict);

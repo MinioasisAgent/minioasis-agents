@@ -1,3 +1,4 @@
+using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Models;
@@ -15,14 +16,67 @@ public sealed class AddCopyUseCaseTests
     [Fact]
     public async Task Sends_the_checked_copy_once_and_returns_the_copy_that_koha_created()
     {
-        var koha = new FakeTitleKoha { AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486")) };
+        var koha = new FakeTitleKoha { AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486", null)) };
 
         var result = await AddAsync(koha, TitleRequests.Copy("42", " B000123 ", " 851.486 "));
 
-        Assert.Equal(new CopyResponse("17", "B000123", "851.486"), result.Value);
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", "851.486", null), result.Value);
         Assert.Equal(["addCopy"], koha.Calls);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Equal(("B000123", "851.486"), (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark));
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_source_in_another_letter_case_is_sent_as_the_list_spells_it_and_returned_as_koha_holds_it()
+    {
+        var koha = new FakeTitleKoha
+        {
+            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, "Book Fair")),
+        };
+
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: " book FAIR "));
+
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", null, "Book Fair"), result.Value);
+        Assert.Equal(["findSource book FAIR", "addCopy"], koha.Calls);
+        Assert.Equal("Book Fair", koha.SentCopy!.Source);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_copy_without_a_source_reads_no_source_list()
+    {
+        var koha = new FakeTitleKoha();
+
+        await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: " "));
+
+        Assert.Equal(["addCopy"], koha.Calls);
+        Assert.Null(koha.SentCopy!.Source);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_source_that_is_not_in_the_list_is_refused_without_a_write()
+    {
+        var koha = new FakeTitleKoha();
+        koha.Publishers.Add(new(10, "Sunrise Press"));
+
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: "Sunrise Press"));
+
+        Assert.Equal("titles.invalid_source", result.Error?.Definition.Code);
+        Assert.Equal(["findSource Sunrise Press"], koha.Calls);
+    }
+
+    [Theory]
+    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
+    public async Task Rule_026_5_a_failed_read_of_the_source_list_is_reported_without_a_write(ListOutcome outcome, string code)
+    {
+        var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
+
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: "Book Fair"));
+
+        Assert.Equal(code, result.Error?.Definition.Code);
+        Assert.Equal("titles.add_copy", result.Error?.Operation);
+        Assert.DoesNotContain("addCopy", koha.Calls);
     }
 
     [Theory]
@@ -93,6 +147,6 @@ public sealed class AddCopyUseCaseTests
         Assert.Equal(["addCopy"], koha.Calls);
     }
 
-    private static Task<ApplicationResult<CopyResponse>> AddAsync(FakeTitleKoha koha, AddCopyRequest request) =>
-        new AddCopyUseCase(koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
+    private static Task<ApplicationResult<CopyCreatedResponse>> AddAsync(FakeTitleKoha koha, AddCopyRequest request) =>
+        new AddCopyUseCase(koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
 }

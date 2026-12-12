@@ -18,7 +18,8 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// </summary>
 /// <remarks>
 /// The copy is sent without an item type, so that Koha gives it the title's material type, and with the library
-/// <c>MINIOASIS_KOHA_LIBRARY_ID</c> as its home and holding library (brief 013, part 4).
+/// <c>MINIOASIS_KOHA_LIBRARY_ID</c> as its home and holding library (brief 013, part 4). Its source is the item's
+/// <c>acquisition_source</c>, which is left out when the copy has none (brief 026, decision 3).
 /// </remarks>
 internal sealed partial class KohaAddCopyAdapter(
     IHttpClientFactory httpClientFactory,
@@ -38,6 +39,7 @@ internal sealed partial class KohaAddCopyAdapter(
         {
             External_id = copy.Barcode,
             Callnumber = copy.ShelfMark,
+            Acquisition_source = copy.Source,
             Home_library_id = options.Value.LibraryId,
             Holding_library_id = options.Value.LibraryId,
         };
@@ -46,7 +48,11 @@ internal sealed partial class KohaAddCopyAdapter(
         {
             var created = await client.AddBiblioItemAsync(titleId.Value, item, cancellationToken);
             return created.Item_id > 0
-                ? AddCopyGatewayResult.Added(new StoredCopy(created.Item_id, created.External_id, created.Callnumber))
+                ? AddCopyGatewayResult.Added(new StoredCopy(
+                    created.Item_id,
+                    created.External_id,
+                    created.Callnumber,
+                    KohaCopySource.Read(created.Acquisition_source)))
                 : Failed(AddCopyOutcome.InvalidResponse, titleId, statusCode: 201);
         }
         catch (KohaServiceException exception)

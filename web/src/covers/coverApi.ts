@@ -1,8 +1,13 @@
 import { api } from "@/api/api";
 import type { ApiClient } from "@/api/client";
-import { failureFromAnswer } from "@/api/failure";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/memberTypes/memberTypeApi";
+import { isNoContent } from "@/patronTypes/patronTypeApi";
+import type { PreparedPhoto } from "@/photos/preparePhoto";
+import {
+  loadStoredImage,
+  photoForm,
+  type StoredImage,
+} from "@/photos/storedPhoto";
 
 /**
  * Loads, stores, and removes the cover photo of a title (brief 012, part 2).
@@ -11,10 +16,6 @@ import { isNoContent } from "@/memberTypes/memberTypeApi";
  * the backend refuses every request without `X-Requested-With` (brief 002),
  * which an `<img>` element cannot send (brief 012, decision 5).
  */
-
-/** What a cover box shows: the image, no cover, or that the image is unavailable. */
-export type CoverImage =
-  { kind: "photo"; image: Blob } | { kind: "none" } | { kind: "unavailable" };
 
 export const noCoverPhotoText = "No cover photo";
 export const unavailableText = "Unavailable";
@@ -27,7 +28,7 @@ export function loadThumbnail(
   titleId: string | null,
   signal: AbortSignal,
   client: ApiClient = api,
-): Promise<CoverImage> {
+): Promise<StoredImage> {
   if (titleId === null) {
     return Promise.resolve({ kind: "none" });
   }
@@ -36,53 +37,31 @@ export function loadThumbnail(
 
 /**
  * One image of the cover of the title `titleId`. A 404 `covers.not_found`
- * means that the title has no cover. Any other failure, such as a 500, a 503,
- * or no answer, makes the image unavailable, and the caller ignores the
- * outcome of a load it aborted.
+ * means that the title has no cover. Any other failure makes the image
+ * unavailable.
  */
-export async function loadCover(
+export function loadCover(
   titleId: string,
   size: "standard" | "thumbnail",
   signal: AbortSignal,
   client: ApiClient = api,
-): Promise<CoverImage> {
+): Promise<StoredImage> {
   const params = { path: { id: titleId } };
-  let answer;
-  try {
-    answer =
+  return loadStoredImage(
+    () =>
       size === "standard"
-        ? await client.GET("/api/v1/titles/{id}/cover/standard", {
+        ? client.GET("/api/v1/titles/{id}/cover/standard", {
             params,
             parseAs: "blob",
             signal,
           })
-        : await client.GET("/api/v1/titles/{id}/cover/thumbnail", {
+        : client.GET("/api/v1/titles/{id}/cover/thumbnail", {
             params,
             parseAs: "blob",
             signal,
-          });
-  } catch {
-    return { kind: "unavailable" };
-  }
-
-  if (answer.response.ok) {
-    return answer.data instanceof Blob
-      ? { kind: "photo", image: answer.data }
-      : { kind: "unavailable" };
-  }
-
-  const failure = failureFromAnswer(answer.error, answer.response);
-  return failure.kind === "problem" &&
-    failure.status === 404 &&
-    failure.code === "covers.not_found"
-    ? { kind: "none" }
-    : { kind: "unavailable" };
-}
-
-/** The two images that the browser prepared from one photo (brief 012, part 2, step 3). */
-export interface PreparedPhoto {
-  standard: Blob;
-  thumbnail: Blob;
+          }),
+    "covers.not_found",
+  );
 }
 
 /**
@@ -104,12 +83,7 @@ export function putCover(
         // sends the images as the parts of one multipart body, and the
         // browser sets its content type with the boundary.
         body: { standard: "", thumbnail: "" },
-        bodySerializer: () => {
-          const form = new FormData();
-          form.append("standard", photo.standard, "standard.webp");
-          form.append("thumbnail", photo.thumbnail, "thumbnail.webp");
-          return form;
-        },
+        bodySerializer: () => photoForm(photo),
       }),
     isNoContent,
   );

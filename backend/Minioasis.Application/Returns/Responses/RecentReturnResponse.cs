@@ -10,4 +10,4 @@ public sealed record RecentReturnResponse(
     string? Title,
     DateTimeOffset ReturnedAt,
     DateTimeOffset DueDate,
-    ReturnPersonResponse? Member);
+    ReturnPersonResponse? Patron);

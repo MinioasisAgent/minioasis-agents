@@ -5,6 +5,6 @@ namespace Minioasis.Application.Loans.Errors;
 /// </summary>
 public static class LoanOperationNames
 {
-    public const string Lend = "loans.lend";
+    public const string CheckOut = "loans.check_out";
     public const string List = "loans.list";
 }

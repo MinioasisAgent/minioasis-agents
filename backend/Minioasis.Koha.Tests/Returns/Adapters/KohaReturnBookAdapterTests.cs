@@ -33,7 +33,7 @@ public sealed class KohaReturnBookAdapterTests
     }
 
     [Fact]
-    public async Task Rule_008_3_a_200_is_the_return_with_the_book_the_member_and_kohas_date_times()
+    public async Task Rule_008_3_a_200_is_the_return_with_the_book_the_patron_and_kohas_date_times()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaReturns.Ok(KohaReturns.Checkin())));
 
@@ -46,13 +46,13 @@ public sealed class KohaReturnBookAdapterTests
         Assert.Equal(TimeSpan.FromHours(8), book.ReturnedAt.Offset);
         Assert.Equal(DateTimeOffset.Parse("2026-12-23T23:59:00+08:00", CultureInfo.InvariantCulture), book.DueAt);
         Assert.Equal(TimeSpan.FromHours(8), book.DueAt.Offset);
-        var member = book.Member!;
-        Assert.Equal((42, KohaReturns.MemberCardNumber, KohaReturns.MemberFirstName, "Tan"), (member.Id.Value, member.CardNumber, member.FirstName, member.LastName));
+        var patron = book.Patron!;
+        Assert.Equal((42, KohaReturns.PatronCardNumber, KohaReturns.PatronFirstName, "Tan"), (patron.Id.Value, patron.CardNumber, patron.FirstName, patron.LastName));
         Assert.Null(book.Reservation);
     }
 
     [Fact]
-    public async Task Rule_008_5_a_return_without_a_patron_has_no_member()
+    public async Task Rule_008_5_a_return_without_a_patron_has_no_patron()
     {
         var checkin = KohaReturns.Checkin();
         checkin["checkout"] = KohaReturns.Checkout(patron: null);
@@ -61,7 +61,7 @@ public sealed class KohaReturnBookAdapterTests
         var result = await ReturnAsync(host, "MO-0001");
 
         Assert.True(result.IsReturned);
-        Assert.Null(result.Book.Member);
+        Assert.Null(result.Book.Patron);
     }
 
     public static TheoryData<string, string> SetAsideMessages => new()
@@ -299,9 +299,9 @@ public sealed class KohaReturnBookAdapterTests
                 new JsonObject
                 {
                     ["error_code"] = "checkin_blocked",
-                    ["blockers"] = new JsonObject { ["wrong_branch"] = new JsonObject { ["wrong_branch"] = KohaReturns.MemberFirstName } },
+                    ["blockers"] = new JsonObject { ["wrong_branch"] = new JsonObject { ["wrong_branch"] = KohaReturns.PatronFirstName } },
                 }.ToJsonString()),
-            KohaResponses.Json(HttpStatusCode.InternalServerError, $$"""{"error":"{{KohaReturns.MemberCardNumber}}"}"""),
+            KohaResponses.Json(HttpStatusCode.InternalServerError, $$"""{"error":"{{KohaReturns.PatronCardNumber}}"}"""),
         ]);
         using var host = new KohaTestHost(api: Answer(answers.Dequeue));
 
@@ -312,8 +312,8 @@ public sealed class KohaReturnBookAdapterTests
         Assert.NotEmpty(host.Logs.Entries);
         Assert.All(host.Logs.Entries, entry =>
         {
-            Assert.DoesNotContain(KohaReturns.MemberFirstName, entry.AllText, StringComparison.Ordinal);
-            Assert.DoesNotContain(KohaReturns.MemberCardNumber, entry.AllText, StringComparison.Ordinal);
+            Assert.DoesNotContain(KohaReturns.PatronFirstName, entry.AllText, StringComparison.Ordinal);
+            Assert.DoesNotContain(KohaReturns.PatronCardNumber, entry.AllText, StringComparison.Ordinal);
         });
     }
 

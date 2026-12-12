@@ -13,9 +13,9 @@ namespace Minioasis.Koha.Tests.Titles.Adapters;
 public sealed class KohaGetTitleAdapterTests
 {
     [Fact]
-    public async Task Reads_the_record_as_marc_in_json_then_every_item_of_the_title()
+    public async Task Reads_the_record_as_marc_in_json_then_as_json_then_every_item_of_the_title_with_its_status()
     {
-        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.Items()));
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.BiblioJson(), KohaTitles.Items()));
 
         await GetAsync(host);
 
@@ -28,10 +28,19 @@ public sealed class KohaGetTitleAdapterTests
                 Assert.Equal("application/marc-in-json", Assert.Single(record.Headers.Accept).MediaType);
                 Assert.Null(record.Body);
             },
+            json =>
+            {
+                Assert.Equal(HttpMethod.Get, json.Method);
+                Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42"), json.Uri);
+                Assert.Equal("application/json", Assert.Single(json.Headers.Accept).MediaType);
+                Assert.Null(json.Body);
+            },
             items =>
             {
                 Assert.Equal(HttpMethod.Get, items.Method);
                 Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items?_per_page=-1"), items.Uri);
+                Assert.Equal("application/json", Assert.Single(items.Headers.Accept).MediaType);
+                Assert.Equal(["_status"], items.Headers.GetValues("x-koha-embed"));
                 Assert.Null(items.Body);
             });
     }
@@ -39,7 +48,7 @@ public sealed class KohaGetTitleAdapterTests
     [Fact]
     public async Task Rule_013_8_reads_each_field_from_the_place_where_rule_7_writes_it()
     {
-        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.Items()));
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.BiblioJson(), KohaTitles.Items()));
 
         var result = await GetAsync(host);
 
@@ -78,7 +87,7 @@ public sealed class KohaGetTitleAdapterTests
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"MAG"}]}}
             ]
             """;
-        using var host = new KohaTestHost(api: Answers(KohaTitles.Record(fields), KohaTitles.Items()));
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Record(fields), KohaTitles.BiblioJson(), KohaTitles.Items()));
 
         var result = await GetAsync(host);
 
@@ -88,15 +97,88 @@ public sealed class KohaGetTitleAdapterTests
     }
 
     [Fact]
-    public async Task Returns_each_item_with_its_number_barcode_and_call_number_in_kohas_order()
+    public async Task Returns_each_item_with_its_number_barcode_call_number_and_source_in_kohas_order()
     {
         using var host = new KohaTestHost(api: Answers(
             KohaTitles.Marc(KohaTitles.CompleteRecord),
-            KohaTitles.Items(KohaResponses.ItemJson(30, 42, "B3", null), KohaResponses.ItemJson(17, 42, null, "851.486 8563:2"))));
+            KohaTitles.BiblioJson(),
+            KohaTitles.Items(
+                KohaTitles.CopyJson(30, "B3", null, "誠品書店"),
+                KohaTitles.CopyJson(17, null, "851.486 8563:2"),
+                KohaTitles.CopyJson(18, null, null, ""))));
 
         var result = await GetAsync(host);
 
-        Assert.Equal([new StoredCopy(30, "B3", null), new StoredCopy(17, null, "851.486 8563:2")], result.Copies);
+        Assert.Equal(
+            [new StoredCopy(30, "B3", null, "誠品書店"), new StoredCopy(17, null, "851.486 8563:2", null), new StoredCopy(18, null, null, null)],
+            result.Copies!.Select(copy => copy.Copy));
+    }
+
+    [Fact]
+    public async Task Rule_027_1_each_copy_has_kohas_status_codes_unchanged_and_in_kohas_order()
+    {
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.BiblioJson(),
+            KohaTitles.Items(
+                KohaTitles.CopyJson(30, status: """["on_hold","checked_out","a_future_code"]"""),
+                KohaTitles.CopyJson(17, status: """["available"]"""),
+                KohaTitles.CopyJson(18, status: "[]"))));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(
+            [["on_hold", "checked_out", "a_future_code"], ["available"], []],
+            result.Copies!.Select(copy => copy.Status));
+    }
+
+    [Fact]
+    public async Task Rule_027_2_each_copy_has_kohas_checkouts_count_or_0_and_its_last_checkout_date()
+    {
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.BiblioJson(),
+            KohaTitles.Items(
+                KohaTitles.CopyJson(30, checkouts: "7", lastCheckout: "\"2026-12-11\""),
+                KohaTitles.CopyJson(17, checkouts: "null", lastCheckout: "null"),
+                KohaTitles.CopyJson(18, checkouts: "0"),
+                """{"item_id":19,"_status":["available"]}""")));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(
+            [new CheckoutSummary(7, new DateOnly(2026, 12, 11)), new CheckoutSummary(0, null), new CheckoutSummary(0, null), new CheckoutSummary(0, null)],
+            result.Copies!.Select(copy => copy.Checkouts));
+    }
+
+    [Fact]
+    public async Task Rule_027_4_the_last_modified_time_is_kohas_timestamp_with_its_offset_unchanged()
+    {
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.BiblioJson("\"2026-12-11T10:59:04+08:00\""),
+            KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 11, 10, 59, 4, TimeSpan.FromHours(8)), result.LastModified);
+        Assert.Equal(TimeSpan.FromHours(8), result.LastModified!.Value.Offset);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData(null)]
+    public async Task Rule_027_4_a_title_without_a_timestamp_has_no_last_modified_time(string? timestamp)
+    {
+        var json = timestamp is null
+            ? KohaResponses.Json(HttpStatusCode.OK, """{"biblio_id":42}""")
+            : KohaTitles.BiblioJson(timestamp);
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), json, KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        Assert.True(result.IsFound);
+        Assert.Null(result.LastModified);
     }
 
     [Fact]
@@ -112,13 +194,16 @@ public sealed class KohaGetTitleAdapterTests
     }
 
     [Fact]
-    public async Task A_title_removed_between_the_two_reads_is_not_found()
+    public async Task A_title_removed_between_the_reads_is_not_found()
     {
-        using var host = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.BiblioNotFound()));
+        using var beforeJson = new KohaTestHost(api: Answers(KohaTitles.Marc(KohaTitles.CompleteRecord), KohaTitles.BiblioNotFound()));
+        using var beforeItems = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.BiblioJson(),
+            KohaTitles.BiblioNotFound()));
 
-        var result = await GetAsync(host);
-
-        Assert.Equal(GetTitleOutcome.NotFound, result.Outcome);
+        Assert.Equal(GetTitleOutcome.NotFound, (await GetAsync(beforeJson)).Outcome);
+        Assert.Equal(GetTitleOutcome.NotFound, (await GetAsync(beforeItems)).Outcome);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> RecordAnswers => new()
@@ -165,11 +250,46 @@ public sealed class KohaGetTitleAdapterTests
     {
         using var host = new KohaTestHost(api: Answers(
             KohaTitles.Record("""[{"005":"20261209161721.0"},{"999":5},{"245":{"subfields":[{"a":"T"}]}}]"""),
+            KohaTitles.BiblioJson(),
             KohaTitles.Items()));
 
         var result = await GetAsync(host);
 
         Assert.Equal(new StoredTitle { Title = "T" }, result.Title);
+    }
+
+    public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> JsonRecordAnswers => new()
+    {
+        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), GetTitleOutcome.AuthenticationFailed },
+        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), GetTitleOutcome.AuthenticationFailed },
+        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), GetTitleOutcome.Unavailable },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x","error_code":"internal_server_error"}"""), GetTitleOutcome.Unavailable },
+        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, """{"biblio_id":"""), GetTitleOutcome.Unavailable },
+        { "404 without not_found", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"x"}"""), GetTitleOutcome.InvalidResponse },
+        { "406", () => KohaResponses.Json(HttpStatusCode.NotAcceptable, """["application/marc-in-json"]"""), GetTitleOutcome.InvalidResponse },
+        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<record/>", "application/marcxml+xml"), GetTitleOutcome.InvalidResponse },
+        { "200 array", () => KohaResponses.Json(HttpStatusCode.OK, "[]"), GetTitleOutcome.InvalidResponse },
+        { "timestamp without offset", () => KohaTitles.BiblioJson("\"2026-12-11T10:59:04\""), GetTitleOutcome.InvalidResponse },
+        { "timestamp a date", () => KohaTitles.BiblioJson("\"2026-12-11\""), GetTitleOutcome.InvalidResponse },
+        { "timestamp a number", () => KohaTitles.BiblioJson("1765421944"), GetTitleOutcome.InvalidResponse },
+    };
+
+    [Theory]
+    [MemberData(nameof(JsonRecordAnswers))]
+    public async Task Translates_each_answer_to_the_record_as_json_as_the_other_reads_do(
+        string name,
+        Func<HttpResponseMessage> answer,
+        GetTitleOutcome expected)
+    {
+        var requests = 0;
+        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(
+            Interlocked.Increment(ref requests) == 1 ? KohaTitles.Marc(KohaTitles.CompleteRecord) : answer()));
+
+        var result = await GetAsync(host);
+
+        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.DoesNotContain(host.Api.Requests, request => request.Uri.AbsolutePath.EndsWith("/items", StringComparison.Ordinal));
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> ItemAnswers => new()
@@ -183,7 +303,18 @@ public sealed class KohaGetTitleAdapterTests
         { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"x"}"""), GetTitleOutcome.InvalidResponse },
         { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), GetTitleOutcome.InvalidResponse },
         { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), GetTitleOutcome.InvalidResponse },
-        { "item_id 0", () => KohaTitles.Items(KohaResponses.ItemJson(0, 42, "B1", null)), GetTitleOutcome.InvalidResponse },
+        { "item_id 0", () => KohaTitles.Items(KohaTitles.CopyJson(0, "B1")), GetTitleOutcome.InvalidResponse },
+        { "item_id text", () => KohaTitles.Items("""{"item_id":"5","_status":["available"]}"""), GetTitleOutcome.InvalidResponse },
+        { "barcode a number", () => KohaTitles.Items("""{"item_id":5,"external_id":5,"_status":["available"]}"""), GetTitleOutcome.InvalidResponse },
+        { "without _status", () => KohaTitles.Items("""{"item_id":5}"""), GetTitleOutcome.InvalidResponse },
+        { "_status null", () => KohaTitles.Items(KohaTitles.CopyJson(5, status: "null")), GetTitleOutcome.InvalidResponse },
+        { "_status text", () => KohaTitles.Items(KohaTitles.CopyJson(5, status: "\"available\"")), GetTitleOutcome.InvalidResponse },
+        { "_status with a number", () => KohaTitles.Items(KohaTitles.CopyJson(5, status: """["available",1]""")), GetTitleOutcome.InvalidResponse },
+        { "checkouts_count negative", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkouts: "-1")), GetTitleOutcome.InvalidResponse },
+        { "checkouts_count text", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkouts: "\"3\"")), GetTitleOutcome.InvalidResponse },
+        { "checkouts_count a fraction", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkouts: "1.5")), GetTitleOutcome.InvalidResponse },
+        { "last_checkout_date a date-time", () => KohaTitles.Items(KohaTitles.CopyJson(5, lastCheckout: "\"2026-12-11T08:00:00+08:00\"")), GetTitleOutcome.InvalidResponse },
+        { "last_checkout_date a number", () => KohaTitles.Items(KohaTitles.CopyJson(5, lastCheckout: "20261211")), GetTitleOutcome.InvalidResponse },
     };
 
     [Theory]
@@ -194,8 +325,12 @@ public sealed class KohaGetTitleAdapterTests
         GetTitleOutcome expected)
     {
         var requests = 0;
-        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(
-            Interlocked.Increment(ref requests) == 1 ? KohaTitles.Marc(KohaTitles.CompleteRecord) : answer()));
+        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(Interlocked.Increment(ref requests) switch
+        {
+            1 => KohaTitles.Marc(KohaTitles.CompleteRecord),
+            2 => KohaTitles.BiblioJson(),
+            _ => answer(),
+        }));
 
         var result = await GetAsync(host);
 

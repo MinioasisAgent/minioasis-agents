@@ -1,16 +1,22 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
-using Minioasis.Application.Members.Abstractions;
+using Minioasis.Application.Patrons.Abstractions;
+using Minioasis.Application.Renewals.Abstractions;
+using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
+using Minioasis.Koha.CatalogueLists.Adapters;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
-using Minioasis.Koha.Members.Adapters;
+using Minioasis.Koha.Patrons.Adapters;
+using Minioasis.Koha.Renewals.Adapters;
+using Minioasis.Koha.Reservations.Adapters;
 using Minioasis.Koha.Returns.Adapters;
 using Minioasis.Koha.Shared.Handlers;
 using Minioasis.Koha.Shared.Http;
@@ -77,37 +83,48 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void Resolves_the_four_member_gateways_to_their_koha_adapters()
+    public void Resolves_the_four_patron_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
 
         Assert.IsType<KohaListPatronCategoriesAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronCategoriesGateway>());
-        Assert.IsType<KohaListMemberGroupsAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberGroupsGateway>());
-        Assert.IsType<KohaAddMemberAdapter>(scope.ServiceProvider.GetRequiredService<IAddMemberGateway>());
-        Assert.IsType<KohaGetMemberAdapter>(scope.ServiceProvider.GetRequiredService<IGetMemberGateway>());
-        Assert.IsType<KohaUpdateMemberAdapter>(scope.ServiceProvider.GetRequiredService<IUpdateMemberGateway>());
+        Assert.IsType<KohaListPatronGroupsAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronGroupsGateway>());
+        Assert.IsType<KohaAddPatronAdapter>(scope.ServiceProvider.GetRequiredService<IAddPatronGateway>());
+        Assert.IsType<KohaGetPatronAdapter>(scope.ServiceProvider.GetRequiredService<IGetPatronGateway>());
+        Assert.IsType<KohaUpdatePatronAdapter>(scope.ServiceProvider.GetRequiredService<IUpdatePatronGateway>());
     }
 
     [Fact]
-    public void Resolves_the_three_member_type_gateways_to_their_koha_adapters()
+    public void Resolves_the_three_patron_type_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
 
         Assert.IsType<KohaAddPatronCategoryAdapter>(scope.ServiceProvider.GetRequiredService<IAddPatronCategoryGateway>());
-        Assert.IsType<KohaMemberTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberTypeLimitsGateway>());
-        Assert.IsType<KohaMemberTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<ISetMemberTypeLimitsGateway>());
+        Assert.IsType<KohaPatronTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronTypeLimitsGateway>());
+        Assert.IsType<KohaPatronTypeLimitsAdapter>(scope.ServiceProvider.GetRequiredService<ISetPatronTypeLimitsGateway>());
     }
 
     [Fact]
-    public void Resolves_the_two_loan_gateways_to_their_koha_adapters()
+    public void Resolves_the_three_loan_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
 
-        Assert.IsType<KohaLendBookAdapter>(scope.ServiceProvider.GetRequiredService<ILendBookGateway>());
-        Assert.IsType<KohaListMemberLoansAdapter>(scope.ServiceProvider.GetRequiredService<IListMemberLoansGateway>());
+        Assert.IsType<KohaCheckOutBookAdapter>(scope.ServiceProvider.GetRequiredService<ICheckOutBookGateway>());
+        Assert.IsType<KohaListPatronLoansAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronLoansGateway>());
+        Assert.IsType<KohaGetRenewalsAllowedAdapter>(scope.ServiceProvider.GetRequiredService<IGetRenewalsAllowedGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_two_renewal_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaFindItemByBarcodeAdapter>(scope.ServiceProvider.GetRequiredService<IFindItemByBarcodeGateway>());
+        Assert.IsType<KohaRenewLoanAdapter>(scope.ServiceProvider.GetRequiredService<IRenewLoanGateway>());
     }
 
     [Fact]
@@ -121,6 +138,30 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void Resolves_the_four_reservation_gateways_to_their_koha_adapters()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaListPatronReservationsAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronReservationsGateway>());
+        Assert.IsType<KohaPlaceReservationAdapter>(scope.ServiceProvider.GetRequiredService<IPlaceReservationGateway>());
+        Assert.IsType<KohaCancelReservationAdapter>(scope.ServiceProvider.GetRequiredService<ICancelReservationGateway>());
+        Assert.IsType<KohaListReadyReservationsAdapter>(scope.ServiceProvider.GetRequiredService<IListReadyReservationsGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_four_catalogue_list_gateways_to_their_koha_adapters_with_one_list_adapter_per_scope()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        var search = Assert.IsType<KohaListVendorsAdapter>(scope.ServiceProvider.GetRequiredService<ISearchCatalogueListGateway>());
+        Assert.Same(search, scope.ServiceProvider.GetRequiredService<IFindCatalogueEntryGateway>());
+        Assert.IsType<KohaAddCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IAddCatalogueEntryGateway>());
+        Assert.IsType<KohaDeleteCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IDeleteCatalogueEntryGateway>());
+    }
+
+    [Fact]
     public void Resolves_the_ten_title_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
@@ -129,7 +170,7 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaListMaterialTypesAdapter>(scope.ServiceProvider.GetRequiredService<IListMaterialTypesGateway>());
         Assert.IsType<KohaListLanguagesAdapter>(scope.ServiceProvider.GetRequiredService<IListLanguagesGateway>());
         Assert.IsType<KohaAddTitleAdapter>(scope.ServiceProvider.GetRequiredService<IAddTitleGateway>());
-        Assert.IsType<KohaListRecentTitlesAdapter>(scope.ServiceProvider.GetRequiredService<IListRecentTitlesGateway>());
+        Assert.IsType<KohaSearchTitlesAdapter>(scope.ServiceProvider.GetRequiredService<ISearchTitlesGateway>());
         Assert.IsType<KohaGetTitleAdapter>(scope.ServiceProvider.GetRequiredService<IGetTitleGateway>());
         Assert.IsType<KohaAddCopyAdapter>(scope.ServiceProvider.GetRequiredService<IAddCopyGateway>());
         Assert.IsType<KohaUpdateTitleAdapter>(scope.ServiceProvider.GetRequiredService<IUpdateTitleGateway>());

@@ -1,37 +1,46 @@
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Errors;
 using Minioasis.Application.Returns.Outcomes;
+using Minioasis.Application.Returns.Requests;
 using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using System.Globalization;
 
 namespace Minioasis.Application.Returns.UseCases;
 
 /// <summary>
-/// Lists the most recent returns (brief 008, part 3, rules 5 to 7). When Koha's read fails, nothing is returned in
-/// part.
+/// Lists one page of the recent returns (brief 008, part 3, rules 5 to 7; brief 016, part 3, rule 6). When Koha's
+/// read fails, nothing is returned in part.
 /// </summary>
 internal sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) : IListRecentReturnsUseCase
 {
-    /// <summary>The most returns that the list holds (rule 6).</summary>
-    public const int MaximumReturns = 20;
-
-    public async Task<ApplicationResult<RecentReturnsResponse>> ExecuteAsync(CancellationToken cancellationToken)
+    public async Task<ApplicationResult<RecentReturnsResponse>> ExecuteAsync(
+        ListRecentReturnsRequest request,
+        CancellationToken cancellationToken)
     {
-        var result = await gateway.ListRecentReturnsAsync(cancellationToken);
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!ListPage.TryParse(request.Page, request.PageSize, out var page))
+        {
+            return Failure(ReturnErrorDefinitions.InvalidPage);
+        }
+
+        var result = await gateway.ListRecentReturnsAsync(page, cancellationToken);
         if (result.IsListed)
         {
             return ApplicationResult<RecentReturnsResponse>.Success(new RecentReturnsResponse(
-            [
-                .. result.Loans.Take(MaximumReturns).Select(loan => new RecentReturnResponse(
-                    loan.BibliographicRecordId?.ToString(CultureInfo.InvariantCulture),
-                    loan.Barcode,
-                    loan.Title,
-                    loan.ReturnedAt,
-                    loan.DueAt,
-                    ReturnRules.ToResponse(loan.Member))),
-            ]));
+                result.Total,
+                [
+                    .. result.Loans.Select(loan => new RecentReturnResponse(
+                        loan.BibliographicRecordId?.ToString(CultureInfo.InvariantCulture),
+                        loan.Barcode,
+                        loan.Title,
+                        loan.ReturnedAt,
+                        loan.DueAt,
+                        ReturnRules.ToResponse(loan.Patron))),
+                ]));
         }
 
         return result.Outcome switch

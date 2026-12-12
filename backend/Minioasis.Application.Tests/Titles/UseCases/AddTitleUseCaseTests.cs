@@ -17,7 +17,7 @@ namespace Minioasis.Application.Tests.Titles.UseCases;
 public sealed class AddTitleUseCaseTests
 {
     [Fact]
-    public async Task Reads_the_two_lists_then_sends_the_checked_title_once_and_returns_its_number()
+    public async Task Reads_the_two_lists_and_the_publisher_then_sends_the_checked_title_once_and_returns_its_number()
     {
         var koha = new FakeTitleKoha();
 
@@ -25,8 +25,67 @@ public sealed class AddTitleUseCaseTests
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
         Assert.Equal(new TitleCreatedResponse("42"), result.Value);
-        Assert.Equal(["listMaterialTypes", "listLanguages", "addTitle"], koha.Calls);
+        Assert.Equal(["listMaterialTypes", "listLanguages", "findPublisher 聯經", "addTitle"], koha.Calls);
         Assert.Equal("9789570812345", koha.SentTitle!.Isbn);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_title_without_a_publisher_reads_no_publisher_list()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AddAsync(koha, TitleRequests.Minimal with
+        {
+            Publisher = SubmittedField.Of("  ")
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(["listMaterialTypes", "listLanguages", "addTitle"], koha.Calls);
+        Assert.Null(koha.SentTitle!.Publisher);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_publisher_in_another_letter_case_is_written_as_the_list_spells_it()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AddAsync(koha, TitleRequests.Minimal with
+        {
+            Publisher = SubmittedField.Of(" LINKING publishing ")
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Contains("findPublisher LINKING publishing", koha.Calls);
+        Assert.Equal("Linking Publishing", koha.SentTitle!.Publisher);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_publisher_that_is_not_in_the_list_is_refused_without_a_write()
+    {
+        var koha = new FakeTitleKoha();
+        koha.Sources.Add(new(10, "Sunrise Press"));
+
+        var result = await AddAsync(koha, TitleRequests.Minimal with
+        {
+            Publisher = SubmittedField.Of("Sunrise Press")
+        });
+
+        AssertError(result, TitleErrorDefinitions.InvalidPublisher);
+        Assert.DoesNotContain("addTitle", koha.Calls);
+    }
+
+    [Theory]
+    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
+    public async Task Rule_026_5_a_failed_read_of_the_publisher_list_is_reported_without_a_write(ListOutcome outcome, string code)
+    {
+        var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
+
+        var result = await AddAsync(koha, TitleRequests.Complete);
+
+        Assert.Equal(code, result.Error?.Definition.Code);
+        Assert.DoesNotContain("addTitle", koha.Calls);
     }
 
     [Fact]
@@ -119,7 +178,7 @@ public sealed class AddTitleUseCaseTests
     }
 
     private static Task<ApplicationResult<TitleCreatedResponse>> AddAsync(FakeTitleKoha koha, AddTitleRequest request) =>
-        new AddTitleUseCase(koha, koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
+        new AddTitleUseCase(koha, koha, koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
 
     private static void AssertError(ApplicationResult<TitleCreatedResponse> result, ApplicationErrorDefinition expected)
     {

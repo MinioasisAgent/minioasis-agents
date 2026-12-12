@@ -7,121 +7,137 @@
     "title": "Item not found",
     "detail": "No item was found with identifier {id}."
   },
-  "members.invalid_request": {
+  "patrons.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
   },
-  "members.invalid_first_name": {
+  "patrons.invalid_first_name": {
     "title": "Invalid first name",
     "detail": "The first name must have from 1 to 255 characters."
   },
-  "members.invalid_last_name": {
+  "patrons.invalid_last_name": {
     "title": "Invalid last name",
     "detail": "The last name must have from 1 to 255 characters."
   },
-  "members.invalid_chinese_name": {
+  "patrons.invalid_chinese_name": {
     "title": "Invalid Chinese name",
     "detail": "The Chinese name must have at most 255 characters."
   },
-  "members.invalid_date_enrolled": {
-    "title": "Invalid Date Enrolled",
-    "detail": "Date Enrolled must be a valid date."
+  "patrons.invalid_date_enrolled": {
+    "title": "Invalid registration date",
+    "detail": "Registration date must be a valid date."
   },
-  "members.invalid_expiry_date": {
-    "title": "Invalid Expiry Date",
-    "detail": "Expiry Date must be a valid date later than Date Enrolled."
+  "patrons.invalid_expiry_date": {
+    "title": "Invalid expiration date",
+    "detail": "Expiration date must be a valid date later than Registration date."
   },
-  "members.invalid_member_type": {
-    "title": "Invalid member type",
-    "detail": "Choose a member type from the list."
+  "patrons.invalid_patron_type": {
+    "title": "Invalid patron type",
+    "detail": "Choose a patron type from the list."
   },
-  "members.invalid_group": {
+  "patrons.invalid_group": {
     "title": "Invalid group",
     "detail": "Choose a group from the list."
   },
-  "members.invalid_gender": {
+  "patrons.invalid_gender": {
     "title": "Invalid gender",
     "detail": "Choose Male or Female."
   },
-  "members.invalid_ic": {
+  "patrons.invalid_ic": {
     "title": "Invalid IC",
     "detail": "The IC must have from 1 to 32 letters and digits."
   },
-  "members.invalid_mobile": {
+  "patrons.invalid_mobile": {
     "title": "Invalid mobile number",
     "detail": "The mobile number must have from 1 to 32 characters."
   },
-  "members.invalid_email": {
+  "patrons.invalid_email": {
     "title": "Invalid email",
     "detail": "The email must be a valid email address."
   },
-  "members.invalid_address": {
+  "patrons.invalid_address": {
     "title": "Invalid address",
     "detail": "Each part of the address must have at most 255 characters, and the postcode at most 32."
   },
-  "members.invalid_note": {
+  "patrons.invalid_note": {
     "title": "Invalid note",
     "detail": "The note must have at most 1000 characters and must not contain < or >."
   },
-  "members.ic_already_registered": {
+  "patrons.ic_already_registered": {
     "title": "IC already registered",
-    "detail": "Another member already has this IC."
+    "detail": "Another patron already has this IC."
   },
-  "members.invalid_identifier": {
-    "title": "Invalid member identifier",
-    "detail": "The member identifier must be a valid positive identifier."
+  "patrons.invalid_identifier": {
+    "title": "Invalid patron identifier",
+    "detail": "The patron identifier must be a valid positive identifier."
   },
-  "members.not_found": {
-    "title": "Member not found",
-    "detail": "No member was found with identifier {id}."
+  "patrons.not_found": {
+    "title": "Patron not found",
+    "detail": "No patron was found with identifier {id}."
   },
-  "members.invalid_search": {
+  "patrons.invalid_search": {
     "title": "Invalid search",
-    "detail": "Type from 1 to 100 characters."
+    "detail": "Type at most 100 characters."
   },
-  "member_types.invalid_request": {
+  "patrons.invalid_date_range": {
+    "title": "Invalid search",
+    "detail": "The first date must not be after the second."
+  },
+  "patrons.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "patron_types.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
   },
-  "member_types.invalid_name": {
+  "patron_types.invalid_name": {
     "title": "Invalid name",
     "detail": "The name must have from 1 to 50 characters."
   },
-  "member_types.invalid_book_limit": {
+  "patron_types.invalid_book_limit": {
     "title": "Invalid book limit",
     "detail": "The book limit must be a whole number from 1 to 99."
   },
-  "member_types.invalid_enrolment_fee": {
+  "patron_types.invalid_enrolment_fee": {
     "title": "Invalid enrolment fee",
     "detail": "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places."
   },
-  "member_types.invalid_membership_months": {
+  "patron_types.invalid_membership_months": {
     "title": "Invalid membership length",
     "detail": "The membership length must be a whole number of months from 1 to 120."
   },
-  "member_types.invalid_loan_days": {
+  "patron_types.invalid_loan_days": {
     "title": "Invalid loan days",
     "detail": "The loan days must be a whole number from 1 to 365."
   },
-  "member_types.invalid_renewals": {
+  "patron_types.invalid_renewals": {
     "title": "Invalid renewals",
     "detail": "The renewals must be a whole number from 0 to 99."
   },
-  "member_types.invalid_renewal_days": {
+  "patron_types.invalid_renewal_days": {
     "title": "Invalid renewal days",
     "detail": "The renewal days must be a whole number from 1 to 365."
   },
-  "member_types.invalid_fine_per_day": {
+  "patron_types.invalid_fine_per_day": {
     "title": "Invalid fine per day",
     "detail": "The fine per day must be an amount from 0 to 999.99, with at most two decimal places."
   },
-  "member_types.name_taken": {
-    "title": "Name already used",
-    "detail": "Another member type already has this name."
+  "patron_types.invalid_reservations": {
+    "title": "Invalid reservations",
+    "detail": "The reservations must be a whole number from 0 to 99."
   },
-  "member_types.not_found": {
-    "title": "Member type not found",
-    "detail": "No member type was found with this identifier."
+  "patron_types.invalid_pickup_days": {
+    "title": "Invalid pickup days",
+    "detail": "The pickup days must be a whole number from 1 to 99."
+  },
+  "patron_types.name_taken": {
+    "title": "Name already used",
+    "detail": "Another patron type already has this name."
+  },
+  "patron_types.not_found": {
+    "title": "Patron type not found",
+    "detail": "No patron type was found with this identifier."
   },
   "loans.invalid_request": {
     "title": "Invalid request",
@@ -137,35 +153,35 @@
   },
   "loans.already_on_loan": {
     "title": "Already on loan",
-    "detail": "This book is already on loan to this member."
+    "detail": "This book is already on loan to this patron."
   },
-  "loans.member_expired": {
+  "loans.patron_expired": {
     "title": "Membership expired",
-    "detail": "This member's membership has expired, so the member cannot borrow."
+    "detail": "This patron's membership has expired, so the patron cannot borrow."
   },
-  "loans.member_blocked": {
-    "title": "Member cannot borrow",
-    "detail": "Koha does not allow this member to borrow now, for example because of overdue books or a restriction."
+  "loans.patron_blocked": {
+    "title": "Patron cannot borrow",
+    "detail": "Koha does not allow this patron to borrow now, for example because of overdue books or a restriction."
   },
-  "loans.member_owes": {
-    "title": "Member owes money",
-    "detail": "This member owes more than Koha allows for borrowing."
+  "loans.patron_owes": {
+    "title": "Patron owes money",
+    "detail": "This patron owes more than Koha allows for borrowing."
   },
   "loans.too_many": {
     "title": "Book limit reached",
-    "detail": "This member already has as many books as the member type allows."
+    "detail": "This patron already has as many books as the patron type allows."
   },
   "loans.on_loan_to_another": {
-    "title": "On loan to another member",
-    "detail": "This book is on loan to another member. Record its return first."
+    "title": "On loan to another patron",
+    "detail": "This book is on loan to another patron. Record its return first."
   },
   "loans.reserved": {
     "title": "Reserved",
-    "detail": "This book is reserved for another member."
+    "detail": "This book is reserved for another patron."
   },
   "loans.not_for_loan": {
     "title": "Not for loan",
-    "detail": "This book cannot be lent: Koha marks it as not for loan, withdrawn, or lost."
+    "detail": "This book cannot be checked out: Koha marks it as not for loan, withdrawn, or lost."
   },
   "loans.refused": {
     "title": "Loan refused",
@@ -173,6 +189,58 @@
     "defaults": {
       "reasons": "no reason given"
     }
+  },
+  "renewals.invalid_identifier": {
+    "title": "Invalid item identifier",
+    "detail": "The item identifier must be a valid positive identifier."
+  },
+  "renewals.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "renewals.invalid_barcode": {
+    "title": "Invalid barcode",
+    "detail": "Scan or type a barcode of 1 to 32 characters."
+  },
+  "renewals.book_not_found": {
+    "title": "Book not found",
+    "detail": "No book has the barcode {barcode}."
+  },
+  "renewals.not_on_loan": {
+    "title": "Not on loan",
+    "detail": "This book is not on loan to this patron."
+  },
+  "renewals.patron_expired": {
+    "title": "Membership expired",
+    "detail": "This patron's membership has expired, so the patron cannot renew."
+  },
+  "renewals.limit_reached": {
+    "title": "Renewal limit reached",
+    "detail": "This book has been renewed as many times as the patron type allows."
+  },
+  "renewals.reserved": {
+    "title": "Reserved",
+    "detail": "Another patron is waiting for this book, so it cannot be renewed."
+  },
+  "renewals.overdue": {
+    "title": "Overdue",
+    "detail": "This book is overdue, so it cannot be renewed. Return it first."
+  },
+  "renewals.patron_blocked": {
+    "title": "Patron cannot renew",
+    "detail": "Koha does not allow this patron to renew now because of a restriction."
+  },
+  "renewals.patron_owes": {
+    "title": "Patron owes money",
+    "detail": "This patron owes more than Koha allows for renewing."
+  },
+  "renewals.too_soon": {
+    "title": "Too soon to renew",
+    "detail": "Koha does not allow this book to be renewed yet."
+  },
+  "renewals.refused": {
+    "title": "Renewal refused",
+    "detail": "Koha does not allow this renewal ({reason}). Tell the maintainer."
   },
   "covers.invalid_identifier": {
     "title": "Invalid title identifier",
@@ -190,9 +258,29 @@
     "title": "No cover photo",
     "detail": "Title {id} has no cover photo."
   },
+  "portraits.invalid_identifier": {
+    "title": "Invalid patron identifier",
+    "detail": "The patron identifier must be a valid positive identifier."
+  },
+  "portraits.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must hold the parts standard and thumbnail."
+  },
+  "portraits.invalid_photo": {
+    "title": "Invalid photo",
+    "detail": "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail."
+  },
+  "portraits.not_found": {
+    "title": "No portrait",
+    "detail": "Patron {id} has no portrait."
+  },
   "returns.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
+  },
+  "returns.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
   },
   "returns.invalid_barcode": {
     "title": "Invalid barcode",
@@ -234,6 +322,18 @@
     "title": "Invalid request",
     "detail": "The request must be a JSON object."
   },
+  "titles.invalid_search": {
+    "title": "Invalid search",
+    "detail": "Type at most 100 characters."
+  },
+  "titles.invalid_date_range": {
+    "title": "Invalid search",
+    "detail": "The first date must not be after the second."
+  },
+  "titles.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
   "titles.invalid_title": {
     "title": "Invalid title",
     "detail": "The title must have from 1 to 255 characters."
@@ -256,7 +356,7 @@
   },
   "titles.invalid_publisher": {
     "title": "Invalid publisher",
-    "detail": "The publisher must have at most 255 characters."
+    "detail": "Choose a publisher from the list."
   },
   "titles.invalid_subject": {
     "title": "Invalid subject",
@@ -277,6 +377,10 @@
   "titles.invalid_shelf_mark": {
     "title": "Invalid shelf mark",
     "detail": "The shelf mark must have at most 255 characters."
+  },
+  "titles.invalid_source": {
+    "title": "Invalid source",
+    "detail": "Choose a source from the list."
   },
   "titles.invalid_identifier": {
     "title": "Invalid title identifier",
@@ -313,5 +417,121 @@
   "titles.copy_not_removed": {
     "title": "Copy not removed",
     "detail": "Koha did not remove this copy. Ask the maintainer."
+  },
+  "fines.invalid_identifier": {
+    "title": "Invalid charge identifier",
+    "detail": "The charge identifier must be a valid positive identifier."
+  },
+  "fines.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "fines.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object with the amount to pay."
+  },
+  "fines.charge_not_found": {
+    "title": "Charge not found",
+    "detail": "This patron has no such charge."
+  },
+  "fines.nothing_owed": {
+    "title": "Nothing owed",
+    "detail": "This patron owes nothing."
+  },
+  "fines.amount_changed": {
+    "title": "Amount changed",
+    "detail": "This patron now owes {amount}. Check the charges and pay again."
+  },
+  "fines.already_settled": {
+    "title": "Already settled",
+    "detail": "This charge has already been paid or waived."
+  },
+  "fines.unapplied_credit": {
+    "title": "Credit not applied",
+    "detail": "This patron has {amount} of credit that Koha has not set against the charges. Tell the maintainer."
+  },
+  "reservations.invalid_identifier": {
+    "title": "Invalid identifier",
+    "detail": "The identifier must be a valid positive identifier."
+  },
+  "reservations.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "reservations.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "reservations.title_not_found": {
+    "title": "Title not found",
+    "detail": "This title is no longer in the catalogue."
+  },
+  "reservations.not_found": {
+    "title": "Reservation not found",
+    "detail": "This reservation no longer exists."
+  },
+  "reservations.patron_expired": {
+    "title": "Membership expired",
+    "detail": "This patron's membership has expired, so the patron cannot reserve."
+  },
+  "reservations.no_copies": {
+    "title": "No copies",
+    "detail": "This title has no copies that can be lent."
+  },
+  "reservations.copy_on_shelf": {
+    "title": "Copy on the shelf",
+    "detail": "A copy of this title is on the shelf. Lend that copy instead."
+  },
+  "reservations.already_reserved": {
+    "title": "Already reserved",
+    "detail": "This patron has already reserved this title."
+  },
+  "reservations.limit_reached": {
+    "title": "Reservation limit reached",
+    "detail": "This patron holds as many reservations as the patron type allows."
+  },
+  "reservations.patron_owes": {
+    "title": "Patron owes money",
+    "detail": "This patron owes more than Koha allows for reserving."
+  },
+  "reservations.patron_blocked": {
+    "title": "Patron cannot reserve",
+    "detail": "Koha does not allow this patron to reserve now because of a restriction."
+  },
+  "reservations.refused": {
+    "title": "Reservation refused",
+    "detail": "Koha does not allow this reservation ({reason}). Tell the maintainer."
+  },
+  "reservations.ready_for_pickup": {
+    "title": "Ready for pickup",
+    "detail": "This book is waiting for the patron. Koha cancels the reservation after its last day."
+  },
+  "catalogue_lists.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "catalogue_lists.invalid_search": {
+    "title": "Invalid search",
+    "detail": "Type at most 100 characters."
+  },
+  "catalogue_lists.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "catalogue_lists.invalid_name": {
+    "title": "Invalid name",
+    "detail": "The name must have from 1 to 255 characters."
+  },
+  "catalogue_lists.name_in_use": {
+    "title": "Name already in the list",
+    "detail": "{name} is already in the list."
+  },
+  "catalogue_lists.invalid_identifier": {
+    "title": "Invalid identifier",
+    "detail": "The identifier must be a valid positive identifier."
+  },
+  "catalogue_lists.not_found": {
+    "title": "Entry not found",
+    "detail": "This entry was already removed."
   }
 }

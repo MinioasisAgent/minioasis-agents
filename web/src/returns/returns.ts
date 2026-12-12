@@ -1,10 +1,11 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { isEmptyBarcode } from "@/loans/loans";
-import { dash, formatCardNumber } from "@/members/display";
+import { dash, formatCardNumber } from "@/patrons/display";
 import type {
   BookReturn,
   RecentReturn,
+  RecentReturnPage,
   Reservation,
   ReturnPerson,
 } from "./answers";
@@ -62,7 +63,7 @@ function partsOf(
   return (type) => parts.find((part) => part.type === type)?.value ?? "";
 }
 
-/** A member or a reader as "{name} ({card number})". A part that Koha does not hold is left out; no member at all is a dash. */
+/** A patron or a reader as "{name} ({card number})". A part that Koha does not hold is left out; no patron at all is a dash. */
 export function personText(person: ReturnPerson | null): string {
   if (person === null) {
     return dash;
@@ -136,7 +137,7 @@ export function returnedPanel(
     rows: [
       { label: "Title", value: shown(bookReturn.title) },
       { label: "Barcode", value: shown(bookReturn.barcode) },
-      { label: "Member", value: personText(bookReturn.member) },
+      { label: "Patron", value: personText(bookReturn.patron) },
       { label: "Due date", value: formatDate(bookReturn.dueDate, timeZone) },
     ],
     reservation: reservationLine(bookReturn.reservation),
@@ -209,24 +210,35 @@ export function createReturnSender(
   };
 }
 
+/** One page of Recent returns, as the backend answered it (brief 016, part 2, step 10). */
+export interface ReturnsPage {
+  page: number;
+  pageSize: number;
+  total: number;
+  returns: RecentReturn[];
+}
+
 /**
- * The state of Recent returns. While a load runs, the table keeps the returns
- * of the last list that was loaded, so that it does not flicker after each
- * return; `returns` is undefined before the first list arrives, and after a
- * failure.
+ * The state of Recent returns. While a load runs, the table keeps the page
+ * that was loaded last, so that it does not flicker after each return;
+ * `shown` is undefined before the first page arrives, and after a failure.
  */
 export type ReturnsList =
-  | { state: "loading"; returns: RecentReturn[] | undefined }
-  | { state: "loaded"; returns: RecentReturn[] }
+  | { state: "loading"; shown: ReturnsPage | undefined }
+  | { state: "loaded"; shown: ReturnsPage }
   | { state: "failed"; failure: Failure };
 
 export type ReturnsEvent =
   | { kind: "load-started" }
-  | { kind: "load-ended"; outcome: Outcome<RecentReturn[]> };
+  | {
+      kind: "load-ended";
+      query: { page: number; pageSize: number };
+      outcome: Outcome<RecentReturnPage>;
+    };
 
 export const loadingReturns: ReturnsList = {
   state: "loading",
-  returns: undefined,
+  shown: undefined,
 };
 
 export function nextReturns(
@@ -236,12 +248,20 @@ export function nextReturns(
   if (event.kind === "load-started") {
     return {
       state: "loading",
-      returns: list.state === "failed" ? undefined : list.returns,
+      shown: list.state === "failed" ? undefined : list.shown,
     };
   }
-  return event.outcome.ok
-    ? { state: "loaded", returns: event.outcome.data }
-    : { state: "failed", failure: event.outcome.failure };
+  const { outcome, query } = event;
+  return outcome.ok
+    ? {
+        state: "loaded",
+        shown: {
+          ...query,
+          total: outcome.data.total,
+          returns: outcome.data.returns,
+        },
+      }
+    : { state: "failed", failure: outcome.failure };
 }
 
 /** One row of Recent returns, with every value as staff see it (step 2). */
@@ -252,7 +272,7 @@ export interface ReturnRow {
   returnedAt: string;
   title: string;
   barcode: string;
-  member: string;
+  patron: string;
   dueDate: string;
 }
 
@@ -273,7 +293,7 @@ export function returnRows(
       recent.returnedAt,
       recent.barcode ?? "",
       recent.bibliographicRecordId ?? "",
-      recent.member?.id ?? "",
+      recent.patron?.id ?? "",
     ].join("|");
     const count = seen.get(values) ?? 0;
     seen.set(values, count + 1);
@@ -292,7 +312,7 @@ function returnRow(
     returnedAt: formatDateTime(recent.returnedAt, timeZone),
     title: shown(recent.title),
     barcode: shown(recent.barcode),
-    member: personText(recent.member),
+    patron: personText(recent.patron),
     dueDate: formatDate(recent.dueDate, timeZone),
   };
 }

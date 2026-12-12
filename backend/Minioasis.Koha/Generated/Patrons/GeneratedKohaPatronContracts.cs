@@ -165,7 +165,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -173,7 +173,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Account_line FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Account_line>(data, options);
 
@@ -304,7 +304,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -312,9 +312,269 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Checkin_policy FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Checkin_policy>(data, options);
+
+        }
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Credit
+    {
+
+        /// <summary>
+        /// Internal account line identifier
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("account_line_id")]
+        public int? Account_line_id { get; set; }
+
+        /// <summary>
+        /// Credit amount
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("amount")]
+        public double Amount { get; set; }
+
+        /// <summary>
+        /// Outstanding amount
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("amount_outstanding")]
+        public double Amount_outstanding { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the cash register used for the payment (if any)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cash_register_id")]
+        public int? Cash_register_id { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the check-in that generated the account line
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("checkin_id")]
+        public int? Checkin_id { get; set; }
+
+        /// <summary>
+        /// Internally generated identifier for credits
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("credit_number")]
+        public string Credit_number { get; set; }
+
+        /// <summary>
+        /// Date the account line was created
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("date")]
+        public System.DateTime Date { get; set; }
+
+        /// <summary>
+        /// Account line description
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("description")]
+        public string Description { get; set; }
+
+        /// <summary>
+        /// Interface in which the account line was generated (values can be: api, cron, commandline, intranet, opac and sip)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("interface")]
+        public string Interface { get; set; }
+
+        /// <summary>
+        /// Internal note
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("internal_note")]
+        public string Internal_note { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the library in which the transaction took place
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("library_id")]
+        public string Library_id { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the patron the account line belongs to
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("patron_id")]
+        public int Patron_id { get; set; }
+
+        /// <summary>
+        /// Payment type
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("payment_type")]
+        public string Payment_type { get; set; }
+
+        /// <summary>
+        /// The credit status
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        public string Status { get; set; }
+
+        /// <summary>
+        /// Timestamp for the latest line update
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("timestamp")]
+        public System.DateTime Timestamp { get; set; }
+
+        /// <summary>
+        /// Account credit type
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; }
+
+        /// <summary>
+        /// Internal patron identifier for the staff member that introduced the account line
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("user_id")]
+        public int? User_id { get; set; }
+
+        public string ToJson()
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Credit FromJson(string data)
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Deserialize<Credit>(data, options);
+
+        }
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Debit
+    {
+
+        /// <summary>
+        /// Internal account line identifier
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("account_line_id")]
+        public int? Account_line_id { get; set; }
+
+        /// <summary>
+        /// Debit amount
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("amount")]
+        public double Amount { get; set; }
+
+        /// <summary>
+        /// Outstanding amount
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("amount_outstanding")]
+        public double Amount_outstanding { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the cash register used for the payout (if any)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cash_register_id")]
+        public int? Cash_register_id { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the check-in that generated the account line
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("checkin_id")]
+        public int? Checkin_id { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the checkout the account line is related to
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("checkout_id")]
+        public int? Checkout_id { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the old checkout the account line is related to
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("old_checkout_id")]
+        public int? Old_checkout_id { get; set; }
+
+        /// <summary>
+        /// Date the account line was created
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("date")]
+        public System.DateTime Date { get; set; }
+
+        /// <summary>
+        /// Account line description
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("description")]
+        public string Description { get; set; }
+
+        /// <summary>
+        /// Interface in which the account line was generated (values can be: api, cron, commandline, intranet, opac and sip)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("interface")]
+        public string Interface { get; set; }
+
+        /// <summary>
+        /// Internal note
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("internal_note")]
+        public string Internal_note { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the item the account line is related to
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("item_id")]
+        public int? Item_id { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the library in which the transaction took place
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("library_id")]
+        public string Library_id { get; set; }
+
+        /// <summary>
+        /// Internal identifier for the patron the account line belongs to
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("patron_id")]
+        public int Patron_id { get; set; }
+
+        /// <summary>
+        /// Payout type
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("payout_type")]
+        public string Payout_type { get; set; }
+
+        /// <summary>
+        /// The debit status
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        public string Status { get; set; }
+
+        /// <summary>
+        /// Timestamp for the latest line update
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("timestamp")]
+        public System.DateTime Timestamp { get; set; }
+
+        /// <summary>
+        /// Account debit type
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; }
+
+        /// <summary>
+        /// Internal patron identifier for the staff member that introduced the account line
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("user_id")]
+        public int? User_id { get; set; }
+
+        public string ToJson()
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Debit FromJson(string data)
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Deserialize<Debit>(data, options);
 
         }
     }
@@ -355,7 +615,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -363,7 +623,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Error FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Error>(data, options);
 
@@ -397,7 +657,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -405,7 +665,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Module_policy FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Module_policy>(data, options);
 
@@ -434,7 +694,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -442,7 +702,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Module_policy_global FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Module_policy_global>(data, options);
 
@@ -966,7 +1226,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -974,7 +1234,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Patron FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Patron>(data, options);
 
@@ -1036,7 +1296,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -1044,9 +1304,43 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Patron_account_credit FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Patron_account_credit>(data, options);
+
+        }
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Patron_balance
+    {
+
+        /// <summary>
+        /// Signed decimal number
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("balance")]
+        public double Balance { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("outstanding_credits")]
+        public Outstanding_credits Outstanding_credits { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("outstanding_debits")]
+        public Outstanding_debits Outstanding_debits { get; set; }
+
+        public string ToJson()
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Patron_balance FromJson(string data)
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Deserialize<Patron_balance>(data, options);
 
         }
     }
@@ -1076,7 +1370,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public string ToJson()
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Serialize(this, options);
 
@@ -1084,7 +1378,7 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         public static Patron_extended_attribute FromJson(string data)
         {
 
-            var options = Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
 
             return System.Text.Json.JsonSerializer.Deserialize<Patron_extended_attribute>(data, options);
 
@@ -1131,6 +1425,80 @@ namespace Minioasis.Koha.Generated.Patrons.Contracts
         [System.Runtime.Serialization.EnumMember(Value = @"inherit")]
         Inherit = 2,
 
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Outstanding_credits
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("total")]
+        public double Total { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lines")]
+        public System.Collections.ObjectModel.ObservableCollection<Account_line> Lines { get; set; }
+
+        private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+        public string ToJson()
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Outstanding_credits FromJson(string data)
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Deserialize<Outstanding_credits>(data, options);
+
+        }
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Outstanding_debits
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("total")]
+        public double Total { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lines")]
+        public System.Collections.ObjectModel.ObservableCollection<Account_line> Lines { get; set; }
+
+        private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+        public string ToJson()
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Serialize(this, options);
+
+        }
+        public static Outstanding_debits FromJson(string data)
+        {
+
+            var options = Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues(new System.Text.Json.JsonSerializerOptions());
+
+            return System.Text.Json.JsonSerializer.Deserialize<Outstanding_debits>(data, options);
+
+        }
     }
 
 

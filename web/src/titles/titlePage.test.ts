@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import type { TitleRecord } from "./answers";
+import { isAddedCopy, isTitleRecord, type TitleRecord } from "./answers";
 import {
   addCopyView,
   loadingTitlePage,
@@ -23,7 +23,20 @@ const record: TitleRecord = {
   subject: "",
   language: { id: "chi", name: "Chinese" },
   binding: "thread-bound",
-  copies: [{ id: "17", barcode: "B000123", shelfMark: null }],
+  lastModified: "2026-12-10T14:05:31+08:00",
+  checkoutCount: 7,
+  lastCheckout: "2026-12-11",
+  copies: [
+    {
+      id: "17",
+      barcode: "B000123",
+      shelfMark: null,
+      source: null,
+      status: ["checked_out"],
+      checkoutCount: 7,
+      lastCheckout: "2026-12-11",
+    },
+  ],
 };
 
 const notFound: Failure = {
@@ -45,11 +58,37 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
     { label: "Subject", value: "—" },
     { label: "Language", value: "Chinese" },
     { label: "Binding", value: "Thread-bound" },
+    { label: "Last modified", value: "2026-12-10 14:05" },
+    { label: "Checkouts", value: "7" },
+    { label: "Last checkout", value: "2026-12-11" },
   ]);
   expect(titleRows({ ...record, binding: "Leather" })[8]?.value).toBe(
     "Leather",
   );
+  expect(
+    titleRows({ ...record, lastModified: null, lastCheckout: null })
+      .slice(9)
+      .map((row) => row.value),
+  ).toEqual(["—", "7", "Never"]);
   expect(titleRows(undefined).map((row) => row.label)).toEqual(titleLabels);
+});
+
+test("a title's answer holds the status and the checkouts of each copy (brief 027)", () => {
+  expect(isTitleRecord(record)).toBe(true);
+  expect(
+    isTitleRecord({ ...record, lastModified: null, lastCheckout: null }),
+  ).toBe(true);
+  // A copy as the answer to addCopy sends it, without its status.
+  const addedCopy = {
+    id: "18",
+    barcode: "B000124",
+    shelfMark: null,
+    source: null,
+  };
+  expect(isAddedCopy(addedCopy)).toBe(true);
+  expect(isTitleRecord({ ...record, copies: [addedCopy] })).toBe(false);
+  expect(isAddedCopy({ ...addedCopy, id: undefined })).toBe(false);
+  expect(isTitleRecord({ ...record, checkoutCount: undefined })).toBe(false);
 });
 
 test("a title that Koha does not have shows Title not found; any other failure offers Try again (step 11)", () => {

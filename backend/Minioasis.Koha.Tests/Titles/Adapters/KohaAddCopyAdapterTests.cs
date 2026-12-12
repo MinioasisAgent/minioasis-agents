@@ -47,14 +47,30 @@ public sealed class KohaAddCopyAdapterTests
     }
 
     [Fact]
+    public async Task Rule_026_5_a_copy_with_a_source_is_sent_with_it_as_the_acquisition_source()
+    {
+        using var host = new KohaTestHost(api: Answer(Created));
+
+        await AddAsync(host, KohaTitles.Copy("B1", source: "誠品書店"));
+
+        var body = JsonNode.Parse(Assert.Single(host.Api.Requests).Body!);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""
+                { "external_id": "B1", "acquisition_source": "誠品書店",
+                  "home_library_id": "MAIN", "holding_library_id": "MAIN" }
+                """),
+            body), body?.ToJsonString());
+    }
+
+    [Fact]
     public async Task Rule_013_10_a_201_is_the_copy_that_koha_created()
     {
-        using var host = new KohaTestHost(api: Answer(() => Item(17, "B000123", null)));
+        using var host = new KohaTestHost(api: Answer(() => Item(17, "B000123", null, source: "Book Fair")));
 
         var result = await AddAsync(host, KohaTitles.Copy("B000123"));
 
         Assert.True(result.IsAdded);
-        Assert.Equal(new StoredCopy(17, "B000123", null), result.Copy);
+        Assert.Equal(new StoredCopy(17, "B000123", null, "Book Fair"), result.Copy);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, AddCopyOutcome> KohaAnswers => new()
@@ -179,10 +195,16 @@ public sealed class KohaAddCopyAdapterTests
     private static HttpResponseMessage Created() => Item(17, "B1", null);
 
     /// <summary>Koha's answer to <c>addBiblioItem</c>, shaped as the test Koha (26.11) sent it on 2026-12-09.</summary>
-    private static HttpResponseMessage Item(int itemId, string? barcode, string? callNumber, HttpStatusCode status = HttpStatusCode.Created) =>
+    private static HttpResponseMessage Item(
+        int itemId,
+        string? barcode,
+        string? callNumber,
+        HttpStatusCode status = HttpStatusCode.Created,
+        string? source = null) =>
         KohaResponses.Json(status, new JsonObject
         {
             ["acquisition_date"] = "2026-12-10",
+            ["acquisition_source"] = source,
             ["biblio_id"] = 42,
             ["bookable"] = false,
             ["callnumber"] = callNumber,

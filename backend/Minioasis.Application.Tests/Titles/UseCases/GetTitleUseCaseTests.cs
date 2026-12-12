@@ -13,6 +13,8 @@ namespace Minioasis.Application.Tests.Titles.UseCases;
 
 public sealed class GetTitleUseCaseTests
 {
+    private static readonly DateTimeOffset Modified = new(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8));
+
     private static readonly StoredTitle Stored = new()
     {
         Title = "光之書",
@@ -29,7 +31,10 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task Returns_every_field_with_the_names_of_the_material_type_and_the_language()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, [new StoredCopy(17, "B000123", "851.486 8563:2")]) };
+        var koha = new FakeTitleKoha
+        {
+            GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, [Copy(new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店"))]),
+        };
 
         var title = await FoundAsync(koha, "42");
 
@@ -37,7 +42,8 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal(
             ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812345", "851.486", "羅智成", "聯經", "現代詩", new LanguageResponse("chi", "Chinese"), "paperback"),
             (title.Id, title.Title, title.MaterialType, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language, title.Binding));
-        Assert.Equal([new CopyResponse("17", "B000123", "851.486 8563:2")], title.Copies);
+        var copy = Assert.Single(title.Copies);
+        Assert.Equal(("17", "B000123", "851.486 8563:2", "誠品書店"), (copy.Id, copy.Barcode, copy.ShelfMark, copy.Source));
         Assert.Equal(["getTitle", "listMaterialTypes", "listLanguages"], koha.Calls);
     }
 
@@ -46,19 +52,22 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(Stored, [new StoredCopy(30, "C", null), new StoredCopy(4, "A", null), new StoredCopy(17, null, "S")]),
+            GetTitleResult = GetTitleGatewayResult.Found(
+                Stored,
+                Modified,
+                [Copy(new StoredCopy(30, "C", null, null)), Copy(new StoredCopy(4, "A", null, null)), Copy(new StoredCopy(17, null, "S", null))]),
         };
 
         var title = await FoundAsync(koha, "42");
 
         Assert.Equal(["4", "17", "30"], title.Copies.Select(copy => copy.Id));
-        Assert.Equal(new CopyResponse("17", null, "S"), title.Copies[1]);
+        Assert.Equal(("17", null, "S", null), (title.Copies[1].Id, title.Copies[1].Barcode, title.Copies[1].ShelfMark, title.Copies[1].Source));
     }
 
     [Fact]
     public async Task Rule_013_8_a_field_that_the_record_does_not_hold_is_null()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(new StoredTitle(), []) };
+        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []) };
 
         var title = await FoundAsync(koha, "42");
 
@@ -66,6 +75,7 @@ public sealed class GetTitleUseCaseTests
             new TitleResponse { Id = "42", Copies = title.Copies },
             title);
         Assert.Empty(title.Copies);
+        Assert.Equal((null, 0, null), (title.LastModified, title.CheckoutCount, title.LastCheckout));
     }
 
     [Fact]
@@ -73,7 +83,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(Stored with { MaterialTypeId = "OLD", LanguageId = "eng" }, []),
+            GetTitleResult = GetTitleGatewayResult.Found(Stored with { MaterialTypeId = "OLD", LanguageId = "eng" }, Modified, []),
             Languages = ListGatewayResult<CatalogueValue>.Listed([new("eng", ""), new("ENG", "English")]),
         };
 
@@ -81,6 +91,76 @@ public sealed class GetTitleUseCaseTests
 
         Assert.Equal(new MaterialTypeResponse("OLD", "OLD"), title.MaterialType);
         Assert.Equal(new LanguageResponse("eng", "eng"), title.Language);
+    }
+
+    [Fact]
+    public async Task Rule_027_1_and_2_each_copy_has_its_status_codes_in_kohas_order_and_its_checkouts()
+    {
+        var koha = new FakeTitleKoha
+        {
+            GetTitleResult = GetTitleGatewayResult.Found(
+                Stored,
+                Modified,
+                [
+                    new(new StoredCopy(30, "B", null, null), ["on_hold", "checked_out", "unknown_code"], new CheckoutSummary(0, null)),
+                    new(new StoredCopy(17, "A", null, null), ["available"], new CheckoutSummary(7, new DateOnly(2026, 12, 11))),
+                ]),
+        };
+
+        var title = await FoundAsync(koha, "42");
+
+        Assert.Equal(["available"], title.Copies[0].Status);
+        Assert.Equal((7, new DateOnly(2026, 12, 11)), (title.Copies[0].CheckoutCount, title.Copies[0].LastCheckout));
+        Assert.Equal(["on_hold", "checked_out", "unknown_code"], title.Copies[1].Status);
+        Assert.Equal((0, (DateOnly?)null), (title.Copies[1].CheckoutCount, title.Copies[1].LastCheckout));
+    }
+
+    [Fact]
+    public async Task Rule_027_3_the_title_has_the_sum_of_its_copies_checkouts_and_their_latest_last_checkout()
+    {
+        var koha = new FakeTitleKoha
+        {
+            GetTitleResult = GetTitleGatewayResult.Found(
+                Stored,
+                Modified,
+                [
+                    Copy(new StoredCopy(1, "A", null, null), new CheckoutSummary(3, new DateOnly(2026, 11, 2))),
+                    Copy(new StoredCopy(2, "B", null, null), new CheckoutSummary(0, null)),
+                    Copy(new StoredCopy(3, "C", null, null), new CheckoutSummary(4, new DateOnly(2026, 12, 11))),
+                    Copy(new StoredCopy(4, "D", null, null), new CheckoutSummary(1, new DateOnly(2025, 1, 5))),
+                ]),
+        };
+
+        var title = await FoundAsync(koha, "42");
+
+        Assert.Equal((8, new DateOnly(2026, 12, 11)), (title.CheckoutCount, title.LastCheckout));
+    }
+
+    [Fact]
+    public async Task Rule_027_3_a_title_whose_copies_were_never_checked_out_has_no_last_checkout()
+    {
+        var koha = new FakeTitleKoha
+        {
+            GetTitleResult = GetTitleGatewayResult.Found(
+                Stored,
+                Modified,
+                [Copy(new StoredCopy(1, "A", null, null)), Copy(new StoredCopy(2, "B", null, null))]),
+        };
+
+        var title = await FoundAsync(koha, "42");
+
+        Assert.Equal((0, (DateOnly?)null), (title.CheckoutCount, title.LastCheckout));
+    }
+
+    [Fact]
+    public async Task Rule_027_4_the_last_modified_time_keeps_its_offset()
+    {
+        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, []) };
+
+        var title = await FoundAsync(koha, "42");
+
+        Assert.Equal(Modified, title.LastModified);
+        Assert.Equal(TimeSpan.FromHours(8), title.LastModified!.Value.Offset);
     }
 
     [Theory]
@@ -139,6 +219,9 @@ public sealed class GetTitleUseCaseTests
 
         Assert.Equal((code, code), (first.Error?.Definition.Code, second.Error?.Definition.Code));
     }
+
+    private static CopyWithCirculation Copy(StoredCopy copy, CheckoutSummary? checkouts = null) =>
+        new(copy, ["available"], checkouts ?? new CheckoutSummary(0, null));
 
     private static Task<ApplicationResult<TitleResponse>> GetAsync(FakeTitleKoha koha, string id) =>
         new GetTitleUseCase(koha, koha, koha).ExecuteAsync(new GetTitleRequest(id), TestContext.Current.CancellationToken);

@@ -17,13 +17,14 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// is not on loan with its <c>last_seen_date</c> unchanged, an unknown barcode, a reserved book that Koha sets aside
 /// (<c>HoldsAutoFill</c> on, <c>koha-config.md</c>, section 5), and the list of recent returns with a loan whose
 /// patron was deleted. They run the use cases of Application with the Koha integration, as Api does. Each check
-/// creates its own patrons of the member type <c>FREE</c>, its own items, and its own reservation, and deletes them.
+/// creates its own patrons of the patron type <c>FREE</c>, its own items, and its own reservation, and deletes them.
 /// They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
+[Collection(WholeListCollection.Name)]
 public sealed class ReturnTestKohaChecks
 {
-    private const string MemberType = "FREE";
+    private const string PatronType = "FREE";
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
 
@@ -38,10 +39,10 @@ public sealed class ReturnTestKohaChecks
         await using var patrons = new TestKohaPatrons(client);
         await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
         await using var returns = new TestKohaReturns(client);
-        returns.Lent(record.ItemId);
-        var (memberId, surname) = await CreatePatronAsync(client, patrons);
-        var cardNumber = (await patrons.GetAsync(memberId)).GetProperty("cardnumber").GetString();
-        await LendAsync(client, record.ItemId, memberId);
+        returns.CheckedOut(record.ItemId);
+        var (patronId, surname) = await CreatePatronAsync(client, patrons);
+        var cardNumber = (await patrons.GetAsync(patronId)).GetProperty("cardnumber").GetString();
+        await CheckOutAsync(client, record.ItemId, patronId);
 
         // Rules 2, 3, and 5: the barcode in lower case with white space around it returns the book with one check-in.
         var checkinsBefore = Checkins(host);
@@ -52,7 +53,7 @@ public sealed class ReturnTestKohaChecks
         Assert.Equal(record.BiblioId.ToString(CultureInfo.InvariantCulture), book.BibliographicRecordId);
         Assert.Equal(record.Barcode, book.Barcode);
         Assert.Equal(record.Title, book.Title);
-        Assert.Equal(new ReturnPersonResponse(memberId.ToString(CultureInfo.InvariantCulture), cardNumber, $"Return {surname}"), book.Member);
+        Assert.Equal(new ReturnPersonResponse(patronId.ToString(CultureInfo.InvariantCulture), cardNumber, $"Return {surname}"), book.Patron);
         Assert.Null(book.Reservation);
         Assert.True(book.ReturnedAt <= DateTimeOffset.UtcNow.AddMinutes(5) && book.ReturnedAt >= DateTimeOffset.UtcNow.AddMinutes(-5));
         Assert.True(book.DueDate > book.ReturnedAt);
@@ -60,20 +61,35 @@ public sealed class ReturnTestKohaChecks
         // Part 5: a second scan is "not on loan" and changes nothing.
         AssertError(await ReturnAsync(host, record.Barcode), ReturnErrorDefinitions.NotOnLoan);
 
-        // Rule 6: the return is in the list, with the member.
-        var listed = Assert.Single((await ListAsync(host)).Returns, entry => entry.Barcode == record.Barcode);
-        Assert.Equal(book.Member, listed.Member);
+        // Rule 6: the return is in the list, with the patron.
+        var recent = await ListAsync(host);
+        var listed = Assert.Single(recent.Returns, entry => entry.Barcode == record.Barcode);
+        Assert.Equal(book.Patron, listed.Patron);
         Assert.Equal((book.BibliographicRecordId, book.Title, book.ReturnedAt, book.DueDate), (listed.BibliographicRecordId, listed.Title, listed.ReturnedAt, listed.DueDate));
 
-        // Rule 6: once Koha no longer holds the patron, the loan stays in the list without the member.
-        using (var deleted = await client.DeleteAsync($"patrons/{memberId}", Cancellation))
+        // Brief 016, rules 5 and 6: Koha's total counts every returned loan, a page continues the one before it, and a
+        // page past the end is empty with the same total.
+        var everyReturn = await ListRawAsync(client, "checkouts?checked_in=true&_per_page=-1");
+        Assert.Equal(everyReturn, recent.Total);
+        var secondOfOne = await ListAsync(host, page: 2, pageSize: 1);
+        Assert.Equal(recent.Total, secondOfOne.Total);
+        if (recent.Total >= 2)
+        {
+            Assert.Equal(recent.Returns[1], Assert.Single(secondOfOne.Returns));
+        }
+
+        var pastTheEnd = await ListAsync(host, page: recent.Total + 1, pageSize: 1);
+        Assert.Equal((recent.Total, 0), (pastTheEnd.Total, pastTheEnd.Returns.Count));
+
+        // Rule 6: once Koha no longer holds the patron, the loan stays in the list without the patron.
+        using (var deleted = await client.DeleteAsync($"patrons/{patronId}", Cancellation))
         {
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         }
 
-        var withoutMember = Assert.Single((await ListAsync(host)).Returns, entry => entry.Barcode == record.Barcode);
-        Assert.Null(withoutMember.Member);
-        Assert.Equal(book.ReturnedAt, withoutMember.ReturnedAt);
+        var withoutPatron = Assert.Single((await ListAsync(host)).Returns, entry => entry.Barcode == record.Barcode);
+        Assert.Null(withoutPatron.Patron);
+        Assert.Equal(book.ReturnedAt, withoutPatron.ReturnedAt);
     }
 
     [Fact]
@@ -103,11 +119,11 @@ public sealed class ReturnTestKohaChecks
         await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
         await using var holds = new TestKohaHolds(client);
         await using var returns = new TestKohaReturns(client);
-        returns.Lent(record.ItemId);
+        returns.CheckedOut(record.ItemId);
         var (borrowerId, _) = await CreatePatronAsync(client, patrons);
         var (readerId, readerSurname) = await CreatePatronAsync(client, patrons);
         var readerCard = (await patrons.GetAsync(readerId)).GetProperty("cardnumber").GetString();
-        await LendAsync(client, record.ItemId, borrowerId);
+        await CheckOutAsync(client, record.ItemId, borrowerId);
         await holds.PlaceAsync(readerId, record.BiblioId);
 
         var checkinsBefore = Checkins(host);
@@ -118,7 +134,7 @@ public sealed class ReturnTestKohaChecks
         Assert.Equal(
             new ReservationResponse(true, null, new ReturnPersonResponse(readerId.ToString(CultureInfo.InvariantCulture), readerCard, $"Return {readerSurname}"), null),
             returned.Value.Reservation);
-        Assert.Equal(borrowerId.ToString(CultureInfo.InvariantCulture), returned.Value.Member!.Id);
+        Assert.Equal(borrowerId.ToString(CultureInfo.InvariantCulture), returned.Value.Patron!.Id);
         Assert.Equal("W", await holds.StatusAsync());
     }
 
@@ -138,15 +154,24 @@ public sealed class ReturnTestKohaChecks
             .ExecuteAsync(new ReturnBookRequest(barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
-    private static async Task<RecentReturnsResponse> ListAsync(TestKohaHost host)
+    private static async Task<RecentReturnsResponse> ListAsync(TestKohaHost host, int page = 1, int pageSize = 20)
     {
-        var result = await host.Resolve<IListRecentReturnsUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var request = new ListRecentReturnsRequest(page.ToString(CultureInfo.InvariantCulture), pageSize.ToString(CultureInfo.InvariantCulture));
+        var result = await host.Resolve<IListRecentReturnsUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the returns, got {result.Error?.Definition.Code}.");
         return result.Value;
     }
 
-    /// <summary>Lends the item with <c>addCheckout</c> from the official contract, without the application.</summary>
-    private static async Task LendAsync(HttpClient client, int itemId, int patronId)
+    /// <summary>The number of entries of a list that Koha returns whole, read without the application.</summary>
+    private static async Task<int> ListRawAsync(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetArrayLength();
+    }
+
+    /// <summary>Checks out the item with <c>addCheckout</c> from the official contract, without the application.</summary>
+    private static async Task CheckOutAsync(HttpClient client, int itemId, int patronId)
     {
         using var response = await client.PostAsJsonAsync("checkouts", new
         {
@@ -164,7 +189,7 @@ public sealed class ReturnTestKohaChecks
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("last_seen_date").GetString();
     }
 
-    /// <summary>Creates a patron of the member type <see cref="MemberType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
+    /// <summary>Creates a patron of the patron type <see cref="PatronType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
     private static async Task<(int PatronId, string Surname)> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
     {
         var surname = $"MORETURN{TestKohaPatrons.Unique()}";
@@ -172,7 +197,7 @@ public sealed class ReturnTestKohaChecks
         {
             firstname = "Return",
             surname,
-            category_id = MemberType,
+            category_id = PatronType,
             library_id = TestKohaHost.LibraryId,
             expiry_date = "2099-12-31",
         };

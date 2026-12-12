@@ -1,43 +1,53 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/memberTypes/memberTypeApi";
+import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
-  isCopy,
+  isAddedCopy,
   isLanguageList,
   isMaterialTypeList,
   isTitleCreated,
   isTitleRecord,
-  isTitleSummaryList,
-  type Copy,
+  isTitleSearchResult,
+  type AddedCopy,
   type Language,
   type MaterialType,
   type NewCopy,
   type NewTitle,
   type TitleCreated,
   type TitleRecord,
-  type TitleSummary,
+  type TitleSearch,
+  type TitleSearchResult,
 } from "./answers";
 
-/** The calls of briefs 013 and 014, through the one API client (FE-005). */
+/** The calls of briefs 010, 013, and 014, through the one API client (FE-005). */
 
 export function loadTitleLists(
   signal: AbortSignal,
 ): Promise<[Outcome<MaterialType[]>, Outcome<Language[]>]> {
   return Promise.all([
-    settle(
-      () => api.GET("/api/v1/material-types", { signal }),
-      isMaterialTypeList,
-    ),
+    loadMaterialTypes(signal),
     settle(() => api.GET("/api/v1/languages", { signal }), isLanguageList),
   ]);
 }
 
-export function loadRecentTitles(
+/** The material types, which Add title and the advanced search of titles offer (brief 025, step 6). */
+export function loadMaterialTypes(
   signal: AbortSignal,
-): Promise<Outcome<TitleSummary[]>> {
+): Promise<Outcome<MaterialType[]>> {
   return settle(
-    () => api.GET("/api/v1/titles/recent", { signal }),
-    isTitleSummaryList,
+    () => api.GET("/api/v1/material-types", { signal }),
+    isMaterialTypeList,
+  );
+}
+
+/** Reads one page of the titles that match the text or the advanced search, newest first (briefs 010 and 025). */
+export function searchTitles(
+  search: TitleSearch,
+  signal: AbortSignal,
+): Promise<Outcome<TitleSearchResult>> {
+  return settle(
+    () => api.POST("/api/v1/titles/search", { body: search, signal }),
+    isTitleSearchResult,
   );
 }
 
@@ -67,14 +77,14 @@ export function addTitle(title: NewTitle): Promise<Outcome<TitleCreated>> {
 export function addCopy(
   titleId: string,
   copy: NewCopy,
-): Promise<Outcome<Copy>> {
+): Promise<Outcome<AddedCopy>> {
   return settle(
     () =>
       api.POST("/api/v1/titles/{id}/copies", {
         params: { path: { id: titleId } },
         body: copy,
       }),
-    isCopy,
+    isAddedCopy,
   );
 }
 

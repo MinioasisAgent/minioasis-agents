@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-12
 
 # Running Minioasis
 
@@ -34,14 +34,14 @@ The API refuses to start when a setting is missing or malformed, and names the s
 | --- | --- |
 | `MINIOASIS_KOHA_BASE_URL` | Koha's address without a path, such as `https://koha.example.org`. `http` only for `localhost`, `127.0.0.1`, and `[::1]`. |
 | `MINIOASIS_KOHA_CLIENT_ID`, `MINIOASIS_KOHA_CLIENT_SECRET` | The Koha service account's API client. |
-| `MINIOASIS_KOHA_LIBRARY_ID` | The Koha library code that new members belong to. A wrong value makes every `POST /api/v1/members` answer 502. |
+| `MINIOASIS_KOHA_LIBRARY_ID` | The Koha library code that new patrons belong to. A wrong value makes every `POST /api/v1/patrons` answer 502. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team's `https` address at Cloudflare Access. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of the Access application. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one email address that may use Minioasis. Never written in the repository. |
 | `MINIOASIS_STORAGE_URL` | The address of the file storage's S3 endpoint, such as `http://127.0.0.1:5100/s3`. `http` only for `127.0.0.1`. |
 | `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair that the storage accepts. |
 
-The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo, so it starts even when Koha, Cloudflare, or the storage is down.
+The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo or a portrait, so it starts even when Koha, Cloudflare, or the storage is down.
 
 ### The throwaway file storage
 
@@ -88,7 +88,7 @@ The script waits until the test Koha issues a token to the test client, so "read
 
 The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the five variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine.
 
-The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the member types `FREE` and `SPIKE`, the group `Family`, the item type `TEST`, and the language `chi` in the category `LANG`), and they delete what they create. They create no member type, because Koha's API cannot delete one.
+The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the patron types `FREE` and `SPIKE`, the group `Family`, the item type `TEST`, and the language `chi` in the category `LANG`), and they delete what they create. They create no patron type, because Koha's API cannot delete one, with one exception: the check of brief 023 creates the patron type `RESCHECK` when the test Koha lacks it, keeps it for later runs, and sets only its rules.
 
 ## Koha clients
 
@@ -98,13 +98,17 @@ NSwag 14.7.1 (pinned in `backend/dotnet-tools.json`) generates each client from 
 dotnet tool restore
 dotnet nswag run nswag.json /variables:Contract=oauth,Feature=OAuth,FeatureSingular=OAuth,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=items,Feature=Items,FeatureSingular=Item,SerializerOptionsMethod=
-dotnet nswag run nswag.json /variables:Contract=patrons,Feature=Patrons,FeatureSingular=Patron,SerializerOptionsMethod=Minioasis.Koha.Members.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues
-dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory,SerializerOptionsMethod=Minioasis.Koha.Members.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull
+dotnet nswag run nswag.json /variables:Contract=patrons,Feature=Patrons,FeatureSingular=Patron,SerializerOptionsMethod=Minioasis.Koha.Patrons.Adapters.KohaPatronSerializerSettings.LeaveOutDefaultValues
+dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory,SerializerOptionsMethod=Minioasis.Koha.Patrons.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull
 dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=AuthorisedValues,FeatureSingular=AuthorisedValue,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=circulation_rules,Feature=CirculationRules,FeatureSingular=CirculationRule,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=checkouts,Feature=Checkouts,FeatureSingular=Checkout,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=item_types,Feature=ItemTypes,FeatureSingular=ItemType,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=biblios,Feature=Biblios,FeatureSingular=Biblio,SerializerOptionsMethod=Minioasis.Koha.Titles.Adapters.KohaCopySerializerSettings.LeaveOutDefaultValues
+dotnet nswag run nswag.json /variables:Contract=sysprefs,Feature=Sysprefs,FeatureSingular=Syspref,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=libraries,Feature=Libraries,FeatureSingular=Library,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=holds,Feature=Holds,FeatureSingular=Hold,SerializerOptionsMethod=
+dotnet nswag run nswag.json /variables:Contract=vendors,Feature=Vendors,FeatureSingular=Vendor,SerializerOptionsMethod=Minioasis.Koha.CatalogueLists.Adapters.KohaVendorSerializerSettings.LeaveOutDefaultValues
 ```
 
 Every command must pass `SerializerOptionsMethod`, even empty; without it the generated code does not compile. `nswag.json` leaves out the headers `x-koha-embed` and `x-koha-override`, because NSwag generates code for them that does not compile.

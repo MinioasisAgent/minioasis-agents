@@ -18,4 +18,6 @@ public sealed record AddCopyRequest(string? Id)
     public SubmittedField Barcode { get; init; } = SubmittedField.Absent;
 
     public SubmittedField ShelfMark { get; init; } = SubmittedField.Absent;
+
+    public SubmittedField Source { get; init; } = SubmittedField.Absent;
 }

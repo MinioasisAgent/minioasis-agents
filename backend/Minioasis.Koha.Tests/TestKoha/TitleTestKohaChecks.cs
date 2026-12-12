@@ -17,9 +17,9 @@ namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
 /// The five checks of brief 013, part 3, against the test Koha (TS-013). They run the use cases of Application with
-/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it lent, and
+/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
 /// deletes them all. They need the item type <c>TEST</c>, the value <c>chi</c> of the category <c>LANG</c>, and the
-/// member type <c>FREE</c> (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five
+/// patron type <c>FREE</c> (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
@@ -28,8 +28,8 @@ public sealed class TitleTestKohaChecks
     /// <summary>The one item type of the test Koha (<c>koha-config.md</c>, section 7).</summary>
     private const string MaterialType = "TEST";
 
-    /// <summary>The member type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>, section 2).</summary>
-    private const string MemberType = "FREE";
+    /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>, section 2).</summary>
+    private const string PatronType = "FREE";
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
 
@@ -42,7 +42,12 @@ public sealed class TitleTestKohaChecks
         using var host = new TestKohaHost(settings!);
         using var client = host.CreateApiClient();
         await using var titles = new TestKohaTitles(client);
+        await using var vendors = new TestKohaVendors(client);
         var unique = TestKohaTitles.UniqueBarcode();
+
+        // Brief 026, rule 5: the publisher must be an entry of the publisher list.
+        var publisher = $"聯經出版公司 {unique}";
+        await vendors.CreateAsync(publisher, "Publisher");
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
         {
@@ -51,7 +56,7 @@ public sealed class TitleTestKohaChecks
             Isbn = SubmittedField.Of("957-08-1234-x"),
             ClassMark = SubmittedField.Of("851.486"),
             Author = SubmittedField.Of("羅智成"),
-            Publisher = SubmittedField.Of("聯經出版公司"),
+            Publisher = SubmittedField.Of(publisher),
             Subject = SubmittedField.Of("現代詩"),
             LanguageId = SubmittedField.Of("chi"),
             Binding = SubmittedField.Of("thread-bound"),
@@ -59,15 +64,18 @@ public sealed class TitleTestKohaChecks
 
         var title = await GetTitleAsync(host, added);
         Assert.Equal(
-            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", "聯經出版公司", "現代詩", "chi", "thread-bound"),
+            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", publisher, "現代詩", "chi", "thread-bound"),
             (title.Id, title.Title, title.MaterialType?.Id, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language?.Id, title.Binding));
         Assert.Equal("Chinese", title.Language?.Name);
         Assert.Empty(title.Copies);
 
-        // The list of the titles added last holds the new title first, unless another session added one since.
-        var recent = await host.Resolve<IListRecentTitlesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
-        Assert.True(recent.IsSuccess, recent.Error?.Definition.Code);
-        Assert.Contains(recent.Value, entry => entry.Id == added && entry.Title == title.Title && entry.Isbn == "957081234X");
+        // The titles list finds the new title by its unique part, with the ISBN as it was stored (brief 010).
+        var found = await host.Resolve<ISearchTitlesUseCase>()
+            .ExecuteAsync(new SearchTitlesRequest(unique, 1, 20), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(found.IsSuccess, found.Error?.Definition.Code);
+        var entry = Assert.Single(found.Value.Titles);
+        Assert.Equal((added, title.Title, "羅智成", "957081234X", 0), (entry.Id, entry.Title, entry.Author, entry.Isbn, entry.CopyCount));
     }
 
     [Fact]
@@ -91,7 +99,8 @@ public sealed class TitleTestKohaChecks
         Assert.Single(await titles.ItemsAsync(first));
         Assert.Empty(await titles.ItemsAsync(second));
         var read = await GetTitleAsync(host, first);
-        Assert.Equal([new CopyResponse(copy.Value.Id, barcode, "851.486 8563:2")], read.Copies);
+        var stored = Assert.Single(read.Copies);
+        Assert.Equal((copy.Value.Id, barcode, "851.486 8563:2", null), (stored.Id, stored.Barcode, stored.ShelfMark, stored.Source));
     }
 
     [Fact]
@@ -129,7 +138,7 @@ public sealed class TitleTestKohaChecks
     }
 
     [Fact]
-    public async Task A_copy_added_by_add_copy_can_be_lent()
+    public async Task A_copy_added_by_add_copy_can_be_checked_out()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -142,15 +151,15 @@ public sealed class TitleTestKohaChecks
         var copy = await AddCopyAsync(host, title, barcode);
         Assert.True(copy.IsSuccess, copy.Error?.Definition.Code);
         var copyId = int.Parse(copy.Value.Id, CultureInfo.InvariantCulture);
-        returns.Lent(copyId);
-        var member = await CreatePatronAsync(client, patrons);
+        returns.CheckedOut(copyId);
+        var patron = await CreatePatronAsync(client, patrons);
 
-        var lent = await host.Resolve<ILendBookUseCase>()
-            .ExecuteAsync(new LendBookRequest(member.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
+        var checkedOut = await host.Resolve<ICheckOutBookUseCase>()
+            .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
-        Assert.True(lent.IsSuccess, $"Expected a loan, got {lent.Error?.Definition.Code}.");
-        Assert.Equal((copy.Value.Id, title, barcode), (lent.Value.ItemId, lent.Value.BibliographicRecordId, lent.Value.Barcode));
+        Assert.True(checkedOut.IsSuccess, $"Expected a loan, got {checkedOut.Error?.Definition.Code}.");
+        Assert.Equal((copy.Value.Id, title, barcode), (checkedOut.Value.ItemId, checkedOut.Value.BibliographicRecordId, checkedOut.Value.Barcode));
         await returns.ReturnAsync(copyId);
     }
 
@@ -179,7 +188,7 @@ public sealed class TitleTestKohaChecks
         return result.Value;
     }
 
-    private static Task<ApplicationResult<CopyResponse>> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null) =>
+    private static Task<ApplicationResult<CopyCreatedResponse>> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null) =>
         host.Resolve<IAddCopyUseCase>()
             .ExecuteAsync(
                 new AddCopyRequest(titleId)
@@ -196,14 +205,14 @@ public sealed class TitleTestKohaChecks
             !result.IsSuccess && ReferenceEquals(expected, result.Error.Definition),
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
-    /// <summary>Creates a patron of the member type <see cref="MemberType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
+    /// <summary>Creates a patron of the patron type <see cref="PatronType"/> with <c>addPatron</c>, and records it for the clean-up.</summary>
     internal static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
     {
         var body = new
         {
             firstname = "Title",
             surname = $"MOTITLE{TestKohaPatrons.Unique()}",
-            category_id = MemberType,
+            category_id = PatronType,
             library_id = TestKohaHost.LibraryId,
             expiry_date = "2099-12-31",
         };

@@ -1,0 +1,131 @@
+using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Models;
+using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
+using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Errors;
+using Minioasis.Application.Titles.Models;
+using Minioasis.Application.Titles.Requests;
+using Minioasis.Application.Titles.Responses;
+
+namespace Minioasis.Application.Titles.UseCases;
+
+/// <summary>
+/// Lists one page of the titles, newest first, all of them, those found by title, author, or ISBN
+/// (<c>searchTitles</c>, brief 010, part 3), or those that meet every filled field of the advanced search (brief 025,
+/// part 3). An advanced search with no field filled is the search with an empty text.
+/// </summary>
+/// <remarks>
+/// The material types are read first, because each title's material type name comes from that list (rule 5). When a
+/// read fails, nothing is returned in part. The library system gives no total for its list of titles, so whether more
+/// titles follow is found by reading the first title of the next page (rule 4; EX-014).
+/// </remarks>
+internal sealed class SearchTitlesUseCase(
+    IListMaterialTypesGateway materialTypesGateway,
+    ISearchTitlesGateway searchGateway) : ISearchTitlesUseCase
+{
+    public async Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(
+        SearchTitlesRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Text is null)
+        {
+            return Failure(TitleErrorDefinitions.InvalidRequest);
+        }
+
+        TitleAdvancedSearch? advanced = null;
+        if (request.Advanced is not null)
+        {
+            if (request.Text.Trim().Length > 0)
+            {
+                return Failure(TitleErrorDefinitions.InvalidRequest);
+            }
+
+            if (TitleAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
+            {
+                return Failure(error);
+            }
+        }
+
+        if (!TitleSearch.TryCreate(request.Text, out var search))
+        {
+            return Failure(TitleErrorDefinitions.InvalidSearch);
+        }
+
+        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        {
+            return Failure(TitleErrorDefinitions.InvalidPage);
+        }
+
+        var materialTypes = await materialTypesGateway.ListMaterialTypesAsync(cancellationToken);
+        if (!materialTypes.IsListed)
+        {
+            return Failure(ListRules.ErrorOf(materialTypes.Outcome));
+        }
+
+        Task<ListGatewayResult<FoundTitle>> ReadAsync(ListPage pageToRead) =>
+            advanced is { IsEmpty: false }
+                ? searchGateway.SearchTitlesAsync(advanced, pageToRead, cancellationToken)
+                : searchGateway.SearchTitlesAsync(search, pageToRead, cancellationToken);
+
+        var found = await ReadAsync(page);
+        if (!found.IsListed)
+        {
+            return Failure(ListRules.ErrorOf(found.Outcome));
+        }
+
+        var hasMore = false;
+        if (found.Entries.Count >= page.Size && FirstTitleOfNextPage(page) is { } next)
+        {
+            var following = await ReadAsync(next);
+            if (!following.IsListed)
+            {
+                return Failure(ListRules.ErrorOf(following.Outcome));
+            }
+
+            hasMore = following.Entries.Count > 0;
+        }
+
+        var names = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var materialType in materialTypes.Entries)
+        {
+            names.TryAdd(materialType.Code, materialType.Description);
+        }
+
+        return ApplicationResult<TitleSearchResponse>.Success(
+            new TitleSearchResponse(hasMore, [.. found.Entries.Select(title => ToResponse(title, names))]));
+    }
+
+    /// <summary>
+    /// The page of one title that is the first title after <paramref name="page"/>: page number
+    /// <c>page × pageSize + 1</c> with page size 1 (rule 4). <c>null</c> when that number does not fit in a 32-bit
+    /// signed integer: the library system numbers its titles with such an integer, so no title can follow there.
+    /// </summary>
+    private static ListPage? FirstTitleOfNextPage(ListPage page)
+    {
+        var number = ((long)page.Number * page.Size) + 1;
+        return number <= int.MaxValue && ListPage.TryCreate((int)number, 1, out var next) ? next : null;
+    }
+
+    /// <summary>One title of the page, with the checkouts of its copies together (brief 027, rule 3).</summary>
+    private static TitleListEntryResponse ToResponse(FoundTitle title, Dictionary<string, string?> names)
+    {
+        var checkouts = CheckoutSummary.OfTitle(title.Copies);
+        return new(
+            title.Id.ToString(),
+            title.Title,
+            title.Author,
+            title.Isbn,
+            title.MaterialTypeCode is { } code ? ListRules.NameOrCode(names.GetValueOrDefault(code), code) : null,
+            title.Copies.Count,
+            title.LastModified,
+            checkouts.Count,
+            checkouts.LastDate);
+    }
+
+    private static ApplicationResult<TitleSearchResponse> Failure(ApplicationErrorDefinition definition) =>
+        ApplicationResult<TitleSearchResponse>.Failure(
+            new ApplicationError(definition, TitleOperationNames.Search, TitleRules.NoMetadata));
+}

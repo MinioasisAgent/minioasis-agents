@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
+using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
@@ -18,7 +19,7 @@ using Xunit;
 namespace Minioasis.Api.Tests.Titles.Endpoints;
 
 /// <summary>
-/// The six routes of brief 013 through the real endpoints, mapper, and use cases, with only the gateways replaced
+/// The five routes of brief 013 that brief 010 keeps, through the real endpoints, mapper, and use cases, with only the gateways replaced
 /// (TS-005).
 /// </summary>
 public sealed class TitleEndpointsTests
@@ -58,7 +59,7 @@ public sealed class TitleEndpointsTests
         using var response = await PostAsync(factory, "/api/v1/titles", CompleteTitle);
 
         await AssertJsonAsync(response, HttpStatusCode.Created, """{ "id": "42" }""");
-        Assert.Equal(["listMaterialTypes", "listLanguages", "addTitle"], koha.Calls);
+        Assert.Equal(["listMaterialTypes", "listLanguages", "find Publishers 聯經", "addTitle"], koha.Calls);
         var sent = koha.SentTitle!;
         Assert.Equal(
             ("光之書", "BK", "9789570812345", "851.486", "羅智成", "聯經", "現代詩", "chi", "paperback"),
@@ -97,7 +98,7 @@ public sealed class TitleEndpointsTests
         { """{"title":"x","materialTypeId":"BK","isbn":"12345"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X." },
         { """{"title":"x","materialTypeId":"BK","classMark":"85"}""", "titles.invalid_class_mark", "Invalid class mark", "The class mark must be three digits, optionally followed by a point and up to 8 digits." },
         { $$"""{"title":"x","materialTypeId":"BK","author":"{{new string('a', 256)}}"}""", "titles.invalid_author", "Invalid author", "The author must have at most 255 characters." },
-        { $$"""{"title":"x","materialTypeId":"BK","publisher":"{{new string('a', 256)}}"}""", "titles.invalid_publisher", "Invalid publisher", "The publisher must have at most 255 characters." },
+        { $$"""{"title":"x","materialTypeId":"BK","publisher":"{{new string('a', 256)}}"}""", "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list." },
         { $$"""{"title":"x","materialTypeId":"BK","subject":"{{new string('a', 256)}}"}""", "titles.invalid_subject", "Invalid subject", "The subject must have at most 255 characters." },
         { """{"title":"x","materialTypeId":"BK","binding":"leather"}""", "titles.invalid_binding", "Invalid binding", "Choose a binding from the list." },
     };
@@ -130,28 +131,27 @@ public sealed class TitleEndpointsTests
     }
 
     [Fact]
-    public async Task Lists_the_recent_titles_and_the_route_is_not_taken_for_a_title_number()
+    public async Task Rule_026_5_a_publisher_that_is_not_in_the_list_answers_400_with_its_text_and_no_title_is_added()
     {
-        var koha = new FakeTitleGateways
-        {
-            RecentTitles = ListGatewayResult<RecentTitle>.Listed(
-            [
-                new(FakeTitleGateways.Title(41), null, null, null),
-                new(FakeTitleGateways.Title(42), "光之書", "羅智成", "9789570812345"),
-            ]),
-        };
+        var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await GetAsync(factory, "/api/v1/titles/recent");
+        using var response = await PostAsync(factory, "/api/v1/titles", """{"title":"x","materialTypeId":"BK","publisher":"Unknown Press"}""");
 
-        await AssertJsonAsync(
-            response,
-            HttpStatusCode.OK,
-            """
-            [ { "id": "42", "title": "光之書", "author": "羅智成", "isbn": "9789570812345" },
-              { "id": "41", "title": null, "author": null, "isbn": null } ]
-            """);
-        Assert.Equal(["listRecentTitles"], koha.Calls);
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list.");
+        Assert.Equal(["listMaterialTypes", "listLanguages", "find Publishers Unknown Press"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_026_5_a_source_that_is_not_in_the_list_answers_400_with_its_text_and_no_copy_is_added()
+    {
+        var koha = new FakeTitleGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "/api/v1/titles/42/copies", """{"barcode":"B1","source":"Nowhere"}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_source", "Invalid source", "Choose a source from the list.");
+        Assert.Equal(["find Sources Nowhere"], koha.Calls);
     }
 
     [Fact]
@@ -161,7 +161,11 @@ public sealed class TitleEndpointsTests
         {
             GetTitleResult = GetTitleGatewayResult.Found(
                 new StoredTitle { Title = "光之書", MaterialTypeId = "BK", Isbn = "9789570812345", LanguageId = "chi", Binding = "paperback" },
-                [new StoredCopy(30, "B2", null), new StoredCopy(17, "B000123", "851.486 8563:2")]),
+                new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8)),
+                [
+                    new(new StoredCopy(30, "B2", null, null), ["available"], new CheckoutSummary(0, null)),
+                    new(new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店"), ["checked_out", "on_hold"], new CheckoutSummary(7, new DateOnly(2026, 12, 11))),
+                ]),
         };
         await using var factory = HostWith(koha);
 
@@ -174,8 +178,11 @@ public sealed class TitleEndpointsTests
             { "id": "42", "title": "光之書", "materialType": { "id": "BK", "name": "Book" }, "isbn": "9789570812345",
               "classMark": null, "author": null, "publisher": null, "subject": null,
               "language": { "id": "chi", "name": "Chinese" }, "binding": "paperback",
-              "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2" },
-                          { "id": "30", "barcode": "B2", "shelfMark": null } ] }
+              "lastModified": "2026-12-10T14:05:31+08:00", "checkoutCount": 7, "lastCheckout": "2026-12-11",
+              "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "誠品書店",
+                            "status": [ "checked_out", "on_hold" ], "checkoutCount": 7, "lastCheckout": "2026-12-11" },
+                          { "id": "30", "barcode": "B2", "shelfMark": null, "source": null,
+                            "status": [ "available" ], "checkoutCount": 0, "lastCheckout": null } ] }
             """);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
     }
@@ -192,7 +199,8 @@ public sealed class TitleEndpointsTests
             HttpStatusCode.OK,
             """
             { "id": "42", "title": null, "materialType": null, "isbn": null, "classMark": null, "author": null,
-              "publisher": null, "subject": null, "language": null, "binding": null, "copies": [] }
+              "publisher": null, "subject": null, "language": null, "binding": null,
+              "lastModified": null, "checkoutCount": 0, "lastCheckout": null, "copies": [] }
             """);
     }
 
@@ -234,18 +242,30 @@ public sealed class TitleEndpointsTests
         await ProblemAssert.HasShapeAsync(copy, HttpStatusCode.NotFound, "titles.not_found", "Title not found", detail);
     }
 
+    /// <remarks>The answer holds exactly four properties: it leaves out status, checkoutCount, and lastCheckout (brief 027).</remarks>
     [Fact]
     public async Task Adds_a_copy_answers_201_with_the_copy_and_the_route_value_and_body_reach_koha()
     {
-        var koha = new FakeTitleGateways { AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486 8563:2")) };
+        var koha = new FakeTitleGateways
+        {
+            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486 8563:2", "Book Fair")),
+        };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, "/api/v1/titles/42/copies", """{"barcode":" B000123 ","shelfMark":" 851.486 8563:2 ","other":1}""");
+        using var response = await PostAsync(
+            factory,
+            "/api/v1/titles/42/copies",
+            """{"barcode":" B000123 ","shelfMark":" 851.486 8563:2 ","source":" book fair ","other":1}""");
 
-        await AssertJsonAsync(response, HttpStatusCode.Created, """{ "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2" }""");
-        Assert.Equal(["addCopy"], koha.Calls);
+        await AssertJsonAsync(
+            response,
+            HttpStatusCode.Created,
+            """{ "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "Book Fair" }""");
+        Assert.Equal(["find Sources book fair", "addCopy"], koha.Calls);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
-        Assert.Equal(("B000123", "851.486 8563:2"), (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark));
+        Assert.Equal(
+            ("B000123", "851.486 8563:2", "Book Fair"),
+            (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark, koha.SentCopy.Source));
     }
 
     public static TheoryData<string?, string?, string, string, string> InvalidCopies => new()
@@ -257,6 +277,7 @@ public sealed class TitleEndpointsTests
         { """{"shelfMark":"S"}""", "application/json", "titles.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { """{"barcode":"123456789012345678901234567890123"}""", "application/json", "titles.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { $$"""{"barcode":"B1","shelfMark":"{{new string('s', 256)}}"}""", "application/json", "titles.invalid_shelf_mark", "Invalid shelf mark", "The shelf mark must have at most 255 characters." },
+        { """{"barcode":"B1","source":7}""", "application/json", "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
     };
 
     [Theory]
@@ -286,7 +307,7 @@ public sealed class TitleEndpointsTests
     public static TheoryData<string, HttpStatusCode> KohaFailures()
     {
         var data = new TheoryData<string, HttpStatusCode>();
-        foreach (var route in new[] { "material types", "languages", "add title", "recent titles", "get title", "add copy" })
+        foreach (var route in new[] { "material types", "languages", "add title", "get title", "add copy" })
         {
             data.Add(route, HttpStatusCode.InternalServerError);
             data.Add(route, HttpStatusCode.BadGateway);
@@ -312,13 +333,11 @@ public sealed class TitleEndpointsTests
             "material types" => (HttpMethod.Get, "/api/v1/material-types", null, "titles.list_material_types"),
             "languages" => (HttpMethod.Get, "/api/v1/languages", null, "titles.list_languages"),
             "add title" => (HttpMethod.Post, "/api/v1/titles", """{"title":"x","materialTypeId":"BK"}""", "titles.add"),
-            "recent titles" => (HttpMethod.Get, "/api/v1/titles/recent", null, "titles.list_recent"),
             "get title" => (HttpMethod.Get, "/api/v1/titles/42", null, "titles.get"),
             _ => (HttpMethod.Post, "/api/v1/titles/42/copies", """{"barcode":"B1"}""", "titles.add_copy"),
         };
         koha.MaterialTypes = route == "material types" ? ListGatewayResult<CatalogueValue>.Failed(list) : koha.MaterialTypes;
         koha.Languages = route == "languages" ? ListGatewayResult<CatalogueValue>.Failed(list) : koha.Languages;
-        koha.RecentTitles = ListGatewayResult<RecentTitle>.Failed(list);
         koha.AddTitleResult = AddTitleGatewayResult.Failed(addTitle);
         koha.GetTitleResult = GetTitleGatewayResult.Failed(getTitle);
         koha.AddCopyResult = AddCopyGatewayResult.Failed(addCopy);
@@ -340,12 +359,11 @@ public sealed class TitleEndpointsTests
 
         using var materialTypes = await client.GetAsync("/api/v1/material-types", cancellation);
         using var languages = await client.GetAsync("/api/v1/languages", cancellation);
-        using var recent = await client.GetAsync("/api/v1/titles/recent", cancellation);
         using var title = await client.GetAsync("/api/v1/titles/42", cancellation);
         using var added = await client.PostAsync("/api/v1/titles", Json("""{"title":"x","materialTypeId":"BK"}"""), cancellation);
         using var copy = await client.PostAsync("/api/v1/titles/42/copies", Json("""{"barcode":"B1"}"""), cancellation);
 
-        Assert.All([materialTypes, languages, recent, title, added, copy], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        Assert.All([materialTypes, languages, title, added, copy], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
         Assert.Empty(koha.Calls);
     }
 
@@ -355,15 +373,17 @@ public sealed class TitleEndpointsTests
             services.RemoveAll<IListMaterialTypesGateway>();
             services.RemoveAll<IListLanguagesGateway>();
             services.RemoveAll<IAddTitleGateway>();
-            services.RemoveAll<IListRecentTitlesGateway>();
+            services.RemoveAll<ISearchTitlesGateway>();
             services.RemoveAll<IGetTitleGateway>();
             services.RemoveAll<IAddCopyGateway>();
+            services.RemoveAll<IFindCatalogueEntryGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(koha);
             services.AddSingleton<IListLanguagesGateway>(koha);
             services.AddSingleton<IAddTitleGateway>(koha);
-            services.AddSingleton<IListRecentTitlesGateway>(koha);
+            services.AddSingleton<ISearchTitlesGateway>(koha);
             services.AddSingleton<IGetTitleGateway>(koha);
             services.AddSingleton<IAddCopyGateway>(koha);
+            services.AddSingleton<IFindCatalogueEntryGateway>(koha);
         });
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");

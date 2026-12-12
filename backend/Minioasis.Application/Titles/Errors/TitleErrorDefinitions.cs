@@ -3,13 +3,24 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
-/// The errors of the title capability that a client can act on (brief 013, part 3; brief 014, part 3).
+/// The errors of the title capability that a client can act on (brief 010, part 3; brief 013, part 3; brief 014, part 3;
+/// brief 026, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class TitleErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidRequest =
         new("titles.invalid_request", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidSearch =
+        new("titles.invalid_search", ApplicationErrorCategory.Validation);
+
+    /// <summary>A "from" date of the advanced search after its "to" date (brief 025, part 3, and decision 9).</summary>
+    public static readonly ApplicationErrorDefinition InvalidDateRange =
+        new("titles.invalid_date_range", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidPage =
+        new("titles.invalid_page", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidTitle =
         new("titles.invalid_title", ApplicationErrorCategory.Validation);
@@ -43,6 +54,9 @@ public static class TitleErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidShelfMark =
         new("titles.invalid_shelf_mark", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidSource =
+        new("titles.invalid_source", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("titles.invalid_identifier", ApplicationErrorCategory.Validation);

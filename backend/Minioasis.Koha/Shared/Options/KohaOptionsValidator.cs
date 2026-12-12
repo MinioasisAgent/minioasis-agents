@@ -43,7 +43,7 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
         {
             failures.Add(
                 $"{KohaOptions.LibraryIdSetting} is missing, blank, or longer than {MaximumLibraryIdLength} characters. " +
-                "It must be the library code of the Koha library that records new members and their payments.");
+                "It must be the library code of the Koha library that records new patrons and their payments.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

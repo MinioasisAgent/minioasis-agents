@@ -7,7 +7,7 @@ using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
 using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Loans.Adapters;
-using Minioasis.Koha.Members.Adapters;
+using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;

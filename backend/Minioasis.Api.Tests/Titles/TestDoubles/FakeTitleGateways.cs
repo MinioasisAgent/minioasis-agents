@@ -1,3 +1,6 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
@@ -7,15 +10,17 @@ using System.Collections.Concurrent;
 namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The six gateways of the title capability, answering with what the test sets and recording each call.
+/// The six gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateway that
+/// checks a publisher or a source (brief 026), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleGateways :
     IListMaterialTypesGateway,
     IListLanguagesGateway,
     IAddTitleGateway,
-    IListRecentTitlesGateway,
+    ISearchTitlesGateway,
     IGetTitleGateway,
-    IAddCopyGateway
+    IAddCopyGateway,
+    IFindCatalogueEntryGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
 
@@ -33,11 +38,28 @@ internal sealed class FakeTitleGateways :
 
     public AddTitleGatewayResult AddTitleResult { get; set; } = AddTitleGatewayResult.Added(Title(42));
 
-    public ListGatewayResult<RecentTitle> RecentTitles { get; set; } = ListGatewayResult<RecentTitle>.Listed([]);
+    /// <summary>The answers to the searches, in order. A search after the last one is answered with no titles.</summary>
+    public ConcurrentQueue<ListGatewayResult<FoundTitle>> SearchResults { get; } = new();
 
-    public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), []);
+    /// <summary>The search and the page of every search, in order.</summary>
+    public ConcurrentQueue<(TitleSearch Search, ListPage Page)> Searches { get; } = new();
 
-    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null));
+    /// <summary>The advanced searches of brief 025.</summary>
+    public ConcurrentQueue<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = new();
+
+    public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
+
+    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null));
+
+    /// <summary>The entries of the publisher list and the source list; a read for a name returns those whose name it is.</summary>
+    public List<(CatalogueList List, CatalogueEntry Entry)> CatalogueEntries
+    {
+        get;
+    } =
+    [
+        (CatalogueList.Publishers, new CatalogueEntry(5, "聯經")),
+        (CatalogueList.Sources, new CatalogueEntry(8, "Book Fair")),
+    ];
 
     /// <summary>Every call, in order; empty when Koha was not called.</summary>
     public IReadOnlyList<string> Calls => [.. calls];
@@ -79,10 +101,18 @@ internal sealed class FakeTitleGateways :
         return Task.FromResult(AddTitleResult);
     }
 
-    public Task<ListGatewayResult<RecentTitle>> ListRecentTitlesAsync(int count, CancellationToken cancellationToken)
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
     {
-        calls.Enqueue("listRecentTitles");
-        return Task.FromResult(RecentTitles);
+        calls.Enqueue("searchTitles");
+        Searches.Enqueue((search, page));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
+    }
+
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
+    {
+        calls.Enqueue("searchTitlesAdvanced");
+        AdvancedSearches.Enqueue((search, page));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
     }
 
     public Task<GetTitleGatewayResult> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
@@ -98,5 +128,19 @@ internal sealed class FakeTitleGateways :
         RequestedTitleId = titleId;
         SentCopy = copy;
         return Task.FromResult(AddCopyResult);
+    }
+
+    public Task<ListGatewayResult<CatalogueEntry>> FindCatalogueEntriesAsync(
+        CatalogueList list,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"find {list} {name}");
+        return Task.FromResult(ListGatewayResult<CatalogueEntry>.Listed(
+        [
+            .. CatalogueEntries
+                .Where(held => held.List == list && string.Equals(held.Entry.Name, name, StringComparison.OrdinalIgnoreCase))
+                .Select(held => held.Entry),
+        ]));
     }
 }

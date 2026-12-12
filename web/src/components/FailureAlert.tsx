@@ -26,7 +26,8 @@ export function FailureAlert({
       {detail !== undefined && <AlertDescription>{detail}</AlertDescription>}
       {traceId !== undefined && (
         <AlertDescription>
-          Trace identifier: <span className="font-mono">{traceId}</span>
+          Trace identifier:{" "}
+          <span className="font-mono break-all">{traceId}</span>
         </AlertDescription>
       )}
       {children}

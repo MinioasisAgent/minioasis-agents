@@ -1,10 +1,7 @@
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import {
-  firstProblemField,
-  requiredMessage,
-  type Problems,
-} from "@/members/addMemberForm";
+import type { Problems } from "@/lib/saveButton";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import type {
   Binding,
   Language,
@@ -16,16 +13,29 @@ import type {
 /**
  * The logic of the add title form (brief 013, part 2, steps 2 to 5) and of
  * the form "Add a copy" (step 10). The forms repeat the basic format checks
- * of part 3, so that they can show every problem at once (brief 005, FE-002,
+ * of part 3, so that they can show each problem as staff type (FE-002,
  * FE-007). The backend keeps every check, and the forms show its answer too.
  */
 
-/** One row of the section "Copies". `key` names the row while rows come and go. */
+/**
+ * One row of the section "Copies". `key` names the row while rows come and
+ * go. `status` is what the last save left on the row (brief 019, part 2,
+ * steps 7 and 8): nothing yet, saved, or refused with the reason that its
+ * Status shows.
+ */
 export interface CopyRow {
   key: number;
   barcode: string;
   shelfMark: string;
+  /** The name of an entry of the source list, or the empty string (brief 026, part 2, step 7). */
+  source: string;
+  status: CopyRowStatus;
 }
+
+export type CopyRowStatus =
+  | { kind: "not-sent" }
+  | { kind: "saved" }
+  | { kind: "refused"; reason: string };
 
 /** What staff typed, field by field. An empty field is the empty string. */
 export interface TitleFormValues {
@@ -42,19 +52,23 @@ export interface TitleFormValues {
   copies: CopyRow[];
 }
 
-type TitleTextField = Exclude<keyof TitleFormValues, "copies">;
+export type TitleTextField = Exclude<keyof TitleFormValues, "copies">;
 
-/** A field of the form: a field of the title, or the barcode or shelf mark of one copy row. */
+/** A field of the form: a field of the title, or the barcode, shelf mark, or source of one copy row. */
 export type TitleFormField =
-  TitleTextField | `copy-${string}-barcode` | `copy-${string}-shelfMark`;
+  | TitleTextField
+  | `copy-${string}-barcode`
+  | `copy-${string}-shelfMark`
+  | `copy-${string}-source`;
 
-export const copyField = (
-  key: number,
-  part: "barcode" | "shelfMark",
-): TitleFormField => `copy-${String(key)}-${part}`;
+/** The fields of one copy row. */
+export type CopyRowPart = "barcode" | "shelfMark" | "source";
+
+export const copyField = (key: number, part: CopyRowPart): TitleFormField =>
+  `copy-${String(key)}-${part}`;
 
 /** The fields of the title, in the order of the form. */
-const titleFieldOrder: readonly TitleTextField[] = [
+export const titleFieldOrder: readonly TitleTextField[] = [
   "title",
   "materialTypeId",
   "isbn",
@@ -65,17 +79,6 @@ const titleFieldOrder: readonly TitleTextField[] = [
   "languageId",
   "binding",
 ];
-
-/** Every field, in the order of the form: the title's fields, then each copy row. */
-export function titleFormOrder(values: TitleFormValues): TitleFormField[] {
-  return [
-    ...titleFieldOrder,
-    ...values.copies.flatMap((row) => [
-      copyField(row.key, "barcode"),
-      copyField(row.key, "shelfMark"),
-    ]),
-  ];
-}
 
 /** The bindings of rule 5, with the names that staff see. */
 export const bindings: readonly { id: Binding; name: string }[] = [
@@ -92,15 +95,20 @@ export const isbnMessage =
 export const classMarkMessage =
   "The class mark must be three digits, optionally followed by a point and up to 8 digits.";
 export const authorMessage = "The author must have at most 255 characters.";
-export const publisherMessage =
-  "The publisher must have at most 255 characters.";
 export const subjectMessage = "The subject must have at most 255 characters.";
 export const barcodeMessage = "The barcode must have from 1 to 32 characters.";
 export const shelfMarkMessage =
   "The shelf mark must have at most 255 characters.";
 
-export function emptyCopyRow(key: number): CopyRow {
-  return { key, barcode: "", shelfMark: "" };
+/** A new copy row. It starts with `source`, the source of the row above it (brief 026, part 2, step 7). */
+export function emptyCopyRow(key: number, source = ""): CopyRow {
+  return {
+    key,
+    barcode: "",
+    shelfMark: "",
+    source,
+    status: { kind: "not-sent" },
+  };
 }
 
 /** An empty form with one empty copy row (step 2). */
@@ -119,7 +127,15 @@ export function emptyTitleForm(): TitleFormValues {
   };
 }
 
-/** A row whose Barcode and Shelf mark are both empty is ignored (step 5). */
+/** The message of a row whose barcode another row holds (brief 019, part 2, step 4). `n` is that row's number. */
+export function sameBarcodeMessage(n: number): string {
+  return `Copy ${String(n)} has the same barcode.`;
+}
+
+/**
+ * A row whose Barcode and Shelf mark are both empty is ignored (step 5),
+ * also when it holds a source (brief 026, part 2, step 7).
+ */
 export function isEmptyCopyRow(row: CopyRow): boolean {
   return row.barcode.trim() === "" && row.shelfMark.trim() === "";
 }
@@ -176,9 +192,10 @@ export function titleFormProblems(
     problems.classMark = classMarkMessage;
   }
 
+  // The publisher is chosen from its list, and the backend checks it
+  // (brief 026, part 3, rule 5).
   for (const [field, message] of [
     ["author", authorMessage],
-    ["publisher", publisherMessage],
     ["subject", subjectMessage],
   ] as const) {
     if (values[field].trim().length > 255) {
@@ -186,28 +203,50 @@ export function titleFormProblems(
     }
   }
 
-  for (const row of values.copies) {
-    if (isEmptyCopyRow(row)) {
-      continue;
+  Object.assign(problems, copyRowProblems(values.copies));
+  return problems;
+}
+
+/**
+ * The problems of the copy rows (brief 019, part 2, step 4). A row that staff
+ * have typed in needs a barcode, and two rows may not hold the same barcode:
+ * each such row names the first other row that holds it. A saved row is
+ * read-only, so it shows no message, but a row not yet saved may not repeat
+ * its barcode. White space around a barcode is ignored, as in the backend.
+ */
+export function copyRowProblems(
+  rows: readonly CopyRow[],
+): Problems<TitleFormField> {
+  const problems: Problems<TitleFormField> = {};
+  const numbersOfBarcode = new Map<string, number[]>();
+  rows.forEach((row, index) => {
+    const barcode = row.barcode.trim();
+    if (barcode !== "") {
+      numbersOfBarcode.set(barcode, [
+        ...(numbersOfBarcode.get(barcode) ?? []),
+        index + 1,
+      ]);
+    }
+  });
+
+  rows.forEach((row, index) => {
+    if (row.status.kind === "saved" || isEmptyCopyRow(row)) {
+      return;
     }
     const { barcode, shelfMark } = copyProblems(row.barcode, row.shelfMark);
-    if (barcode !== undefined) {
-      problems[copyField(row.key, "barcode")] = barcode;
+    const other = numbersOfBarcode
+      .get(row.barcode.trim())
+      ?.find((number) => number !== index + 1);
+    const barcodeProblem =
+      barcode ?? (other === undefined ? undefined : sameBarcodeMessage(other));
+    if (barcodeProblem !== undefined) {
+      problems[copyField(row.key, "barcode")] = barcodeProblem;
     }
     if (shelfMark !== undefined) {
       problems[copyField(row.key, "shelfMark")] = shelfMark;
     }
-  }
-
+  });
   return problems;
-}
-
-/** The first field, in the order of the form, that has a problem: it takes the keyboard focus. */
-export function firstTitleProblem(
-  values: TitleFormValues,
-  problems: Problems<TitleFormField>,
-): TitleFormField | undefined {
-  return firstProblemField(titleFormOrder(values), problems);
 }
 
 /**
@@ -239,16 +278,34 @@ export function newTitleRequest(values: TitleFormValues): NewTitle {
   return request;
 }
 
-/** The copy request of one row or of the form "Add a copy". An empty shelf mark is left out. */
-export function newCopyRequest(barcode: string, shelfMark: string): NewCopy {
-  return shelfMark.trim() === "" ? { barcode } : { barcode, shelfMark };
+/**
+ * The copy request of one row, of the form "Add a copy", or of a copy's edit
+ * row. An empty shelf mark and an empty source are left out. `updateCopy`
+ * without a source clears the copy's source (brief 026, part 3, rule 5).
+ */
+export function newCopyRequest(
+  barcode: string,
+  shelfMark: string,
+  source: string,
+): NewCopy {
+  const request: NewCopy = { barcode };
+  if (shelfMark.trim() !== "") {
+    request.shelfMark = shelfMark;
+  }
+  if (source !== "") {
+    request.source = source;
+  }
+  return request;
 }
 
-/** The copies to send, in the order of the rows, without the empty rows (step 5). */
-export function copiesToSend(values: TitleFormValues): NewCopy[] {
-  return values.copies
-    .filter((row) => !isEmptyCopyRow(row))
-    .map((row) => newCopyRequest(row.barcode, row.shelfMark));
+/**
+ * The rows that a save sends, in the order of the rows: every row that is
+ * not saved and not empty (brief 019, part 2, steps 5 and 7).
+ */
+export function rowsToSend(rows: readonly CopyRow[]): CopyRow[] {
+  return rows.filter(
+    (row) => row.status.kind !== "saved" && !isEmptyCopyRow(row),
+  );
 }
 
 /** The field of the title that each public code of an invalid field names (part 3). */
@@ -283,10 +340,8 @@ export function titleFieldOfFailure(
   return fieldOfCode[failure.code];
 }
 
-/** The field of the form "Add a copy" that a refused copy names, or `undefined`. */
-export function copyFieldOfFailure(
-  failure: Failure,
-): "barcode" | "shelfMark" | undefined {
+/** The field of the form "Add a copy", or of a copy's edit row, that a refused copy names, or `undefined`. */
+export function copyFieldOfFailure(failure: Failure): CopyRowPart | undefined {
   if (failure.kind !== "problem" || failure.code === undefined) {
     return undefined;
   }
@@ -296,6 +351,8 @@ export function copyFieldOfFailure(
       return "barcode";
     case "titles.invalid_shelf_mark":
       return "shelfMark";
+    case "titles.invalid_source":
+      return "source";
     default:
       return undefined;
   }

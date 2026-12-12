@@ -6,5 +6,5 @@ namespace Minioasis.Application.Titles.UseCases;
 
 public interface IAddCopyUseCase
 {
-    Task<ApplicationResult<CopyResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken);
+    Task<ApplicationResult<CopyCreatedResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken);
 }

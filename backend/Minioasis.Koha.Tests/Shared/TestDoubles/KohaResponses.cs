@@ -33,13 +33,14 @@ internal static class KohaResponses
     public static HttpResponseMessage Item(int itemId, int biblioId, string? barcode, string? callNumber) =>
         Json(HttpStatusCode.OK, ItemJson(itemId, biblioId, barcode, callNumber));
 
-    public static string ItemJson(int itemId, int biblioId, string? barcode, string? callNumber) =>
+    public static string ItemJson(int itemId, int biblioId, string? barcode, string? callNumber, string? acquisitionSource = null) =>
         JsonSerializer.Serialize(new Dictionary<string, object?>
         {
             ["item_id"] = itemId,
             ["biblio_id"] = biblioId,
             ["external_id"] = barcode,
             ["callnumber"] = callNumber,
+            ["acquisition_source"] = acquisitionSource,
             ["acquisition_date"] = "2026-11-23",
             ["damaged_status"] = 0,
             ["home_library_id"] = "TEST",

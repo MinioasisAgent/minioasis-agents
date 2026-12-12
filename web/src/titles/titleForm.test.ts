@@ -1,25 +1,28 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { requiredMessage } from "@/members/addMemberForm";
+import { requiredMessage } from "@/patrons/addPatronForm";
 import {
   barcodeMessage,
   classMarkMessage,
-  copiesToSend,
   copyField,
   copyFieldOfFailure,
   copyProblems,
   emptyCopyRow,
+  isEmptyCopyRow,
   emptyTitleForm,
-  firstTitleProblem,
   isbnMessage,
   newCopyRequest,
   newTitleRequest,
-  publisherMessage,
+  authorMessage,
+  subjectMessage,
+  rowsToSend,
+  sameBarcodeMessage,
   shelfMarkMessage,
   titleFieldOfFailure,
   titleFormProblems,
   titleListsState,
   titleMessage,
+  type CopyRow,
   type TitleFormValues,
 } from "./titleForm";
 
@@ -82,20 +85,25 @@ test("a class mark is three digits, optionally followed by a point and 1 to 8 di
   }
 });
 
-test("author, publisher, and subject have at most 255 characters", () => {
-  expect(titleFormProblems({ ...valid, publisher: "p".repeat(256) })).toEqual({
-    publisher: publisherMessage,
-  });
+test("author and subject have at most 255 characters, and the form leaves the publisher, which staff choose from its list, to the backend (brief 026, part 3, rule 5)", () => {
+  expect(
+    titleFormProblems({
+      ...valid,
+      author: "a".repeat(256),
+      subject: "s".repeat(256),
+      publisher: "p".repeat(256),
+    }),
+  ).toEqual({ author: authorMessage, subject: subjectMessage });
 });
 
 test("a copy row needs a barcode once it holds any text, and an empty row is ignored (step 5, rule 6)", () => {
   const values: TitleFormValues = {
     ...valid,
     copies: [
-      { key: 0, barcode: "", shelfMark: " " },
-      { key: 1, barcode: "", shelfMark: "851.486" },
-      { key: 2, barcode: "B".repeat(33), shelfMark: "s".repeat(256) },
-      { key: 3, barcode: " B4 ", shelfMark: "" },
+      copyRow(0, "", " "),
+      copyRow(1, "", "851.486"),
+      copyRow(2, "B".repeat(33), "s".repeat(256)),
+      copyRow(3, " B4 ", ""),
     ],
   };
 
@@ -104,35 +112,96 @@ test("a copy row needs a barcode once it holds any text, and an empty row is ign
     [copyField(2, "barcode")]: barcodeMessage,
     [copyField(2, "shelfMark")]: shelfMarkMessage,
   });
-  expect(copiesToSend(values)).toEqual([
-    { barcode: "", shelfMark: "851.486" },
-    { barcode: "B".repeat(33), shelfMark: "s".repeat(256) },
-    { barcode: " B4 " },
-  ]);
+  expect(rowsToSend(values.copies).map((row) => row.key)).toEqual([1, 2, 3]);
 });
 
-test("the focus goes to the first problem in the order of the form, the copy rows last", () => {
-  const values: TitleFormValues = {
-    ...emptyTitleForm(),
-    isbn: "123",
-    copies: [emptyCopyRow(0), { key: 5, barcode: "", shelfMark: "x" }],
-  };
-  const problems = titleFormProblems(values);
+function copyRow(
+  key: number,
+  barcode: string,
+  shelfMark = "",
+  status: CopyRow["status"] = { kind: "not-sent" },
+): CopyRow {
+  return { ...emptyCopyRow(key), barcode, shelfMark, status };
+}
 
-  expect(firstTitleProblem(values, problems)).toBe("title");
-  expect(
-    firstTitleProblem(values, { [copyField(5, "barcode")]: requiredMessage }),
-  ).toBe(copyField(5, "barcode"));
+test("two rows may not hold the same barcode: each names the first other row that holds it (brief 019, step 4)", () => {
+  const values: TitleFormValues = {
+    ...valid,
+    copies: [
+      copyRow(10, "B1"),
+      copyRow(11, "B2"),
+      copyRow(12, " B1 "),
+      copyRow(13, ""),
+      copyRow(14, "B1", "851.486"),
+      copyRow(15, "b2"),
+    ],
+  };
+
+  // The letter case is left to Koha, so "b2" is not the same as "B2".
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(10, "barcode")]: sameBarcodeMessage(3),
+    [copyField(12, "barcode")]: sameBarcodeMessage(1),
+    [copyField(14, "barcode")]: sameBarcodeMessage(1),
+  });
+  expect(sameBarcodeMessage(3)).toBe("Copy 3 has the same barcode.");
+});
+
+test("a saved row shows no message, but a row not yet saved may not repeat its barcode (brief 019, steps 4 and 7)", () => {
+  const values: TitleFormValues = {
+    ...valid,
+    copies: [
+      copyRow(0, "B1", "", { kind: "saved" }),
+      copyRow(1, "B1"),
+      copyRow(2, "B2", "", {
+        kind: "refused",
+        reason: "Barcode already in use.",
+      }),
+    ],
+  };
+
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(1, "barcode")]: sameBarcodeMessage(1),
+  });
+  // Save remaining copies sends only the rows not saved (step 7).
+  expect(rowsToSend(values.copies).map((row) => row.key)).toEqual([1, 2]);
+});
+
+test("a too long barcode shows its own message before a repeated one", () => {
+  const long = "B".repeat(33);
+  const values: TitleFormValues = {
+    ...valid,
+    copies: [copyRow(0, long), copyRow(1, long)],
+  };
+
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(0, "barcode")]: barcodeMessage,
+    [copyField(1, "barcode")]: barcodeMessage,
+  });
 });
 
 test("the copy form of the title's page checks the same rules", () => {
   expect(copyProblems("  ", "")).toEqual({ barcode: requiredMessage });
   expect(copyProblems("B1", "")).toEqual({});
-  expect(newCopyRequest("B1", " ")).toEqual({ barcode: "B1" });
-  expect(newCopyRequest("B1", "851.486")).toEqual({
+  expect(newCopyRequest("B1", " ", "")).toEqual({ barcode: "B1" });
+  expect(newCopyRequest("B1", "851.486", "")).toEqual({
     barcode: "B1",
     shelfMark: "851.486",
   });
+});
+
+test("a copy request carries the chosen source, and leaves it out when none is chosen (brief 026, part 2, steps 7 and 8)", () => {
+  expect(newCopyRequest("B1", "", "Popular Bookshop")).toEqual({
+    barcode: "B1",
+    source: "Popular Bookshop",
+  });
+  expect(newCopyRequest("B1", "851.486", "")).not.toHaveProperty("source");
+});
+
+test("a row that holds only a source is ignored, and is neither checked nor sent (brief 026, part 2, step 7)", () => {
+  const onlySource = { ...copyRow(0, "", ""), source: "Popular Bookshop" };
+  expect(isEmptyCopyRow(onlySource)).toBe(true);
+  expect(titleFormProblems({ ...valid, copies: [onlySource] })).toEqual({});
+  expect(rowsToSend([onlySource])).toEqual([]);
 });
 
 test("the request leaves out the optional fields that are empty", () => {
@@ -185,6 +254,12 @@ test("a refused field takes the focus, and other failures leave it to the panel 
   );
   expect(copyFieldOfFailure(problem(400, "titles.invalid_shelf_mark"))).toBe(
     "shelfMark",
+  );
+  expect(copyFieldOfFailure(problem(400, "titles.invalid_source"))).toBe(
+    "source",
+  );
+  expect(titleFieldOfFailure(problem(400, "titles.invalid_publisher"))).toBe(
+    "publisher",
   );
 });
 

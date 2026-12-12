@@ -5,6 +5,7 @@ using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.Results;
 using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Tests.Covers.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Covers.UseCases;
@@ -16,7 +17,7 @@ public sealed class GetTitleCoverUseCaseTests
     [InlineData(CoverSize.Thumbnail, "read thumbnail 42")]
     public async Task Rule_5_returns_the_stored_bytes_of_the_requested_size_unchanged(CoverSize size, string call)
     {
-        var stored = CoverBytes.WebP(500);
+        var stored = WebPBytes.WebP(500);
         var gateway = new FakeCoverStorageGateway { ReadResult = ReadCoverGatewayResult.Found(stored) };
 
         var result = await new GetTitleCoverUseCase(gateway).ExecuteAsync(

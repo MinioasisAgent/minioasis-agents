@@ -1,0 +1,223 @@
+using Minioasis.Application.Fines.Abstractions;
+using Minioasis.Application.Fines.Models;
+using Minioasis.Application.Fines.Outcomes;
+using Minioasis.Application.Shared.Models;
+using Minioasis.Koha.Tests.Loans.TestDoubles;
+using Minioasis.Koha.Tests.Shared.TestDoubles;
+using System.Net;
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace Minioasis.Koha.Tests.Fines.Adapters;
+
+public sealed class KohaPatronAccountAdapterTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Rule_2_reads_both_totals_and_turns_kohas_negative_credit_total_positive()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """{"balance":4.5,"outstanding_credits":{"lines":[],"total":-0.5},"outstanding_debits":{"lines":[],"total":5}}""")));
+
+        var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
+
+        Assert.Equal(new PatronAccount(5m, 0.5m), result.Value);
+        Assert.Equal(new Uri("https://koha.test/api/v1/patrons/42/account"), Assert.Single(host.Api.Requests).Uri);
+    }
+
+    [Fact]
+    public async Task Rule_8_reads_a_page_of_debits_in_kohas_order_and_the_books_that_the_page_names()
+    {
+        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/items", StringComparison.Ordinal)
+            ? KohaLoans.Items(KohaLoans.Item(232))
+            : WithTotal(KohaResponses.Json(HttpStatusCode.OK, new JsonArray(
+                Debit(166, "OVERDUE", 1.5m, 1.5m, itemId: 232),
+                Debit(167, "LOST", 20m, 0m, itemId: 300),
+                Debit(168, "MANUAL", 3m, 3m, itemId: 232),
+                Debit(169, "ACCOUNT", 10m, 0m, itemId: null)).ToJsonString()), 31)));
+
+        var result = await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(2, 4), Token);
+
+        Assert.Equal(FinesGatewayOutcome.Done, result.Outcome);
+        Assert.Equal(31, result.Value!.Total);
+        Assert.Equal([166, 167, 168, 169], result.Value.Entries.Select(charge => charge.Id));
+        var first = result.Value.Entries[0];
+        Assert.Equal(("OVERDUE", 232, "The Little Prince", "MO-0001", 1.5m, 1.5m), (first.DebitType, first.ItemId, first.Title, first.Barcode, first.Amount, first.Owed));
+        Assert.Equal(TimeSpan.FromHours(8), first.Date.Offset);
+        Assert.Equal((300, (string?)null, (string?)null), (result.Value.Entries[1].ItemId, result.Value.Entries[1].Title, result.Value.Entries[1].Barcode));
+
+        Assert.Equal(2, host.Api.Requests.Count);
+        Assert.Equal(
+            "https://koha.test/api/v1/patrons/42/account/debits?_page=2&_per_page=4&_order_by=-amount_outstanding,-date,-account_line_id",
+            host.Api.Requests[0].Uri.AbsoluteUri);
+        var items = host.Api.Requests[1];
+        Assert.Equal("""{"item_id":[232,300]}""", System.Web.HttpUtility.ParseQueryString(items.Uri.Query)["q"]);
+        Assert.Equal("2", System.Web.HttpUtility.ParseQueryString(items.Uri.Query)["_per_page"]);
+        Assert.Equal(["biblio"], items.Headers.GetValues("x-koha-embed"));
+    }
+
+    [Fact]
+    public async Task A_page_without_books_reads_no_items()
+    {
+        using var host = new KohaTestHost(api: Answer(() => WithTotal(KohaResponses.Json(HttpStatusCode.OK, "[]"), 0)));
+
+        var result = await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token);
+
+        Assert.Empty(result.Value!.Entries);
+        Assert.Single(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Rule_8_reads_a_page_of_credits_newest_first_with_positive_amounts()
+    {
+        using var host = new KohaTestHost(api: Answer(() => WithTotal(KohaResponses.Json(
+            HttpStatusCode.OK,
+            """[{"account_line_id":170,"amount":-1.25,"amount_outstanding":0,"date":"2026-12-11T10:39:56+08:00","type":"WRITEOFF"}]"""), 1)));
+
+        var result = await Gateway(host).ListCreditsAsync(KohaLoans.Patron(42), Page(1, 20), Token);
+
+        var credit = Assert.Single(result.Value!.Entries);
+        Assert.Equal((170, "WRITEOFF", 1.25m), (credit.Id, credit.CreditType, credit.Amount));
+        Assert.Equal(
+            "https://koha.test/api/v1/patrons/42/account/credits?_page=1&_per_page=20&_order_by=-date,-account_line_id",
+            Assert.Single(host.Api.Requests).Uri.AbsoluteUri);
+    }
+
+    public static TheoryData<string, string, int?> UnusableLists => new()
+    {
+        { "no total", "[]", null },
+        { "not an array", "{}", 0 },
+        { "line without an amount", """[{"account_line_id":1,"date":"2026-12-11T10:39:56+08:00","amount_outstanding":0,"type":"X"}]""", 1 },
+        { "date without an offset", """[{"account_line_id":1,"date":"2026-12-11 10:39:56","amount":1,"amount_outstanding":0,"type":"X"}]""", 1 },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnusableLists))]
+    public async Task A_list_answer_that_cannot_be_used_is_an_invalid_response(string name, string json, int? total)
+    {
+        using var host = new KohaTestHost(api: Answer(() =>
+        {
+            var response = KohaResponses.Json(HttpStatusCode.OK, json);
+            return total is { } count ? WithTotal(response, count) : response;
+        }));
+
+        var result = await Gateway(host).ListCreditsAsync(KohaLoans.Patron(42), Page(1, 20), Token);
+
+        Assert.True(result.Outcome == FinesGatewayOutcome.InvalidResponse, name);
+    }
+
+    [Fact]
+    public async Task Rule_5_reads_the_charge_through_the_patron_and_kohas_404_is_a_charge_not_found()
+    {
+        using var host = new KohaTestHost(api: Answer(() =>
+            KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Debit not found","error_code":"not_found"}""")));
+
+        var result = await Gateway(host).ReadChargeAsync(KohaLoans.Patron(42), Charge(153), Token);
+
+        Assert.Equal(FinesGatewayOutcome.ChargeNotFound, result.Outcome);
+        Assert.Equal(new Uri("https://koha.test/api/v1/patrons/42/account/debits/153"), Assert.Single(host.Api.Requests).Uri);
+    }
+
+    [Fact]
+    public async Task Rule_4_sends_one_payment_with_exactly_three_properties()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
+
+        var outcome = await Gateway(host).PayAsync(KohaLoans.Patron(42), 5.5m, Token);
+
+        Assert.Equal(FinesGatewayOutcome.Done, outcome);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal((HttpMethod.Post, "https://koha.test/api/v1/patrons/42/account/credits"), (request.Method, request.Uri.AbsoluteUri));
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse("""{"credit_type":"PAYMENT","amount":5.5,"library_id":"MAIN"}"""), JsonNode.Parse(request.Body!)),
+            request.Body);
+    }
+
+    [Fact]
+    public async Task Rule_5_sends_one_waiver_with_exactly_four_properties_naming_only_the_charge()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
+
+        var outcome = await Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1.25m, Token);
+
+        Assert.Equal(FinesGatewayOutcome.Done, outcome);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""{"credit_type":"WRITEOFF","amount":1.25,"account_lines_ids":[153],"library_id":"MAIN"}"""),
+                JsonNode.Parse(request.Body!)),
+            request.Body);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, FinesGatewayOutcome.Unavailable)]
+    [InlineData(HttpStatusCode.BadRequest, FinesGatewayOutcome.InvalidResponse)]
+    [InlineData(HttpStatusCode.Forbidden, FinesGatewayOutcome.AuthenticationFailed)]
+    public async Task A_failed_write_is_translated_and_is_not_sent_again(HttpStatusCode status, FinesGatewayOutcome expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
+
+        var outcome = await Gateway(host).PayAsync(KohaLoans.Patron(42), 5m, Token);
+
+        Assert.Equal(expected, outcome);
+        Assert.Single(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Koha_that_cannot_be_reached_is_unavailable_for_a_read_and_a_write()
+    {
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
+
+        var read = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
+        var write = await Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1m, Token);
+
+        Assert.Equal(FinesGatewayOutcome.Unavailable, read.Outcome);
+        Assert.Equal(FinesGatewayOutcome.Unavailable, write);
+    }
+
+    [Fact]
+    public async Task Part_5_the_deadline_expiring_on_a_write_is_unavailable_and_the_write_is_not_sent_again()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Json(HttpStatusCode.Created, "{}");
+        });
+
+        var pending = Gateway(host).PayAsync(KohaLoans.Patron(42), 5m, CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(FinesGatewayOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, Token));
+        Assert.Single(host.Api.Requests);
+    }
+
+    private static JsonObject Debit(int id, string type, decimal amount, decimal owed, int? itemId) => new()
+    {
+        ["account_line_id"] = id,
+        ["amount"] = amount,
+        ["amount_outstanding"] = owed,
+        ["date"] = "2026-12-11T10:39:26+08:00",
+        ["item_id"] = itemId,
+        ["type"] = type,
+    };
+
+    private static HttpResponseMessage WithTotal(HttpResponseMessage response, int total)
+    {
+        response.Headers.Add("X-Total-Count", total.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return response;
+    }
+
+    private static ListPage Page(int number, int size) =>
+        ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number));
+
+    private static ChargeId Charge(int value) =>
+        ChargeId.TryCreate(value.ToString(System.Globalization.CultureInfo.InvariantCulture), out var id) ? id : throw new ArgumentOutOfRangeException(nameof(value));
+
+    private static IPatronAccountGateway Gateway(KohaTestHost host) => host.Resolve<IPatronAccountGateway>();
+
+    private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
+        (_, _) => Task.FromResult(answer());
+}

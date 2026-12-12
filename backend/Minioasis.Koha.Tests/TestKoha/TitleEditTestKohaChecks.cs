@@ -15,9 +15,9 @@ namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
 /// The five checks of brief 014, part 3, against the test Koha (TS-013). They run the use cases of Application with
-/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it lent, and
+/// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
 /// deletes them all. They need the item type <c>TEST</c>, the value <c>chi</c> of the category <c>LANG</c>, and the
-/// member type <c>FREE</c> (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five
+/// patron type <c>FREE</c> (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
@@ -160,12 +160,12 @@ public sealed class TitleEditTestKohaChecks
         var otherTitleId = await AddTitleAsync(host, titles, "other");
         var barcode = TestKohaTitles.UniqueBarcode();
         var copy = await AddCopyAsync(host, titleId, barcode);
-        returns.Lent(int.Parse(copy.Id, CultureInfo.InvariantCulture));
-        var member = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
-        var lent = await host.Resolve<ILendBookUseCase>()
-            .ExecuteAsync(new LendBookRequest(member.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
+        returns.CheckedOut(int.Parse(copy.Id, CultureInfo.InvariantCulture));
+        var patron = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
+        var checkedOut = await host.Resolve<ICheckOutBookUseCase>()
+            .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
-        Assert.True(lent.IsSuccess, lent.Error?.Definition.Code);
+        Assert.True(checkedOut.IsSuccess, checkedOut.Error?.Definition.Code);
 
         AssertError(await DeleteCopyAsync(host, titleId, copy.Id), TitleErrorDefinitions.CopyOnLoan);
         Assert.Single(await titles.ItemsAsync(titleId));
@@ -235,7 +235,7 @@ public sealed class TitleEditTestKohaChecks
         return result.Value.Id;
     }
 
-    private static async Task<CopyResponse> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null)
+    private static async Task<CopyCreatedResponse> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null)
     {
         var result = await host.Resolve<IAddCopyUseCase>()
             .ExecuteAsync(

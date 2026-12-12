@@ -6,7 +6,7 @@ using Minioasis.Application.Titles.UseCases;
 namespace Minioasis.Api.Titles.Endpoints;
 
 /// <summary>
-/// The six routes of brief 013, part 3, and the four of brief 014, part 3. The use cases' responses have the shapes of the contract's schemas.
+/// The route of brief 010, part 3, the five routes that remain of brief 013, part 3, and the four of brief 014, part 3. The use cases' responses have the shapes of the contract's schemas.
 /// </summary>
 internal static class TitleEndpoints
 {
@@ -15,7 +15,7 @@ internal static class TitleEndpoints
         endpoints.MapGet("/api/v1/material-types", ListMaterialTypesAsync);
         endpoints.MapGet("/api/v1/languages", ListLanguagesAsync);
         endpoints.MapPost("/api/v1/titles", AddTitleAsync);
-        endpoints.MapGet("/api/v1/titles/recent", ListRecentTitlesAsync);
+        endpoints.MapPost("/api/v1/titles/search", SearchTitlesAsync);
         endpoints.MapGet("/api/v1/titles/{id}", GetTitleAsync);
         endpoints.MapPost("/api/v1/titles/{id}/copies", AddCopyAsync);
         endpoints.MapPut("/api/v1/titles/{id}", UpdateTitleAsync);
@@ -53,12 +53,15 @@ internal static class TitleEndpoints
             StatusCodes.Status201Created);
     }
 
-    private static async Task<IResult> ListRecentTitlesAsync(
-        IListRecentTitlesUseCase useCase,
+    private static async Task<IResult> SearchTitlesAsync(
+        ISearchTitlesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken) =>
-        mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonSearchTitlesRequestMapper.ReadAsync(context.Request, cancellationToken);
+        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
+    }
 
     private static async Task<IResult> GetTitleAsync(
         string id,

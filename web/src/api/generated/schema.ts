@@ -24,7 +24,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/members": {
+    "/api/v1/patrons": {
         parameters: {
             query?: never;
             header?: never;
@@ -34,17 +34,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a library member
-         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the member type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).
+         * Add a library patron
+         * @description Brief 003. Creates one patron record in Koha, with a card number that Koha generates, and records the payment of the enrolment fee when the patron type has one. Each of the two requests is sent to Koha one time and is never repeated (brief 003, part 8).
          */
-        post: operations["addMember"];
+        post: operations["addPatron"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/members/{id}": {
+    "/api/v1/patrons/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -52,15 +52,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get one member by the Koha patron number
-         * @description Brief 003. Returns the member's record.
+         * Get one patron by the Koha patron number
+         * @description Brief 003. Returns the patron's record.
          */
-        get: operations["getMember"];
+        get: operations["getPatron"];
         /**
-         * Change a library member's record
-         * @description Brief 009. Replaces the member's record in Koha with the fields of the body: every field of NewMember is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of member type charges no enrolment fee (koha-config.md, section 6). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
+         * Change a library patron's record
+         * @description Brief 009. Replaces the patron's record in Koha with the fields of the body: every field of NewPatron is set, and an optional field that is absent is removed in Koha. The card number is never changed. A change of patron type charges no enrolment fee (koha-config.md, section 6). Koha stores the record and the IC in one transaction, so the change is saved whole or not at all. The request is sent to Koha one time; after a server failure the change may or may not be saved, and sending the same request again is safe.
          */
-        put: operations["updateMember"];
+        put: operations["updatePatron"];
         post?: never;
         delete?: never;
         options?: never;
@@ -68,7 +68,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/members/search": {
+    "/api/v1/patrons/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -78,17 +78,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Find members by card number, name, IC, or mobile number
-         * @description Brief 006. Reads Koha's patron categories and searches Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are never returned.
+         * Find patrons by card number, name, IC, or mobile number
+         * @description Briefs 006 and 016. Reads Koha's patron categories and reads one page of Koha's patrons with one request. The search text is in the body, never in the URL, because it is often an IC or a name (brief 006, part 4). Patrons of a category whose category type is Staff are excluded inside Koha's query, so total and every page count only the other patrons.
          */
-        post: operations["searchMembers"];
+        post: operations["searchPatrons"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/members/{id}/loans": {
+    "/api/v1/patrons/{id}/loans": {
         parameters: {
             query?: never;
             header?: never;
@@ -96,23 +96,87 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the books a member has on loan
-         * @description Brief 007. Reads the member's current loans from Koha in one call. Returned loans are not listed.
+         * List the books a patron has on loan
+         * @description Brief 007. Reads the patron's current loans from Koha in one call. Returned loans are not listed.
          */
-        get: operations["listMemberLoans"];
+        get: operations["listPatronLoans"];
         put?: never;
         /**
-         * Lend a book to a member
-         * @description Brief 007. Reads the member and the item, asks Koha whether the loan is allowed, and only then lends it with one write. Koha's confirmations are never given: a loan that Koha wants confirmed is refused with 409. Repeating the request after a lost answer is safe: a book already lent to this member answers 409 loans.already_on_loan.
+         * Check out a book to a patron
+         * @description Brief 007. Reads the patron and the item, asks Koha whether the loan is allowed, and only then lends it with one write. Koha's confirmations are never given: a loan that Koha wants confirmed is refused with 409. Repeating the request after a lost answer is safe: a book already lent to this patron answers 409 loans.already_on_loan.
          */
-        post: operations["lendBook"];
+        post: operations["checkOutBook"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/member-types": {
+    "/api/v1/patrons/{id}/loans/{itemId}/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a patron's loan of one book
+         * @description Brief 021. Reads the patron and the patron's current loans, then renews the loan of this item with one write. Koha's overrides are never sent, so Koha's circulation rules and settings decide the new due date and which renewals are refused. Repeating the request after a lost answer is not harmless: if the first renewal succeeded, a repeat renews the loan again (brief 021, part 5).
+         */
+        post: operations["renewLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/renewals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a patron's loan of the book with a barcode
+         * @description Brief 021, part 2, step 4. Finds the item by its exact barcode, then works as renewLoan: it reads the patron and the patron's current loans, and renews the loan of this item with one write. Repeating the request after a lost answer is not harmless: if the first renewal succeeded, a repeat renews the loan again (brief 021, part 5).
+         */
+        post: operations["renewLoanByBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/portrait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store or replace the portrait of a patron
+         * @description Brief 018. The backend stores the two WebP images that the browser created and replaces any earlier portrait of the patron. It does not call Koha and does not check that the patron exists (brief 018, decision 6). Sending the same request again is always safe. Nginx rejects a body larger than 2 MB with its own 413 response, which is not Problem Details. A storage failure returns a masked error: 500 when the storage rejects the credentials, and 503 otherwise. Such a failure may leave one image changed; sending the request again completes the change.
+         */
+        put: operations["putPatronPortrait"];
+        post?: never;
+        /**
+         * Remove the portrait of a patron
+         * @description Brief 018. The backend removes both images and does not call Koha. It returns 204 also when the patron has no portrait or the bucket does not exist yet, so sending the request again is always safe. A storage failure returns a masked error: 500 when the storage rejects the credentials, and 503 otherwise.
+         */
+        delete: operations["deletePatronPortrait"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/portrait/standard": {
         parameters: {
             query?: never;
             header?: never;
@@ -120,23 +184,63 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the member types
+         * Get the standard image of a patron's portrait
+         * @description Brief 018. The standard image, for the patron's page. The backend does not call Koha. The response carries Cache-Control: no-store. The frontend requests it with X-Requested-With, like every call (brief 002), and displays it from memory.
+         */
+        get: operations["getPatronPortraitStandard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/portrait/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the thumbnail image of a patron's portrait
+         * @description Brief 018. The thumbnail image, for lists. The backend does not call Koha. The response carries Cache-Control: no-store. The frontend requests it with X-Requested-With, like every call (brief 002), and displays it from memory.
+         */
+        get: operations["getPatronPortraitThumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patron-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the patron types
          * @description Briefs 003 and 004. Every patron category that Koha's list returns and whose category type in Koha is not Staff, with the limits that Koha's circulation rules hold for that category, every library, and every item type. An entry without a name in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging. The backend makes two requests to Koha, one for the categories and one for the circulation rules. Until brief 004 is built, the backend makes only the request for the categories, and each of the six values after enrolmentFee is null.
          */
-        get: operations["listMemberTypes"];
+        get: operations["listPatronTypes"];
         put?: never;
         /**
-         * Add a member type
-         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setMemberTypeLimits sets them (brief 004, part 8).
+         * Add a patron type
+         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
          */
-        post: operations["addMemberType"];
+        post: operations["addPatronType"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/member-types/{id}/limits": {
+    "/api/v1/patron-types/{id}/limits": {
         parameters: {
             query?: never;
             header?: never;
@@ -145,10 +249,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set the limits of a member type
-         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, and the fine per day of one member type, as Koha circulation rules for that category, every library, and every item type. All five are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all five.
+         * Set the limits of a patron type
+         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). All seven are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
          */
-        put: operations["setMemberTypeLimits"];
+        put: operations["setPatronTypeLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -196,6 +300,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publishers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an entry to the publisher list
+         * @description Brief 026. Reads Koha's vendors whose type is Publisher and whose name equals the new name, then creates one vendor in Koha with the name and the type Publisher only. The write is sent to Koha one time and is never repeated (brief 026, part 3, rule 7).
+         */
+        post: operations["addPublisher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publishers/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List or find the entries of the publisher list
+         * @description Brief 026. Reads one page of Koha's vendors whose type is Publisher, in alphabetical order of the name, with one request. The total is Koha's X-Total-Count. The search text is in the body, as for searchTitles.
+         */
+        post: operations["searchPublishers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publishers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an entry from the publisher list
+         * @description Brief 026. Reads the vendor to confirm that its type is Publisher, then deletes it in Koha. The write is sent to Koha one time and is never repeated. No title and no copy changes (brief 026, part 3, rule 6).
+         */
+        delete: operations["deletePublisher"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an entry to the source list
+         * @description Brief 026. Reads Koha's vendors whose type is Source and whose name equals the new name, then creates one vendor in Koha with the name and the type Source only. The write is sent to Koha one time and is never repeated (brief 026, part 3, rule 7).
+         */
+        post: operations["addSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List or find the entries of the source list
+         * @description Brief 026. Reads one page of Koha's vendors whose type is Source, in alphabetical order of the name, with one request. The total is Koha's X-Total-Count. The search text is in the body, as for searchTitles.
+         */
+        post: operations["searchSources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an entry from the source list
+         * @description Brief 026. Reads the vendor to confirm that its type is Source, then deletes it in Koha. The write is sent to Koha one time and is never repeated. No title and no copy changes (brief 026, part 3, rule 6).
+         */
+        delete: operations["deleteSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/titles": {
         parameters: {
             query?: never;
@@ -207,7 +431,7 @@ export interface paths {
         put?: never;
         /**
          * Add a title
-         * @description Brief 013. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageId, then creates one bibliographic record in Koha (brief 013, part 3, rule 7). The write is sent to Koha one time and is never repeated. Copies are added with addCopy.
+         * @description Briefs 013 and 026. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageId, and, when a publisher is given, reads Koha's publisher list to find the entry with that name. Then creates one bibliographic record in Koha (brief 013, part 3, rule 7). The write is sent to Koha one time and is never repeated. Copies are added with addCopy.
          */
         post: operations["addTitle"];
         delete?: never;
@@ -216,20 +440,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/titles/recent": {
+    "/api/v1/titles/search": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List the titles added last
-         * @description Brief 013. The 10 bibliographic records with the highest Koha numbers, highest first.
-         */
-        get: operations["listRecentTitles"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * List titles, newest first, or find titles by title, author, or ISBN
+         * @description Briefs 010 and 027. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons.
+         */
+        post: operations["searchTitles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -245,7 +469,7 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Brief 013. Reads the bibliographic record as MARC-in-JSON, its items, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).
+         * @description Briefs 013 and 027. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).
          */
         get: operations["getTitle"];
         /**
@@ -275,7 +499,7 @@ export interface paths {
         put?: never;
         /**
          * Add a copy to a title
-         * @description Brief 013. Creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.
+         * @description Briefs 013 and 026. When a source is given, reads Koha's source list to find the entry with that name. Then creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID, with the source as the item's acquisition_source. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.
          */
         post: operations["addCopy"];
         delete?: never;
@@ -293,8 +517,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Change a copy's barcode and shelf mark
-         * @description Brief 014. Sends only the barcode and the shelf mark to Koha, which keeps every other value of the copy. Sending the same body again is safe.
+         * Change a copy's barcode, shelf mark, and source
+         * @description Briefs 014 and 026. When a source is given, reads the copy, and reads Koha's source list when the source differs from the copy's. Then sends only the barcode, the shelf mark, and the source (acquisition_source, null for no source) to Koha, which keeps every other value of the copy. Sending the same body again is safe.
          */
         put: operations["updateCopy"];
         post?: never;
@@ -372,7 +596,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/member-groups": {
+    "/api/v1/patron-groups": {
         parameters: {
             query?: never;
             header?: never;
@@ -380,10 +604,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the member groups
+         * List the patron groups
          * @description Brief 003. Every authorised value of Koha's category Bsort1 that Koha's list returns. An entry without a description in Koha has its id as its name. The list is ordered by name, compared without regard to letter case, then by id. It has no paging.
          */
-        get: operations["listMemberGroups"];
+        get: operations["listPatronGroups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -401,7 +625,7 @@ export interface paths {
         };
         /**
          * List the most recent returns
-         * @description Brief 008. Reads Koha's returned loans, newest first. Koha's own order is kept. There is no paging.
+         * @description Briefs 008 and 016. Reads one page of Koha's returned loans, newest first. Koha's own order is kept.
          */
         get: operations["listRecentReturns"];
         put?: never;
@@ -410,6 +634,170 @@ export interface paths {
          * @description Brief 008. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill).
          */
         post: operations["returnBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show what a patron owes, and an estimate for late books
+         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. Writes nothing.
+         */
+        get: operations["getPatronFines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one page of a patron's charges
+         * @description Brief 022, step 8, and rule 8. Owed charges first, the largest owed amount first, then by date, newest first; Koha orders them.
+         */
+        get: operations["listPatronCharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one page of a patron's payments and waivers
+         * @description Brief 022, step 9, and rule 8. Newest first; Koha orders them.
+         */
+        get: operations["listPatronCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record payment of the whole amount a patron owes
+         * @description Brief 022, rules 3, 4, and 6. Reads the account, then sends exactly one PAYMENT credit for the whole amount owed, which Koha sets against every owed charge. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
+         */
+        post: operations["payFines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Waive one whole charge
+         * @description Brief 022, rules 3, 5, and 6. Reads the account and the charge, then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
+         */
+        post: operations["waiveCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a patron's current reservations
+         * @description Brief 023. Reads the patron's current holds with their titles and items; Koha's 404 for an unknown patron becomes patrons.not_found. Changes nothing.
+         */
+        get: operations["listPatronReservations"];
+        put?: never;
+        /**
+         * Reserve a title for a patron
+         * @description Brief 023. Reads the patron, the title's items, and the title's current holds, then writes one hold for the title with the library of MINIOASIS_KOHA_LIBRARY_ID as the pickup library. Koha's overrides are never sent. A repeat after a lost answer is refused with reservations.already_reserved, so it is safe (brief 023, part 5).
+         */
+        post: operations["placeReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/reservations/{reservationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a patron's reservation
+         * @description Brief 023. Reads the patron's current holds, then deletes this hold with one write. A reservation that Koha has set aside is not cancelled (brief 023, decision 4). A repeat after a lost answer responds with reservations.not_found and changes nothing.
+         */
+        delete: operations["cancelReservation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the books that are set aside and wait to be collected
+         * @description Brief 023. Reads one page of Koha's holds with status W, with their titles, items, and patrons, earliest last day first. Changes nothing.
+         */
+        get: operations["listReadyReservations"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -458,8 +846,8 @@ export interface components {
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
         };
-        /** @description The fields of the add member form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
-        NewMember: {
+        /** @description The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except dateEnrolled, expiryDate, and gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. */
+        NewPatron: {
             /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
             firstName: string;
             /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
@@ -470,35 +858,35 @@ export interface components {
             dateEnrolled: string;
             /** @description A calendar date written as YYYY-MM-DD, later than dateEnrolled. */
             expiryDate: string;
-            /** @description The id of an entry of listMemberTypes, 1 to 10 characters. White space around the value is removed before it is checked. */
-            memberTypeId: string;
-            /** @description The id of an entry of listMemberGroups, 1 to 80 characters. White space around the value is removed before it is checked. */
+            /** @description The id of an entry of listPatronTypes, 1 to 10 characters. White space around the value is removed before it is checked. */
+            patronTypeId: string;
+            /** @description The id of an entry of listPatronGroups, 1 to 80 characters. White space around the value is removed before it is checked. */
             groupId: string;
             /** @description Exactly male or female. White space around it makes it invalid. */
             gender: string;
-            /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another member. */
+            /** @description The identity card or passport number. The backend removes the white space around it and every space (U+0020) and hyphen (U+002D) in it, and makes its letters upper case; the result must have 1 to 32 characters, each an ASCII letter or digit. It must not belong to another patron. */
             ic: string;
             /** @description 1 to 32 characters. White space around the value is removed before it is checked. */
             mobile: string;
             /** @description Optional. At most 254 characters, with no white space and exactly one @, which is neither the first nor the last character. White space around the value is removed before it is checked. */
             email?: string | null;
-            /** @description Optional. The first line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            /** @description Optional. The first line of the address, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
             addressLine1?: string | null;
-            /** @description Optional. The second line of the address, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            /** @description Optional. The second line of the address, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
             addressLine2?: string | null;
-            /** @description Optional. The city, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            /** @description Optional. The city, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
             city?: string | null;
-            /** @description Optional. The state, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            /** @description Optional. The state, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
             state?: string | null;
-            /** @description Optional. The postcode, at most 32 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            /** @description Optional. The postcode, at most 32 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
             postcode?: string | null;
-            /** @description Optional. The country, at most 255 characters. When it is not valid, the code is members.invalid_address. White space around the value is removed before it is checked. */
+            /** @description Optional. The country, at most 255 characters. When it is not valid, the code is patrons.invalid_address. White space around the value is removed before it is checked. */
             country?: string | null;
             /** @description Optional. For the library's internal use. At most 1000 characters, none of which is < or >. White space around the value is removed before it is checked. */
             note?: string | null;
         };
-        /** @description The member that was added (brief 003, part 3). */
-        Member: {
+        /** @description The patron that was added (brief 003, part 3). */
+        Patron: {
             /** @description Koha's patron_id, as a decimal string. */
             id: string;
             /** @description The card number that Koha generated, as Koha holds it. The frontend shows it with at least four digits. */
@@ -507,7 +895,7 @@ export interface components {
             firstName: string;
             /** @description The last name as Koha stored it, which Koha can change to upper case. */
             lastName: string;
-            /** @description The enrolment fee of the member type, which Koha charges to the new member. 0 when the type has none. */
+            /** @description The enrolment fee of the patron type, which Koha charges to the new patron. 0 when the type has none. */
             enrolmentFee: number;
             /**
              * @description The state of the payment of the enrolment fee (brief 003, part 3). none: the fee is 0, and no payment was sent. recorded: Koha confirmed the payment. not_confirmed: the payment failed or its outcome is unknown, and Koha may hold the fee as owed.
@@ -515,8 +903,8 @@ export interface components {
              */
             enrolmentFeePayment: "none" | "recorded" | "not_confirmed";
         };
-        /** @description One member type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the six values after enrolmentFee is null when Koha holds no usable value for it. */
-        MemberType: {
+        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the eight values after enrolmentFee is null when Koha holds no usable value for it. */
+        PatronType: {
             /** @description Koha's patron_category_id. */
             id: string;
             /** @description Koha's name of the category. */
@@ -525,7 +913,7 @@ export interface components {
             enrolmentFee: number;
             /** @description The membership length in months: Koha's enrolment_period of the category. */
             membershipMonths: number | null;
-            /** @description How many items a member of this type may have on loan at once, counted over all item types: Koha's rule maxissueqty. */
+            /** @description How many items a patron of this type may have on loan at once, counted over all item types: Koha's rule maxissueqty. */
             bookLimit: number | null;
             /** @description The length of a loan in days: Koha's rule issuelength, when the rule lengthunit of the same entry is days. */
             loanDays: number | null;
@@ -535,16 +923,20 @@ export interface components {
             renewalDays: number | null;
             /** @description The overdue fine for each day: Koha's rule fine, when the rule lengthunit of the same entry is days and the rule chargeperiod of the same entry is 1. */
             finePerDay: number | null;
+            /** @description How many reservations a patron of this type may hold: Koha's rule reservesallowed (brief 023). */
+            reservationsAllowed: number | null;
+            /** @description How many days a book that is ready for pickup waits for the patron: Koha's rule holds_pickup_period (brief 023). */
+            pickupDays: number | null;
         };
         /** @description One group, which is an authorised value of Koha's category Bsort1. */
-        MemberGroup: {
+        PatronGroup: {
             /** @description The authorised value, which Koha stores in the patron's statistics_1. */
             id: string;
             /** @description The authorised value's description. */
             name: string;
         };
-        /** @description One member's record (brief 003, part 3). Every property except id is null when Koha holds no value for it or holds an empty string. */
-        MemberRecord: {
+        /** @description One patron's record (brief 003, part 3, and brief 017, part 3). Every property except id and expired is null when Koha holds no value for it or holds an empty string. */
+        PatronRecord: {
             /** @description Koha's patron_id, as a decimal string. */
             id: string;
             /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
@@ -559,9 +951,9 @@ export interface components {
             dateEnrolled: string | null;
             /** @description Koha's expiry_date, written as YYYY-MM-DD. */
             expiryDate: string | null;
-            /** @description Koha's category_id, which is the id of an entry of listMemberTypes. */
-            memberTypeId: string | null;
-            /** @description Koha's statistics_1, which is the id of an entry of listMemberGroups. */
+            /** @description Koha's category_id, which is the id of an entry of listPatronTypes. */
+            patronTypeId: string | null;
+            /** @description Koha's statistics_1, which is the id of an entry of listPatronGroups. */
             groupId: string | null;
             /**
              * @description male for Koha's M, female for Koha's F, and null for every other value.
@@ -588,9 +980,11 @@ export interface components {
             country: string | null;
             /** @description Koha's staff_notes, as Koha returns it. It is plain text for the frontend. */
             note: string | null;
+            /** @description Koha's own expired value of the patron, as Koha reports it. The backend never computes it from the expiry date (brief 017, rule 1). */
+            expired: boolean;
         };
-        /** @description The fields of the add member type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
-        NewMemberType: {
+        /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
+        NewPatronType: {
             /** @description 1 to 50 characters. White space around the value is removed before it is checked. */
             name: string;
             /** @description A whole number from 1 to 99. */
@@ -607,9 +1001,13 @@ export interface components {
             renewalDays: number;
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
+            /** @description A whole number from 0 to 99. */
+            reservationsAllowed: number;
+            /** @description A whole number from 1 to 99. */
+            pickupDays: number;
         };
-        /** @description The five limits of a member type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
-        MemberTypeLimits: {
+        /** @description The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
+        PatronTypeLimits: {
             /** @description A whole number from 1 to 99. */
             bookLimit: number;
             /** @description A whole number from 1 to 365. */
@@ -620,21 +1018,91 @@ export interface components {
             renewalDays: number;
             /** @description An amount from 0 to 999.99. */
             finePerDay: number;
+            /** @description A whole number from 0 to 99. */
+            reservationsAllowed: number;
+            /** @description A whole number from 1 to 99. */
+            pickupDays: number;
         };
-        /** @description A member search (brief 006, part 3). */
-        MemberSearch: {
-            /** @description What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest must have 1 to 100 characters. */
+        /** @description A patron search for one page (briefs 006 and 016, part 3; brief 025 adds advanced). */
+        PatronSearch: {
+            /** @description What staff typed: a card number, a name or part of one, an IC, or a mobile number or part of one. White space around it is removed; the rest may have at most 100 characters. An empty text matches every patron. */
             text: string;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of patrons on one page, from 1 to 100. */
+            pageSize: number;
+            /** @description The advanced search (brief 025). When it is given and not null, text must be empty after trimming. */
+            advanced?: components["schemas"]["PatronAdvancedSearch"] | null;
         };
-        /** @description The result of a member search (brief 006, part 3). */
-        MemberSearchResult: {
-            /** @description The number of all members that match, which can be more than the length of members. */
+        /** @description The advanced search of the patrons list (brief 025, part 2, step 6). Every field is optional; a missing value, null, and a text that is empty after trimming are not filled. A patron matches when it meets every filled field. */
+        PatronAdvancedSearch: {
+            /** @description Matched as the simple search matches a card number (brief 006). At most 100 characters after trimming. */
+            cardNumber?: string | null;
+            /** @description The first name. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            firstName?: string | null;
+            /** @description The last name. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            lastName?: string | null;
+            /** @description The Chinese name (Koha's other_name). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            chineseName?: string | null;
+            /** @description The IC. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            ic?: string | null;
+            /** @description The mobile number (Koha's phone). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            mobile?: string | null;
+            /** @description The email. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            email?: string | null;
+            /** @description Address 1 (Koha's address). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            addressLine1?: string | null;
+            /** @description Address 2 (Koha's address2). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            addressLine2?: string | null;
+            /** @description The city. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            city?: string | null;
+            /** @description The state. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            state?: string | null;
+            /** @description The postcode (Koha's postal_code). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            postcode?: string | null;
+            /** @description The country. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            country?: string | null;
+            /** @description The note (Koha's staff_notes). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            note?: string | null;
+            /** @description A patron type's id, as listPatronTypes gives it, matched exactly. */
+            patronTypeId?: string | null;
+            /** @description A group's id, as listPatronGroups gives it, matched exactly. */
+            groupId?: string | null;
+            /**
+             * @description male matches Koha's M, female matches Koha's F.
+             * @enum {string|null}
+             */
+            gender?: "male" | "female" | null;
+            /**
+             * Format: date
+             * @description The first date enrolled that matches, included.
+             */
+            dateEnrolledFrom?: string | null;
+            /**
+             * Format: date
+             * @description The last date enrolled that matches, included. Not before dateEnrolledFrom.
+             */
+            dateEnrolledTo?: string | null;
+            /**
+             * Format: date
+             * @description The first expiry date that matches, included.
+             */
+            expiryDateFrom?: string | null;
+            /**
+             * Format: date
+             * @description The last expiry date that matches, included. Not before expiryDateFrom.
+             */
+            expiryDateTo?: string | null;
+        };
+        /** @description One page of the result of a patron search (briefs 006 and 016, part 3). */
+        PatronSearchResult: {
+            /** @description The number of all patrons that match, which can be more than the length of patrons. */
             total: number;
-            members: components["schemas"]["MemberSummary"][];
+            patrons: components["schemas"]["PatronSummary"][];
         };
-        /** @description One member in a search result (brief 006). */
-        MemberSummary: {
-            /** @description Koha's patron_id, as a decimal string. The member's page is /members/{id}. */
+        /** @description One patron in a search result (briefs 006 and 016). */
+        PatronSummary: {
+            /** @description Koha's patron_id, as a decimal string. The patron's page is /patrons/{id}. */
             id: string;
             /** @description The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none. */
             cardNumber: string | null;
@@ -648,8 +1116,8 @@ export interface components {
             ic: string | null;
             /** @description null when Koha holds none. */
             mobile: string | null;
-            /** @description The name of the member's patron category, or its code when the category has no name in Koha. */
-            memberTypeName: string;
+            /** @description The name of the patron's patron category, or its code when the category has no name in Koha. */
+            patronTypeName: string;
             /**
              * Format: date
              * @description YYYY-MM-DD. null when Koha holds none.
@@ -657,14 +1125,29 @@ export interface components {
             expiryDate: string | null;
             /** @description Koha's own expired value of the patron. */
             expired: boolean;
+            /**
+             * @description As in PatronRecord: male for Koha's M, female for Koha's F, and null for every other value.
+             * @enum {string|null}
+             */
+            gender: "male" | "female" | null;
+            /** @description As in PatronRecord: Koha's date_enrolled, written as YYYY-MM-DD. null when Koha holds none. */
+            dateEnrolled: string | null;
+            /** @description As in PatronRecord: Koha's staff_notes, as Koha returns it. It is plain text for the frontend. null when Koha holds none or holds an empty string. */
+            note: string | null;
+        };
+        /** @description One page of recent returns (brief 016, part 3). */
+        RecentReturnPage: {
+            /** @description The number of all returned loans that Koha holds, from Koha's X-Total-Count header. */
+            total: number;
+            returns: components["schemas"]["RecentReturn"][];
         };
         BookToReturn: {
             /** @description The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters. */
             barcode: string;
         };
-        /** @description A member or a reader in a return (brief 008). */
+        /** @description A patron or a reader in a return (brief 008). */
         ReturnPerson: {
-            /** @description Koha's patron_id, as a decimal string. The member's page is /members/{id}. */
+            /** @description Koha's patron_id, as a decimal string. The patron's page is /patrons/{id}. */
             id: string;
             /** @description The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none. */
             cardNumber: string | null;
@@ -689,8 +1172,8 @@ export interface components {
              * @description The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date.
              */
             dueDate: string;
-            /** @description The member who had borrowed the book. null when Koha no longer holds the member. */
-            member: components["schemas"]["ReturnPerson"] | null;
+            /** @description The patron who had borrowed the book. null when Koha no longer holds the patron. */
+            patron: components["schemas"]["ReturnPerson"] | null;
         };
         /** @description The return that returnBook recorded (brief 008). */
         BookReturn: {
@@ -710,8 +1193,8 @@ export interface components {
              * @description The loan's due date and time, as Koha sends it, with its offset. The frontend shows only the date.
              */
             dueDate: string;
-            /** @description The member who had borrowed the book. null when Koha no longer holds the member. */
-            member: components["schemas"]["ReturnPerson"] | null;
+            /** @description The patron who had borrowed the book. null when Koha no longer holds the patron. */
+            patron: components["schemas"]["ReturnPerson"] | null;
             /** @description null when Koha found no reservation for the book. */
             reservation: components["schemas"]["Reservation"] | null;
         };
@@ -756,10 +1239,14 @@ export interface components {
             dueDate: string;
             /** @description True when Koha's due date-time is earlier than the current time. */
             overdue: boolean;
+            /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
+            renewals: number;
         };
-        /** @description A member's current loans (brief 007, part 3). */
-        MemberLoans: {
+        /** @description A patron's current loans (brief 007, part 3). */
+        PatronLoans: {
             loans: components["schemas"]["Loan"][];
+            /** @description How many renewals the patron's type allows: the value of Koha's effective rule renewalsallowed for the patron's category, or null when Koha holds no usable whole number (brief 021, rule 10). */
+            renewalsAllowed: number | null;
         };
         /** @description One material type, which is a Koha item type (brief 013). */
         MaterialType: {
@@ -801,9 +1288,60 @@ export interface components {
             /** @description Koha's biblio_id, as a decimal string. */
             id: string;
         };
-        /** @description One title in a list (brief 013). */
-        TitleSummary: {
-            /** @description Koha's biblio_id, as a decimal string. */
+        /** @description A title search for one page (brief 010, part 3; brief 025 adds advanced). */
+        TitleSearch: {
+            /** @description What staff typed: words of a title, an author, or an ISBN. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
+            text: string;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of titles on one page, from 1 to 100. */
+            pageSize: number;
+            /** @description The advanced search (brief 025). When it is given and not null, text must be empty after trimming. */
+            advanced?: components["schemas"]["TitleAdvancedSearch"] | null;
+        };
+        /** @description The advanced search of the titles list and of Find a title (brief 025, part 2, step 6). Every field is optional; a missing value, null, and a text that is empty after trimming are not filled. A title matches when it meets every filled field; it meets the copy fields when one of its copies meets every filled copy field. */
+        TitleAdvancedSearch: {
+            /** @description The title. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            title?: string | null;
+            /** @description The author. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            author?: string | null;
+            /** @description The ISBN; hyphens in a word are ignored (brief 010, rule 1). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            isbn?: string | null;
+            /** @description The publisher. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            publisher?: string | null;
+            /** @description A material type's id, as listMaterialTypes gives it, matched exactly. */
+            materialTypeId?: string | null;
+            /**
+             * Format: date
+             * @description The first date added that matches, included.
+             */
+            dateAddedFrom?: string | null;
+            /**
+             * Format: date
+             * @description The last date added that matches, included. Not before dateAddedFrom.
+             */
+            dateAddedTo?: string | null;
+            /** @description A copy's barcode. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            copyBarcode?: string | null;
+            /** @description A copy's shelf mark. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            copyShelfMark?: string | null;
+            /** @description A copy's source (brief 026). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            copySource?: string | null;
+            /**
+             * @description checked_out: Koha's checked_out_date is set. lost, withdrawn, damaged, not_for_loan: Koha's lost_status, withdrawn, damaged_status, or not_for_loan_status is not 0.
+             * @enum {string|null}
+             */
+            copyStatus?: "checked_out" | "lost" | "withdrawn" | "damaged" | "not_for_loan" | null;
+        };
+        /** @description One page of the result of a title search (brief 010, part 3). It holds no total, because Koha's list of titles sends none (brief 010, decision 1). */
+        TitleSearchResult: {
+            /** @description true when at least one more title follows this page. */
+            hasMore: boolean;
+            titles: components["schemas"]["TitleListEntry"][];
+        };
+        /** @description One title in the titles list (brief 010). */
+        TitleListEntry: {
+            /** @description Koha's biblio_id, as a decimal string. The title's page is /titles/{id}. */
             id: string;
             /** @description Koha's title, or null when it has none. */
             title: string | null;
@@ -811,6 +1349,22 @@ export interface components {
             author: string | null;
             /** @description Koha's isbn, or null. */
             isbn: string | null;
+            /** @description The name of the title's item type, from the same list as listMaterialTypes, or its code when the item type has no name in Koha. null when the title has no item type. */
+            materialTypeName: string | null;
+            /** @description The number of the title's items in Koha. */
+            copyCount: number;
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the title, with its offset from UTC unchanged, or null when Koha holds none (brief 027, rule 4).
+             */
+            lastModified: string | null;
+            /** @description The sum of Koha's checkouts_count over the title's items, counting 0 for an item that holds none (brief 027, rules 2 and 3). */
+            checkoutCount: number;
+            /**
+             * Format: date
+             * @description The latest last_checkout_date of the title's items, YYYY-MM-DD, or null when none has one (brief 027, rule 3).
+             */
+            lastCheckout: string | null;
         };
         /** @description One title and its copies (brief 013, part 3, rule 8). A property is null when the record holds no value in the place where addTitle writes it. */
         Title: {
@@ -834,6 +1388,18 @@ export interface components {
             language: components["schemas"]["Language"] | null;
             /** @description 020 $q, as Koha holds it. */
             binding: string | null;
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the title, with its offset from UTC unchanged, or null when Koha holds none (brief 027, rule 4). A change of a copy does not change it.
+             */
+            lastModified: string | null;
+            /** @description The sum of checkoutCount over the title's copies (brief 027, rule 3). */
+            checkoutCount: number;
+            /**
+             * Format: date
+             * @description The latest lastCheckout of the title's copies, YYYY-MM-DD, or null when none has one (brief 027, rule 3).
+             */
+            lastCheckout: string | null;
             /** @description Every item of the title, ordered by Koha's item number, lowest first. */
             copies: components["schemas"]["Copy"][];
         };
@@ -843,8 +1409,21 @@ export interface components {
             barcode: string;
             /** @description At most 255 characters. Missing, null, or empty after trimming means no shelf mark. */
             shelfMark?: string | null;
+            /** @description Where the library got the copy: the name of an entry of the source list, compared without regard to letter case (brief 026, part 3, rule 5). Missing, null, or empty after trimming means no source; updateCopy then clears the copy's source in Koha. updateCopy also accepts the source that the copy holds now, even when it is not in the list. The backend writes the entry's name as Koha holds it. */
+            source?: string | null;
         };
-        /** @description One copy of a title, which is a Koha item. */
+        /** @description The copy that addCopy created. It has no status or checkout counts, because Koha computes a copy's status only when it lists a title's items; getTitle sends them. */
+        AddedCopy: {
+            /** @description Koha's item_id, as a decimal string. */
+            id: string;
+            /** @description Koha's external_id, or null when the item has none. */
+            barcode: string | null;
+            /** @description Koha's callnumber, or null. */
+            shelfMark: string | null;
+            /** @description Koha's acquisition_source of the item, or null (brief 026). */
+            source: string | null;
+        };
+        /** @description One copy of a title, which is a Koha item, as getTitle lists it. */
         Copy: {
             /** @description Koha's item_id, as a decimal string. */
             id: string;
@@ -852,6 +1431,211 @@ export interface components {
             barcode: string | null;
             /** @description Koha's callnumber, or null. */
             shelfMark: string | null;
+            /** @description Koha's acquisition_source of the item, or null (brief 026). */
+            source: string | null;
+            /** @description Koha's statuses of the item, its _status, unchanged and in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). The frontend chooses the words. */
+            status: string[];
+            /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
+            checkoutCount: number;
+            /**
+             * Format: date
+             * @description Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2).
+             */
+            lastCheckout: string | null;
+        };
+        /** @description A search of the publisher list or the source list for one page (brief 026, part 3, rule 1). */
+        CatalogueListSearch: {
+            /** @description What staff typed. White space around it is removed; the rest may have at most 100 characters. An empty text matches every entry. */
+            text: string;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of entries on one page, from 1 to 100. */
+            pageSize: number;
+        };
+        /** @description One page of the result of a search of the publisher list or the source list (brief 026). */
+        CatalogueListPage: {
+            /** @description How many entries match, counted over every page. */
+            total: number;
+            entries: components["schemas"]["CatalogueEntry"][];
+        };
+        /** @description One entry of the publisher list or the source list, which is a Koha vendor whose type is Publisher or Source (brief 026, decision 1). */
+        CatalogueEntry: {
+            /** @description Koha's vendor number, as a decimal string. */
+            id: string;
+            /** @description Koha's name of the vendor. */
+            name: string;
+        };
+        /** @description An entry to add to the publisher list or the source list (brief 026, part 3, rules 2 and 3). */
+        NewCatalogueEntry: {
+            /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
+            name: string;
+        };
+        /** @description A book on loan to the patron whose due date has passed, with an estimate of the fine that Koha will charge when it is returned (brief 022, rule 7). */
+        LateBook: {
+            /** @description Koha's item number. */
+            itemId: string;
+            /** @description Koha's biblio number of the title, or null when Koha does not send it. */
+            bibliographicRecordId: string | null;
+            /** @description The title, or null when Koha holds none. */
+            title: string | null;
+            /** @description The barcode, or null when Koha holds none. */
+            barcode: string | null;
+            /**
+             * Format: date
+             * @description The due date, the calendar date of Koha's due date-time in Koha's time zone, as Loan.dueDate (brief 007, rule 7).
+             */
+            dueDate: string;
+            /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time, without the days when the library is closed (brief 022, rule 7). */
+            daysLate: number;
+            /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. Rounded to two decimal places. */
+            estimatedFine: number;
+        };
+        /** @description What a patron owes now, unapplied credit, and the estimate for late books still on loan (brief 022). */
+        PatronFines: {
+            /** @description What the patron owes now: Koha's outstanding_debits.total. Rounded to two decimal places. */
+            owed: number;
+            /** @description Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places. */
+            unappliedCredit: number;
+            /** @description The patron's overdue loans, the most overdue first. Empty when no loan is overdue. */
+            lateBooks: components["schemas"]["LateBook"][];
+            /** @description The sum of estimatedFine over lateBooks. It is not part of owed and cannot be paid. Rounded to two decimal places. */
+            lateBooksEstimate: number;
+        };
+        /** @description One charge on the patron's account: a Koha debit. */
+        Charge: {
+            /** @description Koha's account line number of the debit. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the charge.
+             */
+            date: string;
+            /**
+             * @description Koha's debit type, as brief 022, rule 8, maps it.
+             * @enum {string}
+             */
+            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "processing" | "rental" | "other";
+            /** @description The Koha item number that the charge names, or null. */
+            itemId: string | null;
+            /** @description The title of that item, or null when the charge names no item or the item no longer exists. */
+            title: string | null;
+            /** @description The barcode of that item, or null as for title. */
+            barcode: string | null;
+            /** @description The amount charged. Rounded to two decimal places. */
+            amount: number;
+            /** @description The amount still owed. 0 when the charge is settled. Rounded to two decimal places. */
+            owed: number;
+        };
+        /** @description One page of a patron's charges (brief 022, step 8). */
+        ChargePage: {
+            /** @description The number of all charges of the patron, from Koha's X-Total-Count header. */
+            total: number;
+            charges: components["schemas"]["Charge"][];
+        };
+        /** @description One payment, waiver, or other credit on the patron's account: a Koha credit. */
+        Credit: {
+            /** @description Koha's account line number of the credit. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When Koha recorded the credit.
+             */
+            date: string;
+            /**
+             * @description Koha's credit type, as brief 022, rule 8, maps it.
+             * @enum {string}
+             */
+            kind: "payment" | "waiver" | "other";
+            /** @description The amount of the credit, as a positive number. Rounded to two decimal places. */
+            amount: number;
+        };
+        /** @description One page of a patron's payments, waivers, and other credits (brief 022, step 9). */
+        CreditPage: {
+            /** @description The number of all credits of the patron, from Koha's X-Total-Count header. */
+            total: number;
+            credits: components["schemas"]["Credit"][];
+        };
+        /** @description The amount that staff saw on the Pay button (brief 022, rule 4). */
+        FinesPayment: {
+            /** @description The whole amount owed, with at most two decimal places. */
+            amount: number;
+        };
+        /** @description A reservation to place (brief 023, part 3). */
+        NewReservation: {
+            /** @description Koha's biblio_id of the title, as a decimal string (TitleListEntry.id), valid under the rule for getItem's id. */
+            titleId: string;
+        };
+        /** @description One current reservation of a patron (brief 023, part 3, rule 8). */
+        PatronReservation: {
+            /** @description Koha's hold_id, as a decimal string. */
+            id: string;
+            /** @description Koha's biblio_id, as a decimal string. null when Koha no longer holds the title. */
+            titleId: string | null;
+            /** @description The title, or null when Koha holds none. */
+            title: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: Koha's hold_date.
+             */
+            reservedOn: string;
+            /**
+             * @description queued when Koha's status is null; readyForPickup when it is W; settingAside for any other status.
+             * @enum {string}
+             */
+            state: "queued" | "readyForPickup" | "settingAside";
+            /** @description Koha's priority when the state is queued; otherwise null. */
+            queuePosition: number | null;
+            /** @description The barcode of the set-aside copy when the state is readyForPickup; otherwise null. */
+            barcode: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: Koha's expiration_date when the state is readyForPickup, the last day on which the patron can collect the book; otherwise null.
+             */
+            lastDay: string | null;
+        };
+        /** @description A patron's current reservations, oldest first (brief 023, part 2, step 1). Koha's limit bounds the list, so it is not paged (FE-008). */
+        PatronReservations: {
+            reservations: components["schemas"]["PatronReservation"][];
+        };
+        /** @description The patron for whom a book is set aside (brief 023, part 2, step 7). */
+        ReadyPatron: {
+            /** @description Koha's patron_id, as a decimal string. The patron's page is /patrons/{id}. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. null when Koha holds none. */
+            cardNumber: string | null;
+            /** @description The first name, a space, and the last name, as Koha holds them; a part that Koha does not hold is left out. */
+            name: string;
+            /** @description The mobile number as Koha holds it (Koha's phone), or null. */
+            mobile: string | null;
+        };
+        /** @description A book that Koha has set aside and that its patron has not collected (brief 023, part 2, step 7). */
+        ReadyReservation: {
+            /** @description Koha's hold_id, as a decimal string. */
+            id: string;
+            /** @description Koha's biblio_id, or null when Koha no longer holds the title. */
+            titleId: string | null;
+            /** @description The title, or null. */
+            title: string | null;
+            /** @description The barcode of the set-aside copy, or null. */
+            barcode: string | null;
+            /** @description null when Koha no longer holds the patron. */
+            patron: components["schemas"]["ReadyPatron"] | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: Koha's waiting_date, or null.
+             */
+            readySince: string | null;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD: Koha's expiration_date, the last day on which the patron can collect the book, or null.
+             */
+            lastDay: string | null;
+        };
+        /** @description One page of books ready for pickup (brief 023, part 2, step 7). */
+        ReadyReservationPage: {
+            /** @description The number of all set-aside books, from Koha's X-Total-Count header. */
+            total: number;
+            reservations: components["schemas"]["ReadyReservation"][];
         };
     };
     responses: {
@@ -1019,7 +1803,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    addMember: {
+    addPatron: {
         parameters: {
             query?: never;
             header: {
@@ -1038,7 +1822,7 @@ export interface operations {
                  *       "chineseName": "陈美玲",
                  *       "dateEnrolled": "2026-12-04",
                  *       "expiryDate": "2027-12-04",
-                 *       "memberTypeId": "M3",
+                 *       "patronTypeId": "M3",
                  *       "groupId": "FAMILY",
                  *       "gender": "female",
                  *       "ic": "900101-01-1234",
@@ -1053,7 +1837,7 @@ export interface operations {
                  *       "note": "Prefers a phone call."
                  *     }
                  */
-                "application/json": components["schemas"]["NewMember"];
+                "application/json": components["schemas"]["NewPatron"];
             };
         };
         responses: {
@@ -1073,10 +1857,10 @@ export interface operations {
                      *       "enrolmentFeePayment": "recorded"
                      *     }
                      */
-                    "application/json": components["schemas"]["Member"];
+                    "application/json": components["schemas"]["Patron"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewMember, without a call to Koha, and the code names the first one that is not valid; members.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the member type exists, and then whether the group exists; both comparisons are exact and distinguish letter case. Each title and detail is in brief 003, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and then whether the group exists; both comparisons are exact and distinguish letter case. Each title and detail is in brief 003, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1085,9 +1869,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 400,
-                     *       "title": "Invalid Expiry Date",
-                     *       "detail": "Expiry Date must be a valid date later than Date Enrolled.",
-                     *       "code": "members.invalid_expiry_date",
+                     *       "title": "Invalid expiration date",
+                     *       "detail": "Expiration date must be a valid date later than Registration date.",
+                     *       "code": "patrons.invalid_expiry_date",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1095,7 +1879,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "members.invalid_request" | "members.invalid_first_name" | "members.invalid_last_name" | "members.invalid_chinese_name" | "members.invalid_date_enrolled" | "members.invalid_expiry_date" | "members.invalid_member_type" | "members.invalid_group" | "members.invalid_gender" | "members.invalid_ic" | "members.invalid_mobile" | "members.invalid_email" | "members.invalid_address" | "members.invalid_note";
+                        code: "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_date_enrolled" | "patrons.invalid_expiry_date" | "patrons.invalid_patron_type" | "patrons.invalid_group" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
                     };
                 };
             };
@@ -1111,8 +1895,8 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "IC already registered",
-                     *       "detail": "Another member already has this IC.",
-                     *       "code": "members.ic_already_registered",
+                     *       "detail": "Another patron already has this IC.",
+                     *       "code": "patrons.ic_already_registered",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1120,7 +1904,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @constant */
-                        code: "members.ic_already_registered";
+                        code: "patrons.ic_already_registered";
                     };
                 };
             };
@@ -1129,7 +1913,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    getMember: {
+    getPatron: {
         parameters: {
             query?: never;
             header: {
@@ -1138,7 +1922,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. The exception that getItem's id describes for U+0000 applies here too. An empty id or "." leaves the request GET /api/v1/members, which matches the route of addMember, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With ".." the request is GET /api/v1/, which matches no route, and the answer is 404 with the code not_found.
+                 * @description The Koha patron number. It is valid by the rule of getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha. The exception that getItem's id describes for U+0000 applies here too. An empty id or "." leaves the request GET /api/v1/patrons, which matches the route of addPatron, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With ".." the request is GET /api/v1/, which matches no route, and the answer is 404 with the code not_found.
                  * @example 42
                  */
                 id: string;
@@ -1147,7 +1931,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The member exists in Koha. */
+            /** @description The patron exists in Koha. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1162,7 +1946,7 @@ export interface operations {
                      *       "chineseName": "陈美玲",
                      *       "dateEnrolled": "2026-12-04",
                      *       "expiryDate": "2027-12-04",
-                     *       "memberTypeId": "M3",
+                     *       "patronTypeId": "M3",
                      *       "groupId": "FAMILY",
                      *       "gender": "female",
                      *       "ic": "900101011234",
@@ -1174,10 +1958,11 @@ export interface operations {
                      *       "state": null,
                      *       "postcode": "50000",
                      *       "country": "Malaysia",
-                     *       "note": null
+                     *       "note": null,
+                     *       "expired": false
                      *     }
                      */
-                    "application/json": components["schemas"]["MemberRecord"];
+                    "application/json": components["schemas"]["PatronRecord"];
                 };
             };
             /** @description The id is not a valid Koha patron number. */
@@ -1189,9 +1974,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 400,
-                     *       "title": "Invalid member identifier",
-                     *       "detail": "The member identifier must be a valid positive identifier.",
-                     *       "code": "members.invalid_identifier",
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "patrons.invalid_identifier",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1199,13 +1984,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @constant */
-                        code: "members.invalid_identifier";
+                        code: "patrons.invalid_identifier";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description With the code members.not_found, Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is "..". */
+            /** @description With the code patrons.not_found, Koha has no patron with this number; the title is "Patron not found" and the detail "No patron was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is "..". */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1214,9 +1999,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 404,
-                     *       "title": "Member not found",
-                     *       "detail": "No member was found with identifier 42.",
-                     *       "code": "members.not_found",
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron was found with identifier 42.",
+                     *       "code": "patrons.not_found",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1224,7 +2009,7 @@ export interface operations {
                         /** @constant */
                         status: 404;
                         /** @enum {unknown} */
-                        code: "members.not_found" | "not_found";
+                        code: "patrons.not_found" | "not_found";
                     };
                 };
             };
@@ -1233,7 +2018,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    updateMember: {
+    updatePatron: {
         parameters: {
             query?: never;
             header: {
@@ -1242,7 +2027,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The Koha patron number, valid by the rule of getMember's id; otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha. An empty id or "." leaves the request PUT /api/v1/members, which matches the route of addMember, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With ".." the request is PUT /api/v1/, which matches no route, and the answer is 404 with the code not_found.
+                 * @description The Koha patron number, valid by the rule of getPatron's id; otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha. An empty id or "." leaves the request PUT /api/v1/patrons, which matches the route of addPatron, so the answer is 405 with the code method_not_allowed and the header Allow: POST. With ".." the request is PUT /api/v1/, which matches no route, and the answer is 404 with the code not_found.
                  * @example 42
                  */
                 id: string;
@@ -1258,7 +2043,7 @@ export interface operations {
                  *       "chineseName": "陈美玲",
                  *       "dateEnrolled": "2026-12-04",
                  *       "expiryDate": "2027-12-04",
-                 *       "memberTypeId": "M3",
+                 *       "patronTypeId": "M3",
                  *       "groupId": "FAMILY",
                  *       "gender": "female",
                  *       "ic": "900101-01-1234",
@@ -1273,7 +2058,7 @@ export interface operations {
                  *       "note": "Prefers a phone call."
                  *     }
                  */
-                "application/json": components["schemas"]["NewMember"];
+                "application/json": components["schemas"]["NewPatron"];
             };
         };
         responses: {
@@ -1284,7 +2069,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description members.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addMember: in the order of the properties of NewMember, without a call to Koha, and the code names the first one that is not valid; members.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the member type exists, and then whether the group exists. Nothing is written. Each title and detail is in brief 003, part 3. */
+            /** @description patrons.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addPatron: in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and then whether the group exists. Nothing is written. Each title and detail is in brief 003, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1295,7 +2080,7 @@ export interface operations {
                      *       "status": 400,
                      *       "title": "Invalid IC",
                      *       "detail": "The IC must have from 1 to 32 letters and digits.",
-                     *       "code": "members.invalid_ic",
+                     *       "code": "patrons.invalid_ic",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1303,13 +2088,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "members.invalid_identifier" | "members.invalid_request" | "members.invalid_first_name" | "members.invalid_last_name" | "members.invalid_chinese_name" | "members.invalid_date_enrolled" | "members.invalid_expiry_date" | "members.invalid_member_type" | "members.invalid_group" | "members.invalid_gender" | "members.invalid_ic" | "members.invalid_mobile" | "members.invalid_email" | "members.invalid_address" | "members.invalid_note";
+                        code: "patrons.invalid_identifier" | "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_date_enrolled" | "patrons.invalid_expiry_date" | "patrons.invalid_patron_type" | "patrons.invalid_group" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description With the code members.not_found, Koha has no patron with this number, or the patron's category has Koha's category type Staff, which is not a member; nothing is written. The title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is "..". */
+            /** @description With the code patrons.not_found, Koha has no patron with this number, or the patron's category has Koha's category type Staff, which is not a patron; nothing is written. The title is "Patron not found" and the detail "No patron was found with identifier {id}.", with the number. With the code not_found, the path matches no route, which happens when the id is "..". */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1318,9 +2103,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 404,
-                     *       "title": "Member not found",
-                     *       "detail": "No member was found with identifier 42.",
-                     *       "code": "members.not_found",
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron was found with identifier 42.",
+                     *       "code": "patrons.not_found",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1328,7 +2113,7 @@ export interface operations {
                         /** @constant */
                         status: 404;
                         /** @enum {unknown} */
-                        code: "members.not_found" | "not_found";
+                        code: "patrons.not_found" | "not_found";
                     };
                 };
             };
@@ -1342,8 +2127,8 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "IC already registered",
-                     *       "detail": "Another member already has this IC.",
-                     *       "code": "members.ic_already_registered",
+                     *       "detail": "Another patron already has this IC.",
+                     *       "code": "patrons.ic_already_registered",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1351,7 +2136,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @constant */
-                        code: "members.ic_already_registered";
+                        code: "patrons.ic_already_registered";
                     };
                 };
             };
@@ -1360,7 +2145,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    searchMembers: {
+    searchPatrons: {
         parameters: {
             query?: never;
             header: {
@@ -1374,14 +2159,16 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "text": "tan mei"
+                 *       "text": "tan mei",
+                 *       "page": 1,
+                 *       "pageSize": 20
                  *     }
                  */
-                "application/json": components["schemas"]["MemberSearch"];
+                "application/json": components["schemas"]["PatronSearch"];
             };
         };
         responses: {
-            /** @description The search ran. members holds at most 50 matches, ordered by last name, first name, and Koha number; total counts every match. members is empty and total is 0 when nothing matches. */
+            /** @description The search ran. patrons holds the requested page of matches. With an empty text, every patron matches and the order is the Koha number, highest first. With a text, the order is last name, first name, and Koha number. total counts every match. patrons is empty when nothing matches, and also for a page past the end, where total is still the true count. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1390,7 +2177,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "total": 1,
-                     *       "members": [
+                     *       "patrons": [
                      *         {
                      *           "id": "42",
                      *           "cardNumber": "1043",
@@ -1399,17 +2186,20 @@ export interface operations {
                      *           "chineseName": "陈美玲",
                      *           "ic": "900101-01-1234",
                      *           "mobile": "012-345 6789",
-                     *           "memberTypeName": "Adult",
+                     *           "patronTypeName": "Adult",
+                     *           "gender": "female",
+                     *           "dateEnrolled": "2026-12-05",
                      *           "expiryDate": "2027-12-04",
-                     *           "expired": false
+                     *           "expired": false,
+                     *           "note": null
                      *         }
                      *       ]
                      *     }
                      */
-                    "application/json": components["schemas"]["MemberSearchResult"];
+                    "application/json": components["schemas"]["PatronSearchResult"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. members.invalid_request: the content type is not application/json, the body is not a JSON object, or text is missing or not a string. members.invalid_search: the text, without the white space around it, is empty or has more than 100 characters. */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request must be a JSON object." patrons.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." patrons.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1419,15 +2209,15 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid search",
-                     *       "detail": "Type from 1 to 100 characters.",
-                     *       "code": "members.invalid_search"
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "patrons.invalid_search"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "members.invalid_request" | "members.invalid_search";
+                        code: "patrons.invalid_request" | "patrons.invalid_search" | "patrons.invalid_page";
                     };
                 };
             };
@@ -1438,7 +2228,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    listMemberLoans: {
+    listPatronLoans: {
         parameters: {
             query?: never;
             header: {
@@ -1447,7 +2237,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
                  * @example 42
                  */
                 id: string;
@@ -1456,7 +2246,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The member's current loans, ordered by checkout date-time, latest first, then by item number. loans is empty when the member has none. */
+            /** @description The patron's current loans, ordered by checkout date-time, latest first, then by item number. loans is empty when the patron has none. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1472,12 +2262,14 @@ export interface operations {
                      *           "title": "The Little Prince",
                      *           "checkoutDate": "2026-12-09",
                      *           "dueDate": "2026-12-23",
-                     *           "overdue": false
+                     *           "overdue": false,
+                     *           "renewals": 0
                      *         }
-                     *       ]
+                     *       ],
+                     *       "renewalsAllowed": 2
                      *     }
                      */
-                    "application/json": components["schemas"]["MemberLoans"];
+                    "application/json": components["schemas"]["PatronLoans"];
                 };
             };
             /** @description The id is not a valid Koha patron number. */
@@ -1489,9 +2281,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 400,
-                     *       "title": "Invalid member identifier",
-                     *       "detail": "The member identifier must be a valid positive identifier.",
-                     *       "code": "members.invalid_identifier",
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "patrons.invalid_identifier",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1499,13 +2291,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @constant */
-                        code: "members.invalid_identifier";
+                        code: "patrons.invalid_identifier";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Koha has no patron with this number; the title is "Member not found" and the detail "No member was found with identifier {id}.", with the number. Nothing is read or lent. */
+            /** @description Koha has no patron with this number; the title is "Patron not found" and the detail "No patron was found with identifier {id}.", with the number. Nothing is read or lent. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1514,9 +2306,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 404,
-                     *       "title": "Member not found",
-                     *       "detail": "No member was found with identifier 42.",
-                     *       "code": "members.not_found",
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron was found with identifier 42.",
+                     *       "code": "patrons.not_found",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1524,7 +2316,7 @@ export interface operations {
                         /** @constant */
                         status: 404;
                         /** @constant */
-                        code: "members.not_found";
+                        code: "patrons.not_found";
                     };
                 };
             };
@@ -1533,7 +2325,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    lendBook: {
+    checkOutBook: {
         parameters: {
             query?: never;
             header: {
@@ -1542,7 +2334,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The Koha patron number, valid by the same rule as getMember's id. Otherwise the answer is 400 with the code members.invalid_identifier, without a call to Koha.
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
                  * @example 42
                  */
                 id: string;
@@ -1574,13 +2366,14 @@ export interface operations {
                      *       "title": "The Little Prince",
                      *       "checkoutDate": "2026-12-09",
                      *       "dueDate": "2026-12-23",
-                     *       "overdue": false
+                     *       "overdue": false,
+                     *       "renewals": 0
                      *     }
                      */
                     "application/json": components["schemas"]["Loan"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. members.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1599,13 +2392,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "members.invalid_identifier" | "loans.invalid_request" | "loans.invalid_barcode";
+                        code: "patrons.invalid_identifier" | "loans.invalid_request" | "loans.invalid_barcode";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description members.not_found: Koha has no patron with this number. loans.item_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. Nothing is lent. */
+            /** @description patrons.not_found: Koha has no patron with this number. loans.item_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. Nothing is lent. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1624,7 +2417,7 @@ export interface operations {
                         /** @constant */
                         status: 404;
                         /** @enum {unknown} */
-                        code: "members.not_found" | "loans.item_not_found";
+                        code: "patrons.not_found" | "loans.item_not_found";
                     };
                 };
             };
@@ -1638,8 +2431,8 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Membership expired",
-                     *       "detail": "This member's membership has expired, so the member cannot borrow.",
-                     *       "code": "loans.member_expired",
+                     *       "detail": "This patron's membership has expired, so the patron cannot borrow.",
+                     *       "code": "loans.patron_expired",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1647,7 +2440,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "loans.already_on_loan" | "loans.member_expired" | "loans.member_blocked" | "loans.member_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused";
+                        code: "loans.already_on_loan" | "loans.patron_expired" | "loans.patron_blocked" | "loans.patron_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused";
                     };
                 };
             };
@@ -1656,7 +2449,534 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    listMemberTypes: {
+    renewLoan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha item number of the loan (Loan.itemId), valid under the rule for getItem's id. Otherwise the answer is 400 with the code renewals.invalid_identifier, without a call to Koha.
+                 * @example 232
+                 */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The loan is renewed. The answer is the renewed loan, with its new due date. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "itemId": "232",
+                     *       "bibliographicRecordId": "233",
+                     *       "barcode": "MO-0001",
+                     *       "title": "The Little Prince",
+                     *       "checkoutDate": "2026-12-09",
+                     *       "dueDate": "2027-01-06",
+                     *       "overdue": false,
+                     *       "renewals": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_identifier: the itemId is not a valid Koha item number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid item identifier",
+                     *       "detail": "The item identifier must be a valid positive identifier.",
+                     *       "code": "renewals.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "renewals.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.not_on_loan: the patron has no current loan of this item, or Koha no longer holds the loan when it is renewed (brief 021, rule 5). Nothing is renewed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Not on loan",
+                     *       "detail": "This book is not on loan to this patron.",
+                     *       "code": "renewals.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "renewals.not_on_loan";
+                    };
+                };
+            };
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Renewal limit reached",
+                     *       "detail": "This book has been renewed as many times as the patron type allows.",
+                     *       "code": "renewals.limit_reached",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    renewLoanByBarcode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "barcode": "MO-0001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewLoan"];
+            };
+        };
+        responses: {
+            /** @description The loan is renewed. The answer is the renewed loan, with its new due date. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "itemId": "232",
+                     *       "bibliographicRecordId": "233",
+                     *       "barcode": "MO-0001",
+                     *       "title": "The Little Prince",
+                     *       "checkoutDate": "2026-12-09",
+                     *       "dueDate": "2027-01-06",
+                     *       "overdue": false,
+                     *       "renewals": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. renewals.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid barcode",
+                     *       "detail": "Scan or type a barcode of 1 to 32 characters.",
+                     *       "code": "renewals.invalid_barcode",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "renewals.invalid_request" | "renewals.invalid_barcode";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. renewals.book_not_found: no item has the barcode; the detail is "No book has the barcode {barcode}.", with the barcode without the white space around it. renewals.not_on_loan: the patron has no current loan of this book, or Koha no longer holds the loan when it is renewed (brief 021, rule 5). Nothing is renewed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Not on loan",
+                     *       "detail": "This book is not on loan to this patron.",
+                     *       "code": "renewals.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "renewals.book_not_found" | "renewals.not_on_loan";
+                    };
+                };
+            };
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Renewal limit reached",
+                     *       "detail": "This book has been renewed as many times as the patron type allows.",
+                     *       "code": "renewals.limit_reached",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    putPatronPortrait: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The standard image: a WebP file of 1 to 102,400 bytes whose bytes 0 to 3 are "RIFF" and whose bytes 8 to 11 are "WEBP". The browser cuts the photo to the shape 3:4 (width to height) around its centre and creates it at most 480 × 640 pixels, at quality 85.
+                     */
+                    standard: string;
+                    /**
+                     * Format: binary
+                     * @description The thumbnail: a WebP file of 1 to 10,240 bytes with the same signature. The browser creates it at most 120 × 160 pixels, with the same shape, at quality 70.
+                     */
+                    thumbnail: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Both images are stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description With portraits.invalid_identifier, the id is not valid. With portraits.invalid_request (title "Invalid request", detail "The request must hold the parts standard and thumbnail."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With portraits.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid photo",
+                     *       "detail": "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail.",
+                     *       "code": "portraits.invalid_photo",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "portraits.invalid_identifier" | "portraits.invalid_request" | "portraits.invalid_photo";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deletePatronPortrait: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The patron has no portrait now. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "portraits.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "portraits.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getPatronPortraitStandard: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored bytes, unchanged. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "portraits.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "portraits.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The patron has no image of this size, or the bucket does not exist yet. The detail contains the id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "No portrait",
+                     *       "detail": "Patron 42 has no portrait.",
+                     *       "code": "portraits.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "portraits.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getPatronPortraitThumbnail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The patron's Koha patron number (patron_id), never the IC number. It is valid under the rule for getItem's id: one or more ASCII digits without a leading zero, with a value from 1 to 2147483647. Otherwise the backend returns 400 with the code portraits.invalid_identifier and does not call the storage.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored bytes, unchanged. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "portraits.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "portraits.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The patron has no image of this size, or the bucket does not exist yet. The detail contains the id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "No portrait",
+                     *       "detail": "Patron 42 has no portrait.",
+                     *       "code": "portraits.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "portraits.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listPatronTypes: {
         parameters: {
             query?: never;
             header: {
@@ -1668,7 +2988,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The member types. The array is empty when Koha holds none. */
+            /** @description The patron types. The array is empty when Koha holds none. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1678,29 +2998,33 @@ export interface operations {
                      * @example [
                      *       {
                      *         "id": "3BOOKMEMBE",
-                     *         "name": "3-book member",
+                     *         "name": "3-book patron",
                      *         "enrolmentFee": 10,
                      *         "membershipMonths": 12,
                      *         "bookLimit": 3,
                      *         "loanDays": 21,
                      *         "renewals": 2,
                      *         "renewalDays": 14,
-                     *         "finePerDay": 0.5
+                     *         "finePerDay": 0.5,
+                     *         "reservationsAllowed": 5,
+                     *         "pickupDays": 3
                      *       },
                      *       {
                      *         "id": "M5",
-                     *         "name": "5-book member",
+                     *         "name": "5-book patron",
                      *         "enrolmentFee": 20,
                      *         "membershipMonths": null,
                      *         "bookLimit": null,
                      *         "loanDays": null,
                      *         "renewals": null,
                      *         "renewalDays": null,
-                     *         "finePerDay": null
+                     *         "finePerDay": null,
+                     *         "reservationsAllowed": null,
+                     *         "pickupDays": null
                      *       }
                      *     ]
                      */
-                    "application/json": components["schemas"]["MemberType"][];
+                    "application/json": components["schemas"]["PatronType"][];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -1710,7 +3034,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    addMemberType: {
+    addPatronType: {
         parameters: {
             query?: never;
             header: {
@@ -1724,21 +3048,23 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "name": "3-book member",
+                 *       "name": "3-book patron",
                  *       "enrolmentFee": 10,
                  *       "membershipMonths": 12,
                  *       "bookLimit": 3,
                  *       "loanDays": 21,
                  *       "renewals": 2,
                  *       "renewalDays": 14,
-                 *       "finePerDay": 0.5
+                 *       "finePerDay": 0.5,
+                 *       "reservationsAllowed": 5,
+                 *       "pickupDays": 3
                  *     }
                  */
-                "application/json": components["schemas"]["NewMemberType"];
+                "application/json": components["schemas"]["NewPatronType"];
             };
         };
         responses: {
-            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the seven other values are the values of the request. No value is taken from Koha's answers. */
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the nine other values are the values of the request. No value is taken from Koha's answers. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1747,20 +3073,22 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "3BOOKMEMBE",
-                     *       "name": "3-book member",
+                     *       "name": "3-book patron",
                      *       "enrolmentFee": 10,
                      *       "membershipMonths": 12,
                      *       "bookLimit": 3,
                      *       "loanDays": 21,
                      *       "renewals": 2,
                      *       "renewalDays": 14,
-                     *       "finePerDay": 0.5
+                     *       "finePerDay": 0.5,
+                     *       "reservationsAllowed": 5,
+                     *       "pickupDays": 3
                      *     }
                      */
-                    "application/json": components["schemas"]["MemberType"];
+                    "application/json": components["schemas"]["PatronType"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewMemberType, without a call to Koha, and the code names the first one that is not valid; member_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1771,7 +3099,7 @@ export interface operations {
                      *       "status": 400,
                      *       "title": "Invalid book limit",
                      *       "detail": "The book limit must be a whole number from 1 to 99.",
-                     *       "code": "member_types.invalid_book_limit",
+                     *       "code": "patron_types.invalid_book_limit",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1779,13 +3107,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "member_types.invalid_request" | "member_types.invalid_name" | "member_types.invalid_book_limit" | "member_types.invalid_enrolment_fee" | "member_types.invalid_membership_months" | "member_types.invalid_loan_days" | "member_types.invalid_renewals" | "member_types.invalid_renewal_days" | "member_types.invalid_fine_per_day";
+                        code: "patron_types.invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Another member type already has this name, compared without regard to letter case and to white space around it. Nothing was created. */
+            /** @description Another patron type already has this name, compared without regard to letter case and to white space around it. Nothing was created. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1795,8 +3123,8 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Name already used",
-                     *       "detail": "Another member type already has this name.",
-                     *       "code": "member_types.name_taken",
+                     *       "detail": "Another patron type already has this name.",
+                     *       "code": "patron_types.name_taken",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1804,7 +3132,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @constant */
-                        code: "member_types.name_taken";
+                        code: "patron_types.name_taken";
                     };
                 };
             };
@@ -1813,7 +3141,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    setMemberTypeLimits: {
+    setPatronTypeLimits: {
         parameters: {
             query?: never;
             header: {
@@ -1822,7 +3150,7 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The id of the member type, as listMemberTypes returns it. Its form is not checked: an id that no member type has gives 404 with the code member_types.not_found. An empty id leaves the request PUT /api/v1/member-types/limits, which matches no route, so the answer is 404 with the code not_found; the same holds for "." and "..".
+                 * @description The id of the patron type, as listPatronTypes returns it. Its form is not checked: an id that no patron type has gives 404 with the code patron_types.not_found. An empty id leaves the request PUT /api/v1/patron-types/limits, which matches no route, so the answer is 404 with the code not_found; the same holds for "." and "..".
                  * @example 3BOOKMEMBE
                  */
                 id: string;
@@ -1837,21 +3165,23 @@ export interface operations {
                  *       "loanDays": 21,
                  *       "renewals": 2,
                  *       "renewalDays": 14,
-                 *       "finePerDay": 0.5
+                 *       "finePerDay": 0.5,
+                 *       "reservationsAllowed": 5,
+                 *       "pickupDays": 3
                  *     }
                  */
-                "application/json": components["schemas"]["MemberTypeLimits"];
+                "application/json": components["schemas"]["PatronTypeLimits"];
             };
         };
         responses: {
-            /** @description The five limits are set in Koha. There is no body. */
+            /** @description The seven limits are set in Koha. There is no body. */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of MemberTypeLimits, without a call to Koha, and the code names the first one that is not valid; member_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1862,7 +3192,7 @@ export interface operations {
                      *       "status": 400,
                      *       "title": "Invalid loan days",
                      *       "detail": "The loan days must be a whole number from 1 to 365.",
-                     *       "code": "member_types.invalid_loan_days",
+                     *       "code": "patron_types.invalid_loan_days",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1870,13 +3200,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "member_types.invalid_request" | "member_types.invalid_book_limit" | "member_types.invalid_loan_days" | "member_types.invalid_renewals" | "member_types.invalid_renewal_days" | "member_types.invalid_fine_per_day";
+                        code: "patron_types.invalid_request" | "patron_types.invalid_book_limit" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description With the code member_types.not_found, no member type has exactly this id; the comparison distinguishes letter case, and a patron category of Koha's type Staff is not a member type. With the code not_found, the path matches no route, which happens when the id is empty, ".", or "..". */
+            /** @description With the code patron_types.not_found, no patron type has exactly this id; the comparison distinguishes letter case, and a patron category of Koha's type Staff is not a patron type. With the code not_found, the path matches no route, which happens when the id is empty, ".", or "..". */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1885,9 +3215,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "status": 404,
-                     *       "title": "Member type not found",
-                     *       "detail": "No member type was found with this identifier.",
-                     *       "code": "member_types.not_found",
+                     *       "title": "Patron type not found",
+                     *       "detail": "No patron type was found with this identifier.",
+                     *       "code": "patron_types.not_found",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -1895,7 +3225,7 @@ export interface operations {
                         /** @constant */
                         status: 404;
                         /** @enum {unknown} */
-                        code: "member_types.not_found" | "not_found";
+                        code: "patron_types.not_found" | "not_found";
                     };
                 };
             };
@@ -1984,6 +3314,486 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    addPublisher: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Sunrise Press"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha created the vendor. The name is the name of the request without the white space around it. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "Sunrise Press"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description An entry of the publisher list already has this name, compared without regard to letter case (brief 026, part 3, rule 3). Nothing was created. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "Sunrise Press is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchPublishers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "sunrise",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["CatalogueListSearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. entries holds the requested page of matches, in alphabetical order of the name. With an empty text, every entry of the publisher list matches. With a text, an entry matches when its name contains every word of the text, without regard to letter case. total counts every match. entries is empty when nothing matches, and also for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "entries": [
+                     *         {
+                     *           "id": "12",
+                     *           "name": "Sunrise Press"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueListPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "catalogue_lists.invalid_search",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deletePublisher: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha no longer holds the vendor. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not valid. The title is "Invalid identifier" and the detail is "The identifier must be a valid positive identifier." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid identifier",
+                     *       "detail": "The identifier must be a valid positive identifier.",
+                     *       "code": "catalogue_lists.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "catalogue_lists.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Publisher, or Koha answered the delete with 404 (brief 026, part 3, rule 4). Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Book fair"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha created the vendor. The name is the name of the request without the white space around it. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "Book fair"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description An entry of the source list already has this name, compared without regard to letter case (brief 026, part 3, rule 3). Nothing was created. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "Book fair is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchSources: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "fair",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["CatalogueListSearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. entries holds the requested page of matches, in alphabetical order of the name. With an empty text, every entry of the source list matches. With a text, an entry matches when its name contains every word of the text, without regard to letter case. total counts every match. entries is empty when nothing matches, and also for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "entries": [
+                     *         {
+                     *           "id": "12",
+                     *           "name": "Book fair"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueListPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "catalogue_lists.invalid_search",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deleteSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha no longer holds the vendor. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not valid. The title is "Invalid identifier" and the detail is "The identifier must be a valid positive identifier." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid identifier",
+                     *       "detail": "The identifier must be a valid positive identifier.",
+                     *       "code": "catalogue_lists.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "catalogue_lists.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Source, or Koha answered the delete with 404 (brief 026, part 3, rule 4). Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     addTitle: {
         parameters: {
             query?: never;
@@ -2027,7 +3837,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleCreated"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. titles.invalid_request means that the content type is not application/json, the body is not a JSON object, or a property has the wrong JSON type. Only when every field has passed is Koha asked whether the material type and the language exist; both comparisons are exact. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. titles.invalid_request means that the content type is not application/json, the body is not a JSON object, or a property has the wrong JSON type. Only when every field has passed is Koha asked whether the material type and the language exist; both comparisons are exact. Then a publisher that is given must be the name of an entry of the publisher list, compared without regard to letter case; otherwise the code is titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026, part 3, rule 5). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2057,7 +3867,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    listRecentTitles: {
+    searchTitles: {
         parameters: {
             query?: never;
             header: {
@@ -2067,25 +3877,66 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "little prince",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["TitleSearch"];
+            };
+        };
         responses: {
-            /** @description Up to 10 titles. */
+            /** @description The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, or its ISBN, without regard to letter case; hyphens in a word are ignored for the ISBN. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example [
-                     *       {
-                     *         "id": "42",
-                     *         "title": "光之書",
-                     *         "author": "羅智成",
-                     *         "isbn": "9789570812345"
-                     *       }
-                     *     ]
+                     * @example {
+                     *       "hasMore": false,
+                     *       "titles": [
+                     *         {
+                     *           "id": "42",
+                     *           "title": "The Little Prince",
+                     *           "author": "Antoine de Saint-Exupéry",
+                     *           "isbn": "9780156012195",
+                     *           "materialTypeName": "Book",
+                     *           "copyCount": 2,
+                     *           "lastModified": "2026-12-10T14:05:31+08:00",
+                     *           "checkoutCount": 7,
+                     *           "lastCheckout": "2026-12-11"
+                     *         }
+                     *       ]
+                     *     }
                      */
-                    "application/json": components["schemas"]["TitleSummary"][];
+                    "application/json": components["schemas"]["TitleSearchResult"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. titles.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request must be a JSON object." titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "titles.invalid_search"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_request" | "titles.invalid_search" | "titles.invalid_page";
+                    };
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -2137,11 +3988,21 @@ export interface operations {
                      *         "name": "Chinese"
                      *       },
                      *       "binding": "paperback",
+                     *       "lastModified": "2026-12-10T14:05:31+08:00",
+                     *       "checkoutCount": 7,
+                     *       "lastCheckout": "2026-12-11",
                      *       "copies": [
                      *         {
                      *           "id": "17",
                      *           "barcode": "B000123",
-                     *           "shelfMark": "851.486 8563:2"
+                     *           "shelfMark": "851.486 8563:2",
+                     *           "source": "Book fair",
+                     *           "status": [
+                     *             "checked_out",
+                     *             "on_hold"
+                     *           ],
+                     *           "checkoutCount": 7,
+                     *           "lastCheckout": "2026-12-11"
                      *         }
                      *       ]
                      *     }
@@ -2244,7 +4105,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The id is not valid (checked first), or a field is not valid, as for addTitle. Each title and detail is in brief 013, part 3. */
+            /** @description The id is not valid (checked first), or a field is not valid, as for addTitle. Each title and detail is in brief 013, part 3, except the detail of titles.invalid_publisher, which is in brief 026, part 3. updateTitle also accepts the publisher that the record holds now, even when it is not in the publisher list. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2419,7 +4280,8 @@ export interface operations {
                 /**
                  * @example {
                  *       "barcode": "B000123",
-                 *       "shelfMark": "851.486 8563:2"
+                 *       "shelfMark": "851.486 8563:2",
+                 *       "source": "Book fair"
                  *     }
                  */
                 "application/json": components["schemas"]["NewCopy"];
@@ -2436,13 +4298,14 @@ export interface operations {
                      * @example {
                      *       "id": "17",
                      *       "barcode": "B000123",
-                     *       "shelfMark": "851.486 8563:2"
+                     *       "shelfMark": "851.486 8563:2",
+                     *       "source": "Book fair"
                      *     }
                      */
-                    "application/json": components["schemas"]["Copy"];
+                    "application/json": components["schemas"]["AddedCopy"];
                 };
             };
-            /** @description The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. */
+            /** @description The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. Only when every field has passed is Koha asked whether the source is in the source list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2461,7 +4324,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark";
+                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source";
                     };
                 };
             };
@@ -2544,7 +4407,8 @@ export interface operations {
                 /**
                  * @example {
                  *       "barcode": "B000124",
-                 *       "shelfMark": "851.486 8563:2"
+                 *       "shelfMark": "851.486 8563:2",
+                 *       "source": "Book fair"
                  *     }
                  */
                 "application/json": components["schemas"]["NewCopy"];
@@ -2558,7 +4422,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description An id or a field is not valid. The ids are checked first, then the fields in the order of the properties of NewCopy. */
+            /** @description An id or a field is not valid. The ids are checked first, then the fields in the order of the properties of NewCopy. Only when every field has passed is a source that differs from the copy's compared with the source list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2577,7 +4441,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark";
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source";
                     };
                 };
             };
@@ -3023,7 +4887,7 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
-    listMemberGroups: {
+    listPatronGroups: {
         parameters: {
             query?: never;
             header: {
@@ -3053,7 +4917,7 @@ export interface operations {
                      *       }
                      *     ]
                      */
-                    "application/json": components["schemas"]["MemberGroup"][];
+                    "application/json": components["schemas"]["PatronGroup"][];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -3065,7 +4929,12 @@ export interface operations {
     };
     listRecentReturns: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of returns on one page, from 1 to 100. */
+                pageSize: number;
+            };
             header: {
                 /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
@@ -3075,29 +4944,54 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description At most 20 returns, newest first. Empty when Koha holds no returned loan. */
+            /** @description One page of returns, newest first, and the number of all returned loans that Koha holds. returns is empty when Koha holds no returned loan, and also for a page past the end, where total is still the true count. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     /**
-                     * @example [
-                     *       {
-                     *         "bibliographicRecordId": "12",
-                     *         "barcode": "30001",
-                     *         "title": "The Little Prince",
-                     *         "returnedAt": "2026-12-08T10:15:00+08:00",
-                     *         "dueDate": "2026-12-20T23:59:00+08:00",
-                     *         "member": {
-                     *           "id": "42",
-                     *           "cardNumber": "1043",
-                     *           "name": "Mei Ling Tan"
+                     * @example {
+                     *       "total": 1,
+                     *       "returns": [
+                     *         {
+                     *           "bibliographicRecordId": "12",
+                     *           "barcode": "30001",
+                     *           "title": "The Little Prince",
+                     *           "returnedAt": "2026-12-08T10:15:00+08:00",
+                     *           "dueDate": "2026-12-20T23:59:00+08:00",
+                     *           "patron": {
+                     *             "id": "42",
+                     *             "cardNumber": "1043",
+                     *             "name": "Mei Ling Tan"
+                     *           }
                      *         }
-                     *       }
-                     *     ]
+                     *       ]
+                     *     }
                      */
-                    "application/json": components["schemas"]["RecentReturn"][];
+                    "application/json": components["schemas"]["RecentReturnPage"];
+                };
+            };
+            /** @description The query is not valid, checked without a call to Koha. returns.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "returns.invalid_page"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "returns.invalid_page";
+                    };
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -3141,7 +5035,7 @@ export interface operations {
                      *       "title": "The Little Prince",
                      *       "returnedAt": "2026-12-08T10:15:00+08:00",
                      *       "dueDate": "2026-12-20T23:59:00+08:00",
-                     *       "member": {
+                     *       "patron": {
                      *         "id": "42",
                      *         "cardNumber": "1043",
                      *         "name": "Mei Ling Tan"
@@ -3232,6 +5126,923 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    getPatronFines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the patron owes and the estimate for late books. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "owed": 5,
+                     *       "unappliedCredit": 0,
+                     *       "lateBooks": [
+                     *         {
+                     *           "itemId": "232",
+                     *           "bibliographicRecordId": "233",
+                     *           "title": "The Little Prince",
+                     *           "barcode": "MO-0001",
+                     *           "dueDate": "2026-12-07",
+                     *           "daysLate": 4,
+                     *           "estimatedFine": 2
+                     *         }
+                     *       ],
+                     *       "lateBooksEstimate": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PatronFines"];
+                };
+            };
+            /** @description The id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid patron identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "patrons.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listPatronCharges: {
+        parameters: {
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of charges on one page, from 1 to 100. */
+                pageSize: number;
+            };
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of charges and the number of all charges. charges is empty for a patron with none, and for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "charges": [
+                     *         {
+                     *           "id": "153",
+                     *           "date": "2026-12-11T10:08:42+08:00",
+                     *           "kind": "overdue",
+                     *           "itemId": "232",
+                     *           "title": "The Little Prince",
+                     *           "barcode": "MO-0001",
+                     *           "amount": 1.5,
+                     *           "owed": 1.5
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChargePage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "fines.invalid_page",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listPatronCredits: {
+        parameters: {
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of credits on one page, from 1 to 100. */
+                pageSize: number;
+            };
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of credits and the number of all credits. credits is empty for a patron with none, and for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "credits": [
+                     *         {
+                     *           "id": "160",
+                     *           "date": "2026-12-11T10:09:30+08:00",
+                     *           "kind": "payment",
+                     *           "amount": 4.5
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreditPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "fines.invalid_page",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    payFines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "amount": 5
+                 *     }
+                 */
+                "application/json": components["schemas"]["FinesPayment"];
+            };
+        };
+        responses: {
+            /** @description Koha recorded the payment, and it settled every owed charge. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_request: the content type is not application/json, the body is not a JSON object, or amount is missing, not a number, not above 0, or has more than two decimal places. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request must be a JSON object with the amount to pay.",
+                     *       "code": "fines.invalid_request",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_request";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. fines.nothing_owed: the patron owes nothing. fines.amount_changed: the amount owed, in cents, is not the amount sent; the detail names the amount owed now. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Amount changed",
+                     *       "detail": "This patron now owes 6.50. Check the charges and pay again.",
+                     *       "code": "fines.amount_changed",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.nothing_owed" | "fines.amount_changed" | "fines.unapplied_credit";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    waiveCharge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description Koha's account line number of the charge, valid by the rule of brief 001, part 3. Otherwise the answer is 400 with the code fines.invalid_identifier, without a call to Koha.
+                 * @example 153
+                 */
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha recorded the waiver, and the charge owes nothing. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_identifier: the chargeId is not a valid Koha number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid charge identifier",
+                     *       "detail": "The charge identifier must be a valid positive identifier.",
+                     *       "code": "fines.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "fines.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Nothing is recorded. patrons.not_found: as for getPatron. fines.charge_not_found: the patron has no charge with this number; this covers a charge of another patron and a credit. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Charge not found",
+                     *       "detail": "This patron has no such charge.",
+                     *       "code": "fines.charge_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "fines.charge_not_found";
+                    };
+                };
+            };
+            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Already settled",
+                     *       "detail": "This charge has already been paid or waived.",
+                     *       "code": "fines.already_settled",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "fines.already_settled" | "fines.unapplied_credit";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listPatronReservations: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The patron's current reservations, oldest first. reservations is empty when the patron has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reservations": [
+                     *         {
+                     *           "id": "17",
+                     *           "titleId": "233",
+                     *           "title": "The Little Prince",
+                     *           "reservedOn": "2026-12-11",
+                     *           "state": "queued",
+                     *           "queuePosition": 2,
+                     *           "barcode": null,
+                     *           "lastDay": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PatronReservations"];
+                };
+            };
+            /** @description patrons.invalid_identifier: the id is not a valid Koha patron number. Koha is not called. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid identifier",
+                     *       "detail": "The patron identifier must be a valid positive identifier.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "patrons.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this identifier.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    placeReservation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "titleId": "233"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewReservation"];
+            };
+        };
+        responses: {
+            /** @description The reservation is placed. The answer is the new reservation, with the patron's place in the queue. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "17",
+                     *       "titleId": "233",
+                     *       "title": "The Little Prince",
+                     *       "reservedOn": "2026-12-11",
+                     *       "state": "queued",
+                     *       "queuePosition": 2,
+                     *       "barcode": null,
+                     *       "lastDay": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PatronReservation"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. reservations.invalid_request: the content type is not application/json, the body is not a JSON object, or titleId is missing or not a string; title "Invalid request", detail "The request must be a JSON object." reservations.invalid_identifier: titleId is not a valid Koha number; title "Invalid identifier", detail "The identifier must be a valid positive identifier." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request must be a JSON object.",
+                     *       "code": "reservations.invalid_request",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "reservations.invalid_request" | "reservations.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. reservations.title_not_found: Koha has no title with this number; title "Title not found", detail "This title is no longer in the catalogue." Nothing is written. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Title not found",
+                     *       "detail": "This title is no longer in the catalogue.",
+                     *       "code": "reservations.title_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "reservations.title_not_found";
+                    };
+                };
+            };
+            /** @description The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Copy on the shelf",
+                     *       "detail": "A copy of this title is on the shelf. Lend that copy instead.",
+                     *       "code": "reservations.copy_on_shelf",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "reservations.patron_expired" | "reservations.no_copies" | "reservations.copy_on_shelf" | "reservations.already_reserved" | "reservations.limit_reached" | "reservations.patron_owes" | "reservations.patron_blocked" | "reservations.refused";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    cancelReservation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description Koha's hold_id (PatronReservation.id), valid under the rule for getItem's id. Otherwise the answer is 400 with the code reservations.invalid_identifier, without a call to Koha.
+                 * @example 17
+                 */
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reservation is cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description patrons.invalid_identifier: the id is not a valid Koha patron number. reservations.invalid_identifier: the reservationId is not a valid Koha number. Koha is not called. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid identifier",
+                     *       "detail": "The identifier must be a valid positive identifier.",
+                     *       "code": "reservations.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "reservations.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. reservations.not_found: the patron has no current reservation with this number, or Koha no longer holds it when it is deleted. Nothing is written. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Reservation not found",
+                     *       "detail": "This reservation no longer exists.",
+                     *       "code": "reservations.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "reservations.not_found";
+                    };
+                };
+            };
+            /** @description reservations.ready_for_pickup: the hold is not waiting in the queue, because Koha has set the book aside or is setting it aside (brief 023, decision 4). Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Ready for pickup",
+                     *       "detail": "This book is waiting for the patron. Koha cancels the reservation after its last day.",
+                     *       "code": "reservations.ready_for_pickup",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "reservations.ready_for_pickup";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listReadyReservations: {
+        parameters: {
+            query: {
+                /** @description The page number, counted from 1. */
+                page: number;
+                /** @description The number of books on one page, from 1 to 100. */
+                pageSize: number;
+            };
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of set-aside books and the number of all of them. reservations is empty when there are none, and also for a page past the end, where total is still the true count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "reservations": [
+                     *         {
+                     *           "id": "17",
+                     *           "titleId": "233",
+                     *           "title": "The Little Prince",
+                     *           "barcode": "MO-0001",
+                     *           "patron": {
+                     *             "id": "42",
+                     *             "cardNumber": "1043",
+                     *             "name": "Mei Ling Tan",
+                     *             "mobile": "0123456789"
+                     *           },
+                     *           "readySince": "2026-12-11",
+                     *           "lastDay": "2026-12-14"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReadyReservationPage"];
+                };
+            };
+            /** @description reservations.invalid_page: page or pageSize is missing or not a whole number, page is less than 1, or pageSize is outside 1 to 100. Koha is not called. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid page",
+                     *       "detail": "The page must be at least 1, and the page size from 1 to 100.",
+                     *       "code": "reservations.invalid_page",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "reservations.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

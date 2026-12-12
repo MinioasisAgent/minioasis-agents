@@ -10,16 +10,16 @@ namespace Minioasis.Koha.Tests.Returns.TestDoubles;
 /// </summary>
 internal static class KohaReturns
 {
-    /// <summary>A member's name that a log line cannot hold by chance.</summary>
-    public const string MemberFirstName = "Mei Ling-Distinctive";
+    /// <summary>A patron's name that a log line cannot hold by chance.</summary>
+    public const string PatronFirstName = "Mei Ling-Distinctive";
 
     /// <summary>A card number that a log line cannot hold by chance.</summary>
-    public const string MemberCardNumber = "CARD-4417-DISTINCT";
+    public const string PatronCardNumber = "CARD-4417-DISTINCT";
 
     public static Barcode Barcode(string text) =>
         Application.Loans.Models.Barcode.TryCreate(text, out var barcode) ? barcode : throw new ArgumentOutOfRangeException(nameof(text));
 
-    public static JsonObject Patron(int patronId = 42, string? cardNumber = MemberCardNumber, string? firstName = MemberFirstName, string? surname = "Tan") =>
+    public static JsonObject Patron(int patronId = 42, string? cardNumber = PatronCardNumber, string? firstName = PatronFirstName, string? surname = "Tan") =>
         new()
         {
             ["patron_id"] = patronId,

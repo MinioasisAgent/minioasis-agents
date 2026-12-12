@@ -9,9 +9,15 @@ import {
 import { Link, useNavigate } from "react-router";
 import type { Failure } from "@/api/failure";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { failureAfterCheckStop, type Problems } from "@/members/addMemberForm";
-import { changesSavedState } from "@/members/editMember";
-import { SaveFailure } from "@/members/MemberForm";
+import { SaveBlockedLine } from "@/components/FormParts";
+import {
+  changedFields,
+  saveBlockedReason,
+  shownProblems,
+  type FormKind,
+} from "@/lib/saveButton";
+import { changesSavedState } from "@/patrons/editPatron";
+import { SaveFailure } from "@/patrons/PatronForm";
 import type { TitleRecord } from "./answers";
 import {
   changesMayNotHaveBeenSavedText,
@@ -26,9 +32,9 @@ import {
   type FocusRequest,
 } from "./TitleFields";
 import {
-  firstTitleProblem,
   newTitleRequest,
   titleFieldOfFailure,
+  titleFieldOrder,
   titleFormProblems,
   type TitleFormField,
   type TitleFormValues,
@@ -37,7 +43,7 @@ import {
 /**
  * The edit title form (brief 014, part 2, steps 1 to 3): the title's fields
  * of brief 013, filled in with the title's values, without Cover photo and
- * without Copies.
+ * without Copies. It follows FE-007 (brief 015, part 2, step 6).
  */
 export function EditTitleForm({
   title,
@@ -49,10 +55,12 @@ export function EditTitleForm({
   const navigate = useNavigate();
   const formId = useId();
   const titlePage = `/titles/${encodeURIComponent(title.id)}`;
-  const [values, setValues] = useState<TitleFormValues>(() =>
-    formValuesOfTitle(title),
-  );
-  const [pressed, setPressed] = useState(false);
+  const [saved] = useState<TitleFormValues>(() => formValuesOfTitle(title));
+  const [values, setValues] = useState<TitleFormValues>(saved);
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<
+    ReadonlySet<TitleFormField>
+  >(() => new Set());
   const [failure, setFailure] = useState<Failure | undefined>();
   const [invalidField, setInvalidField] = useState<
     TitleFormField | undefined
@@ -79,16 +87,9 @@ export function EditTitleForm({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sendingNow.current) {
-      return;
-    }
-
-    setPressed(true);
-    const first = firstTitleProblem(values, titleFormProblems(values));
-    if (first !== undefined) {
-      setFailure(failureAfterCheckStop(failure));
-      setInvalidField(undefined);
-      setFocusRequest({ kind: "field", field: first });
+    // The button is disabled while the form cannot save, and then Enter in
+    // a field does not submit the form either.
+    if (sendingNow.current || blockedReason !== undefined) {
       return;
     }
 
@@ -114,9 +115,12 @@ export function EditTitleForm({
     setFocusRequest({ kind: "after-failure", field });
   }
 
-  const problems: Problems<TitleFormField> = pressed
-    ? titleFormProblems(values)
-    : {};
+  const allProblems = titleFormProblems(values);
+  const changed = changedFields(titleFieldOrder, values, saved);
+  const formKind: FormKind = { kind: "edit", changed: changed.size > 0 };
+  const blockedReason = saveBlockedReason(formKind, allProblems);
+  const problems = shownProblems(allProblems, changedByStaff, formKind);
+  const blockedLineId = `${formId}-blocked`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -131,28 +135,45 @@ export function EditTitleForm({
         className="flex flex-col gap-6"
       >
         <TitleFields
-          kit={titleFieldKit({ formId, problems, invalidField, controls })}
+          kit={titleFieldKit({
+            formId,
+            problems,
+            invalidField,
+            changed,
+            controls,
+          })}
           values={values}
           sending={sending}
           materialTypes={choices.materialTypes}
           languages={choices.languages}
           bindings={choices.bindings}
+          heldPublisher={title.publisher}
           onChange={(field, value) => {
             // What is on screen while the form waits is what was sent.
             if (!sendingNow.current) {
               setValues((current) => ({ ...current, [field]: value }));
+              setChangedByStaff((current) => new Set([...current, field]));
             }
           }}
         />
 
         <div className="flex items-center gap-4">
-          <Button type="submit">{sending ? "Saving…" : "Save changes"}</Button>
+          <Button
+            type="submit"
+            disabled={blockedReason !== undefined}
+            aria-describedby={
+              blockedReason === undefined ? undefined : blockedLineId
+            }
+          >
+            {sending ? "Saving…" : "Save changes"}
+          </Button>
           <Link
             to={titlePage}
             className={buttonVariants({ variant: "outline" })}
           >
             Cancel
           </Link>
+          <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
         </div>
       </form>
     </div>

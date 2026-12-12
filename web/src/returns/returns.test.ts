@@ -1,10 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import { dash } from "@/members/display";
+import { dash } from "@/patrons/display";
 import {
   isBookReturn,
-  isRecentReturns,
+  isRecentReturnPage,
   type BookReturn,
   type RecentReturn,
 } from "./answers";
@@ -29,7 +29,7 @@ const bookReturn: BookReturn = {
   title: "The Little Prince",
   returnedAt: "2026-12-08T10:15:00+08:00",
   dueDate: "2026-12-20T23:59:00+08:00",
-  member: { id: "42", cardNumber: "43", name: "Mei Ling Tan" },
+  patron: { id: "42", cardNumber: "43", name: "Mei Ling Tan" },
   reservation: null,
 };
 
@@ -39,7 +39,7 @@ const recent: RecentReturn = {
   title: "The Little Prince",
   returnedAt: "2026-12-08T10:15:00+08:00",
   dueDate: "2026-12-20T23:59:00+08:00",
-  member: { id: "42", cardNumber: "1043", name: "Mei Ling Tan" },
+  patron: { id: "42", cardNumber: "1043", name: "Mei Ling Tan" },
 };
 
 const problem = (status: number, title: string, detail: string): Failure => ({
@@ -115,7 +115,7 @@ describe("a press of Enter or Return", () => {
 });
 
 describe("the result panel", () => {
-  test("a return shows the title, barcode, member, and due date, and reloads the list", () => {
+  test("a return shows the title, barcode, patron, and due date, and reloads the list", () => {
     const view = returnView({ ok: true, data: bookReturn });
 
     expect(view.kind).toBe("returned");
@@ -124,7 +124,7 @@ describe("the result panel", () => {
       rows: [
         { label: "Title", value: "The Little Prince" },
         { label: "Barcode", value: "30001" },
-        { label: "Member", value: "Mei Ling Tan (0043)" },
+        { label: "Patron", value: "Mei Ling Tan (0043)" },
         { label: "Due date", value: "2026-12-20" },
       ],
       reservation: undefined,
@@ -133,14 +133,14 @@ describe("the result panel", () => {
 
   test("a value that Koha does not hold is a dash", () => {
     const panel = returnedPanel(
-      { ...bookReturn, title: null, member: null },
+      { ...bookReturn, title: null, patron: null },
       "UTC",
     );
 
     expect(panel.rows).toEqual([
       { label: "Title", value: dash },
       { label: "Barcode", value: "30001" },
-      { label: "Member", value: dash },
+      { label: "Patron", value: dash },
       { label: "Due date", value: "2026-12-20" },
     ]);
   });
@@ -262,7 +262,7 @@ describe("names, card numbers, and dates", () => {
 });
 
 describe("Recent returns", () => {
-  test("each row carries the title's number for the cover, and shows the date and time, title, barcode, member, and due date", () => {
+  test("each row carries the title's number for the cover, and shows the date and time, title, barcode, patron, and due date", () => {
     expect(returnRows([recent], "Asia/Kuala_Lumpur")).toEqual([
       {
         key: expect.any(String) as string,
@@ -270,13 +270,13 @@ describe("Recent returns", () => {
         returnedAt: "2026-12-08 10:15",
         title: "The Little Prince",
         barcode: "30001",
-        member: "Mei Ling Tan (1043)",
+        patron: "Mei Ling Tan (1043)",
         dueDate: "2026-12-20",
       },
     ]);
   });
 
-  test("a book or member that Koha no longer holds is shown as a dash", () => {
+  test("a book or patron that Koha no longer holds is shown as a dash", () => {
     const [row] = returnRows(
       [
         {
@@ -284,7 +284,7 @@ describe("Recent returns", () => {
           bibliographicRecordId: null,
           barcode: null,
           title: null,
-          member: null,
+          patron: null,
         },
       ],
       "UTC",
@@ -294,7 +294,7 @@ describe("Recent returns", () => {
       titleId: null,
       title: dash,
       barcode: dash,
-      member: dash,
+      patron: dash,
     });
   });
 
@@ -318,24 +318,45 @@ describe("Recent returns", () => {
     expect(after[0]?.key).not.toBe(earlier[0]?.key);
   });
 
-  test("a reload keeps the rows shown until the new list arrives", () => {
-    const loaded: ReturnsList = { state: "loaded", returns: [recent] };
+  const query = { page: 2, pageSize: 20 };
+
+  test("a loaded page keeps its page number and size, for the # column and the paging line", () => {
+    expect(
+      nextReturns(loadingReturns, {
+        kind: "load-ended",
+        query,
+        outcome: { ok: true, data: { total: 57, returns: [recent] } },
+      }),
+    ).toEqual({
+      state: "loaded",
+      shown: { page: 2, pageSize: 20, total: 57, returns: [recent] },
+    });
+  });
+
+  test("a reload keeps the page shown until the new page arrives", () => {
+    const shown = { page: 2, pageSize: 20, total: 57, returns: [recent] };
+    const loaded: ReturnsList = { state: "loaded", shown };
 
     expect(nextReturns(loaded, { kind: "load-started" })).toEqual({
       state: "loading",
-      returns: [recent],
+      shown,
     });
     expect(
       nextReturns(loaded, {
         kind: "load-ended",
-        outcome: { ok: true, data: [] },
+        query: { page: 1, pageSize: 20 },
+        outcome: { ok: true, data: { total: 0, returns: [] } },
       }),
-    ).toEqual({ state: "loaded", returns: [] });
+    ).toEqual({
+      state: "loaded",
+      shown: { page: 1, pageSize: 20, total: 0, returns: [] },
+    });
   });
 
   test("a failed load shows the failure, and Try again starts from an empty table", () => {
     const failed = nextReturns(loadingReturns, {
       kind: "load-ended",
+      query,
       outcome: { ok: false, failure: noAnswer },
     });
 
@@ -359,14 +380,26 @@ describe("the shape of the answers", () => {
         },
       }),
     ).toBe(true);
-    expect(isRecentReturns([recent, { ...recent, member: null }])).toBe(true);
-    expect(isRecentReturns([])).toBe(true);
+    expect(
+      isRecentReturnPage({
+        total: 2,
+        returns: [recent, { ...recent, patron: null }],
+      }),
+    ).toBe(true);
+    expect(isRecentReturnPage({ total: 0, returns: [] })).toBe(true);
   });
 
   test("an answer of another shape is not usable", () => {
     expect(isBookReturn({ ...bookReturn, reservation: undefined })).toBe(false);
     expect(isBookReturn({ ...bookReturn, barcode: null })).toBe(false);
-    expect(isRecentReturns({ returns: [] })).toBe(false);
-    expect(isRecentReturns([{ ...recent, returnedAt: null }])).toBe(false);
+    expect(isRecentReturnPage([recent])).toBe(false);
+    expect(isRecentReturnPage({ returns: [] })).toBe(false);
+    expect(isRecentReturnPage({ total: "1", returns: [recent] })).toBe(false);
+    expect(
+      isRecentReturnPage({
+        total: 1,
+        returns: [{ ...recent, returnedAt: null }],
+      }),
+    ).toBe(false);
   });
 });

@@ -1,0 +1,86 @@
+import type { PatronType } from "@/patrons/answers";
+import { formatFee } from "@/patrons/display";
+import { PatronTypeForm } from "./PatronTypeForm";
+import { addPatronType, setPatronTypeLimits } from "./patronTypeApi";
+import {
+  addFields,
+  emptyAddValues,
+  limitFields,
+  limitsOf,
+  limitValuesOf,
+  newPatronTypeOf,
+  shownCount,
+} from "./patronTypes";
+
+/** What both forms take from the page. */
+export interface FormHandlers {
+  busy: boolean;
+  onBusyChange: (busy: boolean) => void;
+  onSent: () => void;
+  onSaved: () => void;
+}
+
+/** Brief 004, part 2, steps 3 to 6. */
+export function AddPatronTypeForm(handlers: FormHandlers) {
+  return (
+    <PatronTypeForm
+      {...handlers}
+      title="Add patron type"
+      edits={false}
+      fields={addFields}
+      initialValues={emptyAddValues()}
+      submitLabel="Add"
+      send={(values) => addPatronType(newPatronTypeOf(values))}
+      unknownOutcomeText="The patron type may have been added. Close this form and look at the list. If the type is there with values that are not set, wait one minute, then choose Change and set them."
+      noteBelowForm={
+        <p className="text-body text-muted-foreground">
+          The name, the enrolment fee, and the membership length cannot be
+          changed here later, and a patron type cannot be deleted here. The
+          maintainer does both in Koha.
+        </p>
+      }
+    />
+  );
+}
+
+/** Brief 004, part 2, steps 7 to 9. */
+export function ChangePatronTypeForm({
+  type,
+  ...handlers
+}: FormHandlers & { type: PatronType }) {
+  return (
+    <PatronTypeForm
+      {...handlers}
+      title="Change patron type"
+      edits
+      fields={limitFields}
+      initialValues={limitValuesOf(type)}
+      submitLabel="Save"
+      send={(values) => setPatronTypeLimits(type.id, limitsOf(values))}
+      unknownOutcomeText="The change may have been saved in part. Wait one minute, then choose Save again."
+      beforeFields={
+        <div className="flex flex-col gap-2">
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-body">
+            <dt className="text-label">Name</dt>
+            <dd>{type.name}</dd>
+            <dt className="text-label">Enrolment fee</dt>
+            <dd>{formatFee(type.enrolmentFee)}</dd>
+            <dt className="text-label">Membership (months)</dt>
+            <dd>{shownCount(type.membershipMonths)}</dd>
+          </dl>
+          <p className="text-body text-muted-foreground">
+            The maintainer changes these three values in Koha.
+          </p>
+        </div>
+      }
+      noteAboveSubmit={
+        <p className="text-body text-muted-foreground">
+          A change to the loan days or the renewal days applies to loans and
+          renewals that are made after it. Loans that exist keep their due date.
+          A changed fine per day applies to every loan that is overdue and not
+          yet returned.
+        </p>
+      }
+    />
+  );
+}

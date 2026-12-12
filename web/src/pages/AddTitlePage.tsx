@@ -5,7 +5,6 @@ import { FailureAlert } from "@/components/FailureAlert";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { readTitleRemoved, titleRemovedText } from "@/titles/editTitle";
-import { RecentTitles } from "@/titles/RecentTitles";
 import { TitleForm } from "@/titles/TitleForm";
 import { loadTitleLists } from "@/titles/titleApi";
 import {
@@ -23,8 +22,6 @@ export function AddTitlePage() {
   const removed = readTitleRemoved(useLocation().state);
   const [attempt, setAttempt] = useState(0);
   const [lists, setLists] = useState<TitleListsState | undefined>(undefined);
-  // A new number loads "Recently added titles" again (step 9).
-  const [recentLoad, setRecentLoad] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -46,7 +43,7 @@ export function AddTitlePage() {
   }
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-page-title">Add title</h1>
       {removed && (
         <Alert role="status" variant="success" className="max-w-2xl">
@@ -54,14 +51,7 @@ export function AddTitlePage() {
           <AlertTitle>{titleRemovedText}</AlertTitle>
         </Alert>
       )}
-      <AddTitleContent
-        lists={lists}
-        onTryAgain={tryAgain}
-        onTitleMayHaveBeenAdded={() => {
-          setRecentLoad((count) => count + 1);
-        }}
-      />
-      <RecentTitles reloadKey={recentLoad} />
+      <AddTitleContent lists={lists} onTryAgain={tryAgain} />
     </div>
   );
 }
@@ -74,11 +64,9 @@ export function AddTitlePage() {
 export function AddTitleContent({
   lists,
   onTryAgain,
-  onTitleMayHaveBeenAdded,
 }: {
   lists: TitleListsState | undefined;
   onTryAgain: () => void;
-  onTitleMayHaveBeenAdded: () => void;
 }) {
   if (lists?.kind === "empty") {
     return (
@@ -102,7 +90,6 @@ export function AddTitleContent({
       <TitleForm
         materialTypes={ready?.materialTypes ?? []}
         languages={ready?.languages ?? []}
-        onTitleMayHaveBeenAdded={onTitleMayHaveBeenAdded}
       />
     </>
   );

@@ -4,6 +4,16 @@ import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
+import { SaveBlockedLine } from "@/components/FormParts";
+import { formatCount } from "@/lib/paging";
+import { cn } from "@/lib/utils";
+import {
+  changedFields,
+  saveBlockedReason,
+  shownProblems,
+  type FormKind,
+} from "@/lib/saveButton";
 import type { Copy } from "./answers";
 import {
   copyChangeMayNotHaveBeenSavedText,
@@ -13,9 +23,16 @@ import {
 } from "./editTitle";
 import { updateCopy } from "./titleApi";
 import { copyCell } from "./titlePage";
-import { copyFieldOfFailure, newCopyRequest } from "./titleForm";
+import { copyStatusText, lastCheckoutText } from "./usage";
+import {
+  copyFieldOfFailure,
+  newCopyRequest,
+  type CopyRowPart,
+} from "./titleForm";
 
 type CopyField = "barcode" | "shelfMark";
+
+const copyFields: readonly CopyRowPart[] = ["barcode", "shelfMark", "source"];
 
 /**
  * What Enter does in a copy's edit (brief 014, part 2, step 4). A barcode
@@ -30,16 +47,21 @@ export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
 /**
  * One row of the list "Copies" (brief 013, part 2, step 10), with "Edit" and
  * "Remove" (brief 014, part 2, steps 4 and 5). "Edit" turns the row into
- * Barcode and Shelf mark fields with "Save" and "Cancel". A failure is shown
+ * Barcode and Shelf mark fields and the Source box (brief 026, part 2,
+ * step 8) with "Save" and "Cancel", which follow FE-007
+ * as an edit form (brief 015, part 2, step 6). A failure is shown
  * under the row, which keeps what staff typed. Each row keeps its own edit,
  * so a reload of the list leaves the edits of other rows as they are.
  */
 export function CopyListRow({
+  number,
   titleId,
   copy,
   onSaved,
   onRemove,
 }: {
+  /** The row's number in the list, shown under "#" (brief 019, part 2, step 11). */
+  number: number;
   titleId: string;
   copy: Copy;
   /** Called after a save, so that the list reloads. */
@@ -48,15 +70,22 @@ export function CopyListRow({
   onRemove: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [values, setValues] = useState({ barcode: "", shelfMark: "" });
-  // Whether staff have pressed "Save": from then on, the fields are checked
-  // on every change (FE-007).
-  const [pressed, setPressed] = useState(false);
+  // The copy's values when the edit started, and what staff typed since.
+  const [saved, setSaved] = useState({
+    barcode: "",
+    shelfMark: "",
+    source: "",
+  });
+  const [values, setValues] = useState(saved);
+  // The fields that staff have changed, which show their messages (FE-007).
+  const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
+    () => new Set(),
+  );
   const [view, setView] = useState<CopyEditView>({ kind: "none" });
   const [sending, setSending] = useState(false);
-  const controls = useRef<Partial<Record<CopyField, HTMLInputElement | null>>>(
-    {},
-  );
+  const controls = useRef<
+    Partial<Record<CopyRowPart, HTMLInputElement | null>>
+  >({});
   // Set at once, so that one press is one request (FE-007).
   const sendingNow = useRef(false);
   const mounted = useRef(false);
@@ -75,11 +104,14 @@ export function CopyListRow({
   }, [editing]);
 
   function startEdit() {
-    setValues({
+    const start = {
       barcode: copy.barcode ?? "",
       shelfMark: copy.shelfMark ?? "",
-    });
-    setPressed(false);
+      source: copy.source ?? "",
+    };
+    setSaved(start);
+    setValues(start);
+    setChangedByStaff(new Set());
     setView({ kind: "none" });
     setEditing(true);
   }
@@ -89,21 +121,18 @@ export function CopyListRow({
       return;
     }
     setEditing(false);
-    setPressed(false);
     setView({ kind: "none" });
   }
 
+  const allProblems = copyEditProblems(values.barcode, values.shelfMark);
+  const changed = changedFields(copyFields, values, saved);
+  const formKind: FormKind = { kind: "edit", changed: changed.size > 0 };
+  const blockedReason = saveBlockedReason(formKind, allProblems);
+
   async function save() {
-    if (sendingNow.current) {
-      return;
-    }
-    setPressed(true);
-    const found = copyEditProblems(values.barcode, values.shelfMark);
-    const first = (["barcode", "shelfMark"] as const).find(
-      (field) => found[field] !== undefined,
-    );
-    if (first !== undefined) {
-      controls.current[first]?.focus();
+    // Save is disabled while the row cannot save, and then Enter in Shelf
+    // mark saves nothing either.
+    if (sendingNow.current || blockedReason !== undefined) {
       return;
     }
 
@@ -113,7 +142,7 @@ export function CopyListRow({
     const outcome = await updateCopy(
       titleId,
       copy.id,
-      newCopyRequest(values.barcode, values.shelfMark),
+      newCopyRequest(values.barcode, values.shelfMark, values.source),
     );
     sendingNow.current = false;
     if (!mounted.current) {
@@ -125,7 +154,6 @@ export function CopyListRow({
     setView(next);
     if (next.kind === "saved") {
       setEditing(false);
-      setPressed(false);
       onSaved();
       return;
     }
@@ -137,10 +165,11 @@ export function CopyListRow({
   if (!editing) {
     return (
       <TableRow>
+        <TableCell>{number}</TableCell>
         <TableCell>{copyCell(copy.barcode)}</TableCell>
-        <TableCell className="whitespace-normal">
-          {copyCell(copy.shelfMark)}
-        </TableCell>
+        <TableCell>{copyCell(copy.shelfMark)}</TableCell>
+        <TableCell>{copyCell(copy.source)}</TableCell>
+        <CopyUsageCells copy={copy} />
         <TableCell className="text-right">
           <div className="inline-flex gap-2">
             <Button
@@ -165,9 +194,8 @@ export function CopyListRow({
     );
   }
 
-  const problems = pressed
-    ? copyEditProblems(values.barcode, values.shelfMark)
-    : {};
+  const problems = shownProblems(allProblems, changedByStaff, formKind);
+  const blockedLineId = `copy-${copy.id}-blocked`;
   const invalidField =
     view.kind === "refused" ? copyFieldOfFailure(view.failure) : undefined;
   const messageId = (field: CopyField) => `copy-${copy.id}-${field}-message`;
@@ -183,6 +211,10 @@ export function CopyListRow({
           type="text"
           autoComplete="off"
           aria-label={label}
+          // A barcode field is 320px wide (brief 015, part 2, step 2), so
+          // that its column fits it, and narrows with a narrowed column
+          // (FE-009).
+          className={name === "barcode" ? "w-80 max-w-full" : undefined}
           value={values[name]}
           // While a request runs, the field keeps what was sent.
           readOnly={sending}
@@ -190,6 +222,7 @@ export function CopyListRow({
             const value = event.target.value;
             if (!sendingNow.current) {
               setValues((current) => ({ ...current, [name]: value }));
+              setChangedByStaff((current) => new Set([...current, name]));
             }
           }}
           onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
@@ -204,6 +237,7 @@ export function CopyListRow({
             }
           }}
           aria-required={name === "barcode" || undefined}
+          data-changed={changed.has(name) || undefined}
           aria-invalid={
             problem !== undefined || name === invalidField || undefined
           }
@@ -224,30 +258,88 @@ export function CopyListRow({
   return (
     <>
       <TableRow>
+        <TableCell className="pt-3.5 align-top">{number}</TableCell>
         <TableCell className="align-top">
           {field("barcode", "Barcode")}
         </TableCell>
         <TableCell className="align-top">
           {field("shelfMark", "Shelf mark")}
         </TableCell>
-        <TableCell className="text-right align-top">
+        <TableCell className="align-top">
+          {/* A source that the copy holds but the list does not is shown as
+              "{name} (not in the list)" (brief 026, part 2, step 6). */}
+          <CatalogueBox
+            list="sources"
+            value={values.source}
+            held={saved.source}
+            readOnly={sending}
+            onChange={(name) => {
+              if (!sendingNow.current) {
+                setValues((current) => ({ ...current, source: name }));
+              }
+            }}
+            input={{
+              ref: (element) => {
+                controls.current.source = element;
+              },
+              "aria-label": "Source",
+              "data-changed": changed.has("source") || undefined,
+              "aria-invalid": invalidField === "source" || undefined,
+            }}
+          />
+        </TableCell>
+        {/* Staff do not change these values, so they stay as they are. */}
+        <CopyUsageCells copy={copy} className="pt-3.5 align-top" />
+        <TableCell className="text-right align-top whitespace-normal">
           <div className="inline-flex gap-2">
-            <Button size="sm" onClick={() => void save()}>
+            <Button
+              size="sm"
+              disabled={blockedReason !== undefined}
+              aria-describedby={
+                blockedReason === undefined ? undefined : blockedLineId
+              }
+              onClick={() => void save()}
+            >
               {sending ? "Saving…" : "Save"}
             </Button>
             <Button variant="outline" size="sm" onClick={cancel}>
               Cancel
             </Button>
           </div>
+          <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
         </TableCell>
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (
         <TableRow>
-          <TableCell colSpan={3} className="whitespace-normal">
+          <TableCell colSpan={8} className="whitespace-normal">
             <CopyEditFailure view={view} />
           </TableCell>
         </TableRow>
       )}
+    </>
+  );
+}
+
+/**
+ * A copy's status, checkouts, and last checkout (brief 027, part 2, step 1).
+ * They come from Koha and are never edited in Minioasis.
+ */
+function CopyUsageCells({
+  copy,
+  className,
+}: {
+  copy: Copy;
+  className?: string;
+}) {
+  return (
+    <>
+      <TableCell className={className}>{copyStatusText(copy.status)}</TableCell>
+      <TableCell className={cn("text-right tabular-nums", className)}>
+        {formatCount(copy.checkoutCount)}
+      </TableCell>
+      <TableCell className={cn("tabular-nums", className)}>
+        {lastCheckoutText(copy.lastCheckout)}
+      </TableCell>
     </>
   );
 }

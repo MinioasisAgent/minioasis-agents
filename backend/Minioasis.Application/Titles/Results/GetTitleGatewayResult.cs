@@ -5,14 +5,20 @@ using System.Diagnostics.CodeAnalysis;
 namespace Minioasis.Application.Titles.Results;
 
 /// <summary>
-/// The gateway's answer: the title and its copies when it was found, otherwise the outcome.
+/// The gateway's answer: the title, the time of its last change, and its copies when it was found, otherwise the
+/// outcome.
 /// </summary>
 public sealed class GetTitleGatewayResult
 {
-    private GetTitleGatewayResult(GetTitleOutcome outcome, StoredTitle? title, IReadOnlyList<StoredCopy>? copies)
+    private GetTitleGatewayResult(
+        GetTitleOutcome outcome,
+        StoredTitle? title,
+        DateTimeOffset? lastModified,
+        IReadOnlyList<CopyWithCirculation>? copies)
     {
         Outcome = outcome;
         Title = title;
+        LastModified = lastModified;
         Copies = copies;
     }
 
@@ -26,8 +32,17 @@ public sealed class GetTitleGatewayResult
         get;
     }
 
+    /// <summary>
+    /// The library system's time of the title's last change, at the offset from UTC that it gave, or <c>null</c> when
+    /// it holds none (brief 027, rule 4).
+    /// </summary>
+    public DateTimeOffset? LastModified
+    {
+        get;
+    }
+
     /// <summary>Every copy of the title, in the order that the library system returned them.</summary>
-    public IReadOnlyList<StoredCopy>? Copies
+    public IReadOnlyList<CopyWithCirculation>? Copies
     {
         get;
     }
@@ -35,11 +50,14 @@ public sealed class GetTitleGatewayResult
     [MemberNotNullWhen(true, nameof(Title), nameof(Copies))]
     public bool IsFound => Outcome == GetTitleOutcome.Found;
 
-    public static GetTitleGatewayResult Found(StoredTitle title, IReadOnlyList<StoredCopy> copies)
+    public static GetTitleGatewayResult Found(
+        StoredTitle title,
+        DateTimeOffset? lastModified,
+        IReadOnlyList<CopyWithCirculation> copies)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(copies);
-        return new GetTitleGatewayResult(GetTitleOutcome.Found, title, copies);
+        return new GetTitleGatewayResult(GetTitleOutcome.Found, title, lastModified, copies);
     }
 
     public static GetTitleGatewayResult Failed(GetTitleOutcome outcome)
@@ -49,6 +67,6 @@ public sealed class GetTitleGatewayResult
             throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "A failure needs a failure outcome.");
         }
 
-        return new GetTitleGatewayResult(outcome, null, null);
+        return new GetTitleGatewayResult(outcome, null, null, null);
     }
 }
