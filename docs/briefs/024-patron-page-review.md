@@ -3,7 +3,7 @@
 
 # 024 — The membership dates, red overdue loans, and address choices
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The work changes what the patron screens show and two error texts. It adds no route and changes no write to Koha: Add patron and the edit dialog save with the calls of briefs 003 and 017, unchanged.
 - **Changes data in Koha:** no. Brief 003, part 8, and brief 017, part 5, still apply to a save.
 - **Related:** It changes the summary card of briefs 020 and 022 (brief 020, step 1; brief 022, step 1), the list "Books on loan" of briefs 007 and 017, and the address and date fields of Add patron (brief 003) and of the edit dialog (briefs 017 and 020). It answers tundx's review of 2026-12-11, items 1, 2 (the loans list only), and 3.
