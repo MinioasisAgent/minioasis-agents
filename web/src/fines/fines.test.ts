@@ -268,6 +268,7 @@ describe("the tables (steps 8 to 10)", () => {
     ["lost", "Lost book"],
     ["enrolment", "Enrolment fee"],
     ["membership_renewal", "Membership renewal fee"],
+    ["membership_upgrade", "Membership upgrade fee"],
     ["processing", "Processing fee"],
     ["rental", "Rental fee"],
     ["other", "Other charge"],

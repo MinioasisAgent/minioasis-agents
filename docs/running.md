@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-13
 
 # Running Minioasis
 
@@ -89,7 +89,7 @@ The script waits until the test Koha issues a token to the test client, so "read
 
 The script needs `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MINIOASIS_TEST_KOHA_EC2_ARN` (the machine's ARN, which holds its region and ID), and the five variables of `TS-013`, which tundx sets in the environment's settings. The AWS user may only start and stop the machine.
 
-The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the patron types `FREE` and `SPIKE`, each with a membership length of 12 months, the item type `TEST`, and the language `chi` in the category `LANG`), and they delete what they create. They create no patron type, because Koha's API cannot delete one, with one exception: the check of brief 023 creates the patron type `RESCHECK` when the test Koha lacks it, keeps it for later runs, and sets only its rules.
+The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasis.Api.Tests/TestKoha/`, marked `Category=TestKoha`. They skip themselves when one of the five variables of `TS-013` is missing, so CI passes without them; a skipped check is "not run", never a pass. They need the test Koha records that `koha-config.md`, section 2, lists (the patron types `FREE` and `SPIKE`, each with a membership length of 12 months, the item type `TEST`, and the language `chi` in the category `LANG`), and they delete what they create. They create no patron type, because Koha's API cannot delete one, with two exceptions: the check of brief 023 creates the patron type `RESCHECK` when the test Koha lacks it, keeps it for later runs, and sets only its rules; and the check of brief 029, rule 3, creates the monthly patron type `MONTHCHECK` (1 month, fee 10.00) in the same way, because the test Koha has no type of 1 month. The checks of brief 029 also need the debit type `UPGRADE` and the patron attribute types `IC` and `NEXT_TYPE` (`koha-config.md`, section 12).
 
 ## Koha clients
 

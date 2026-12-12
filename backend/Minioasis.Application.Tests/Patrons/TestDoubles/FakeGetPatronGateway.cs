@@ -4,7 +4,8 @@ using Minioasis.Application.Patrons.Results;
 
 namespace Minioasis.Application.Tests.Patrons.TestDoubles;
 
-internal sealed class FakeGetPatronGateway(GetPatronGatewayResult result) : IGetPatronGateway
+/// <summary>Answers each read with the next of the results, and every read after the last with the last one.</summary>
+internal sealed class FakeGetPatronGateway(params GetPatronGatewayResult[] results) : IGetPatronGateway
 {
     private int calls;
 
@@ -17,8 +18,8 @@ internal sealed class FakeGetPatronGateway(GetPatronGatewayResult result) : IGet
 
     public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        Interlocked.Increment(ref calls);
+        var call = Interlocked.Increment(ref calls);
         LastPatronId = patronId;
-        return Task.FromResult(result);
+        return Task.FromResult(results[Math.Min(call, results.Length) - 1]);
     }
 }

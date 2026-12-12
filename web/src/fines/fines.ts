@@ -197,6 +197,7 @@ const chargeKindLabels: Record<Charge["kind"], string> = {
   lost: "Lost book",
   enrolment: "Enrolment fee",
   membership_renewal: "Membership renewal fee",
+  membership_upgrade: "Membership upgrade fee",
   processing: "Processing fee",
   rental: "Rental fee",
   other: "Other charge",

@@ -16,13 +16,14 @@ internal static class FinesRules
     /// <summary>An amount as staff see it: two decimal places and no currency sign (part 2).</summary>
     public static string Format(decimal amount) => Round(amount).ToString("0.00", CultureInfo.InvariantCulture);
 
-    /// <summary>The kind of a charge, from Koha's debit type (rule 8).</summary>
+    /// <summary>The kind of a charge, from Koha's debit type (rule 8; brief 029, decision 4).</summary>
     public static string ChargeKind(string? debitType) => debitType switch
     {
         "OVERDUE" => "overdue",
         "LOST" => "lost",
         "ACCOUNT" => "enrolment",
         "ACCOUNT_RENEW" => "membership_renewal",
+        "UPGRADE" => "membership_upgrade",
         "PROCESSING" => "processing",
         not null when debitType.StartsWith("RENT", StringComparison.Ordinal) => "rental",
         _ => "other",

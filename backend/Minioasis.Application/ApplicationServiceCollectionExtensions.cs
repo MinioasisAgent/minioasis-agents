@@ -5,6 +5,7 @@ using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Renewals.UseCases;
@@ -69,6 +70,12 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IPlaceReservationUseCase, PlaceReservationUseCase>();
         services.AddScoped<ICancelReservationUseCase, CancelReservationUseCase>();
         services.AddScoped<IListReadyReservationsUseCase, ListReadyReservationsUseCase>();
+        services.AddScoped<MembershipReader>();
+        services.AddScoped<BookedTypeSwitch>();
+        services.AddScoped<IListUpgradeOptionsUseCase, ListUpgradeOptionsUseCase>();
+        services.AddScoped<IUpgradeMembershipUseCase, UpgradeMembershipUseCase>();
+        services.AddScoped<IListRenewalOptionsUseCase, ListRenewalOptionsUseCase>();
+        services.AddScoped<IRenewMembershipUseCase, RenewMembershipUseCase>();
         return services;
     }
 }

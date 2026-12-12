@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
+using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Renewals.Abstractions;
 using Minioasis.Application.Reservations.Abstractions;
@@ -14,6 +15,7 @@ using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.CatalogueLists.Adapters;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
+using Minioasis.Koha.Memberships.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Renewals.Adapters;
 using Minioasis.Koha.Reservations.Adapters;
@@ -146,6 +148,15 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaPlaceReservationAdapter>(scope.ServiceProvider.GetRequiredService<IPlaceReservationGateway>());
         Assert.IsType<KohaCancelReservationAdapter>(scope.ServiceProvider.GetRequiredService<ICancelReservationGateway>());
         Assert.IsType<KohaListReadyReservationsAdapter>(scope.ServiceProvider.GetRequiredService<IListReadyReservationsGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_membership_gateway_to_its_koha_adapter()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaMembershipAdapter>(scope.ServiceProvider.GetRequiredService<IMembershipGateway>());
     }
 
     [Fact]

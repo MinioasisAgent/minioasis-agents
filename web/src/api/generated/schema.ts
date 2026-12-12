@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * Get one patron by the Koha patron number
-         * @description Brief 003. Returns the patron's record.
+         * @description Brief 003. Returns the patron's record. Brief 029, rule 9: when the patron attribute NEXT_TYPE names today or an earlier day, the backend first writes the booked category and deletes the attribute; a failure there is logged and the record is answered as Koha holds it.
          */
         get: operations["getPatron"];
         /**
@@ -784,6 +784,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patrons/{id}/membership/upgrade-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the possible upgrades of a patron's membership
+         * @description Brief 029, part 3. Reads the patron and the patron types; writes nothing.
+         */
+        get: operations["listUpgradeOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/membership/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upgrade a patron's membership
+         * @description Brief 029, rules 1 to 5. Writes a debit of type UPGRADE, the new category, and a PAYMENT credit, in this order. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
+         */
+        post: operations["upgradeMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/membership/renewal-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the renewal choices of a patron's membership
+         * @description Brief 029, part 3. Reads the patron and the patron types; writes nothing.
+         */
+        get: operations["listRenewalOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patrons/{id}/membership/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a patron's membership
+         * @description Brief 029, rules 6 to 8. Writes a debit of type ACCOUNT_RENEW, NEXT_TYPE when a type is booked, the patron record, and a PAYMENT credit, in this order. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.
+         */
+        post: operations["renewMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -952,6 +1032,13 @@ export interface components {
             note: string | null;
             /** @description Koha's own expired value of the patron, as Koha reports it. The backend never computes it from the expiry date (brief 017, rule 1). */
             expired: boolean;
+            /** @description The patron type booked at a renewal (brief 029, rule 8), or null. */
+            nextPatronTypeId: string | null;
+            /**
+             * Format: date
+             * @description The day the booked type starts, or null.
+             */
+            nextPatronTypeFrom: string | null;
         };
         /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         NewPatronType: {
@@ -1482,10 +1569,10 @@ export interface components {
              */
             date: string;
             /**
-             * @description Koha's debit type, as brief 022, rule 8, maps it.
+             * @description Koha's debit type, as brief 022, rule 8, maps it. membership_upgrade is Koha's debit type UPGRADE (brief 029, decision 4).
              * @enum {string}
              */
-            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "processing" | "rental" | "other";
+            kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "membership_upgrade" | "processing" | "rental" | "other";
             /** @description The Koha item number that the charge names, or null. */
             itemId: string | null;
             /** @description The title of that item, or null when the charge names no item or the item no longer exists. */
@@ -1638,6 +1725,116 @@ export interface components {
             country?: string | null;
             /** @description Optional. For the library's internal use. At most 1000 characters, none of which is < or >. White space around the value is removed before it is checked. */
             note?: string | null;
+        };
+        /** @description One possible upgrade with every line of its calculation (brief 029, rules 1 to 3). */
+        UpgradeOption: {
+            patronTypeId: string;
+            patronTypeName: string;
+            /** @description Days from today to the expiration date, both included. */
+            daysLeft: number;
+            currentFee: number;
+            /** @enum {unknown} */
+            currentDays: 30 | 365;
+            /** @description currentFee × daysLeft ÷ currentDays, rounded. */
+            credit: number;
+            newFee: number;
+            /** @enum {unknown} */
+            newDays: 30 | 365;
+            /** @description For the same length: newFee × daysLeft ÷ newDays, rounded. From 1 month to 1 year: newFee. */
+            newTypeCost: number;
+            /** @description newTypeCost minus credit: the amount to pay. */
+            amount: number;
+            /**
+             * Format: date
+             * @description The expiration date after the upgrade.
+             */
+            expiryDate: string;
+            /** @description True from 1 month to 1 year, when a new year starts today. */
+            expiryChanges: boolean;
+        };
+        UpgradeOptions: {
+            /**
+             * @description Why no upgrade is possible, or null.
+             * @enum {unknown}
+             */
+            unavailableBecause: "expired" | "type_booked" | null;
+            bookedPatronTypeId?: string | null;
+            /** Format: date */
+            bookedFrom?: string | null;
+            /** @description Empty when unavailableBecause is not null or no type counts as an upgrade. */
+            options: components["schemas"]["UpgradeOption"][];
+        };
+        RenewalOption: {
+            patronTypeId: string;
+            patronTypeName: string;
+            /**
+             * Format: date
+             * @description The day after the expiration date, or today for an expired membership (brief 029, rule 6).
+             */
+            start: string;
+            /**
+             * Format: date
+             * @description start plus 29 or 364 days.
+             */
+            end: string;
+            /** @description The type's whole enrolment fee. */
+            fee: number;
+            /**
+             * Format: date
+             * @description null when the type is the current one; today when it changes at once; otherwise start, when it is booked.
+             */
+            typeChangesOn: string | null;
+        };
+        RenewalOptions: {
+            /** @description The booked type, or the current type when none is booked. While a type is booked, only this type can be chosen (brief 029, rule 8). */
+            lastTermPatronTypeId: string;
+            /** @description One entry for each usable patron type, in the order of listPatronTypes. */
+            options: components["schemas"]["RenewalOption"][];
+        };
+        /** @description The type that staff chose, and the amount and current expiration date that the dialog showed (brief 029, rule 4). */
+        MembershipChange: {
+            patronTypeId: string;
+            /** @description With at most two decimal places. */
+            amount: number;
+            /**
+             * Format: date
+             * @description The patron's expiration date as the dialog showed it.
+             */
+            expiryDate: string;
+        };
+        UpgradeResult: {
+            patronTypeId: string;
+            /** Format: date */
+            expiryDate: string;
+            amount: number;
+            /**
+             * @description As in brief 003.
+             * @enum {unknown}
+             */
+            payment: "none" | "recorded" | "not_confirmed";
+            /**
+             * @description The step at which the upgrade stopped after the debit was recorded (brief 029, part 5), or null when it finished.
+             * @enum {unknown}
+             */
+            stoppedAt: "patron_type" | "payment" | null;
+        };
+        RenewalResult: {
+            /** Format: date */
+            expiryDate: string;
+            nextPatronTypeId: string | null;
+            /** Format: date */
+            nextPatronTypeFrom: string | null;
+            fee: number;
+            /**
+             * @description As in brief 003.
+             * @enum {unknown}
+             */
+            payment: "none" | "recorded" | "not_confirmed";
+            /**
+             * @description The step at which the renewal stopped after the debit was recorded (brief 029, part 5), or null when it finished.
+             * @enum {unknown}
+             */
+            stoppedAt: "next_type" | "membership" | "payment" | null;
         };
     };
     responses: {
@@ -1957,7 +2154,9 @@ export interface operations {
                      *       "postcode": "50000",
                      *       "country": "Malaysia",
                      *       "note": null,
-                     *       "expired": false
+                     *       "expired": false,
+                     *       "nextPatronTypeId": null,
+                     *       "nextPatronTypeFrom": null
                      *     }
                      */
                     "application/json": components["schemas"]["PatronRecord"];
@@ -6020,6 +6219,380 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listUpgradeOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The possible upgrades. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeOptions"];
+                };
+            };
+            /** @description patrons.invalid_identifier: the id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not valid.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "patrons.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    upgradeMembership: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipChange"];
+            };
+        };
+        responses: {
+            /** @description The upgrade finished, or stopped after the debit; stoppedAt says which. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeResult"];
+                };
+            };
+            /** @description Nothing is written. membership.invalid_request: the body is not a valid MembershipChange ("Invalid request" / "The request must hold a patron type, an amount, and an expiration date."). patrons.invalid_patron_type: no patron type has this id. patrons.unusable_membership_length: as in brief 028. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not valid.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "membership.invalid_request" | "patrons.invalid_patron_type" | "patrons.unusable_membership_length";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            /** @description Nothing is written. The titles and details are in brief 029, part 3. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Not an upgrade",
+                     *       "detail": "Choose a dearer type of the same length, or a yearly type for a monthly membership.",
+                     *       "code": "membership.not_an_upgrade",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "membership.not_an_upgrade" | "membership.expired" | "membership.type_booked" | "membership.changed" | "membership.credit_exceeds_fee";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    listRenewalOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The renewal choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalOptions"];
+                };
+            };
+            /** @description patrons.invalid_identifier: the id is not a valid Koha patron number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not valid.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "patrons.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    renewMembership: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipChange"];
+            };
+        };
+        responses: {
+            /** @description The renewal finished, or stopped after the first write; stoppedAt says which. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalResult"];
+                };
+            };
+            /** @description Nothing is written. As for upgradeMembership. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid request",
+                     *       "detail": "The request is not valid.",
+                     *       "code": "patrons.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "membership.invalid_request" | "patrons.invalid_patron_type" | "patrons.unusable_membership_length";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this number.",
+                     *       "code": "patrons.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "patrons.not_found";
+                    };
+                };
+            };
+            /** @description Nothing is written. The titles and details are in brief 029, part 3. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Another type is booked",
+                     *       "detail": "Silver is booked from 12/12/2027.",
+                     *       "code": "membership.type_booked",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "membership.type_booked" | "membership.changed";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

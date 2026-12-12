@@ -413,6 +413,40 @@ public sealed class KohaGetPatronAdapterTests
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
+    [Fact]
+    public async Task Rule_029_9_passes_on_the_booked_type_of_the_attribute_next_type()
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 998, ["type"] = "NEXT_TYPE", ["value"] = "SILVER 2027-12-05" },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.Equal(("SILVER", new DateOnly(2027, 12, 5)), (result.Patron!.NextPatronTypeId, result.Patron.NextPatronTypeFrom));
+    }
+
+    [Theory]
+    [InlineData("SILVER")]
+    [InlineData("SILVER 5/12/2027")]
+    [InlineData(" 2027-12-05")]
+    public async Task Rule_029_9_a_booking_that_cannot_be_read_is_shown_as_none_and_the_record_is_still_shown(string value)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 998, ["type"] = "NEXT_TYPE", ["value"] = value },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.True(result.IsFound);
+        Assert.Equal((null, null), (result.Patron.NextPatronTypeId, result.Patron.NextPatronTypeFrom));
+    }
+
     private static Task<GetPatronGatewayResult> GetAsync(KohaTestHost host, int id) =>
         host.Resolve<IGetPatronGateway>()
             .GetPatronAsync(KohaPatrons.Id(id), TestContext.Current.CancellationToken)

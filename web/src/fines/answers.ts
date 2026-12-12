@@ -31,6 +31,7 @@ const chargeKinds: ReadonlySet<unknown> = new Set<Charge["kind"]>([
   "lost",
   "enrolment",
   "membership_renewal",
+  "membership_upgrade",
   "processing",
   "rental",
   "other",

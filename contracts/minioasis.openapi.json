@@ -284,7 +284,7 @@
       "get": {
         "operationId": "getPatron",
         "summary": "Get one patron by the Koha patron number",
-        "description": "Brief 003. Returns the patron's record.",
+        "description": "Brief 003. Returns the patron's record. Brief 029, rule 9: when the patron attribute NEXT_TYPE names today or an earlier day, the backend first writes the booked category and deletes the attribute; a failure there is logged and the record is answered as Koha holds it.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -328,7 +328,9 @@
                   "postcode": "50000",
                   "country": "Malaysia",
                   "note": null,
-                  "expired": false
+                  "expired": false,
+                  "nextPatronTypeId": null,
+                  "nextPatronTypeFrom": null
                 }
               }
             }
@@ -6215,6 +6217,571 @@
           "503": { "$ref": "#/components/responses/ServerFailure" }
         }
       }
+    },
+    "/api/v1/patrons/{id}/membership/upgrade-options": {
+      "get": {
+        "operationId": "listUpgradeOptions",
+        "summary": "List the possible upgrades of a patron's membership",
+        "description": "Brief 029, part 3. Reads the patron and the patron types; writes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The possible upgrades.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "patrons.invalid_identifier: the id is not a valid Koha patron number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "patrons.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid request",
+                  "detail": "The request is not valid.",
+                  "code": "patrons.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/membership/upgrade": {
+      "post": {
+        "operationId": "upgradeMembership",
+        "summary": "Upgrade a patron's membership",
+        "description": "Brief 029, rules 1 to 5. Writes a debit of type UPGRADE, the new category, and a PAYMENT credit, in this order. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The upgrade finished, or stopped after the debit; stoppedAt says which.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing is written. membership.invalid_request: the body is not a valid MembershipChange (\"Invalid request\" / \"The request must hold a patron type, an amount, and an expiration date.\"). patrons.invalid_patron_type: no patron type has this id. patrons.unusable_membership_length: as in brief 028.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "membership.invalid_request",
+                            "patrons.invalid_patron_type",
+                            "patrons.unusable_membership_length"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid request",
+                  "detail": "The request is not valid.",
+                  "code": "patrons.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing is written. The titles and details are in brief 029, part 3.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "membership.not_an_upgrade",
+                            "membership.expired",
+                            "membership.type_booked",
+                            "membership.changed",
+                            "membership.credit_exceeds_fee"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Not an upgrade",
+                  "detail": "Choose a dearer type of the same length, or a yearly type for a monthly membership.",
+                  "code": "membership.not_an_upgrade",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/membership/renewal-options": {
+      "get": {
+        "operationId": "listRenewalOptions",
+        "summary": "List the renewal choices of a patron's membership",
+        "description": "Brief 029, part 3. Reads the patron and the patron types; writes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The renewal choices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewalOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "patrons.invalid_identifier: the id is not a valid Koha patron number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "const": "patrons.invalid_identifier"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid request",
+                  "detail": "The request is not valid.",
+                  "code": "patrons.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/membership/renewal": {
+      "post": {
+        "operationId": "renewMembership",
+        "summary": "Renew a patron's membership",
+        "description": "Brief 029, rules 6 to 8. Writes a debit of type ACCOUNT_RENEW, NEXT_TYPE when a type is booked, the patron record, and a PAYMENT credit, in this order. When the first write fails, the answer is the Koha error of brief 001 and nothing is changed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The renewal finished, or stopped after the first write; stoppedAt says which.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewalResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing is written. As for upgradeMembership.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "membership.invalid_request",
+                            "patrons.invalid_patron_type",
+                            "patrons.unusable_membership_length"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid request",
+                  "detail": "The request is not valid.",
+                  "code": "patrons.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number, or the patron's category type is Staff (the service account).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "patrons.not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this number.",
+                  "code": "patrons.not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing is written. The titles and details are in brief 029, part 3.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["status", "code"],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "membership.type_booked",
+                            "membership.changed"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Another type is booked",
+                  "detail": "Silver is booked from 12/12/2027.",
+                  "code": "membership.type_booked",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipChange"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6614,7 +7181,9 @@
           "postcode",
           "country",
           "note",
-          "expired"
+          "expired",
+          "nextPatronTypeId",
+          "nextPatronTypeFrom"
         ],
         "properties": {
           "id": {
@@ -6697,6 +7266,15 @@
           "expired": {
             "type": "boolean",
             "description": "Koha's own expired value of the patron, as Koha reports it. The backend never computes it from the expiry date (brief 017, rule 1)."
+          },
+          "nextPatronTypeId": {
+            "type": ["string", "null"],
+            "description": "The patron type booked at a renewal (brief 029, rule 8), or null."
+          },
+          "nextPatronTypeFrom": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "The day the booked type starts, or null."
           }
         }
       },
@@ -8191,11 +8769,12 @@
               "lost",
               "enrolment",
               "membership_renewal",
+              "membership_upgrade",
               "processing",
               "rental",
               "other"
             ],
-            "description": "Koha's debit type, as brief 022, rule 8, maps it."
+            "description": "Koha's debit type, as brief 022, rule 8, maps it. membership_upgrade is Koha's debit type UPGRADE (brief 029, decision 4)."
           },
           "itemId": {
             "type": [
@@ -8546,6 +9125,251 @@
           "note": {
             "type": ["string", "null"],
             "description": "Optional. For the library's internal use. At most 1000 characters, none of which is < or >. White space around the value is removed before it is checked."
+          }
+        }
+      },
+      "UpgradeOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patronTypeId",
+          "patronTypeName",
+          "daysLeft",
+          "currentFee",
+          "currentDays",
+          "credit",
+          "newFee",
+          "newDays",
+          "newTypeCost",
+          "amount",
+          "expiryDate",
+          "expiryChanges"
+        ],
+        "description": "One possible upgrade with every line of its calculation (brief 029, rules 1 to 3).",
+        "properties": {
+          "patronTypeId": {
+            "type": "string"
+          },
+          "patronTypeName": {
+            "type": "string"
+          },
+          "daysLeft": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Days from today to the expiration date, both included."
+          },
+          "currentFee": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currentDays": {
+            "enum": [30, 365]
+          },
+          "credit": {
+            "type": "number",
+            "minimum": 0,
+            "description": "currentFee × daysLeft ÷ currentDays, rounded."
+          },
+          "newFee": {
+            "type": "number",
+            "minimum": 0
+          },
+          "newDays": {
+            "enum": [30, 365]
+          },
+          "newTypeCost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "For the same length: newFee × daysLeft ÷ newDays, rounded. From 1 month to 1 year: newFee."
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "newTypeCost minus credit: the amount to pay."
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date",
+            "description": "The expiration date after the upgrade."
+          },
+          "expiryChanges": {
+            "type": "boolean",
+            "description": "True from 1 month to 1 year, when a new year starts today."
+          }
+        }
+      },
+      "UpgradeOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["unavailableBecause", "options"],
+        "properties": {
+          "unavailableBecause": {
+            "enum": ["expired", "type_booked", null],
+            "description": "Why no upgrade is possible, or null."
+          },
+          "bookedPatronTypeId": {
+            "type": ["string", "null"]
+          },
+          "bookedFrom": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpgradeOption"
+            },
+            "description": "Empty when unavailableBecause is not null or no type counts as an upgrade."
+          }
+        }
+      },
+      "RenewalOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patronTypeId",
+          "patronTypeName",
+          "start",
+          "end",
+          "fee",
+          "typeChangesOn"
+        ],
+        "properties": {
+          "patronTypeId": {
+            "type": "string"
+          },
+          "patronTypeName": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "description": "The day after the expiration date, or today for an expired membership (brief 029, rule 6)."
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "description": "start plus 29 or 364 days."
+          },
+          "fee": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The type's whole enrolment fee."
+          },
+          "typeChangesOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "null when the type is the current one; today when it changes at once; otherwise start, when it is booked."
+          }
+        }
+      },
+      "RenewalOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lastTermPatronTypeId", "options"],
+        "properties": {
+          "lastTermPatronTypeId": {
+            "type": "string",
+            "description": "The booked type, or the current type when none is booked. While a type is booked, only this type can be chosen (brief 029, rule 8)."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RenewalOption"
+            },
+            "description": "One entry for each usable patron type, in the order of listPatronTypes."
+          }
+        }
+      },
+      "MembershipChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["patronTypeId", "amount", "expiryDate"],
+        "description": "The type that staff chose, and the amount and current expiration date that the dialog showed (brief 029, rule 4).",
+        "properties": {
+          "patronTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "With at most two decimal places."
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date",
+            "description": "The patron's expiration date as the dialog showed it."
+          }
+        }
+      },
+      "UpgradeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "patronTypeId",
+          "expiryDate",
+          "amount",
+          "payment",
+          "stoppedAt"
+        ],
+        "properties": {
+          "patronTypeId": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "payment": {
+            "enum": ["none", "recorded", "not_confirmed"],
+            "description": "As in brief 003."
+          },
+          "stoppedAt": {
+            "enum": ["patron_type", "payment", null],
+            "description": "The step at which the upgrade stopped after the debit was recorded (brief 029, part 5), or null when it finished."
+          }
+        }
+      },
+      "RenewalResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expiryDate",
+          "nextPatronTypeId",
+          "nextPatronTypeFrom",
+          "fee",
+          "payment",
+          "stoppedAt"
+        ],
+        "properties": {
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextPatronTypeId": {
+            "type": ["string", "null"]
+          },
+          "nextPatronTypeFrom": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "fee": {
+            "type": "number",
+            "minimum": 0
+          },
+          "payment": {
+            "enum": ["none", "recorded", "not_confirmed"],
+            "description": "As in brief 003."
+          },
+          "stoppedAt": {
+            "enum": ["next_type", "membership", "payment", null],
+            "description": "The step at which the renewal stopped after the debit was recorded (brief 029, part 5), or null when it finished."
           }
         }
       }

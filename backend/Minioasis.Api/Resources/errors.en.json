@@ -79,6 +79,30 @@
     "title": "Invalid page",
     "detail": "The page must be at least 1, and the page size from 1 to 100."
   },
+  "membership.not_an_upgrade": {
+    "title": "Not an upgrade",
+    "detail": "Choose a dearer type of the same length, or a yearly type for a monthly membership."
+  },
+  "membership.expired": {
+    "title": "Membership expired",
+    "detail": "The membership has expired. Use Renew membership."
+  },
+  "membership.type_booked": {
+    "title": "Another type is booked",
+    "detail": "{type} is booked from {date}."
+  },
+  "membership.changed": {
+    "title": "The membership has changed",
+    "detail": "The membership has changed. Check the new calculation."
+  },
+  "membership.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must hold a patron type, an amount, and an expiration date."
+  },
+  "membership.credit_exceeds_fee": {
+    "title": "Upgrade not possible",
+    "detail": "The credit is larger than the fee of the new type."
+  },
   "patron_types.invalid_request": {
     "title": "Invalid request",
     "detail": "The request must be a JSON object."

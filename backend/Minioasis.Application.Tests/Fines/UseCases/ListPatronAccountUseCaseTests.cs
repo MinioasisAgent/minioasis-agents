@@ -22,6 +22,7 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("LOST", "lost")]
     [InlineData("ACCOUNT", "enrolment")]
     [InlineData("ACCOUNT_RENEW", "membership_renewal")]
+    [InlineData("UPGRADE", "membership_upgrade")]
     [InlineData("PROCESSING", "processing")]
     [InlineData("RENT", "rental")]
     [InlineData("RENT_DAILY_RENEW", "rental")]
