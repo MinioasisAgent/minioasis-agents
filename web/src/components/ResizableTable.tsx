@@ -77,11 +77,20 @@ export function ResizableTable({
   const table = useRef<HTMLTableElement>(null);
   // What the table held when it was last measured.
   const measuredContent = useRef<string | undefined>(undefined);
-  // A new number measures the table again, after the web font has loaded.
-  const [fonts, fontsLoaded] = useReducer((count: number) => count + 1, 0);
+  // A new number measures the table again: after the web font has loaded,
+  // and after a row has changed its own content without a render of the
+  // table, such as a copy that staff edit in place.
+  const [changes, changed] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
-    void document.fonts.ready.then(fontsLoaded);
+    void document.fonts.ready.then(changed);
+  }, []);
+
+  useEffect(() => {
+    if (table.current === null) {
+      return;
+    }
+    return watchTableContent(table.current, changed);
   }, []);
 
   // The table measures its content before the browser paints, after the
@@ -93,7 +102,7 @@ export function ResizableTable({
     if (element === null) {
       return;
     }
-    const content = `${String(fonts)}\u0000${columns.map((column) => column.key).join("\u0000")}\u0000${element.textContent}`;
+    const content = `${String(changes)}\u0000${columns.map((column) => column.key).join("\u0000")}\u0000${element.textContent}`;
     if (content === measuredContent.current) {
       return;
     }
@@ -175,6 +184,29 @@ export function ResizableTable({
       </table>
     </div>
   );
+}
+
+/**
+ * Calls `changed` whenever a row, a cell, or a text inside `table` appears,
+ * goes, or changes, and returns a function that stops watching. Attributes
+ * are not watched: measuring and the widths that the table sets change only
+ * attributes, so that they never start another measurement.
+ */
+export function watchTableContent(
+  table: Node,
+  changed: () => void,
+): () => void {
+  const observer = new MutationObserver(() => {
+    changed();
+  });
+  observer.observe(table, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+  return () => {
+    observer.disconnect();
+  };
 }
 
 function sameWidths(a: ColumnWidths | undefined, b: ColumnWidths): boolean {
