@@ -21,7 +21,7 @@ internal sealed class AddCopyUseCase(
     IFindCatalogueEntryGateway catalogueEntries,
     IAddCopyGateway copies) : IAddCopyUseCase
 {
-    public async Task<ApplicationResult<CopyResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
+    public async Task<ApplicationResult<CopyCreatedResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -54,7 +54,7 @@ internal sealed class AddCopyUseCase(
         var created = await copies.AddCopyAsync(titleId, copy, cancellationToken);
         if (created.IsAdded)
         {
-            return ApplicationResult<CopyResponse>.Success(new CopyResponse(
+            return ApplicationResult<CopyCreatedResponse>.Success(new CopyCreatedResponse(
                 created.Copy.Id.ToString(CultureInfo.InvariantCulture),
                 created.Copy.Barcode,
                 created.Copy.ShelfMark,
@@ -74,8 +74,8 @@ internal sealed class AddCopyUseCase(
         };
     }
 
-    private static ApplicationResult<CopyResponse> Failure(
+    private static ApplicationResult<CopyCreatedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<CopyResponse>.Failure(new ApplicationError(definition, TitleOperationNames.AddCopy, metadata));
+        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.AddCopy, metadata));
 }

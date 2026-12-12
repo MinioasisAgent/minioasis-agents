@@ -161,7 +161,11 @@ public sealed class TitleEndpointsTests
         {
             GetTitleResult = GetTitleGatewayResult.Found(
                 new StoredTitle { Title = "光之書", MaterialTypeId = "BK", Isbn = "9789570812345", LanguageId = "chi", Binding = "paperback" },
-                [new StoredCopy(30, "B2", null, null), new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店")]),
+                new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8)),
+                [
+                    new(new StoredCopy(30, "B2", null, null), ["available"], new CheckoutSummary(0, null)),
+                    new(new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店"), ["checked_out", "on_hold"], new CheckoutSummary(7, new DateOnly(2026, 12, 11))),
+                ]),
         };
         await using var factory = HostWith(koha);
 
@@ -174,8 +178,11 @@ public sealed class TitleEndpointsTests
             { "id": "42", "title": "光之書", "materialType": { "id": "BK", "name": "Book" }, "isbn": "9789570812345",
               "classMark": null, "author": null, "publisher": null, "subject": null,
               "language": { "id": "chi", "name": "Chinese" }, "binding": "paperback",
-              "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "誠品書店" },
-                          { "id": "30", "barcode": "B2", "shelfMark": null, "source": null } ] }
+              "lastModified": "2026-12-10T14:05:31+08:00", "checkoutCount": 7, "lastCheckout": "2026-12-11",
+              "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "誠品書店",
+                            "status": [ "checked_out", "on_hold" ], "checkoutCount": 7, "lastCheckout": "2026-12-11" },
+                          { "id": "30", "barcode": "B2", "shelfMark": null, "source": null,
+                            "status": [ "available" ], "checkoutCount": 0, "lastCheckout": null } ] }
             """);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
     }
@@ -192,7 +199,8 @@ public sealed class TitleEndpointsTests
             HttpStatusCode.OK,
             """
             { "id": "42", "title": null, "materialType": null, "isbn": null, "classMark": null, "author": null,
-              "publisher": null, "subject": null, "language": null, "binding": null, "copies": [] }
+              "publisher": null, "subject": null, "language": null, "binding": null,
+              "lastModified": null, "checkoutCount": 0, "lastCheckout": null, "copies": [] }
             """);
     }
 
@@ -234,6 +242,7 @@ public sealed class TitleEndpointsTests
         await ProblemAssert.HasShapeAsync(copy, HttpStatusCode.NotFound, "titles.not_found", "Title not found", detail);
     }
 
+    /// <remarks>The answer holds exactly four properties: it leaves out status, checkoutCount, and lastCheckout (brief 027).</remarks>
     [Fact]
     public async Task Adds_a_copy_answers_201_with_the_copy_and_the_route_value_and_body_reach_koha()
     {

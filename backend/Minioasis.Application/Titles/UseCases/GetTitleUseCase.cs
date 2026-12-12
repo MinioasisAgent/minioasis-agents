@@ -14,7 +14,8 @@ namespace Minioasis.Application.Titles.UseCases;
 /// <summary>
 /// Gets a title and its copies (brief 013, <c>getTitle</c>): the record and its copies, then the material types and the
 /// languages, for the names of the title's material type and language (rule 8). Each copy carries its source (brief
-/// 026).
+/// 026), its status, and its checkouts; the title carries the time of its last change and the checkouts of its copies
+/// together (brief 027, rules 1 to 4).
 /// </summary>
 internal sealed class GetTitleUseCase(
     IGetTitleGateway titles,
@@ -51,6 +52,7 @@ internal sealed class GetTitleUseCase(
         }
 
         var title = found.Title;
+        var checkouts = CheckoutSummary.OfTitle(found.Copies.Select(copy => copy.Checkouts));
         return ApplicationResult<TitleResponse>.Success(new TitleResponse
         {
             Id = titleId.ToString(),
@@ -67,15 +69,21 @@ internal sealed class GetTitleUseCase(
                 ? new LanguageResponse(languageId, NameOf(languageList.Entries, languageId))
                 : null,
             Binding = title.Binding,
+            LastModified = found.LastModified,
+            CheckoutCount = checkouts.Count,
+            LastCheckout = checkouts.LastDate,
             Copies =
             [
                 .. found.Copies
-                    .OrderBy(copy => copy.Id)
+                    .OrderBy(copy => copy.Copy.Id)
                     .Select(copy => new CopyResponse(
-                        copy.Id.ToString(CultureInfo.InvariantCulture),
-                        copy.Barcode,
-                        copy.ShelfMark,
-                        copy.Source)),
+                        copy.Copy.Id.ToString(CultureInfo.InvariantCulture),
+                        copy.Copy.Barcode,
+                        copy.Copy.ShelfMark,
+                        copy.Copy.Source,
+                        copy.Status,
+                        copy.Checkouts.Count,
+                        copy.Checkouts.LastDate)),
             ],
         });
     }

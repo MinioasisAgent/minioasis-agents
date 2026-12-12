@@ -1,8 +1,8 @@
 namespace Minioasis.Application.Titles.Responses;
 
 /// <summary>
-/// One title and its copies (brief 013, rule 8). A field is null when the record holds no value in the place where add
-/// title writes it.
+/// One title and its copies (brief 013, rule 8; brief 027). A field of the record is null when the record holds no
+/// value in the place where add title writes it.
 /// </summary>
 public sealed record TitleResponse
 {
@@ -52,6 +52,24 @@ public sealed record TitleResponse
     }
 
     public string? Binding
+    {
+        get; init;
+    }
+
+    /// <summary>The time of the title's last change, at the library system's offset from UTC (brief 027, rule 4).</summary>
+    public DateTimeOffset? LastModified
+    {
+        get; init;
+    }
+
+    /// <summary>The sum of the copies' checkouts (brief 027, rule 3).</summary>
+    public int CheckoutCount
+    {
+        get; init;
+    }
+
+    /// <summary>The latest last checkout of the copies, or null when none has one (brief 027, rule 3).</summary>
+    public DateOnly? LastCheckout
     {
         get; init;
     }

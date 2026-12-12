@@ -44,7 +44,7 @@ internal sealed class FakeTitleGateways :
     /// <summary>The search and the page of every search, in order.</summary>
     public ConcurrentQueue<(TitleSearch Search, ListPage Page)> Searches { get; } = new();
 
-    public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), []);
+    public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
 
     public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null));
 

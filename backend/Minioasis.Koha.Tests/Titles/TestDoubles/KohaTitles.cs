@@ -6,6 +6,7 @@ using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 
 namespace Minioasis.Koha.Tests.Titles.TestDoubles;
 
@@ -76,11 +77,39 @@ internal static class KohaTitles
     public static HttpResponseMessage Record(string fields) =>
         Marc($$"""{"leader":"00301nam a22001457a 4500","fields":{{fields}}}""");
 
+    /// <summary>
+    /// The record as JSON, as the test Koha returned it to <c>getBiblio</c> with <c>Accept: application/json</c> on
+    /// 2026-12-12, shortened. <paramref name="timestamp"/> is the JSON value of <c>timestamp</c>.
+    /// </summary>
+    public static HttpResponseMessage BiblioJson(string timestamp = "\"2026-12-11T10:59:04+08:00\"") =>
+        KohaResponses.Json(
+            HttpStatusCode.OK,
+            $$"""{"author":"羅智成","biblio_id":42,"creation_date":"2026-12-11","item_type":"BK","timestamp":{{timestamp}},"title":"光之書"}""");
+
+    /// <summary>
+    /// An item as <c>getBiblioItems</c> returns it with <c>x-koha-embed: _status</c>, shortened. <paramref name="status"/>,
+    /// <paramref name="checkouts"/>, and <paramref name="lastCheckout"/> are the JSON values of <c>_status</c>,
+    /// <c>checkouts_count</c>, and <c>last_checkout_date</c>.
+    /// </summary>
+    public static string CopyJson(
+        int itemId,
+        string? barcode = null,
+        string? callNumber = null,
+        string? source = null,
+        string status = """["available"]""",
+        string checkouts = "null",
+        string lastCheckout = "null") =>
+        $$"""
+        {"item_id":{{itemId}},"biblio_id":42,"external_id":{{JsonText(barcode)}},"callnumber":{{JsonText(callNumber)}},"acquisition_source":{{JsonText(source)}},"_status":{{status}},"checkouts_count":{{checkouts}},"last_checkout_date":{{lastCheckout}},"damaged_status":0,"home_library_id":"TEST","timestamp":"2026-11-23T08:00:00+08:00"}
+        """;
+
     public static HttpResponseMessage Items(params string[] items) =>
         KohaResponses.Json(HttpStatusCode.OK, $"[{string.Join(',', items)}]");
 
     public static HttpResponseMessage BiblioNotFound() =>
         KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Bibliographic record not found","error_code":"not_found"}""");
+
+    private static string JsonText(string? text) => text is null ? "null" : JsonSerializer.Serialize(text);
 
     private static SubmittedField Field(string? text) => text is null ? SubmittedField.Absent : SubmittedField.Of(text);
 }

@@ -60,7 +60,9 @@ const prince: TitleListEntry = {
   isbn: "9780156012195",
   materialTypeName: "Book",
   copyCount: 2,
-  dateAdded: "2026-12-09",
+  lastModified: "2026-12-10T14:05:31+08:00",
+  checkoutCount: 7,
+  lastCheckout: "2026-12-11",
 };
 
 test("the titles list draws the field, the order line, Add title, and the table's headings at once, with no row (steps 1, 2, and 4)", () => {
@@ -79,10 +81,18 @@ test("the titles list draws the field, the order line, Add title, and the table'
     "Title, author and ISBN",
     "Material type",
     "Copies",
-    "Added",
+    "Checkouts",
+    "Last checkout",
+    "Last modified",
   ]) {
     expect(html).toMatch(new RegExp(`<th\\b[^>]*>${heading}<`));
   }
+  // Brief 027, part 2, step 3: the new columns follow Copies, and "Last
+  // modified" takes the place of "Added", the last column.
+  expect(html).toMatch(
+    />Copies<.*>Checkouts<.*>Last checkout<.*>Last modified</,
+  );
+  expect(html).not.toMatch(/<th\b[^>]*>Added</);
   expect(html).not.toContain("<td");
   expect(html).not.toMatch(/\sdisabled[=\s>]/);
 });
@@ -95,7 +105,9 @@ test("Back to the titles list shows the same text, page, and rows, with the page
   expect(html).toContain(">The Little Prince</a>");
   expect(html).toContain("Antoine de Saint-Exupéry · 9780156012195");
   expect(html).toContain(">Book</td>");
-  expect(html).toContain(">2026-12-09</td>");
+  expect(html).toContain(">7</td>");
+  expect(html).toContain(">2026-12-11</td>");
+  expect(html).toContain(">2026-12-10</td>");
   // The row is the 21st of the list, on page 2.
   expect(html).toMatch(/>21<\/td>/);
   expect(html).toContain(">Page 2</p>");

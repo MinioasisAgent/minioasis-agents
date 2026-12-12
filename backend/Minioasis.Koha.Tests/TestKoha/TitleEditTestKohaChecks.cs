@@ -235,7 +235,7 @@ public sealed class TitleEditTestKohaChecks
         return result.Value.Id;
     }
 
-    private static async Task<CopyResponse> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null)
+    private static async Task<CopyCreatedResponse> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null)
     {
         var result = await host.Resolve<IAddCopyUseCase>()
             .ExecuteAsync(

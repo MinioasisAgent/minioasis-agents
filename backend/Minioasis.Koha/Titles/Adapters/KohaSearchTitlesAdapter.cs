@@ -9,7 +9,6 @@ using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
-using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -18,7 +17,7 @@ namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
 /// Reads one page of Koha's titles with their items with one <c>listBiblio</c> request, and translates Koha's answer
-/// into an outcome (brief 010, part 3; ER-010).
+/// into an outcome (brief 010, part 3; brief 027; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, because Koha's contract gives the answer 200 of
@@ -109,10 +108,11 @@ internal sealed partial class KohaSearchTitlesAdapter(
     }
 
     /// <summary>
-    /// A JSON array of objects, each with a positive <c>biblio_id</c> and an array <c>items</c>. <c>title</c>,
+    /// A JSON array of objects, each with a positive <c>biblio_id</c> and an array <c>items</c> of objects. <c>title</c>,
     /// <c>author</c>, <c>isbn</c>, and <c>item_type</c> are each a string, <c>null</c>, or missing; an empty string is
-    /// read as <c>null</c>. <c>creation_date</c> is a date <c>YYYY-MM-DD</c>, <c>null</c>, or missing. Any other answer,
-    /// or a string that cannot be read as text, is an invalid response (<c>null</c>).
+    /// read as <c>null</c>. <c>timestamp</c> is read as <see cref="KohaTitleJson.TryReadTimestamp"/> reads it, and each
+    /// item's checkouts as <see cref="KohaTitleJson.TryReadCheckouts"/> reads them (brief 027, rules 2 and 4). Any other
+    /// answer, or a string that cannot be read as text, is an invalid response (<c>null</c>).
     /// </summary>
     private static List<FoundTitle>? ReadTitles(JsonDocument? answer)
     {
@@ -135,20 +135,43 @@ internal sealed partial class KohaSearchTitlesAdapter(
                 || !biblioId.TryGetInt32(out var number)
                 || !TitleId.TryCreate(number, out var titleId)
                 || !properties.TryGetValue(Items, out var items)
-                || items.ValueKind != JsonValueKind.Array
+                || ReadCheckouts(items) is not { } copies
                 || !TryOptionalText(properties, "title", out var title)
                 || !TryOptionalText(properties, "author", out var author)
                 || !TryOptionalText(properties, "isbn", out var isbn)
                 || !TryOptionalText(properties, "item_type", out var materialTypeCode)
-                || !TryOptionalDate(properties, "creation_date", out var dateAdded))
+                || !KohaTitleJson.TryReadTimestamp(properties, out var lastModified))
             {
                 return null;
             }
 
-            titles.Add(new FoundTitle(titleId, title, author, isbn, materialTypeCode, items.GetArrayLength(), dateAdded));
+            titles.Add(new FoundTitle(titleId, title, author, isbn, materialTypeCode, copies, lastModified));
         }
 
         return titles;
+    }
+
+    /// <summary>The checkouts of each embedded item, or <c>null</c> when the items are not an array of valid items.</summary>
+    private static List<CheckoutSummary>? ReadCheckouts(JsonElement items)
+    {
+        if (items.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var copies = new List<CheckoutSummary>();
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object
+                || !KohaTitleJson.TryReadCheckouts(ReadableJson.Properties(item), out var checkouts))
+            {
+                return null;
+            }
+
+            copies.Add(checkouts);
+        }
+
+        return copies;
     }
 
     /// <summary>
@@ -166,24 +189,6 @@ internal sealed partial class KohaSearchTitlesAdapter(
         var text = ReadableJson.Text(element);
         value = string.IsNullOrEmpty(text) ? null : text;
         return text is not null;
-    }
-
-    /// <summary>A date <c>YYYY-MM-DD</c>, <c>null</c>, or a missing property. Anything else is not valid.</summary>
-    private static bool TryOptionalDate(IReadOnlyDictionary<string, JsonElement> properties, string name, out DateOnly? value)
-    {
-        value = null;
-        if (!properties.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null)
-        {
-            return true;
-        }
-
-        if (!DateOnly.TryParseExact(ReadableJson.Text(element), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-        {
-            return false;
-        }
-
-        value = date;
-        return true;
     }
 
     private ListGatewayResult<FoundTitle> Failed(KohaFailure failure, int? statusCode)

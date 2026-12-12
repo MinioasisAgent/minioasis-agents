@@ -7,7 +7,7 @@ import {
   type PreparedPhoto,
 } from "@/photos/preparePhoto";
 import type {
-  Copy,
+  AddedCopy,
   NewCopy,
   NewTitle,
   TitleCreated,
@@ -86,11 +86,17 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
       subject: null,
       language: null,
       binding: null,
+      lastModified: null,
+      checkoutCount: 0,
+      lastCheckout: null,
       copies: barcodes.map((barcode, index) => ({
         id: String(index + 1),
         barcode,
         shelfMark: null,
         source: null,
+        status: ["available"],
+        checkoutCount: 0,
+        lastCheckout: null,
       })),
     },
   };
@@ -118,7 +124,7 @@ function recordingCalls({
       sent.push(`title ${request.title}`);
       return Promise.resolve(titleAnswer);
     },
-    addCopy: (titleId, copy: NewCopy): Promise<Outcome<Copy>> => {
+    addCopy: (titleId, copy: NewCopy): Promise<Outcome<AddedCopy>> => {
       sent.push(`copy ${titleId} ${copy.barcode}`);
       const failure = copyAnswers[copy.barcode.trim()];
       return Promise.resolve(

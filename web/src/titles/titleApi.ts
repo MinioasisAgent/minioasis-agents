@@ -2,13 +2,13 @@ import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
 import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
-  isCopy,
+  isAddedCopy,
   isLanguageList,
   isMaterialTypeList,
   isTitleCreated,
   isTitleRecord,
   isTitleSearchResult,
-  type Copy,
+  type AddedCopy,
   type Language,
   type MaterialType,
   type NewCopy,
@@ -70,14 +70,14 @@ export function addTitle(title: NewTitle): Promise<Outcome<TitleCreated>> {
 export function addCopy(
   titleId: string,
   copy: NewCopy,
-): Promise<Outcome<Copy>> {
+): Promise<Outcome<AddedCopy>> {
   return settle(
     () =>
       api.POST("/api/v1/titles/{id}/copies", {
         params: { path: { id: titleId } },
         body: copy,
       }),
-    isCopy,
+    isAddedCopy,
   );
 }
 

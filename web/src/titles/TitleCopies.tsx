@@ -55,6 +55,15 @@ const copyColumns: TableColumn[] = [
   { key: "barcode", header: "Barcode", width: 344 },
   { key: "shelfMark", header: "Shelf mark", width: 240 },
   { key: "source", header: "Source", width: 200 },
+  // Brief 027, part 2, step 1.
+  { key: "status", header: "Status", width: 200 },
+  {
+    key: "checkouts",
+    header: "Checkouts",
+    width: 100,
+    className: "text-right",
+  },
+  { key: "lastCheckout", header: "Last checkout", width: 130 },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,

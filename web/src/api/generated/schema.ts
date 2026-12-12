@@ -451,7 +451,7 @@ export interface paths {
         put?: never;
         /**
          * List titles, newest first, or find titles by title, author, or ISBN
-         * @description Brief 010. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons.
+         * @description Briefs 010 and 027. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons.
          */
         post: operations["searchTitles"];
         delete?: never;
@@ -469,7 +469,7 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Brief 013. Reads the bibliographic record as MARC-in-JSON, its items, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).
+         * @description Briefs 013 and 027. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).
          */
         get: operations["getTitle"];
         /**
@@ -1256,10 +1256,17 @@ export interface components {
             /** @description The number of the title's items in Koha. */
             copyCount: number;
             /**
-             * Format: date
-             * @description The date on which Koha created the title, YYYY-MM-DD. null when Koha holds none.
+             * Format: date-time
+             * @description Koha's timestamp of the title, with its offset from UTC unchanged, or null when Koha holds none (brief 027, rule 4).
              */
-            dateAdded: string | null;
+            lastModified: string | null;
+            /** @description The sum of Koha's checkouts_count over the title's items, counting 0 for an item that holds none (brief 027, rules 2 and 3). */
+            checkoutCount: number;
+            /**
+             * Format: date
+             * @description The latest last_checkout_date of the title's items, YYYY-MM-DD, or null when none has one (brief 027, rule 3).
+             */
+            lastCheckout: string | null;
         };
         /** @description One title and its copies (brief 013, part 3, rule 8). A property is null when the record holds no value in the place where addTitle writes it. */
         Title: {
@@ -1283,6 +1290,18 @@ export interface components {
             language: components["schemas"]["Language"] | null;
             /** @description 020 $q, as Koha holds it. */
             binding: string | null;
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the title, with its offset from UTC unchanged, or null when Koha holds none (brief 027, rule 4). A change of a copy does not change it.
+             */
+            lastModified: string | null;
+            /** @description The sum of checkoutCount over the title's copies (brief 027, rule 3). */
+            checkoutCount: number;
+            /**
+             * Format: date
+             * @description The latest lastCheckout of the title's copies, YYYY-MM-DD, or null when none has one (brief 027, rule 3).
+             */
+            lastCheckout: string | null;
             /** @description Every item of the title, ordered by Koha's item number, lowest first. */
             copies: components["schemas"]["Copy"][];
         };
@@ -1295,7 +1314,18 @@ export interface components {
             /** @description Where the library got the copy: the name of an entry of the source list, compared without regard to letter case (brief 026, part 3, rule 5). Missing, null, or empty after trimming means no source; updateCopy then clears the copy's source in Koha. updateCopy also accepts the source that the copy holds now, even when it is not in the list. The backend writes the entry's name as Koha holds it. */
             source?: string | null;
         };
-        /** @description One copy of a title, which is a Koha item. */
+        /** @description The copy that addCopy created. It has no status or checkout counts, because Koha computes a copy's status only when it lists a title's items; getTitle sends them. */
+        AddedCopy: {
+            /** @description Koha's item_id, as a decimal string. */
+            id: string;
+            /** @description Koha's external_id, or null when the item has none. */
+            barcode: string | null;
+            /** @description Koha's callnumber, or null. */
+            shelfMark: string | null;
+            /** @description Koha's acquisition_source of the item, or null (brief 026). */
+            source: string | null;
+        };
+        /** @description One copy of a title, which is a Koha item, as getTitle lists it. */
         Copy: {
             /** @description Koha's item_id, as a decimal string. */
             id: string;
@@ -1305,6 +1335,15 @@ export interface components {
             shelfMark: string | null;
             /** @description Koha's acquisition_source of the item, or null (brief 026). */
             source: string | null;
+            /** @description Koha's statuses of the item, its _status, unchanged and in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). The frontend chooses the words. */
+            status: string[];
+            /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
+            checkoutCount: number;
+            /**
+             * Format: date
+             * @description Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2).
+             */
+            lastCheckout: string | null;
         };
         /** @description A search of the publisher list or the source list for one page (brief 026, part 3, rule 1). */
         CatalogueListSearch: {
@@ -3770,7 +3809,9 @@ export interface operations {
                      *           "isbn": "9780156012195",
                      *           "materialTypeName": "Book",
                      *           "copyCount": 2,
-                     *           "dateAdded": "2026-12-09"
+                     *           "lastModified": "2026-12-10T14:05:31+08:00",
+                     *           "checkoutCount": 7,
+                     *           "lastCheckout": "2026-12-11"
                      *         }
                      *       ]
                      *     }
@@ -3849,12 +3890,21 @@ export interface operations {
                      *         "name": "Chinese"
                      *       },
                      *       "binding": "paperback",
+                     *       "lastModified": "2026-12-10T14:05:31+08:00",
+                     *       "checkoutCount": 7,
+                     *       "lastCheckout": "2026-12-11",
                      *       "copies": [
                      *         {
                      *           "id": "17",
                      *           "barcode": "B000123",
                      *           "shelfMark": "851.486 8563:2",
-                     *           "source": "Book fair"
+                     *           "source": "Book fair",
+                     *           "status": [
+                     *             "checked_out",
+                     *             "on_hold"
+                     *           ],
+                     *           "checkoutCount": 7,
+                     *           "lastCheckout": "2026-12-11"
                      *         }
                      *       ]
                      *     }
@@ -4154,7 +4204,7 @@ export interface operations {
                      *       "source": "Book fair"
                      *     }
                      */
-                    "application/json": components["schemas"]["Copy"];
+                    "application/json": components["schemas"]["AddedCopy"];
                 };
             };
             /** @description The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. Only when every field has passed is Koha asked whether the source is in the source list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." */

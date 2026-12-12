@@ -2,7 +2,7 @@ namespace Minioasis.Application.Titles.Responses;
 
 /// <summary>
 /// One title in the titles list, the schema <c>TitleListEntry</c> of <c>contracts/minioasis.openapi.json</c>
-/// (brief 010, part 3).
+/// (briefs 010 and 027, part 3).
 /// </summary>
 public sealed record TitleListEntryResponse(
     string Id,
@@ -11,4 +11,6 @@ public sealed record TitleListEntryResponse(
     string? Isbn,
     string? MaterialTypeName,
     int CopyCount,
-    DateOnly? DateAdded);
+    DateTimeOffset? LastModified,
+    int CheckoutCount,
+    DateOnly? LastCheckout);

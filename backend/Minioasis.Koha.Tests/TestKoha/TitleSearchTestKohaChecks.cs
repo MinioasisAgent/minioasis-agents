@@ -62,7 +62,8 @@ public sealed class TitleSearchTestKohaChecks
         var first = whole.Titles[2];
         Assert.Equal(("Saint-Exupéry", "9780156012195", 2), (first.Author, first.Isbn, first.CopyCount));
         Assert.False(string.IsNullOrEmpty(first.MaterialTypeName));
-        Assert.NotNull(first.DateAdded);
+        Assert.NotNull(first.LastModified);
+        Assert.Equal((0, (DateOnly?)null), (first.CheckoutCount, first.LastCheckout));
 
         var pageOne = await SearchAsync(host, unique, 1, 2);
         Assert.Equal([poems, kopi], Ids(pageOne));

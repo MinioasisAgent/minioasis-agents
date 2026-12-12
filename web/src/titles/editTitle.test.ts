@@ -51,7 +51,20 @@ const record: TitleRecord = {
   subject: "",
   language: chinese,
   binding: "thread-bound",
-  copies: [{ id: "17", barcode: "B000123", shelfMark: null, source: null }],
+  lastModified: null,
+  checkoutCount: 0,
+  lastCheckout: null,
+  copies: [
+    {
+      id: "17",
+      barcode: "B000123",
+      shelfMark: null,
+      source: null,
+      status: ["available"],
+      checkoutCount: 0,
+      lastCheckout: null,
+    },
+  ],
 };
 
 const failed = (failure: Failure): Outcome<never> => ({ ok: false, failure });

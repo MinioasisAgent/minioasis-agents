@@ -20,7 +20,7 @@ public sealed class AddCopyUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Copy("42", " B000123 ", " 851.486 "));
 
-        Assert.Equal(new CopyResponse("17", "B000123", "851.486", null), result.Value);
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", "851.486", null), result.Value);
         Assert.Equal(["addCopy"], koha.Calls);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Equal(("B000123", "851.486"), (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark));
@@ -36,7 +36,7 @@ public sealed class AddCopyUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: " book FAIR "));
 
-        Assert.Equal(new CopyResponse("17", "B000123", null, "Book Fair"), result.Value);
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", null, "Book Fair"), result.Value);
         Assert.Equal(["findSource book FAIR", "addCopy"], koha.Calls);
         Assert.Equal("Book Fair", koha.SentCopy!.Source);
     }
@@ -147,6 +147,6 @@ public sealed class AddCopyUseCaseTests
         Assert.Equal(["addCopy"], koha.Calls);
     }
 
-    private static Task<ApplicationResult<CopyResponse>> AddAsync(FakeTitleKoha koha, AddCopyRequest request) =>
+    private static Task<ApplicationResult<CopyCreatedResponse>> AddAsync(FakeTitleKoha koha, AddCopyRequest request) =>
         new AddCopyUseCase(koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
 }

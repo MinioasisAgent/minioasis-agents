@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
 import { SaveBlockedLine } from "@/components/FormParts";
+import { formatCount } from "@/lib/paging";
+import { cn } from "@/lib/utils";
 import {
   changedFields,
   saveBlockedReason,
@@ -21,6 +23,7 @@ import {
 } from "./editTitle";
 import { updateCopy } from "./titleApi";
 import { copyCell } from "./titlePage";
+import { copyStatusText, lastCheckoutText } from "./usage";
 import {
   copyFieldOfFailure,
   newCopyRequest,
@@ -166,6 +169,7 @@ export function CopyListRow({
         <TableCell>{copyCell(copy.barcode)}</TableCell>
         <TableCell>{copyCell(copy.shelfMark)}</TableCell>
         <TableCell>{copyCell(copy.source)}</TableCell>
+        <CopyUsageCells copy={copy} />
         <TableCell className="text-right">
           <div className="inline-flex gap-2">
             <Button
@@ -282,6 +286,8 @@ export function CopyListRow({
             }}
           />
         </TableCell>
+        {/* Staff do not change these values, so they stay as they are. */}
+        <CopyUsageCells copy={copy} className="pt-3.5 align-top" />
         <TableCell className="text-right align-top whitespace-normal">
           <div className="inline-flex gap-2">
             <Button
@@ -303,11 +309,35 @@ export function CopyListRow({
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (
         <TableRow>
-          <TableCell colSpan={5} className="whitespace-normal">
+          <TableCell colSpan={8} className="whitespace-normal">
             <CopyEditFailure view={view} />
           </TableCell>
         </TableRow>
       )}
+    </>
+  );
+}
+
+/**
+ * A copy's status, checkouts, and last checkout (brief 027, part 2, step 1).
+ * They come from Koha and are never edited in Minioasis.
+ */
+function CopyUsageCells({
+  copy,
+  className,
+}: {
+  copy: Copy;
+  className?: string;
+}) {
+  return (
+    <>
+      <TableCell className={className}>{copyStatusText(copy.status)}</TableCell>
+      <TableCell className={cn("text-right tabular-nums", className)}>
+        {formatCount(copy.checkoutCount)}
+      </TableCell>
+      <TableCell className={cn("tabular-nums", className)}>
+        {lastCheckoutText(copy.lastCheckout)}
+      </TableCell>
     </>
   );
 }
