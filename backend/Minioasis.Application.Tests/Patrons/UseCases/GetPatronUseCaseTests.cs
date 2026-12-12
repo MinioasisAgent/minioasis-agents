@@ -76,6 +76,19 @@ public sealed class GetPatronUseCaseTests
     }
 
     [Fact]
+    public async Task Rule_030_2_the_status_uses_the_balance_in_koha_not_the_charges_owed()
+    {
+        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record));
+        var accounts = new FakePatronAccountGateway();
+        var standing = PatronStandings.Of(deposit: 50, accounts: accounts);
+        accounts.Account = FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(60m, 20m));
+
+        var result = await UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new PatronStatus(PatronState.Active, null, 40m, 50, null, null), result.Value!.Status);
+    }
+
+    [Fact]
     public async Task Rule_030_2_a_terminated_patron_is_terminated_whatever_the_expiration_and_the_balance()
     {
         var terminated = Record with

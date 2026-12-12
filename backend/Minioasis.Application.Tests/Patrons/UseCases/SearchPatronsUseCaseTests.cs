@@ -21,10 +21,11 @@ public sealed class SearchPatronsUseCaseTests
         new("EMPTY", "", 0m, IsStaff: false),
         new("S1", "Staff", 0m, IsStaff: true),
         new("S2", "Librarian", 0m, IsStaff: true),
+        new("D50", "Member", 0m, IsStaff: false, 12, Deposit: 50),
     ];
 
-    private static FoundPatron Patron(string id, string categoryCode, bool expired = false) =>
-        new(id, "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", categoryCode, PatronGender.Female, "2026-12-05", "2027-12-04", expired, "Pays in cash");
+    private static FoundPatron Patron(string id, string categoryCode, bool expired = false, bool terminated = false, decimal balance = 0m) =>
+        new(id, "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", categoryCode, PatronGender.Female, "2026-12-05", "2027-12-04", expired, "Pays in cash", terminated, balance);
 
     [Fact]
     public async Task Returns_the_total_and_each_patron_with_its_patron_type_name_in_the_order_of_the_gateway()
@@ -44,6 +45,28 @@ public sealed class SearchPatronsUseCaseTests
             ],
             result.Value.Patrons);
         Assert.Equal("tan mei", search.LastSearch!.Text);
+    }
+
+    [Theory]
+    [InlineData(49.99, false, false, PatronState.Active)]
+    [InlineData(50, false, false, PatronState.Suspended)]
+    [InlineData(80, false, false, PatronState.Suspended)]
+    [InlineData(0, false, true, PatronState.Terminated)]
+    [InlineData(80, false, true, PatronState.Terminated)]
+    [InlineData(80, true, true, PatronState.Terminated)]
+    public async Task Rule_030_2_the_status_comes_from_the_termination_the_balance_and_the_deposit_of_the_type(
+        decimal balance,
+        bool expired,
+        bool terminated,
+        PatronState state)
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(
+            1,
+            [Patron("7", "D50", expired, terminated, balance)]));
+
+        var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "tan");
+
+        Assert.Equal(state, Assert.Single(result.Value!.Patrons).State);
     }
 
     [Theory]
