@@ -62,6 +62,13 @@ public static class PatronErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidSearch =
         new("patrons.invalid_search", ApplicationErrorCategory.Validation);
 
+    /// <summary>A "from" date of the advanced search after its "to" date (brief 025, part 3): the same code, another detail.</summary>
+    public static readonly ApplicationErrorDefinition DatesReversed =
+        new("patrons.invalid_search", ApplicationErrorCategory.Validation)
+        {
+            Variant = "dates_reversed"
+        };
+
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("patrons.invalid_page", ApplicationErrorCategory.Validation);
 }

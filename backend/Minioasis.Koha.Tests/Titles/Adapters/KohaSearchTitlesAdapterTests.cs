@@ -4,6 +4,7 @@ using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
+using Minioasis.Application.Titles.Requests;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -165,6 +166,146 @@ public sealed class KohaSearchTitlesAdapterTests
         Assert.Equal(ListOutcome.AuthenticationFailed, (await SearchAsync(host, "", Page(1, 20))).Outcome);
         Assert.Empty(host.Api.Requests);
     }
+
+    [Fact]
+    public async Task Rules_025_1_and_2_join_every_filled_field_of_the_title_with_and_in_one_read()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
+        var search = Advanced(new TitleAdvancedSearchRequest
+        {
+            Title = "little prince",
+            Author = "Saint",
+            Isbn = "978-0",
+            Publisher = "50%",
+            MaterialTypeId = "BK",
+            DateAddedFrom = "2026-12-01",
+        });
+
+        var result = await AdvancedSearchAsync(host, search, Page(2, 20));
+
+        Assert.Equal([352, 90], result.Entries.Select(title => title.Id.Value));
+        Assert.Equal(2, result.Entries[0].Copies.Count);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(["items"], request.Headers.GetValues("x-koha-embed"));
+        var query = Query(request.Uri);
+        Assert.Equal(("2", "20", "-biblio_id"), (query["_page"], query["_per_page"], query["_order_by"]));
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [
+                      { "title": { "-like": "%little%" } },
+                      { "title": { "-like": "%prince%" } },
+                      { "author": { "-like": "%Saint%" } },
+                      { "isbn": { "-like": "%9780%" } },
+                      { "publisher": { "-like": "%50\\%%" } },
+                      { "item_type": "BK" },
+                      { "creation_date": { ">=": "2026-12-01" } }
+                    ] }
+                    """),
+                JsonNode.Parse(query["q"])),
+            query["q"]);
+    }
+
+    [Fact]
+    public async Task Rule_025_5_with_a_copy_field_reads_the_titles_of_the_page_again_by_number_with_every_copy()
+    {
+        const string Matching = """
+            [ {"biblio_id":352,"items":[{"item_id":8,"external_id":"B2"}]},
+              {"biblio_id":90,"items":[{"item_id":3,"external_id":"B21"}]} ]
+            """;
+        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(
+            request.RequestUri!.Query.Contains("-in", StringComparison.Ordinal)
+                ? KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)
+                : KohaResponses.Json(HttpStatusCode.OK, Matching)));
+        var search = Advanced(new TitleAdvancedSearchRequest
+        {
+            Title = "light",
+            CopyBarcode = "b2",
+            CopyShelfMark = "823 SAI",
+            CopySource = "Gift",
+            CopyStatus = "checked_out",
+        });
+
+        var result = await AdvancedSearchAsync(host, search, Page(3, 2));
+
+        Assert.Equal([352, 90], result.Entries.Select(title => title.Id.Value));
+        Assert.Equal([2, 0], result.Entries.Select(title => title.Copies.Count));
+        Assert.Equal(2, host.Api.Requests.Count);
+        var first = Query(host.Api.Requests[0].Uri);
+        Assert.Equal(("3", "2"), (first["_page"], first["_per_page"]));
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [
+                      { "title": { "-like": "%light%" } },
+                      { "items.external_id": { "-like": "%b2%" } },
+                      { "items.callnumber": { "-like": "%823%" } },
+                      { "items.callnumber": { "-like": "%SAI%" } },
+                      { "items.acquisition_source": { "-like": "%Gift%" } },
+                      { "items.checked_out_date": { "!=": null } }
+                    ] }
+                    """),
+                JsonNode.Parse(first["q"])),
+            first["q"]);
+        var second = Query(host.Api.Requests[1].Uri);
+        Assert.Equal(("1", "2", "-biblio_id"), (second["_page"], second["_per_page"], second["_order_by"]));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "biblio_id": { "-in": [352, 90] } }"""), JsonNode.Parse(second["q"])), second["q"]);
+        Assert.Equal(["items"], host.Api.Requests[1].Headers.GetValues("x-koha-embed"));
+    }
+
+    [Theory]
+    [InlineData("checked_out", """{ "items.checked_out_date": { "!=": null } }""")]
+    [InlineData("lost", """{ "items.lost_status": { "!=": 0 } }""")]
+    [InlineData("withdrawn", """{ "items.withdrawn": { "!=": 0 } }""")]
+    [InlineData("damaged", """{ "items.damaged_status": { "!=": 0 } }""")]
+    [InlineData("not_for_loan", """{ "items.not_for_loan_status": { "!=": 0 } }""")]
+    public async Task Rule_025_6_maps_each_copy_status_to_its_field_of_the_copy(string status, string condition)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        await AdvancedSearchAsync(host, Advanced(new TitleAdvancedSearchRequest { CopyStatus = status }), Page(1, 20));
+
+        var query = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(condition), query["-and"]![0]), query.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Rule_025_5_reads_nothing_more_when_no_title_meets_the_copy_fields()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        var result = await AdvancedSearchAsync(host, Advanced(new TitleAdvancedSearchRequest { CopyBarcode = "none" }), Page(1, 20));
+
+        Assert.True(result.IsListed);
+        Assert.Empty(result.Entries);
+        Assert.Single(host.Api.Requests);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Rule_025_5_a_failure_of_either_read_is_the_outcome(int failingRead)
+    {
+        var reads = 0;
+        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(
+            Interlocked.Increment(ref reads) == failingRead
+                ? KohaResponses.Json(HttpStatusCode.ServiceUnavailable, "{}")
+                : KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":352,"items":[]}]""")));
+
+        var result = await AdvancedSearchAsync(host, Advanced(new TitleAdvancedSearchRequest { CopySource = "Gift" }), Page(1, 20));
+
+        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+        Assert.Equal(failingRead, host.Api.Requests.Count);
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
+    private static TitleAdvancedSearch Advanced(TitleAdvancedSearchRequest request) =>
+        TitleAdvancedSearch.TryCreate(request, out var search) is null ? search! : throw new ArgumentException("Not a valid search.", nameof(request));
+
+    private static Task<ListGatewayResult<FoundTitle>> AdvancedSearchAsync(KohaTestHost host, TitleAdvancedSearch search, ListPage page) =>
+        host.Resolve<ISearchTitlesGateway>()
+            .SearchTitlesAsync(search, page, TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static TitleId Title(int id) =>
         TitleId.TryCreate(id, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(id));

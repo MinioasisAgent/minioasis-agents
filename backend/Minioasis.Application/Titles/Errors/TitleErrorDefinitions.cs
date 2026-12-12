@@ -15,6 +15,13 @@ public static class TitleErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidSearch =
         new("titles.invalid_search", ApplicationErrorCategory.Validation);
 
+    /// <summary>A "from" date of the advanced search after its "to" date (brief 025, part 3): the same code, another detail.</summary>
+    public static readonly ApplicationErrorDefinition DatesReversed =
+        new("titles.invalid_search", ApplicationErrorCategory.Validation)
+        {
+            Variant = "dates_reversed"
+        };
+
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("titles.invalid_page", ApplicationErrorCategory.Validation);
 

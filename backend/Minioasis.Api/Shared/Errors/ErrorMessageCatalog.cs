@@ -56,11 +56,14 @@ internal sealed class ErrorMessageCatalog
         return reader.ReadToEnd();
     }
 
-    /// <summary>The message of a client-visible error.</summary>
-    public ErrorMessage Get(string code) =>
-        messages.TryGetValue(code, out var message)
+    /// <summary>
+    /// The message of a client-visible error, by its code or, for a second message of a code, by its
+    /// <see cref="ApplicationErrorDefinition.MessageKey"/>.
+    /// </summary>
+    public ErrorMessage Get(string key) =>
+        messages.TryGetValue(key, out var message)
             ? message
-            : throw new InvalidOperationException($"No message exists for the error code {code}.");
+            : throw new InvalidOperationException($"No message exists for the error code {key}.");
 
     private static void CheckRegistry(
         ApplicationErrorRegistry registry,
@@ -72,6 +75,7 @@ internal sealed class ErrorMessageCatalog
             problems.Add("The registry is empty.");
         }
 
+        var categoryByCode = new Dictionary<string, ApplicationErrorCategory>(StringComparer.Ordinal);
         foreach (var definition in registry.Definitions)
         {
             if (definition is null)
@@ -82,13 +86,21 @@ internal sealed class ErrorMessageCatalog
             {
                 problems.Add("The registry holds a definition with a blank code.");
             }
+            else if (definition.Variant is not null && string.IsNullOrWhiteSpace(definition.Variant))
+            {
+                problems.Add($"The definition {definition.Code} has a blank variant.");
+            }
             else if (!Enum.IsDefined(definition.Category))
             {
                 problems.Add($"The definition {definition.Code} has an invalid category.");
             }
-            else if (!clientVisibleByCode.TryAdd(definition.Code, definition.IsClientVisible))
+            else if (!clientVisibleByCode.TryAdd(definition.MessageKey, definition.IsClientVisible))
             {
-                problems.Add($"The code {definition.Code} is defined more than once.");
+                problems.Add($"The code {definition.MessageKey} is defined more than once.");
+            }
+            else if (!categoryByCode.TryAdd(definition.Code, definition.Category) && categoryByCode[definition.Code] != definition.Category)
+            {
+                problems.Add($"The code {definition.Code} is defined with more than one category.");
             }
         }
     }

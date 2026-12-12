@@ -139,6 +139,21 @@ public sealed class ErrorMessageCatalogTests
             "The code things.down is defined more than once."
         },
         {
+            "duplicate variant",
+            [Visible, Visible with { Variant = "gone" }, Visible with { Variant = "gone" }],
+            "The code things.not_found#gone is defined more than once."
+        },
+        {
+            "blank variant",
+            [Visible, Visible with { Variant = " " }],
+            "The definition things.not_found has a blank variant."
+        },
+        {
+            "variant of another category",
+            [Visible, new ApplicationErrorDefinition("things.not_found", ApplicationErrorCategory.Conflict) { Variant = "taken" }],
+            "The code things.not_found is defined with more than one category."
+        },
+        {
             "invalid category",
             [Visible, new ApplicationErrorDefinition("things.odd", (ApplicationErrorCategory)99)],
             "The definition things.odd has an invalid category."
@@ -388,6 +403,45 @@ public sealed class ErrorMessageCatalogTests
 
         var message = catalog.Get(code);
         Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
+    [Theory]
+    [InlineData("patrons")]
+    [InlineData("titles")]
+    public void The_shipped_message_file_holds_both_details_of_invalid_search_of_brief_025(string feature)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        Assert.Equal(new ErrorMessage("Invalid search", "Type at most 100 characters."), catalog.Get($"{feature}.invalid_search"));
+        Assert.Equal(
+            new ErrorMessage("Invalid search", "The first date must not be after the second."),
+            catalog.Get($"{feature}.invalid_search#dates_reversed"));
+    }
+
+    [Fact]
+    public void Brief_025_gives_a_variant_of_a_code_its_own_message_and_requires_it()
+    {
+        var variant = Visible with
+        {
+            Variant = "gone"
+        };
+        const string json = """
+            {
+              "things.not_found": { "title": "Thing not found", "detail": "No thing {id}." },
+              "things.not_found#gone": { "title": "Thing not found", "detail": "The thing is gone." },
+              "teapot": { "title": "Teapot", "detail": "I am a teapot." }
+            }
+            """;
+
+        var catalog = ErrorMessageCatalog.Load(Registry(Visible, variant), [Teapot], json);
+
+        Assert.Equal(new ErrorMessage("Thing not found", "No thing {id}."), catalog.Get(Visible.MessageKey));
+        Assert.Equal(new ErrorMessage("Thing not found", "The thing is gone."), catalog.Get(variant.MessageKey));
+        var missing = Assert.Throws<InvalidOperationException>(() => ErrorMessageCatalog.Load(Registry(Visible, variant), [Teapot], ValidJson));
+        Assert.Contains("The client-visible error things.not_found#gone has no message.", missing.Message, StringComparison.Ordinal);
     }
 
     [Fact]

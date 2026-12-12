@@ -11,13 +11,15 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// Lists one page of the patrons, all of them or those found by card number, name, IC, or mobile number (brief 006,
-/// part 3; brief 016, part 3).
+/// Lists one page of the patrons, all of them, those found by card number, name, IC, or mobile number (brief 006,
+/// part 3; brief 016, part 3), or those that meet every filled field of the advanced search (brief 025, part 3).
 /// </summary>
 /// <remarks>
 /// The patron categories are read first, because a patron of a category of the category type "Staff" is never
 /// returned (brief 006, rule 3; brief 016, rule 4) and the patron type name comes from the same list (brief 006,
-/// rule 6). When that read fails, the search is not made, and nothing is returned in part (brief 006, rule 7).
+/// rule 6). When that read fails, the search is not made, and nothing is returned in part (brief 006, rule 7). An
+/// advanced search is ordered as a search with a text, and one with no field filled is the search with an empty text
+/// (brief 025, rule 3).
 /// </remarks>
 internal sealed class SearchPatronsUseCase(
     IListPatronCategoriesGateway categoriesGateway,
@@ -34,6 +36,20 @@ internal sealed class SearchPatronsUseCase(
         if (request.Text is null)
         {
             return Failure(PatronErrorDefinitions.InvalidRequest);
+        }
+
+        PatronAdvancedSearch? advanced = null;
+        if (request.Advanced is not null)
+        {
+            if (request.Text.Trim().Length > 0)
+            {
+                return Failure(PatronErrorDefinitions.InvalidRequest);
+            }
+
+            if (PatronAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
+            {
+                return Failure(error);
+            }
         }
 
         if (!PatronSearch.TryCreate(request.Text, out var search))
@@ -53,8 +69,14 @@ internal sealed class SearchPatronsUseCase(
         }
 
         var staffCodes = categories.Entries.Where(category => category.IsStaff).Select(category => category.Code).ToList();
-        var order = search.MatchesEveryPatron ? PatronOrder.NewestFirst : PatronOrder.ByName;
-        var result = await searchGateway.SearchPatronsAsync(search, staffCodes, order, page, cancellationToken);
+        var result = advanced is { IsEmpty: false }
+            ? await searchGateway.SearchPatronsAsync(advanced, staffCodes, PatronOrder.ByName, page, cancellationToken)
+            : await searchGateway.SearchPatronsAsync(
+                search,
+                staffCodes,
+                search.MatchesEveryPatron ? PatronOrder.NewestFirst : PatronOrder.ByName,
+                page,
+                cancellationToken);
         if (!result.IsListed)
         {
             return Failure(ListRules.ErrorOf(result.Outcome));

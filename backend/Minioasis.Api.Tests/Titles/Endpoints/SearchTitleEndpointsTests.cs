@@ -173,6 +173,86 @@ public sealed class SearchTitleEndpointsTests
         Assert.Empty(koha.Calls);
     }
 
+    [Fact]
+    public async Task Brief_025_every_field_of_advanced_reaches_the_advanced_search_of_koha()
+    {
+        var koha = new FakeTitleGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """
+            {"text":"","page":1,"pageSize":20,"advanced":{
+              "title":"prince","author":"saint","isbn":"978-0","publisher":"harcourt","materialTypeId":"BK",
+              "dateAddedFrom":"2026-12-01","dateAddedTo":null,"copyBarcode":"B2","copyShelfMark":"823","copySource":"Gift",
+              "copyStatus":"not_for_loan"}}
+            """);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(koha.Searches);
+        var search = Assert.Single(koha.AdvancedSearches).Search;
+        Assert.Equal(["prince", "saint", "9780", "harcourt", "B2", "823", "Gift"], search.Texts.Select(text => Assert.Single(text.Words)));
+        Assert.Equal(("BK", (DateOnly?)new DateOnly(2026, 12, 1), (DateOnly?)null), (search.MaterialTypeId, search.DateAdded.From, search.DateAdded.To));
+        Assert.Equal(CopyStatusFilter.NotForLoan, search.CopyStatus);
+    }
+
+    public static TheoryData<string, string> MalformedAdvancedBodies => new()
+    {
+        { "advanced a number", """{"text":"","page":1,"pageSize":20,"advanced":1}""" },
+        { "a field the contract does not name", """{"text":"","page":1,"pageSize":20,"advanced":{"subject":"cats"}}""" },
+        { "a field of the wrong type", """{"text":"","page":1,"pageSize":20,"advanced":{"copyBarcode":["B2"]}}""" },
+        { "a date that is not YYYY-MM-DD", """{"text":"","page":1,"pageSize":20,"advanced":{"dateAddedTo":"2026-12-1"}}""" },
+        { "a copy status outside the contract", """{"text":"","page":1,"pageSize":20,"advanced":{"copyStatus":"available"}}""" },
+        { "advanced with a text", """{"text":"prince","page":1,"pageSize":20,"advanced":{}}""" },
+    };
+
+    [Theory]
+    [MemberData(nameof(MalformedAdvancedBodies))]
+    public async Task Brief_025_returns_400_invalid_request_for_each_refused_advanced_without_calling_koha(string name, string body)
+    {
+        var koha = new FakeTitleGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, body);
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_request", "Invalid request", "The request must be a JSON object.");
+        Assert.True(koha.Calls.Count == 0, name);
+    }
+
+    [Fact]
+    public async Task Brief_025_returns_400_invalid_search_for_a_field_of_more_than_100_characters()
+    {
+        var koha = new FakeTitleGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, $$$"""{"text":"","page":1,"pageSize":20,"advanced":{"copyShelfMark":"{{{new string('a', 101)}}}"}}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_search", "Invalid search", "Type at most 100 characters.");
+        Assert.Empty(koha.Calls);
+    }
+
+    [Fact]
+    public async Task Brief_025_returns_400_invalid_search_with_the_new_detail_for_a_date_added_from_after_its_to()
+    {
+        var koha = new FakeTitleGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"text":"","page":1,"pageSize":20,"advanced":{"dateAddedFrom":"2026-12-02","dateAddedTo":"2026-12-01"}}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_search", "Invalid search", "The first date must not be after the second.");
+        Assert.Empty(koha.Calls);
+    }
+
+    [Fact]
+    public async Task Brief_025_masks_a_koha_failure_of_an_advanced_search()
+    {
+        var koha = new FakeTitleGateways();
+        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(ListOutcome.Unavailable));
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"text":"","page":1,"pageSize":20,"advanced":{"author":"Lat"}}""");
+
+        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
+    }
+
     private static ApiTestHostFactory HostWith(FakeTitleGateways koha) =>
         new(services =>
         {

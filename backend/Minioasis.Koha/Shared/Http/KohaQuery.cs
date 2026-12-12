@@ -1,3 +1,5 @@
+using Minioasis.Application.Shared.Models;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Minioasis.Koha.Shared.Http;
@@ -21,5 +23,29 @@ internal static class KohaQuery
             .Replace("%", @"\%", StringComparison.Ordinal)
             .Replace("_", @"\_", StringComparison.Ordinal);
         return new JsonObject { ["-like"] = $"%{escaped}%" };
+    }
+
+    /// <summary>
+    /// A condition that a date is from <see cref="SearchDateRange.From"/> to <see cref="SearchDateRange.To"/>, both
+    /// included, with <c>&gt;=</c> and <c>&lt;=</c> on the dates written as <c>YYYY-MM-DD</c> (brief 025, rule 2). A date
+    /// that is absent gives no comparison. Koha compares a plain date column such as <c>date_enrolled</c> or
+    /// <c>creation_date</c> in this way (test Koha, 26.11, 2026-12-11).
+    /// </summary>
+    public static JsonObject Between(SearchDateRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+
+        var condition = new JsonObject();
+        if (range.From is { } from)
+        {
+            condition[">="] = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        if (range.To is { } to)
+        {
+            condition["<="] = to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        return condition;
     }
 }

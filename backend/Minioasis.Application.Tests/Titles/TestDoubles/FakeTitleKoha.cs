@@ -54,6 +54,9 @@ internal sealed class FakeTitleKoha :
     /// <summary>The search and the page of every search, in order.</summary>
     public List<(TitleSearch Search, ListPage Page)> Searches { get; } = [];
 
+    /// <summary>The advanced searches of brief 025, in the order in which they were read.</summary>
+    public List<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = [];
+
     public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
 
     public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null));
@@ -144,6 +147,13 @@ internal sealed class FakeTitleKoha :
     {
         Calls.Add("searchTitles");
         Searches.Add((search, page));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
+    }
+
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
+    {
+        Calls.Add("searchTitlesAdvanced");
+        AdvancedSearches.Add((search, page));
         return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
     }
 

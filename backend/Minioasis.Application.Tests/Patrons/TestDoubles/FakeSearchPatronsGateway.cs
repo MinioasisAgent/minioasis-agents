@@ -16,6 +16,12 @@ internal sealed class FakeSearchPatronsGateway(SearchPatronsGatewayResult result
         get; private set;
     }
 
+    /// <summary>The last advanced search of brief 025.</summary>
+    public PatronAdvancedSearch? LastAdvancedSearch
+    {
+        get; private set;
+    }
+
     public IReadOnlyCollection<string>? LastExcludedCategoryCodes
     {
         get; private set;
@@ -40,6 +46,21 @@ internal sealed class FakeSearchPatronsGateway(SearchPatronsGatewayResult result
     {
         Interlocked.Increment(ref calls);
         LastSearch = search;
+        LastExcludedCategoryCodes = excludedCategoryCodes;
+        LastOrder = order;
+        LastPage = page;
+        return Task.FromResult(result);
+    }
+
+    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+        PatronAdvancedSearch search,
+        IReadOnlyCollection<string> excludedCategoryCodes,
+        PatronOrder order,
+        ListPage page,
+        CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        LastAdvancedSearch = search;
         LastExcludedCategoryCodes = excludedCategoryCodes;
         LastOrder = order;
         LastPage = page;

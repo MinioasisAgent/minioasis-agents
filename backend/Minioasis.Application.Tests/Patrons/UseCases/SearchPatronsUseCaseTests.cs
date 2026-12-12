@@ -200,6 +200,81 @@ public sealed class SearchPatronsUseCaseTests
         Assert.Equal("patrons.search", result.Error.Operation);
     }
 
+    [Fact]
+    public async Task Rule_025_3_an_advanced_search_goes_to_koha_by_name_with_the_staff_categories_excluded()
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "M3")]));
+
+        var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search).ExecuteAsync(
+            new SearchPatronsRequest(" ", 2, 10, new PatronAdvancedSearchRequest { AddressLine1 = "Ampang", DateEnrolledFrom = "2026-12-01" }),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal((1, "Patron 3"), (result.Value.Total, Assert.Single(result.Value.Patrons).PatronTypeName));
+        Assert.Null(search.LastSearch);
+        Assert.Equal(PatronTextField.AddressLine1, Assert.Single(search.LastAdvancedSearch!.Texts).Field);
+        Assert.Equal(new DateOnly(2026, 12, 1), search.LastAdvancedSearch.DateEnrolled.From);
+        Assert.Equal(PatronOrder.ByName, search.LastOrder);
+        Assert.Equal(["S1", "S2"], search.LastExcludedCategoryCodes!.Order(StringComparer.Ordinal));
+        Assert.Equal((2, 10), (search.LastPage!.Number, search.LastPage.Size));
+    }
+
+    [Fact]
+    public async Task Rule_025_3_an_advanced_search_with_no_field_filled_lists_every_patron_newest_first()
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+
+        var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search).ExecuteAsync(
+            new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { FirstName = "  ", Gender = null }),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(search.LastAdvancedSearch);
+        Assert.True(search.LastSearch!.MatchesEveryPatron);
+        Assert.Equal(PatronOrder.NewestFirst, search.LastOrder);
+    }
+
+    public static TheoryData<string, string, PatronAdvancedSearchRequest, string> RefusedAdvancedSearches => new()
+    {
+        { "advanced with a text", "tan", new PatronAdvancedSearchRequest { LastName = "Tan" }, "patrons.invalid_request" },
+        { "advanced, even empty, with a text", " tan ", new PatronAdvancedSearchRequest(), "patrons.invalid_request" },
+        { "a gender outside the contract", "", new PatronAdvancedSearchRequest { Gender = "other" }, "patrons.invalid_request" },
+        { "a date that is not YYYY-MM-DD", "", new PatronAdvancedSearchRequest { ExpiryDateTo = "2026-12-1" }, "patrons.invalid_request" },
+        { "a text of 101 characters", "", new PatronAdvancedSearchRequest { Email = new string('a', 101) }, "patrons.invalid_search" },
+        { "dates reversed", "", new PatronAdvancedSearchRequest { DateEnrolledFrom = "2026-12-02", DateEnrolledTo = "2026-12-01" }, "patrons.invalid_search" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedAdvancedSearches))]
+    public async Task Refuses_each_advanced_search_of_the_error_table_without_calling_koha(
+        string name, string text, PatronAdvancedSearchRequest advanced, string code)
+    {
+        var categories = new FakeListPatronCategoriesGateway(Categories);
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+
+        var result = await new SearchPatronsUseCase(categories, search).ExecuteAsync(
+            new SearchPatronsRequest(text, 1, 20, advanced),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(code == result.Error?.Definition.Code, name);
+        Assert.Equal("patrons.search", result.Error!.Operation);
+        Assert.Equal(0, categories.Calls + search.Calls);
+    }
+
+    [Theory]
+    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
+    public async Task A_failed_advanced_search_gives_its_error(ListOutcome outcome, string code)
+    {
+        var result = await new SearchPatronsUseCase(
+                new FakeListPatronCategoriesGateway(Categories),
+                new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Failed(outcome)))
+            .ExecuteAsync(new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { City = "Ipoh" }), TestContext.Current.CancellationToken);
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+    }
+
     private static Task<ApplicationResult<PatronSearchResponse>> ExecuteAsync(
         FakeListPatronCategoriesGateway categories,
         FakeSearchPatronsGateway search,
