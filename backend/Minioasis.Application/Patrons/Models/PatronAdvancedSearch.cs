@@ -14,6 +14,7 @@ public sealed class PatronAdvancedSearch
 {
     private PatronAdvancedSearch(
         string? cardNumber,
+        bool matchesNoPatron,
         IReadOnlyList<SearchTextCondition<PatronTextField>> texts,
         string? patronTypeId,
         string? groupId,
@@ -22,6 +23,7 @@ public sealed class PatronAdvancedSearch
         SearchDateRange expiryDate)
     {
         CardNumber = cardNumber;
+        MatchesNoPatron = matchesNoPatron;
         Texts = texts;
         PatronTypeId = patronTypeId;
         GroupId = groupId;
@@ -31,11 +33,20 @@ public sealed class PatronAdvancedSearch
     }
 
     /// <summary>
-    /// The card number that a patron's card number must equal, as brief 006, rule 2.1, matches it: when the box holds
-    /// ASCII digits only, they are taken without their leading zeros, so <c>0219</c> finds card <c>219</c>. Any other
-    /// text is taken as it is, so it finds only a card number that is exactly that text. <c>null</c> when not filled.
+    /// The card number that a patron's card number must equal, as brief 006, rule 2.1, matches it: the box's ASCII
+    /// digits without their leading zeros, so <c>0219</c> finds card <c>219</c>. <c>null</c> when the box is not filled,
+    /// and when it holds no such card number (<see cref="MatchesNoPatron"/>).
     /// </summary>
     public string? CardNumber
+    {
+        get;
+    }
+
+    /// <summary>
+    /// Whether the card number box is filled with a text that is not ASCII digits, or with zeros only. Such a text
+    /// matches no card (brief 006, rule 2.1), so the search matches no patron, whatever the other fields hold.
+    /// </summary>
+    public bool MatchesNoPatron
     {
         get;
     }
@@ -79,6 +90,7 @@ public sealed class PatronAdvancedSearch
     /// <summary>Whether no field is filled.</summary>
     public bool IsEmpty =>
         CardNumber is null
+        && !MatchesNoPatron
         && Texts.Count == 0
         && PatronTypeId is null
         && GroupId is null
@@ -131,10 +143,12 @@ public sealed class PatronAdvancedSearch
             return PatronErrorDefinitions.DatesReversed;
         }
 
+        var cardNumberDigits = cardNumber is not null && cardNumber.All(char.IsAsciiDigit) && cardNumber.TrimStart('0') is { Length: > 0 } number
+            ? number
+            : null;
         search = new PatronAdvancedSearch(
-            cardNumber is not null && cardNumber.All(char.IsAsciiDigit) && cardNumber.TrimStart('0') is { Length: > 0 } number
-                ? number
-                : cardNumber,
+            cardNumberDigits,
+            cardNumber is not null && cardNumberDigits is null,
             [
                 .. texts.Where(text => text.Text is not null)
                     .Select(text => new SearchTextCondition<PatronTextField>(text.Field, AdvancedSearchInput.Words(text.Text!))),

@@ -234,6 +234,24 @@ public sealed class SearchPatronsUseCaseTests
         Assert.Equal(PatronOrder.NewestFirst, search.LastOrder);
     }
 
+    [Theory]
+    [InlineData("A12")]
+    [InlineData("000")]
+    public async Task Rule_025_1_a_card_number_box_that_is_not_ascii_digits_gives_an_empty_page_without_calling_koha(string cardNumber)
+    {
+        var categories = new FakeListPatronCategoriesGateway(Categories);
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "M3")]));
+
+        var result = await new SearchPatronsUseCase(categories, search).ExecuteAsync(
+            new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { CardNumber = cardNumber, City = "Ipoh" }),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(0, result.Value.Total);
+        Assert.Empty(result.Value.Patrons);
+        Assert.Equal(0, categories.Calls + search.Calls);
+    }
+
     public static TheoryData<string, string, PatronAdvancedSearchRequest, string> RefusedAdvancedSearches => new()
     {
         { "advanced with a text", "tan", new PatronAdvancedSearchRequest { LastName = "Tan" }, "patrons.invalid_request" },

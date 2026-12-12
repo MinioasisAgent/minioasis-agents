@@ -83,11 +83,36 @@ public sealed class PatronAdvancedSearchTests
     [Theory]
     [InlineData("219", "219")]
     [InlineData("000219", "219")]
-    [InlineData("0", "0")]
-    [InlineData("A12", "A12")]
     public void A_card_number_of_digits_loses_its_leading_zeros_as_in_brief_006(string box, string expected)
     {
-        Assert.Equal(expected, Create(new PatronAdvancedSearchRequest { CardNumber = box }).CardNumber);
+        var search = Create(new PatronAdvancedSearchRequest { CardNumber = box });
+
+        Assert.Equal(expected, search.CardNumber);
+        Assert.False(search.MatchesNoPatron);
+    }
+
+    [Theory]
+    [InlineData("A12")]
+    [InlineData("12A")]
+    [InlineData("12 34")]
+    [InlineData("１２")]
+    [InlineData("0")]
+    [InlineData("000")]
+    public void A_card_number_box_that_is_not_ascii_digits_without_leading_zeros_matches_no_patron_as_in_brief_006(string box)
+    {
+        var search = Create(new PatronAdvancedSearchRequest { CardNumber = box, City = "Ipoh" });
+
+        Assert.True(search.MatchesNoPatron);
+        Assert.Null(search.CardNumber);
+        Assert.False(search.IsEmpty);
+    }
+
+    [Fact]
+    public void A_card_number_box_that_is_too_long_is_refused_before_it_matches_no_patron()
+    {
+        var request = new PatronAdvancedSearchRequest { CardNumber = new string('A', 101) };
+
+        Assert.Same(PatronErrorDefinitions.InvalidSearch, PatronAdvancedSearch.TryCreate(request, out _));
     }
 
     [Theory]

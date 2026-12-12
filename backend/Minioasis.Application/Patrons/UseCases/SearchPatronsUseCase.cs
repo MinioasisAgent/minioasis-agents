@@ -19,7 +19,8 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// returned (brief 006, rule 3; brief 016, rule 4) and the patron type name comes from the same list (brief 006,
 /// rule 6). When that read fails, the search is not made, and nothing is returned in part (brief 006, rule 7). An
 /// advanced search is ordered as a search with a text, and one with no field filled is the search with an empty text
-/// (brief 025, rule 3).
+/// (brief 025, rule 3). An advanced search whose card number box can match no card gives an empty page with a total
+/// of 0, without a call to Koha (brief 025, rule 1; brief 006, rule 2.1).
 /// </remarks>
 internal sealed class SearchPatronsUseCase(
     IListPatronCategoriesGateway categoriesGateway,
@@ -60,6 +61,11 @@ internal sealed class SearchPatronsUseCase(
         if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
         {
             return Failure(PatronErrorDefinitions.InvalidPage);
+        }
+
+        if (advanced is { MatchesNoPatron: true })
+        {
+            return ApplicationResult<PatronSearchResponse>.Success(new PatronSearchResponse(0, []));
         }
 
         var categories = await categoriesGateway.ListPatronCategoriesAsync(cancellationToken);

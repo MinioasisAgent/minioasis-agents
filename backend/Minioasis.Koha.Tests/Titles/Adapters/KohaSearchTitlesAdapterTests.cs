@@ -183,6 +183,7 @@ public sealed class KohaSearchTitlesAdapterTests
 
         var result = await AdvancedSearchAsync(host, search, Page(2, 20));
 
+        Assert.True(result.IsListed);
         Assert.Equal([352, 90], result.Entries.Select(title => title.Id.Value));
         Assert.Equal(2, result.Entries[0].Copies.Count);
         var request = Assert.Single(host.Api.Requests);
@@ -228,6 +229,7 @@ public sealed class KohaSearchTitlesAdapterTests
 
         var result = await AdvancedSearchAsync(host, search, Page(3, 2));
 
+        Assert.True(result.IsListed);
         Assert.Equal([352, 90], result.Entries.Select(title => title.Id.Value));
         Assert.Equal([2, 0], result.Entries.Select(title => title.Copies.Count));
         Assert.Equal(2, host.Api.Requests.Count);
