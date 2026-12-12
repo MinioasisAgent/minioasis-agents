@@ -589,11 +589,27 @@ public sealed class PatronEndpointsTests
                   "gender": "female", "ic": "900101011234", "mobile": "012-345 6789", "email": "meiling@example.com",
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
                   "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
-                  "expired": false
+                  "expired": false, "nextPatronTypeId": null, "nextPatronTypeFrom": null
                 }
                 """),
             JsonNode.Parse(body.GetRawText())));
         Assert.Equal(42, koha.LastPatronId!.Value);
+    }
+
+    [Fact]
+    public async Task Rule_029_8_the_record_names_a_type_booked_from_a_later_day()
+    {
+        await using var factory = HostWith(new FakePatronGateways
+        {
+            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+                "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
+                Expired: false, NextPatronTypeId: "M5", NextPatronTypeFrom: new DateOnly(2027, 6, 30))),
+        });
+
+        using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
+
+        var body = await ReadJsonAsync(response);
+        Assert.Equal(("M5", "2027-06-30"), (body.GetProperty("nextPatronTypeId").GetString(), body.GetProperty("nextPatronTypeFrom").GetString()));
     }
 
     [Theory]
@@ -612,7 +628,7 @@ public sealed class PatronEndpointsTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadJsonAsync(response);
-        Assert.Equal(20, body.EnumerateObject().Count());
+        Assert.Equal(22, body.EnumerateObject().Count());
         Assert.Equal(expected, body.GetProperty("gender").GetString());
         Assert.All(
             body.EnumerateObject().Where(property => property.Name is not ("id" or "lastName" or "gender" or "expired")),

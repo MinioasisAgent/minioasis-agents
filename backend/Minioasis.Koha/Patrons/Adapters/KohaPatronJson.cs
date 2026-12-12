@@ -32,7 +32,18 @@ internal static class KohaPatronJson
     };
 
     /// <summary>The value of the first extended attribute of the type <c>IC</c>, or <c>null</c>.</summary>
-    public static string? Ic(JsonElement patron)
+    public static string? Ic(JsonElement patron) => AttributeValue(patron, KohaPatronAttributeTypes.Ic);
+
+    /// <summary>
+    /// The booked patron type of the first extended attribute of the type <c>NEXT_TYPE</c>, or <c>null</c> when there is
+    /// none or its value cannot be read (brief 029, rule 9).
+    /// </summary>
+    public static (string PatronTypeId, DateOnly From)? NextType(JsonElement patron) =>
+        KohaNextTypeValue.TryParse(AttributeValue(patron, KohaPatronAttributeTypes.NextType), out var patronTypeId, out var from)
+            ? (patronTypeId, from)
+            : null;
+
+    private static string? AttributeValue(JsonElement patron, string type)
     {
         if (!patron.TryGetProperty(ExtendedAttributes, out var attributes) || attributes.ValueKind != JsonValueKind.Array)
         {
@@ -41,7 +52,7 @@ internal static class KohaPatronJson
 
         foreach (var attribute in attributes.EnumerateArray())
         {
-            if (attribute.ValueKind == JsonValueKind.Object && Text(attribute, "type") == KohaPatronAttributeTypes.Ic)
+            if (attribute.ValueKind == JsonValueKind.Object && Text(attribute, "type") == type)
             {
                 return Text(attribute, "value");
             }

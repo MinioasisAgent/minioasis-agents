@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_026()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_029()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -91,6 +91,12 @@ public sealed class ApplicationErrorRegistryTests
             ["loans.refused"] = ApplicationErrorCategory.Conflict,
             ["loans.reserved"] = ApplicationErrorCategory.Conflict,
             ["loans.too_many"] = ApplicationErrorCategory.Conflict,
+            ["membership.changed"] = ApplicationErrorCategory.Conflict,
+            ["membership.credit_exceeds_fee"] = ApplicationErrorCategory.Conflict,
+            ["membership.expired"] = ApplicationErrorCategory.Conflict,
+            ["membership.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["membership.not_an_upgrade"] = ApplicationErrorCategory.Conflict,
+            ["membership.type_booked"] = ApplicationErrorCategory.Conflict,
             ["patrons.ic_already_registered"] = ApplicationErrorCategory.Conflict,
             ["patrons.invalid_address"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_chinese_name"] = ApplicationErrorCategory.Validation,

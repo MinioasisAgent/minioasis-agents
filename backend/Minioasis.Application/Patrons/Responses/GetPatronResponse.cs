@@ -10,6 +10,11 @@ namespace Minioasis.Application.Patrons.Responses;
 /// The library system's own value of whether the membership has expired, never computed from the expiry date (brief
 /// 017, rule 1).
 /// </param>
+/// <param name="NextPatronTypeId">
+/// The patron type booked at a renewal (brief 029, rule 8), or null when none is booked or the stored booking cannot be
+/// read.
+/// </param>
+/// <param name="NextPatronTypeFrom">The day the booked type starts, or null with <paramref name="NextPatronTypeId"/>.</param>
 public sealed record GetPatronResponse(
     string Id,
     string? CardNumber,
@@ -30,4 +35,6 @@ public sealed record GetPatronResponse(
     string? Postcode,
     string? Country,
     string? Note,
-    bool Expired);
+    bool Expired,
+    string? NextPatronTypeId = null,
+    DateOnly? NextPatronTypeFrom = null);
