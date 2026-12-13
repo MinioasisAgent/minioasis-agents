@@ -53,7 +53,7 @@ Each brief describes what its feature does; the code and `docs/running.md` say h
 
 ## Next
 
-- Brief 025, advanced search and fitted column widths, is accepted and is built next. The feature after it is the maintainer's choice (`docs/ROADMAP.md`).
+- Briefs 031 (lost copies and the price of a copy), 032 (ISBN, series, tags, several languages, and list entries), 033 (catalogue lists: series, tags, rename, and removal), and 034 (history page and timestamps) are drafts that wait for the maintainer's acceptance. Their build order is 031, 032, 033, then 034. Before their test Koha checks, the maintainer makes their Koha settings (`koha-config.md`).
 
 ## Recent decisions
 
