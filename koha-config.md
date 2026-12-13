@@ -92,7 +92,7 @@ All rows are in Administration, Circulation and fine rules.
 
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
-| System preferences `CataloguingLog`, `IssueLog`, `ReturnLog`, and `RenewalLog` | Log | Koha writes a row of its log for each change of a title or copy, each loan, each return, and each renewal. The page "History" shows these rows. | Brief 034 |
+| System preferences `CataloguingLog`, `IssueLog`, `ReturnLog`, and `RenewalLog` | Log | Koha writes a row of its log for each change of a title or copy, each loan, each return, and each renewal. The page "History" shows these rows. On the test Koha, `RenewalLog` is off. | Brief 034 |
 
 ## Koha's server
 
