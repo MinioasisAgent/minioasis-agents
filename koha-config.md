@@ -56,6 +56,8 @@ All rows are in Administration, Circulation and fine rules.
 | The rules of a patron type | Set only in Minioasis. No rule for a single library and no rule for a single item type. | Minioasis sets and shows a type's rules for all libraries and all item types. A narrower rule overrides them in Koha without showing in Minioasis, and a rule for one item type stops the book limit from being a total. | Brief 004 |
 | "Total current checkouts allowed" | Empty at every level | Koha refuses a loan when a patron's loans reach this number, whatever the type's book limit is. Minioasis can neither set nor show it. | Brief 004 |
 | The default rule (all libraries, all patron categories, all item types) | It exists, with "Current checkouts allowed", a loan period in days, "Holds allowed (total)" 5, "Holds per record (count)" 1, and "Holds pickup period (day)" empty | Koha applies it to a patron type whose limits show "Not set" in Minioasis. Without "Current checkouts allowed" or "Holds allowed (total)", a patron of such a type cannot borrow or reserve. Its fine grace period, overdue fines cap, hard due date, and "No renewal before" apply to every type, because Minioasis does not set them. Minioasis's fine estimate reads the grace period and the cap. | Briefs 004, 022, 023 |
+| "Cap fine at replacement price" in the default rule | Ticked | Koha then charges a late book's fine up to the copy's price and no more. Minioasis's estimate applies the same limit. Minioasis does not set this rule for a patron type, so the default rule applies to every type. | Brief 031 |
+| System preference `useDefaultReplacementCost` | Don't use | With it on, Koha caps the fine of a copy without a price at its item type's default cost, which Minioasis's estimate does not do. | Brief 031 |
 | The fine amount of each patron type | Never changed once set | Koha charges the rate that applies on the day of the return, so a change would alter the fine of every book on loan. Minioasis therefore locks it. | Brief 028 |
 
 ## Returns, fines, and reservations
@@ -81,9 +83,16 @@ All rows are in Administration, Circulation and fine rules.
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
 | Koha's MARC flavour (system preference `marcflavour`) | MARC 21 | Minioasis writes each title as a MARC 21 record. | Brief 013 |
-| Item types (Administration, Item types) | One item type for each material type, such as Book and Magazine | Staff choose a title's material type from this list. With none, staff cannot add a title. | Brief 013 |
+| Item types (Administration, Item types) | One item type for each material type, such as Book and Magazine. The maintainer adds a new one here when the library needs it. | Staff choose a title's material type from this list. With none, staff cannot add a title. Koha's REST API can only read item types, so Minioasis cannot add or rename one (the maintainer's decision of 2026-12-13). | Brief 013 |
 | Authorised value category `LANG` (Administration, Authorized values) | Only the languages that the library holds, each with its MARC language code as the value, such as `chi` with the description "Chinese" | Staff choose a title's language from this list. Koha installs about 490 languages, so the maintainer deletes those that the library does not need. | Brief 013 |
-| Vendors of the type `Publisher` and of the type `Source` (Acquisitions, Vendors) | Staff keep them on the page "Catalogue lists". The maintainer does not edit them in Koha. | Minioasis keeps the publisher and source lists as Koha vendors. A vendor of another type never appears in Minioasis. | Brief 026 |
+| Vendors of the types `Publisher`, `Source`, `Series`, and `Tag` (Acquisitions, Vendors) | Staff keep them on the page "Catalogue lists". The maintainer does not edit them in Koha. | Minioasis keeps these four lists as Koha vendors, and titles and copies hold a vendor's number. A vendor of another type never appears in Minioasis. | Briefs 026, 032, 033 |
+| Koha to MARC mapping (Administration, Koha to MARC mapping), default framework | `biblioitems.collectiontitle` mapped to `690 $a` | Titles hold their tags in `690 $a`, which no column of Koha holds by default. With the mapping, Koha copies the tags into `collection_title`, where Minioasis can find the titles that use a tag. Without it, a search by tag finds nothing, and a tag in use can be removed. | Briefs 032, 033 |
+
+## History
+
+| What is needed | Value | Why | Needed by |
+| --- | --- | --- | --- |
+| System preferences `CataloguingLog`, `IssueLog`, `ReturnLog`, and `RenewalLog` | Log | Koha writes a row of its log for each change of a title or copy, each loan, each return, and each renewal. The page "History" shows these rows. On the test Koha, `RenewalLog` is off. | Brief 034 |
 
 ## Koha's server
 
@@ -105,7 +114,7 @@ Minioasis works with any value of these settings, and the maintainer chooses.
 | `CircConfirmItemParts` | On: a book with accompanying materials is refused. |
 | `AllowMultipleIssuesOnABiblio` | Off: a patron cannot borrow a second copy of a title. |
 | `AutoReturnCheckedOutItems` | On: a book on loan to another patron is returned from that patron and lent. Off: it is refused. |
-| `IssueLostItem` | `confirm` or `block`: a lost book is refused. `alert` or `nothing`: it is lent. |
+| `IssueLostItem` | `confirm` or `block`: a lost book is refused. `alert` or `nothing`: it is lent, and Koha clears its lost status. |
 | `OverduesBlockCirc` | `block` or `confirmation`: a patron with an overdue book is refused a loan. |
 | `OverduesBlockRenewing` | `block`: every renewal is refused while the patron has an overdue book. |
 | `RestrictionBlockRenewing` | On: every renewal is refused while the patron has a restriction. |
