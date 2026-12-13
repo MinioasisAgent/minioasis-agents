@@ -3,7 +3,7 @@
 
 # 034 — History page and timestamps
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature only reads from Koha. It needs one more Koha setting, `RenewalLog`, which the maintainer turns on.
 - **Changes data in Koha:** no
 - **Related:** It adds a page to the sidebar group "Circulation" (briefs 008 and 023). It changes the title's page (briefs 013 and 027), the patron's summary card (briefs 020 and 024), "Books on loan" (brief 007), and the lists of brief 022.
