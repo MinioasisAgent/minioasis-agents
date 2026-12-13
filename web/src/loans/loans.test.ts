@@ -24,6 +24,7 @@ const loan: Loan = {
   dueDate: "2026-12-23",
   overdue: false,
   renewals: 1,
+  lost: false,
 };
 
 const problem = (status: number, code: string): Failure => ({
@@ -155,6 +156,7 @@ describe("Books on loan", () => {
       dueDate: "2026-11-15",
       overdue: true,
       renewals: 0,
+      lost: false,
     };
 
     expect(loanRows([loan, later], 2)).toEqual([
@@ -167,7 +169,6 @@ describe("Books on loan", () => {
         checkoutDate: "2026-12-09",
         dueDate: "2026-12-23",
         renewals: "1 of 2",
-        overdue: false,
         state: "On loan",
         loan,
       },
@@ -180,7 +181,6 @@ describe("Books on loan", () => {
         checkoutDate: "2026-11-01",
         dueDate: "2026-11-15",
         renewals: "0 of 2",
-        overdue: true,
         state: "Overdue",
         loan: later,
       },
@@ -194,6 +194,11 @@ describe("Books on loan", () => {
       title: dash,
       barcode: dash,
     });
+  });
+
+  test("a late loan whose copy counts as lost shows Lost in place of Overdue (brief 031, part 2, step 5)", () => {
+    const [row] = loanRows([{ ...loan, overdue: true, lost: true }], 2);
+    expect(row?.state).toBe("Lost");
   });
 
   test("takes the state from the API's overdue flag, whatever the dates say", () => {
@@ -220,5 +225,6 @@ describe("the answers of the contract", () => {
   test("a list without the patron type's renewal limit, or a loan without its renewals, is no usable answer", () => {
     expect(isPatronLoans({ loans: [loan] })).toBe(false);
     expect(isLoan({ ...loan, renewals: undefined })).toBe(false);
+    expect(isLoan({ ...loan, lost: undefined })).toBe(false);
   });
 });

@@ -114,7 +114,7 @@ export function deleteTitle(id: string): Promise<Outcome<undefined>> {
   );
 }
 
-/** Changes the barcode and shelf mark of the copy `copyId` (brief 014, part 2, step 4). */
+/** Changes the barcode, shelf mark, source, and price of the copy `copyId` (brief 014, part 2, step 4). */
 export function updateCopy(
   titleId: string,
   copyId: string,
@@ -138,6 +138,34 @@ export function deleteCopy(
   return settle(
     () =>
       api.DELETE("/api/v1/titles/{id}/copies/{copyId}", {
+        params: { path: { id: titleId, copyId } },
+      }),
+    isNoContent,
+  );
+}
+
+/** Marks the copy `copyId` as lost (brief 031, part 2, step 2). Marking a lost copy again changes nothing. */
+export function markCopyLost(
+  titleId: string,
+  copyId: string,
+): Promise<Outcome<undefined>> {
+  return settle(
+    () =>
+      api.POST("/api/v1/titles/{id}/copies/{copyId}/lost", {
+        params: { path: { id: titleId, copyId } },
+      }),
+    isNoContent,
+  );
+}
+
+/** Marks the lost copy `copyId` as found (brief 031, part 2, step 3). Marking a copy that is not lost changes nothing. */
+export function markCopyFound(
+  titleId: string,
+  copyId: string,
+): Promise<Outcome<undefined>> {
+  return settle(
+    () =>
+      api.DELETE("/api/v1/titles/{id}/copies/{copyId}/lost", {
         params: { path: { id: titleId, copyId } },
       }),
     isNoContent,

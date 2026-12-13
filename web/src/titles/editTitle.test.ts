@@ -21,6 +21,7 @@ import {
   barcodeMessage,
   newCopyRequest,
   newTitleRequest,
+  priceMessage,
   shelfMarkMessage,
   titleFormProblems,
 } from "./titleForm";
@@ -60,6 +61,7 @@ const record: TitleRecord = {
       barcode: "B000123",
       shelfMark: null,
       source: null,
+      price: null,
       status: ["available"],
       checkoutCount: 0,
       lastCheckout: null,
@@ -205,21 +207,22 @@ test("Save changes sends the form to PUT /api/v1/titles/{id}; an emptied field i
 });
 
 test("an empty Barcode of a copy's edit shows 'Scan or type a barcode.'; the other checks are those of a copy (step 4)", () => {
-  expect(copyEditProblems("  ", "")).toEqual({
+  expect(copyEditProblems("  ", "", "")).toEqual({
     barcode: scanOrTypeBarcodeMessage,
   });
-  expect(copyEditProblems("B".repeat(33), "S".repeat(256))).toEqual({
+  expect(copyEditProblems("B".repeat(33), "S".repeat(256), "0")).toEqual({
     barcode: barcodeMessage,
     shelfMark: shelfMarkMessage,
+    price: priceMessage,
   });
-  expect(copyEditProblems("B000124", "")).toEqual({});
+  expect(copyEditProblems("B000124", "", "")).toEqual({});
 });
 
-test("a copy's Save sends the barcode and shelf mark to PUT .../copies/{copyId}; an empty shelf mark and no source are left out, which clears the source (step 4, and brief 026, part 3, rule 5)", async () => {
+test("a copy's Save sends the barcode and shelf mark to PUT .../copies/{copyId}; an empty shelf mark, no source, and no price are left out, which clears the source and the price (step 4, brief 026, part 3, rule 5, and brief 031, part 3, rule 1)", async () => {
   client.PUT.mockResolvedValue(noContent());
 
   expect(
-    await updateCopy("42", "17", newCopyRequest("B000124", " ", "")),
+    await updateCopy("42", "17", newCopyRequest("B000124", " ", "", " ")),
   ).toEqual({
     ok: true,
     data: undefined,

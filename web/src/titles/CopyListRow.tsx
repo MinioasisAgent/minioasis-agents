@@ -21,8 +21,9 @@ import {
   copyEditView,
   type CopyEditView,
 } from "./editTitle";
+import { lostButtonOf } from "./lostCopy";
 import { updateCopy } from "./titleApi";
-import { copyCell } from "./titlePage";
+import { copyCell, priceCell, priceFieldValue } from "./titlePage";
 import { copyStatusText, lastCheckoutText } from "./usage";
 import {
   copyFieldOfFailure,
@@ -30,15 +31,20 @@ import {
   type CopyRowPart,
 } from "./titleForm";
 
-type CopyField = "barcode" | "shelfMark";
+type CopyField = "barcode" | "shelfMark" | "price";
 
-const copyFields: readonly CopyRowPart[] = ["barcode", "shelfMark", "source"];
+const copyFields: readonly CopyRowPart[] = [
+  "barcode",
+  "shelfMark",
+  "source",
+  "price",
+];
 
 /**
  * What Enter does in a copy's edit (brief 014, part 2, step 4). A barcode
  * scanner sends Enter after each scan, so Enter in Barcode moves the focus to
  * Shelf mark and saves nothing: staff may still have the shelf mark to
- * correct. Enter in Shelf mark, where staff type, saves the copy.
+ * correct. Enter in Shelf mark or Price, where staff type, saves the copy.
  */
 export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
   return field === "barcode" ? "move-to-shelf-mark" : "save";
@@ -46,9 +52,11 @@ export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
 
 /**
  * One row of the list "Copies" (brief 013, part 2, step 10), with "Edit" and
- * "Remove" (brief 014, part 2, steps 4 and 5). "Edit" turns the row into
- * Barcode and Shelf mark fields and the Source box (brief 026, part 2,
- * step 8) with "Save" and "Cancel", which follow FE-007
+ * "Remove" (brief 014, part 2, steps 4 and 5), and "Mark lost" or "Found"
+ * (brief 031, part 2, steps 2 and 3). "Edit" turns the row into
+ * Barcode and Shelf mark fields, the Source box (brief 026, part 2,
+ * step 8), and the Price field (brief 031, part 2, step 1) with "Save" and
+ * "Cancel", which follow FE-007
  * as an edit form (brief 015, part 2, step 6). A failure is shown
  * under the row, which keeps what staff typed. Each row keeps its own edit,
  * so a reload of the list leaves the edits of other rows as they are.
@@ -59,6 +67,8 @@ export function CopyListRow({
   copy,
   onSaved,
   onRemove,
+  onMarkLost,
+  onFound,
 }: {
   /** The row's number in the list, shown under "#" (brief 019, part 2, step 11). */
   number: number;
@@ -68,6 +78,10 @@ export function CopyListRow({
   onSaved: () => void;
   /** Called when staff choose "Remove", so that the section asks first. */
   onRemove: () => void;
+  /** Called when staff choose "Mark lost", so that the section asks first. */
+  onMarkLost: () => void;
+  /** Called when staff choose "Found", which asks nothing (brief 031, decision 3). */
+  onFound: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   // The copy's values when the edit started, and what staff typed since.
@@ -75,6 +89,7 @@ export function CopyListRow({
     barcode: "",
     shelfMark: "",
     source: "",
+    price: "",
   });
   const [values, setValues] = useState(saved);
   // The fields that staff have changed, which show their messages (FE-007).
@@ -108,6 +123,7 @@ export function CopyListRow({
       barcode: copy.barcode ?? "",
       shelfMark: copy.shelfMark ?? "",
       source: copy.source ?? "",
+      price: priceFieldValue(copy.price),
     };
     setSaved(start);
     setValues(start);
@@ -124,7 +140,11 @@ export function CopyListRow({
     setView({ kind: "none" });
   }
 
-  const allProblems = copyEditProblems(values.barcode, values.shelfMark);
+  const allProblems = copyEditProblems(
+    values.barcode,
+    values.shelfMark,
+    values.price,
+  );
   const changed = changedFields(copyFields, values, saved);
   const formKind: FormKind = { kind: "edit", changed: changed.size > 0 };
   const blockedReason = saveBlockedReason(formKind, allProblems);
@@ -142,7 +162,12 @@ export function CopyListRow({
     const outcome = await updateCopy(
       titleId,
       copy.id,
-      newCopyRequest(values.barcode, values.shelfMark, values.source),
+      newCopyRequest(
+        values.barcode,
+        values.shelfMark,
+        values.source,
+        values.price,
+      ),
     );
     sendingNow.current = false;
     if (!mounted.current) {
@@ -163,12 +188,16 @@ export function CopyListRow({
   }
 
   if (!editing) {
+    const lostButton = lostButtonOf(copy.status);
     return (
       <TableRow>
         <TableCell>{number}</TableCell>
         <TableCell>{copyCell(copy.barcode)}</TableCell>
         <TableCell>{copyCell(copy.shelfMark)}</TableCell>
         <TableCell>{copyCell(copy.source)}</TableCell>
+        <TableCell className="text-right tabular-nums">
+          {priceCell(copy.price)}
+        </TableCell>
         <CopyUsageCells copy={copy} />
         <TableCell className="text-right">
           <div className="inline-flex gap-2">
@@ -180,6 +209,26 @@ export function CopyListRow({
             >
               Edit
             </Button>
+            {lostButton === "mark-lost" && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Mark lost: copy ${copyCell(copy.barcode)}`}
+                onClick={onMarkLost}
+              >
+                Mark lost
+              </Button>
+            )}
+            {lostButton === "found" && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Found: copy ${copyCell(copy.barcode)}`}
+                onClick={onFound}
+              >
+                Found
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -214,7 +263,14 @@ export function CopyListRow({
           // A barcode field is 320px wide (brief 015, part 2, step 2), so
           // that its column fits it, and narrows with a narrowed column
           // (FE-009).
-          className={name === "barcode" ? "w-80 max-w-full" : undefined}
+          className={
+            name === "barcode"
+              ? "w-80 max-w-full"
+              : name === "price"
+                ? "w-32 max-w-full"
+                : undefined
+          }
+          inputMode={name === "price" ? "decimal" : undefined}
           value={values[name]}
           // While a request runs, the field keeps what was sent.
           readOnly={sending}
@@ -288,6 +344,7 @@ export function CopyListRow({
             }}
           />
         </TableCell>
+        <TableCell className="align-top">{field("price", "Price")}</TableCell>
         {/* Staff do not change these values, so they stay as they are. */}
         <CopyUsageCells copy={copy} className="pt-3.5 align-top" />
         <TableCell className="text-right align-top whitespace-normal">
@@ -311,7 +368,7 @@ export function CopyListRow({
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (
         <TableRow>
-          <TableCell colSpan={8} className="whitespace-normal">
+          <TableCell colSpan={9} className="whitespace-normal">
             <CopyEditFailure view={view} />
           </TableCell>
         </TableRow>

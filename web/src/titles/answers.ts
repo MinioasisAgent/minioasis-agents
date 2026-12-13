@@ -82,14 +82,15 @@ export function isTitleSearchResult(data: unknown): data is TitleSearchResult {
   );
 }
 
-/** The answer to addCopy: the copy without its status and checkouts. */
+/** The answer to addCopy: the copy without its status and checkouts, with its price (brief 031). */
 export function isAddedCopy(data: unknown): data is AddedCopy {
   return (
     isObject(data) &&
     isId(data.id) &&
     isTextOrNull(data.barcode) &&
     isTextOrNull(data.shelfMark) &&
-    isTextOrNull(data.source)
+    isTextOrNull(data.source) &&
+    (typeof data.price === "number" || data.price === null)
   );
 }
 

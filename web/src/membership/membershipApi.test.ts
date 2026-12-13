@@ -156,6 +156,7 @@ describe("the facts of the dialog Terminate (brief 030, step 8)", () => {
     dueDate: "2026-12-15",
     overdue: false,
     renewals: 0,
+    lost: false,
   };
   const reservation = {
     id: "5",

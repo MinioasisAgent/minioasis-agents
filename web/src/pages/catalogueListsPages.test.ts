@@ -111,10 +111,12 @@ test("Add title has the Publisher box, and its copies table has Source between S
     `<input\\b[^>]*id="${publisherId ?? ""}"[^>]*>`,
   ).exec(html)?.[0];
   expect(input).toContain('role="combobox"');
-  expect(headings(html).slice(-4)).toEqual([
+  // Brief 031, part 2, step 1, adds Price after Source.
+  expect(headings(html).slice(-5)).toEqual([
     "Barcode",
     "Shelf mark",
     "Source",
+    "Price",
     "Status",
   ]);
   expect(html).toMatch(/<input\b[^>]*aria-label="Source of copy 1"/);
@@ -128,6 +130,8 @@ test("the title's page has Source after Shelf mark, and Add a copy has the Sourc
     "Barcode",
     "Shelf mark",
     "Source",
+    // Brief 031, part 2, step 1.
+    "Price",
     "Status",
     "Checkouts",
     "Last checkout",
@@ -151,6 +155,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
           barcode: "B1",
           shelfMark: null,
           source: "Donation",
+          price: 45.9,
           status: ["available"],
           checkoutCount: 0,
           lastCheckout: null,
@@ -160,6 +165,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
           barcode: "B2",
           shelfMark: null,
           source: null,
+          price: 45.9,
           status: ["available"],
           checkoutCount: 0,
           lastCheckout: null,
@@ -172,6 +178,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
   );
 
   expect(html).toMatch(/<td\b[^>]*>Donation<\/td>/);
+  // Two shelf marks and one source are dashes; both copies have a price.
   expect(html.match(/<td\b[^>]*>—<\/td>/g)).toHaveLength(3);
 });
 
