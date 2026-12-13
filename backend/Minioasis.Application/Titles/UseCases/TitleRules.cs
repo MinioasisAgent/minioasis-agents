@@ -1,10 +1,12 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.UseCases;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.UseCases;
+using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
+using Minioasis.Application.Titles.Responses;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Minioasis.Application.Titles.UseCases;
@@ -30,34 +32,114 @@ internal static class TitleRules
     }
 
     /// <summary>
-    /// Checks a publisher or a source against its catalogue list (brief 026, rule 5): the value must equal the name of
-    /// an entry of <paramref name="list"/> without regard to letter case, and the entry's name, as the library system
-    /// spells it, is the one to write. A value that is in no entry is refused with <paramref name="notListed"/>, and a
-    /// failed read with the error of brief 001.
+    /// Reads, in one read, the entries whose numbers are among <paramref name="values"/> (brief 032, part 3). A value
+    /// that is not an entry's number, such as a name saved before brief 032, is left out, and no read is made when no
+    /// value is a number. Returns the entries by number, or the error of brief 001 when the read failed.
     /// </summary>
-    public static async Task<ListedName> ListedNameAsync(
-        IFindCatalogueEntryGateway finder,
-        CatalogueList list,
-        string value,
-        ApplicationErrorDefinition notListed,
+    public static async Task<(IReadOnlyDictionary<int, CatalogueEntryOfList>? Entries, ApplicationErrorDefinition? Error)> ReadCatalogueEntriesAsync(
+        IReadCatalogueEntriesGateway gateway,
+        IEnumerable<string?> values,
         CancellationToken cancellationToken)
     {
-        var found = await finder.FindCatalogueEntriesAsync(list, value, cancellationToken);
-        if (!found.IsListed)
+        List<CatalogueEntryId> entryIds =
+        [
+            .. values
+                .Select(value => CatalogueEntryId.TryCreate(value, out var entryId) ? entryId : null)
+                .OfType<CatalogueEntryId>()
+                .DistinctBy(entryId => entryId.Value),
+        ];
+        var entries = new Dictionary<int, CatalogueEntryOfList>();
+        if (entryIds.Count == 0)
         {
-            return ListedName.Refused(ListRules.ErrorOf(found.Outcome));
+            return (entries, null);
         }
 
-        return CatalogueListRules.Named(found.Entries, value) is { } entry
-            ? ListedName.Listed(entry.Name)
-            : ListedName.Refused(notListed);
+        var read = await gateway.ReadCatalogueEntriesAsync(entryIds, cancellationToken);
+        if (!read.IsListed)
+        {
+            return (null, ListRules.ErrorOf(read.Outcome));
+        }
+
+        foreach (var entry in read.Entries)
+        {
+            entries.TryAdd(entry.Id, entry);
+        }
+
+        return (entries, null);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="value"/> is the number of an entry of <paramref name="list"/> among
+    /// <paramref name="entries"/>, written in decimal without a sign or a leading zero (brief 032, part 3). The number of
+    /// an entry of another list is not (brief 032, rule 3).
+    /// </summary>
+    public static bool IsEntryOf(
+        IReadOnlyDictionary<int, CatalogueEntryOfList> entries,
+        CatalogueList list,
+        string value,
+        [NotNullWhen(true)] out CatalogueEntryOfList? entry)
+    {
+        entry = CatalogueEntryId.TryCreate(value, out var entryId)
+            && entries.TryGetValue(entryId.Value, out var found)
+            && found.List == list
+                ? found
+                : null;
+        return entry is not null;
+    }
+
+    /// <summary>
+    /// The value that a record holds in the place of <paramref name="list"/>, as brief 032, rule 5, shows it: with the
+    /// entry's name when it is the number of an entry of that list, and otherwise as itself, not in the list.
+    /// </summary>
+    public static ListValueResponse ListValueOf(
+        IReadOnlyDictionary<int, CatalogueEntryOfList> entries,
+        CatalogueList list,
+        string value) =>
+        IsEntryOf(entries, list, value, out var entry)
+            ? new ListValueResponse(value, entry.Name, InList: true)
+            : new ListValueResponse(value, value, InList: false);
+
+    /// <summary>
+    /// Checks the publisher, the series, and each tag of <paramref name="title"/> against their own lists, in that
+    /// order, with one read (brief 032, rule 3). For an edit, <paramref name="current"/> is the record's fields, and a
+    /// value that the record holds now in the same place is accepted without the read. Returns the error of the first
+    /// value that is refused, the error of brief 001 when the read failed, or <c>null</c>.
+    /// </summary>
+    public static async Task<ApplicationErrorDefinition?> CheckListEntriesAsync(
+        IReadCatalogueEntriesGateway gateway,
+        NewTitle title,
+        StoredTitle? current,
+        CancellationToken cancellationToken)
+    {
+        var publisher = title.PublisherId is { } publisherId && !IsHeld(publisherId, current?.Publisher) ? publisherId : null;
+        var series = title.SeriesId is { } seriesId && !IsHeld(seriesId, current?.Series) ? seriesId : null;
+        string[] tags =
+        [
+            .. title.TagIds.Where(tag => current is null || !current.Tags.Any(held => IsHeld(tag, held))),
+        ];
+        var (entries, error) = await ReadCatalogueEntriesAsync(gateway, [publisher, series, .. tags], cancellationToken);
+        if (entries is null)
+        {
+            return error;
+        }
+
+        if (publisher is not null && !IsEntryOf(entries, CatalogueList.Publishers, publisher, out _))
+        {
+            return TitleErrorDefinitions.InvalidPublisher;
+        }
+
+        if (series is not null && !IsEntryOf(entries, CatalogueList.Series, series, out _))
+        {
+            return TitleErrorDefinitions.InvalidSeries;
+        }
+
+        return tags.All(tag => IsEntryOf(entries, CatalogueList.Tags, tag, out _)) ? null : TitleErrorDefinitions.InvalidTag;
     }
 
     /// <summary>
     /// Whether <paramref name="value"/> is the value that the record holds now, which an edit accepts even when it is
-    /// not in its list (brief 026, rule 5). The held value is trimmed, as the value is, and the two must be equal
-    /// exactly. A value that differs only in letter case is not the held value: it is checked against the list, so
-    /// that the list's spelling is written.
+    /// not an entry of its list (brief 032, rule 3). The held value is trimmed, as the value is, and the two must be
+    /// equal exactly.
     /// </summary>
     public static bool IsHeld(string value, string? held) =>
         string.Equals(value, held?.Trim(), StringComparison.Ordinal);

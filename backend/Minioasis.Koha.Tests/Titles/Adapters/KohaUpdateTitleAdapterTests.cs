@@ -40,8 +40,8 @@ public sealed class KohaUpdateTitleAdapterTests
             title: "光之書（新版）",
             materialTypeId: "MAG",
             isbn: "957-08-1234-x",
-            publisher: "聯經",
-            languageId: "eng"));
+            publisherId: "12",
+            languageIds: ["eng"]));
 
         Assert.Equal(UpdateTitleOutcome.Updated, outcome);
         var request = Assert.Single(host.Api.Requests);
@@ -58,7 +58,7 @@ public sealed class KohaUpdateTitleAdapterTests
               {"100":{"ind1":"1","ind2":" ","subfields":[{"d":"1955-"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"光之書（新版）"},{"b":"詩集"},{"c":"羅智成著"}]}},
               {"260":{"ind1":" ","ind2":" ","subfields":[{"b":"Old publisher"}]}},
-              {"264":{"ind1":" ","ind2":"1","subfields":[{"b":"聯經"}]}},
+              {"264":{"ind1":" ","ind2":"1","subfields":[{"b":"12"}]}},
               {"500":{"ind1":" ","ind2":" ","subfields":[{"a":"A note."}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"MAG"},{"n":"0"}]}},
               {"999":{"ind1":" ","ind2":" ","subfields":[{"c":"42"},{"d":"42"}]}}
@@ -86,9 +86,11 @@ public sealed class KohaUpdateTitleAdapterTests
             isbn: "9789570812345",
             classMark: "851.486",
             author: "羅智成",
-            publisher: "聯經",
+            publisherId: "12",
+            seriesId: "31",
             subject: "現代詩",
-            languageId: "chi",
+            languageIds: ["chi"],
+            tagIds: ["41", "40"],
             binding: "hardcover"));
 
         AssertRecord(
@@ -100,9 +102,12 @@ public sealed class KohaUpdateTitleAdapterTests
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"2":"ncsclt"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"}]}},
               {"245":{"ind1":"0","ind2":"4","subfields":[{"a":"光之書"}]}},
-              {"264":{"ind1":" ","ind2":"1","subfields":[{"b":"聯經"}]}},
+              {"264":{"ind1":" ","ind2":"1","subfields":[{"b":"12"}]}},
+              {"490":{"ind1":"0","ind2":" ","subfields":[{"a":"31"}]}},
               {"500":{"ind1":" ","ind2":" ","subfields":[{"a":"A note."}]}},
               {"653":{"ind1":" ","ind2":" ","subfields":[{"a":"現代詩"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"41"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"40"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}},
               {"999":{"ind1":" ","ind2":" ","subfields":[{"c":"42"},{"d":"42"}]}}
             ]}
@@ -163,6 +168,78 @@ public sealed class KohaUpdateTitleAdapterTests
             {"leader":"00301nam a22001457a 4500","fields":[
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"b":"8563"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """,
+            Assert.Single(host.Api.Requests).Body);
+    }
+
+    [Fact]
+    public async Task Brief_032_rule_4_replaces_the_a_of_the_first_041_and_every_690_in_order_and_keeps_the_rest()
+    {
+        using var host = new KohaTestHost(api: Answer(Saved));
+        const string WithLists = """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"041":{"ind1":"1","ind2":" ","subfields":[{"h":"fre"},{"a":"chi"},{"a":"jpn"},{"b":"eng"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"490":{"ind1":"1","ind2":" ","subfields":[{"a":"30"},{"v":"3"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"39"}]}},
+              {"700":{"ind1":"1","ind2":" ","subfields":[{"a":"Someone"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"40"},{"x":"kept nowhere"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """;
+
+        await UpdateAsync(host, WithLists, KohaTitles.Title(
+            title: "Old",
+            isbn: "9789570812345",
+            seriesId: "31",
+            languageIds: ["eng", "chi"],
+            tagIds: ["41", "40"]));
+
+        AssertRecord(
+            """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"}]}},
+              {"041":{"ind1":"1","ind2":" ","subfields":[{"h":"fre"},{"a":"eng"},{"a":"chi"},{"b":"eng"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"490":{"ind1":"1","ind2":" ","subfields":[{"a":"31"},{"v":"3"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"41"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"40"}]}},
+              {"700":{"ind1":"1","ind2":" ","subfields":[{"a":"Someone"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """,
+            Assert.Single(host.Api.Requests).Body);
+    }
+
+    [Fact]
+    public async Task Brief_032_no_languages_tags_series_or_isbn_remove_their_subfields_and_the_fields_left_empty()
+    {
+        using var host = new KohaTestHost(api: Answer(Saved));
+        const string WithLists = """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"paperback"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"},{"a":"eng"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"490":{"ind1":"0","ind2":" ","subfields":[{"a":"31"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"40"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"41"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """;
+
+        await UpdateAsync(host, WithLists, KohaTitles.Title(title: "Old", binding: "paperback"));
+
+        AssertRecord(
+            """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"ger"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
             ]}

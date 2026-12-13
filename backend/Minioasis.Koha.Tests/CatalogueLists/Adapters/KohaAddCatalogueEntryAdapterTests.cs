@@ -15,6 +15,8 @@ public sealed class KohaAddCatalogueEntryAdapterTests
     [Theory]
     [InlineData(CatalogueList.Publishers, "Publisher")]
     [InlineData(CatalogueList.Sources, "Source")]
+    [InlineData(CatalogueList.Series, "Series")]
+    [InlineData(CatalogueList.Tags, "Tag")]
     public async Task Sends_one_post_with_the_name_and_the_lists_type_only(CatalogueList list, string type)
     {
         using var host = new KohaTestHost(api: Answer(() => One(Vendor(12, "誠品書店", type), HttpStatusCode.Created)));

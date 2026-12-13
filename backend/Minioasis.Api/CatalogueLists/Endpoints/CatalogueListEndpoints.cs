@@ -7,19 +7,25 @@ using Minioasis.Application.CatalogueLists.UseCases;
 namespace Minioasis.Api.CatalogueLists.Endpoints;
 
 /// <summary>
-/// The six routes of brief 026, part 3: search, add, and remove, once for the publisher list and once for the source
-/// list. The two lists behave the same, so each pair of routes shares one handler, which passes on the list that its
-/// path names. The use cases' responses have the shapes of the contract's schemas.
+/// The routes of brief 026, part 3, and brief 032, part 3: search and add for the publisher, source, series, and tag
+/// lists, and remove for the publisher and source lists. The lists behave the same, so the routes of one kind share one
+/// handler, which passes on the list that its path names. The use cases' responses have the shapes of the contract's
+/// schemas.
 /// </summary>
 internal static class CatalogueListEndpoints
 {
     public static IEndpointRouteBuilder MapCatalogueListEndpoints(this IEndpointRouteBuilder endpoints)
     {
         MapList(endpoints, "/api/v1/publishers", CatalogueList.Publishers);
+        MapDelete(endpoints, "/api/v1/publishers", CatalogueList.Publishers);
         MapList(endpoints, "/api/v1/sources", CatalogueList.Sources);
+        MapDelete(endpoints, "/api/v1/sources", CatalogueList.Sources);
+        MapList(endpoints, "/api/v1/series", CatalogueList.Series);
+        MapList(endpoints, "/api/v1/tags", CatalogueList.Tags);
         return endpoints;
     }
 
+    /// <summary>The search route and the add route of a list.</summary>
     private static void MapList(IEndpointRouteBuilder endpoints, string path, CatalogueList list)
     {
         endpoints.MapPost(
@@ -30,6 +36,11 @@ internal static class CatalogueListEndpoints
             path,
             (IAddCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
                 AddAsync(list, useCase, mapper, context, cancellationToken));
+    }
+
+    /// <summary>The remove route of a list (brief 026, part 3).</summary>
+    private static void MapDelete(IEndpointRouteBuilder endpoints, string path, CatalogueList list)
+    {
         endpoints.MapDelete(
             path + "/{id}",
             (string id, IDeleteCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>

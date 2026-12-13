@@ -12,8 +12,9 @@ namespace Minioasis.Application.CatalogueLists.UseCases;
 /// <summary>
 /// Removes an entry from a catalogue list (<c>deletePublisher</c> and <c>deleteSource</c>, brief 026, part 3): checks
 /// the number, reads the entry, and deletes it only when it belongs to the list that the route names (rule 4). The
-/// delete is sent one time and never again (rule 7). No title and no copy changes (rule 6), because they hold the name
-/// and not the entry's number (decision 2).
+/// delete is sent one time and never again (rule 7). No title and no copy changes (rule 6). A title or a copy that
+/// holds the entry's number then shows it as a value that is not in the list (brief 032, rule 5); brief 033 refuses
+/// to remove an entry in use.
 /// </summary>
 internal sealed class DeleteCatalogueEntryUseCase(IDeleteCatalogueEntryGateway gateway) : IDeleteCatalogueEntryUseCase
 {

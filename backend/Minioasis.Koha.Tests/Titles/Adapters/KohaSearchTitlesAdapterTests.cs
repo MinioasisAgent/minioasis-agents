@@ -179,7 +179,7 @@ public sealed class KohaSearchTitlesAdapterTests
             Publisher = "50%",
             MaterialTypeId = "BK",
             DateAddedFrom = "2026-12-01",
-        });
+        }).WithListEntries([new TitleListCondition(TitleListField.Publisher, [12, 5])]);
 
         var result = await AdvancedSearchAsync(host, search, Page(2, 20));
 
@@ -198,7 +198,7 @@ public sealed class KohaSearchTitlesAdapterTests
                       { "title": { "-like": "%prince%" } },
                       { "author": { "-like": "%Saint%" } },
                       { "isbn": { "-like": "%9780%" } },
-                      { "publisher": { "-like": "%50\\%%" } },
+                      { "publisher": { "-in": ["12", "5"] } },
                       { "item_type": "BK" },
                       { "creation_date": { ">=": "2026-12-01" } }
                     ] }
@@ -225,7 +225,7 @@ public sealed class KohaSearchTitlesAdapterTests
             CopyShelfMark = "823 SAI",
             CopySource = "Gift",
             CopyStatus = "checked_out",
-        });
+        }).WithListEntries([new TitleListCondition(TitleListField.CopySource, [8])]);
 
         var result = await AdvancedSearchAsync(host, search, Page(3, 2));
 
@@ -243,7 +243,7 @@ public sealed class KohaSearchTitlesAdapterTests
                       { "items.external_id": { "-like": "%b2%" } },
                       { "items.callnumber": { "-like": "%823%" } },
                       { "items.callnumber": { "-like": "%SAI%" } },
-                      { "items.acquisition_source": { "-like": "%Gift%" } },
+                      { "items.acquisition_source": { "-in": ["8"] } },
                       { "items.checked_out_date": { "!=": null } }
                     ] }
                     """),
@@ -283,6 +283,33 @@ public sealed class KohaSearchTitlesAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    [Fact]
+    public async Task Brief_032_rule_6_finds_a_series_by_its_entry_numbers_and_a_tag_with_one_regexp_on_collection_title()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
+        var search = Advanced(new TitleAdvancedSearchRequest { Series = "詩叢", Tag = "poetry" })
+            .WithListEntries(
+            [
+                new TitleListCondition(TitleListField.Series, [31]),
+                new TitleListCondition(TitleListField.Tag, [41, 4, 410]),
+            ]);
+
+        var result = await AdvancedSearchAsync(host, search, Page(1, 20));
+
+        Assert.True(result.IsListed);
+        var query = Query(Assert.Single(host.Api.Requests).Uri);
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [
+                      { "series_title": { "-in": ["31"] } },
+                      { "collection_title": { "-regexp": "(^| [|] )(41|4|410)( [|] |$)" } }
+                    ] }
+                    """),
+                JsonNode.Parse(query["q"])),
+            query["q"]);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -294,7 +321,8 @@ public sealed class KohaSearchTitlesAdapterTests
                 ? KohaResponses.Json(HttpStatusCode.ServiceUnavailable, "{}")
                 : KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":352,"items":[]}]""")));
 
-        var result = await AdvancedSearchAsync(host, Advanced(new TitleAdvancedSearchRequest { CopySource = "Gift" }), Page(1, 20));
+        var result = await AdvancedSearchAsync(host, Advanced(new TitleAdvancedSearchRequest { CopySource = "Gift" })
+            .WithListEntries([new TitleListCondition(TitleListField.CopySource, [8])]), Page(1, 20));
 
         Assert.Equal(ListOutcome.Unavailable, result.Outcome);
         Assert.Equal(failingRead, host.Api.Requests.Count);

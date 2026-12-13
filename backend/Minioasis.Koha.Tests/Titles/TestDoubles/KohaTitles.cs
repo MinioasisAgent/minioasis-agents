@@ -29,9 +29,11 @@ internal static class KohaTitles
         string? isbn = null,
         string? classMark = null,
         string? author = null,
-        string? publisher = null,
+        string? publisherId = null,
+        string? seriesId = null,
         string? subject = null,
-        string? languageId = null,
+        string[]? languageIds = null,
+        string[]? tagIds = null,
         string? binding = null)
     {
         var request = new AddTitleRequest
@@ -39,11 +41,14 @@ internal static class KohaTitles
             Title = SubmittedField.Of(title),
             MaterialTypeId = SubmittedField.Of(materialTypeId),
             Isbn = Field(isbn),
+            NoIsbn = isbn is null,
             ClassMark = Field(classMark),
             Author = Field(author),
-            Publisher = Field(publisher),
+            PublisherId = Field(publisherId),
+            SeriesId = Field(seriesId),
             Subject = Field(subject),
-            LanguageId = Field(languageId),
+            LanguageIds = languageIds is null ? SubmittedTextList.Absent : SubmittedTextList.Of(languageIds),
+            TagIds = tagIds is null ? SubmittedTextList.Absent : SubmittedTextList.Of(tagIds),
             Binding = Field(binding),
         };
         return NewTitle.TryCreate(request, out var created, out var error)
@@ -51,13 +56,13 @@ internal static class KohaTitles
             : throw new ArgumentException($"The test title is not valid: {error.Code}.");
     }
 
-    public static NewCopy Copy(string barcode, string? shelfMark = null, string? source = null, decimal? price = null) =>
+    public static NewCopy Copy(string barcode, string? shelfMark = null, string? sourceId = null, decimal? price = null) =>
         NewCopy.TryCreate(
             new AddCopyRequest("1")
             {
                 Barcode = SubmittedField.Of(barcode),
                 ShelfMark = Field(shelfMark),
-                Source = Field(source),
+                SourceId = Field(sourceId),
                 Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
             },
             out var copy,

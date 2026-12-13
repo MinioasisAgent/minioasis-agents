@@ -33,7 +33,7 @@ public sealed class UpdateTitleUseCaseTests
         Assert.Equal(new TitleChangedResponse("42"), result.Value);
         Assert.Equal(
             [
-                "listMaterialTypes", "listLanguages", "readTitleRecord", "findPublisher 聯經", "updateTitle", "listCopyMaterialTypes",
+                "listMaterialTypes", "listLanguages", "readTitleRecord", "readEntries 6,31,41,40", "updateTitle", "listCopyMaterialTypes",
                 "setCopyMaterialType 17 BK", "setCopyMaterialType 19 BK", "setCopyMaterialType 20 BK",
             ],
             koha.Calls);
@@ -143,22 +143,23 @@ public sealed class UpdateTitleUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_2_a_language_not_in_the_list_is_accepted_only_when_the_record_holds_it()
+    public async Task Rule_032_2_a_language_not_in_the_list_is_accepted_only_when_the_record_holds_it()
     {
-        var kept = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", LanguageId = "tib" }) };
-        var other = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", LanguageId = "tib" }) };
+        var held = new StoredTitle { MaterialTypeId = "BK", LanguageIds = ["chi", "tib", "san"] };
+        var kept = new FakeTitleKoha { TitleRecordResult = Record(held) };
+        var other = new FakeTitleKoha { TitleRecordResult = Record(held) };
 
         var accepted = await UpdateAsync(kept, "42", TitleRequests.Minimal with
         {
-            LanguageId = SubmittedField.Of("tib")
+            LanguageIds = SubmittedTextList.Of(["san", "eng", "tib"])
         });
         var refused = await UpdateAsync(other, "42", TitleRequests.Minimal with
         {
-            LanguageId = SubmittedField.Of("TIB")
+            LanguageIds = SubmittedTextList.Of(["tib", "TIB"])
         });
 
         Assert.True(accepted.IsSuccess, accepted.Error?.Definition.Code);
-        Assert.Equal("tib", kept.SentTitle!.LanguageId);
+        Assert.Equal(["san", "eng", "tib"], kept.SentTitle!.LanguageIds);
         AssertError(refused, "titles.invalid_language");
         Assert.DoesNotContain("updateTitle", other.Calls);
     }
@@ -201,15 +202,15 @@ public sealed class UpdateTitleUseCaseTests
     [Fact]
     public async Task Rule_2_a_held_language_with_outer_white_space_is_kept_and_written_trimmed()
     {
-        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", LanguageId = "tib " }) };
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", LanguageIds = ["tib "] }) };
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            LanguageId = SubmittedField.Of("tib")
+            LanguageIds = SubmittedTextList.Of(["tib"])
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Equal("tib", koha.SentTitle!.LanguageId);
+        Assert.Equal(["tib"], koha.SentTitle!.LanguageIds);
     }
 
     [Fact]
@@ -287,68 +288,80 @@ public sealed class UpdateTitleUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_026_5_a_publisher_in_another_letter_case_is_written_as_the_list_spells_it()
+    public async Task Rule_032_3_values_that_the_record_holds_now_are_kept_without_reading_the_entries()
     {
-        var koha = new FakeTitleKoha();
+        var koha = new FakeTitleKoha
+        {
+            TitleRecordResult = Record(new StoredTitle
+            {
+                MaterialTypeId = "BK",
+                Publisher = " Old Press",
+                Series = "Old Series",
+                Tags = ["Poetry", "77"],
+            }),
+        };
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            Publisher = SubmittedField.Of("linking PUBLISHING")
+            PublisherId = SubmittedField.Of(" Old Press "),
+            SeriesId = SubmittedField.Of("Old Series"),
+            TagIds = SubmittedTextList.Of(["77", "Poetry"]),
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Contains("findPublisher linking PUBLISHING", koha.Calls);
-        Assert.Equal("Linking Publishing", koha.SentTitle!.Publisher);
+        Assert.DoesNotContain(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
+        Assert.Equal(("Old Press", "Old Series"), (koha.SentTitle!.PublisherId, koha.SentTitle.SeriesId));
+        Assert.Equal(["77", "Poetry"], koha.SentTitle.TagIds);
     }
 
     [Fact]
-    public async Task Rule_026_5_a_publisher_that_is_neither_in_the_list_nor_held_by_the_record_is_refused_without_a_write()
+    public async Task Rule_032_3_only_the_values_that_the_record_does_not_hold_are_read_and_must_be_entries()
     {
-        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = "Old Press" }) };
+        var koha = new FakeTitleKoha
+        {
+            TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = "6", Tags = ["Poetry"] }),
+        };
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            Publisher = SubmittedField.Of("New Press")
+            PublisherId = SubmittedField.Of("6"),
+            SeriesId = SubmittedField.Of("32"),
+            TagIds = SubmittedTextList.Of(["Poetry", "40"]),
         });
 
-        AssertError(result, "titles.invalid_publisher");
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Contains("readEntries 32,40", koha.Calls);
+    }
+
+    public static TheoryData<string, AddTitleRequest, string> RefusedEntries => new()
+    {
+        { "publisher neither an entry nor held", TitleRequests.Minimal with { PublisherId = SubmittedField.Of("New Press") }, "titles.invalid_publisher" },
+        { "held publisher in another letter case", TitleRequests.Minimal with { PublisherId = SubmittedField.Of("old press") }, "titles.invalid_publisher" },
+        { "series of another list", TitleRequests.Minimal with { SeriesId = SubmittedField.Of("5") }, "titles.invalid_series" },
+        { "tag neither an entry nor held", TitleRequests.Minimal with { TagIds = SubmittedTextList.Of(["Poetry", "Novels"]) }, "titles.invalid_tag" },
+        { "the publisher of the series place", TitleRequests.Minimal with { SeriesId = SubmittedField.Of("Old Press") }, "titles.invalid_series" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedEntries))]
+    public async Task Rule_032_3_a_value_that_is_neither_an_entry_of_its_list_nor_held_in_its_place_is_refused_without_a_write(
+        string name,
+        AddTitleRequest request,
+        string code)
+    {
+        var koha = new FakeTitleKoha
+        {
+            TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = "Old Press", Tags = ["Poetry"] }),
+        };
+
+        var result = await UpdateAsync(koha, "42", request);
+
+        Assert.True(result.Error?.Definition.Code == code, name);
         Assert.DoesNotContain("updateTitle", koha.Calls);
     }
 
-    [Theory]
-    [InlineData("Old Press")]
-    [InlineData(" Old Press ")]
-    public async Task Rule_026_5_the_publisher_that_the_record_holds_now_is_kept_without_reading_the_list(string publisher)
-    {
-        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = " Old Press" }) };
-
-        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
-        {
-            Publisher = SubmittedField.Of(publisher)
-        });
-
-        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.DoesNotContain(koha.Calls, call => call.StartsWith("findPublisher", StringComparison.Ordinal));
-        Assert.Equal("Old Press", koha.SentTitle!.Publisher);
-    }
-
     [Fact]
-    public async Task Rule_026_5_a_publisher_that_differs_from_the_held_one_only_in_letter_case_is_written_as_the_list_spells_it()
-    {
-        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", Publisher = "LINKING PUBLISHING" }) };
-
-        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
-        {
-            Publisher = SubmittedField.Of("Linking Publishing")
-        });
-
-        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Contains("findPublisher Linking Publishing", koha.Calls);
-        Assert.Equal("Linking Publishing", koha.SentTitle!.Publisher);
-    }
-
-    [Fact]
-    public async Task Rule_026_5_a_failed_read_of_the_publisher_list_is_reported_without_a_write()
+    public async Task Rule_032_3_a_failed_read_of_the_entries_is_reported_without_a_write()
     {
         var koha = new FakeTitleKoha { CatalogueListFailure = ListOutcome.Unavailable };
 

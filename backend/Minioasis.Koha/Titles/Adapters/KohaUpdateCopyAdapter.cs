@@ -91,7 +91,7 @@ internal sealed partial class KohaUpdateCopyAdapter(
         {
             ["external_id"] = copy.Barcode,
             ["callnumber"] = copy.ShelfMark,
-            ["acquisition_source"] = copy.Source,
+            ["acquisition_source"] = copy.SourceId,
             ["replacement_price"] = copy.Price,
         };
         var path = string.Create(CultureInfo.InvariantCulture, $"biblios/{titleId.Value}/items/{copyId.Value}");

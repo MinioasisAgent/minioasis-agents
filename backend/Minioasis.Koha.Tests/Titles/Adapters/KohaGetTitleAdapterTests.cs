@@ -53,7 +53,7 @@ public sealed class KohaGetTitleAdapterTests
         var result = await GetAsync(host);
 
         Assert.True(result.IsFound);
-        Assert.Equal(
+        AssertTitle(
             new StoredTitle
             {
                 Title = "光之書",
@@ -63,10 +63,55 @@ public sealed class KohaGetTitleAdapterTests
                 Author = "羅智成",
                 Publisher = "聯經",
                 Subject = "現代詩",
-                LanguageId = "chi",
+                LanguageIds = ["chi"],
                 Binding = "paperback",
             },
             result.Title);
+    }
+
+    [Fact]
+    public async Task Brief_032_reads_the_series_the_languages_of_the_first_041_and_the_first_a_of_each_690_in_order()
+    {
+        const string fields = """
+            [
+              {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"},{"h":"eng"},{"a":""},{"a":"jpn"}]}},
+              {"041":{"ind1":"1","ind2":" ","subfields":[{"a":"fre"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"T"}]}},
+              {"264":{"ind1":" ","ind2":"1","subfields":[{"b":"12"}]}},
+              {"490":{"ind1":"0","ind2":" ","subfields":[{"a":"31"},{"v":"3"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"41"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"x":"no a"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":"Poetry"},{"a":"second a"}]}},
+              {"690":{"ind1":" ","ind2":" ","subfields":[{"a":""},{"a":"40"}]}}
+            ]
+            """;
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Record(fields), KohaTitles.BiblioJson(), KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        AssertTitle(
+            new StoredTitle
+            {
+                Title = "T",
+                Publisher = "12",
+                Series = "31",
+                LanguageIds = ["chi", "jpn"],
+                Tags = ["41", "Poetry", "40"],
+            },
+            result.Title);
+    }
+
+    [Theory]
+    [InlineData("""{"490":{"ind1":"0","ind2":" ","subfields":[{"a":5}]}}""")]
+    [InlineData("""{"690":{"ind1":" ","ind2":" ","subfields":"40"}}""")]
+    [InlineData("""{"041":{"ind1":" ","ind2":" ","subfields":[["chi"]]}}""")]
+    public async Task Brief_032_a_series_tag_or_language_field_that_is_not_marc_in_json_is_an_invalid_response(string field)
+    {
+        using var host = new KohaTestHost(api: Answers(KohaTitles.Record($"[{field}]"), KohaTitles.BiblioJson(), KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(GetTitleOutcome.InvalidResponse, result.Outcome);
     }
 
     [Fact]
@@ -91,7 +136,7 @@ public sealed class KohaGetTitleAdapterTests
 
         var result = await GetAsync(host);
 
-        Assert.Equal(
+        AssertTitle(
             new StoredTitle { Isbn = "9789570812345", Binding = "hardcover", Author = "First author", MaterialTypeId = "BK" },
             result.Title);
     }
@@ -293,7 +338,7 @@ public sealed class KohaGetTitleAdapterTests
 
         var result = await GetAsync(host);
 
-        Assert.Equal(new StoredTitle { Title = "T" }, result.Title);
+        AssertTitle(new StoredTitle { Title = "T" }, result.Title);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> JsonRecordAnswers => new()
@@ -443,6 +488,24 @@ public sealed class KohaGetTitleAdapterTests
     {
         var next = 0;
         return (_, _) => Task.FromResult(answers[Interlocked.Increment(ref next) - 1]);
+    }
+
+    /// <summary>Compares every field, the lists by their entries in order.</summary>
+    private static void AssertTitle(StoredTitle expected, StoredTitle? actual)
+    {
+        Assert.NotNull(actual);
+        Assert.Equal(expected.LanguageIds, actual.LanguageIds);
+        Assert.Equal(expected.Tags, actual.Tags);
+        string[] none = [];
+        Assert.Equal(expected with
+        {
+            LanguageIds = none,
+            Tags = none
+        }, actual with
+        {
+            LanguageIds = none,
+            Tags = none
+        });
     }
 
     private static Task<GetTitleGatewayResult> GetAsync(KohaTestHost host) =>

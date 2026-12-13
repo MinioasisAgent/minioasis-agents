@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_031()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_032()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -197,6 +197,9 @@ public sealed class ApplicationErrorRegistryTests
             ["titles.invalid_copy_identifier"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_isbn"] = ApplicationErrorCategory.Validation,
+            ["titles.isbn_required"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_series"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_tag"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_language"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_material_type"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_page"] = ApplicationErrorCategory.Validation,

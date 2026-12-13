@@ -29,6 +29,20 @@ public sealed class SearchCatalogueListUseCaseTests
         Assert.Empty(koha.Search!.Words);
     }
 
+    [Theory]
+    [InlineData(CatalogueList.Series, "catalogue_lists.search_series")]
+    [InlineData(CatalogueList.Tags, "catalogue_lists.search_tags")]
+    public async Task Brief_032_a_series_or_a_tag_search_reads_its_own_list_with_its_own_operation_name(CatalogueList list, string operation)
+    {
+        var koha = new FakeCatalogueListKoha();
+
+        var refused = await SearchAsync(koha, new SearchCatalogueListRequest(list, "", 0, 20));
+        await SearchAsync(koha, new SearchCatalogueListRequest(list, "poets", 1, 20));
+
+        Assert.Equal(operation, refused.Error?.Operation);
+        Assert.Equal([$"search {list}"], koha.Calls);
+    }
+
     [Fact]
     public async Task Rule_1_the_text_is_trimmed_and_split_into_words_at_white_space()
     {

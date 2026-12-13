@@ -47,16 +47,16 @@ public sealed class KohaAddCopyAdapterTests
     }
 
     [Fact]
-    public async Task Rule_026_5_a_copy_with_a_source_is_sent_with_it_as_the_acquisition_source()
+    public async Task Brief_032_a_copy_with_a_source_is_sent_with_the_entry_number_as_the_acquisition_source()
     {
         using var host = new KohaTestHost(api: Answer(Created));
 
-        await AddAsync(host, KohaTitles.Copy("B1", source: "誠品書店"));
+        await AddAsync(host, KohaTitles.Copy("B1", sourceId: "8"));
 
         var body = JsonNode.Parse(Assert.Single(host.Api.Requests).Body!);
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
-                { "external_id": "B1", "acquisition_source": "誠品書店",
+                { "external_id": "B1", "acquisition_source": "8",
                   "home_library_id": "MAIN", "holding_library_id": "MAIN" }
                 """),
             body), body?.ToJsonString());

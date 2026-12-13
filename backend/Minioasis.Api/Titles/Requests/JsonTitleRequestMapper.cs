@@ -9,7 +9,7 @@ namespace Minioasis.Api.Titles.Requests;
 /// Converts the bodies of <c>addTitle</c> and <c>updateTitle</c>, and of <c>addCopy</c> and <c>updateCopy</c>, into the
 /// requests of their use cases. It decides nothing about a field's value: it reports each field as a string, as
 /// absent, or as not valid, and the price as a number, as absent, or as not valid, and Application applies every rule
-/// of brief 013, part 3, and brief 031, rule 1 (CD-002). A field is not valid
+/// of brief 013, part 3, brief 031, rule 1, and brief 032, part 3 (CD-002). A field is not valid
 /// when its value is of the wrong JSON type, or when it is a JSON string that cannot be read as text, because it holds
 /// an unpaired surrogate escape such as <c>"\ud800"</c> or bytes that are not valid UTF-8.
 /// </summary>
@@ -29,11 +29,14 @@ internal static class JsonTitleRequestMapper
             Title = Field(body, "title"),
             MaterialTypeId = Field(body, "materialTypeId"),
             Isbn = Field(body, "isbn"),
+            NoIsbn = Flag(body, "noIsbn"),
             ClassMark = Field(body, "classMark"),
             Author = Field(body, "author"),
-            Publisher = Field(body, "publisher"),
+            PublisherId = Field(body, "publisherId"),
+            SeriesId = Field(body, "seriesId"),
             Subject = Field(body, "subject"),
-            LanguageId = Field(body, "languageId"),
+            LanguageIds = TextList(body, "languageIds"),
+            TagIds = TextList(body, "tagIds"),
             Binding = Field(body, "binding"),
         };
     }
@@ -51,7 +54,7 @@ internal static class JsonTitleRequestMapper
         {
             Barcode = Field(body, "barcode"),
             ShelfMark = Field(body, "shelfMark"),
-            Source = Field(body, "source"),
+            SourceId = Field(body, "sourceId"),
             Price = Number(body, "price"),
         };
     }
@@ -102,6 +105,46 @@ internal static class JsonTitleRequestMapper
             JsonValueKind.Null => SubmittedField.Absent,
             _ => SubmittedField.WrongType,
         };
+    }
+
+    /// <summary>
+    /// A JSON <c>true</c> or <c>false</c> is its value; a missing property, <c>null</c>, and a value of another JSON type
+    /// give <c>null</c>, which the contract does not allow for a required boolean (brief 032, part 3).
+    /// </summary>
+    private static bool? Flag(IReadOnlyDictionary<string, JsonElement> body, string name) =>
+        body.TryGetValue(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean()
+            : null;
+
+    /// <summary>
+    /// A missing property and <c>null</c> are absent; an array whose elements are all strings that can be read as text
+    /// is their list, in order; any other value, an array with an element of another JSON type included, is not valid
+    /// (brief 032, part 3).
+    /// </summary>
+    private static SubmittedTextList TextList(IReadOnlyDictionary<string, JsonElement> body, string name)
+    {
+        if (!body.TryGetValue(name, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return SubmittedTextList.Absent;
+        }
+
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            return SubmittedTextList.WrongType;
+        }
+
+        var texts = new List<string>();
+        foreach (var element in value.EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.String || Text(element).Text is not { } text)
+            {
+                return SubmittedTextList.WrongType;
+            }
+
+            texts.Add(text);
+        }
+
+        return SubmittedTextList.Of(texts);
     }
 
     /// <summary>

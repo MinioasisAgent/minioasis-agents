@@ -8,11 +8,12 @@ namespace Minioasis.Application.Tests.Titles.TestDoubles;
 /// </summary>
 internal static class TitleRequests
 {
-    /// <summary>A title with only the two required fields, which passes every rule.</summary>
+    /// <summary>A title with only the required fields, without an ISBN, which passes every rule.</summary>
     public static AddTitleRequest Minimal => new()
     {
         Title = SubmittedField.Of("光之書"),
         MaterialTypeId = SubmittedField.Of("BK"),
+        NoIsbn = true,
     };
 
     /// <summary>A title with every field, which passes every rule.</summary>
@@ -21,19 +22,22 @@ internal static class TitleRequests
         Title = SubmittedField.Of("光之書"),
         MaterialTypeId = SubmittedField.Of("BK"),
         Isbn = SubmittedField.Of("978-957-08-1234-5"),
+        NoIsbn = false,
         ClassMark = SubmittedField.Of("851.486"),
         Author = SubmittedField.Of("羅智成"),
-        Publisher = SubmittedField.Of("聯經"),
+        PublisherId = SubmittedField.Of("6"),
+        SeriesId = SubmittedField.Of("31"),
         Subject = SubmittedField.Of("現代詩"),
-        LanguageId = SubmittedField.Of("chi"),
+        LanguageIds = SubmittedTextList.Of(["chi", "eng"]),
+        TagIds = SubmittedTextList.Of(["41", "40"]),
         Binding = SubmittedField.Of("paperback"),
     };
 
-    public static AddCopyRequest Copy(string? id, string? barcode, string? shelfMark = null, string? source = null) =>
+    public static AddCopyRequest Copy(string? id, string? barcode, string? shelfMark = null, string? sourceId = null) =>
         new(id)
         {
             Barcode = barcode is null ? SubmittedField.Absent : SubmittedField.Of(barcode),
             ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
-            Source = source is null ? SubmittedField.Absent : SubmittedField.Of(source),
+            SourceId = sourceId is null ? SubmittedField.Absent : SubmittedField.Of(sourceId),
         };
 }

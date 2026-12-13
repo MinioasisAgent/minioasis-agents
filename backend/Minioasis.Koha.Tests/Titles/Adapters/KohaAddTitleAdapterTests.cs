@@ -19,13 +19,15 @@ public sealed class KohaAddTitleAdapterTests
         isbn: "978-957-08-1234-5",
         classMark: "851.486",
         author: "羅智成",
-        publisher: "聯經",
+        publisherId: "12",
+        seriesId: "31",
         subject: "現代詩",
-        languageId: "chi",
+        languageIds: ["chi", "eng"],
+        tagIds: ["41", "40"],
         binding: "paperback");
 
     [Fact]
-    public async Task Rule_013_7_sends_exactly_the_record_of_rule_7_with_every_field()
+    public async Task Rules_013_7_and_032_sends_exactly_the_record_with_every_field_the_languages_in_one_041_and_each_tag_in_its_own_690()
     {
         using var host = new KohaTestHost(api: Answer(Created));
 
@@ -38,12 +40,15 @@ public sealed class KohaAddTitleAdapterTests
               "leader": "00000nam a22000007a 4500",
               "fields": [
                 { "020": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "9789570812345" }, { "q": "paperback" } ] } },
-                { "041": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "chi" } ] } },
+                { "041": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "chi" }, { "a": "eng" } ] } },
                 { "084": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "851.486" }, { "2": "ncsclt" } ] } },
                 { "100": { "ind1": "1", "ind2": " ", "subfields": [ { "a": "羅智成" } ] } },
                 { "245": { "ind1": "1", "ind2": "0", "subfields": [ { "a": "光之書" } ] } },
-                { "264": { "ind1": " ", "ind2": "1", "subfields": [ { "b": "聯經" } ] } },
+                { "264": { "ind1": " ", "ind2": "1", "subfields": [ { "b": "12" } ] } },
+                { "490": { "ind1": "0", "ind2": " ", "subfields": [ { "a": "31" } ] } },
                 { "653": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "現代詩" } ] } },
+                { "690": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "41" } ] } },
+                { "690": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "40" } ] } },
                 { "942": { "ind1": " ", "ind2": " ", "subfields": [ { "c": "BK" } ] } }
               ]
             }
@@ -72,7 +77,7 @@ public sealed class KohaAddTitleAdapterTests
     }
 
     [Fact]
-    public async Task Rule_013_7_writes_a_binding_without_an_isbn_in_020_alone()
+    public async Task Rule_032_1_writes_no_isbn_for_a_book_without_one_and_a_binding_in_020_alone()
     {
         using var host = new KohaTestHost(api: Answer(Created));
 

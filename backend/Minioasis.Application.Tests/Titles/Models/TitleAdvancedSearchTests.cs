@@ -18,6 +18,8 @@ public sealed class TitleAdvancedSearchTests
             Author = "Saint",
             Isbn = "978-0 15601",
             Publisher = "Harcourt",
+            Series = " Little  Poets ",
+            Tag = "拼音",
             MaterialTypeId = " BK ",
             DateAddedFrom = "2026-12-01",
             DateAddedTo = "2026-12-31",
@@ -32,12 +34,19 @@ public sealed class TitleAdvancedSearchTests
                 (TitleTextField.Title, "little|Prince"),
                 (TitleTextField.Author, "Saint"),
                 (TitleTextField.Isbn, "9780|15601"),
-                (TitleTextField.Publisher, "Harcourt"),
                 (TitleTextField.CopyBarcode, "000123"),
                 (TitleTextField.CopyShelfMark, "823|SAI"),
-                (TitleTextField.CopySource, "Donation"),
             ],
             search.Texts.Select(text => (text.Field, string.Join('|', text.Words))));
+        Assert.Equal(
+            [
+                (TitleListField.Publisher, "Harcourt"),
+                (TitleListField.Series, "Little|Poets"),
+                (TitleListField.Tag, "拼音"),
+                (TitleListField.CopySource, "Donation"),
+            ],
+            search.ListTexts.Select(text => (text.Field, string.Join('|', text.Words))));
+        Assert.Empty(search.ListEntries);
         Assert.Equal("BK", search.MaterialTypeId);
         Assert.Equal(new SearchDateRange(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), search.DateAdded);
         Assert.Equal(CopyStatusFilter.CheckedOut, search.CopyStatus);
@@ -67,6 +76,8 @@ public sealed class TitleAdvancedSearchTests
     [InlineData(nameof(TitleAdvancedSearchRequest.Author), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Isbn), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Publisher), false)]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Series), false)]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Tag), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.MaterialTypeId), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.DateAddedFrom), false)]
     public void Rule_025_5_only_a_field_of_a_copy_is_a_copy_condition(string field, bool copy)
@@ -74,13 +85,16 @@ public sealed class TitleAdvancedSearchTests
         var request = new TitleAdvancedSearchRequest();
         typeof(TitleAdvancedSearchRequest).GetProperty(field)!.SetValue(request, field == nameof(TitleAdvancedSearchRequest.DateAddedFrom) ? "2026-01-01" : "x");
 
-        Assert.Equal(copy, Create(request).HasCopyConditions);
+        var search = Create(request);
+
+        Assert.Equal(copy, search.HasCopyConditions);
+        Assert.False(search.IsEmpty);
     }
 
     [Fact]
     public void A_missing_value_null_and_a_text_empty_after_trimming_are_not_filled()
     {
-        var search = Create(new TitleAdvancedSearchRequest { Title = " ", Isbn = null, MaterialTypeId = "", CopyStatus = " ", DateAddedTo = "" });
+        var search = Create(new TitleAdvancedSearchRequest { Title = " ", Isbn = null, Series = " ", Tag = "", MaterialTypeId = "", CopyStatus = " ", DateAddedTo = "" });
 
         Assert.True(search.IsEmpty);
         Assert.False(search.HasCopyConditions);
@@ -105,6 +119,8 @@ public sealed class TitleAdvancedSearchTests
     [InlineData(nameof(TitleAdvancedSearchRequest.Title))]
     [InlineData(nameof(TitleAdvancedSearchRequest.Isbn))]
     [InlineData(nameof(TitleAdvancedSearchRequest.CopySource))]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Series))]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Tag))]
     public void Refuses_a_text_of_more_than_100_characters_after_trimming_as_an_invalid_search(string field)
     {
         var property = typeof(TitleAdvancedSearchRequest).GetProperty(field)!;
@@ -125,6 +141,19 @@ public sealed class TitleAdvancedSearchTests
         Assert.Same(TitleErrorDefinitions.InvalidDateRange, error);
         Assert.Equal("titles.invalid_date_range", error!.Code);
         Assert.Null(TitleAdvancedSearch.TryCreate(new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-01", DateAddedTo = "2026-12-01" }, out _));
+    }
+
+    [Fact]
+    public void Brief_032_the_entries_found_for_the_list_fields_keep_every_other_condition()
+    {
+        var search = Create(new TitleAdvancedSearchRequest { Title = "Prince", Tag = "拼音", CopyStatus = "lost" });
+
+        var withEntries = search.WithListEntries([new TitleListCondition(TitleListField.Tag, [40, 41])]);
+
+        Assert.Equal([40, 41], Assert.Single(withEntries.ListEntries).EntryIds);
+        Assert.Same(search.Texts, withEntries.Texts);
+        Assert.Same(search.ListTexts, withEntries.ListTexts);
+        Assert.Equal(CopyStatusFilter.Lost, withEntries.CopyStatus);
     }
 
     private static TitleAdvancedSearch Create(TitleAdvancedSearchRequest request)

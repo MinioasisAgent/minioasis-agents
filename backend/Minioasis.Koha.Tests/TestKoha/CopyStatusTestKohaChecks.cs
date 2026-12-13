@@ -46,6 +46,7 @@ public sealed class CopyStatusTestKohaChecks
                 {
                     Title = SubmittedField.Of($"Minioasis test Koha check of brief 027, {unique}"),
                     MaterialTypeId = SubmittedField.Of(MaterialType),
+                    NoIsbn = true,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

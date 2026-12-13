@@ -7,12 +7,19 @@ using System.Diagnostics.CodeAnalysis;
 namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
-/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, that needs no call to the library
-/// system has passed. Whether the material type, the language, and the publisher exist is checked afterwards, against
-/// the library system's lists (brief 026, rule 5).
+/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, and brief 032, rules 1 to 3, that needs
+/// no call to the library system has passed. Whether the material type and the languages exist, and whether the
+/// publisher, the series, and the tags are entries of their lists, is checked afterwards, against the library system
+/// (brief 032, part 3).
 /// </summary>
 public sealed class NewTitle
 {
+    /// <summary>The most languages that a title may have (brief 032, rule 2).</summary>
+    public const int MaximumLanguages = 10;
+
+    /// <summary>The most tags that a title may have (brief 032, rule 3).</summary>
+    public const int MaximumTags = 20;
+
     private const int MaximumTextLength = 255;
     private const int ShortIsbnPrefixLength = 9;
     private const int LongIsbnLength = 13;
@@ -27,7 +34,9 @@ public sealed class NewTitle
 
     public string MaterialTypeId { get; private init; } = string.Empty;
 
-    /// <summary>The ISBN without spaces and hyphens, with an upper-case X.</summary>
+    /// <summary>
+    /// The ISBN without spaces and hyphens, with an upper-case X, or null when the book has none (brief 032, rule 1).
+    /// </summary>
     public string? Isbn
     {
         get; private init;
@@ -43,7 +52,14 @@ public sealed class NewTitle
         get; private init;
     }
 
-    public string? Publisher
+    /// <summary>The trimmed value for <c>264 $b</c>: the number of a publisher, or for an edit the value held now.</summary>
+    public string? PublisherId
+    {
+        get; private init;
+    }
+
+    /// <summary>The trimmed value for <c>490 $a</c>: the number of a series, or for an edit the value held now.</summary>
+    public string? SeriesId
     {
         get; private init;
     }
@@ -53,10 +69,14 @@ public sealed class NewTitle
         get; private init;
     }
 
-    public string? LanguageId
-    {
-        get; private init;
-    }
+    /// <summary>The trimmed language codes, 0 to 10, each once, in the order chosen (brief 032, rule 2).</summary>
+    public IReadOnlyList<string> LanguageIds { get; private init; } = [];
+
+    /// <summary>
+    /// The trimmed values for the <c>690 $a</c> fields, 0 to 20, each once, in the order chosen: the numbers of tags, or
+    /// for an edit values held now (brief 032, rule 3).
+    /// </summary>
+    public IReadOnlyList<string> TagIds { get; private init; } = [];
 
     public string? Binding
     {
@@ -65,7 +85,7 @@ public sealed class NewTitle
 
     /// <summary>
     /// Checks the body, then the fields in the order of the contract's <c>NewTitle</c>, and stops at the first that is
-    /// not valid. Every text field is trimmed first (rule 2).
+    /// not valid. Every text is trimmed first (rule 2).
     /// </summary>
     public static bool TryCreate(
         AddTitleRequest request,
@@ -96,9 +116,13 @@ public sealed class NewTitle
         SubmittedField[] fields =
         [
             request.Title, request.MaterialTypeId, request.Isbn, request.ClassMark, request.Author,
-            request.Publisher, request.Subject, request.LanguageId, request.Binding,
+            request.PublisherId, request.SeriesId, request.Subject, request.Binding,
         ];
-        if (request.IsMalformed || fields.Any(field => field.IsWrongType))
+        if (request.IsMalformed
+            || request.NoIsbn is not { } noIsbn
+            || fields.Any(field => field.IsWrongType)
+            || request.LanguageIds.IsWrongType
+            || request.TagIds.IsWrongType)
         {
             return TitleErrorDefinitions.InvalidRequest;
         }
@@ -113,9 +137,18 @@ public sealed class NewTitle
             return TitleErrorDefinitions.InvalidMaterialType;
         }
 
-        if (!TryIsbn(request.Isbn, out var isbn))
+        string? isbn = null;
+        if (!noIsbn)
         {
-            return TitleErrorDefinitions.InvalidIsbn;
+            if (TextFields.Optional(request.Isbn) is not { } typedIsbn)
+            {
+                return TitleErrorDefinitions.IsbnRequired;
+            }
+
+            if (!TryIsbn(typedIsbn, out isbn))
+            {
+                return TitleErrorDefinitions.InvalidIsbn;
+            }
         }
 
         var classMark = TextFields.Optional(request.ClassMark);
@@ -129,17 +162,22 @@ public sealed class NewTitle
             return TitleErrorDefinitions.InvalidAuthor;
         }
 
-        if (!TryOptionalText(request.Publisher, out var publisher))
-        {
-            return TitleErrorDefinitions.InvalidPublisher;
-        }
-
+        var publisherId = TextFields.Optional(request.PublisherId);
+        var seriesId = TextFields.Optional(request.SeriesId);
         if (!TryOptionalText(request.Subject, out var subject))
         {
             return TitleErrorDefinitions.InvalidSubject;
         }
 
-        var languageId = TextFields.Optional(request.LanguageId);
+        if (!TryDistinct(request.LanguageIds, MaximumLanguages, out var languageIds))
+        {
+            return TitleErrorDefinitions.InvalidLanguage;
+        }
+
+        if (!TryDistinct(request.TagIds, MaximumTags, out var tagIds))
+        {
+            return TitleErrorDefinitions.InvalidTag;
+        }
 
         var binding = TextFields.Optional(request.Binding);
         if (binding is not null
@@ -156,33 +194,38 @@ public sealed class NewTitle
             Isbn = isbn,
             ClassMark = classMark,
             Author = author,
-            Publisher = publisher,
+            PublisherId = publisherId,
+            SeriesId = seriesId,
             Subject = subject,
-            LanguageId = languageId,
+            LanguageIds = languageIds,
+            TagIds = tagIds,
             Binding = binding,
         };
         return null;
     }
 
     /// <summary>
-    /// The same title with <paramref name="publisher"/>, which the use case has checked against the publisher list
-    /// (brief 026, rule 5).
+    /// The trimmed texts of a list that is absent (none) or holds at most <paramref name="maximum"/> texts, none of
+    /// them empty after trimming and none twice, compared exactly (brief 032, rules 2 and 3).
     /// </summary>
-    public NewTitle WithPublisher(string publisher)
+    private static bool TryDistinct(SubmittedTextList list, int maximum, out IReadOnlyList<string> values)
     {
-        ArgumentNullException.ThrowIfNull(publisher);
-        return new NewTitle
+        values = [];
+        if (list.Texts is not { } texts)
         {
-            Title = Title,
-            MaterialTypeId = MaterialTypeId,
-            Isbn = Isbn,
-            ClassMark = ClassMark,
-            Author = Author,
-            Publisher = publisher,
-            Subject = Subject,
-            LanguageId = LanguageId,
-            Binding = Binding,
-        };
+            return true;
+        }
+
+        string[] trimmed = [.. texts.Select(text => text.Trim())];
+        if (trimmed.Length > maximum
+            || trimmed.Any(string.IsNullOrEmpty)
+            || trimmed.Distinct(StringComparer.Ordinal).Count() != trimmed.Length)
+        {
+            return false;
+        }
+
+        values = trimmed;
+        return true;
     }
 
     private static bool TryOptionalText(SubmittedField field, out string? value)
@@ -192,17 +235,11 @@ public sealed class NewTitle
     }
 
     /// <summary>
-    /// Absent, or, once every space and hyphen is removed, 13 ASCII digits, or 9 ASCII digits followed by an ASCII
-    /// digit or X. A lower-case x becomes X. The check digit is not tested (rule 3).
+    /// Once every space and hyphen is removed, 13 ASCII digits, or 9 ASCII digits followed by an ASCII digit or X. A
+    /// lower-case x becomes X. The check digit is not tested (brief 013, rule 3).
     /// </summary>
-    private static bool TryIsbn(SubmittedField field, out string? value)
+    private static bool TryIsbn(string trimmed, [NotNullWhen(true)] out string? value)
     {
-        value = null;
-        if (TextFields.Optional(field) is not { } trimmed)
-        {
-            return true;
-        }
-
         var compact = string.Concat(trimmed.Where(character => character is not (' ' or '-')));
         if (compact.Length == ShortIsbnPrefixLength + 1 && compact[^1] == 'x')
         {

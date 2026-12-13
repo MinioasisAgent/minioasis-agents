@@ -146,6 +146,77 @@ public sealed class KohaListVendorsAdapterTests
         Assert.Equal(outcome, (await FindAsync(host, CatalogueList.Publishers, "Sunrise Press")).Outcome);
     }
 
+    [Theory]
+    [InlineData(CatalogueList.Series, "Series")]
+    [InlineData(CatalogueList.Tags, "Tag")]
+    public async Task Brief_032_decision_2_a_series_and_a_tag_are_vendors_of_their_own_type(CatalogueList list, string type)
+    {
+        using var host = new KohaTestHost(api: Answer(() => Page("0")));
+
+        await SearchAsync(host, list, "", 1, 20);
+
+        var query = System.Web.HttpUtility.ParseQueryString(Assert.Single(host.Api.Requests).Uri.Query);
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse($$"""{"-and":[{"type":"{{type}}"}]}"""), JsonNode.Parse(query["q"]!)),
+            query["q"]);
+    }
+
+    [Fact]
+    public async Task Brief_032_rule_3_reads_every_number_in_one_request_and_gives_each_vendor_its_list()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Page(
+            null,
+            Vendor(12, "聯經", "Publisher"),
+            Vendor(31, "現代詩叢", "Series"),
+            Vendor(41, "Poetry", "tag"),
+            Vendor(8, "Book Fair", "Source"),
+            Vendor(50, "A bookseller", null))));
+
+        var result = await ReadAsync(host, "12", "31", "41", "8", "50");
+
+        Assert.True(result.IsListed);
+        Assert.Equal(
+            [
+                new CatalogueEntryOfList(12, "聯經", CatalogueList.Publishers),
+                new CatalogueEntryOfList(31, "現代詩叢", CatalogueList.Series),
+                new CatalogueEntryOfList(41, "Poetry", CatalogueList.Tags),
+                new CatalogueEntryOfList(8, "Book Fair", CatalogueList.Sources),
+                new CatalogueEntryOfList(50, "A bookseller", null),
+            ],
+            result.Entries);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal("/api/v1/acquisitions/vendors", request.Uri.AbsolutePath);
+        var query = System.Web.HttpUtility.ParseQueryString(request.Uri.Query);
+        Assert.Equal("5", query["_per_page"]);
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse("""{"-and":[{"id":{"-in":[12,31,41,8,50]}}]}"""), JsonNode.Parse(query["q"]!)),
+            query["q"]);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, ListOutcome.Unavailable)]
+    [InlineData(HttpStatusCode.Unauthorized, ListOutcome.AuthenticationFailed)]
+    [InlineData(HttpStatusCode.BadRequest, ListOutcome.InvalidResponse)]
+    public async Task Brief_032_the_read_by_number_translates_each_failed_answer_as_in_brief_001(HttpStatusCode status, ListOutcome outcome)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
+
+        Assert.Equal(outcome, (await ReadAsync(host, "12")).Outcome);
+    }
+
+    [Fact]
+    public async Task Brief_032_the_read_by_number_fails_as_unavailable_without_a_connection()
+    {
+        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
+
+        Assert.Equal(ListOutcome.Unavailable, (await ReadAsync(host, "12")).Outcome);
+    }
+
+    private static Task<ListGatewayResult<CatalogueEntryOfList>> ReadAsync(KohaTestHost host, params string[] numbers) =>
+        host.Resolve<IReadCatalogueEntriesGateway>()
+            .ReadCatalogueEntriesAsync([.. numbers.Select(Id)], TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
     private static Task<SearchCatalogueListGatewayResult> SearchAsync(
         KohaTestHost host,
         CatalogueList list,

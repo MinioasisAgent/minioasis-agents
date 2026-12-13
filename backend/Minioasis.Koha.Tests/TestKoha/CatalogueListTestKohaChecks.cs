@@ -14,7 +14,7 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The three checks of brief 026, part 3, against the test Koha (TS-013). They run the use cases of Application with
+/// The checks of brief 026, part 3, and the copy check of brief 032, against the test Koha (TS-013). They run the use cases of Application with
 /// the Koha integration, as Api does. Each check creates its own vendors, and the third its own title and copy, and
 /// deletes them all. The third needs the item type <c>TEST</c> (<c>koha-config.md</c>), and the service
 /// account needs the permission <c>acquisition: vendors_manage</c>. The checks skip themselves when the five
@@ -87,7 +87,7 @@ public sealed class CatalogueListTestKohaChecks
     }
 
     [Fact]
-    public async Task Rule_5_a_copy_keeps_its_source_as_the_list_spells_it_also_after_the_entry_is_removed_and_loses_it_when_saved_without_one()
+    public async Task Brief_032_a_copy_added_with_a_source_is_read_back_with_its_name_and_keeps_the_number_after_the_entry_is_removed()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -98,39 +98,43 @@ public sealed class CatalogueListTestKohaChecks
         var source = await AddAsync(host, vendors, CatalogueList.Sources, name);
         var titleId = await titles.CreateRecordAsync($$$"""
             [
-              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Minioasis test Koha check of brief 026, {{{name}}}"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Minioasis test Koha check of brief 032, {{{name}}}"}]}},
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"{{{MaterialType}}}"}]}}
             ]
             """);
         var barcode = TestKohaTitles.UniqueBarcode();
 
+        // Brief 032, rule 3 and rule 5: the copy holds the entry's number and is read back with the entry's name.
         var added = await host.Resolve<IAddCopyUseCase>()
-            .ExecuteAsync(CopyRequest(titleId, barcode, name.ToLowerInvariant()), Cancellation)
+            .ExecuteAsync(CopyRequest(titleId, barcode, source.Id), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(added.IsSuccess, added.Error?.Definition.Code);
-        Assert.Equal(name, added.Value.Source);
-        Assert.Equal(name, Assert.Single((await GetTitleAsync(host, titleId)).Copies).Source);
+        var inList = new ListValueResponse(source.Id, name, InList: true);
+        Assert.Equal(inList, added.Value.Source);
+        Assert.Equal(inList, Assert.Single((await GetTitleAsync(host, titleId)).Copies).Source);
 
-        // The copy keeps a source that is no longer in the list (decision 2; rule 5).
+        // Brief 032, rule 7: once the entry is removed, the copy keeps the number, and Edit keeps it unchanged.
         var removed = await DeleteAsync(host, CatalogueList.Sources, source.Id);
         Assert.True(removed.IsSuccess, removed.Error?.Definition.Code);
-        var kept = await UpdateCopyAsync(host, titleId, added.Value.Id, barcode, name);
+        var kept = await UpdateCopyAsync(host, titleId, added.Value.Id, barcode, source.Id);
         Assert.True(kept.IsSuccess, kept.Error?.Definition.Code);
-        Assert.Equal(name, Assert.Single((await GetTitleAsync(host, titleId)).Copies).Source);
+        Assert.Equal(
+            new ListValueResponse(source.Id, source.Id, InList: false),
+            Assert.Single((await GetTitleAsync(host, titleId)).Copies).Source);
 
         // Saved without a source, the copy has none.
-        var cleared = await UpdateCopyAsync(host, titleId, added.Value.Id, barcode, source: null);
+        var cleared = await UpdateCopyAsync(host, titleId, added.Value.Id, barcode, sourceId: null);
         Assert.True(cleared.IsSuccess, cleared.Error?.Definition.Code);
         Assert.Null(Assert.Single((await GetTitleAsync(host, titleId)).Copies).Source);
     }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static AddCopyRequest CopyRequest(string titleId, string barcode, string? source) =>
+    private static AddCopyRequest CopyRequest(string titleId, string barcode, string? sourceId) =>
         new(titleId)
         {
             Barcode = SubmittedField.Of(barcode),
-            Source = source is null ? SubmittedField.Absent : SubmittedField.Of(source),
+            SourceId = sourceId is null ? SubmittedField.Absent : SubmittedField.Of(sourceId),
         };
 
     private static async Task<CatalogueEntryResponse> AddAsync(
@@ -175,9 +179,9 @@ public sealed class CatalogueListTestKohaChecks
         string titleId,
         string copyId,
         string barcode,
-        string? source) =>
+        string? sourceId) =>
         host.Resolve<IUpdateCopyUseCase>()
-            .ExecuteAsync(new UpdateCopyRequest(copyId, CopyRequest(titleId, barcode, source)), Cancellation)
+            .ExecuteAsync(new UpdateCopyRequest(copyId, CopyRequest(titleId, barcode, sourceId)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static async Task<TitleResponse> GetTitleAsync(TestKohaHost host, string titleId)

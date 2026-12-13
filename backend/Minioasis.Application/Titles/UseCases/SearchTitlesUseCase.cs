@@ -1,3 +1,5 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
@@ -13,7 +15,9 @@ namespace Minioasis.Application.Titles.UseCases;
 /// <summary>
 /// Lists one page of the titles, newest first, all of them, those found by title, author, or ISBN
 /// (<c>searchTitles</c>, brief 010, part 3), or those that meet every filled field of the advanced search (brief 025,
-/// part 3). An advanced search with no field filled is the search with an empty text.
+/// part 3). An advanced search with no field filled is the search with an empty text. For each filled list field, the
+/// list is searched first, and the titles are found by the numbers of at most 100 matching entries; a field that
+/// matches no entry gives no titles, without the title search (brief 032, part 3, and decision 7).
 /// </summary>
 /// <remarks>
 /// The material types are read first, because each title's material type name comes from that list (rule 5). When a
@@ -22,8 +26,12 @@ namespace Minioasis.Application.Titles.UseCases;
 /// </remarks>
 internal sealed class SearchTitlesUseCase(
     IListMaterialTypesGateway materialTypesGateway,
+    ISearchCatalogueListGateway listGateway,
     ISearchTitlesGateway searchGateway) : ISearchTitlesUseCase
 {
+    /// <summary>The most entries of a list that one field uses (brief 032, decision 7).</summary>
+    private const int MaximumListEntries = 100;
+
     public async Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(
         SearchTitlesRequest request,
         CancellationToken cancellationToken)
@@ -57,6 +65,22 @@ internal sealed class SearchTitlesUseCase(
         if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
         {
             return Failure(TitleErrorDefinitions.InvalidPage);
+        }
+
+        if (advanced is { ListTexts.Count: > 0 })
+        {
+            var (listEntries, listError) = await ListEntriesAsync(advanced, cancellationToken);
+            if (listError is not null)
+            {
+                return Failure(listError);
+            }
+
+            if (listEntries is null)
+            {
+                return ApplicationResult<TitleSearchResponse>.Success(new TitleSearchResponse(false, []));
+            }
+
+            advanced = advanced.WithListEntries(listEntries);
         }
 
         var materialTypes = await materialTypesGateway.ListMaterialTypesAsync(cancellationToken);
@@ -97,6 +121,54 @@ internal sealed class SearchTitlesUseCase(
         return ApplicationResult<TitleSearchResponse>.Success(
             new TitleSearchResponse(hasMore, [.. found.Entries.Select(title => ToResponse(title, names))]));
     }
+
+    /// <summary>
+    /// Searches the list of each filled list field for the first <see cref="MaximumListEntries"/> entries, in name
+    /// order, whose name contains every word (brief 032, part 3). Returns the numbers for each field; <c>null</c>
+    /// numbers without an error when a field matches no entry; or the error of brief 001 when a search failed.
+    /// </summary>
+    private async Task<(IReadOnlyList<TitleListCondition>? Entries, ApplicationErrorDefinition? Error)> ListEntriesAsync(
+        TitleAdvancedSearch advanced,
+        CancellationToken cancellationToken)
+    {
+        if (!ListPage.TryCreate(1, MaximumListEntries, out var firstEntries))
+        {
+            throw new InvalidOperationException("The page of list entries is not a valid page.");
+        }
+
+        var conditions = new List<TitleListCondition>();
+        foreach (var text in advanced.ListTexts)
+        {
+            if (!CatalogueSearch.TryCreate(string.Join(' ', text.Words), out var search))
+            {
+                throw new InvalidOperationException("A filled list field is not a valid search of its list.");
+            }
+
+            var found = await listGateway.SearchCatalogueListAsync(ListOf(text.Field), search, firstEntries, cancellationToken);
+            if (!found.IsListed)
+            {
+                return (null, ListRules.ErrorOf(found.Outcome));
+            }
+
+            if (found.Entries.Count == 0)
+            {
+                return (null, null);
+            }
+
+            conditions.Add(new TitleListCondition(text.Field, [.. found.Entries.Select(entry => entry.Id)]));
+        }
+
+        return (conditions, null);
+    }
+
+    private static CatalogueList ListOf(TitleListField field) => field switch
+    {
+        TitleListField.Publisher => CatalogueList.Publishers,
+        TitleListField.Series => CatalogueList.Series,
+        TitleListField.Tag => CatalogueList.Tags,
+        TitleListField.CopySource => CatalogueList.Sources,
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, "A list field without a list."),
+    };
 
     /// <summary>
     /// The page of one title that is the first title after <paramref name="page"/>: page number

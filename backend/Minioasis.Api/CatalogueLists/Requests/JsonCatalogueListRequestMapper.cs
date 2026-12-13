@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Minioasis.Api.CatalogueLists.Requests;
 
 /// <summary>
-/// Converts the bodies of the search and add routes of brief 026, part 3, into the requests of their use cases. It
+/// Converts the bodies of the search and add routes of brief 026, part 3, and brief 032, part 3, into the requests of their use cases. It
 /// decides nothing about the values: Application removes the white space and checks every rule (CD-002).
 /// </summary>
 internal static class JsonCatalogueListRequestMapper

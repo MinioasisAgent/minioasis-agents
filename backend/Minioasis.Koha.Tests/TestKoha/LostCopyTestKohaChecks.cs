@@ -166,6 +166,7 @@ public sealed class LostCopyTestKohaChecks
                 {
                     Title = SubmittedField.Of($"Minioasis test Koha check of brief 031, {TestKohaTitles.UniqueBarcode()}"),
                     MaterialTypeId = SubmittedField.Of(MaterialType),
+                    NoIsbn = true,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

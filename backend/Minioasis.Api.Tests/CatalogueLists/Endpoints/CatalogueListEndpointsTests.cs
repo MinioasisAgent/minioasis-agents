@@ -17,14 +17,16 @@ using Xunit;
 namespace Minioasis.Api.Tests.CatalogueLists.Endpoints;
 
 /// <summary>
-/// The six routes of brief 026, part 3, through the real endpoints, mapper, and use cases, with only the gateways
-/// replaced (TS-005).
+/// The six routes of brief 026, part 3, and the four of brief 032, part 3, through the real endpoints, mapper, and use
+/// cases, with only the gateways replaced (TS-005).
 /// </summary>
 public sealed class CatalogueListEndpointsTests
 {
     [Theory]
     [InlineData("publishers", "Publishers")]
     [InlineData("sources", "Sources")]
+    [InlineData("series", "Series")]
+    [InlineData("tags", "Tags")]
     public async Task A_search_answers_200_with_the_page_and_the_route_and_body_reach_koha(string path, string list)
     {
         var koha = new FakeCatalogueListGateways
@@ -74,6 +76,8 @@ public sealed class CatalogueListEndpointsTests
     [Theory]
     [InlineData("publishers", "Publishers")]
     [InlineData("sources", "Sources")]
+    [InlineData("series", "Series")]
+    [InlineData("tags", "Tags")]
     public async Task An_add_answers_201_with_the_new_entry_and_the_trimmed_name_reaches_koha(string path, string list)
     {
         var koha = new FakeCatalogueListGateways { AddResult = AddCatalogueEntryGatewayResult.Added(12) };
@@ -151,6 +155,20 @@ public sealed class CatalogueListEndpointsTests
     }
 
     [Theory]
+    [InlineData("series")]
+    [InlineData("tags")]
+    public async Task Brief_032_the_series_and_tag_lists_have_no_removal_route(string path)
+    {
+        var koha = new FakeCatalogueListGateways { ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Series) };
+        await using var factory = HostWith(koha);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, $"/api/v1/{path}/12");
+
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, response.StatusCode.ToString());
+        Assert.Empty(koha.Calls);
+    }
+
+    [Theory]
     [InlineData("0")]
     [InlineData("012")]
     [InlineData("abc")]
@@ -197,10 +215,14 @@ public sealed class CatalogueListEndpointsTests
         using var search = await SendAsync(factory, HttpMethod.Post, "/api/v1/publishers/search", """{"text":"","page":1,"pageSize":20}""");
         using var add = await SendAsync(factory, HttpMethod.Post, "/api/v1/publishers", """{"name":"A"}""");
         using var remove = await SendAsync(factory, HttpMethod.Delete, "/api/v1/publishers/12");
+        using var series = await SendAsync(factory, HttpMethod.Post, "/api/v1/series/search", """{"text":"","page":1,"pageSize":20}""");
+        using var tag = await SendAsync(factory, HttpMethod.Post, "/api/v1/tags", """{"name":"A"}""");
 
         await ProblemAssert.IsMaskedAsync(search, HttpStatusCode.ServiceUnavailable);
         await ProblemAssert.IsMaskedAsync(add, HttpStatusCode.BadGateway);
         await ProblemAssert.IsMaskedAsync(remove, HttpStatusCode.InternalServerError);
+        await ProblemAssert.IsMaskedAsync(series, HttpStatusCode.ServiceUnavailable);
+        await ProblemAssert.IsMaskedAsync(tag, HttpStatusCode.BadGateway);
     }
 
     [Fact]
@@ -214,8 +236,10 @@ public sealed class CatalogueListEndpointsTests
         using var search = await client.PostAsync("/api/v1/publishers/search", Json("""{"text":"","page":1,"pageSize":20}"""), cancellation);
         using var add = await client.PostAsync("/api/v1/sources", Json("""{"name":"A"}"""), cancellation);
         using var remove = await client.DeleteAsync("/api/v1/sources/12", cancellation);
+        using var series = await client.PostAsync("/api/v1/series/search", Json("""{"text":"","page":1,"pageSize":20}"""), cancellation);
+        using var tag = await client.PostAsync("/api/v1/tags", Json("""{"name":"A"}"""), cancellation);
 
-        Assert.All([search, add, remove], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        Assert.All([search, add, remove, series, tag], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
         Assert.Empty(koha.Calls);
     }
 

@@ -36,29 +36,100 @@ public sealed class GetTitleUseCaseTests
         Isbn = "9789570812345",
         ClassMark = "851.486",
         Author = "羅智成",
-        Publisher = "聯經",
+        Publisher = "6",
+        Series = "31",
         Subject = "現代詩",
-        LanguageId = "chi",
+        LanguageIds = ["chi", "eng"],
+        Tags = ["41", "40"],
         Binding = "paperback",
     };
 
     [Fact]
-    public async Task Returns_every_field_with_the_names_of_the_material_type_and_the_language()
+    public async Task Returns_every_field_with_the_names_of_the_material_type_the_languages_and_the_entries()
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, [Copy(new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店", null))]),
+            GetTitleResult = GetTitleGatewayResult.Found(
+                Stored,
+                Modified,
+                [Copy(new StoredCopy(17, "B000123", "851.486 8563:2", "9", null)), Copy(new StoredCopy(18, "B2", null, "9", null))]),
         };
 
         var title = await FoundAsync(koha, "42");
 
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Equal(
-            ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812345", "851.486", "羅智成", "聯經", "現代詩", new LanguageResponse("chi", "Chinese"), "paperback"),
-            (title.Id, title.Title, title.MaterialType, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language, title.Binding));
-        var copy = Assert.Single(title.Copies);
-        Assert.Equal(("17", "B000123", "851.486 8563:2", "誠品書店"), (copy.Id, copy.Barcode, copy.ShelfMark, copy.Source));
-        Assert.Equal(["getTitle", "listMaterialTypes", "listLanguages"], koha.Calls);
+            ("42", "光之書", new MaterialTypeResponse("BK", "Book"), "9789570812345", "851.486", "羅智成", "現代詩", "paperback"),
+            (title.Id, title.Title, title.MaterialType, title.Isbn, title.ClassMark, title.Author, title.Subject, title.Binding));
+        Assert.Equal(new ListValueResponse("6", "聯經", InList: true), title.Publisher);
+        Assert.Equal(new ListValueResponse("31", "現代詩叢", InList: true), title.Series);
+        Assert.Equal([new LanguageResponse("chi", "Chinese"), new LanguageResponse("eng", "English")], title.Languages);
+        Assert.Equal([new ListValueResponse("41", "Poetry", InList: true), new ListValueResponse("40", "拼音", InList: true)], title.Tags);
+        var copy = title.Copies[0];
+        Assert.Equal(("17", "B000123", "851.486 8563:2", new ListValueResponse("9", "誠品書店", InList: true)), (copy.Id, copy.Barcode, copy.ShelfMark, copy.Source));
+        Assert.Equal(["getTitle", "listMaterialTypes", "listLanguages", "readEntries 6,31,41,40,9"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_032_5_a_value_that_is_not_an_entry_of_its_places_own_list_is_shown_as_not_in_the_list()
+    {
+        var koha = new FakeTitleKoha
+        {
+            GetTitleResult = GetTitleGatewayResult.Found(
+                Stored with
+                {
+                    Publisher = "聯經",
+                    Series = "8",
+                    Tags = ["Poetry", "99", "40"]
+                },
+                Modified,
+                [Copy(new StoredCopy(17, "B1", null, "Book fair", null)), Copy(new StoredCopy(18, "B2", null, "6", null))]),
+        };
+
+        var title = await FoundAsync(koha, "42");
+
+        Assert.Equal(new ListValueResponse("聯經", "聯經", InList: false), title.Publisher);
+        Assert.Equal(new ListValueResponse("8", "8", InList: false), title.Series);
+        Assert.Equal(
+            [new ListValueResponse("Poetry", "Poetry", InList: false), new ListValueResponse("99", "99", InList: false), new ListValueResponse("40", "拼音", InList: true)],
+            title.Tags);
+        Assert.Equal([new ListValueResponse("Book fair", "Book fair", InList: false), new ListValueResponse("6", "6", InList: false)], title.Copies.Select(copy => copy.Source));
+        Assert.Contains("readEntries 8,99,40,6", koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_032_5_a_title_that_holds_no_entry_number_reads_no_entries()
+    {
+        var koha = new FakeTitleKoha
+        {
+            GetTitleResult = GetTitleGatewayResult.Found(
+                Stored with
+                {
+                    Publisher = "聯經",
+                    Series = null,
+                    Tags = []
+                },
+                Modified,
+                [Copy(new StoredCopy(17, "B1", null, null, null))]),
+        };
+
+        await FoundAsync(koha, "42");
+
+        Assert.DoesNotContain(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
+    public async Task Rule_032_5_a_failed_read_of_the_entries_gives_its_koha_error(ListOutcome outcome, string code)
+    {
+        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, []), CatalogueListFailure = outcome };
+
+        var result = await GetAsync(koha, "42");
+
+        Assert.Equal(code, result.Error?.Definition.Code);
+        Assert.Equal("titles.get", result.Error?.Operation);
     }
 
     [Fact]
@@ -75,7 +146,7 @@ public sealed class GetTitleUseCaseTests
         var title = await FoundAsync(koha, "42");
 
         Assert.Equal(["4", "17", "30"], title.Copies.Select(copy => copy.Id));
-        Assert.Equal(("17", null, "S", null), (title.Copies[1].Id, title.Copies[1].Barcode, title.Copies[1].ShelfMark, title.Copies[1].Source));
+        Assert.Equal(("17", null, "S", (ListValueResponse?)null), (title.Copies[1].Id, title.Copies[1].Barcode, title.Copies[1].ShelfMark, title.Copies[1].Source));
     }
 
     [Fact]
@@ -86,9 +157,11 @@ public sealed class GetTitleUseCaseTests
         var title = await FoundAsync(koha, "42");
 
         Assert.Equal(
-            new TitleResponse { Id = "42", Copies = title.Copies },
+            new TitleResponse { Id = "42", Copies = title.Copies, Languages = title.Languages, Tags = title.Tags },
             title);
         Assert.Empty(title.Copies);
+        Assert.Empty(title.Languages);
+        Assert.Empty(title.Tags);
         Assert.Equal((null, 0, null), (title.LastModified, title.CheckoutCount, title.LastCheckout));
     }
 
@@ -97,14 +170,14 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(Stored with { MaterialTypeId = "OLD", LanguageId = "eng" }, Modified, []),
+            GetTitleResult = GetTitleGatewayResult.Found(Stored with { MaterialTypeId = "OLD", LanguageIds = ["eng"] }, Modified, []),
             Languages = ListGatewayResult<CatalogueValue>.Listed([new("eng", ""), new("ENG", "English")]),
         };
 
         var title = await FoundAsync(koha, "42");
 
         Assert.Equal(new MaterialTypeResponse("OLD", "OLD"), title.MaterialType);
-        Assert.Equal(new LanguageResponse("eng", "eng"), title.Language);
+        Assert.Equal([new LanguageResponse("eng", "eng")], title.Languages);
     }
 
     [Fact]
@@ -393,6 +466,7 @@ public sealed class GetTitleUseCaseTests
         FakeGetPatronGateway? patrons = null,
         FakeFineEstimateGateway? estimates = null) =>
         new GetTitleUseCase(
+                koha,
                 koha,
                 koha,
                 koha,

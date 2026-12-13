@@ -14,12 +14,12 @@ namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
 /// Edits a copy of a title (brief 014, <c>updateCopy</c>): checks the title's number, the copy's number, and then the
-/// fields as add copy does. A source that is given is kept when the copy holds it now, and is otherwise checked
-/// against the source list (brief 026, rule 5). Then only the copy's barcode, shelf mark, source, and price change; a
+/// fields as add copy does. A source that is given is kept when the copy holds it now, and must otherwise be the number
+/// of an entry of the source list (brief 032, rule 3). Then only the copy's barcode, shelf mark, source, and price change; a
 /// copy saved without a source or a price loses it (brief 031, rule 1). The change is sent one time and never again (rule 8).
 /// </summary>
 internal sealed class UpdateCopyUseCase(
-    IFindCatalogueEntryGateway catalogueEntries,
+    IReadCatalogueEntriesGateway catalogueEntries,
     IUpdateCopyGateway copies) : IUpdateCopyUseCase
 {
     public async Task<ApplicationResult<CopyChangedResponse>> ExecuteAsync(
@@ -43,7 +43,7 @@ internal sealed class UpdateCopyUseCase(
             return Failure(invalid, TitleRules.NoMetadata);
         }
 
-        if (copy.Source is not null)
+        if (copy.SourceId is { } sourceId)
         {
             var held = await copies.ReadCopySourceAsync(titleId, copyId, cancellationToken);
             switch (held.Outcome)
@@ -62,24 +62,21 @@ internal sealed class UpdateCopyUseCase(
                     throw new InvalidOperationException($"The gateway returned the unknown outcome {held.Outcome}.");
             }
 
-            if (TitleRules.IsHeld(copy.Source, held.Source))
+            if (!TitleRules.IsHeld(sourceId, held.Source))
             {
-                copy = copy.WithSource(held.Source!.Trim());
-            }
-            else
-            {
-                var source = await TitleRules.ListedNameAsync(
+                var (entries, entriesError) = await TitleRules.ReadCatalogueEntriesAsync(
                     catalogueEntries,
-                    CatalogueList.Sources,
-                    copy.Source,
-                    TitleErrorDefinitions.InvalidSource,
+                    [sourceId],
                     cancellationToken);
-                if (!source.IsListed)
+                if (entries is null)
                 {
-                    return Failure(source.Error, TitleRules.NoMetadata);
+                    return Failure(entriesError!, TitleRules.NoMetadata);
                 }
 
-                copy = copy.WithSource(source.Name);
+                if (!TitleRules.IsEntryOf(entries, CatalogueList.Sources, sourceId, out _))
+                {
+                    return Failure(TitleErrorDefinitions.InvalidSource, TitleRules.NoMetadata);
+                }
             }
         }
 

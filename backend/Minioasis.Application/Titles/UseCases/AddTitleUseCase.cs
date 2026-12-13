@@ -13,14 +13,14 @@ using Minioasis.Application.Titles.Responses;
 namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
-/// Adds a title (brief 013, <c>addTitle</c>): checks every field, then the material type and the language against the
-/// library system's lists, then the publisher against the publisher list (brief 026, rule 5), then creates the title.
-/// The title is sent one time and never again (rule 9).
+/// Adds a title (brief 013, <c>addTitle</c>): checks every field, then the material type and the languages against the
+/// library system's lists, then the publisher, the series, and the tags against their own lists with one read (brief
+/// 032, rule 3), then creates the title. The title is sent one time and never again (rule 9).
 /// </summary>
 internal sealed class AddTitleUseCase(
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
-    IFindCatalogueEntryGateway catalogueEntries,
+    IReadCatalogueEntriesGateway catalogueEntries,
     IAddTitleGateway titles) : IAddTitleUseCase
 {
     public async Task<ApplicationResult<TitleCreatedResponse>> ExecuteAsync(
@@ -51,25 +51,14 @@ internal sealed class AddTitleUseCase(
             return Failure(ListRules.ErrorOf(languageList.Outcome));
         }
 
-        if (title.LanguageId is not null && !Contains(languageList.Entries, title.LanguageId))
+        if (title.LanguageIds.Any(languageId => !Contains(languageList.Entries, languageId)))
         {
             return Failure(TitleErrorDefinitions.InvalidLanguage);
         }
 
-        if (title.Publisher is not null)
+        if (await TitleRules.CheckListEntriesAsync(catalogueEntries, title, current: null, cancellationToken) is { } refused)
         {
-            var publisher = await TitleRules.ListedNameAsync(
-                catalogueEntries,
-                CatalogueList.Publishers,
-                title.Publisher,
-                TitleErrorDefinitions.InvalidPublisher,
-                cancellationToken);
-            if (!publisher.IsListed)
-            {
-                return Failure(publisher.Error);
-            }
-
-            title = title.WithPublisher(publisher.Name);
+            return Failure(refused);
         }
 
         var created = await titles.AddTitleAsync(title, cancellationToken);

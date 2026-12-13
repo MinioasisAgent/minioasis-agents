@@ -22,15 +22,28 @@ public sealed record AddTitleRequest
 
     public SubmittedField Isbn { get; init; } = SubmittedField.Absent;
 
+    /// <summary>
+    /// Whether the book has no ISBN (brief 032, rule 1), or <c>null</c> when the property is missing, null, or not a
+    /// boolean, which the contract does not allow.
+    /// </summary>
+    public bool? NoIsbn
+    {
+        get; init;
+    }
+
     public SubmittedField ClassMark { get; init; } = SubmittedField.Absent;
 
     public SubmittedField Author { get; init; } = SubmittedField.Absent;
 
-    public SubmittedField Publisher { get; init; } = SubmittedField.Absent;
+    public SubmittedField PublisherId { get; init; } = SubmittedField.Absent;
+
+    public SubmittedField SeriesId { get; init; } = SubmittedField.Absent;
 
     public SubmittedField Subject { get; init; } = SubmittedField.Absent;
 
-    public SubmittedField LanguageId { get; init; } = SubmittedField.Absent;
+    public SubmittedTextList LanguageIds { get; init; } = SubmittedTextList.Absent;
+
+    public SubmittedTextList TagIds { get; init; } = SubmittedTextList.Absent;
 
     public SubmittedField Binding { get; init; } = SubmittedField.Absent;
 }
