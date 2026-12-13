@@ -50,7 +50,7 @@ test("the group Settings has Catalogue lists below Patron types (step 1)", () =>
   expect(catalogueLists).toBeGreaterThan(patronTypes);
 });
 
-test("the page shows Publishers and Sources side by side, each with Name, an add field, and the table #, Name, and Remove, with only Add disabled (steps 1 to 3)", () => {
+test("the page shows Publishers and Sources, then Series and Tags, each with Name, an add field, and the table #, Name, and Actions, with only Add disabled (brief 026, steps 1 to 3, and brief 033, step 1)", () => {
   const html = page(
     "/catalogue-lists",
     "/catalogue-lists",
@@ -58,15 +58,26 @@ test("the page shows Publishers and Sources side by side, each with Name, an add
   );
 
   expect(html).toContain(">Catalogue lists</h1>");
-  const publishers = html.indexOf(">Publishers</h2>");
-  const sources = html.indexOf(">Sources</h2>");
-  expect(publishers).toBeGreaterThan(-1);
-  expect(sources).toBeGreaterThan(publishers);
+  const order = [
+    ">Publishers</h2>",
+    ">Sources</h2>",
+    ">Series</h2>",
+    ">Tags</h2>",
+  ].map((heading) => html.indexOf(heading));
+  expect(order[0]).toBeGreaterThan(-1);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  // Two rows: the first row ends between Sources and Series.
+  const rows = html.split(/<div class="flex items-start gap-8">/).slice(1);
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toContain(">Publishers</h2>");
+  expect(rows[0]).toContain(">Sources</h2>");
+  expect(rows[1]).toContain(">Series</h2>");
+  expect(rows[1]).toContain(">Tags</h2>");
 
-  for (const section of [
-    html.slice(publishers, sources),
-    html.slice(sources),
-  ]) {
+  const sections = order.map((start, index) =>
+    html.slice(start, order[index + 1]),
+  );
+  for (const section of sections) {
     expect(section).toMatch(/<label\b[^>]*>Name<\/label>/);
     // The search field, then the field and "Add", then the table.
     expect(section.indexOf(">Name</label>")).toBeLessThan(
@@ -81,9 +92,17 @@ test("the page shows Publishers and Sources side by side, each with Name, an add
     expect(section).toContain(fillInFieldsReason);
     expect(section).not.toContain("This field is required.");
   }
-  expect(html).toMatch(/<label\b[^>]*>New publisher<span[^>]*>\*<\/span>/);
-  expect(html).toMatch(/<label\b[^>]*>New source<span[^>]*>\*<\/span>/);
-  expect(html.match(/\sdisabled=""/g)).toHaveLength(2);
+  for (const label of [
+    "New publisher",
+    "New source",
+    "New series",
+    "New tag",
+  ]) {
+    expect(html).toMatch(
+      new RegExp(`<label\\b[^>]*>${label}<span[^>]*>\\*</span>`),
+    );
+  }
+  expect(html.match(/\sdisabled=""/g)).toHaveLength(4);
   expect(html).not.toContain("Loading");
 });
 
