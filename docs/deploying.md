@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-13
 
 # Deploying Minioasis
 
@@ -100,7 +100,7 @@ If the answer is different:
 - **A redirect, status 301 or 302.** That site sends plain `http` on to `https`. Minioasis needs a port on which Koha answers plain `http` on `127.0.0.1`, because brief 001 accepts `http` only for localhost, and no certificate is issued for `127.0.0.1`. Use another of Koha's sites, or configure one that answers `http`.
 - **Connection refused.** Apache does not listen on `127.0.0.1` for that port, for example because its `Listen` line names only the machine's public address. Make Apache also listen on `127.0.0.1`.
 
-Then check the service account's API key (`koha-config.md`, section 1) on the same port. These commands ask for the client ID and the secret, and print only the status of a token request, never the token:
+Then check the service account's API key (`koha-config.md`) on the same port. These commands ask for the client ID and the secret, and print only the status of a token request, never the token:
 
 ```bash
 read -r -p 'Client ID: ' KOHA_ID
@@ -126,7 +126,7 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | --- | --- |
 | `MINIOASIS_IMAGE_OWNER` | Whose images to pull, in lowercase: `minioasisagent` for the testing copy, `goldbeluga` for production |
 | `MINIOASIS_KOHA_BASE_URL` | `http://127.0.0.1:<port>`, with the port that section 5 found |
-| `MINIOASIS_KOHA_CLIENT_ID`, `MINIOASIS_KOHA_CLIENT_SECRET` | The service account's API key (`koha-config.md`, section 1) |
+| `MINIOASIS_KOHA_CLIENT_ID`, `MINIOASIS_KOHA_CLIENT_SECRET` | The service account's API key (`koha-config.md`) |
 | `MINIOASIS_KOHA_LIBRARY_ID` | The code of the library in Koha that new patrons belong to |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team domain from section 4 |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of this deployment's Access application, from section 4 |

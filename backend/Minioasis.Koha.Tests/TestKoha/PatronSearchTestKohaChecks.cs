@@ -15,7 +15,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The checks of briefs 006 and 016 against the test Koha (TS-013). They run the use case of Application with the Koha
 /// integration, as Api does, create patrons with a unique last name, and delete them. They need a patron type and a
-/// category of the type "Staff" in the test Koha (<c>koha-config.md</c>, section 2, and the service account's own
+/// category of the type "Staff" in the test Koha (<c>koha-config.md</c> and the service account's own
 /// category). They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]

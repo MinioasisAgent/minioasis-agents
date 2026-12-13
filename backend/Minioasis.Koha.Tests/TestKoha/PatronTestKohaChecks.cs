@@ -17,7 +17,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// The checks of brief 003 against the test Koha (TS-013): behaviors 1, 9, 10, 13, 21, 23, and 25; of brief
 /// 009: rules 4, 5, and 7; of brief 017: rule 1; and of brief 028: rules 1, 3, 4, and 5. They run the use cases of Application with the Koha integration, as Api does. They skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent, and each check deletes the patrons it creates. The checks of behaviors
-/// 1, 9, 10, 13, 14, 21, and 25 need what <c>koha-config.md</c>, section 2, lists. Each demands only what it uses,
+/// 1, 9, 10, 13, 14, 21, and 25 need what <c>koha-config.md</c> lists. Each demands only what it uses,
 /// and fails with a message that names what is missing when the test Koha does not hold it. Run them alone with
 /// <c>dotnet test minioasis.slnx --filter "Category=TestKoha"</c>.
 /// </summary>
@@ -184,7 +184,7 @@ public sealed partial class PatronTestKohaChecks
         Assert.Null(list.Body);
 
         var staff = categories.FirstOrDefault(category => category.GetProperty("category_type").GetString() == "S");
-        Assert.True(staff.ValueKind == JsonValueKind.Object, "koha-config.md, section 2: the test Koha holds no category of the type Staff.");
+        Assert.True(staff.ValueKind == JsonValueKind.Object, "koha-config.md: the test Koha holds no category of the type Staff.");
         var refused = await AddAsync(
             host,
             patrons,
@@ -361,7 +361,7 @@ public sealed partial class PatronTestKohaChecks
     /// <summary>
     /// Brief 028, rule 4: an edit sends Koha the stored category, both dates, and <c>statistics_1</c> as it read them,
     /// and Koha keeps them, also when the request names another patron type. The patron is created directly in Koha,
-    /// with dates in the past and the group <c>Family</c> (<c>koha-config.md</c>, section 2), as a migrated patron has.
+    /// with dates in the past and the group <c>Family</c>, as a migrated patron has.
     /// The test Koha has no attribute type other than <c>IC</c>, so this check cannot show that Koha keeps another
     /// attribute.
     /// </summary>
@@ -458,28 +458,28 @@ public sealed partial class PatronTestKohaChecks
     }
 
     /// <summary>
-    /// A patron type with the fee 0 and a membership of 12 months, from Koha's own list (<c>koha-config.md</c>, sections
-    /// 2 and 12). The check fails with a message that names what is missing when the test Koha holds none.
+    /// A patron type with the fee 0 and a membership of 12 months, from Koha's own list (<c>koha-config.md</c>). The
+    /// check fails with a message that names what is missing when the test Koha holds none.
     /// </summary>
     private static async Task<string> FreeTypeAsync(HttpClient client)
     {
         var free = (await PatronTypesAsync(client)).FirstOrDefault(type => type.Fee == 0m);
         Assert.True(
             free.Code is not null,
-            "koha-config.md, sections 2 and 12: the test Koha holds no patron type (a patron category that is not of the type Staff) with the enrolment fee 0 and the enrolment period 12.");
+            "koha-config.md: the test Koha holds no patron type (a patron category that is not of the type Staff) with the enrolment fee 0 and the enrolment period 12.");
         return free.Code;
     }
 
     /// <summary>
     /// A patron type with a fee of more than 0 and a membership of 12 months, from Koha's own list
-    /// (<c>koha-config.md</c>, sections 2 and 12).
+    /// (<c>koha-config.md</c>).
     /// </summary>
     private static async Task<(string Code, decimal Fee)> PaidTypeAsync(HttpClient client)
     {
         var paid = (await PatronTypesAsync(client)).FirstOrDefault(type => type.Fee > 0m);
         Assert.True(
             paid.Code is not null,
-            "koha-config.md, sections 2 and 12: the test Koha holds no patron type with an enrolment fee of more than 0 and the enrolment period 12.");
+            "koha-config.md: the test Koha holds no patron type with an enrolment fee of more than 0 and the enrolment period 12.");
         return paid;
     }
 
@@ -573,7 +573,7 @@ public sealed partial class PatronTestKohaChecks
     {
         var categories = await ListRawAsync(client, "patron_categories?_per_page=-1");
         var staff = categories.FirstOrDefault(category => category.GetProperty("category_type").GetString() == "S");
-        Assert.True(staff.ValueKind == JsonValueKind.Object, "koha-config.md, section 2: the test Koha holds no category of the type Staff.");
+        Assert.True(staff.ValueKind == JsonValueKind.Object, "koha-config.md: the test Koha holds no category of the type Staff.");
         var body = new
         {
             firstname = "Mei Ling",

@@ -16,14 +16,14 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The three checks of brief 026, part 3, against the test Koha (TS-013). They run the use cases of Application with
 /// the Koha integration, as Api does. Each check creates its own vendors, and the third its own title and copy, and
-/// deletes them all. The third needs the item type <c>TEST</c> (<c>koha-config.md</c>, section 7), and the service
+/// deletes them all. The third needs the item type <c>TEST</c> (<c>koha-config.md</c>), and the service
 /// account needs the permission <c>acquisition: vendors_manage</c>. The checks skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class CatalogueListTestKohaChecks
 {
-    /// <summary>The one item type of the test Koha (<c>koha-config.md</c>, section 7).</summary>
+    /// <summary>The one item type of the test Koha (<c>koha-config.md</c>).</summary>
     private const string MaterialType = "TEST";
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);

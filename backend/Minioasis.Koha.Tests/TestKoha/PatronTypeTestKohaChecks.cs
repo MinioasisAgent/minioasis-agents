@@ -16,7 +16,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <remarks>
 /// The checks create no category, because Koha's REST API cannot delete one (brief 004, part 4). They change only the
 /// rules of the category <c>SPIKE</c>, which the maintainer keeps for them, and set them back to the values that
-/// <c>koha-config.md</c>, section 3, records. They send their requests one after another and never remove a rule, so
+/// <c>koha-config.md</c> records. They send their requests one after another and never remove a rule, so
 /// that they cannot store a rule twice (brief 004, part 6). They skip themselves when the five MINIOASIS_TEST_KOHA_*
 /// variables are absent.
 /// </remarks>
@@ -30,7 +30,7 @@ public sealed class PatronTypeTestKohaChecks
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(60);
 
-    /// <summary>The rules of <c>SPIKE</c> that <c>koha-config.md</c>, section 3, records.</summary>
+    /// <summary>The rules of <c>SPIKE</c> that <c>koha-config.md</c> records.</summary>
     private static readonly SetPatronTypeLimitsRequest Recorded = new(Category, "3", "21", "2", "14", "0.5", "5", "3");
 
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
@@ -40,7 +40,7 @@ public sealed class PatronTypeTestKohaChecks
     {
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
-        // Brief 028, rule 6: the fine per day stays as koha-config.md, section 3, records it.
+        // Brief 028, rule 6: the fine per day stays as koha-config.md records it.
         var changed = new SetPatronTypeLimitsRequest(Category, "4", "7", "1", "5", "0.5", "2", "4");
 
         try

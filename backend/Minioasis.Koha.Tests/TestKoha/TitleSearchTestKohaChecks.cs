@@ -12,13 +12,13 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// The checks of brief 010, part 3, rules 1, 3, and 4, against the test Koha (TS-013). They run the use case of
 /// Application with the Koha integration, as Api does. Each check creates three titles whose titles start with
 /// "CHECK010 " and hold a part unique to the run, searches with that part, so that titles that other sessions add
-/// cannot change the result, and deletes the titles. They need the item type <c>TEST</c> (<c>koha-config.md</c>,
-/// section 7), and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
+/// cannot change the result, and deletes the titles. They need the item type <c>TEST</c> (<c>koha-config.md</c>), and
+/// skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class TitleSearchTestKohaChecks
 {
-    /// <summary>The one item type of the test Koha (<c>koha-config.md</c>, section 7).</summary>
+    /// <summary>The one item type of the test Koha (<c>koha-config.md</c>).</summary>
     private const string MaterialType = "TEST";
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);

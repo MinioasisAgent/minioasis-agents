@@ -21,7 +21,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// The checks of brief 029 against the test Koha (TS-013). They run the gateway and the use cases of Application with
 /// the Koha integration, as Api does, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// They need the debit type <c>UPGRADE</c> and the patron attribute types <c>NEXT_TYPE</c> (not repeatable) and
-/// <c>IC</c> (<c>koha-config.md</c>, sections 2 and 12), the yearly patron types <c>FREE</c> (fee 0) and <c>SPIKE</c>
+/// <c>IC</c> (<c>koha-config.md</c>), the yearly patron types <c>FREE</c> (fee 0) and <c>SPIKE</c>
 /// (fee 30.00), and the monthly patron type <c>MONTHCHECK</c> (fee 10.00), which the check of rule 3 creates when the
 /// test Koha lacks it and keeps for later runs, as the check of brief 023 does with <c>RESCHECK</c>. They create patrons
 /// whose surname starts with CHECK029; the clean-up pays what is left and deletes them.
