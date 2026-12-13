@@ -11,6 +11,8 @@ import {
   isEmptyCopyRow,
   emptyTitleForm,
   isbnMessage,
+  isbnRequiredMessage,
+  comparableTitleValues,
   newCopyRequest,
   newTitleRequest,
   priceMessage,
@@ -33,12 +35,18 @@ const valid: TitleFormValues = {
   ...emptyTitleForm(),
   title: "光之書",
   materialTypeId: "BK",
+  isbn: "9789570812345",
 };
 
-test("an empty form needs a title and a material type, and its empty copy row is ignored", () => {
+const linking = { id: "7", name: "聯經", inList: true };
+const poetry = { id: "12", name: "Poetry", inList: true };
+const oldTag = { id: "old", name: "old", inList: false };
+
+test("an empty form needs a title, a material type, and an ISBN, and its empty copy row is ignored", () => {
   expect(titleFormProblems(emptyTitleForm())).toEqual({
     title: requiredMessage,
     materialTypeId: requiredMessage,
+    isbn: isbnRequiredMessage,
   });
   expect(titleFormProblems({ ...valid, title: "   " })).toEqual({
     title: requiredMessage,
@@ -75,6 +83,17 @@ test.each([
   expect(titleFormProblems({ ...valid, isbn })).toEqual({ isbn: isbnMessage });
 });
 
+test("the ISBN is required unless the book has none, and then it is not checked at all (brief 032, part 2, step 2)", () => {
+  expect(titleFormProblems({ ...valid, isbn: " - " })).toEqual({
+    isbn: isbnRequiredMessage,
+  });
+  expect(isbnRequiredMessage).toBe(
+    'Type the ISBN, or tick "This book has no ISBN".',
+  );
+  expect(titleFormProblems({ ...valid, isbn: "", noIsbn: true })).toEqual({});
+  expect(titleFormProblems({ ...valid, isbn: "12", noIsbn: true })).toEqual({});
+});
+
 test("a class mark is three digits, optionally followed by a point and 1 to 8 digits (rule 4)", () => {
   for (const classMark of ["857", "851.486", " 851.12345678 "]) {
     expect(titleFormProblems({ ...valid, classMark })).toEqual({});
@@ -92,7 +111,7 @@ test("author and subject have at most 255 characters, and the form leaves the pu
       ...valid,
       author: "a".repeat(256),
       subject: "s".repeat(256),
-      publisher: "p".repeat(256),
+      publisher: { id: "p", name: "p".repeat(256), inList: false },
     }),
   ).toEqual({ author: authorMessage, subject: subjectMessage });
 });
@@ -183,23 +202,35 @@ test("a too long barcode shows its own message before a repeated one", () => {
 test("the copy form of the title's page checks the same rules", () => {
   expect(copyProblems("  ", "", "")).toEqual({ barcode: requiredMessage });
   expect(copyProblems("B1", "", "")).toEqual({});
-  expect(newCopyRequest("B1", " ", "", "")).toEqual({ barcode: "B1" });
-  expect(newCopyRequest("B1", "851.486", "", "")).toEqual({
+  expect(newCopyRequest("B1", " ", null, "")).toEqual({ barcode: "B1" });
+  expect(newCopyRequest("B1", "851.486", null, "")).toEqual({
     barcode: "B1",
     shelfMark: "851.486",
   });
 });
 
-test("a copy request carries the chosen source, and leaves it out when none is chosen (brief 026, part 2, steps 7 and 8)", () => {
-  expect(newCopyRequest("B1", "", "Popular Bookshop", "")).toEqual({
-    barcode: "B1",
-    source: "Popular Bookshop",
-  });
-  expect(newCopyRequest("B1", "851.486", "", "")).not.toHaveProperty("source");
+test("a copy request carries the id of the chosen source, also of one that is not in the list, and leaves it out when none is chosen (brief 032, part 2, step 7)", () => {
+  expect(
+    newCopyRequest(
+      "B1",
+      "",
+      { id: "4", name: "Popular Bookshop", inList: true },
+      "",
+    ),
+  ).toEqual({ barcode: "B1", sourceId: "4" });
+  expect(
+    newCopyRequest("B1", "", { id: "Gift", name: "Gift", inList: false }, ""),
+  ).toEqual({ barcode: "B1", sourceId: "Gift" });
+  expect(newCopyRequest("B1", "851.486", null, "")).not.toHaveProperty(
+    "sourceId",
+  );
 });
 
 test("a row that holds only a source is ignored, and is neither checked nor sent (brief 026, part 2, step 7)", () => {
-  const onlySource = { ...copyRow(0, "", ""), source: "Popular Bookshop" };
+  const onlySource = {
+    ...copyRow(0, "", ""),
+    source: { id: "4", name: "Popular Bookshop", inList: true },
+  };
   expect(isEmptyCopyRow(onlySource)).toBe(true);
   expect(titleFormProblems({ ...valid, copies: [onlySource] })).toEqual({});
   expect(rowsToSend([onlySource])).toEqual([]);
@@ -209,6 +240,10 @@ test("the request leaves out the optional fields that are empty", () => {
   expect(newTitleRequest({ ...valid, author: " ", binding: "" })).toEqual({
     title: "光之書",
     materialTypeId: "BK",
+    isbn: "9789570812345",
+    noIsbn: false,
+    languageIds: [],
+    tagIds: [],
   });
   expect(
     newTitleRequest({
@@ -216,22 +251,55 @@ test("the request leaves out the optional fields that are empty", () => {
       isbn: "978-957-08-1234-5",
       classMark: "851.486",
       author: "羅智成",
-      publisher: "聯經",
+      publisher: linking,
+      series: { id: "9", name: "Poets", inList: true },
       subject: "現代詩",
-      languageId: "chi",
+      languageIds: ["chi", "eng"],
+      tags: [poetry, oldTag],
       binding: "thread-bound",
     }),
   ).toEqual({
     title: "光之書",
     materialTypeId: "BK",
     isbn: "978-957-08-1234-5",
+    noIsbn: false,
     classMark: "851.486",
     author: "羅智成",
-    publisher: "聯經",
+    publisherId: "7",
+    seriesId: "9",
     subject: "現代詩",
-    languageId: "chi",
+    languageIds: ["chi", "eng"],
+    tagIds: ["12", "old"],
     binding: "thread-bound",
   });
+});
+
+test("with no ISBN ticked, the request sends noIsbn and no ISBN (brief 032, part 2, step 2)", () => {
+  const request = newTitleRequest({ ...valid, isbn: "", noIsbn: true });
+  expect(request.noIsbn).toBe(true);
+  expect(request).not.toHaveProperty("isbn");
+});
+
+test("a value of a list keeps its id, so that a value that is not in the list is sent back as it is (brief 032, part 2, step 7)", () => {
+  const request = newTitleRequest({
+    ...valid,
+    publisher: { id: "Old Press", name: "Old Press", inList: false },
+  });
+  expect(request.publisherId).toBe("Old Press");
+  expect(request).not.toHaveProperty("seriesId");
+});
+
+test("a field of a list counts as changed by its ids, so that an edit that chooses the same values again changes nothing (FE-007)", () => {
+  const values = { ...valid, publisher: linking, tags: [poetry, oldTag] };
+  const same = comparableTitleValues({
+    ...values,
+    publisher: { ...linking },
+    tags: [{ ...poetry }, { ...oldTag }],
+  });
+  expect(same).toEqual(comparableTitleValues(values));
+  expect(
+    comparableTitleValues({ ...values, tags: [oldTag, poetry] }).tags,
+  ).not.toBe(comparableTitleValues(values).tags);
 });
 
 const problem = (status: number, code: string): Failure => ({
@@ -244,8 +312,15 @@ const problem = (status: number, code: string): Failure => ({
 test("a refused field takes the focus, and other failures leave it to the panel (brief 003, part 2, step 5)", () => {
   expect(titleFieldOfFailure(problem(400, "titles.invalid_isbn"))).toBe("isbn");
   expect(titleFieldOfFailure(problem(400, "titles.invalid_language"))).toBe(
-    "languageId",
+    "languageIds",
   );
+  expect(titleFieldOfFailure(problem(400, "titles.isbn_required"))).toBe(
+    "isbn",
+  );
+  expect(titleFieldOfFailure(problem(400, "titles.invalid_series"))).toBe(
+    "series",
+  );
+  expect(titleFieldOfFailure(problem(400, "titles.invalid_tag"))).toBe("tags");
   expect(titleFieldOfFailure(problem(400, "titles.invalid_request"))).toBe(
     undefined,
   );
@@ -305,15 +380,15 @@ test("a price is optional, and otherwise from 0.01 to 999999.99 with at most two
 });
 
 test("a copy request carries the price as a number, and leaves it out when Price is empty, so that updateCopy clears it (brief 031, part 3, rule 1)", () => {
-  expect(newCopyRequest("B1", "", "", "45.90")).toEqual({
+  expect(newCopyRequest("B1", "", null, "45.90")).toEqual({
     barcode: "B1",
     price: 45.9,
   });
-  expect(newCopyRequest("B1", "", "", "0.07")).toEqual({
+  expect(newCopyRequest("B1", "", null, "0.07")).toEqual({
     barcode: "B1",
     price: 0.07,
   });
-  expect(newCopyRequest("B1", "", "", " ")).not.toHaveProperty("price");
+  expect(newCopyRequest("B1", "", null, " ")).not.toHaveProperty("price");
 });
 
 test("a copy row with only a price needs its barcode, and a wrong price in a row is marked on that row (brief 031, part 2, step 1)", () => {
@@ -321,6 +396,7 @@ test("a copy row with only a price needs its barcode, and a wrong price in a row
     ...emptyTitleForm(),
     title: "光之書",
     materialTypeId: "BK",
+    noIsbn: true,
     copies: [
       { ...emptyCopyRow(0), price: "45.90" },
       { ...emptyCopyRow(1), barcode: "B2", price: "0" },

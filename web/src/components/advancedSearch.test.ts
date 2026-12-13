@@ -106,6 +106,9 @@ describe("the boxes (step 6)", () => {
       "Author",
       "ISBN",
       "Publisher",
+      // Brief 032, part 2, step 8.
+      "Series",
+      "Tag",
       "Material type",
       "Date added",
       "Copy barcode",

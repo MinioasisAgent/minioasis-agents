@@ -67,13 +67,16 @@ test("Remove selected removes the selected rows that are not saved, and counts t
 });
 
 test("changing a refused row's barcode takes away its reason, and changing its shelf mark does not (step 7)", () => {
-  const byShelfMark = changeRow(rows, 2, "shelfMark", "851.486");
+  const byShelfMark = changeRow(rows, 2, {
+    part: "shelfMark",
+    value: "851.486",
+  });
   expect(byShelfMark[1]).toEqual({
     ...copyRow(2, "B2", refused),
     shelfMark: "851.486",
   });
 
-  const byBarcode = changeRow(rows, 2, "barcode", "B2a");
+  const byBarcode = changeRow(rows, 2, { part: "barcode", value: "B2a" });
   expect(byBarcode[1]).toEqual(copyRow(2, "B2a"));
   expect(byBarcode.filter((row) => row.key !== 2)).toEqual(
     rows.filter((row) => row.key !== 2),
@@ -81,7 +84,7 @@ test("changing a refused row's barcode takes away its reason, and changing its s
 });
 
 test("a saved row is read-only", () => {
-  expect(changeRow(rows, 1, "barcode", "X")).toEqual(rows);
+  expect(changeRow(rows, 1, { part: "barcode", value: "X" })).toEqual(rows);
 });
 
 test("the heading counts every row that is not empty, and the panel counts the saved rows of the copies to save (steps 1 and 7)", () => {
@@ -96,25 +99,28 @@ test("the title's page opens once no copy is left to save, and the focus goes to
   expect(firstRefusedRow([copyRow(3, "B3")])).toBeUndefined();
 });
 
+const donation = { id: "3", name: "Donation", inList: true };
+const bookshop = { id: "4", name: "Popular Bookshop", inList: true };
+
 function never(): never {
   throw new Error("Not reached.");
 }
 
 test("a new row starts with the source of the row above it, and the first row with none (brief 026, part 2, step 7)", () => {
-  expect(newRowSource([])).toBe("");
+  expect(newRowSource([])).toBeNull();
   expect(
     newRowSource([
-      { ...copyRow(1, "B1"), source: "Donation" },
-      { ...copyRow(2, "B2"), source: "Popular Bookshop" },
+      { ...copyRow(1, "B1"), source: donation },
+      { ...copyRow(2, "B2"), source: bookshop },
     ]),
-  ).toBe("Popular Bookshop");
+  ).toBe(bookshop);
 });
 
 test("changing a row's source keeps its barcode, its shelf mark, and its reason (brief 026, part 2, step 7)", () => {
-  const changed = changeRow(rows, 2, "source", "Donation");
+  const changed = changeRow(rows, 2, { part: "source", value: donation });
   expect(changed[1]).toEqual({
     ...copyRow(2, "B2", refused),
-    source: "Donation",
+    source: donation,
   });
-  expect(changeRow(rows, 1, "source", "Donation")).toEqual(rows);
+  expect(changeRow(rows, 1, { part: "source", value: donation })).toEqual(rows);
 });

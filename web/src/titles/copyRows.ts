@@ -1,9 +1,5 @@
-import {
-  isEmptyCopyRow,
-  rowsToSend,
-  type CopyRow,
-  type CopyRowPart,
-} from "./titleForm";
+import type { ListValue } from "@/catalogueLists/answers";
+import { isEmptyCopyRow, rowsToSend, type CopyRow } from "./titleForm";
 
 /**
  * The rows of the section "Copies" of the add title form (brief 019, part 2,
@@ -71,16 +67,20 @@ export function removeSelectedLabel(count: number): string {
   return count === 0 ? "Remove selected" : `Remove selected (${String(count)})`;
 }
 
+/** A change of one field of a copy row. */
+export type CopyRowChange =
+  | { part: "barcode" | "shelfMark" | "price"; value: string }
+  | { part: "source"; value: ListValue | null };
+
 /**
- * Changes the barcode, the shelf mark, or the source of a row that is not saved. A change
- * of the barcode of a refused row takes away its reason and its red
- * background (step 7). A saved row is read-only.
+ * Changes the barcode, the shelf mark, the source, or the price of a row
+ * that is not saved. A change of the barcode of a refused row takes away its
+ * reason and its red background (step 7). A saved row is read-only.
  */
 export function changeRow(
   rows: readonly CopyRow[],
   key: number,
-  part: CopyRowPart,
-  value: string,
+  change: CopyRowChange,
 ): CopyRow[] {
   return rows.map((row) => {
     if (row.key !== key || row.status.kind === "saved") {
@@ -88,9 +88,9 @@ export function changeRow(
     }
     return {
       ...row,
-      [part]: value,
+      [change.part]: change.value,
       status:
-        part === "barcode" && row.status.kind === "refused"
+        change.part === "barcode" && row.status.kind === "refused"
           ? { kind: "not-sent" }
           : row.status,
     };
@@ -129,6 +129,6 @@ export function firstRefusedRow(rows: readonly CopyRow[]): CopyRow | undefined {
  * last row, because copies that are added together usually come from the
  * same place (brief 026, part 2, step 7).
  */
-export function newRowSource(rows: readonly CopyRow[]): string {
-  return rows.at(-1)?.source ?? "";
+export function newRowSource(rows: readonly CopyRow[]): ListValue | null {
+  return rows.at(-1)?.source ?? null;
 }
