@@ -10,7 +10,7 @@ internal static class KohaPatronAttributeTypes
 
     /// <summary>
     /// The type that holds the patron type booked at a renewal and the day it starts (brief 029, rule 7, and decision
-    /// 3; <c>koha-config.md</c>, section 12). Its value is written by <see cref="KohaNextTypeValue"/>.
+    /// 3; <c>koha-config.md</c>). Its value is written by <see cref="KohaNextTypeValue"/>.
     /// </summary>
     public const string NextType = "NEXT_TYPE";
 

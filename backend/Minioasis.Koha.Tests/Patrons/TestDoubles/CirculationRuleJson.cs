@@ -9,7 +9,7 @@ namespace Minioasis.Koha.Tests.Patrons.TestDoubles;
 internal static class CirculationRuleJson
 {
     /// <summary>
-    /// The rules of a patron type for all libraries and all item types, with the values that koha-config.md, section 3,
+    /// The rules of a patron type for all libraries and all item types, with the values that koha-config.md
     /// records for <c>SPIKE</c>: 3, 21 days, 2, 14, 0.5, and a charge period of 1.
     /// </summary>
     public static JsonObject Entry(string code, string libraryId = "*", string itemTypeId = "*")

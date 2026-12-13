@@ -119,9 +119,9 @@ public sealed class FinesTestKohaChecks
         var closed = await gateway.ListClosedDaysAsync(today.AddDays(-365), today, Cancellation);
 
         Assert.True(rules.IsRead, rules.Outcome.ToString());
-        Assert.True(rules.Value.Fine > 0, "The test Koha's patron type SPIKE should charge a fine (koha-config.md, section 2).");
+        Assert.True(rules.Value.Fine > 0, "The test Koha's patron type SPIKE should charge a fine (koha-config.md).");
         Assert.True(grace.IsRead, grace.Outcome.ToString());
-        Assert.True(grace.Value, "The test Koha has FinesIncludeGracePeriod 1 (koha-config.md, section 9).");
+        Assert.True(grace.Value, "The test Koha has FinesIncludeGracePeriod 1 (koha-config.md).");
         Assert.True(closed.IsRead, closed.Outcome.ToString());
     }
 

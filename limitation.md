@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-13
 
 # Limitations
 
@@ -91,7 +91,7 @@ On the test Koha (Koha 26.11, 2026-12-04), with the rules of the category `SPIKE
 
 **Risk.** Return books (brief 008, `docs/briefs/008-return-books.md`) uses Koha's `POST /checkins`. Koha 26.11 marks every `/checkins` route "EXPERIMENTAL - DO NOT RELY on this, it is subject to change". A later Koha version may change the request or the answer.
 
-**Evidence.** Koha's source at `v26.11.00`, `api/v1/swagger/paths/checkins.yaml`. Two behaviors that brief 008 relies on are known from Koha's source only (`Koha/REST/V1/Checkins.pm`), not yet from the test Koha: a refused return (`checkin_blocked`), and the message `hold_auto_filled`, which needs `HoldsAutoFill` on in the test Koha (`koha-config.md`, section 5).
+**Evidence.** Koha's source at `v26.11.00`, `api/v1/swagger/paths/checkins.yaml`. Two behaviors that brief 008 relies on are known from Koha's source only (`Koha/REST/V1/Checkins.pm`), not yet from the test Koha: a refused return (`checkin_blocked`), and the message `hold_auto_filled`, which needs `HoldsAutoFill` on in the test Koha (`koha-config.md`).
 
 **Consequence.** After a Koha upgrade, returning books may stop working. The test Koha checks of brief 008 would then fail before production is upgraded.
 

@@ -25,7 +25,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 [Trait("Category", "TestKoha")]
 public sealed partial class LoanTestKohaChecks
 {
-    /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>, section 2).</summary>
+    /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>).</summary>
     private const string PatronType = "FREE";
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);

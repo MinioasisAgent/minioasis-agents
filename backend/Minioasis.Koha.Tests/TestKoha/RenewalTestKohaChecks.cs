@@ -31,7 +31,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 [Trait("Category", "TestKoha")]
 public sealed class RenewalTestKohaChecks
 {
-    /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>, section 2).</summary>
+    /// <summary>The patron type with no enrolment fee that the test Koha keeps for the checks (<c>koha-config.md</c>).</summary>
     private const string PatronType = "FREE";
 
     /// <summary>The most renewals that the check makes to reach the limit, so that a large limit cannot make it slow.</summary>

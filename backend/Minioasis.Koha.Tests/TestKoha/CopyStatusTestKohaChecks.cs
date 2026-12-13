@@ -16,13 +16,13 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The check of brief 027, part 3, against the test Koha (TS-013). It runs the use cases of Application with the Koha
 /// integration, as Api does. It creates a title with one copy and a patron, checks the copy out and returns it, and
-/// deletes them all. It needs the item type <c>TEST</c> and the patron type <c>FREE</c> (<c>koha-config.md</c>,
-/// sections 2 and 7), and skips itself when the five MINIOASIS_TEST_KOHA_* variables are absent.
+/// deletes them all. It needs the item type <c>TEST</c> and the patron type <c>FREE</c> (<c>koha-config.md</c>), and
+/// skips itself when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class CopyStatusTestKohaChecks
 {
-    /// <summary>The one item type of the test Koha (<c>koha-config.md</c>, section 7).</summary>
+    /// <summary>The one item type of the test Koha (<c>koha-config.md</c>).</summary>
     private const string MaterialType = "TEST";
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);

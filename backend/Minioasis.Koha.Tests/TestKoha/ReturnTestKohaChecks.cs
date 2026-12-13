@@ -15,7 +15,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The checks of brief 008 against the test Koha (TS-013), for rules 2 to 6: the return of a book on loan, a book that
 /// is not on loan with its <c>last_seen_date</c> unchanged, an unknown barcode, a reserved book that Koha sets aside
-/// (<c>HoldsAutoFill</c> on, <c>koha-config.md</c>, section 5), and the list of recent returns with a loan whose
+/// (<c>HoldsAutoFill</c> on, <c>koha-config.md</c>), and the list of recent returns with a loan whose
 /// patron was deleted. They run the use cases of Application with the Koha integration, as Api does. Each check
 /// creates its own patrons of the patron type <c>FREE</c>, its own items, and its own reservation, and deletes them.
 /// They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.

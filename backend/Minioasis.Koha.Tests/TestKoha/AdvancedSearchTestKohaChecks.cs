@@ -19,7 +19,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// The checks of brief 025, part 3, against the test Koha (TS-013). They run the use cases of Application with the Koha
 /// integration, as Api does, search with values unique to the run, so that records of other sessions cannot change the
 /// result, and delete what they create. They need the patron type <c>FREE</c> and the item type <c>TEST</c>
-/// (<c>koha-config.md</c>, sections 2 and 7), and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are
+/// (<c>koha-config.md</c>), and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are
 /// absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
