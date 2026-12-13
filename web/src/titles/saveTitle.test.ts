@@ -34,7 +34,11 @@ import { emptyCopyRow, type CopyRow } from "./titleForm";
  * change them.
  */
 
-const title: NewTitle = { title: "光之書", materialTypeId: "BK" };
+const title: NewTitle = {
+  title: "光之書",
+  materialTypeId: "BK",
+  noIsbn: true,
+};
 const photo: PreparedPhoto = {
   standard: new Blob(["standard"], { type: "image/webp" }),
   thumbnail: new Blob(["thumbnail"], { type: "image/webp" }),
@@ -83,8 +87,10 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
       classMark: null,
       author: null,
       publisher: null,
+      series: null,
       subject: null,
-      language: null,
+      languages: [],
+      tags: [],
       binding: null,
       lastModified: null,
       checkoutCount: 0,

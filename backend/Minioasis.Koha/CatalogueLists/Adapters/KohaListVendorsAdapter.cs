@@ -11,6 +11,7 @@ using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -18,8 +19,9 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.CatalogueLists.Adapters;
 
 /// <summary>
-/// Reads Koha's vendors of one type with one <c>listVendors</c> request, for a search of a catalogue list and for the
-/// entries that have a given name, and translates Koha's answer into an outcome (brief 026, part 3; ER-010).
+/// Reads Koha's vendors with one <c>listVendors</c> request: those of one type for a search of a catalogue list and for
+/// the entries that have a given name (brief 026, part 3), and those with given numbers, of any type (brief 032, part
+/// 3). Koha's answer is translated into an outcome (ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, because the generated method does not return the
@@ -28,13 +30,13 @@ namespace Minioasis.Koha.CatalogueLists.Adapters;
 /// path and with the parameters of <c>listVendors</c> in <c>contracts/vendors.openapi.json</c> (EX-001). Koha filters
 /// with the query <c>q</c> on <c>type</c> and <c>name</c>, compares the name without regard to letter case, both with
 /// <c>-like</c> and for an exact match, orders with <c>_order_by</c>, and counts only the filtered vendors in
-/// <c>X-Total-Count</c> (test Koha, 26.11, 2026-12-11; brief 026, decision 1). The URL holds the search text or the
-/// name, so no log line of this class holds the URL.
+/// <c>X-Total-Count</c> (test Koha, 26.11, 2026-12-11; brief 026, decision 1). It finds vendors by number with
+/// <c>-in</c> on <c>id</c>. The URL holds the search text or the name, so no log line of this class holds the URL.
 /// </remarks>
 internal sealed partial class KohaListVendorsAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
-    ILogger<KohaListVendorsAdapter> logger) : ISearchCatalogueListGateway, IFindCatalogueEntryGateway
+    ILogger<KohaListVendorsAdapter> logger) : ISearchCatalogueListGateway, IFindCatalogueEntryGateway, IReadCatalogueEntriesGateway
 {
     private const string NameOrder = "name";
 
@@ -70,7 +72,7 @@ internal sealed partial class KohaListVendorsAdapter(
         }
 
         return total is { } count && count >= entries!.Count
-            ? SearchCatalogueListGatewayResult.Listed(count, entries)
+            ? SearchCatalogueListGatewayResult.Listed(count, Plain(entries))
             : SearchCatalogueListGatewayResult.Failed(Failed(KohaFailure.InvalidResponse, status, "search"));
     }
 
@@ -88,8 +90,36 @@ internal sealed partial class KohaListVendorsAdapter(
             cancellationToken);
         return failure is { } known
             ? ListGatewayResult<CatalogueEntry>.Failed(Failed(known, status, "find"))
-            : ListGatewayResult<CatalogueEntry>.Listed(entries!);
+            : ListGatewayResult<CatalogueEntry>.Listed(Plain(entries!));
     }
+
+    /// <summary>
+    /// Reads the vendors whose <c>id</c> is one of <paramref name="entryIds"/>, with a page that holds them all, and
+    /// gives each the catalogue list of its type (brief 032, part 3).
+    /// </summary>
+    public async Task<ListGatewayResult<CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
+        IReadOnlyCollection<CatalogueEntryId> entryIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entryIds);
+        if (entryIds.Count == 0)
+        {
+            throw new ArgumentException("At least one number is needed.", nameof(entryIds));
+        }
+
+        var numbers = new JsonArray([.. entryIds.Select(entryId => JsonValue.Create(entryId.Value))]);
+        var conditions = new JsonArray { new JsonObject { ["id"] = new JsonObject { ["-in"] = numbers } } };
+        var (failure, status, entries, _) = await ListAsync(
+            conditions,
+            $"_per_page={entryIds.Count.ToString(CultureInfo.InvariantCulture)}",
+            cancellationToken);
+        return failure is { } known
+            ? ListGatewayResult<CatalogueEntryOfList>.Failed(Failed(known, status, "read by number"))
+            : ListGatewayResult<CatalogueEntryOfList>.Listed(entries!);
+    }
+
+    private static List<CatalogueEntry> Plain(List<CatalogueEntryOfList> entries) =>
+        [.. entries.Select(entry => new CatalogueEntry(entry.Id, entry.Name))];
 
     private static JsonObject TypeCondition(CatalogueList list) => new() { ["type"] = KohaVendorTypes.Of(list) };
 
@@ -97,7 +127,7 @@ internal sealed partial class KohaListVendorsAdapter(
     /// Sends one <c>listVendors</c> request whose query joins <paramref name="conditions"/> with <c>-and</c>, and reads
     /// the vendors and the header <c>X-Total-Count</c>. Returns the failure when the answer is not a usable 200.
     /// </summary>
-    private async Task<(KohaFailure? Failure, int? Status, List<CatalogueEntry>? Entries, int? Total)> ListAsync(
+    private async Task<(KohaFailure? Failure, int? Status, List<CatalogueEntryOfList>? Entries, int? Total)> ListAsync(
         JsonArray conditions,
         string parameters,
         CancellationToken cancellationToken)
@@ -140,16 +170,17 @@ internal sealed partial class KohaListVendorsAdapter(
 
     /// <summary>
     /// A JSON array of objects, each with a positive <c>id</c> and a <c>name</c> that is a string. Any other answer, or
-    /// a name that cannot be read as text, is an invalid response (<c>null</c>).
+    /// a name that cannot be read as text, is an invalid response (<c>null</c>). The <c>type</c> gives the catalogue
+    /// list; a type that is missing, not a string, or of no list gives none.
     /// </summary>
-    private static List<CatalogueEntry>? ReadEntries(JsonDocument? answer)
+    private static List<CatalogueEntryOfList>? ReadEntries(JsonDocument? answer)
     {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } vendors)
         {
             return null;
         }
 
-        var entries = new List<CatalogueEntry>();
+        var entries = new List<CatalogueEntryOfList>();
         foreach (var vendor in vendors.EnumerateArray())
         {
             if (vendor.ValueKind != JsonValueKind.Object)
@@ -167,7 +198,7 @@ internal sealed partial class KohaListVendorsAdapter(
                 return null;
             }
 
-            entries.Add(new CatalogueEntry(number, name));
+            entries.Add(new CatalogueEntryOfList(number, name, KohaVendorTypes.ListOf(ReadableJson.Text(properties, "type"))));
         }
 
         return entries;

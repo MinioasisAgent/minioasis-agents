@@ -39,6 +39,7 @@ import {
   selectedRows,
   toggleEveryRow,
   toggleRow,
+  type CopyRowChange,
 } from "./copyRows";
 import {
   afterSave,
@@ -71,7 +72,6 @@ import {
   titleFieldOfFailure,
   titleFormProblems,
   type CopyRow,
-  type CopyRowPart,
   type TitleFormField,
   type TitleFormValues,
 } from "./titleForm";
@@ -290,17 +290,17 @@ export function TitleForm({
   const guardLeaving =
     saved !== undefined && opening === undefined && rowsToSend(rows).length > 0;
 
-  const setRow = (key: number, part: CopyRowPart, value: string) => {
+  const setRow = (key: number, change: CopyRowChange) => {
     update(
       (current) => ({
         ...current,
-        copies: changeRow(current.copies, key, part, value),
+        copies: changeRow(current.copies, key, change),
       }),
       // A copy row that is not empty needs its barcode, so a change of its
       // Barcode, Shelf mark, or Price shows the messages of all three. A row
       // that holds only a source is ignored (brief 026, part 2, step 7), so a
       // change of the source shows no message.
-      part === "source"
+      change.part === "source"
         ? []
         : [
             copyField(key, "barcode"),
@@ -439,7 +439,10 @@ export function TitleForm({
                       value={row.barcode}
                       readOnly={sending}
                       onChange={(event) => {
-                        setRow(row.key, "barcode", event.target.value);
+                        setRow(row.key, {
+                          part: "barcode",
+                          value: event.target.value,
+                        });
                       }}
                       onKeyDown={keepEnterInCopyRow}
                       {...marks(copyField(row.key, "barcode"))}
@@ -454,7 +457,10 @@ export function TitleForm({
                       value={row.shelfMark}
                       readOnly={sending}
                       onChange={(event) => {
-                        setRow(row.key, "shelfMark", event.target.value);
+                        setRow(row.key, {
+                          part: "shelfMark",
+                          value: event.target.value,
+                        });
                       }}
                       onKeyDown={keepEnterInCopyRow}
                       {...marks(copyField(row.key, "shelfMark"))}
@@ -466,8 +472,8 @@ export function TitleForm({
                       list="sources"
                       value={row.source}
                       readOnly={sending}
-                      onChange={(name) => {
-                        setRow(row.key, "source", name);
+                      onChange={(source) => {
+                        setRow(row.key, { part: "source", value: source });
                       }}
                       input={{
                         ...marks(copyField(row.key, "source")),
@@ -486,7 +492,10 @@ export function TitleForm({
                       value={row.price}
                       readOnly={sending}
                       onChange={(event) => {
-                        setRow(row.key, "price", event.target.value);
+                        setRow(row.key, {
+                          part: "price",
+                          value: event.target.value,
+                        });
                       }}
                       onKeyDown={keepEnterInCopyRow}
                       {...marks(copyField(row.key, "price"))}
@@ -581,7 +590,7 @@ function CopyFormRow({
         <>
           <TableCell>{row.barcode.trim()}</TableCell>
           <TableCell>{row.shelfMark.trim()}</TableCell>
-          <TableCell>{row.source}</TableCell>
+          <TableCell>{row.source?.name}</TableCell>
           <TableCell>{row.price.trim()}</TableCell>
           <TableCell className="text-success">Saved</TableCell>
         </>

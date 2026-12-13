@@ -1,5 +1,6 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
+using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
@@ -10,8 +11,8 @@ using System.Collections.Concurrent;
 namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The six gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateway that
-/// checks a publisher or a source (brief 026), answering with what the test sets and recording each call.
+/// The six gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateways that
+/// read entries by number and search a list (brief 032), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleGateways :
     IListMaterialTypesGateway,
@@ -20,7 +21,8 @@ internal sealed class FakeTitleGateways :
     ISearchTitlesGateway,
     IGetTitleGateway,
     IAddCopyGateway,
-    IFindCatalogueEntryGateway
+    IReadCatalogueEntriesGateway,
+    ISearchCatalogueListGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
 
@@ -51,14 +53,17 @@ internal sealed class FakeTitleGateways :
 
     public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null, null));
 
-    /// <summary>The entries of the publisher list and the source list; a read for a name returns those whose name it is.</summary>
-    public List<(CatalogueList List, CatalogueEntry Entry)> CatalogueEntries
+    /// <summary>The entries of the lists, which a read by number and a search of a list return.</summary>
+    public List<CatalogueEntryOfList> CatalogueEntries
     {
         get;
     } =
     [
-        (CatalogueList.Publishers, new CatalogueEntry(5, "聯經")),
-        (CatalogueList.Sources, new CatalogueEntry(8, "Book Fair")),
+        new(5, "聯經", CatalogueList.Publishers),
+        new(8, "Book Fair", CatalogueList.Sources),
+        new(31, "現代詩叢", CatalogueList.Series),
+        new(40, "拼音", CatalogueList.Tags),
+        new(41, "Poetry", CatalogueList.Tags),
     ];
 
     /// <summary>Every call, in order; empty when Koha was not called.</summary>
@@ -130,17 +135,29 @@ internal sealed class FakeTitleGateways :
         return Task.FromResult(AddCopyResult);
     }
 
-    public Task<ListGatewayResult<CatalogueEntry>> FindCatalogueEntriesAsync(
-        CatalogueList list,
-        string name,
+    public Task<ListGatewayResult<CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
+        IReadOnlyCollection<CatalogueEntryId> entryIds,
         CancellationToken cancellationToken)
     {
-        calls.Enqueue($"find {list} {name}");
-        return Task.FromResult(ListGatewayResult<CatalogueEntry>.Listed(
+        calls.Enqueue($"readEntries {string.Join(',', entryIds.Select(entryId => entryId.Value))}");
+        return Task.FromResult(ListGatewayResult<CatalogueEntryOfList>.Listed(
+            [.. CatalogueEntries.Where(entry => entryIds.Any(entryId => entryId.Value == entry.Id))]));
+    }
+
+    public Task<SearchCatalogueListGatewayResult> SearchCatalogueListAsync(
+        CatalogueList list,
+        CatalogueSearch search,
+        ListPage page,
+        CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"searchList {list} {string.Join(' ', search.Words)}");
+        List<CatalogueEntry> found =
         [
             .. CatalogueEntries
-                .Where(held => held.List == list && string.Equals(held.Entry.Name, name, StringComparison.OrdinalIgnoreCase))
-                .Select(held => held.Entry),
-        ]));
+                .Where(entry => entry.List == list
+                    && search.Words.All(word => entry.Name.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                .Select(entry => new CatalogueEntry(entry.Id, entry.Name)),
+        ];
+        return Task.FromResult(SearchCatalogueListGatewayResult.Listed(found.Count, found));
     }
 }

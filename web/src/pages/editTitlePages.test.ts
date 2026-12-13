@@ -28,8 +28,10 @@ const record: TitleRecord = {
   classMark: "851.486",
   author: "羅智成",
   publisher: null,
+  series: null,
   subject: null,
-  language: { id: "chi", name: "Chinese" },
+  languages: [{ id: "chi", name: "Chinese" }],
+  tags: [{ id: "classic", name: "classic", inList: false }],
   binding: "Leather",
   lastModified: null,
   checkoutCount: 0,
@@ -128,10 +130,14 @@ test("the edit form holds the title's values, selects a value that is not in its
   expect(html).toMatch(
     /<option\b[^>]*value="Leather" selected="">Leather \(not in the list\)<\/option>/,
   );
-  expect(html).toMatch(
-    /<option\b[^>]*value="chi" selected="">Chinese<\/option>/,
-  );
+  // The chosen languages and tags are labels with a "×" (brief 032,
+  // part 2, steps 3, 5, and 7).
+  expect(html).toContain('aria-label="Remove Chinese"');
   expect(html).not.toContain("chi (not in the list)");
+  expect(html).toContain('aria-label="Remove classic (not in the list)"');
+  // The title has an ISBN, so the tick box is not ticked.
+  expect(html).toMatch(/<input\b[^>]*value="9789570812345"/);
+  expect(html).not.toMatch(/<input\b[^>]*type="checkbox"[^>]*checked/);
   expect(button(html, "Save changes")).toMatch(/type="submit"/);
   expect(html).toMatch(/<a\b[^>]*href="\/titles\/42"[^>]*>Cancel<\/a>/);
   expect(html).not.toContain("Cover photo");
@@ -139,6 +145,26 @@ test("the edit form holds the title's values, selects a value that is not in its
   expect(html).not.toContain("This field is required.");
   // Nothing has changed, so Save changes is disabled (FE-007).
   expectOnlySaveDisabled(html, "Save changes", noChangesReason);
+});
+
+test("Edit title of a title without an ISBN opens with This book has no ISBN ticked and the ISBN field disabled (brief 032, part 2, step 2)", () => {
+  const html = edit({
+    kind: "ready",
+    title: { ...record, isbn: null },
+    choices: editTitleChoices(record, [{ id: "BK", name: "Book" }], []),
+  });
+
+  expect(html).toMatch(
+    /<input\b[^>]*type="checkbox"[^>]*checked=""[^>]*>This book has no ISBN/,
+  );
+  const isbnField = /<input\b[^>]*id="[^"]*-isbn"[^>]*>/.exec(html)?.[0];
+  expect(isbnField).toMatch(/\sdisabled=""/);
+  // The disabled ISBN field is the only other disabled element.
+  expectOnlySaveDisabled(
+    html.replace(isbnField ?? "", ""),
+    "Save changes",
+    noChangesReason,
+  );
 });
 
 test("after a server failure or no usable answer to Save changes, the failure is followed by the line about saving again (step 3)", () => {
@@ -203,7 +229,7 @@ test("each copy row has Edit and Remove (steps 4 and 5)", () => {
           id: "18",
           barcode: "B000124",
           shelfMark: "851.486",
-          source: "Popular Bookshop",
+          source: { id: "4", name: "Popular Bookshop", inList: true },
           price: null,
           status: ["available"],
           checkoutCount: 0,

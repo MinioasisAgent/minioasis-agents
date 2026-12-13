@@ -18,8 +18,9 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// </summary>
 /// <remarks>
 /// The copy is sent without an item type, so that Koha gives it the title's material type, and with the library
-/// <c>MINIOASIS_KOHA_LIBRARY_ID</c> as its home and holding library (brief 013, part 4). Its source is the item's
-/// <c>acquisition_source</c>, which is left out when the copy has none (brief 026, decision 3). Its price is the item's
+/// <c>MINIOASIS_KOHA_LIBRARY_ID</c> as its home and holding library (brief 013, part 4). Its source, the number of an
+/// entry of the source list (brief 032, part 3), is the item's <c>acquisition_source</c>, which is left out when the
+/// copy has none (brief 026, decision 3). Its price is the item's
 /// <c>replacement_price</c>, which is left out when the copy has none (brief 031, decision 1). The generated client
 /// sends the price as a double, which holds every price of rule 1 closely enough that its shortest form is the price.
 /// </remarks>
@@ -41,7 +42,7 @@ internal sealed partial class KohaAddCopyAdapter(
         {
             External_id = copy.Barcode,
             Callnumber = copy.ShelfMark,
-            Acquisition_source = copy.Source,
+            Acquisition_source = copy.SourceId,
             Replacement_price = (double?)copy.Price,
             Home_library_id = options.Value.LibraryId,
             Holding_library_id = options.Value.LibraryId,

@@ -24,6 +24,21 @@ public sealed class AddCatalogueEntryUseCaseTests
         Assert.Equal(["find Sources 誠品書店", "add Sources 誠品書店"], koha.Calls);
     }
 
+    [Theory]
+    [InlineData(CatalogueList.Series, "catalogue_lists.add_series")]
+    [InlineData(CatalogueList.Tags, "catalogue_lists.add_tag")]
+    public async Task Brief_032_a_series_or_a_tag_is_added_to_its_own_list_with_its_own_operation_name(CatalogueList list, string operation)
+    {
+        var koha = new FakeCatalogueListKoha { FindResult = ListGatewayResult<CatalogueEntry>.Listed([new(3, "拼音")]) };
+
+        var added = await AddAsync(new FakeCatalogueListKoha(), new AddCatalogueEntryRequest(list, " 拼音 "));
+        var refused = await AddAsync(koha, new AddCatalogueEntryRequest(list, "拼音"));
+
+        Assert.Equal(new CatalogueEntryResponse("12", "拼音"), added.Value);
+        Assert.Equal(("catalogue_lists.name_in_use", operation), (refused.Error?.Definition.Code, refused.Error?.Operation));
+        Assert.Equal([$"find {list} 拼音"], koha.Calls);
+    }
+
     [Fact]
     public async Task Rule_2_a_name_of_255_characters_after_trimming_is_accepted()
     {

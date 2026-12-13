@@ -154,7 +154,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
           id: "17",
           barcode: "B1",
           shelfMark: null,
-          source: "Donation",
+          source: { id: "3", name: "Donation", inList: true },
           price: 45.9,
           status: ["available"],
           checkoutCount: 0,
@@ -182,7 +182,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
   expect(html.match(/<td\b[^>]*>—<\/td>/g)).toHaveLength(3);
 });
 
-test("Edit title shows the title's publisher in the Publisher box (step 6)", () => {
+test("Edit title shows the title's publisher in the Publisher box, with the mark when it is not in the list (brief 032, step 7)", () => {
   const record: TitleRecord = {
     id: "42",
     title: "光之書",
@@ -190,9 +190,11 @@ test("Edit title shows the title's publisher in the Publisher box (step 6)", () 
     isbn: null,
     classMark: null,
     author: null,
-    publisher: "Linking",
+    publisher: { id: "Linking", name: "Linking", inList: false },
+    series: null,
     subject: null,
-    language: null,
+    languages: [],
+    tags: [],
     binding: null,
     lastModified: null,
     checkoutCount: 0,
@@ -215,4 +217,5 @@ test("Edit title shows the title's publisher in the Publisher box (step 6)", () 
   );
 
   expect(html).toMatch(/<input\b[^>]*role="combobox"[^>]*value="Linking"/);
+  expect(html).toContain("(not in the list)");
 });

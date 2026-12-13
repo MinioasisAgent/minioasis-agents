@@ -16,10 +16,10 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The five checks of brief 013, part 3, against the test Koha (TS-013). They run the use cases of Application with
+/// The five checks of brief 013, part 3, and the title check of brief 032, against the test Koha (TS-013). They run the use cases of Application with
 /// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
-/// deletes them all. They need the item type <c>TEST</c>, the value <c>chi</c> of the category <c>LANG</c>, and the
-/// patron type <c>FREE</c> (<c>koha-config.md</c>), and skip themselves when the five
+/// deletes them all. They need the item type <c>TEST</c>, the value <c>chi</c> and one other language of the category
+/// <c>LANG</c>, and the patron type <c>FREE</c> (<c>koha-config.md</c>), and skip themselves when the five
 /// MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
@@ -45,28 +45,30 @@ public sealed class TitleTestKohaChecks
         await using var vendors = new TestKohaVendors(client);
         var unique = TestKohaTitles.UniqueBarcode();
 
-        // Brief 026, rule 5: the publisher must be an entry of the publisher list.
+        // Brief 032, rule 3: the publisher is the number of an entry of the publisher list.
         var publisher = $"聯經出版公司 {unique}";
-        await vendors.CreateAsync(publisher, "Publisher");
+        var publisherId = await vendors.CreateAsync(publisher, "Publisher");
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
         {
             Title = SubmittedField.Of($" 光之書：測試 {unique} "),
             MaterialTypeId = SubmittedField.Of(MaterialType),
             Isbn = SubmittedField.Of("957-08-1234-x"),
+            NoIsbn = false,
             ClassMark = SubmittedField.Of("851.486"),
             Author = SubmittedField.Of("羅智成"),
-            Publisher = SubmittedField.Of(publisher),
+            PublisherId = SubmittedField.Of(publisherId),
             Subject = SubmittedField.Of("現代詩"),
-            LanguageId = SubmittedField.Of("chi"),
+            LanguageIds = SubmittedTextList.Of(["chi"]),
             Binding = SubmittedField.Of("thread-bound"),
         });
 
         var title = await GetTitleAsync(host, added);
         Assert.Equal(
-            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", publisher, "現代詩", "chi", "thread-bound"),
-            (title.Id, title.Title, title.MaterialType?.Id, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language?.Id, title.Binding));
-        Assert.Equal("Chinese", title.Language?.Name);
+            (added, $"光之書：測試 {unique}", MaterialType, "957081234X", "851.486", "羅智成", "現代詩", "thread-bound"),
+            (title.Id, title.Title, title.MaterialType?.Id, title.Isbn, title.ClassMark, title.Author, title.Subject, title.Binding));
+        Assert.Equal(new ListValueResponse(publisherId, publisher, InList: true), title.Publisher);
+        Assert.Equal([new LanguageResponse("chi", "Chinese")], title.Languages);
         Assert.Empty(title.Copies);
 
         // The titles list finds the new title by its unique part, with the ISBN as it was stored (brief 010).
@@ -76,6 +78,59 @@ public sealed class TitleTestKohaChecks
         Assert.True(found.IsSuccess, found.Error?.Definition.Code);
         var entry = Assert.Single(found.Value.Titles);
         Assert.Equal((added, title.Title, "羅智成", "957081234X", 0), (entry.Id, entry.Title, entry.Author, entry.Isbn, entry.CopyCount));
+    }
+
+    [Fact]
+    public async Task Brief_032_a_title_with_a_publisher_a_series_two_tags_two_languages_and_no_isbn_is_read_back_in_order_without_020()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        await using var vendors = new TestKohaVendors(client);
+        var unique = TestKohaTitles.UniqueBarcode();
+        var publisher = $"MOV 聯經 {unique}";
+        var series = $"MOV 現代詩叢 {unique}";
+        var firstTag = $"MOV Poetry {unique}";
+        var secondTag = $"MOV 拼音 {unique}";
+        var publisherId = await vendors.CreateAsync(publisher, "Publisher");
+        var seriesId = await vendors.CreateAsync(series, "Series");
+        var firstTagId = await vendors.CreateAsync(firstTag, "Tag");
+        var secondTagId = await vendors.CreateAsync(secondTag, "Tag");
+
+        // Two languages of the test Koha, in an order other than the list's, so that the order chosen shows.
+        var listed = await host.Resolve<IListLanguagesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.True(listed.IsSuccess, listed.Error?.Definition.Code);
+        Assert.True(listed.Value.Count >= 2, "The check needs two languages in the category LANG of the test Koha.");
+        LanguageResponse[] languages = [listed.Value[1], listed.Value[0]];
+
+        var added = await AddTitleAsync(host, titles, new AddTitleRequest
+        {
+            Title = SubmittedField.Of($"Minioasis test Koha check of brief 032, {unique}"),
+            MaterialTypeId = SubmittedField.Of(MaterialType),
+            Isbn = SubmittedField.Of("9789570812345"),
+            NoIsbn = true,
+            PublisherId = SubmittedField.Of(publisherId),
+            SeriesId = SubmittedField.Of(seriesId),
+            LanguageIds = SubmittedTextList.Of([.. languages.Select(language => language.Id)]),
+            TagIds = SubmittedTextList.Of([secondTagId, firstTagId]),
+        });
+
+        var title = await GetTitleAsync(host, added);
+        Assert.Null(title.Isbn);
+        Assert.Equal(new ListValueResponse(publisherId, publisher, InList: true), title.Publisher);
+        Assert.Equal(new ListValueResponse(seriesId, series, InList: true), title.Series);
+        Assert.Equal(
+            [new ListValueResponse(secondTagId, secondTag, InList: true), new ListValueResponse(firstTagId, firstTag, InList: true)],
+            title.Tags);
+        Assert.Equal(languages, title.Languages);
+
+        // Koha's record holds the numbers in the places of part 3, and no 020 (rule 1; decision 6).
+        var record = await titles.RecordAsync(added);
+        var tags = record.GetProperty("fields").EnumerateArray().Select(field => field.EnumerateObject().First().Name).ToList();
+        Assert.DoesNotContain("020", tags);
+        Assert.Equal(1, tags.Count(tag => tag == "041"));
+        Assert.Equal(2, tags.Count(tag => tag == "690"));
     }
 
     [Fact]
@@ -169,6 +224,7 @@ public sealed class TitleTestKohaChecks
     {
         Title = SubmittedField.Of($"Minioasis test Koha check of brief 013, {name}, {TestKohaTitles.UniqueBarcode()}"),
         MaterialTypeId = SubmittedField.Of(MaterialType),
+        NoIsbn = true,
     };
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, AddTitleRequest request)

@@ -10,7 +10,8 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// Where each field of a title lives in Koha's MARC 21 record, in MARC-in-JSON: the record that <c>addBiblio</c> is
 /// sent (brief 013, rule 7), the fields that are read back from <c>getBiblio</c> (rule 8), and the record that
 /// <c>updateBiblio</c> is sent (brief 014, rule 3). All three use the one table <see cref="Places"/>, so that a field
-/// is read from the place where it is written.
+/// is read from the place where it is written. The languages are the <c>$a</c> subfields of one <c>041</c> field, and
+/// each tag is the <c>$a</c> of its own <c>690</c> field (brief 032, part 3).
 /// </summary>
 internal static class KohaMarcTitleRecord
 {
@@ -24,8 +25,11 @@ internal static class KohaMarcTitleRecord
     public const string ClassificationSource = "ncsclt";
 
     private const char Blank = ' ';
+    private const string LanguagesTag = "041";
+    private const string ClassMarkTag = "084";
+    private const string TagsTag = "690";
 
-    /// <summary>The data fields of rule 7, in the order in which they are written.</summary>
+    /// <summary>The data fields of rule 7 and brief 032, part 3, in the order in which they are written.</summary>
     private static readonly FieldPlace[] Places =
     [
         new("020", Blank, Blank),
@@ -34,20 +38,21 @@ internal static class KohaMarcTitleRecord
         new("100", '1', Blank),
         new("245", '1', '0'),
         new("264", Blank, '1'),
+        new("490", '0', Blank),
         new("653", Blank, Blank),
+        new("690", Blank, Blank),
         new("942", Blank, Blank),
     ];
 
     /// <summary>
     /// The record of rule 7, as UTF-8 JSON. A field is written only when it has a value, and a subfield only when it
-    /// has a value.
+    /// has a value. The languages are written in one <c>041</c> field, and each tag in a <c>690</c> field of its own, in
+    /// the order chosen (brief 032, part 3).
     /// </summary>
     public static byte[] Write(NewTitle title)
     {
         ArgumentNullException.ThrowIfNull(title);
-
         var subfields = Subfields(title);
-
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
         {
@@ -56,27 +61,26 @@ internal static class KohaMarcTitleRecord
             writer.WriteStartArray("fields");
             foreach (var place in Places)
             {
-                var values = subfields[place.Tag].Where(subfield => subfield.Value is not null).ToArray();
-                if (values.Length == 0)
+                if (place.Tag == TagsTag)
                 {
+                    foreach (var tag in title.TagIds)
+                    {
+                        WriteField(writer, place, [('a', tag)]);
+                    }
+
                     continue;
                 }
 
-                writer.WriteStartObject();
-                writer.WriteStartObject(place.Tag);
-                writer.WriteString("ind1", place.Indicator1.ToString());
-                writer.WriteString("ind2", place.Indicator2.ToString());
-                writer.WriteStartArray("subfields");
-                foreach (var (code, value) in values)
+                (char Code, string Value)[] values =
+                [
+                    .. subfields[place.Tag]
+                        .Where(subfield => subfield.Value is not null)
+                        .Select(subfield => (subfield.Code, subfield.Value!)),
+                ];
+                if (values.Length > 0)
                 {
-                    writer.WriteStartObject();
-                    writer.WriteString(code.ToString(), value);
-                    writer.WriteEndObject();
+                    WriteField(writer, place, values);
                 }
-
-                writer.WriteEndArray();
-                writer.WriteEndObject();
-                writer.WriteEndObject();
             }
 
             writer.WriteEndArray();
@@ -86,6 +90,25 @@ internal static class KohaMarcTitleRecord
         return stream.ToArray();
     }
 
+    private static void WriteField(Utf8JsonWriter writer, FieldPlace place, (char Code, string Value)[] values)
+    {
+        writer.WriteStartObject();
+        writer.WriteStartObject(place.Tag);
+        writer.WriteString("ind1", place.Indicator1.ToString());
+        writer.WriteString("ind2", place.Indicator2.ToString());
+        writer.WriteStartArray("subfields");
+        foreach (var (code, value) in values)
+        {
+            writer.WriteStartObject();
+            writer.WriteString(code.ToString(), value);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
     /// <summary>
     /// The record <paramref name="source"/> with the places of rule 7 set to the values of <paramref name="title"/>,
     /// and every other field, subfield, and the leader unchanged (brief 014, rule 3), as UTF-8 JSON. Each place is
@@ -93,8 +116,9 @@ internal static class KohaMarcTitleRecord
     /// <see cref="Read"/> reads it. A value replaces that subfield, or is added to the first field with the tag when no
     /// such field has the subfield, or is added in a new field, placed in the order of the tags, when the record has
     /// no field with the tag. An empty value removes the subfield, and the field too when no subfield is left.
-    /// <c>084 $2</c> is written and removed together with <c>084 $a</c>, in the field that holds it. The source must be a
-    /// record that <see cref="Read"/> accepted.
+    /// <c>084 $2</c> is written and removed together with <c>084 $a</c>, in the field that holds it. The <c>$a</c>
+    /// subfields of the first <c>041</c> field are replaced by the languages, and every <c>690</c> field by the tags,
+    /// in order (brief 032, rule 4). The source must be a record that <see cref="Read"/> accepted.
     /// </summary>
     public static byte[] Update(string source, NewTitle title)
     {
@@ -106,10 +130,17 @@ internal static class KohaMarcTitleRecord
         var values = Subfields(title);
         foreach (var place in Places)
         {
-            if (place.Tag == "084")
+            switch (place.Tag)
             {
-                SetClassMark(fields, place, title.ClassMark);
-                continue;
+                case ClassMarkTag:
+                    SetClassMark(fields, place, title.ClassMark);
+                    continue;
+                case LanguagesTag:
+                    SetLanguages(fields, place, title.LanguageIds);
+                    continue;
+                case TagsTag:
+                    SetTags(fields, place, title.TagIds);
+                    continue;
             }
 
             foreach (var (code, value) in values[place.Tag])
@@ -123,7 +154,9 @@ internal static class KohaMarcTitleRecord
 
     /// <summary>
     /// The fields of rule 8: each is the value of the first subfield with its code in a field with its tag, in the
-    /// order of the record, or null when the record has none or it is empty. Returns null when the record is not
+    /// order of the record, or null when the record has none or it is empty. The languages are the non-empty
+    /// <c>$a</c> subfields of the first <c>041</c> field, and the tags the first non-empty <c>$a</c> of each
+    /// <c>690</c> field, in the order of the record (brief 032, part 3). Returns null when the record is not
     /// MARC-in-JSON, or when one of these fields or subfields does not have the shape that MARC-in-JSON gives it.
     /// </summary>
     public static StoredTitle? Read(JsonElement record)
@@ -135,7 +168,7 @@ internal static class KohaMarcTitleRecord
             return null;
         }
 
-        var found = new Dictionary<(string Tag, string Code), string>();
+        var found = new List<(string Tag, List<(string Code, string Text)> Subfields)>();
         foreach (var field in fields.EnumerateArray())
         {
             if (field.ValueKind != JsonValueKind.Object)
@@ -145,73 +178,105 @@ internal static class KohaMarcTitleRecord
 
             foreach (var (tag, content) in ReadableJson.Properties(field))
             {
-                if (Places.Any(place => place.Tag == tag) && !TryCollect(tag, content, found))
+                if (!Places.Any(place => place.Tag == tag))
+                {
+                    continue;
+                }
+
+                if (ReadSubfields(content) is not { } subfields)
                 {
                     return null;
                 }
+
+                found.Add((tag, subfields));
             }
         }
 
         string? Value(string tag, char code) =>
-            found.TryGetValue((tag, code.ToString()), out var value) && value.Length > 0 ? value : null;
-
+            found.Where(field => field.Tag == tag)
+                .SelectMany(field => field.Subfields)
+                .Where(subfield => subfield.Code == code.ToString())
+                .Select(subfield => subfield.Text)
+                .FirstOrDefault() is { Length: > 0 } value
+                ? value
+                : null;
         return new StoredTitle
         {
             Isbn = Value("020", 'a'),
             Binding = Value("020", 'q'),
-            LanguageId = Value("041", 'a'),
-            ClassMark = Value("084", 'a'),
+            LanguageIds =
+            [
+                .. found.FirstOrDefault(field => field.Tag == LanguagesTag).Subfields?
+                    .Where(subfield => subfield.Code == "a" && subfield.Text.Length > 0)
+                    .Select(subfield => subfield.Text) ?? [],
+            ],
+            ClassMark = Value(ClassMarkTag, 'a'),
             Author = Value("100", 'a'),
             Title = Value("245", 'a'),
             Publisher = Value("264", 'b'),
+            Series = Value("490", 'a'),
             Subject = Value("653", 'a'),
+            Tags =
+            [
+                .. found.Where(field => field.Tag == TagsTag)
+                    .Select(field => field.Subfields
+                        .Where(subfield => subfield.Code == "a" && subfield.Text.Length > 0)
+                        .Select(subfield => subfield.Text)
+                        .FirstOrDefault())
+                    .OfType<string>(),
+            ],
             MaterialTypeId = Value("942", 'c'),
         };
     }
 
     /// <summary>
-    /// Records the subfields of one data field whose code has no value yet. A data field is an object with an array
-    /// <c>subfields</c> of objects, each of which holds one code with a string.
+    /// The subfields of one data field, in order, or null when it does not have the shape of MARC-in-JSON: an object
+    /// with an array <c>subfields</c> of objects, each of which holds codes with strings.
     /// </summary>
-    private static bool TryCollect(string tag, JsonElement content, Dictionary<(string Tag, string Code), string> found)
+    private static List<(string Code, string Text)>? ReadSubfields(JsonElement content)
     {
         if (content.ValueKind != JsonValueKind.Object
             || !ReadableJson.Properties(content).TryGetValue("subfields", out var subfields)
             || subfields.ValueKind != JsonValueKind.Array)
         {
-            return false;
+            return null;
         }
 
+        var read = new List<(string Code, string Text)>();
         foreach (var subfield in subfields.EnumerateArray())
         {
             if (subfield.ValueKind != JsonValueKind.Object)
             {
-                return false;
+                return null;
             }
 
             foreach (var (code, value) in ReadableJson.Properties(subfield))
             {
                 if (ReadableJson.Text(value) is not { } text)
                 {
-                    return false;
+                    return null;
                 }
 
-                found.TryAdd((tag, code), text);
+                read.Add((code, text));
             }
         }
 
-        return true;
+        return read;
     }
 
-    /// <summary>The subfields of rule 7 for each tag, in the order in which they are written; a value may be null.</summary>
+    /// <summary>
+    /// The subfields of rule 7 for each tag of one field, in the order in which they are written; a value may be null.
+    /// The tags, each in its own field, are not here.
+    /// </summary>
     private static Dictionary<string, (char Code, string? Value)[]> Subfields(NewTitle title) => new()
     {
         ["020"] = [('a', title.Isbn), ('q', title.Binding)],
-        ["041"] = [('a', title.LanguageId)],
-        ["084"] = [('a', title.ClassMark), ('2', title.ClassMark is null ? null : ClassificationSource)],
+        [LanguagesTag] = [.. title.LanguageIds.Select(languageId => ('a', (string?)languageId))],
+        [ClassMarkTag] = [('a', title.ClassMark), ('2', title.ClassMark is null ? null : ClassificationSource)],
         ["100"] = [('a', title.Author)],
         ["245"] = [('a', title.Title)],
-        ["264"] = [('b', title.Publisher)],
+        ["264"] = [('b', title.PublisherId)],
+        ["490"] = [('a', title.SeriesId)],
         ["653"] = [('a', title.Subject)],
         ["942"] = [('c', title.MaterialTypeId)],
     };
@@ -264,6 +329,68 @@ internal static class KohaMarcTitleRecord
 
         SetSubfield(holder, 'a', classMark);
         SetSubfield(holder, '2', ClassificationSource);
+    }
+
+    /// <summary>
+    /// Replaces the <c>$a</c> subfields of the first <c>041</c> field by the languages, in order, where its first
+    /// <c>$a</c> was, or first when it had none, and keeps its other subfields (brief 032, rule 4). Adds the field when
+    /// the record has none, and removes it when no subfield is left.
+    /// </summary>
+    private static void SetLanguages(JsonArray fields, FieldPlace place, IReadOnlyList<string> languageIds)
+    {
+        if (FieldWith(fields, place.Tag, code: null) is not { } holder)
+        {
+            if (languageIds.Count > 0)
+            {
+                InsertField(fields, place, [.. languageIds.Select(languageId => ('a', languageId))]);
+            }
+
+            return;
+        }
+
+        var subfields = (JsonArray)holder["subfields"]!;
+        var position = -1;
+        foreach (var subfield in SubfieldsOf(holder).Where(subfield => subfield.ContainsKey("a")).ToList())
+        {
+            if (position < 0)
+            {
+                position = subfields.IndexOf(subfield);
+            }
+
+            subfield.Remove("a");
+            if (subfield.Count == 0)
+            {
+                subfields.Remove(subfield);
+            }
+        }
+
+        var index = Math.Max(position, 0);
+        foreach (var languageId in languageIds)
+        {
+            subfields.Insert(index++, new JsonObject { ["a"] = languageId });
+        }
+
+        if (subfields.Count == 0 && fields.OfType<JsonObject>().FirstOrDefault(wrapper => ReferenceEquals(wrapper[place.Tag], holder)) is { } emptied)
+        {
+            fields.Remove(emptied);
+        }
+    }
+
+    /// <summary>
+    /// Removes every <c>690</c> field and adds one for each tag, in order, placed in the order of the tags (brief 032,
+    /// rule 4).
+    /// </summary>
+    private static void SetTags(JsonArray fields, FieldPlace place, IReadOnlyList<string> tagIds)
+    {
+        foreach (var wrapper in fields.OfType<JsonObject>().Where(wrapper => wrapper.ContainsKey(place.Tag)).ToList())
+        {
+            fields.Remove(wrapper);
+        }
+
+        foreach (var tagId in tagIds)
+        {
+            InsertField(fields, place, [('a', tagId)]);
+        }
     }
 
     /// <summary>

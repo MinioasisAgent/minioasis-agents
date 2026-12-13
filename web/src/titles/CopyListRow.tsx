@@ -14,6 +14,7 @@ import {
   shownProblems,
   type FormKind,
 } from "@/lib/saveButton";
+import type { ListValue } from "@/catalogueLists/answers";
 import type { Copy } from "./answers";
 import {
   copyChangeMayNotHaveBeenSavedText,
@@ -23,7 +24,7 @@ import {
 } from "./editTitle";
 import { lostButtonOf } from "./lostCopy";
 import { updateCopy } from "./titleApi";
-import { copyCell, priceCell, priceFieldValue } from "./titlePage";
+import { copyCell, priceCell, priceFieldValue, sourceCell } from "./titlePage";
 import { copyStatusText, lastCheckoutText } from "./usage";
 import {
   copyFieldOfFailure,
@@ -32,6 +33,28 @@ import {
 } from "./titleForm";
 
 type CopyField = "barcode" | "shelfMark" | "price";
+
+/** What staff typed and chose in a copy's edit row. */
+interface CopyEditValues {
+  barcode: string;
+  shelfMark: string;
+  source: ListValue | null;
+  price: string;
+}
+
+const noCopyValues: CopyEditValues = {
+  barcode: "",
+  shelfMark: "",
+  source: null,
+  price: "",
+};
+
+/** The fields of a copy's edit row as values that `changedFields` can compare: the source by its id. */
+function comparableCopyValues(
+  values: CopyEditValues,
+): Record<CopyRowPart, string> {
+  return { ...values, source: values.source?.id ?? "" };
+}
 
 const copyFields: readonly CopyRowPart[] = [
   "barcode",
@@ -85,12 +108,7 @@ export function CopyListRow({
 }) {
   const [editing, setEditing] = useState(false);
   // The copy's values when the edit started, and what staff typed since.
-  const [saved, setSaved] = useState({
-    barcode: "",
-    shelfMark: "",
-    source: "",
-    price: "",
-  });
+  const [saved, setSaved] = useState<CopyEditValues>(noCopyValues);
   const [values, setValues] = useState(saved);
   // The fields that staff have changed, which show their messages (FE-007).
   const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
@@ -119,10 +137,10 @@ export function CopyListRow({
   }, [editing]);
 
   function startEdit() {
-    const start = {
+    const start: CopyEditValues = {
       barcode: copy.barcode ?? "",
       shelfMark: copy.shelfMark ?? "",
-      source: copy.source ?? "",
+      source: copy.source,
       price: priceFieldValue(copy.price),
     };
     setSaved(start);
@@ -145,7 +163,11 @@ export function CopyListRow({
     values.shelfMark,
     values.price,
   );
-  const changed = changedFields(copyFields, values, saved);
+  const changed = changedFields(
+    copyFields,
+    comparableCopyValues(values),
+    comparableCopyValues(saved),
+  );
   const formKind: FormKind = { kind: "edit", changed: changed.size > 0 };
   const blockedReason = saveBlockedReason(formKind, allProblems);
 
@@ -194,7 +216,7 @@ export function CopyListRow({
         <TableCell>{number}</TableCell>
         <TableCell>{copyCell(copy.barcode)}</TableCell>
         <TableCell>{copyCell(copy.shelfMark)}</TableCell>
-        <TableCell>{copyCell(copy.source)}</TableCell>
+        <TableCell>{sourceCell(copy.source)}</TableCell>
         <TableCell className="text-right tabular-nums">
           {priceCell(copy.price)}
         </TableCell>
@@ -323,15 +345,15 @@ export function CopyListRow({
         </TableCell>
         <TableCell className="align-top">
           {/* A source that the copy holds but the list does not is shown as
-              "{name} (not in the list)" (brief 026, part 2, step 6). */}
+              "{name} (not in the list)" (brief 032, part 2, step 7). */}
           <CatalogueBox
             list="sources"
             value={values.source}
             held={saved.source}
             readOnly={sending}
-            onChange={(name) => {
+            onChange={(source) => {
               if (!sendingNow.current) {
-                setValues((current) => ({ ...current, source: name }));
+                setValues((current) => ({ ...current, source }));
               }
             }}
             input={{

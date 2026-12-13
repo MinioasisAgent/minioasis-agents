@@ -7,7 +7,8 @@ namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
 /// The fields of a copy to add or to save, after every rule of brief 013, rule 6, and brief 031, rule 1, has passed.
-/// Whether the source is in the source list is checked afterwards, against the library system (brief 026, rule 5).
+/// Whether the source is an entry of the source list is checked afterwards, against the library system (brief 032,
+/// rule 3).
 /// </summary>
 public sealed class NewCopy
 {
@@ -18,11 +19,11 @@ public sealed class NewCopy
     /// <summary>The largest value of Koha's column <c>replacementprice</c>, <c>decimal(8,2)</c> (brief 031, rule 1).</summary>
     private const decimal MaximumPrice = 999999.99m;
 
-    private NewCopy(string barcode, string? shelfMark, string? source, decimal? price)
+    private NewCopy(string barcode, string? shelfMark, string? sourceId, decimal? price)
     {
         Barcode = barcode;
         ShelfMark = shelfMark;
-        Source = source;
+        SourceId = sourceId;
         Price = price;
     }
 
@@ -38,10 +39,10 @@ public sealed class NewCopy
     }
 
     /// <summary>
-    /// The trimmed source, or null for none (brief 026, rule 5). After the use case's check, it is spelled as the
-    /// library system holds it.
+    /// The trimmed value for the item's <c>acquisition_source</c>: the number of an entry of the source list, or for an
+    /// edit the value that the copy holds now; null for none (brief 032, rule 3).
     /// </summary>
-    public string? Source
+    public string? SourceId
     {
         get;
     }
@@ -55,7 +56,7 @@ public sealed class NewCopy
     /// <summary>
     /// Checks the body, then the fields in the order of the contract's <c>NewCopy</c>, and stops at the first that is
     /// not valid. The title's number is not checked here. A source that is missing, null, or empty after trimming is
-    /// none, as for a shelf mark (brief 026, rule 5). A price that is missing or null is none (brief 031, rule 1).
+    /// none, as for a shelf mark (brief 032, rule 3). A price that is missing or null is none (brief 031, rule 1).
     /// </summary>
     public static bool TryCreate(
         AddCopyRequest request,
@@ -65,7 +66,7 @@ public sealed class NewCopy
         ArgumentNullException.ThrowIfNull(request);
         copy = null;
 
-        if (request.IsMalformed || request.Barcode.IsWrongType || request.ShelfMark.IsWrongType || request.Source.IsWrongType
+        if (request.IsMalformed || request.Barcode.IsWrongType || request.ShelfMark.IsWrongType || request.SourceId.IsWrongType
             || request.Price.IsWrongType)
         {
             error = TitleErrorDefinitions.InvalidRequest;
@@ -93,15 +94,8 @@ public sealed class NewCopy
         }
 
         error = null;
-        copy = new NewCopy(barcode, shelfMark, TextFields.Optional(request.Source), price);
+        copy = new NewCopy(barcode, shelfMark, TextFields.Optional(request.SourceId), price);
         return true;
-    }
-
-    /// <summary>The same copy with <paramref name="source"/>, which the use case has checked (brief 026, rule 5).</summary>
-    public NewCopy WithSource(string source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return new NewCopy(Barcode, ShelfMark, source, Price);
     }
 
     /// <summary>From 0.01 to 999999.99, with at most two decimals, which Koha's column holds exactly.</summary>

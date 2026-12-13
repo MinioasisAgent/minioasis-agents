@@ -3,7 +3,7 @@
 
 # 032 — ISBN, series, tags, several languages, and list entries
 
-- **Status:** draft
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each write is one Koha call that either records the change or records nothing, as briefs 013, 014, and 026 already describe. It changes what a title and a copy hold in Koha, which this brief settles.
 - **Changes data in Koha:** yes
 - **Related:** It changes briefs 013, 014, 019, 025, and 026. Brief 033 adds renaming and removal to the same lists, and is built after this brief.

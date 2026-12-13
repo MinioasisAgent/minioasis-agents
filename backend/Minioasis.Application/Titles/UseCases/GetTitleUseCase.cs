@@ -1,3 +1,5 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
@@ -18,8 +20,9 @@ namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
 /// Gets a title and its copies (brief 013, <c>getTitle</c>): the record and its copies, then the material types and the
-/// languages, for the names of the title's material type and language (rule 8). Each copy carries its source (brief
-/// 026), its price, its status, and its checkouts; the title carries the time of its last change and the checkouts of
+/// languages, for the names of the title's material type and languages (rule 8), then, with one read, the entries
+/// whose numbers the title and its copies hold, for the names of its publisher, series, tags, and sources (brief 032,
+/// rule 5). Each copy carries its source, its price, its status, and its checkouts; the title carries the time of its last change and the checkouts of
 /// its copies together (brief 027, rules 1 to 4). A copy on loan that counts as lost has <c>lost</c> at the end of its
 /// status (brief 031, rule 5).
 /// </summary>
@@ -27,6 +30,7 @@ internal sealed class GetTitleUseCase(
     IGetTitleGateway titles,
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
+    IReadCatalogueEntriesGateway catalogueEntries,
     IGetPatronGateway patrons,
     LateLoanEstimator estimator,
     TimeProvider timeProvider) : IGetTitleUseCase
@@ -63,13 +67,22 @@ internal sealed class GetTitleUseCase(
             return Failure(ListRules.ErrorOf(languageList.Outcome), TitleRules.NoMetadata);
         }
 
+        var title = found.Title;
+        var (entries, entriesError) = await TitleRules.ReadCatalogueEntriesAsync(
+            catalogueEntries,
+            [title.Publisher, title.Series, .. title.Tags, .. found.Copies.Select(copy => copy.Copy.Source)],
+            cancellationToken);
+        if (entries is null)
+        {
+            return Failure(entriesError!, TitleRules.NoMetadata);
+        }
+
         var (lost, lostError) = await LostCopiesAsync(found.Copies, cancellationToken);
         if (lostError is not null)
         {
             return Failure(lostError, TitleRules.NoMetadata);
         }
 
-        var title = found.Title;
         var checkouts = CheckoutSummary.OfTitle(found.Copies.Select(copy => copy.Checkouts));
         return ApplicationResult<TitleResponse>.Success(new TitleResponse
         {
@@ -81,11 +94,16 @@ internal sealed class GetTitleUseCase(
             Isbn = title.Isbn,
             ClassMark = title.ClassMark,
             Author = title.Author,
-            Publisher = title.Publisher,
-            Subject = title.Subject,
-            Language = title.LanguageId is { } languageId
-                ? new LanguageResponse(languageId, NameOf(languageList.Entries, languageId))
+            Publisher = title.Publisher is { } publisher
+                ? TitleRules.ListValueOf(entries, CatalogueList.Publishers, publisher)
                 : null,
+            Series = title.Series is { } series ? TitleRules.ListValueOf(entries, CatalogueList.Series, series) : null,
+            Subject = title.Subject,
+            Languages =
+            [
+                .. title.LanguageIds.Select(languageId => new LanguageResponse(languageId, NameOf(languageList.Entries, languageId))),
+            ],
+            Tags = [.. title.Tags.Select(tag => TitleRules.ListValueOf(entries, CatalogueList.Tags, tag))],
             Binding = title.Binding,
             LastModified = found.LastModified,
             CheckoutCount = checkouts.Count,
@@ -98,7 +116,9 @@ internal sealed class GetTitleUseCase(
                         copy.Copy.Id.ToString(CultureInfo.InvariantCulture),
                         copy.Copy.Barcode,
                         copy.Copy.ShelfMark,
-                        copy.Copy.Source,
+                        copy.Copy.Source is { } source
+                            ? TitleRules.ListValueOf(entries, CatalogueList.Sources, source)
+                            : null,
                         copy.Copy.Price,
                         lost!.Contains(copy.Copy.Id) && !copy.Status.Contains(LostStatus) ? [.. copy.Status, LostStatus] : copy.Status,
                         copy.Checkouts.Count,

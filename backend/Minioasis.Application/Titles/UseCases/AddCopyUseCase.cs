@@ -13,12 +13,12 @@ using System.Globalization;
 namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
-/// Adds a copy to a title (brief 013, <c>addCopy</c>): checks the title's number, then the fields, then the source
-/// against the source list (brief 026, rule 5), then creates the copy. The copy is sent one time and never again
+/// Adds a copy to a title (brief 013, <c>addCopy</c>): checks the title's number, then the fields, then that the source
+/// is the number of an entry of the source list (brief 032, rule 3), then creates the copy. The copy is sent one time and never again
 /// (rule 9).
 /// </summary>
 internal sealed class AddCopyUseCase(
-    IFindCatalogueEntryGateway catalogueEntries,
+    IReadCatalogueEntriesGateway catalogueEntries,
     IAddCopyGateway copies) : IAddCopyUseCase
 {
     public async Task<ApplicationResult<CopyCreatedResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
@@ -35,20 +35,18 @@ internal sealed class AddCopyUseCase(
             return Failure(invalid, TitleRules.NoMetadata);
         }
 
-        if (copy.Source is not null)
+        var (entries, entriesError) = await TitleRules.ReadCatalogueEntriesAsync(
+            catalogueEntries,
+            [copy.SourceId],
+            cancellationToken);
+        if (entries is null)
         {
-            var source = await TitleRules.ListedNameAsync(
-                catalogueEntries,
-                CatalogueList.Sources,
-                copy.Source,
-                TitleErrorDefinitions.InvalidSource,
-                cancellationToken);
-            if (!source.IsListed)
-            {
-                return Failure(source.Error, TitleRules.NoMetadata);
-            }
+            return Failure(entriesError!, TitleRules.NoMetadata);
+        }
 
-            copy = copy.WithSource(source.Name);
+        if (copy.SourceId is { } sourceId && !TitleRules.IsEntryOf(entries, CatalogueList.Sources, sourceId, out _))
+        {
+            return Failure(TitleErrorDefinitions.InvalidSource, TitleRules.NoMetadata);
         }
 
         var created = await copies.AddCopyAsync(titleId, copy, cancellationToken);
@@ -58,7 +56,7 @@ internal sealed class AddCopyUseCase(
                 created.Copy.Id.ToString(CultureInfo.InvariantCulture),
                 created.Copy.Barcode,
                 created.Copy.ShelfMark,
-                created.Copy.Source,
+                created.Copy.Source is { } source ? TitleRules.ListValueOf(entries, CatalogueList.Sources, source) : null,
                 created.Copy.Price));
         }
 

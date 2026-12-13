@@ -27,18 +27,18 @@ public sealed class AddCopyUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_026_5_a_source_in_another_letter_case_is_sent_as_the_list_spells_it_and_returned_as_koha_holds_it()
+    public async Task Rule_032_3_a_source_is_read_by_its_number_sent_as_the_number_and_returned_with_its_name()
     {
         var koha = new FakeTitleKoha
         {
-            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, "Book Fair", null)),
+            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, "8", null)),
         };
 
-        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: " book FAIR "));
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", sourceId: " 8 "));
 
-        Assert.Equal(new CopyCreatedResponse("17", "B000123", null, "Book Fair", null), result.Value);
-        Assert.Equal(["findSource book FAIR", "addCopy"], koha.Calls);
-        Assert.Equal("Book Fair", koha.SentCopy!.Source);
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", null, new ListValueResponse("8", "Book Fair", InList: true), null), result.Value);
+        Assert.Equal(["readEntries 8", "addCopy"], koha.Calls);
+        Assert.Equal("8", koha.SentCopy!.SourceId);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class AddCopyUseCaseTests
     {
         var koha = new FakeTitleKoha();
 
-        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: "Book Fair") with
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", sourceId: "8") with
         {
             Price = SubmittedNumber.Of(1000000m)
         });
@@ -71,37 +71,39 @@ public sealed class AddCopyUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_026_5_a_copy_without_a_source_reads_no_source_list()
+    public async Task Rule_032_3_a_copy_without_a_source_reads_no_entries()
     {
         var koha = new FakeTitleKoha();
 
-        await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: " "));
+        await AddAsync(koha, TitleRequests.Copy("42", "B000123", sourceId: " "));
 
         Assert.Equal(["addCopy"], koha.Calls);
-        Assert.Null(koha.SentCopy!.Source);
+        Assert.Null(koha.SentCopy!.SourceId);
     }
 
-    [Fact]
-    public async Task Rule_026_5_a_source_that_is_not_in_the_list_is_refused_without_a_write()
+    [Theory]
+    [InlineData("99", "readEntries 99")]
+    [InlineData("5", "readEntries 5")]
+    [InlineData("Book Fair", null)]
+    public async Task Rule_032_3_a_source_that_is_not_an_entry_of_the_source_list_is_refused_without_a_write(string sourceId, string? read)
     {
         var koha = new FakeTitleKoha();
-        koha.Publishers.Add(new(10, "Sunrise Press"));
 
-        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: "Sunrise Press"));
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", sourceId: sourceId));
 
         Assert.Equal("titles.invalid_source", result.Error?.Definition.Code);
-        Assert.Equal(["findSource Sunrise Press"], koha.Calls);
+        Assert.Equal(read is null ? [] : [read], koha.Calls);
     }
 
     [Theory]
     [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
     [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
     [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_026_5_a_failed_read_of_the_source_list_is_reported_without_a_write(ListOutcome outcome, string code)
+    public async Task Rule_032_3_a_failed_read_of_the_source_is_reported_without_a_write(ListOutcome outcome, string code)
     {
         var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
 
-        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: "Book Fair"));
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", sourceId: "8"));
 
         Assert.Equal(code, result.Error?.Definition.Code);
         Assert.Equal("titles.add_copy", result.Error?.Operation);

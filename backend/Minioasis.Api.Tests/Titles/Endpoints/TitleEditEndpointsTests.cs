@@ -25,7 +25,7 @@ namespace Minioasis.Api.Tests.Titles.Endpoints;
 public sealed class TitleEditEndpointsTests
 {
     private const string Title = """
-        { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-5", "binding": "paperback" }
+        { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-5", "noIsbn": false, "binding": "paperback" }
         """;
 
     [Fact]
@@ -44,8 +44,10 @@ public sealed class TitleEditEndpointsTests
     }
 
     [Theory]
-    [InlineData("""{"title":" ","materialTypeId":"BK"}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters.")]
-    [InlineData("""{"title":"x","materialTypeId":"BK","isbn":"12"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X.")]
+    [InlineData("""{"title":" ","materialTypeId":"BK","noIsbn":true}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":"12"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false}""", "titles.isbn_required", "ISBN required", "Type the ISBN, or tick \"This book has no ISBN\".")]
+    [InlineData("""{"title":"x","materialTypeId":"BK"}""", "titles.invalid_request", "Invalid request", "The request must be a JSON object.")]
     [InlineData("""["x"]""", "titles.invalid_request", "Invalid request", "The request must be a JSON object.")]
     public async Task Rule_2_an_invalid_body_answers_400_with_its_text_without_calling_koha(string body, string code, string title, string detail)
     {
@@ -125,33 +127,41 @@ public sealed class TitleEditEndpointsTests
 
         await AssertNoContentAsync(response);
         Assert.Equal(["updateCopy 42 17"], host.Edit.Calls);
-        Assert.Equal(("B2", null, null), (host.Edit.SentCopy!.Barcode, host.Edit.SentCopy.ShelfMark, host.Edit.SentCopy.Source));
+        Assert.Equal(("B2", null, null), (host.Edit.SentCopy!.Barcode, host.Edit.SentCopy.ShelfMark, host.Edit.SentCopy.SourceId));
     }
 
     [Fact]
-    public async Task Rule_026_5_an_edit_of_a_copy_with_another_source_reads_the_copy_and_the_list_and_sends_the_lists_spelling()
+    public async Task Rule_032_3_an_edit_of_a_copy_with_another_source_reads_the_copy_and_the_entry_and_sends_the_number()
     {
         var host = new Gateways();
         host.Edit.CopySourceResult = CopySourceGatewayResult.Found("Old Shop");
         await using var factory = HostWith(host);
 
-        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2","source":"BOOK FAIR"}""");
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2","sourceId":"8"}""");
 
         await AssertNoContentAsync(response);
         Assert.Equal(["readCopySource 42 17", "updateCopy 42 17"], host.Edit.Calls);
-        Assert.Equal(["find Sources BOOK FAIR"], host.Lists.Calls);
-        Assert.Equal("Book Fair", host.Edit.SentCopy!.Source);
+        Assert.Equal(["readEntries 8"], host.Lists.Calls);
+        Assert.Equal("8", host.Edit.SentCopy!.SourceId);
     }
 
-    [Fact]
-    public async Task Rule_026_5_an_edit_of_a_title_with_a_publisher_that_is_not_in_the_list_answers_400_with_its_text()
+    [Theory]
+    [InlineData("""{"publisherId":"8"}""", "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list.")]
+    [InlineData("""{"seriesId":"Unknown"}""", "titles.invalid_series", "Invalid series", "Choose a series from the list.")]
+    [InlineData("""{"tagIds":["40","31"]}""", "titles.invalid_tag", "Invalid tag", "Choose each tag from the list, once.")]
+    public async Task Rule_032_3_an_edit_of_a_title_with_a_value_that_is_not_an_entry_answers_400_with_its_text(
+        string values,
+        string code,
+        string title,
+        string detail)
     {
         var host = new Gateways();
         await using var factory = HostWith(host);
+        var body = """{"title":"x","materialTypeId":"BK","noIsbn":true,""" + values[1..];
 
-        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42", """{"title":"x","materialTypeId":"BK","publisher":"Unknown Press"}""");
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42", body);
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_publisher", "Invalid publisher", "Choose a publisher from the list.");
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, code, title, detail);
         Assert.DoesNotContain(host.Edit.Calls, call => call.StartsWith("updateTitle", StringComparison.Ordinal));
     }
 
@@ -426,7 +436,7 @@ public sealed class TitleEditEndpointsTests
             services.RemoveAll<IGetItemGateway>();
             services.RemoveAll<ICopyLostGateway>();
             services.RemoveAll<ICoverStorageGateway>();
-            services.RemoveAll<IFindCatalogueEntryGateway>();
+            services.RemoveAll<IReadCatalogueEntriesGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(host.Lists);
             services.AddSingleton<IListLanguagesGateway>(host.Lists);
             services.AddSingleton<IUpdateTitleGateway>(host.Edit);
@@ -436,7 +446,7 @@ public sealed class TitleEditEndpointsTests
             services.AddSingleton<IGetItemGateway>(host.Edit);
             services.AddSingleton<ICopyLostGateway>(host.Edit);
             services.AddSingleton<ICoverStorageGateway>(host.Covers);
-            services.AddSingleton<IFindCatalogueEntryGateway>(host.Lists);
+            services.AddSingleton<IReadCatalogueEntriesGateway>(host.Lists);
         });
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");

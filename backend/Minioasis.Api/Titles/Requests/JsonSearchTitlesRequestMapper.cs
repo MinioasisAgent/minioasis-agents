@@ -4,7 +4,7 @@ using Minioasis.Application.Titles.Requests;
 namespace Minioasis.Api.Titles.Requests;
 
 /// <summary>
-/// Converts the body of <c>searchTitles</c> into the request of the use case (brief 010, part 3; brief 025, part 3), as
+/// Converts the body of <c>searchTitles</c> into the request of the use case (brief 010, part 3; brief 025, part 3; brief 032, part 3), as
 /// <see cref="JsonSearchRequestBody"/> reads it.
 /// </summary>
 internal static class JsonSearchTitlesRequestMapper
@@ -12,7 +12,7 @@ internal static class JsonSearchTitlesRequestMapper
     /// <summary>The fields of <c>TitleAdvancedSearch</c> in the contract.</summary>
     private static readonly IReadOnlySet<string> AdvancedNames = new HashSet<string>(StringComparer.Ordinal)
     {
-        "title", "author", "isbn", "publisher", "materialTypeId", "dateAddedFrom", "dateAddedTo", "copyBarcode",
+        "title", "author", "isbn", "publisher", "series", "tag", "materialTypeId", "dateAddedFrom", "dateAddedTo", "copyBarcode",
         "copyShelfMark", "copySource", "copyStatus",
     };
 
@@ -29,6 +29,8 @@ internal static class JsonSearchTitlesRequestMapper
             Author = fields.GetValueOrDefault("author"),
             Isbn = fields.GetValueOrDefault("isbn"),
             Publisher = fields.GetValueOrDefault("publisher"),
+            Series = fields.GetValueOrDefault("series"),
+            Tag = fields.GetValueOrDefault("tag"),
             MaterialTypeId = fields.GetValueOrDefault("materialTypeId"),
             DateAddedFrom = fields.GetValueOrDefault("dateAddedFrom"),
             DateAddedTo = fields.GetValueOrDefault("dateAddedTo"),

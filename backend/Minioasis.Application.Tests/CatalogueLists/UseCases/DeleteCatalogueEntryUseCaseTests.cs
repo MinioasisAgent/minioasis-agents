@@ -56,6 +56,8 @@ public sealed class DeleteCatalogueEntryUseCaseTests
     [InlineData(CatalogueList.Publishers, CatalogueList.Sources)]
     [InlineData(CatalogueList.Sources, CatalogueList.Publishers)]
     [InlineData(CatalogueList.Sources, null)]
+    [InlineData(CatalogueList.Publishers, CatalogueList.Series)]
+    [InlineData(CatalogueList.Sources, CatalogueList.Tags)]
     public async Task Rule_4_an_entry_of_another_type_is_not_found_and_nothing_is_deleted(CatalogueList route, CatalogueList? held)
     {
         var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(held) };

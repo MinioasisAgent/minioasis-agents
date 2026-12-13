@@ -2,6 +2,8 @@ import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { formatAmount } from "@/fines/fines";
 import { formatCount } from "@/lib/paging";
+import type { ListValue } from "@/catalogueLists/answers";
+import { listValueLabel } from "@/catalogueLists/catalogueBox";
 import { dash } from "@/patrons/display";
 import type { AddedCopy, Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
@@ -76,8 +78,11 @@ export const titleLabels = [
   titleFieldLabels.classMark,
   titleFieldLabels.author,
   titleFieldLabels.publisher,
+  // Brief 032, part 2, step 6.
+  titleFieldLabels.series,
   titleFieldLabels.subject,
-  titleFieldLabels.language,
+  titleFieldLabels.languages,
+  titleFieldLabels.tags,
   titleFieldLabels.binding,
   // Brief 027, part 2, step 2.
   "Last modified",
@@ -87,6 +92,15 @@ export const titleLabels = [
 
 const shown = (value: string | null | undefined) =>
   value === null || value === undefined || value === "" ? dash : value;
+
+/**
+ * A list's value, or several joined with ", ", with "(not in the list)"
+ * after a value that is not an entry of its list (brief 032, part 2, steps 6
+ * and 7).
+ */
+export function listValuesText(values: readonly ListValue[]): string {
+  return shown(values.map(listValueLabel).join(", "));
+}
 
 /** The name of a binding of rule 5, or the value as Koha holds it. */
 function bindingName(binding: string | null): string {
@@ -103,9 +117,11 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
     shown(title.isbn),
     shown(title.classMark),
     shown(title.author),
-    shown(title.publisher),
+    listValuesText(title.publisher === null ? [] : [title.publisher]),
+    listValuesText(title.series === null ? [] : [title.series]),
     shown(title.subject),
-    shown(title.language?.name),
+    shown(title.languages.map((language) => language.name).join(", ")),
+    listValuesText(title.tags),
     bindingName(title.binding),
     lastModifiedText(title.lastModified),
     formatCount(title.checkoutCount),
@@ -115,6 +131,11 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
     label,
     value: values[index] ?? dash,
   }));
+}
+
+/** A copy's source as the list "Copies" shows it. */
+export function sourceCell(source: ListValue | null): string {
+  return listValuesText(source === null ? [] : [source]);
 }
 
 /** A copy's barcode or shelf mark as the list "Copies" shows it. */

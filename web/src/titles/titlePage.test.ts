@@ -6,6 +6,7 @@ import {
   loadingTitlePage,
   nextTitlePage,
   reloadsCopies,
+  sourceCell,
   titleLabels,
   titleRows,
 } from "./titlePage";
@@ -20,8 +21,16 @@ const record: TitleRecord = {
   classMark: "851.486",
   author: "羅智成",
   publisher: null,
+  series: { id: "9", name: "Poets", inList: true },
   subject: "",
-  language: { id: "chi", name: "Chinese" },
+  languages: [
+    { id: "chi", name: "Chinese" },
+    { id: "eng", name: "English" },
+  ],
+  tags: [
+    { id: "12", name: "Poetry", inList: true },
+    { id: "classic", name: "classic", inList: false },
+  ],
   binding: "thread-bound",
   lastModified: "2026-12-10T14:05:31+08:00",
   checkoutCount: 7,
@@ -56,22 +65,50 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
     { label: "Class mark", value: "851.486" },
     { label: "Author", value: "羅智成" },
     { label: "Publisher", value: "—" },
+    { label: "Series", value: "Poets" },
     { label: "Subject", value: "—" },
-    { label: "Language", value: "Chinese" },
+    { label: "Languages", value: "Chinese, English" },
+    { label: "Tags", value: "Poetry, classic (not in the list)" },
     { label: "Binding", value: "Thread-bound" },
     { label: "Last modified", value: "2026-12-10 14:05" },
     { label: "Checkouts", value: "7" },
     { label: "Last checkout", value: "2026-12-11" },
   ]);
-  expect(titleRows({ ...record, binding: "Leather" })[8]?.value).toBe(
+  expect(titleRows({ ...record, binding: "Leather" })[10]?.value).toBe(
     "Leather",
   );
   expect(
     titleRows({ ...record, lastModified: null, lastCheckout: null })
-      .slice(9)
+      .slice(11)
       .map((row) => row.value),
   ).toEqual(["—", "7", "Never"]);
   expect(titleRows(undefined).map((row) => row.label)).toEqual(titleLabels);
+});
+
+test("a value that is not in its list is marked, and no series, no tags, and no languages are dashes (brief 032, part 2, steps 6 and 7)", () => {
+  const values = (title: TitleRecord) =>
+    Object.fromEntries(titleRows(title).map((row) => [row.label, row.value]));
+  expect(
+    values({
+      ...record,
+      publisher: { id: "Old Press", name: "Old Press", inList: false },
+      series: null,
+      tags: [],
+      languages: [],
+    }),
+  ).toMatchObject({
+    Publisher: "Old Press (not in the list)",
+    Series: "—",
+    Tags: "—",
+    Languages: "—",
+  });
+  expect(sourceCell({ id: "Gift", name: "Gift", inList: false })).toBe(
+    "Gift (not in the list)",
+  );
+  expect(sourceCell({ id: "4", name: "Donation", inList: true })).toBe(
+    "Donation",
+  );
+  expect(sourceCell(null)).toBe("—");
 });
 
 test("a title's answer holds the status and the checkouts of each copy (brief 027)", () => {
@@ -91,6 +128,16 @@ test("a title's answer holds the status and the checkouts of each copy (brief 02
   expect(isTitleRecord({ ...record, copies: [addedCopy] })).toBe(false);
   expect(isAddedCopy({ ...addedCopy, id: undefined })).toBe(false);
   expect(isTitleRecord({ ...record, checkoutCount: undefined })).toBe(false);
+  // Brief 032: a list's value is a ListValue, and the languages a list.
+  expect(isTitleRecord({ ...record, publisher: "Linking" })).toBe(false);
+  expect(isTitleRecord({ ...record, languages: null })).toBe(false);
+  expect(
+    isAddedCopy({
+      ...addedCopy,
+      source: { id: "4", name: "Donation", inList: true },
+    }),
+  ).toBe(true);
+  expect(isAddedCopy({ ...addedCopy, source: "Donation" })).toBe(false);
 });
 
 test("a title that Koha does not have shows Title not found; any other failure offers Try again (step 11)", () => {

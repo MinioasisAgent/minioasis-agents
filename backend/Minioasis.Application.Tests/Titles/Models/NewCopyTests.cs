@@ -33,12 +33,12 @@ public sealed class NewCopyTests
     [InlineData(null, null)]
     [InlineData("", null)]
     [InlineData(" 　 ", null)]
-    [InlineData(" 誠品書店 ", "誠品書店")]
-    public void Rule_026_5_a_source_is_trimmed_and_one_that_is_missing_or_empty_after_trimming_is_none(string? source, string? expected)
+    [InlineData(" 9 ", "9")]
+    public void Rule_032_3_a_source_is_trimmed_and_one_that_is_missing_or_empty_after_trimming_is_none(string? sourceId, string? expected)
     {
-        Assert.True(NewCopy.TryCreate(TitleRequests.Copy("42", "B1", source: source), out var copy, out _));
+        Assert.True(NewCopy.TryCreate(TitleRequests.Copy("42", "B1", sourceId: sourceId), out var copy, out _));
 
-        Assert.Equal(expected, copy.Source);
+        Assert.Equal(expected, copy.SourceId);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class NewCopyTests
         { "malformed body", new AddCopyRequest("42") { IsMalformed = true }, TitleErrorDefinitions.InvalidRequest },
         { "barcode number", new AddCopyRequest("42") { Barcode = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
         { "shelf mark number", TitleRequests.Copy("42", "B1") with { ShelfMark = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
-        { "source number", TitleRequests.Copy("42", "B1") with { Source = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
+        { "source number", TitleRequests.Copy("42", "B1") with { SourceId = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
         { "barcode missing", TitleRequests.Copy("42", null), TitleErrorDefinitions.InvalidBarcode },
         { "barcode only white space", TitleRequests.Copy("42", " \t "), TitleErrorDefinitions.InvalidBarcode },
         { "barcode of 33", TitleRequests.Copy("42", new string('B', 33)), TitleErrorDefinitions.InvalidBarcode },
@@ -92,7 +92,7 @@ public sealed class NewCopyTests
     }
 
     [Fact]
-    public void Rule_031_1_a_missing_or_null_price_is_none_and_a_source_keeps_the_price()
+    public void Rule_031_1_a_missing_or_null_price_is_none()
     {
         Assert.True(NewCopy.TryCreate(TitleRequests.Copy("42", "B1"), out var none, out _));
         Assert.True(NewCopy.TryCreate(TitleRequests.Copy("42", "B1") with
@@ -101,7 +101,7 @@ public sealed class NewCopyTests
         }, out var priced, out _));
 
         Assert.Null(none.Price);
-        Assert.Equal(45.9m, priced.WithSource("Book Fair").Price);
+        Assert.Equal(45.9m, priced.Price);
     }
 
     [Theory]

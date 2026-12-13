@@ -35,7 +35,8 @@ const copyStatuses = [
 ] as const satisfies readonly NonNullable<TitleAdvancedSearch["copyStatus"]>[];
 
 /**
- * The boxes of the advanced search, in the order of brief 025, step 6. Until
+ * The boxes of the advanced search, in the order of brief 025, step 6, with
+ * Series and Tag after Publisher (brief 032, part 2, step 8). Until
  * the material types arrive, their box offers nothing. A copy status has the
  * name that the title's page gives it (brief 027, part 2, step 1).
  */
@@ -49,6 +50,9 @@ export function titleBoxes(
     text("author", titleFieldLabels.author),
     text("isbn", titleFieldLabels.isbn),
     text("publisher", titleFieldLabels.publisher),
+    // Brief 032, part 2, step 8.
+    text("series", titleFieldLabels.series),
+    text("tag", "Tag"),
     {
       kind: "list",
       box: "materialTypeId",
