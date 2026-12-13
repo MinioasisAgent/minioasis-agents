@@ -338,7 +338,8 @@
                     "deposit": 50,
                     "terminatedOn": null,
                     "terminationReason": null
-                  }
+                  },
+                  "lastModified": "2026-12-12T09:41:27+08:00"
                 }
               }
             }
@@ -752,7 +753,7 @@
                       "bibliographicRecordId": "233",
                       "barcode": "MO-0001",
                       "title": "The Little Prince",
-                      "checkoutDate": "2026-12-09",
+                      "checkoutDate": "2026-12-09T10:15:00+08:00",
                       "dueDate": "2026-12-23",
                       "overdue": false,
                       "renewals": 0
@@ -897,7 +898,7 @@
                   "bibliographicRecordId": "233",
                   "barcode": "MO-0001",
                   "title": "The Little Prince",
-                  "checkoutDate": "2026-12-09",
+                  "checkoutDate": "2026-12-09T10:15:00+08:00",
                   "dueDate": "2026-12-23",
                   "overdue": false,
                   "renewals": 0
@@ -1090,7 +1091,7 @@
                   "bibliographicRecordId": "233",
                   "barcode": "MO-0001",
                   "title": "The Little Prince",
-                  "checkoutDate": "2026-12-09",
+                  "checkoutDate": "2026-12-09T10:15:00+08:00",
                   "dueDate": "2027-01-06",
                   "overdue": false,
                   "renewals": 1
@@ -1265,7 +1266,7 @@
                   "bibliographicRecordId": "233",
                   "barcode": "MO-0001",
                   "title": "The Little Prince",
-                  "checkoutDate": "2026-12-09",
+                  "checkoutDate": "2026-12-09T10:15:00+08:00",
                   "dueDate": "2027-01-06",
                   "overdue": false,
                   "renewals": 1
@@ -4896,6 +4897,7 @@
                     }
                   ],
                   "binding": "paperback",
+                  "dateAdded": "2026-12-01",
                   "lastModified": "2026-12-10T14:05:31+08:00",
                   "checkoutCount": 7,
                   "lastCheckout": "2026-12-11",
@@ -4914,7 +4916,9 @@
                         "on_hold"
                       ],
                       "checkoutCount": 7,
-                      "lastCheckout": "2026-12-11"
+                      "lastCheckout": "2026-12-11",
+                      "dateAdded": "2026-12-01",
+                      "lastModified": "2026-12-11T16:20:05+08:00"
                     }
                   ]
                 }
@@ -6611,6 +6615,126 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/history/search": {
+      "post": {
+        "operationId": "searchHistory",
+        "summary": "List what happened in the library, newest first",
+        "description": "Brief 034. Reads one page of Koha's log with GET /action_logs, newest first, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen event and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistorySearch"
+              },
+              "example": {
+                "event": null,
+                "from": "2026-12-01",
+                "to": "2026-12-13",
+                "page": 1,
+                "pageSize": 20
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The search ran. events holds the requested page of events, newest first. events is empty when no event matches, and also for a page past the end.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                },
+                "example": {
+                  "total": 2,
+                  "events": [
+                    {
+                      "at": "2026-12-13T15:02:11+08:00",
+                      "kind": "returned",
+                      "titleId": "42",
+                      "title": "The Little Prince",
+                      "barcode": "B000123",
+                      "patron": {
+                        "id": "51",
+                        "cardNumber": "123",
+                        "name": "Tan, Mei Ling"
+                      }
+                    },
+                    {
+                      "at": "2026-12-13T14:40:00+08:00",
+                      "kind": "titleRemoved",
+                      "titleId": null,
+                      "title": "Old Atlas",
+                      "barcode": null,
+                      "patron": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. history.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, event is not one of its enum, or a date is not YYYY-MM-DD; title \"Invalid request\", detail \"The request must be a JSON object.\" history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\" history.invalid_date_range: from is after to; title \"Invalid dates\", detail \"The \"from\" date must not be after the \"to\" date.\"",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "history.invalid_request",
+                            "history.invalid_page",
+                            "history.invalid_date_range"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid dates",
+                  "detail": "The \"from\" date must not be after the \"to\" date.",
+                  "code": "history.invalid_date_range"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
             "$ref": "#/components/responses/ServerFailure"
           },
           "503": {
@@ -9626,7 +9750,8 @@
           "expired",
           "nextPatronTypeId",
           "nextPatronTypeFrom",
-          "status"
+          "status",
+          "lastModified"
         ],
         "properties": {
           "id": {
@@ -9721,6 +9846,11 @@
           },
           "status": {
             "$ref": "#/components/schemas/PatronStatus"
+          },
+          "lastModified": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Koha's updated_on of the patron, with its offset from UTC unchanged, or null when Koha holds none (brief 034, step 6)."
           }
         }
       },
@@ -10395,8 +10525,8 @@
           },
           "checkoutDate": {
             "type": "string",
-            "format": "date",
-            "description": "YYYY-MM-DD: the calendar date of Koha's checkout date-time, in Koha's time zone."
+            "format": "date-time",
+            "description": "Koha's checkout_date of the checkout, with its offset from UTC unchanged (brief 034, step 6)."
           },
           "dueDate": {
             "type": "string",
@@ -10840,6 +10970,7 @@
           "languages",
           "tags",
           "binding",
+          "dateAdded",
           "lastModified",
           "checkoutCount",
           "lastCheckout",
@@ -10938,6 +11069,14 @@
               "null"
             ],
             "description": "020 $q, as Koha holds it."
+          },
+          "dateAdded": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Koha's creation_date of the title, YYYY-MM-DD, or null when Koha holds none (brief 034, decision 4)."
           },
           "lastModified": {
             "type": [
@@ -11063,7 +11202,9 @@
           "price",
           "status",
           "checkoutCount",
-          "lastCheckout"
+          "lastCheckout",
+          "dateAdded",
+          "lastModified"
         ],
         "properties": {
           "id": {
@@ -11121,6 +11262,197 @@
             ],
             "format": "date",
             "description": "Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2)."
+          },
+          "dateAdded": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Koha's acquisition_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 034, decision 4)."
+          },
+          "lastModified": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Koha's timestamp of the item, with its offset from UTC unchanged, or null when Koha holds none. Koha also changes it at each loan and return (brief 034, decision 4)."
+          }
+        }
+      },
+      "HistorySearch": {
+        "type": "object",
+        "description": "A search of the history for one page (brief 034, part 3).",
+        "required": [
+          "event",
+          "from",
+          "to",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "checkedOut",
+              "returned",
+              "renewed",
+              "titleAdded",
+              "copyAdded",
+              "lostOrFound",
+              "copyRemoved",
+              "titleRemoved",
+              null
+            ],
+            "description": "The chosen event, or null for all events. lostOrFound chooses both markedLost and markedFound."
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The first day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no first day (brief 034, rule 2)."
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no last day. It must not be before from (brief 034, rule 2)."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The page number, counted from 1."
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "The number of events on one page, from 1 to 100."
+          }
+        }
+      },
+      "HistoryPage": {
+        "type": "object",
+        "description": "One page of the history (brief 034, part 3).",
+        "required": [
+          "total",
+          "events"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of all events that match, from Koha's X-Total-Count header."
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/HistoryEvent"
+            }
+          }
+        }
+      },
+      "HistoryEvent": {
+        "type": "object",
+        "description": "One event: one row of Koha's log (brief 034, part 3, rules 3 and 4).",
+        "required": [
+          "at",
+          "kind",
+          "titleId",
+          "title",
+          "barcode",
+          "patron"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Koha's timestamp of the log row, with its offset from UTC unchanged."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "checkedOut",
+              "returned",
+              "renewed",
+              "titleAdded",
+              "copyAdded",
+              "markedLost",
+              "markedFound",
+              "copyRemoved",
+              "titleRemoved"
+            ],
+            "description": "The event. The frontend chooses the words (brief 034, step 3)."
+          },
+          "titleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's biblio_id of the title, as a decimal string, or null when Koha no longer holds the title or the event names none (brief 034, rule 4)."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "245 $a of the title, or null when it is not known (brief 034, rule 4)."
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The copy's barcode, or null when the event names no copy or it is not known (brief 034, rule 4)."
+          },
+          "patron": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HistoryPatron"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The patron of a loan, return, or renewal, or null for other events and when Koha no longer holds the patron."
+          }
+        }
+      },
+      "HistoryPatron": {
+        "type": "object",
+        "description": "The patron that an event names.",
+        "required": [
+          "id",
+          "cardNumber",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Koha's patron_id, as a decimal string."
+          },
+          "cardNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The card number as Koha holds it. The frontend shows it with at least four digits."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"{last name}, {first name}\", or the one of them that Koha holds, or null when Koha holds neither."
           }
         }
       },

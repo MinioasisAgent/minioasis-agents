@@ -61,6 +61,7 @@ const record: PatronRecord = {
   expired: false,
   nextPatronTypeId: null,
   nextPatronTypeFrom: null,
+  lastModified: null,
 };
 
 /** A patron migrated into Koha, with only some values. */

@@ -154,6 +154,9 @@ test("the title's page has Source after Shelf mark, and Add a copy has the Sourc
     "Status",
     "Checkouts",
     "Last checkout",
+    // Brief 034, part 2, step 6.
+    "Added",
+    "Last modified",
     "Actions",
   ]);
   const form = html.slice(
@@ -178,6 +181,8 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
           status: ["available"],
           checkoutCount: 0,
           lastCheckout: null,
+          dateAdded: "2026-12-01",
+          lastModified: "2026-12-11T16:20:05+08:00",
         },
         {
           id: "18",
@@ -188,6 +193,8 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
           status: ["available"],
           checkoutCount: 0,
           lastCheckout: null,
+          dateAdded: "2026-12-01",
+          lastModified: "2026-12-11T16:20:05+08:00",
         },
       ],
       busy: false,
@@ -215,6 +222,7 @@ test("Edit title shows the title's publisher in the Publisher box, with the mark
     languages: [],
     tags: [],
     binding: null,
+    dateAdded: null,
     lastModified: null,
     checkoutCount: 0,
     lastCheckout: null,

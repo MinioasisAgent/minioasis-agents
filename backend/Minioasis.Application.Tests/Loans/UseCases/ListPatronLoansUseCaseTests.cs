@@ -58,7 +58,7 @@ public sealed class ListPatronLoansUseCaseTests
         var result = await ExecuteAsync(gateway, "42");
 
         Assert.Equal(
-            new LoanResponse("232", "1232", null, null, new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0, Lost: false),
+            new LoanResponse("232", "1232", null, null, DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0, Lost: false),
             Assert.Single(result.Value!.Loans));
     }
 

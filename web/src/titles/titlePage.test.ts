@@ -32,6 +32,7 @@ const record: TitleRecord = {
     { id: "classic", name: "classic", inList: false },
   ],
   binding: "thread-bound",
+  dateAdded: "2026-12-01",
   lastModified: "2026-12-10T14:05:31+08:00",
   checkoutCount: 7,
   lastCheckout: "2026-12-11",
@@ -45,6 +46,8 @@ const record: TitleRecord = {
       status: ["checked_out"],
       checkoutCount: 7,
       lastCheckout: "2026-12-11",
+      dateAdded: null,
+      lastModified: null,
     },
   ],
 };
@@ -70,6 +73,7 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
     { label: "Languages", value: "Chinese, English" },
     { label: "Tags", value: "Poetry, classic (not in the list)" },
     { label: "Binding", value: "Thread-bound" },
+    { label: "Added", value: "2026-12-01" },
     { label: "Last modified", value: "2026-12-10 14:05" },
     { label: "Checkouts", value: "7" },
     { label: "Last checkout", value: "2026-12-11" },
@@ -78,10 +82,15 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
     "Leather",
   );
   expect(
-    titleRows({ ...record, lastModified: null, lastCheckout: null })
+    titleRows({
+      ...record,
+      dateAdded: null,
+      lastModified: null,
+      lastCheckout: null,
+    })
       .slice(11)
       .map((row) => row.value),
-  ).toEqual(["—", "7", "Never"]);
+  ).toEqual(["—", "—", "7", "Never"]);
   expect(titleRows(undefined).map((row) => row.label)).toEqual(titleLabels);
 });
 

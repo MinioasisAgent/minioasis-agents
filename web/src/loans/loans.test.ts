@@ -20,7 +20,7 @@ const loan: Loan = {
   bibliographicRecordId: "233",
   barcode: "MO-0001",
   title: "The Little Prince",
-  checkoutDate: "2026-12-09",
+  checkoutDate: "2026-12-09T10:15:00+08:00",
   dueDate: "2026-12-23",
   overdue: false,
   renewals: 1,
@@ -145,14 +145,14 @@ describe("Books on loan", () => {
     expect(nextLoans(failed, { kind: "load-started" })).toEqual(loadingLoans);
   });
 
-  test("numbers the rows from 1 in the order of the answer, with dates as the API gives them", () => {
+  test("numbers the rows from 1 in the order of the answer, with the due date as the API gives it and the checkout date with its time in Koha's offset (brief 034, step 6)", () => {
     const later = {
       ...loan,
       itemId: "7",
       bibliographicRecordId: null,
       title: "Animal Farm",
       barcode: "MO-0002",
-      checkoutDate: "2026-11-01",
+      checkoutDate: "2026-11-01T23:30:00+08:00",
       dueDate: "2026-11-15",
       overdue: true,
       renewals: 0,
@@ -166,7 +166,7 @@ describe("Books on loan", () => {
         number: 1,
         title: "The Little Prince",
         barcode: "MO-0001",
-        checkoutDate: "2026-12-09",
+        checkoutDate: "2026-12-09 10:15",
         dueDate: "2026-12-23",
         renewals: "1 of 2",
         state: "On loan",
@@ -178,7 +178,7 @@ describe("Books on loan", () => {
         number: 2,
         title: "Animal Farm",
         barcode: "MO-0002",
-        checkoutDate: "2026-11-01",
+        checkoutDate: "2026-11-01 23:30",
         dueDate: "2026-11-15",
         renewals: "0 of 2",
         state: "Overdue",

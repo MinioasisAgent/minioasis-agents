@@ -756,6 +756,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/history/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List what happened in the library, newest first
+         * @description Brief 034. Reads one page of Koha's log with GET /action_logs, newest first, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen event and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.
+         */
+        post: operations["searchHistory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/returns": {
         parameters: {
             query?: never;
@@ -1248,6 +1268,11 @@ export interface components {
              */
             nextPatronTypeFrom: string | null;
             status: components["schemas"]["PatronStatus"];
+            /**
+             * Format: date-time
+             * @description Koha's updated_on of the patron, with its offset from UTC unchanged, or null when Koha holds none (brief 034, step 6).
+             */
+            lastModified: string | null;
         };
         /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         NewPatronType: {
@@ -1502,8 +1527,8 @@ export interface components {
             /** @description The title of the item's bibliographic record, or null when Koha holds none. */
             title: string | null;
             /**
-             * Format: date
-             * @description YYYY-MM-DD: the calendar date of Koha's checkout date-time, in Koha's time zone.
+             * Format: date-time
+             * @description Koha's checkout_date of the checkout, with its offset from UTC unchanged (brief 034, step 6).
              */
             checkoutDate: string;
             /**
@@ -1679,6 +1704,11 @@ export interface components {
             /** @description 020 $q, as Koha holds it. */
             binding: string | null;
             /**
+             * Format: date
+             * @description Koha's creation_date of the title, YYYY-MM-DD, or null when Koha holds none (brief 034, decision 4).
+             */
+            dateAdded: string | null;
+            /**
              * Format: date-time
              * @description Koha's timestamp of the title, with its offset from UTC unchanged, or null when Koha holds none (brief 027, rule 4). A change of a copy does not change it.
              */
@@ -1738,6 +1768,74 @@ export interface components {
              * @description Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2).
              */
             lastCheckout: string | null;
+            /**
+             * Format: date
+             * @description Koha's acquisition_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 034, decision 4).
+             */
+            dateAdded: string | null;
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the item, with its offset from UTC unchanged, or null when Koha holds none. Koha also changes it at each loan and return (brief 034, decision 4).
+             */
+            lastModified: string | null;
+        };
+        /** @description A search of the history for one page (brief 034, part 3). */
+        HistorySearch: {
+            /**
+             * @description The chosen event, or null for all events. lostOrFound chooses both markedLost and markedFound.
+             * @enum {string|null}
+             */
+            event: "checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved" | null;
+            /**
+             * Format: date
+             * @description The first day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no first day (brief 034, rule 2).
+             */
+            from: string | null;
+            /**
+             * Format: date
+             * @description The last day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no last day. It must not be before from (brief 034, rule 2).
+             */
+            to: string | null;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of events on one page, from 1 to 100. */
+            pageSize: number;
+        };
+        /** @description One page of the history (brief 034, part 3). */
+        HistoryPage: {
+            /** @description The number of all events that match, from Koha's X-Total-Count header. */
+            total: number;
+            events: components["schemas"]["HistoryEvent"][];
+        };
+        /** @description One event: one row of Koha's log (brief 034, part 3, rules 3 and 4). */
+        HistoryEvent: {
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the log row, with its offset from UTC unchanged.
+             */
+            at: string;
+            /**
+             * @description The event. The frontend chooses the words (brief 034, step 3).
+             * @enum {string}
+             */
+            kind: "checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "markedLost" | "markedFound" | "copyRemoved" | "titleRemoved";
+            /** @description Koha's biblio_id of the title, as a decimal string, or null when Koha no longer holds the title or the event names none (brief 034, rule 4). */
+            titleId: string | null;
+            /** @description 245 $a of the title, or null when it is not known (brief 034, rule 4). */
+            title: string | null;
+            /** @description The copy's barcode, or null when the event names no copy or it is not known (brief 034, rule 4). */
+            barcode: string | null;
+            /** @description The patron of a loan, return, or renewal, or null for other events and when Koha no longer holds the patron. */
+            patron: components["schemas"]["HistoryPatron"] | null;
+        };
+        /** @description The patron that an event names. */
+        HistoryPatron: {
+            /** @description Koha's patron_id, as a decimal string. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
+            cardNumber: string | null;
+            /** @description "{last name}, {first name}", or the one of them that Koha holds, or null when Koha holds neither. */
+            name: string | null;
         };
         /** @description A search of the publisher, source, series, or tag list for one page (brief 026, part 3, rule 1; brief 032). */
         CatalogueListSearch: {
@@ -2459,7 +2557,8 @@ export interface operations {
                      *         "deposit": 50,
                      *         "terminatedOn": null,
                      *         "terminationReason": null
-                     *       }
+                     *       },
+                     *       "lastModified": "2026-12-12T09:41:27+08:00"
                      *     }
                      */
                     "application/json": components["schemas"]["PatronRecord"];
@@ -2756,7 +2855,7 @@ export interface operations {
                      *           "bibliographicRecordId": "233",
                      *           "barcode": "MO-0001",
                      *           "title": "The Little Prince",
-                     *           "checkoutDate": "2026-12-09",
+                     *           "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *           "dueDate": "2026-12-23",
                      *           "overdue": false,
                      *           "renewals": 0
@@ -2860,7 +2959,7 @@ export interface operations {
                      *       "bibliographicRecordId": "233",
                      *       "barcode": "MO-0001",
                      *       "title": "The Little Prince",
-                     *       "checkoutDate": "2026-12-09",
+                     *       "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *       "dueDate": "2026-12-23",
                      *       "overdue": false,
                      *       "renewals": 0
@@ -2980,7 +3079,7 @@ export interface operations {
                      *       "bibliographicRecordId": "233",
                      *       "barcode": "MO-0001",
                      *       "title": "The Little Prince",
-                     *       "checkoutDate": "2026-12-09",
+                     *       "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *       "dueDate": "2027-01-06",
                      *       "overdue": false,
                      *       "renewals": 1
@@ -3104,7 +3203,7 @@ export interface operations {
                      *       "bibliographicRecordId": "233",
                      *       "barcode": "MO-0001",
                      *       "title": "The Little Prince",
-                     *       "checkoutDate": "2026-12-09",
+                     *       "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *       "dueDate": "2027-01-06",
                      *       "overdue": false,
                      *       "renewals": 1
@@ -5587,6 +5686,7 @@ export interface operations {
                      *         }
                      *       ],
                      *       "binding": "paperback",
+                     *       "dateAdded": "2026-12-01",
                      *       "lastModified": "2026-12-10T14:05:31+08:00",
                      *       "checkoutCount": 7,
                      *       "lastCheckout": "2026-12-11",
@@ -5605,7 +5705,9 @@ export interface operations {
                      *             "on_hold"
                      *           ],
                      *           "checkoutCount": 7,
-                     *           "lastCheckout": "2026-12-11"
+                     *           "lastCheckout": "2026-12-11",
+                     *           "dateAdded": "2026-12-01",
+                     *           "lastModified": "2026-12-11T16:20:05+08:00"
                      *         }
                      *       ]
                      *     }
@@ -6713,6 +6815,96 @@ export interface operations {
                 };
             };
             500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchHistory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "event": null,
+                 *       "from": "2026-12-01",
+                 *       "to": "2026-12-13",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["HistorySearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. events holds the requested page of events, newest first. events is empty when no event matches, and also for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 2,
+                     *       "events": [
+                     *         {
+                     *           "at": "2026-12-13T15:02:11+08:00",
+                     *           "kind": "returned",
+                     *           "titleId": "42",
+                     *           "title": "The Little Prince",
+                     *           "barcode": "B000123",
+                     *           "patron": {
+                     *             "id": "51",
+                     *             "cardNumber": "123",
+                     *             "name": "Tan, Mei Ling"
+                     *           }
+                     *         },
+                     *         {
+                     *           "at": "2026-12-13T14:40:00+08:00",
+                     *           "kind": "titleRemoved",
+                     *           "titleId": null,
+                     *           "title": "Old Atlas",
+                     *           "barcode": null,
+                     *           "patron": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. history.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, event is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request must be a JSON object." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid dates",
+                     *       "detail": "The \"from\" date must not be after the \"to\" date.",
+                     *       "code": "history.invalid_date_range"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "history.invalid_request" | "history.invalid_page" | "history.invalid_date_range";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
         };
     };

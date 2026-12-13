@@ -45,6 +45,7 @@ const record: PatronRecord = {
   expired: false,
   nextPatronTypeId: null,
   nextPatronTypeFrom: null,
+  lastModified: "2026-12-12T09:41:27+08:00",
 };
 
 function firstRender() {
@@ -117,6 +118,7 @@ test("before the record arrives, the summary card shows its labels without value
     "Name",
     "Registration date",
     "Expiration date",
+    "Last modified",
     "Patron type",
     "Owes",
   ]);

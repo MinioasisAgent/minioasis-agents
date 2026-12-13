@@ -9,4 +9,14 @@ public sealed class LibraryCalendar(TimeProvider timeProvider, TimeZoneInfo time
     /// <summary>The calendar date in the library's time zone at this moment.</summary>
     public DateOnly Today() =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), timeZone).DateTime);
+
+    /// <summary>
+    /// The first moment of <paramref name="date"/> in the library's time zone, at that zone's offset from UTC then
+    /// (brief 034, rule 2).
+    /// </summary>
+    public DateTimeOffset StartOf(DateOnly date)
+    {
+        var midnight = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        return new DateTimeOffset(midnight, timeZone.GetUtcOffset(midnight));
+    }
 }

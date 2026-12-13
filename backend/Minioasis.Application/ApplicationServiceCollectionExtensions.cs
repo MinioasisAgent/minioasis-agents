@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Minioasis.Application.CatalogueLists.UseCases;
 using Minioasis.Application.Covers.UseCases;
 using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.History.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Memberships.UseCases;
@@ -49,6 +50,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeletePatronPortraitUseCase, DeletePatronPortraitUseCase>();
         services.AddScoped<IReturnBookUseCase, ReturnBookUseCase>();
         services.AddScoped<IListRecentReturnsUseCase, ListRecentReturnsUseCase>();
+        services.AddScoped<ISearchHistoryUseCase, SearchHistoryUseCase>();
         services.AddScoped<IListMaterialTypesUseCase, ListMaterialTypesUseCase>();
         services.AddScoped<IListLanguagesUseCase, ListLanguagesUseCase>();
         services.AddScoped<IAddTitleUseCase, AddTitleUseCase>();

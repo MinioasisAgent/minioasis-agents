@@ -6,6 +6,7 @@ using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -106,7 +107,8 @@ internal sealed partial class KohaGetPatronAdapter(
     /// patron. <c>expired</c> is passed on as Koha reports it and never computed from the expiry date (brief 017, rule
     /// 1); without it the answer is an invalid response, as in the search of brief 006, because the page cannot show
     /// the status. Each other field is passed on when it is a string that is not empty, and is <c>null</c> otherwise,
-    /// so that a record that lacks a field is still shown.
+    /// so that a record that lacks a field is still shown. <c>updated_on</c> is passed on as the time of the last change
+    /// when it is a date-time in Koha's format, at Koha's offset, and is <c>null</c> otherwise (brief 034, step 6).
     /// When a property name or a string value that this read meets cannot be read, the answer is an invalid response,
     /// and not a field that is <c>null</c>: <c>null</c> would show staff a dash for text that Koha holds.
     /// </summary>
@@ -165,7 +167,8 @@ internal sealed partial class KohaGetPatronAdapter(
             NextPatronTypeId: nextType?.PatronTypeId,
             NextPatronTypeFrom: nextType?.From,
             Termination: KohaPatronJson.Termination(patron),
-            Deferrals: KohaPatronJson.Deferrals(patron));
+            Deferrals: KohaPatronJson.Deferrals(patron),
+            LastModified: KohaLoanJson.DateTime(ReadableJson.Properties(patron), "updated_on"));
     }
 
     private GetPatronGatewayResult Failed(KohaFailure failure, int? statusCode)

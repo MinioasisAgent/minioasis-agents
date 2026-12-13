@@ -60,13 +60,15 @@ public sealed partial class LoanTestKohaChecks
         Assert.Equal(first.Title, checkedOut.Value.Title);
         Assert.False(checkedOut.Value.Overdue);
 
-        // Rule 7: the dates are the calendar dates that Koha wrote, at Koha's own offset.
+        // Rule 7: the due date is the calendar date that Koha wrote, at Koha's own offset; the checkout date is Koha's
+        // date-time with its offset unchanged (brief 034, step 6).
         var raw = Assert.Single(await RawCheckoutsAsync(client, patron));
         var checkoutDate = raw.GetProperty("checkout_date").GetString()!;
         var dueDate = raw.GetProperty("due_date").GetString()!;
         Assert.Matches(KohaDateTime(), checkoutDate);
         Assert.Matches(KohaDateTime(), dueDate);
-        Assert.Equal(DateOnly.ParseExact(checkoutDate[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture), checkedOut.Value.CheckoutDate);
+        Assert.Equal(DateTimeOffset.Parse(checkoutDate, CultureInfo.InvariantCulture), checkedOut.Value.CheckoutDate);
+        Assert.Equal(DateTimeOffset.Parse(checkoutDate, CultureInfo.InvariantCulture).Offset, checkedOut.Value.CheckoutDate.Offset);
         Assert.Equal(DateOnly.ParseExact(dueDate[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture), checkedOut.Value.DueDate);
 
         // Rule 3: a text that is part of both barcodes is no barcode.
@@ -85,7 +87,7 @@ public sealed partial class LoanTestKohaChecks
         // once the first book is returned, only the second.
         var both = await ListAsync(host, patron);
         Assert.Equal([longer.ItemId, first.ItemId], both.Loans.Select(loan => int.Parse(loan.ItemId, CultureInfo.InvariantCulture)));
-        Assert.Equal(both.Loans[0].CheckoutDate, both.Loans[1].CheckoutDate);
+        Assert.Equal(both.Loans[0].CheckoutDate.Date, both.Loans[1].CheckoutDate.Date);
         Assert.Equal(second.Value, both.Loans[0]);
         Assert.Equal(checkedOut.Value, both.Loans[1]);
 

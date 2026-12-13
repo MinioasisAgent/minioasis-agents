@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
 import { SaveBlockedLine } from "@/components/FormParts";
+import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
 import { cn } from "@/lib/utils";
 import {
@@ -15,6 +16,7 @@ import {
   type FormKind,
 } from "@/lib/saveButton";
 import type { ListValue } from "@/catalogueLists/answers";
+import { dash } from "@/patrons/display";
 import type { Copy } from "./answers";
 import {
   copyChangeMayNotHaveBeenSavedText,
@@ -390,7 +392,7 @@ export function CopyListRow({
       </TableRow>
       {(view.kind === "refused" || view.kind === "unknown") && (
         <TableRow>
-          <TableCell colSpan={9} className="whitespace-normal">
+          <TableCell colSpan={11} className="whitespace-normal">
             <CopyEditFailure view={view} />
           </TableCell>
         </TableRow>
@@ -400,8 +402,9 @@ export function CopyListRow({
 }
 
 /**
- * A copy's status, checkouts, and last checkout (brief 027, part 2, step 1).
- * They come from Koha and are never edited in Minioasis.
+ * A copy's status, checkouts, and last checkout (brief 027, part 2, step 1),
+ * and when it was added and last changed (brief 034, part 2, step 6). They
+ * come from Koha and are never edited in Minioasis.
  */
 function CopyUsageCells({
   copy,
@@ -418,6 +421,12 @@ function CopyUsageCells({
       </TableCell>
       <TableCell className={cn("tabular-nums", className)}>
         {lastCheckoutText(copy.lastCheckout)}
+      </TableCell>
+      <TableCell className={cn("tabular-nums", className)}>
+        {copy.dateAdded ?? dash}
+      </TableCell>
+      <TableCell className={cn("tabular-nums", className)}>
+        {dateTimeText(copy.lastModified)}
       </TableCell>
     </>
   );

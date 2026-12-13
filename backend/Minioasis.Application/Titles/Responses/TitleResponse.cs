@@ -62,6 +62,12 @@ public sealed record TitleResponse
         get; init;
     }
 
+    /// <summary>The day the library system added the title, or null when it holds none (brief 034, decision 4).</summary>
+    public DateOnly? DateAdded
+    {
+        get; init;
+    }
+
     /// <summary>The time of the title's last change, at the library system's offset from UTC (brief 027, rule 4).</summary>
     public DateTimeOffset? LastModified
     {

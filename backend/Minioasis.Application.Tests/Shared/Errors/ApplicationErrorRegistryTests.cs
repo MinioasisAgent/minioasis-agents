@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_033()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_034()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -76,6 +76,9 @@ public sealed class ApplicationErrorRegistryTests
             ["fines.invalid_request"] = ApplicationErrorCategory.Validation,
             ["fines.nothing_owed"] = ApplicationErrorCategory.Conflict,
             ["fines.unapplied_credit"] = ApplicationErrorCategory.Conflict,
+            ["history.invalid_date_range"] = ApplicationErrorCategory.Validation,
+            ["history.invalid_page"] = ApplicationErrorCategory.Validation,
+            ["history.invalid_request"] = ApplicationErrorCategory.Validation,
             ["items.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["items.not_found"] = ApplicationErrorCategory.NotFound,
             ["koha.authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,

@@ -341,6 +341,41 @@ public sealed class KohaGetTitleAdapterTests
         AssertTitle(new StoredTitle { Title = "T" }, result.Title);
     }
 
+    [Fact]
+    public async Task Decision_034_4_the_title_was_added_on_kohas_creation_date_and_each_copy_on_its_acquisition_date()
+    {
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.BiblioJson(creationDate: "\"2026-12-01\""),
+            KohaTitles.Items(
+                KohaTitles.CopyJson(30, acquisitionDate: "\"2026-12-02\"", timestamp: "\"2026-12-11T16:20:05+08:00\""),
+                KohaTitles.CopyJson(17, acquisitionDate: "null", timestamp: "null"),
+                """{"item_id":18,"_status":["available"]}""")));
+
+        var result = await GetAsync(host);
+
+        Assert.Equal(new DateOnly(2026, 12, 1), result.DateAdded);
+        Assert.Equal([new DateOnly(2026, 12, 2), null, null], result.Copies!.Select(copy => copy.DateAdded));
+        Assert.Equal(
+            [new DateTimeOffset(2026, 12, 11, 16, 20, 5, TimeSpan.FromHours(8)), null, null],
+            result.Copies!.Select(copy => copy.LastModified));
+        Assert.Equal(TimeSpan.FromHours(8), result.Copies![0].LastModified!.Value.Offset);
+    }
+
+    [Fact]
+    public async Task Decision_034_4_a_title_without_a_creation_date_has_no_date_added()
+    {
+        using var host = new KohaTestHost(api: Answers(
+            KohaTitles.Marc(KohaTitles.CompleteRecord),
+            KohaTitles.BiblioJson(creationDate: "null"),
+            KohaTitles.Items()));
+
+        var result = await GetAsync(host);
+
+        Assert.True(result.IsFound);
+        Assert.Null(result.DateAdded);
+    }
+
     public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> JsonRecordAnswers => new()
     {
         { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), GetTitleOutcome.AuthenticationFailed },
@@ -355,6 +390,8 @@ public sealed class KohaGetTitleAdapterTests
         { "timestamp without offset", () => KohaTitles.BiblioJson("\"2026-12-11T10:59:04\""), GetTitleOutcome.InvalidResponse },
         { "timestamp a date", () => KohaTitles.BiblioJson("\"2026-12-11\""), GetTitleOutcome.InvalidResponse },
         { "timestamp a number", () => KohaTitles.BiblioJson("1765421944"), GetTitleOutcome.InvalidResponse },
+        { "creation_date a date-time", () => KohaTitles.BiblioJson(creationDate: "\"2026-12-11T10:59:04+08:00\""), GetTitleOutcome.InvalidResponse },
+        { "creation_date a number", () => KohaTitles.BiblioJson(creationDate: "20261211"), GetTitleOutcome.InvalidResponse },
     };
 
     [Theory]
@@ -402,6 +439,8 @@ public sealed class KohaGetTitleAdapterTests
         { "checkout text", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: "\"x\"")), GetTitleOutcome.InvalidResponse },
         { "checkout without patron_id", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: """{"due_date":"2026-12-27T23:59:00+08:00"}""")), GetTitleOutcome.InvalidResponse },
         { "checkout without due_date", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: """{"patron_id":7}""")), GetTitleOutcome.InvalidResponse },
+        { "acquisition_date a date-time", () => KohaTitles.Items(KohaTitles.CopyJson(5, acquisitionDate: "\"2026-12-11T08:00:00+08:00\"")), GetTitleOutcome.InvalidResponse },
+        { "timestamp without offset", () => KohaTitles.Items(KohaTitles.CopyJson(5, timestamp: "\"2026-12-11 08:00:00\"")), GetTitleOutcome.InvalidResponse },
         { "checkout due_date without offset", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: KohaTitles.CheckoutJson(7, "2026-12-27T23:59:00"))), GetTitleOutcome.InvalidResponse },
     };
 

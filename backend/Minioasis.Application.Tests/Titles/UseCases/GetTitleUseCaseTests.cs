@@ -189,8 +189,8 @@ public sealed class GetTitleUseCaseTests
                 Stored,
                 Modified,
                 [
-                    new(new StoredCopy(30, "B", null, null, null), ["on_hold", "checked_out", "unknown_code"], new CheckoutSummary(0, null), null),
-                    new(new StoredCopy(17, "A", null, null, null), ["available"], new CheckoutSummary(7, new DateOnly(2026, 12, 11)), null),
+                    new(new StoredCopy(30, "B", null, null, null), ["on_hold", "checked_out", "unknown_code"], new CheckoutSummary(0, null), null, null, null),
+                    new(new StoredCopy(17, "A", null, null, null), ["available"], new CheckoutSummary(7, new DateOnly(2026, 12, 11)), null, null, null),
                 ]),
         };
 
@@ -443,7 +443,9 @@ public sealed class GetTitleUseCaseTests
                     new CheckoutSummary(1, new DateOnly(2026, 11, 20)),
                     new CopyLoan(
                         PatronId.TryCreate(copy.PatronId, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(copies)),
-                        DateTimeOffset.Parse(copy.DueAt, CultureInfo.InvariantCulture)))),
+                        DateTimeOffset.Parse(copy.DueAt, CultureInfo.InvariantCulture)),
+                    DateAdded: null,
+                    LastModified: null)),
             ]),
     };
 
@@ -458,7 +460,7 @@ public sealed class GetTitleUseCaseTests
     }
 
     private static CopyWithCirculation Copy(StoredCopy copy, CheckoutSummary? checkouts = null) =>
-        new(copy, ["available"], checkouts ?? new CheckoutSummary(0, null), null);
+        new(copy, ["available"], checkouts ?? new CheckoutSummary(0, null), null, null, null);
 
     private static Task<ApplicationResult<TitleResponse>> GetAsync(
         FakeTitleKoha koha,

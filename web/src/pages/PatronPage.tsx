@@ -525,6 +525,8 @@ function SummaryFacts({
         <span className="flex gap-2">{membershipActions}</span>
       </span>,
     ],
+    // Brief 034, part 2, step 6.
+    ["Last modified", summary?.lastModified],
     [patronLabels.patronType, summary?.patronType],
     ...(nextPatronType === undefined
       ? []
