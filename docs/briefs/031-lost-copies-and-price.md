@@ -3,7 +3,7 @@
 
 # 031 — Lost copies and the price of a copy
 
-- **Status:** draft
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because each write is one Koha call that either records the change or records nothing, and staff can repeat it.
 - **Changes data in Koha:** yes
 - **Related:** It changes the copies of briefs 013, 014, 019, 026, and 027, the books on loan of briefs 007 and 024, and the estimate of brief 022, rule 7.
