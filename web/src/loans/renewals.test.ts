@@ -20,7 +20,7 @@ const loan = (itemId: string, title: string, barcode: string): Loan => ({
   bibliographicRecordId: "1",
   barcode,
   title,
-  checkoutDate: "2026-12-01",
+  checkoutDate: "2026-12-01T10:00:00+08:00",
   dueDate: "2026-12-15",
   overdue: false,
   renewals: 0,

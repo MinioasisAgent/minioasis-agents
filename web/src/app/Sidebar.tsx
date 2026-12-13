@@ -2,6 +2,7 @@ import {
   BookmarkCheckIcon,
   BookOpenIcon,
   BookPlusIcon,
+  HistoryIcon,
   LibraryIcon,
   ListIcon,
   LayoutDashboardIcon,
@@ -72,6 +73,12 @@ export function Sidebar() {
             <NavLink to="/ready-for-pickup" className={entryClassName}>
               <BookmarkCheckIcon aria-hidden="true" className="size-4" />
               Ready for pickup
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/history" className={entryClassName}>
+              <HistoryIcon aria-hidden="true" className="size-4" />
+              History
             </NavLink>
           </li>
         </ul>

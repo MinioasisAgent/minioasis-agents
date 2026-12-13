@@ -9,7 +9,8 @@ import {
 import { searchesForSomething } from "@/lib/searchQuery";
 import { dash } from "@/patrons/display";
 import type { TitleListEntry, TitleSearchResult } from "./answers";
-import { lastCheckoutText, lastModifiedDate } from "./usage";
+import { dateOfDateTime } from "@/lib/dateTime";
+import { lastCheckoutText } from "./usage";
 
 /**
  * What the titles list, `/titles`, shows (brief 010, part 2). This is
@@ -51,7 +52,7 @@ export function titleRow(entry: TitleListEntry): TitleRow {
     copies: formatCount(entry.copyCount),
     checkouts: formatCount(entry.checkoutCount),
     lastCheckout: lastCheckoutText(entry.lastCheckout),
-    lastModified: lastModifiedDate(entry.lastModified),
+    lastModified: dateOfDateTime(entry.lastModified),
   };
 }
 

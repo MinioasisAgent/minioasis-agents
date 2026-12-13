@@ -1,5 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { dateTimeText } from "@/lib/dateTime";
 import { dash } from "@/patrons/display";
 import type { Loan, PatronLoans } from "./answers";
 
@@ -139,8 +140,9 @@ export interface LoanRow {
 }
 
 /**
- * The rows in the order of the answer, numbered from 1 (step 8). The dates are
- * shown as the API gives them. `renewalsAllowed` is the patron type's limit
+ * The rows in the order of the answer, numbered from 1 (step 8). The due date
+ * is shown as the API gives it, and the checkout date with its time in the
+ * library's time (brief 034, part 2, step 6). `renewalsAllowed` is the patron type's limit
  * of renewals, or null when Koha holds none.
  */
 export function loanRows(
@@ -153,7 +155,7 @@ export function loanRows(
     number: index + 1,
     title: shown(loan.title),
     barcode: shown(loan.barcode),
-    checkoutDate: loan.checkoutDate,
+    checkoutDate: dateTimeText(loan.checkoutDate),
     dueDate: loan.dueDate,
     renewals: renewalsCell(loan.renewals, renewalsAllowed),
     state: loanState(loan),

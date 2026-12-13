@@ -50,6 +50,7 @@ const record: PatronRecord = {
   expired: false,
   nextPatronTypeId: null,
   nextPatronTypeFrom: null,
+  lastModified: "2026-12-12T09:41:27+08:00",
 };
 
 const adult: PatronType = {
@@ -87,7 +88,7 @@ describe("the summary card (step 1)", () => {
     ).toBe("Patron");
   });
 
-  test("shows the card, the name, the registration and expiration dates, the patron type by name, and the note, without a group (brief 028, step 6)", () => {
+  test("shows the card, the name, the registration and expiration dates, the last change, the patron type by name, and the note, without a group (brief 028, step 6, and brief 034, step 6)", () => {
     expect(
       patronSummary({ ...record, note: "Prefers large print.\nCall first." }, [
         adult,
@@ -97,6 +98,7 @@ describe("the summary card (step 1)", () => {
       name: "Tan, Mei Ling 陈美玲",
       registrationDate: "2026-12-04",
       expirationDate: "2027-06-30",
+      lastModified: "2026-12-12 09:41",
       patronType: "Adult",
       note: "Prefers large print.\nCall first.",
     });
@@ -119,6 +121,7 @@ describe("the summary card (step 1)", () => {
         dateEnrolled: null,
         patronTypeId: null,
         note: "",
+        lastModified: null,
       },
       [adult],
     );
@@ -128,6 +131,7 @@ describe("the summary card (step 1)", () => {
       name: "—",
       registrationDate: "—",
       expirationDate: "2027-06-30",
+      lastModified: "—",
       patronType: "—",
       note: "—",
     });

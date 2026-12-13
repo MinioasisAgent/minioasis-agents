@@ -58,6 +58,8 @@ const copy = (id: string, barcode: string, status: string[]): Copy => ({
   status,
   checkoutCount: 0,
   lastCheckout: null,
+  dateAdded: null,
+  lastModified: null,
 });
 
 test("a copy neither checked out nor lost has Mark lost; a lost copy not checked out has Found; a copy on loan has neither (steps 2 and 3)", () => {

@@ -235,11 +235,11 @@ describe("the answer to a payment or a waiver (steps 4 to 7)", () => {
 });
 
 describe("the tables (steps 8 to 10)", () => {
-  test("a charge shows its date in Koha's offset, its kind, its book, and what is owed", () => {
+  test("a charge shows its date and time in Koha's offset, its kind, its book, and what is owed (brief 034, step 6)", () => {
     expect(chargeRows([charge])).toEqual([
       {
         id: "71",
-        date: "2026-12-11",
+        date: "2026-12-11 10:15",
         charge: "Overdue fine",
         book: "The Little Prince (MO-0001)",
         title: "The Little Prince",
@@ -281,7 +281,7 @@ describe("the tables (steps 8 to 10)", () => {
     expect(chargeRows([{ ...charge, kind }])[0]?.charge).toBe(label);
   });
 
-  test("credits show their date, kind, and amount", () => {
+  test("credits show their date and time, kind, and amount (brief 034, step 6)", () => {
     expect(
       creditRows([
         {
@@ -304,9 +304,14 @@ describe("the tables (steps 8 to 10)", () => {
         },
       ]),
     ).toEqual([
-      { id: "80", date: "2026-12-11", kind: "Payment", amount: "5.00" },
-      { id: "81", date: "2026-12-10", kind: "Waiver", amount: "1.00" },
-      { id: "82", date: "2026-12-09", kind: "Other credit", amount: "2.00" },
+      { id: "80", date: "2026-12-11 10:20", kind: "Payment", amount: "5.00" },
+      { id: "81", date: "2026-12-10 09:00", kind: "Waiver", amount: "1.00" },
+      {
+        id: "82",
+        date: "2026-12-09 09:00",
+        kind: "Other credit",
+        amount: "2.00",
+      },
     ]);
   });
 
