@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_026()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_030()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -66,7 +66,9 @@ public sealed class ApplicationErrorRegistryTests
             ["covers.not_found"] = ApplicationErrorCategory.NotFound,
             ["covers.storage_authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,
             ["covers.storage_unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
+            ["fines.already_deferred"] = ApplicationErrorCategory.Conflict,
             ["fines.already_settled"] = ApplicationErrorCategory.Conflict,
+            ["fines.not_deferred"] = ApplicationErrorCategory.Conflict,
             ["fines.amount_changed"] = ApplicationErrorCategory.Conflict,
             ["fines.charge_not_found"] = ApplicationErrorCategory.NotFound,
             ["fines.invalid_identifier"] = ApplicationErrorCategory.Validation,
@@ -91,21 +93,29 @@ public sealed class ApplicationErrorRegistryTests
             ["loans.refused"] = ApplicationErrorCategory.Conflict,
             ["loans.reserved"] = ApplicationErrorCategory.Conflict,
             ["loans.too_many"] = ApplicationErrorCategory.Conflict,
+            ["membership.changed"] = ApplicationErrorCategory.Conflict,
+            ["membership.credit_exceeds_fee"] = ApplicationErrorCategory.Conflict,
+            ["membership.expired"] = ApplicationErrorCategory.Conflict,
+            ["membership.invalid_request"] = ApplicationErrorCategory.Validation,
+            ["membership.not_an_upgrade"] = ApplicationErrorCategory.Conflict,
+            ["membership.type_booked"] = ApplicationErrorCategory.Conflict,
             ["patrons.ic_already_registered"] = ApplicationErrorCategory.Conflict,
+            ["patrons.loans_or_reservations"] = ApplicationErrorCategory.Conflict,
+            ["patrons.owed_changed"] = ApplicationErrorCategory.Conflict,
+            ["patrons.owes_deposit"] = ApplicationErrorCategory.Conflict,
+            ["patrons.terminated"] = ApplicationErrorCategory.Conflict,
             ["patrons.invalid_address"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_chinese_name"] = ApplicationErrorCategory.Validation,
-            ["patrons.invalid_date_enrolled"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_email"] = ApplicationErrorCategory.Validation,
-            ["patrons.invalid_expiry_date"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_first_name"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_gender"] = ApplicationErrorCategory.Validation,
-            ["patrons.invalid_group"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_ic"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_last_name"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_patron_type"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_mobile"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_note"] = ApplicationErrorCategory.Validation,
+            ["patrons.unusable_membership_length"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_request"] = ApplicationErrorCategory.Validation,
             ["patrons.not_found"] = ApplicationErrorCategory.NotFound,
             ["patrons.invalid_search"] = ApplicationErrorCategory.Validation,
@@ -121,9 +131,11 @@ public sealed class ApplicationErrorRegistryTests
             ["patron_types.invalid_renewals"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_reservations"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_pickup_days"] = ApplicationErrorCategory.Validation,
+            ["patron_types.invalid_deposit"] = ApplicationErrorCategory.Validation,
             ["patron_types.invalid_request"] = ApplicationErrorCategory.Validation,
             ["patron_types.name_taken"] = ApplicationErrorCategory.Conflict,
             ["patron_types.not_found"] = ApplicationErrorCategory.NotFound,
+            ["patron_types.fine_fixed"] = ApplicationErrorCategory.Conflict,
             ["portraits.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["portraits.invalid_photo"] = ApplicationErrorCategory.Validation,
             ["portraits.invalid_request"] = ApplicationErrorCategory.Validation,

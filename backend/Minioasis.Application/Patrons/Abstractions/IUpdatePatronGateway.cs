@@ -11,19 +11,19 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IUpdatePatronGateway
 {
     /// <summary>
-    /// Returns the patron's category and library, or the outcome that prevented it. Cancellation by the caller is
-    /// thrown as <see cref="OperationCanceledException"/>.
+    /// Returns what the edit needs of the patron's stored record, or the outcome that prevented it. Cancellation by the
+    /// caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<StoredPatronGatewayResult> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Replaces the patron's record with <paramref name="patron"/>, keeping the patron in
-    /// <paramref name="libraryCode"/>, and returns the outcome. Cancellation by the caller is thrown as
-    /// <see cref="OperationCanceledException"/>.
+    /// Replaces the patron's record with <paramref name="details"/>, and sends the library, the category, both dates,
+    /// the group, and every attribute other than the IC back as <paramref name="stored"/> holds them (brief 028, rule
+    /// 4). Returns the outcome. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<UpdatePatronOutcome> UpdatePatronAsync(
         PatronId patronId,
-        NewPatron patron,
-        string libraryCode,
+        PatronDetails details,
+        StoredPatron stored,
         CancellationToken cancellationToken);
 }

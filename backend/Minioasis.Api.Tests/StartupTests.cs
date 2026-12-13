@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Xunit;
 
@@ -64,6 +65,45 @@ public sealed class StartupTests
             Assert.DoesNotContain("storage.internal", text, StringComparison.Ordinal);
             Assert.DoesNotContain("test-storage-secret", text, StringComparison.Ordinal);
         }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("Mars/Olympus")]
+    [InlineData("Singapore Standard Time")]
+    public async Task Brief_028_refuses_to_start_without_an_iana_time_zone_and_names_the_setting(string? value)
+    {
+        await using var factory = new ApiTestHostFactory(settings: new Dictionary<string, string?> { ["MINIOASIS_TIME_ZONE"] = value });
+
+        Assert.ThrowsAny<Exception>(() => factory.Server);
+
+        var cause = Assert.Single(factory.Logs.Entries, entry => entry.Exception is OptionsValidationException).Exception!;
+        Assert.Contains("MINIOASIS_TIME_ZONE", cause.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// At 20:00 UTC on 23/11/2026 it is already 24/11/2026 in Kuala Lumpur (UTC+8) and still 23/11/2026 in New York.
+    /// </summary>
+    [Theory]
+    [InlineData("Asia/Kuala_Lumpur", 24)]
+    [InlineData("America/New_York", 23)]
+    public async Task Brief_028_today_is_the_date_in_the_configured_time_zone(string timeZone, int day)
+    {
+        var clock = new FakeTimeProvider();
+        clock.Advance(TimeSpan.FromHours(12));
+        await using var factory = new ApiTestHostFactory(
+            services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(clock);
+            },
+            settings: new Dictionary<string, string?> { ["MINIOASIS_TIME_ZONE"] = timeZone });
+
+        var calendar = factory.Services.GetRequiredService<LibraryCalendar>();
+
+        Assert.Equal(new DateOnly(2026, 11, day), calendar.Today());
     }
 
     [Theory]

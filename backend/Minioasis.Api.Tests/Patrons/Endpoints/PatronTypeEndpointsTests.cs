@@ -40,10 +40,11 @@ public sealed class PatronTypeEndpointsTests
         ("finePerDay", "patron_types.invalid_fine_per_day"),
         ("reservationsAllowed", "patron_types.invalid_reservations"),
         ("pickupDays", "patron_types.invalid_pickup_days"),
+        ("deposit", "patron_types.invalid_deposit"),
     ];
 
     private static JsonObject ValidAddBody() => JsonBody("""
-        {"name":"3-book patron","bookLimit":3,"enrolmentFee":10,"membershipMonths":12,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3}
+        {"name":"3-book patron","bookLimit":3,"enrolmentFee":10,"membershipMonths":12,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
         """);
 
     private static JsonObject ValidLimitsBody() => JsonBody("""
@@ -59,7 +60,7 @@ public sealed class PatronTypeEndpointsTests
         {
             Categories = ListGatewayResult<PatronCategory>.Listed(
             [
-                new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12),
+                new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
                 new PatronCategory("FREE", "Free patron", 0m, IsStaff: false),
                 new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
             ]),
@@ -74,8 +75,8 @@ public sealed class PatronTypeEndpointsTests
         AssertJson(
             """
             [
-              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null},
-              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3}
+              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"deposit":null},
+              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
             ]
             """,
             await response.Content.ReadAsStringAsync(Cancellation));
@@ -127,9 +128,10 @@ public sealed class PatronTypeEndpointsTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         AssertJson(
-            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3}""",
+            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
+        Assert.Equal(50, koha.CreatedType!.Deposit);
     }
 
     [Fact]
@@ -213,6 +215,13 @@ public sealed class PatronTypeEndpointsTests
             }
         }
 
+        // Rule 7 of brief 028: 1 and 12 are the only valid membership lengths.
+        string?[] months = [null, "null", "\"12\"", "[]", "true", "1.5", "0", "2", "6", "11", "13", "24", "120"];
+        foreach (var value in months)
+        {
+            yield return ("membershipMonths", value);
+        }
+
         foreach (var (property, maximum) in Amounts)
         {
             string?[] values = [null, "null", "\"3\"", "[]", "{}", "-0.01", "1.005", Invariant($"{maximum + 0.01m}")];
@@ -226,12 +235,12 @@ public sealed class PatronTypeEndpointsTests
     private static readonly (string Property, int Minimum, int Maximum)[] WholeNumbers =
     [
         ("bookLimit", 1, 99),
-        ("membershipMonths", 1, 120),
         ("loanDays", 1, 365),
         ("renewals", 0, 99),
         ("renewalDays", 1, 365),
         ("reservationsAllowed", 0, 99),
         ("pickupDays", 1, 99),
+        ("deposit", 0, 99999),
     ];
 
     private static readonly (string Property, decimal Maximum)[] Amounts =
@@ -276,6 +285,11 @@ public sealed class PatronTypeEndpointsTests
                 {
                     data.Add(property, value);
                 }
+            }
+
+            foreach (var value in new[] { "1", "12", "12.0", "1e0" })
+            {
+                data.Add("membershipMonths", value);
             }
 
             foreach (var (property, maximum) in Amounts)
@@ -533,7 +547,7 @@ public sealed class PatronTypeEndpointsTests
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsByteArrayAsync(Cancellation));
-        Assert.Equal(["categories", "set GOLD"], koha.Calls);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
         Assert.Equal(
             (4, 7, 1, 5, 1.25m),
             (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
@@ -541,7 +555,7 @@ public sealed class PatronTypeEndpointsTests
     }
 
     public static TheoryData<string, string?> InvalidLimitValues =>
-        [.. InvalidValues().Where(value => value.Property is not ("name" or "enrolmentFee" or "membershipMonths"))];
+        [.. InvalidValues().Where(value => value.Property is not ("name" or "enrolmentFee" or "membershipMonths" or "deposit"))];
 
     [Theory]
     [MemberData(nameof(InvalidLimitValues))]
@@ -618,7 +632,7 @@ public sealed class PatronTypeEndpointsTests
         using var response = await PutAsync(factory, GoldLimitsRoute, body);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(["categories", "set GOLD"], koha.Calls);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
         Assert.Equal(
             (3, 21, 2, 14, 0.5m),
             (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
@@ -634,7 +648,7 @@ public sealed class PatronTypeEndpointsTests
         using var response = await SendRawAsync(factory, HttpMethod.Put, GoldLimitsRoute, body, "application/json");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(["categories", "set GOLD"], koha.Calls);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
     }
 
     public static TheoryData<string, string?, string?> MalformedLimitBodies => new()
@@ -707,22 +721,29 @@ public sealed class PatronTypeEndpointsTests
     [InlineData("read", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
     [InlineData("read", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
     [InlineData("read", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("rules", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("rules", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("rules", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
+    [InlineData("read rules", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
+    [InlineData("read rules", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
+    [InlineData("read rules", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
+    [InlineData("write", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
+    [InlineData("write", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
+    [InlineData("write", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
     public async Task Behavior_004_15_masks_each_koha_failure_of_a_change_and_logs_the_operation(
         string step,
         HttpStatusCode status,
         PatronTypeWriteOutcome outcome)
     {
         var koha = new FakePatronTypeGateways();
-        if (step == "read")
+        switch (step)
         {
-            koha.Categories = ListGatewayResult<PatronCategory>.Failed(ListOutcomeOf(outcome));
-        }
-        else
-        {
-            koha.Set = outcome;
+            case "read":
+                koha.Categories = ListGatewayResult<PatronCategory>.Failed(ListOutcomeOf(outcome));
+                break;
+            case "read rules":
+                koha.Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(ListOutcomeOf(outcome));
+                break;
+            default:
+                koha.Set = outcome;
+                break;
         }
 
         await using var factory = HostWith(koha);
@@ -731,7 +752,57 @@ public sealed class PatronTypeEndpointsTests
 
         await ProblemAssert.IsMaskedAsync(response, status);
         AssertLoggedFailureOf(factory, "patron_types.set_limits");
-        Assert.Equal(step == "read" ? ["categories"] : ["categories", "set GOLD"], koha.Calls);
+        string[] expected = step switch
+        {
+            "read" => ["categories"],
+            "read rules" => ["categories", "rules"],
+            _ => ["categories", "rules", "set GOLD"],
+        };
+        Assert.Equal(expected, koha.Calls);
+    }
+
+    /// <summary>Rule 6 of brief 028: Koha holds 0.50 for GOLD, so a fine of 1.25 is refused and nothing is written.</summary>
+    [Fact]
+    public async Task Rule_028_6_returns_409_fine_fixed_for_a_different_fine_and_writes_nothing()
+    {
+        var koha = new FakePatronTypeGateways
+        {
+            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+        };
+        await using var factory = HostWith(koha);
+        var body = ValidLimitsBody();
+        body["finePerDay"] = 1.25m;
+
+        using var response = await PutAsync(factory, GoldLimitsRoute, body);
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.Conflict,
+            "patron_types.fine_fixed",
+            "Fine per day cannot be changed",
+            "The fine per day of a patron type cannot be changed once it is set.");
+        Assert.Equal(["categories", "rules"], koha.Calls);
+        Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task Rule_028_6_accepts_the_fine_that_koha_holds_and_changes_the_other_limits()
+    {
+        var koha = new FakePatronTypeGateways
+        {
+            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+        };
+        await using var factory = HostWith(koha);
+        var body = ValidLimitsBody();
+        body["finePerDay"] = JsonNode.Parse("0.50");
+        body["loanDays"] = 7;
+
+        using var response = await PutAsync(factory, GoldLimitsRoute, body);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal((7, 0.5m), (koha.SetLimits!.LoanDays, koha.SetLimits.FinePerDay));
     }
 
     // ---- Add patron ----
@@ -743,16 +814,14 @@ public sealed class PatronTypeEndpointsTests
         await using var factory = new ApiTestHostFactory(services =>
         {
             services.RemoveAll<IListPatronCategoriesGateway>();
-            services.RemoveAll<IListPatronGroupsGateway>();
             services.RemoveAll<IAddPatronGateway>();
             services.RemoveAll<IListPatronTypeLimitsGateway>();
             services.AddSingleton<IListPatronCategoriesGateway>(koha);
-            services.AddSingleton<IListPatronGroupsGateway>(koha);
             services.AddSingleton<IAddPatronGateway>(koha);
             services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
         });
         var patron = JsonBody("""
-            {"firstName":"Mei Ling","lastName":"Tan","dateEnrolled":"2026-12-04","expiryDate":"2027-12-04","patronTypeId":"FEE","groupId":"FAMILY","gender":"female","ic":"900101-01-1234","mobile":"012-345 6789"}
+            {"firstName":"Mei Ling","lastName":"Tan","patronTypeId":"FEE","gender":"female","ic":"900101-01-1234","mobile":"012-345 6789"}
             """);
 
         using var response = await factory.CreateStaffClient().PostAsync(
@@ -812,6 +881,7 @@ public sealed class PatronTypeEndpointsTests
         "patron_types.invalid_fine_per_day" => "Invalid fine per day",
         "patron_types.invalid_reservations" => "Invalid reservations",
         "patron_types.invalid_pickup_days" => "Invalid pickup days",
+        "patron_types.invalid_deposit" => "Invalid deposit",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 
@@ -820,13 +890,14 @@ public sealed class PatronTypeEndpointsTests
         "patron_types.invalid_name" => "The name must have from 1 to 50 characters.",
         "patron_types.invalid_book_limit" => "The book limit must be a whole number from 1 to 99.",
         "patron_types.invalid_enrolment_fee" => "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
-        "patron_types.invalid_membership_months" => "The membership length must be a whole number of months from 1 to 120.",
+        "patron_types.invalid_membership_months" => "The membership length must be 1 month or 1 year.",
         "patron_types.invalid_loan_days" => "The loan days must be a whole number from 1 to 365.",
         "patron_types.invalid_renewals" => "The renewals must be a whole number from 0 to 99.",
         "patron_types.invalid_renewal_days" => "The renewal days must be a whole number from 1 to 365.",
         "patron_types.invalid_fine_per_day" => "The fine per day must be an amount from 0 to 999.99, with at most two decimal places.",
         "patron_types.invalid_reservations" => "The reservations must be a whole number from 0 to 99.",
         "patron_types.invalid_pickup_days" => "The pickup days must be a whole number from 1 to 99.",
+        "patron_types.invalid_deposit" => "The deposit must be a whole amount from 0 to 99999.",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 
@@ -841,6 +912,8 @@ public sealed class PatronTypeEndpointsTests
             services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
             services.AddSingleton<IAddPatronCategoryGateway>(koha);
             services.AddSingleton<ISetPatronTypeLimitsGateway>(koha);
+            services.RemoveAll<LibraryCalendar>();
+            services.AddSingleton(PatronCalendars.December12);
         });
 
     private static JsonObject JsonBody(string json) => JsonNode.Parse(json)!.AsObject();

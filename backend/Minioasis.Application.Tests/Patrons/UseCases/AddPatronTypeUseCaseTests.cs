@@ -24,11 +24,12 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: "  3-book patron  ", enrolmentFee: "10.50"));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m, 5, 3), result.Value);
+        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m, 5, 3, new DateOnly(2027, 12, 11), 50), result.Value);
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
         Assert.Equal("3-book patron", koha.CreatedType!.Name);
         Assert.Equal(10.5m, koha.CreatedType.EnrolmentFee);
         Assert.Equal(12, koha.CreatedType.MembershipMonths);
+        Assert.Equal(50, koha.CreatedType.Deposit);
         Assert.Same(koha.CreatedType.Limits, koha.SetLimits);
     }
 
@@ -44,6 +45,7 @@ public sealed class AddPatronTypeUseCaseTests
         { PatronTypeField.FinePerDay, "patron_types.invalid_fine_per_day" },
         { PatronTypeField.ReservationsAllowed, "patron_types.invalid_reservations" },
         { PatronTypeField.PickupDays, "patron_types.invalid_pickup_days" },
+        { PatronTypeField.Deposit, "patron_types.invalid_deposit" },
     };
 
     [Theory]
@@ -224,7 +226,7 @@ public sealed class AddPatronTypeUseCaseTests
     }
 
     private static Task<ApplicationResult<PatronTypeResponse>> ExecuteAsync(FakePatronTypeKoha koha, AddPatronTypeRequest request) =>
-        new AddPatronTypeUseCase(koha, koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
+        new AddPatronTypeUseCase(koha, koha, koha, LibraryCalendars.On()).ExecuteAsync(request, TestContext.Current.CancellationToken);
 
     private static AddPatronTypeRequest Request(
         string? name = "3-book patron",
@@ -236,8 +238,9 @@ public sealed class AddPatronTypeUseCaseTests
         string? renewalDays = "14",
         string? finePerDay = "0.5",
         string? reservationsAllowed = "5",
-        string? pickupDays = "3") =>
-        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays);
+        string? pickupDays = "3",
+        string? deposit = "50") =>
+        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, deposit);
 
     private static AddPatronTypeRequest RequestWithout(PatronTypeField field) => field switch
     {
@@ -251,6 +254,7 @@ public sealed class AddPatronTypeUseCaseTests
         PatronTypeField.FinePerDay => Request(finePerDay: null),
         PatronTypeField.ReservationsAllowed => Request(reservationsAllowed: null),
         PatronTypeField.PickupDays => Request(pickupDays: null),
+        PatronTypeField.Deposit => Request(deposit: null),
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 }

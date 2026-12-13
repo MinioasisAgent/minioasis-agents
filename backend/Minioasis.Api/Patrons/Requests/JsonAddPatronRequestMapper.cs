@@ -6,8 +6,8 @@ using System.Text.Json;
 namespace Minioasis.Api.Patrons.Requests;
 
 /// <summary>
-/// Converts the body of <c>addPatron</c>, which <c>updatePatron</c> shares (brief 009, part 3), into the fields of the
-/// request of the use case. It decides nothing about a field's value: it reports each field as a string, as absent, or
+/// Converts the body of <c>addPatron</c>, and of <c>updatePatron</c>, whose <c>PatronUpdate</c> is <c>NewPatron</c>
+/// without <c>patronTypeId</c> (brief 028, part 3), into the fields of the request of the use case. It decides nothing about a field's value: it reports each field as a string, as absent, or
 /// as not valid, and Application applies every rule in the order of brief 003, part 3 (part 7, "The order of the
 /// checks"; CD-002). A field is not valid when its value is of the wrong JSON type, or when it is a JSON string that
 /// cannot be read as text (see <see cref="Text"/>).
@@ -51,10 +51,7 @@ internal static class JsonAddPatronRequestMapper
                 FirstName = Field(body, "firstName"),
                 LastName = Field(body, "lastName"),
                 ChineseName = Field(body, "chineseName"),
-                DateEnrolled = Field(body, "dateEnrolled"),
-                ExpiryDate = Field(body, "expiryDate"),
                 PatronTypeId = Field(body, "patronTypeId"),
-                GroupId = Field(body, "groupId"),
                 Gender = Field(body, "gender"),
                 Ic = Field(body, "ic"),
                 Mobile = Field(body, "mobile"),

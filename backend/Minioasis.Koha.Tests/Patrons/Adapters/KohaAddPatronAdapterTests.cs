@@ -18,7 +18,7 @@ public sealed partial class KohaAddPatronAdapterTests
 {
     private static readonly string[] MappedFields =
     [
-        "firstname", "surname", "other_name", "date_enrolled", "expiry_date", "category_id", "statistics_1", "gender",
+        "firstname", "surname", "other_name", "date_enrolled", "expiry_date", "category_id", "gender",
         "extended_attributes", "phone", "email", "address", "address2", "city", "state", "postal_code", "country",
         "staff_notes", "library_id", "userid",
     ];
@@ -43,7 +43,7 @@ public sealed partial class KohaAddPatronAdapterTests
     }
 
     [Fact]
-    public async Task Behavior_003_01_sends_each_field_as_the_mapping_of_part_3_says()
+    public async Task Behavior_003_01_and_rules_028_1_and_3_send_each_field_as_the_mapping_says_with_the_membership_dates_and_no_group()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Created()));
 
@@ -57,10 +57,10 @@ public sealed partial class KohaAddPatronAdapterTests
         Assert.Equal("Mei Ling", (string?)body["firstname"]);
         Assert.Equal("Tan", (string?)body["surname"]);
         Assert.Equal("陈美玲", (string?)body["other_name"]);
-        Assert.Equal("2026-12-04", (string?)body["date_enrolled"]);
-        Assert.Equal("2027-12-04", (string?)body["expiry_date"]);
+        Assert.Equal("1987-03-29", (string?)body["date_enrolled"]);
+        Assert.Equal("2093-11-17", (string?)body["expiry_date"]);
         Assert.Equal("M3", (string?)body["category_id"]);
-        Assert.Equal("FAMILY", (string?)body["statistics_1"]);
+        Assert.False(body.ContainsKey("statistics_1"));
         Assert.Equal("F", (string?)body["gender"]);
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""[{"type":"IC","value":"900101011234"}]"""),
@@ -200,8 +200,7 @@ public sealed partial class KohaAddPatronAdapterTests
     {
         using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
         {
-            "/api/v1/patron_categories" => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"M3","category_type":"A","enrolment_fee":30}]"""),
-            "/api/v1/authorised_value_categories/Bsort1/authorised_values" => KohaResponses.Json(HttpStatusCode.OK, """[{"value":"FAMILY","description":"Family"}]"""),
+            "/api/v1/patron_categories" => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"M3","category_type":"A","enrolment_fee":30,"enrolment_period":12}]"""),
             "/api/v1/patrons" => answer(),
             _ => KohaPatrons.PaymentRecorded(),
         }));
@@ -349,7 +348,7 @@ public sealed partial class KohaAddPatronAdapterTests
             api: Answer(answers.Dequeue));
 
         var result = await AddAsync(host, KohaPatrons.NewPatron());
-        await host.Resolve<IListPatronGroupsGateway>().ListPatronGroupsAsync(TestContext.Current.CancellationToken);
+        await host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(AddPatronOutcome.AuthenticationFailed, result.Outcome);
         Assert.Equal(2, host.Api.Requests.Count);
@@ -391,7 +390,7 @@ public sealed partial class KohaAddPatronAdapterTests
             return KohaPatrons.Created();
         });
 
-        var pending = host.Resolve<IAddPatronGateway>().AddPatronAsync(KohaPatrons.NewPatron(), CancellationToken.None);
+        var pending = host.Resolve<IAddPatronGateway>().AddPatronAsync(KohaPatrons.NewPatron(), KohaPatrons.Membership, CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -422,7 +421,7 @@ public sealed partial class KohaAddPatronAdapterTests
         });
         using var caller = new CancellationTokenSource();
 
-        var pending = host.Resolve<IAddPatronGateway>().AddPatronAsync(KohaPatrons.NewPatron(), caller.Token);
+        var pending = host.Resolve<IAddPatronGateway>().AddPatronAsync(KohaPatrons.NewPatron(), KohaPatrons.Membership, caller.Token);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         await caller.CancelAsync();
 
@@ -521,7 +520,7 @@ public sealed partial class KohaAddPatronAdapterTests
             api: Answer(answers.Dequeue));
 
         var payment = await PayAsync(host, 51, 30m);
-        await host.Resolve<IListPatronGroupsGateway>().ListPatronGroupsAsync(TestContext.Current.CancellationToken);
+        await host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(EnrolmentFeePayment.NotConfirmed, payment);
         Assert.Equal("token-1", host.Api.Requests[0].Authorization?.Parameter);
@@ -680,7 +679,7 @@ public sealed partial class KohaAddPatronAdapterTests
             .OfType<string>();
         string[] fields =
         [
-            "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "Zqx18Group", "Zqx18 Mobile 6127", "Zqx18 Address One",
+            "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "Zqx18 Mobile 6127", "Zqx18 Address One",
             "Zqx18 Address Two", "Zqx18City", "Zqx18State", "Zqx18Postcode", "Zqx18Country", "Zqx18 Note",
             "Zqx18KohaText",
         ];
@@ -708,7 +707,7 @@ public sealed partial class KohaAddPatronAdapterTests
 
     private static Task<AddPatronGatewayResult> AddAsync(KohaTestHost host, NewPatron patron) =>
         host.Resolve<IAddPatronGateway>()
-            .AddPatronAsync(patron, TestContext.Current.CancellationToken)
+            .AddPatronAsync(patron, KohaPatrons.Membership, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static Task<EnrolmentFeePayment> PayAsync(KohaTestHost host, int patronId, decimal amount) =>

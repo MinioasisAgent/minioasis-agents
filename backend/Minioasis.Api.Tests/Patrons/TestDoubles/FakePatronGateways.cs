@@ -8,12 +8,12 @@ using Minioasis.Application.Shared.Results;
 namespace Minioasis.Api.Tests.Patrons.TestDoubles;
 
 /// <summary>
-/// The four gateways of add patron, and the read of the circulation rules that the list of patron types also makes
+/// The three gateways of add patron, and the read of the circulation rules that the list of patron types also makes
 /// since brief 004, the search of brief 006, and the read and the change of brief 009, answering with what the test sets
 /// and recording each call.
 /// </summary>
 internal sealed class FakePatronGateways
-    : IListPatronCategoriesGateway, IListPatronGroupsGateway, IAddPatronGateway, IGetPatronGateway, IListPatronTypeLimitsGateway,
+    : IListPatronCategoriesGateway, IAddPatronGateway, IGetPatronGateway, IListPatronTypeLimitsGateway,
     ISearchPatronsGateway, IUpdatePatronGateway
 {
     private int calls;
@@ -24,18 +24,9 @@ internal sealed class FakePatronGateways
         get; set;
     } = ListGatewayResult<PatronCategory>.Listed(
     [
-        new PatronCategory("M3", "Patron 3", 0m, IsStaff: false),
-        new PatronCategory("FEE", "Paying patron", 30m, IsStaff: false),
+        new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12),
+        new PatronCategory("FEE", "Paying patron", 30m, IsStaff: false, MembershipMonths: 12),
         new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
-    ]);
-
-    public ListGatewayResult<GroupValue> Groups
-    {
-        get; set;
-    } = ListGatewayResult<GroupValue>.Listed(
-    [
-        new GroupValue("FAMILY", "Family"),
-        new GroupValue("SINGLE", "Single"),
     ]);
 
     public AddPatronGatewayResult Added
@@ -58,13 +49,13 @@ internal sealed class FakePatronGateways
     public StoredPatronGatewayResult Stored
     {
         get; set;
-    } = StoredPatronGatewayResult.Found(new StoredPatron("M3", "MAIN"));
+    } = StoredPatronGatewayResult.Found(new StoredPatron("M3", "MAIN", "2026-12-04", "2027-12-03", null, []));
 
     /// <summary>The outcome of the change of a patron (brief 009).</summary>
     public UpdatePatronOutcome Updated { get; set; } = UpdatePatronOutcome.Updated;
 
-    /// <summary>The patron, the number, and the library of the last change.</summary>
-    public (PatronId Id, NewPatron Patron, string LibraryCode)? LastUpdate
+    /// <summary>The number, the fields, and the stored record of the last change.</summary>
+    public (PatronId Id, PatronDetails Details, StoredPatron Stored)? LastUpdate
     {
         get; private set;
     }
@@ -76,6 +67,11 @@ internal sealed class FakePatronGateways
     public int RuleReads => ruleReads;
 
     public NewPatron? LastNewPatron
+    {
+        get; private set;
+    }
+
+    public PatronMembership? LastMembership
     {
         get; private set;
     }
@@ -122,16 +118,14 @@ internal sealed class FakePatronGateways
         return Task.FromResult(Categories);
     }
 
-    public Task<ListGatewayResult<GroupValue>> ListPatronGroupsAsync(CancellationToken cancellationToken)
-    {
-        Interlocked.Increment(ref calls);
-        return Task.FromResult(Groups);
-    }
-
-    public Task<AddPatronGatewayResult> AddPatronAsync(NewPatron patron, CancellationToken cancellationToken)
+    public Task<AddPatronGatewayResult> AddPatronAsync(
+        NewPatron patron,
+        PatronMembership membership,
+        CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastNewPatron = patron;
+        LastMembership = membership;
         return Task.FromResult(Added);
     }
 
@@ -198,12 +192,12 @@ internal sealed class FakePatronGateways
 
     public Task<UpdatePatronOutcome> UpdatePatronAsync(
         PatronId patronId,
-        NewPatron patron,
-        string libraryCode,
+        PatronDetails details,
+        StoredPatron stored,
         CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
-        LastUpdate = (patronId, patron, libraryCode);
+        LastUpdate = (patronId, details, stored);
         return Task.FromResult(Updated);
     }
 

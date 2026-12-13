@@ -2,8 +2,10 @@ using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Errors;
 using Minioasis.Application.Renewals.Models;
 using Minioasis.Application.Renewals.Outcomes;
@@ -284,6 +286,50 @@ public sealed class RenewLoanUseCaseTests
         Assert.Equal(0, koha.Renewal.Calls);
     }
 
+    [Fact]
+    public async Task Rule_030_3_refuses_a_terminated_patron_before_the_expiration_and_any_write()
+    {
+        var terminated = LoanRecords.Patron(expired: true) with
+        {
+            Termination = new PatronTermination(null, null)
+        };
+        var koha = new Koha { Patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated)) };
+
+        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.Terminated, "renewals.renew");
+        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.Terminated, "renewals.renew_by_barcode");
+        Assert.Equal(0, koha.Renewal.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_refuses_a_patron_who_owes_the_deposit_before_any_write()
+    {
+        var koha = new Koha { Standing = PatronStandings.Of(50m, 50) };
+
+        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.OwesDeposit, "renewals.renew");
+        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.OwesDeposit, "renewals.renew_by_barcode");
+        Assert.Equal(0, koha.Renewal.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_an_expired_membership_keeps_its_own_refusal_when_the_patron_also_owes()
+    {
+        var koha = new Koha
+        {
+            Patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron(expired: true))),
+            Standing = PatronStandings.Of(80m, 50),
+        };
+
+        AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.PatronExpired, "renewals.renew");
+    }
+
+    [Fact]
+    public async Task Rule_030_3_renews_for_a_patron_who_owes_less_than_the_deposit()
+    {
+        var koha = new Koha { Standing = PatronStandings.Of(49.99m, 50) };
+
+        Assert.True((await koha.RenewAsync("42", "232")).IsSuccess);
+    }
+
     private static void AssertError(ApplicationResult<LoanResponse> result, ApplicationErrorDefinition expected, string operation)
     {
         Assert.False(result.IsSuccess);
@@ -311,6 +357,8 @@ public sealed class RenewLoanUseCaseTests
         public Task<ApplicationResult<LoanResponse>> RenewByBarcodeAsync(string patronId, string? barcode) =>
             UseCase().ExecuteAsync(new RenewLoanByBarcodeRequest(patronId, barcode), TestContext.Current.CancellationToken);
 
-        private RenewLoanUseCase UseCase() => new(Patrons, Items, Loans, Renewal, new FixedTimeProvider(Now));
+        public PatronStanding Standing { get; init; } = PatronStandings.Of();
+
+        private RenewLoanUseCase UseCase() => new(Patrons, Standing, Items, Loans, Renewal, new FixedTimeProvider(Now));
     }
 }

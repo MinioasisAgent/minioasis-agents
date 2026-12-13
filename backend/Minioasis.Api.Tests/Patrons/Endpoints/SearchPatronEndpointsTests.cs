@@ -47,13 +47,13 @@ public sealed class SearchPatronEndpointsTests
                   "patrons": [
                     { "id": "42", "cardNumber": "1043", "firstName": "Mei Ling", "lastName": "Tan", "chineseName": "陈美玲",
                       "ic": "900101011234", "mobile": "012-345 6789", "patronTypeName": "Patron 3", "gender": "female",
-                      "dateEnrolled": "2026-12-05", "expiryDate": "2027-12-04", "expired": false, "note": "Pays in cash" },
+                      "dateEnrolled": "2026-12-05", "expiryDate": "2027-12-04", "expired": false, "note": "Pays in cash", "state": "active" },
                     { "id": "43", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
                       "mobile": null, "patronTypeName": "NONE", "gender": "male", "dateEnrolled": null, "expiryDate": null,
-                      "expired": true, "note": null },
+                      "expired": true, "note": null, "state": "suspended" },
                     { "id": "44", "cardNumber": null, "firstName": null, "lastName": null, "chineseName": null, "ic": null,
                       "mobile": null, "patronTypeName": "NONE", "gender": null, "dateEnrolled": null, "expiryDate": null,
-                      "expired": false, "note": null }
+                      "expired": false, "note": null, "state": "active" }
                   ]
                 }
                 """),
@@ -224,7 +224,7 @@ public sealed class SearchPatronEndpointsTests
             {"text":" ","page":2,"pageSize":10,"advanced":{
               "cardNumber":"0219","firstName":"mei","lastName":"tan","chineseName":"美玲","ic":"9001","mobile":"345",
               "email":"tan@","addressLine1":"Jalan","addressLine2":"Taman","city":"Ipoh","state":"Perak","postcode":"301",
-              "country":"Malaysia","note":"cash","patronTypeId":"FREE","groupId":"Family","gender":"female",
+              "country":"Malaysia","note":"cash","patronTypeId":"FREE","gender":"female",
               "dateEnrolledFrom":"2026-01-01","dateEnrolledTo":"2026-12-31","expiryDateFrom":null,"expiryDateTo":"2027-06-30"}}
             """);
 
@@ -235,7 +235,7 @@ public sealed class SearchPatronEndpointsTests
         Assert.Equal(
             ["mei", "tan", "美玲", "9001", "345", "tan@", "Jalan", "Taman", "Ipoh", "Perak", "301", "Malaysia", "cash"],
             search.Texts.Select(text => Assert.Single(text.Words)));
-        Assert.Equal(("FREE", "Family", PatronGender.Female), (search.PatronTypeId, search.GroupId, search.Gender));
+        Assert.Equal(("FREE", PatronGender.Female), (search.PatronTypeId, search.Gender));
         Assert.Equal((new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)), (search.DateEnrolled.From!.Value, search.DateEnrolled.To!.Value));
         Assert.Equal(((DateOnly?)null, (DateOnly?)new DateOnly(2027, 6, 30)), (search.ExpiryDate.From, search.ExpiryDate.To));
         Assert.Equal((PatronOrder.ByName, 2, 10), (koha.LastOrder, koha.LastPage!.Number, koha.LastPage.Size));

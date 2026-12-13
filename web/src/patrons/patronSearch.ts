@@ -2,12 +2,7 @@ import type { Outcome } from "@/api/settle";
 import type { AdvancedBox } from "@/components/AdvancedSearchForm";
 import type { Search } from "@/lib/searchList";
 import { filledBoxes } from "@/lib/searchQuery";
-import type {
-  PatronAdvancedSearch,
-  PatronGroup,
-  PatronSearch,
-  PatronType,
-} from "./answers";
+import type { PatronAdvancedSearch, PatronSearch, PatronType } from "./answers";
 import { formatGender } from "./display";
 import { patronLabels } from "./labels";
 
@@ -30,27 +25,18 @@ export function patronSearchRequest(search: Search): PatronSearch {
       };
 }
 
-/** The lists of Add patron, which the list boxes offer (step 6). */
+/** The list of Add patron that the box Patron type offers (step 6). The box Group is gone (brief 028, part 2, step 7). */
 export interface PatronBoxLists {
   patronTypes: readonly PatronType[];
-  groups: readonly PatronGroup[];
 }
 
-/** Both lists, or the first failure. */
-export function patronBoxLists([patronTypes, groups]: [
-  Outcome<PatronType[]>,
-  Outcome<PatronGroup[]>,
-]): Outcome<PatronBoxLists> {
-  if (!patronTypes.ok) {
-    return patronTypes;
-  }
-  if (!groups.ok) {
-    return groups;
-  }
-  return {
-    ok: true,
-    data: { patronTypes: patronTypes.data, groups: groups.data },
-  };
+/** The list, or its failure. */
+export function patronBoxLists(
+  patronTypes: Outcome<PatronType[]>,
+): Outcome<PatronBoxLists> {
+  return patronTypes.ok
+    ? { ok: true, data: { patronTypes: patronTypes.data } }
+    : patronTypes;
 }
 
 /** The boxes of the advanced search, in the order of brief 025, step 6. Until the lists arrive, their boxes offer nothing. */
@@ -77,12 +63,6 @@ export function patronBoxes(lists: PatronBoxLists | undefined): AdvancedBox[] {
       box: "patronTypeId",
       label: patronLabels.patronType,
       choices: lists?.patronTypes ?? [],
-    },
-    {
-      kind: "list",
-      box: "groupId",
-      label: patronLabels.group,
-      choices: lists?.groups ?? [],
     },
     {
       kind: "list",

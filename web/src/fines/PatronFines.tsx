@@ -33,6 +33,7 @@ import {
   loadCredits,
   loadPatronFines,
   payFines,
+  setChargeDeferral,
   waiveCharge,
 } from "./fineApi";
 import {
@@ -40,6 +41,7 @@ import {
   chargesTotalLine,
   creditRows,
   creditsTotalLine,
+  deferredPart,
   finesAnswerView,
   finesSummary,
   formatAmount,
@@ -68,14 +70,24 @@ import {
  *   the amounts and both tables again (steps 4 to 7), and after a failure
  *   hides "Pay" and "Waive" for one minute, then loads everything again.
  * - `tables` changes each time both tables must start again at page 1.
+ * - `changed` loads the amounts and both tables again, after an upgrade or
+ *   a renewal of the membership wrote to the patron's account (brief 029).
+ *
+ * `onAnswered` runs after each payment or waiver, so that the page can read
+ * the patron's status again, which depends on what the patron owes (brief
+ * 030, rule 2).
  */
-export function usePatronFines(patronId: string): {
+export function usePatronFines(
+  patronId: string,
+  onAnswered: () => void,
+): {
   fines: FinesState;
   reload: () => void;
   answer: FinesAnswerView | undefined;
   held: boolean;
   tables: number;
   answered: (view: FinesAnswerView) => void;
+  changed: () => void;
 } {
   const [fines, dispatch] = useReducer(nextFines, loadingFines);
   const [load, setLoad] = useState(0);
@@ -116,6 +128,7 @@ export function usePatronFines(patronId: string): {
   function answered(view: FinesAnswerView) {
     setAnswer(view);
     reloadAll();
+    onAnswered();
     if (view.kind === "failed") {
       setHeld(true);
       window.clearTimeout(holdTimer.current);
@@ -126,7 +139,7 @@ export function usePatronFines(patronId: string): {
     }
   }
 
-  return { fines, reload, answer, held, tables, answered };
+  return { fines, reload, answer, held, tables, answered, changed: reloadAll };
 }
 
 /** The row "Owes" of the summary card (step 1). Brief 024, step 2, removed the row "Late books". */
@@ -227,7 +240,10 @@ export function FinesTab({
             </Alert>
           )}
           <div className="flex min-h-9 items-center gap-4">
-            <p className="text-card-title tabular-nums">Owes: {summary.owes}</p>
+            <p className="text-card-title tabular-nums">
+              Owes: {summary.owes}
+              {deferredPart(fines)}
+            </p>
             {payable !== undefined && (
               <Button
                 onClick={() => {
@@ -254,6 +270,7 @@ export function FinesTab({
         listArea={listArea}
         waivable={waivable}
         onWaive={askToWaive}
+        onDeferralChanged={state.reload}
       />
       <CreditsSection
         key={`credits-${tablesKey}`}
@@ -525,20 +542,33 @@ const chargeColumns: TableColumn[] = [
   { key: "action", header: "" },
 ];
 
-/** "Charges" (steps 5 and 8). */
+/**
+ * "Charges" (steps 5 and 8), with "Defer" and "Undo" (brief 030, part 2,
+ * step 7). "Defer" and "Undo" ask nothing first, because neither changes
+ * what the patron owes. After either, the amounts and the page of charges
+ * are read again; a failure is shown above the table, and staff may try
+ * again (part 5).
+ */
 function ChargesSection({
   patronId,
   pageSize,
   listArea,
   waivable,
   onWaive,
+  onDeferralChanged,
 }: {
   patronId: string;
   pageSize: number | undefined;
   listArea: RefObject<HTMLDivElement | null>;
   waivable: boolean;
   onWaive: (row: ChargeRow) => void;
+  onDeferralChanged: () => void;
 }) {
+  // The charge whose "Defer" or "Undo" runs, set at once so that one press
+  // is one request (FE-007).
+  const [deferring, setDeferring] = useState<string | undefined>();
+  const deferringNow = useRef(false);
+  const [deferralFailure, setDeferralFailure] = useState<Failure | undefined>();
   const load = useCallback(
     async (page: number, size: number, signal: AbortSignal) => {
       const outcome = await loadCharges(patronId, page, size, signal);
@@ -556,50 +586,93 @@ function ChargesSection({
   );
   const paged = usePagedRows(load, pageSize);
 
+  async function changeDeferral(row: ChargeRow) {
+    if (deferringNow.current) {
+      return;
+    }
+    deferringNow.current = true;
+    setDeferring(row.id);
+    setDeferralFailure(undefined);
+    const outcome = await setChargeDeferral(patronId, row.id, !row.deferred);
+    deferringNow.current = false;
+    setDeferring(undefined);
+    setDeferralFailure(outcome.ok ? undefined : outcome.failure);
+    paged.tryAgain();
+    onDeferralChanged();
+  }
+
+  function deferralButtonText(row: ChargeRow): string {
+    if (row.deferred) {
+      return deferring === row.id ? "Undoing…" : "Undo";
+    }
+    return deferring === row.id ? "Deferring…" : "Defer";
+  }
+
   return (
-    <PagedSection
-      heading="Charges"
-      totalLine={chargesTotalLine}
-      emptyLine="No charges."
-      paged={paged}
-      listArea={listArea}
-      table={(rows, busy) => (
-        <ResizableTable
-          storageKey="charges"
-          columns={chargeColumns}
-          aria-busy={busy || undefined}
-        >
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell className="tabular-nums">{row.date}</TableCell>
-                <TableCell>{row.charge}</TableCell>
-                <TableCell>{row.book}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {row.amount}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {row.owed}
-                </TableCell>
-                <TableCell>
-                  {row.owing && waivable && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        onWaive(row);
-                      }}
-                    >
-                      Waive
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </ResizableTable>
+    <>
+      {deferralFailure !== undefined && (
+        <FailureAlert failure={deferralFailure} />
       )}
-    />
+      <PagedSection
+        heading="Charges"
+        totalLine={chargesTotalLine}
+        emptyLine="No charges."
+        paged={paged}
+        listArea={listArea}
+        table={(rows, busy) => (
+          <ResizableTable
+            storageKey="charges"
+            columns={chargeColumns}
+            aria-busy={busy || undefined}
+          >
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="tabular-nums">{row.date}</TableCell>
+                  <TableCell>{row.charge}</TableCell>
+                  <TableCell>{row.book}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {row.amount}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {row.owed}
+                  </TableCell>
+                  <TableCell>
+                    {row.owing && (
+                      <div className="flex items-center gap-2">
+                        {row.deferred && (
+                          <span className="text-muted-foreground">
+                            Deferred
+                          </span>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void changeDeferral(row)}
+                        >
+                          {deferralButtonText(row)}
+                        </Button>
+                        {waivable && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              onWaive(row);
+                            }}
+                          >
+                            Waive
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </ResizableTable>
+        )}
+      />
+    </>
   );
 }
 

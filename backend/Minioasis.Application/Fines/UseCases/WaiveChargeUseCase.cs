@@ -15,9 +15,12 @@ namespace Minioasis.Application.Fines.UseCases;
 /// Waives one whole charge (brief 022, rules 2, 3, and 5). The charge is read through the patron, so that a charge of
 /// another patron is not found; then the account is read immediately before the write, and the waiver is sent only
 /// when there is no unapplied credit and the charge still owes something. So a repeated press after a lost answer
-/// writes nothing (part 5).
+/// writes nothing (part 5). After Koha has recorded the waiver, the charge's deferrals are deleted (brief 030, rule 5).
 /// </summary>
-internal sealed class WaiveChargeUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts) : IWaiveChargeUseCase
+internal sealed class WaiveChargeUseCase(
+    FinesPatronReader patrons,
+    IPatronAccountGateway accounts,
+    DeferralCleanup deferrals) : IWaiveChargeUseCase
 {
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         WaiveChargeRequest request,
@@ -35,7 +38,7 @@ internal sealed class WaiveChargeUseCase(FinesPatronReader patrons, IPatronAccou
             return Failure(FineErrorDefinitions.InvalidIdentifier);
         }
 
-        var (_, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
+        var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
             return Failure(patronError, patronId);
@@ -67,9 +70,13 @@ internal sealed class WaiveChargeUseCase(FinesPatronReader patrons, IPatronAccou
         }
 
         var outcome = await accounts.WaiveAsync(patronId, chargeId, charge.Value.Owed, cancellationToken);
-        return outcome == FinesGatewayOutcome.Done
-            ? ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()))
-            : Failure(FinesRules.ErrorOf(outcome));
+        if (outcome != FinesGatewayOutcome.Done)
+        {
+            return Failure(FinesRules.ErrorOf(outcome));
+        }
+
+        await deferrals.RemoveAsync(patronId, patron!, [chargeId.Value], cancellationToken);
+        return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 
     private static ApplicationResult<FinesRecordedResponse> Failure(

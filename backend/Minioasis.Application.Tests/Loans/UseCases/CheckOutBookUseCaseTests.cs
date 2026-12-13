@@ -1,3 +1,6 @@
+using Minioasis.Application.Fines.Models;
+using Minioasis.Application.Fines.Outcomes;
+using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Loans.Errors;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Requests;
@@ -9,7 +12,10 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using System.Globalization;
@@ -23,7 +29,7 @@ public sealed class CheckOutBookUseCaseTests
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-08T16:21:47Z", CultureInfo.InvariantCulture);
 
     private static readonly GetPatronResponse Patron = new(
-        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", "FAMILY", PatronGender.Female,
+        "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
         "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false);
 
     private static readonly CheckOutBookGatewayResult CheckedOut = CheckOutBookGatewayResult.CheckedOut(
@@ -179,9 +185,105 @@ public sealed class CheckOutBookUseCaseTests
         Assert.Empty(result.Error.Metadata);
     }
 
+    [Fact]
+    public async Task Rule_030_3_refuses_a_terminated_patron_before_any_write_and_without_reading_the_account()
+    {
+        var checkOut = new FakeCheckOutBookGateway(CheckedOut);
+        var accounts = new FakePatronAccountGateway();
+        var terminated = Patron with
+        {
+            Termination = new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.RulesBroken)
+        };
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated)),
+            checkOut,
+            new CheckOutBookRequest("42", "MO-0001"),
+            PatronStandings.Of(accounts: accounts));
+
+        Assert.Same(PatronErrorDefinitions.Terminated, result.Error!.Definition);
+        Assert.Equal(0, checkOut.Calls);
+        Assert.Empty(accounts.Calls);
+    }
+
+    [Theory]
+    [InlineData(50, 50)]
+    [InlineData(80.5, 50)]
+    [InlineData(0.01, 0)]
+    public async Task Rule_030_3_refuses_a_patron_who_owes_at_least_the_deposit_before_any_write(decimal balance, int deposit)
+    {
+        var checkOut = new FakeCheckOutBookGateway(CheckedOut);
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            checkOut,
+            new CheckOutBookRequest("42", "MO-0001"),
+            PatronStandings.Of(balance, deposit));
+
+        Assert.Same(PatronErrorDefinitions.OwesDeposit, result.Error!.Definition);
+        Assert.Equal(
+            new Dictionary<string, string>
+            {
+                ["owed"] = balance.ToString("0.00", CultureInfo.InvariantCulture),
+                ["deposit"] = deposit.ToString("0.00", CultureInfo.InvariantCulture),
+            },
+            result.Error.Metadata);
+        Assert.Equal(0, checkOut.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_lends_to_a_patron_who_owes_less_than_the_deposit()
+    {
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeCheckOutBookGateway(CheckedOut),
+            new CheckOutBookRequest("42", "MO-0001"),
+            PatronStandings.Of(49.99m, 50));
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_leaves_an_expired_membership_to_kohas_refusal_as_before()
+    {
+        var expired = Patron with
+        {
+            Expired = true
+        };
+        var checkOut = new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.PatronExpired));
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(expired)),
+            checkOut,
+            new CheckOutBookRequest("42", "MO-0001"),
+            PatronStandings.Of(80m, 50));
+
+        Assert.Same(LoanErrorDefinitions.PatronExpired, result.Error!.Definition);
+    }
+
+    [Fact]
+    public async Task Rule_030_3_when_the_balance_cannot_be_read_nothing_is_lent()
+    {
+        var checkOut = new FakeCheckOutBookGateway(CheckedOut);
+        var accounts = new FakePatronAccountGateway();
+        var standing = PatronStandings.Of(accounts: accounts);
+        accounts.Account = FinesGatewayResult<PatronAccount>.Failed(FinesGatewayOutcome.Unavailable);
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            checkOut,
+            new CheckOutBookRequest("42", "MO-0001"),
+            standing);
+
+        Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
+        Assert.Equal(0, checkOut.Calls);
+    }
+
     private static Task<ApplicationResult<LoanResponse>> ExecuteAsync(
         FakeGetPatronGateway patrons,
         FakeCheckOutBookGateway checkOut,
-        CheckOutBookRequest request) =>
-        new CheckOutBookUseCase(patrons, checkOut, new FixedTimeProvider(Now)).ExecuteAsync(request, TestContext.Current.CancellationToken);
+        CheckOutBookRequest request,
+        PatronStanding? standing = null) =>
+        new CheckOutBookUseCase(patrons, standing ?? PatronStandings.Of(), checkOut, new FixedTimeProvider(Now))
+            .ExecuteAsync(request, TestContext.Current.CancellationToken);
 }

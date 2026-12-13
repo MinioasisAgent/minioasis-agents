@@ -33,6 +33,18 @@ public sealed class NewPatronTypeTests
         Assert.Equal(0.5m, patronType.Limits.FinePerDay);
         Assert.Equal(5, patronType.Limits.ReservationsAllowed);
         Assert.Equal(3, patronType.Limits.PickupDays);
+        Assert.Equal(50, patronType.Deposit);
+    }
+
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("99999", 99999)]
+    [InlineData("50.0", 50)]
+    public void Brief_030_accepts_a_deposit_that_is_a_whole_number_from_0_to_99999(string literal, int expected)
+    {
+        Assert.True(NewPatronType.TryCreate(Request(deposit: literal), out var patronType, out _));
+
+        Assert.Equal(expected, patronType.Deposit);
     }
 
     [Theory]
@@ -93,10 +105,10 @@ public sealed class NewPatronTypeTests
 
     [Theory]
     [InlineData("1", 1)]
-    [InlineData("120", 120)]
+    [InlineData("12", 12)]
     [InlineData("12.0", 12)]
     [InlineData("1.2e1", 12)]
-    public void Accepts_a_membership_length_that_is_a_whole_number_from_1_to_120(string literal, int expected)
+    public void Rule_028_7_accepts_a_membership_length_of_1_or_12_months(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(membershipMonths: literal), out var patronType, out _));
 
@@ -188,6 +200,11 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.MembershipMonths, "1.5" },
         { PatronTypeField.MembershipMonths, "0" },
         { PatronTypeField.MembershipMonths, "121" },
+        { PatronTypeField.MembershipMonths, "2" },
+        { PatronTypeField.MembershipMonths, "6" },
+        { PatronTypeField.MembershipMonths, "11" },
+        { PatronTypeField.MembershipMonths, "13" },
+        { PatronTypeField.MembershipMonths, "24" },
         { PatronTypeField.LoanDays, null },
         { PatronTypeField.LoanDays, "1.5" },
         { PatronTypeField.LoanDays, "0" },
@@ -212,6 +229,10 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.PickupDays, "1.5" },
         { PatronTypeField.PickupDays, "0" },
         { PatronTypeField.PickupDays, "100" },
+        { PatronTypeField.Deposit, null },
+        { PatronTypeField.Deposit, "0.5" },
+        { PatronTypeField.Deposit, "-1" },
+        { PatronTypeField.Deposit, "100000" },
     };
 
     [Theory]
@@ -290,6 +311,7 @@ public sealed class NewPatronTypeTests
         { Request(finePerDay: "-1", reservationsAllowed: "-1"), PatronTypeField.FinePerDay },
         { Request(reservationsAllowed: "-1", pickupDays: "0"), PatronTypeField.ReservationsAllowed },
         { new AddPatronTypeRequest(null, null, null, null, null, null, null, null, null, null), PatronTypeField.Name },
+        { Request(pickupDays: "0", deposit: "-1"), PatronTypeField.PickupDays },
     };
 
     [Theory]
@@ -312,6 +334,7 @@ public sealed class NewPatronTypeTests
         PatronTypeField.FinePerDay => Request(finePerDay: literal),
         PatronTypeField.ReservationsAllowed => Request(reservationsAllowed: literal),
         PatronTypeField.PickupDays => Request(pickupDays: literal),
+        PatronTypeField.Deposit => Request(deposit: literal),
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 
@@ -326,8 +349,9 @@ public sealed class NewPatronTypeTests
         string? renewalDays = "14",
         string? finePerDay = "0.5",
         string? reservationsAllowed = "5",
-        string? pickupDays = "3") =>
-        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays);
+        string? pickupDays = "3",
+        string? deposit = "50") =>
+        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, deposit);
 
     private static void AssertInvalid(AddPatronTypeRequest request, PatronTypeField expected)
     {

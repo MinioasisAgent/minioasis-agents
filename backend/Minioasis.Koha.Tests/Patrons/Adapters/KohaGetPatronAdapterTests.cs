@@ -31,7 +31,6 @@ public sealed class KohaGetPatronAdapterTests
                 "2026-12-04",
                 "2027-12-04",
                 "M3",
-                "FAMILY",
                 PatronGender.Female,
                 "900101011234",
                 "012-345 6789",
@@ -44,7 +43,11 @@ public sealed class KohaGetPatronAdapterTests
                 "Malaysia",
                 "Prefers a phone call.",
                 Expired: false),
-            result.Patron);
+            result.Patron! with
+            {
+                Deferrals = null
+            });
+        Assert.Empty(result.Patron.Deferrals!);
     }
 
     [Fact]
@@ -190,7 +193,6 @@ public sealed class KohaGetPatronAdapterTests
                 DateEnrolled: "2026-12-04",
                 ExpiryDate: null,
                 PatronTypeId: null,
-                GroupId: null,
                 Gender: null,
                 Ic: null,
                 Mobile: null,
@@ -203,7 +205,11 @@ public sealed class KohaGetPatronAdapterTests
                 Country: null,
                 Note: null,
                 Expired: false),
-            result.Patron);
+            result.Patron! with
+            {
+                Deferrals = null
+            });
+        Assert.Empty(result.Patron.Deferrals!);
     }
 
     [Theory]
@@ -414,6 +420,82 @@ public sealed class KohaGetPatronAdapterTests
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
+
+    [Fact]
+    public async Task Rule_029_9_passes_on_the_booked_type_of_the_attribute_next_type()
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 998, ["type"] = "NEXT_TYPE", ["value"] = "SILVER 2027-12-05" },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.Equal(("SILVER", new DateOnly(2027, 12, 5)), (result.Patron!.NextPatronTypeId, result.Patron.NextPatronTypeFrom));
+    }
+
+    [Theory]
+    [InlineData("SILVER")]
+    [InlineData("SILVER 5/12/2027")]
+    [InlineData(" 2027-12-05")]
+    public async Task Rule_029_9_a_booking_that_cannot_be_read_is_shown_as_none_and_the_record_is_still_shown(string value)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 998, ["type"] = "NEXT_TYPE", ["value"] = value },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.True(result.IsFound);
+        Assert.Equal((null, null), (result.Patron.NextPatronTypeId, result.Patron.NextPatronTypeFrom));
+    }
+
+    [Fact]
+    public async Task Brief_030_passes_on_the_termination_and_each_deferral_with_its_attribute_number()
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 990, ["type"] = "TERMINATED", ["value"] = "2027-02-01 withdrawn" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 991, ["type"] = "DEFERRED", ["value"] = "153" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 992, ["type"] = "DEFERRED", ["value"] = "154" },
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 993, ["type"] = "DEFERRED", ["value"] = "not a charge" },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.Equal(new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.DepositWithdrawn), result.Patron!.Termination);
+        Assert.Equal([new PatronDeferral(991, 153), new PatronDeferral(992, 154)], result.Patron.Deferrals!);
+    }
+
+    [Theory]
+    [InlineData("2027-02-01 rules", 2027, TerminationReason.RulesBroken)]
+    [InlineData("2027-02-01", null, null)]
+    [InlineData("left", null, null)]
+    public async Task Brief_030_a_termination_whose_value_cannot_be_read_still_marks_the_patron_terminated(
+        string value,
+        int? year,
+        TerminationReason? reason)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["extended_attributes"] = new object[]
+        {
+            new Dictionary<string, object?> { ["extended_attribute_id"] = 990, ["type"] = "TERMINATED", ["value"] = value },
+        };
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        var termination = result.Patron!.Termination!;
+        Assert.Equal(year, termination.On?.Year);
+        Assert.Equal(reason, termination.Reason);
+    }
 
     private static Task<GetPatronGatewayResult> GetAsync(KohaTestHost host, int id) =>
         host.Resolve<IGetPatronGateway>()

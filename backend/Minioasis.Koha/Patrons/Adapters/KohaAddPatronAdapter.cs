@@ -33,13 +33,17 @@ internal sealed partial class KohaAddPatronAdapter(
     private const string PaymentCreditType = "PAYMENT";
     private const string IcNotUnique = "attribute_not_unique";
 
-    public async Task<AddPatronGatewayResult> AddPatronAsync(NewPatron patron, CancellationToken cancellationToken)
+    public async Task<AddPatronGatewayResult> AddPatronAsync(
+        NewPatron patron,
+        PatronMembership membership,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patron);
+        ArgumentNullException.ThrowIfNull(membership);
 
         try
         {
-            var answer = await CreateClient().AddPatronAsync(ConfirmedNotDuplicate, ToPatron(patron), cancellationToken);
+            var answer = await CreateClient().AddPatronAsync(ConfirmedNotDuplicate, ToPatron(patron, membership), cancellationToken);
             return ToResult(answer);
         }
         catch (KohaServiceException<Error> exception) when (exception.StatusCode == 400 && exception.Result?.Error_code == IcNotUnique)
@@ -120,27 +124,29 @@ internal sealed partial class KohaAddPatronAdapter(
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,
         };
 
-    /// <summary>The fields of the mapping of brief 003, part 3, and no other: a property left <c>null</c> is not sent.</summary>
-    private Patron ToPatron(NewPatron patron) => new()
+    /// <summary>
+    /// The fields of the mapping of brief 003, part 3, and no other: a property left <c>null</c> is not sent. The dates
+    /// come from <paramref name="membership"/>, and no <c>statistics_1</c> is sent (brief 028, rules 1 and 3).
+    /// </summary>
+    private Patron ToPatron(NewPatron patron, PatronMembership membership) => new()
     {
-        Firstname = patron.FirstName,
-        Surname = patron.LastName,
-        Other_name = patron.ChineseName,
-        Date_enrolled = patron.DateEnrolled,
-        Expiry_date = patron.ExpiryDate,
+        Firstname = patron.Details.FirstName,
+        Surname = patron.Details.LastName,
+        Other_name = patron.Details.ChineseName,
+        Date_enrolled = membership.DateEnrolled,
+        Expiry_date = membership.ExpiryDate,
         Category_id = patron.PatronTypeId,
-        Statistics_1 = patron.GroupId,
-        Gender = patron.Gender == PatronGender.Male ? "M" : "F",
-        Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.Ic, Value = patron.Ic }],
-        Phone = patron.Mobile,
-        Email = patron.Email,
-        Address = patron.AddressLine1,
-        Address2 = patron.AddressLine2,
-        City = patron.City,
-        State = patron.State,
-        Postal_code = patron.Postcode,
-        Country = patron.Country,
-        Staff_notes = patron.Note,
+        Gender = patron.Details.Gender == PatronGender.Male ? "M" : "F",
+        Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.Ic, Value = patron.Details.Ic }],
+        Phone = patron.Details.Mobile,
+        Email = patron.Details.Email,
+        Address = patron.Details.AddressLine1,
+        Address2 = patron.Details.AddressLine2,
+        City = patron.Details.City,
+        State = patron.Details.State,
+        Postal_code = patron.Details.Postcode,
+        Country = patron.Details.Country,
+        Staff_notes = patron.Details.Note,
         Library_id = options.Value.LibraryId,
         Userid = UseridPrefix + RandomNumberGenerator.GetHexString(UseridRandomDigits, lowercase: true),
     };

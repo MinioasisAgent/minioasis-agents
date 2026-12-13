@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Patrons.Errors;
 
 /// <summary>
-/// The errors of the patron type capability that a client can act on (brief 004, part 3; brief 023, part 3).
+/// The errors of the patron type capability that a client can act on (brief 004, part 3; brief 023, part 3; brief 028, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class PatronTypeErrorDefinitions
@@ -41,9 +41,17 @@ public static class PatronTypeErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidPickupDays =
         new("patron_types.invalid_pickup_days", ApplicationErrorCategory.Validation);
 
+    /// <summary>A deposit that is not a whole number from 0 to 99999 (brief 030, part 3).</summary>
+    public static readonly ApplicationErrorDefinition InvalidDeposit =
+        new("patron_types.invalid_deposit", ApplicationErrorCategory.Validation);
+
     public static readonly ApplicationErrorDefinition NameTaken =
         new("patron_types.name_taken", ApplicationErrorCategory.Conflict);
 
     public static readonly ApplicationErrorDefinition NotFound =
         new("patron_types.not_found", ApplicationErrorCategory.NotFound);
+
+    /// <summary>A fine per day that differs from the usable fine that Koha already holds (brief 028, rule 6).</summary>
+    public static readonly ApplicationErrorDefinition FineFixed =
+        new("patron_types.fine_fixed", ApplicationErrorCategory.Conflict);
 }

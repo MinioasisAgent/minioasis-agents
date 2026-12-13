@@ -22,6 +22,7 @@ public sealed class ListPatronAccountUseCaseTests
     [InlineData("LOST", "lost")]
     [InlineData("ACCOUNT", "enrolment")]
     [InlineData("ACCOUNT_RENEW", "membership_renewal")]
+    [InlineData("UPGRADE", "membership_upgrade")]
     [InlineData("PROCESSING", "processing")]
     [InlineData("RENT", "rental")]
     [InlineData("RENT_DAILY_RENEW", "rental")]
@@ -126,6 +127,27 @@ public sealed class ListPatronAccountUseCaseTests
 
         Assert.Equal(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
         Assert.Equal(FineOperationNames.ListCharges, result.Error.Operation);
+    }
+
+    [Fact]
+    public async Task Rule_030_5_a_charge_is_deferred_when_a_deferral_names_it_and_it_still_owes_something()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charges = FinesGatewayResult<AccountPage<AccountCharge>>.Read(new AccountPage<AccountCharge>(
+                3,
+                [
+                    FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 2m, id: 153),
+                    FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 2m, id: 154),
+                    FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 0m, id: 155),
+                ])),
+        };
+        var reader = new FinesPatronReader(FinesPatrons.Patron(deferrals: [new(7, 153), new(8, 155)]), FinesPatrons.Categories());
+
+        var result = await new ListPatronChargesUseCase(reader, account)
+            .ExecuteAsync(new ListPatronChargesRequest("42", "1", "20"), TestContext.Current.CancellationToken);
+
+        Assert.Equal([true, false, false], result.Value!.Charges.Select(charge => charge.Deferred));
     }
 
     private static FinesPatronReader Patrons() => new(FinesPatrons.Patron(), FinesPatrons.Categories());

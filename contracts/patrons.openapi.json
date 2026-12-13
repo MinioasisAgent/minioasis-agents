@@ -1626,6 +1626,317 @@
           }
         },
         "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`\n- `updatecharges`: `remaining_permissions`\n\nMinioasis: this focused contract leaves out the request body that the official contract gives this GET operation, so that the generated client sends the request without a body (EX-002)."
+      },
+      "post": {
+        "x-mojo-to": "Patrons::Account#add_debit",
+        "operationId": "addPatronDebit",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "Add debit to a patron's account",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/debit"
+              }
+            }
+          },
+          "description": "A JSON object containing debit information",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Debit added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/debit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Patron not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "updatecharges": "remaining_permissions"
+          }
+        },
+        "description": "**Required permissions:**\n- `updatecharges`: `remaining_permissions`"
+      }
+    },
+    "/patrons/{patron_id}/extended_attributes": {
+      "post": {
+        "x-mojo-to": "Patrons::Attributes#add",
+        "operationId": "addPatronAttribute",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "Add extended attribute for a patron",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/patron_extended_attribute"
+              }
+            }
+          },
+          "description": "A JSON representation of the patron extended attribute",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "A successfully created patron extended attribute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/patron_extended_attribute"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Patron not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict in creating resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "borrowers": "edit_borrowers"
+          }
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`"
+      }
+    },
+    "/patrons/{patron_id}/extended_attributes/{extended_attribute_id}": {
+      "delete": {
+        "x-mojo-to": "Patrons::Attributes#delete",
+        "operationId": "deletePatronAttribute",
+        "tags": [
+          "patrons"
+        ],
+        "summary": "Delete extended attribute",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/patron_id_pp"
+          },
+          {
+            "name": "extended_attribute_id",
+            "in": "path",
+            "description": "Internal patron extended attribute identifier",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Extended patron attribute deleted"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Patron not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error. Possible `error_code` attribute values:\n\n* `internal_server_error`\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Under maintenance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        },
+        "x-koha-authorization": {
+          "permissions": {
+            "borrowers": "edit_borrowers"
+          }
+        },
+        "description": "**Required permissions:**\n- `borrowers`: `edit_borrowers`"
       }
     }
   },

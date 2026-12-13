@@ -26,8 +26,8 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// type, so a field whose JSON type differs from Koha's contract would fail the whole read; brief 003, part 3, instead
 /// passes each field on when it is a string that is not empty and as <c>null</c> otherwise, so that a record that
 /// lacks a field is still shown. The path, the method, and the header come from <c>getPatron</c> in
-/// <c>contracts/patrons.openapi.json</c> (EX-001), and only the fields that part 3 and brief 017 name are read from the
-/// answer.
+/// <c>contracts/patrons.openapi.json</c> (EX-001), and only the fields that part 3 and brief 017 name, the booked
+/// patron type of brief 029, and the termination and the deferrals of brief 030, are read from the answer.
 /// </remarks>
 internal sealed partial class KohaGetPatronAdapter(
     IHttpClientFactory httpClientFactory,
@@ -138,8 +138,10 @@ internal sealed partial class KohaGetPatronAdapter(
         }
     }
 
-    private static GetPatronResponse ToPatron(JsonElement patron, PatronId patronId, bool expired) =>
-        new(
+    private static GetPatronResponse ToPatron(JsonElement patron, PatronId patronId, bool expired)
+    {
+        var nextType = KohaPatronJson.NextType(patron);
+        return new(
             patronId.ToString(),
             CardNumber: KohaPatronJson.Text(patron, "cardnumber"),
             FirstName: KohaPatronJson.Text(patron, "firstname"),
@@ -148,7 +150,6 @@ internal sealed partial class KohaGetPatronAdapter(
             DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
             ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
             PatronTypeId: KohaPatronJson.Text(patron, "category_id"),
-            GroupId: KohaPatronJson.Text(patron, "statistics_1"),
             Gender: KohaPatronJson.Gender(patron),
             Ic: KohaPatronJson.Ic(patron),
             Mobile: KohaPatronJson.Text(patron, "phone"),
@@ -160,7 +161,12 @@ internal sealed partial class KohaGetPatronAdapter(
             Postcode: KohaPatronJson.Text(patron, "postal_code"),
             Country: KohaPatronJson.Text(patron, "country"),
             Note: KohaPatronJson.Text(patron, "staff_notes"),
-            Expired: expired);
+            Expired: expired,
+            NextPatronTypeId: nextType?.PatronTypeId,
+            NextPatronTypeFrom: nextType?.From,
+            Termination: KohaPatronJson.Termination(patron),
+            Deferrals: KohaPatronJson.Deferrals(patron));
+    }
 
     private GetPatronGatewayResult Failed(KohaFailure failure, int? statusCode)
     {

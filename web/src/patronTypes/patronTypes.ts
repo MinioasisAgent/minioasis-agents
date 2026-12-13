@@ -2,7 +2,7 @@ import type { Failure } from "@/api/failure";
 import type { components } from "@/api/generated/schema";
 import type { PatronType } from "@/patrons/answers";
 import type { Problems } from "@/lib/saveButton";
-import { requiredMessage } from "@/patrons/addPatronForm";
+import { membershipLength, requiredMessage } from "@/patrons/addPatronForm";
 import { formatFee } from "@/patrons/display";
 
 /**
@@ -19,12 +19,14 @@ export type PatronTypeLimits = components["schemas"]["PatronTypeLimits"];
 
 /**
  * The fields of the Add form, in the order of brief 004, part 2, step 3, with
- * the two values of brief 023, part 2, step 10, after "Fine per day".
+ * the two values of brief 023, part 2, step 10, after "Fine per day", and the
+ * deposit of brief 030, part 2, step 1, after the enrolment fee.
  */
 export const addFields = [
   "name",
   "bookLimit",
   "enrolmentFee",
+  "deposit",
   "membershipMonths",
   "loanDays",
   "renewals",
@@ -34,7 +36,11 @@ export const addFields = [
   "pickupDays",
 ] as const;
 
-/** The fields of the Change form that staff can change, in the same order. */
+/**
+ * The fields of the Change form, in the same order. Fine per day is one of
+ * them only while the type has none (brief 028, part 2, step 4): see
+ * `changeFieldsOf`.
+ */
 export const limitFields = [
   "bookLimit",
   "loanDays",
@@ -48,6 +54,18 @@ export const limitFields = [
 export type AddField = (typeof addFields)[number];
 export type LimitField = (typeof limitFields)[number];
 
+/**
+ * The fields that staff can change in the Change form of `type`. A fine per
+ * day that is set cannot be changed, so it is shown with the name; a type
+ * whose fine is "Not set" has the field, empty and required (brief 028,
+ * part 2, step 4). The request always sends the fine (`limitsOf`).
+ */
+export function changeFieldsOf(type: PatronType): readonly LimitField[] {
+  return type.finePerDay === null
+    ? limitFields
+    : limitFields.filter((field) => field !== "finePerDay");
+}
+
 /** What staff typed, one string for each field. A number field holds the browser's value. */
 export type FormValues<Field extends string> = Record<Field, string>;
 
@@ -55,7 +73,8 @@ export const fieldLabels: Record<AddField, string> = {
   name: "Name",
   bookLimit: "Book limit",
   enrolmentFee: "Enrolment fee",
-  membershipMonths: "Membership (months)",
+  deposit: "Deposit",
+  membershipMonths: "Membership",
   loanDays: "Loan days",
   renewals: "Renewals",
   renewalDays: "Renewal days",
@@ -71,6 +90,17 @@ export function shownCount(value: number | null): string {
   return value === null ? notSet : String(value);
 }
 
+/** A membership length: "1 month", "1 year", or "Not usable" (brief 028, part 2, step 2). */
+export function shownMembership(months: number | null): string {
+  return membershipLength(months) ?? "Not usable";
+}
+
+/** The two choices of the list Membership of the Add form (brief 028, part 2, step 3). */
+export const membershipChoices = [
+  { value: "1", label: "1 month" },
+  { value: "12", label: "1 year" },
+] as const;
+
 /** An amount of the table, with two decimal places, or "Not set". */
 export function shownAmount(value: number | null): string {
   return value === null ? notSet : formatFee(value);
@@ -80,10 +110,11 @@ export function shownAmount(value: number | null): string {
  * The check of each number field (brief 004, part 3): its value, times
  * 10^`places`, must be a whole number from `min` to `max`. So `places` 0 is a
  * whole number, and `places` 2 an amount with at most two decimal places,
- * whose range is in hundredths.
+ * whose range is in hundredths. Membership is a list whose two choices are
+ * both valid (brief 028), so it is only required.
  */
 const numberChecks: Record<
-  Exclude<AddField, "name">,
+  Exclude<AddField, "name" | "membershipMonths">,
   { places: number; min: bigint; max: bigint; message: string }
 > = {
   bookLimit: {
@@ -99,12 +130,11 @@ const numberChecks: Record<
     message:
       "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
   },
-  membershipMonths: {
+  deposit: {
     places: 0,
-    min: 1n,
-    max: 120n,
-    message:
-      "The membership length must be a whole number of months from 1 to 120.",
+    min: 0n,
+    max: 99999n,
+    message: "The deposit must be a whole amount from 0 to 99999.",
   },
   loanDays: {
     places: 0,
@@ -162,7 +192,7 @@ export function patronTypeProblems<Field extends AddField>(
     const kind: AddField = field;
     if (text === "") {
       problems[field] = requiredMessage;
-    } else if (kind !== "name") {
+    } else if (kind !== "name" && kind !== "membershipMonths") {
       const check = numberChecks[kind];
       const value = scaledValue(text, check.places);
       if (value === undefined || value < check.min || value > check.max) {
@@ -215,11 +245,13 @@ const fieldOfCode: Readonly<Record<string, AddField>> = {
   "patron_types.name_taken": "name",
   "patron_types.invalid_book_limit": "bookLimit",
   "patron_types.invalid_enrolment_fee": "enrolmentFee",
+  "patron_types.invalid_deposit": "deposit",
   "patron_types.invalid_membership_months": "membershipMonths",
   "patron_types.invalid_loan_days": "loanDays",
   "patron_types.invalid_renewals": "renewals",
   "patron_types.invalid_renewal_days": "renewalDays",
   "patron_types.invalid_fine_per_day": "finePerDay",
+  "patron_types.fine_fixed": "finePerDay",
   "patron_types.invalid_reservations": "reservationsAllowed",
   "patron_types.invalid_pickup_days": "pickupDays",
 };
@@ -246,6 +278,7 @@ export function emptyAddValues(): FormValues<AddField> {
     name: "",
     bookLimit: "",
     enrolmentFee: "",
+    deposit: "",
     membershipMonths: "",
     loanDays: "",
     renewals: "",
@@ -274,23 +307,25 @@ export function limitValuesOf(type: PatronType): FormValues<LimitField> {
  * The request of the Add form. The name is sent as staff typed it, because
  * the backend removes the white space around it. Each number field holds a
  * value that the browser read as a number, so it is sent as that number.
+ * Membership holds "1" or "12": the form cannot be sent while it is empty.
  */
 export function newPatronTypeOf(values: FormValues<AddField>): NewPatronType {
   return {
     name: values.name,
     bookLimit: Number(values.bookLimit),
     enrolmentFee: Number(values.enrolmentFee),
-    membershipMonths: Number(values.membershipMonths),
+    membershipMonths: values.membershipMonths === "12" ? 12 : 1,
     loanDays: Number(values.loanDays),
     renewals: Number(values.renewals),
     renewalDays: Number(values.renewalDays),
     finePerDay: Number(values.finePerDay),
     reservationsAllowed: Number(values.reservationsAllowed),
     pickupDays: Number(values.pickupDays),
+    deposit: Number(values.deposit),
   };
 }
 
-/** The request of the Change form. */
+/** The request of the Change form. A fine that is set is sent as the type has it (`changeFieldsOf`). */
 export function limitsOf(values: FormValues<LimitField>): PatronTypeLimits {
   return {
     bookLimit: Number(values.bookLimit),

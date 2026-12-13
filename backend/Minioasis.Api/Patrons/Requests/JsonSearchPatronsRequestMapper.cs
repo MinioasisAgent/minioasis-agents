@@ -13,7 +13,7 @@ internal static class JsonSearchPatronsRequestMapper
     private static readonly IReadOnlySet<string> AdvancedNames = new HashSet<string>(StringComparer.Ordinal)
     {
         "cardNumber", "firstName", "lastName", "chineseName", "ic", "mobile", "email", "addressLine1", "addressLine2",
-        "city", "state", "postcode", "country", "note", "patronTypeId", "groupId", "gender", "dateEnrolledFrom",
+        "city", "state", "postcode", "country", "note", "patronTypeId", "gender", "dateEnrolledFrom",
         "dateEnrolledTo", "expiryDateFrom", "expiryDateTo",
     };
 
@@ -41,7 +41,6 @@ internal static class JsonSearchPatronsRequestMapper
             Country = fields.GetValueOrDefault("country"),
             Note = fields.GetValueOrDefault("note"),
             PatronTypeId = fields.GetValueOrDefault("patronTypeId"),
-            GroupId = fields.GetValueOrDefault("groupId"),
             Gender = fields.GetValueOrDefault("gender"),
             DateEnrolledFrom = fields.GetValueOrDefault("dateEnrolledFrom"),
             DateEnrolledTo = fields.GetValueOrDefault("dateEnrolledTo"),

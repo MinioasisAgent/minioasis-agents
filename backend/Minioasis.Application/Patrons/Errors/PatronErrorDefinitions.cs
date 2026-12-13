@@ -3,7 +3,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Patrons.Errors;
 
 /// <summary>
-/// The errors of the patron capability that a client can act on (brief 003, part 3; brief 006, part 3; brief 016, part 3).
+/// The errors of the patron capability that a client can act on (brief 003, part 3; brief 006, part 3; brief 016, part 3; brief 028, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class PatronErrorDefinitions
@@ -20,17 +20,8 @@ public static class PatronErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidChineseName =
         new("patrons.invalid_chinese_name", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition InvalidDateEnrolled =
-        new("patrons.invalid_date_enrolled", ApplicationErrorCategory.Validation);
-
-    public static readonly ApplicationErrorDefinition InvalidExpiryDate =
-        new("patrons.invalid_expiry_date", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidPatronType =
         new("patrons.invalid_patron_type", ApplicationErrorCategory.Validation);
-
-    public static readonly ApplicationErrorDefinition InvalidGroup =
-        new("patrons.invalid_group", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidGender =
         new("patrons.invalid_gender", ApplicationErrorCategory.Validation);
@@ -50,6 +41,10 @@ public static class PatronErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidNote =
         new("patrons.invalid_note", ApplicationErrorCategory.Validation);
 
+    /// <summary>The patron type's membership length in Koha is neither 1 nor 12 months (brief 028, rule 2).</summary>
+    public static readonly ApplicationErrorDefinition UnusableMembershipLength =
+        new("patrons.unusable_membership_length", ApplicationErrorCategory.Validation);
+
     public static readonly ApplicationErrorDefinition IcAlreadyRegistered =
         new("patrons.ic_already_registered", ApplicationErrorCategory.Conflict);
 
@@ -68,4 +63,23 @@ public static class PatronErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("patrons.invalid_page", ApplicationErrorCategory.Validation);
+
+    /// <summary>The patron has the attribute <c>TERMINATED</c> (brief 030, rules 3, 4, and 6).</summary>
+    public static readonly ApplicationErrorDefinition Terminated =
+        new("patrons.terminated", ApplicationErrorCategory.Conflict);
+
+    /// <summary>
+    /// The patron owes at least the deposit (brief 030, rule 3). The placeholders <c>{owed}</c> and <c>{deposit}</c>
+    /// hold the two amounts with two decimal places.
+    /// </summary>
+    public static readonly ApplicationErrorDefinition OwesDeposit =
+        new("patrons.owes_deposit", ApplicationErrorCategory.Conflict);
+
+    /// <summary>A termination while the patron has a loan or a reservation (brief 030, rule 6).</summary>
+    public static readonly ApplicationErrorDefinition LoansOrReservations =
+        new("patrons.loans_or_reservations", ApplicationErrorCategory.Conflict);
+
+    /// <summary>The amount owed differs, in cents, from the amount that the termination dialog showed (brief 030, rule 7).</summary>
+    public static readonly ApplicationErrorDefinition OwedChanged =
+        new("patrons.owed_changed", ApplicationErrorCategory.Conflict);
 }

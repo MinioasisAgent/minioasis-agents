@@ -13,7 +13,6 @@ export const patronLabels = {
   mobile: "Mobile",
   email: "Email",
   patronType: "Patron type",
-  group: "Group",
   // Brief 024 renamed the two dates.
   dateEnrolled: "Registration date",
   expiryDate: "Expiration date",

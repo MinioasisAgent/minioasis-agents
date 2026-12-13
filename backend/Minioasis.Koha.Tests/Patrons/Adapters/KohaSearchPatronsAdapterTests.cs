@@ -18,12 +18,12 @@ public sealed class KohaSearchPatronsAdapterTests
         {
           "patron_id": 51, "cardnumber": "219", "firstname": "Mei Ling", "surname": "Tan", "other_name": "陈美玲",
           "phone": "012-345 6789", "category_id": "M3", "gender": "F", "date_enrolled": "2026-12-05",
-          "expiry_date": "2027-12-04", "expired": false, "staff_notes": "Pays in cash",
+          "expiry_date": "2027-12-04", "expired": false, "staff_notes": "Pays in cash", "account_balance": 0,
           "extended_attributes": [ { "type": "GRP", "value": "x" }, { "type": "IC", "value": "900101011234" } ]
         }
         """;
 
-    private const string EmptyPatron = """{ "patron_id": 52, "cardnumber": "", "firstname": null, "category_id": "OLD", "gender": "O", "staff_notes": "", "expired": true }""";
+    private const string EmptyPatron = """{ "patron_id": 52, "cardnumber": "", "firstname": null, "category_id": "OLD", "gender": "O", "staff_notes": "", "expired": true, "account_balance": null }""";
 
     [Fact]
     public async Task Rule_016_4_sends_one_query_for_the_page_that_joins_the_four_ways_with_or_and_leaves_out_the_staff_categories()
@@ -35,7 +35,7 @@ public sealed class KohaSearchPatronsAdapterTests
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal("/api/v1/patrons", request.Uri.AbsolutePath);
-        Assert.Equal(["extended_attributes"], request.Headers.GetValues("x-koha-embed"));
+        Assert.Equal(["extended_attributes,account_balance"], request.Headers.GetValues("x-koha-embed"));
         Assert.Null(request.Body);
         var query = Query(request.Uri);
         Assert.Equal("2", query["_page"]);
@@ -128,6 +128,22 @@ public sealed class KohaSearchPatronsAdapterTests
     }
 
     [Fact]
+    public async Task Brief_030_rule_4_reads_the_balance_and_the_termination_of_each_patron_for_the_status()
+    {
+        const string Patron = """
+            [{ "patron_id": 51, "category_id": "M3", "expired": false, "account_balance": 12.5,
+               "extended_attributes": [ { "type": "TERMINATED", "value": "2027-02-01 rules" } ] },
+             { "patron_id": 52, "category_id": "M3", "expired": false, "account_balance": -2,
+               "extended_attributes": [ { "type": "DEFERRED", "value": "153" } ] }]
+            """;
+        using var host = new KohaTestHost(api: Answer(() => Patrons(Patron, "2")));
+
+        var result = await SearchAsync(host, "tan", []);
+
+        Assert.Equal([(true, 12.5m), (false, -2m)], result.Patrons!.Select(patron => (patron.Terminated, patron.Balance)));
+    }
+
+    [Fact]
     public async Task Rule_016_returns_the_total_of_koha_and_each_patron_with_gender_date_enrolled_and_note_in_the_order_of_the_answer()
     {
         using var host = new KohaTestHost(api: Answer(() => Patrons($"[{FullPatron},{EmptyPatron}]", "75")));
@@ -160,7 +176,9 @@ public sealed class KohaSearchPatronsAdapterTests
         { "200 patron_id missing", () => Patrons("""[{"category_id":"M3","expired":false}]""", "1"), ListOutcome.InvalidResponse },
         { "200 category_id missing", () => Patrons("""[{"patron_id":51,"expired":false}]""", "1"), ListOutcome.InvalidResponse },
         { "200 expired missing", () => Patrons("""[{"patron_id":51,"category_id":"M3"}]""", "1"), ListOutcome.InvalidResponse },
-        { "200 unpaired surrogate", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"surname":"\ud800"}]""", "1"), ListOutcome.InvalidResponse },
+        { "200 unpaired surrogate", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":0,"surname":"\ud800"}]""", "1"), ListOutcome.InvalidResponse },
+        { "200 account_balance missing", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false}]""", "1"), ListOutcome.InvalidResponse },
+        { "200 account_balance text", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":"5"}]""", "1"), ListOutcome.InvalidResponse },
     };
 
     [Theory]
@@ -213,7 +231,7 @@ public sealed class KohaSearchPatronsAdapterTests
         const string Patron = """
             [{ "patron_id": 51, "cardnumber": "88123456789012", "firstname": "FirstZqx06", "surname": "LastZqx06",
                "other_name": "ChineseZqx06", "phone": "PhoneZqx06", "category_id": "M3", "expired": false,
-               "staff_notes": "NoteZqx06", "date_enrolled": "1999-01-02",
+               "staff_notes": "NoteZqx06", "date_enrolled": "1999-01-02", "account_balance": 0,
                "extended_attributes": [ { "type": "IC", "value": "ICZqx06" } ] }]
             """;
         using var found = new KohaTestHost(api: Answer(() => Patrons(Patron, "1")));
@@ -250,7 +268,6 @@ public sealed class KohaSearchPatronsAdapterTests
             Country = "Malaysia",
             Note = "cash",
             PatronTypeId = "FREE",
-            GroupId = "Family",
             Gender = "male",
             DateEnrolledFrom = "2026-01-01",
             DateEnrolledTo = "2026-12-31",
@@ -264,7 +281,7 @@ public sealed class KohaSearchPatronsAdapterTests
         Assert.Equal((1, "51"), (result.Total, Assert.Single(result.Patrons!).Id));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/patrons", request.Uri.AbsolutePath);
-        Assert.Equal(["extended_attributes"], request.Headers.GetValues("x-koha-embed"));
+        Assert.Equal(["extended_attributes,account_balance"], request.Headers.GetValues("x-koha-embed"));
         var query = Query(request.Uri);
         Assert.Equal(("2", "10", "+me.surname,+me.firstname,+me.patron_id"), (query["_page"], query["_per_page"], query["_order_by"]));
         Assert.True(
@@ -290,7 +307,6 @@ public sealed class KohaSearchPatronsAdapterTests
                         { "me.country": { "-like": "%Malaysia%" } },
                         { "me.staff_notes": { "-like": "%cash%" } },
                         { "me.category_id": "FREE" },
-                        { "me.statistics_1": "Family" },
                         { "me.gender": "M" },
                         { "me.date_enrolled": { ">=": "2026-01-01", "<=": "2026-12-31" } },
                         { "me.expiry_date": { "<=": "2027-06-30" } }

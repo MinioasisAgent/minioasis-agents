@@ -11,6 +11,7 @@ import {
 } from "./patronTypesList";
 
 const saved: PatronType = {
+  deposit: null,
   id: "3BOOKMEMBE",
   name: "3-book patron",
   enrolmentFee: 10,
@@ -22,6 +23,7 @@ const saved: PatronType = {
   finePerDay: 0.5,
   reservationsAllowed: 5,
   pickupDays: 3,
+  newMembershipEnd: "2027-12-11",
 };
 const old: PatronType = { ...saved, bookLimit: 3 };
 

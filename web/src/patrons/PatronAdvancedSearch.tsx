@@ -3,17 +3,16 @@ import type { Failure } from "@/api/failure";
 import { AdvancedSearchForm } from "@/components/AdvancedSearchForm";
 import type { SearchQuery, SearchQueryEvent } from "@/lib/searchQuery";
 import { useBoxLists } from "@/lib/useBoxLists";
-import { loadPatronLists } from "./patronApi";
+import { loadPatronTypeList } from "./patronApi";
 import { patronBoxLists, patronBoxes } from "./patronSearch";
 
 async function loadBoxLists(signal: AbortSignal) {
-  return patronBoxLists(await loadPatronLists(signal));
+  return patronBoxLists(await loadPatronTypeList(signal));
 }
 
 /**
  * The advanced search of the patrons list (brief 025, part 2, steps 4 to 7).
- * Patron type and Group offer the lists of Add patron, which load when the
- * form opens.
+ * Patron type offers the list of Add patron, which loads when the form opens.
  */
 export function PatronAdvancedSearch({
   query,

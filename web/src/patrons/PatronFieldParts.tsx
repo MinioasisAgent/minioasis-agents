@@ -10,27 +10,28 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequiredMark } from "@/components/FormParts";
 import type { Problems } from "@/lib/saveButton";
 import {
-  chosenFee,
   listChoices,
+  type PatronDetailsField,
+  type PatronDetailsValues,
   type PatronField,
   type PatronFormValues,
 } from "./addPatronForm";
-import type { PatronGroup, PatronType } from "./answers";
-import { formatFee } from "./display";
 import { patronLabels } from "./labels";
 
 /**
  * The fields of the patron form, one by one, which Add patron (brief 003) and
  * the patron's page (brief 017) place in their own order and layout. Each
  * field shows its message directly below it and is marked with
- * `aria-invalid` (FE-007). A changed field is tinted.
+ * `aria-invalid` (FE-007). A changed field is tinted. The patron type is a
+ * field of Add patron only (brief 028), which builds it with `marks` and
+ * `message`.
  */
 
 /** Marks the element that holds a field's label, control, and message. */
-const fieldAttribute = "data-patron-field";
+export const fieldAttribute = "data-patron-field";
 
 export interface PatronFieldPartsProps {
-  values: PatronFormValues;
+  values: PatronDetailsValues;
   /** The message that each field shows (FE-007). */
   problems: Problems<PatronField>;
   /** The field that the backend's answer named (brief 003, part 2, step 5). */
@@ -41,14 +42,10 @@ export interface PatronFieldPartsProps {
    * The state and country that the saved record holds. One that is not in
    * its list shows as an extra choice (brief 024, step 8).
    */
-  stored: Pick<PatronFormValues, "state" | "country">;
+  stored: Pick<PatronDetailsValues, "state" | "country">;
   /** Whether every field is read-only, with its normal look. */
   readOnly: boolean;
-  patronTypes: readonly PatronType[];
-  groups: readonly PatronGroup[];
-  /** Whether "Enrolment fee:" shows below the chosen patron type (Add patron only). */
-  showsEnrolmentFee: boolean;
-  onChange: <Field extends PatronField>(
+  onChange: <Field extends PatronDetailsField>(
     field: Field,
     value: PatronFormValues[Field],
   ) => void;
@@ -62,9 +59,6 @@ export function usePatronFieldParts({
   changed,
   stored,
   readOnly,
-  patronTypes,
-  groups,
-  showsEnrolmentFee,
   onChange,
   register,
 }: PatronFieldPartsProps) {
@@ -96,7 +90,7 @@ export function usePatronFieldParts({
     );
 
   const text = (
-    field: PatronField,
+    field: Exclude<PatronDetailsField, "gender">,
     label: string,
     required: boolean,
     className = "",
@@ -120,98 +114,6 @@ export function usePatronFieldParts({
         {...marks(field)}
       />
       {message(field)}
-    </div>
-  );
-
-  const date = (field: "dateEnrolled" | "expiryDate", label: string) => (
-    <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: field }}>
-      <Label htmlFor={controlId(field)}>
-        {label}
-        <RequiredMark />
-      </Label>
-      <Input
-        type="date"
-        value={values[field]}
-        readOnly={readOnly}
-        onChange={(event) => {
-          onChange(field, event.target.value);
-        }}
-        aria-required
-        {...marks(field)}
-      />
-      {message(field)}
-    </div>
-  );
-
-  const fee = showsEnrolmentFee
-    ? chosenFee(patronTypes, values.patronTypeId)
-    : undefined;
-
-  const patronType = () => (
-    <div
-      className="flex flex-col gap-1.5"
-      {...{ [fieldAttribute]: "patronTypeId" }}
-    >
-      <Label htmlFor={controlId("patronTypeId")}>
-        {patronLabels.patronType}
-        <RequiredMark />
-      </Label>
-      {/* Until the lists arrive, each list holds only its placeholder
-          (brief 005, part 2, step 5). A select has no read-only state: a
-          change while the fields are read-only is ignored. */}
-      <NativeSelect
-        value={values.patronTypeId}
-        onChange={(event) => {
-          onChange("patronTypeId", event.target.value);
-        }}
-        aria-readonly={readOnly || undefined}
-        aria-required
-        {...marks("patronTypeId")}
-      >
-        <NativeSelectOption value="">Choose a patron type</NativeSelectOption>
-        {patronTypes.map((type) => (
-          <NativeSelectOption key={type.id} value={type.id}>
-            {type.name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      {message("patronTypeId")}
-      {fee !== undefined && (
-        <div role="status" className="flex flex-col gap-0.5">
-          <p className="text-body">Enrolment fee: {formatFee(fee)}</p>
-          {fee > 0 && (
-            <p className="text-body text-muted-foreground">
-              Collect this fee from the patron. Add patron records it as paid.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  const group = () => (
-    <div className="flex flex-col gap-1.5" {...{ [fieldAttribute]: "groupId" }}>
-      <Label htmlFor={controlId("groupId")}>
-        {patronLabels.group}
-        <RequiredMark />
-      </Label>
-      <NativeSelect
-        value={values.groupId}
-        onChange={(event) => {
-          onChange("groupId", event.target.value);
-        }}
-        aria-readonly={readOnly || undefined}
-        aria-required
-        {...marks("groupId")}
-      >
-        <NativeSelectOption value="">Choose a group</NativeSelectOption>
-        {groups.map((entry) => (
-          <NativeSelectOption key={entry.id} value={entry.id}>
-            {entry.name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      {message("groupId")}
     </div>
   );
 
@@ -315,11 +217,11 @@ export function usePatronFieldParts({
 
   return {
     text,
-    date,
-    patronType,
-    group,
     gender,
     choice,
     note,
+    controlId,
+    marks,
+    message,
   };
 }

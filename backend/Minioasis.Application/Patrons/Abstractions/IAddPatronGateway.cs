@@ -10,10 +10,13 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IAddPatronGateway
 {
     /// <summary>
-    /// Creates the patron and returns it, or the outcome that prevented it. Cancellation by the caller is thrown as
-    /// <see cref="OperationCanceledException"/>.
+    /// Creates the patron with the dates of <paramref name="membership"/>, and returns it, or the outcome that prevented
+    /// it. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<AddPatronGatewayResult> AddPatronAsync(NewPatron patron, CancellationToken cancellationToken);
+    Task<AddPatronGatewayResult> AddPatronAsync(
+        NewPatron patron,
+        PatronMembership membership,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Records that the patron paid <paramref name="amount"/>, and returns <see cref="EnrolmentFeePayment.Recorded"/>

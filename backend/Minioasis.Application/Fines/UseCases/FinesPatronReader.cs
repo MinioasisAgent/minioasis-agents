@@ -2,6 +2,7 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.UseCases;
 
@@ -14,10 +15,10 @@ namespace Minioasis.Application.Fines.UseCases;
 internal sealed class FinesPatronReader(IGetPatronGateway patrons, IListPatronCategoriesGateway categories)
 {
     /// <summary>
-    /// Returns the code of the patron's category, or the error that stops the operation. Cancellation by the caller
-    /// is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns the patron's record, which has a category, or the error that stops the operation. Cancellation by the
+    /// caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
-    public async Task<(string? CategoryCode, ApplicationErrorDefinition? Error)> ReadAsync(
+    public async Task<(GetPatronResponse? Patron, ApplicationErrorDefinition? Error)> ReadAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
@@ -48,6 +49,6 @@ internal sealed class FinesPatronReader(IGetPatronGateway patrons, IListPatronCa
         return categoryList.Entries.Any(category =>
             category.IsStaff && string.Equals(category.Code, categoryCode, StringComparison.Ordinal))
             ? (null, PatronErrorDefinitions.NotFound)
-            : (categoryCode, null);
+            : (patron.Patron, null);
     }
 }

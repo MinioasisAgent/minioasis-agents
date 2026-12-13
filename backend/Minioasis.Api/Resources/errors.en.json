@@ -23,21 +23,9 @@
     "title": "Invalid Chinese name",
     "detail": "The Chinese name must have at most 255 characters."
   },
-  "patrons.invalid_date_enrolled": {
-    "title": "Invalid registration date",
-    "detail": "Registration date must be a valid date."
-  },
-  "patrons.invalid_expiry_date": {
-    "title": "Invalid expiration date",
-    "detail": "Expiration date must be a valid date later than Registration date."
-  },
   "patrons.invalid_patron_type": {
     "title": "Invalid patron type",
     "detail": "Choose a patron type from the list."
-  },
-  "patrons.invalid_group": {
-    "title": "Invalid group",
-    "detail": "Choose a group from the list."
   },
   "patrons.invalid_gender": {
     "title": "Invalid gender",
@@ -63,6 +51,10 @@
     "title": "Invalid note",
     "detail": "The note must have at most 1000 characters and must not contain < or >."
   },
+  "patrons.unusable_membership_length": {
+    "title": "No usable membership length",
+    "detail": "This patron type has no usable membership length. Ask the maintainer."
+  },
   "patrons.ic_already_registered": {
     "title": "IC already registered",
     "detail": "Another patron already has this IC."
@@ -83,9 +75,49 @@
     "title": "Invalid search",
     "detail": "The first date must not be after the second."
   },
+  "patrons.terminated": {
+    "title": "Patron terminated",
+    "detail": "This patron has been terminated."
+  },
+  "patrons.owes_deposit": {
+    "title": "Owes the deposit",
+    "detail": "The patron owes {owed}, which is at least the deposit of {deposit}. Take payment first."
+  },
+  "patrons.loans_or_reservations": {
+    "title": "Books on loan or reservations",
+    "detail": "Return the patron's books and cancel the reservations first."
+  },
+  "patrons.owed_changed": {
+    "title": "The amount owed has changed",
+    "detail": "Check the new amounts."
+  },
   "patrons.invalid_page": {
     "title": "Invalid page",
     "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "membership.not_an_upgrade": {
+    "title": "Not an upgrade",
+    "detail": "Choose a dearer type of the same length, or a yearly type for a monthly membership."
+  },
+  "membership.expired": {
+    "title": "Membership expired",
+    "detail": "The membership has expired. Use Renew membership."
+  },
+  "membership.type_booked": {
+    "title": "Another type is booked",
+    "detail": "{type} is booked from {date}."
+  },
+  "membership.changed": {
+    "title": "The membership has changed",
+    "detail": "The membership has changed. Check the new calculation."
+  },
+  "membership.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must hold a patron type, an amount, and an expiration date."
+  },
+  "membership.credit_exceeds_fee": {
+    "title": "Upgrade not possible",
+    "detail": "The credit is larger than the fee of the new type."
   },
   "patron_types.invalid_request": {
     "title": "Invalid request",
@@ -105,7 +137,7 @@
   },
   "patron_types.invalid_membership_months": {
     "title": "Invalid membership length",
-    "detail": "The membership length must be a whole number of months from 1 to 120."
+    "detail": "The membership length must be 1 month or 1 year."
   },
   "patron_types.invalid_loan_days": {
     "title": "Invalid loan days",
@@ -131,6 +163,10 @@
     "title": "Invalid pickup days",
     "detail": "The pickup days must be a whole number from 1 to 99."
   },
+  "patron_types.invalid_deposit": {
+    "title": "Invalid deposit",
+    "detail": "The deposit must be a whole amount from 0 to 99999."
+  },
   "patron_types.name_taken": {
     "title": "Name already used",
     "detail": "Another patron type already has this name."
@@ -138,6 +174,10 @@
   "patron_types.not_found": {
     "title": "Patron type not found",
     "detail": "No patron type was found with this identifier."
+  },
+  "patron_types.fine_fixed": {
+    "title": "Fine per day cannot be changed",
+    "detail": "The fine per day of a patron type cannot be changed once it is set."
   },
   "loans.invalid_request": {
     "title": "Invalid request",
@@ -445,6 +485,14 @@
   "fines.already_settled": {
     "title": "Already settled",
     "detail": "This charge has already been paid or waived."
+  },
+  "fines.already_deferred": {
+    "title": "Already deferred",
+    "detail": "This charge is already deferred."
+  },
+  "fines.not_deferred": {
+    "title": "Not deferred",
+    "detail": "This charge is not deferred."
   },
   "fines.unapplied_credit": {
     "title": "Credit not applied",

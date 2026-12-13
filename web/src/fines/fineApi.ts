@@ -10,7 +10,7 @@ import {
   type PatronFines,
 } from "./answers";
 
-/** The five calls of brief 022, through the one API client (FE-005). */
+/** The five calls of brief 022, and the two of brief 030, through the one API client (FE-005). */
 
 export function loadPatronFines(
   id: string,
@@ -88,6 +88,29 @@ export function waiveCharge(
       api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver", {
         params: { path: { id, chargeId } },
       }),
+    isNoContent,
+  );
+}
+
+/**
+ * Defers one charge, or undoes its deferral when `deferred` is false (brief
+ * 030, rule 5). It takes no abort signal, as `payFines`.
+ */
+export function setChargeDeferral(
+  id: string,
+  chargeId: string,
+  deferred: boolean,
+): Promise<Outcome<undefined>> {
+  const params = { path: { id, chargeId } };
+  return settle(
+    () =>
+      deferred
+        ? api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", {
+            params,
+          })
+        : api.DELETE("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", {
+            params,
+          }),
     isNoContent,
   );
 }

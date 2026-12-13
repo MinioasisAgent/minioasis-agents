@@ -39,6 +39,7 @@ internal sealed class ApiTestHostFactory(
         ["MINIOASIS_STORAGE_URL"] = "https://storage.test/s3",
         ["MINIOASIS_STORAGE_ACCESS_KEY_ID"] = "test-storage-key-id",
         ["MINIOASIS_STORAGE_SECRET_ACCESS_KEY"] = "test-storage-secret",
+        ["MINIOASIS_TIME_ZONE"] = "Asia/Kuala_Lumpur",
     };
 
     public CapturingLoggerProvider Logs { get; } = new();

@@ -74,26 +74,21 @@ describe("the boxes (step 6)", () => {
       "Country",
       "Note",
       "Patron type",
-      "Group",
       "Gender",
       "Registration date",
       "Expiration date",
     ]);
   });
 
-  test("Patron type and Group offer the lists of Add patron, and Gender offers Male and Female", () => {
+  test("Patron type offers the list of Add patron, and Gender offers Male and Female", () => {
     const boxes = patronBoxes({
       patronTypes: [{ id: "AD", name: "Adult" }] as never,
-      groups: [{ id: "G1", name: "Staff family" }] as never,
     });
     const choices = (box: string) =>
       boxes.find((entry) => entry.kind === "list" && entry.box === box);
 
     expect(choices("patronTypeId")).toMatchObject({
       choices: [{ id: "AD", name: "Adult" }],
-    });
-    expect(choices("groupId")).toMatchObject({
-      choices: [{ id: "G1", name: "Staff family" }],
     });
     expect(choices("gender")).toMatchObject({
       choices: [

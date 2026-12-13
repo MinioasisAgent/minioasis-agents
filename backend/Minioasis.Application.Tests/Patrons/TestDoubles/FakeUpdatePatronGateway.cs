@@ -22,12 +22,12 @@ internal sealed class FakeUpdatePatronGateway(StoredPatronGatewayResult read, Up
         get; private set;
     }
 
-    public NewPatron? UpdatedPatron
+    public PatronDetails? UpdatedDetails
     {
         get; private set;
     }
 
-    public string? UpdatedLibraryCode
+    public StoredPatron? UpdatedStored
     {
         get; private set;
     }
@@ -41,14 +41,14 @@ internal sealed class FakeUpdatePatronGateway(StoredPatronGatewayResult read, Up
 
     public Task<UpdatePatronOutcome> UpdatePatronAsync(
         PatronId patronId,
-        NewPatron patron,
-        string libraryCode,
+        PatronDetails details,
+        StoredPatron stored,
         CancellationToken cancellationToken)
     {
         calls.Add("update");
         UpdatedPatronId = patronId;
-        UpdatedPatron = patron;
-        UpdatedLibraryCode = libraryCode;
+        UpdatedDetails = details;
+        UpdatedStored = stored;
         return Task.FromResult(write);
     }
 }

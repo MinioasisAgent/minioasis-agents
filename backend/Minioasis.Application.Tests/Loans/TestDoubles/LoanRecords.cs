@@ -36,6 +36,6 @@ internal static class LoanRecords
     /// <summary>Patron 42 of the patron type <paramref name="patronTypeId"/>.</summary>
     public static GetPatronResponse Patron(bool expired = false, string? patronTypeId = "M3") =>
         new(
-            "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", patronTypeId, "FAMILY", PatronGender.Female,
+            "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", patronTypeId, PatronGender.Female,
             "900101011234", "012", null, null, null, null, null, null, null, null, Expired: expired);
 }

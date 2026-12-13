@@ -18,6 +18,11 @@ internal sealed class FakeAddPatronGateway(
         get; private set;
     }
 
+    public PatronMembership? LastMembership
+    {
+        get; private set;
+    }
+
     public PatronId? PaymentPatronId
     {
         get; private set;
@@ -28,10 +33,14 @@ internal sealed class FakeAddPatronGateway(
         get; private set;
     }
 
-    public Task<AddPatronGatewayResult> AddPatronAsync(NewPatron patron, CancellationToken cancellationToken)
+    public Task<AddPatronGatewayResult> AddPatronAsync(
+        NewPatron patron,
+        PatronMembership membership,
+        CancellationToken cancellationToken)
     {
         calls.Add("add");
         LastPatron = patron;
+        LastMembership = membership;
         return Task.FromResult(result);
     }
 

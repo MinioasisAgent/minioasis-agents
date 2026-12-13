@@ -29,7 +29,7 @@ describe("saveBlockedReason", () => {
     expect(
       saveBlockedReason(
         { kind: "edit", changed: false },
-        { groupId: "This field is required." },
+        { gender: "This field is required." },
       ),
     ).toBe(noChangesReason);
   });

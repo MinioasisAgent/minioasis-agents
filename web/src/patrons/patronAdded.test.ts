@@ -8,6 +8,7 @@ import {
 
 const added = {
   id: "42",
+  deposit: 50,
   cardNumber: "1043",
   firstName: "Mei Ling",
   lastName: "TAN",
@@ -19,6 +20,7 @@ test("the state that the add page passes is read back on the patron's page", () 
   expect(readPatronAdded(patronAddedState(added, false))).toEqual({
     enrolmentFee: 30,
     enrolmentFeePayment: "recorded",
+    deposit: 50,
     portraitNotSaved: false,
   });
 });
@@ -27,6 +29,7 @@ test("the state says when the portrait was not saved (brief 018, part 2, step 5)
   expect(readPatronAdded(patronAddedState(added, true))).toEqual({
     enrolmentFee: 30,
     enrolmentFeePayment: "recorded",
+    deposit: 50,
     portraitNotSaved: true,
   });
 });
@@ -37,6 +40,7 @@ test("once a portrait is saved on the patron's page, the state no longer says th
   ).toEqual({
     enrolmentFee: 30,
     enrolmentFeePayment: "recorded",
+    deposit: 50,
     portraitNotSaved: false,
   });
 });

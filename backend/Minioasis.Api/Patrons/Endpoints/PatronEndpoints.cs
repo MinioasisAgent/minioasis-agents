@@ -14,10 +14,10 @@ internal static class PatronEndpoints
         endpoints.MapPost("/api/v1/patrons/search", SearchPatronsAsync);
         endpoints.MapGet("/api/v1/patrons/{id}", GetPatronAsync);
         endpoints.MapPut("/api/v1/patrons/{id}", UpdatePatronAsync);
+        endpoints.MapPost("/api/v1/patrons/{id}/termination", TerminatePatronAsync);
         endpoints.MapGet("/api/v1/patron-types", ListPatronTypesAsync);
         endpoints.MapPost("/api/v1/patron-types", AddPatronTypeAsync);
         endpoints.MapPut("/api/v1/patron-types/{id}/limits", SetPatronTypeLimitsAsync);
-        endpoints.MapGet("/api/v1/patron-groups", ListPatronGroupsAsync);
         return endpoints;
     }
 
@@ -67,6 +67,17 @@ internal static class PatronEndpoints
         return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdatePatronRequest(id, fields), cancellationToken), context);
     }
 
+    private static async Task<IResult> TerminatePatronAsync(
+        string id,
+        ITerminatePatronUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonTerminatePatronRequestMapper.ReadAsync(id, context.Request, cancellationToken);
+        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, TerminationResultBody.From);
+    }
+
     private static async Task<IResult> ListPatronTypesAsync(
         IListPatronTypesUseCase useCase,
         ApplicationResultHttpMapper mapper,
@@ -101,14 +112,4 @@ internal static class PatronEndpoints
         var request = await JsonPatronTypeRequestMapper.ReadSetLimitsAsync(id, context.Request, cancellationToken);
         return mapper.MapNoContent(await useCase.ExecuteAsync(request, cancellationToken), context);
     }
-
-    private static async Task<IResult> ListPatronGroupsAsync(
-        IListPatronGroupsUseCase useCase,
-        ApplicationResultHttpMapper mapper,
-        HttpContext context,
-        CancellationToken cancellationToken) =>
-        mapper.Map(
-            await useCase.ExecuteAsync(cancellationToken),
-            context,
-            groups => groups.Select(PatronGroupBody.From).ToList());
 }

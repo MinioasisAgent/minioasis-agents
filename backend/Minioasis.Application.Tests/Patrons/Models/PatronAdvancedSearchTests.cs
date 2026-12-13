@@ -29,7 +29,6 @@ public sealed class PatronAdvancedSearchTests
             Country = "Malaysia",
             Note = "cash",
             PatronTypeId = " FREE ",
-            GroupId = "Family",
             Gender = "female",
             DateEnrolledFrom = "2026-01-01",
             DateEnrolledTo = "2026-12-31",
@@ -55,7 +54,7 @@ public sealed class PatronAdvancedSearchTests
                 (PatronTextField.Note, "cash"),
             ],
             search.Texts.Select(text => (text.Field, string.Join('|', text.Words))));
-        Assert.Equal(("FREE", "Family", PatronGender.Female), (search.PatronTypeId, search.GroupId, search.Gender));
+        Assert.Equal(("FREE", PatronGender.Female), (search.PatronTypeId, search.Gender));
         Assert.Equal(new SearchDateRange(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)), search.DateEnrolled);
         Assert.Equal(new SearchDateRange(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 1)), search.ExpiryDate);
         Assert.False(search.IsEmpty);

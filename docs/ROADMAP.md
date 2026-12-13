@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-13
 
 # Roadmap
 
@@ -38,6 +38,9 @@ The order below is a proposal. The maintainer decides it.
 | 026 | Catalogue lists, the source of a copy, and the cover photo layout | `docs/briefs/026-catalogue-lists.md` | The maintainer's requests of 2026-12-11. Staff keep lists of publishers and sources on the page "Catalogue lists", as Koha vendors, and choose a title's publisher and each copy's source from them. The cover photo of Add title stands in its own column, as the portrait does on Add patron. Built on 2026-12-12. |
 | 027 | Copy status, checkout counts, and "Last modified" | `docs/briefs/027-copy-status-and-checkouts.md` | The maintainer's requests of 2026-12-11. Each copy shows Koha's status, its checkouts, and its last checkout; each title shows its totals and "Last modified". Built on 2026-12-12. |
 | 025 | Advanced search and fitted column widths | `docs/briefs/025-advanced-search-and-column-widths.md` | The maintainer's requests of 2026-12-11. Every table column fits its content until staff resize it. The patrons list, the titles list, and "Find a title" keep their simple field and gain an advanced search with one box for each field that Koha can search. "Find a title" shows up to 50 titles in a box that scrolls. Built on 2026-12-12. |
+| 028 | Membership dates, a fixed fine, and no group | `docs/briefs/028-membership-dates.md` | The maintainer's requests of 2026-12-12. A patron type lasts 1 month (30 days) or 1 year (365 days), and Minioasis calculates the dates when a patron is added. Staff can no longer edit a patron's type or dates, the fine per day of a type cannot change once set, and the group is removed. Built on 2026-12-12. |
+| 029 | Upgrade and renew a membership | `docs/briefs/029-upgrade-and-renew-membership.md` | The maintainer's requests of 2026-12-12. Staff upgrade a membership during its term and pay only the difference, and renew at any time; a type chosen at renewal starts with the new term. Built on 2026-12-12. |
+| 030 | Deposit, deferred fines, and the patron's status | `docs/briefs/030-deposit-and-patron-status.md` | The maintainer's requests of 2026-12-12. Each patron type has a deposit. A patron is suspended when the membership has expired or the patron owes at least the deposit, and is terminated when the deposit is withdrawn or the rules are broken. Staff can defer a fine. Built on 2026-12-13. |
 
 ## Ideas not yet scheduled
 
@@ -51,7 +54,6 @@ The maintainer orders these. None is approved.
 - **Part payments** (deferred from brief 022). The maintainer chose on 2026-12-11 that staff take only the whole amount owed.
 - **Stable identification of member data.** The maintainer decided on 2026-12-09 that Minioasis identifies every piece of data that belongs to a member by Koha's patron number, and never by the member's IC. This includes the member's portrait, which `Minioasis.Files` stores. The reason is that the IC is personal data that staff can change (brief 009, edit a member), so it must not name anything that is stored. The consequence is that a change of IC never requires renaming a stored file or updating a reference in another system.
 - **Remove a patron's portrait when the patron is deleted** (deferred from brief 018). A portrait is personal data, and it stays in the storage when Koha deletes its patron. Minioasis cannot delete a patron yet, so this is planned with that feature.
-- **Expiry Date on the patron's page** (noted in the build of brief 009). On the patron's page (since brief 017), as on the add page, changing Date Enrolled sets Expiry Date again from the member type's membership length. Staff see the new date before they save, but a correction of the enrolment date can overwrite an Expiry Date that staff extended by hand. Whether the patron's page should leave Expiry Date unchanged is the maintainer's decision.
 - **A health endpoint,** for container and infrastructure monitoring.
 - **Item lookup by barcode,** and item status, availability, and location. Deferred from brief 001.
 - **Circulation and catalogue workflows,** for example reservations (holds).
@@ -69,4 +71,8 @@ The maintainer orders these. None is approved.
 - **Search by class mark, subject, language, and binding** (deferred from brief 025, decision 5). Koha keeps these four fields only in the MARC record, which its REST API cannot filter. Searching them needs a connection to Koha's catalogue search engine.
 - **An IC typed with hyphens in the advanced search** (noted in the build of brief 025). The simple search finds an IC typed with spaces or hyphens (brief 006, rule 2.2), but the IC box of the advanced search matches the text as typed, as brief 025 says, so "900101-14-5678" finds nothing. The maintainer decides whether the IC box should ignore hyphens too.
 - **"Edit" on a copy while the copies reload** (noted in the check of brief 025; the code is brief 014's). After "Save" on a copy, the row shows the old values until the copies reload, which took about 4 seconds on the test Koha. "Edit" pressed in that time starts from the old values, and a further save writes them back. Disabling "Edit" while the copies reload would prevent it.
+- **Cancel a booked patron type** (noted in the check of brief 029). A type booked at a renewal cannot be cancelled. Until its day, an upgrade is refused and a further renewal must use the booked type.
+- **One date format on the membership screens** (noted in the check of brief 029). The patron's page shows dates as 2027-02-01, while the detail text of `membership.type_booked` says "booked from 01/02/2027", as the brief's examples do. The maintainer chooses one format.
+- **The browser-check forwarder can drop a write** (noted in the check of brief 029). `tools/browser-check/cf_forwarder.py` closes each connection without saying so, and .NET does not resend a write, so a browser check can show a false "stopped" answer. Sending `Connection: close` would fix it.
+- **Red text on a terminated patron's row** (noted in the check of brief 030). In the light theme, the red word "Terminated" on the red row has a contrast of 4.1 to 1, slightly below the usual 4.5 to 1. It is readable, and the row's colour and the dot say the same.
 - **Mutation testing,** to measure how strong the tests are. It needs a new tool, so it is Level 2.

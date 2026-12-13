@@ -81,11 +81,6 @@ public sealed record PatronAdvancedSearchRequest
         get; init;
     }
 
-    public string? GroupId
-    {
-        get; init;
-    }
-
     public string? Gender
     {
         get; init;

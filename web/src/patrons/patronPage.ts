@@ -8,10 +8,10 @@ import {
   fieldOfFailure,
   focusAfterFailedAdd,
   type FocusAfterFailedAdd,
+  type PatronDetailsValues,
   type PatronField,
-  type PatronFormValues,
 } from "./addPatronForm";
-import type { PatronGroup, PatronRecord, PatronType } from "./answers";
+import type { PatronRecord, PatronType } from "./answers";
 import { dash, formatCardNumber } from "./display";
 
 /**
@@ -41,8 +41,8 @@ export function patronTitle(record: PatronRecord | undefined): string {
 
 /**
  * The values of the summary card (step 1), each as staff see it, with a dash
- * for a value that Koha does not hold. A patron type or group is shown by
- * its name; one that is not in its list is shown by its code.
+ * for a value that Koha does not hold. A patron type is shown by its name;
+ * one that is not in its list is shown by its code.
  */
 export interface PatronSummary {
   /** The card number with at least four digits: `123` is `0123`. */
@@ -53,7 +53,6 @@ export interface PatronSummary {
   /** The expiry date in Koha, shown as "Expiration date" (brief 024, step 1). */
   expirationDate: string;
   patronType: string;
-  group: string;
   /** The whole note, or a dash when there is none. */
   note: string;
 }
@@ -61,22 +60,18 @@ export interface PatronSummary {
 export function patronSummary(
   record: PatronRecord,
   patronTypes: readonly PatronType[],
-  groups: readonly PatronGroup[],
 ): PatronSummary {
   const shown = (value: string | null | undefined) =>
     held(value) ? value : dash;
-  const named = (
-    code: string | null | undefined,
-    list: readonly (PatronType | PatronGroup)[],
-  ) => list.find((entry) => entry.id === code)?.name ?? shown(code);
   const name = patronName(record);
   return {
     card: held(record.cardNumber) ? formatCardNumber(record.cardNumber) : dash,
     name: name === "" ? dash : name,
     registrationDate: shown(record.dateEnrolled),
     expirationDate: shown(record.expiryDate),
-    patronType: named(record.patronTypeId, patronTypes),
-    group: named(record.groupId, groups),
+    patronType:
+      patronTypes.find((entry) => entry.id === record.patronTypeId)?.name ??
+      shown(record.patronTypeId),
     note: shown(record.note),
   };
 }
@@ -186,7 +181,7 @@ export type SaveAnswerView =
   | { kind: "saved" }
   | {
       kind: "refused" | "failed";
-      values: PatronFormValues;
+      values: PatronDetailsValues;
       failure: Failure;
       afterFailure: string | undefined;
       fieldMessage: { field: PatronField; message: string } | undefined;
@@ -195,7 +190,7 @@ export type SaveAnswerView =
 
 export function saveAnswerView(
   answer: Outcome<undefined>,
-  typed: PatronFormValues,
+  typed: PatronDetailsValues,
 ): SaveAnswerView {
   if (answer.ok) {
     return { kind: "saved" };

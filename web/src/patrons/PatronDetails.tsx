@@ -7,22 +7,19 @@ import {
 
 /**
  * The fields of the dialog "Edit patron" (brief 020, part 2, step 2, which
- * keeps brief 017, part 2, step 2): the fields of brief 009's form in as many
- * columns as fit, each at least 190px wide (brief 015, part 2, step 2). The
- * address lines and Note span two columns. The card number is not a field.
+ * keeps brief 017, part 2, step 2): the fields of brief 009's form, without
+ * the patron type, the group, and the two dates (brief 028, part 2, step 6),
+ * in as many columns as fit, each at least 190px wide (brief 015, part 2,
+ * step 2). The address lines and Note span two columns. The card number is
+ * not a field.
  * `stored` is the saved record, whose state or country stays a choice when
  * it is not in its list (brief 024, step 8).
  *
  * There is no `<form>` and no submit button, so Enter in a field saves
  * nothing; only "Save changes" saves (brief 017, part 2, step 3).
  */
-export function PatronDetailsFields(
-  props: Omit<PatronFieldPartsProps, "showsEnrolmentFee">,
-) {
-  const parts = usePatronFieldParts({
-    ...props,
-    showsEnrolmentFee: false,
-  });
+export function PatronDetailsFields(props: PatronFieldPartsProps) {
+  const parts = usePatronFieldParts(props);
 
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
@@ -33,10 +30,6 @@ export function PatronDetailsFields(
       {parts.text("ic", patronLabels.ic, true)}
       {parts.text("mobile", patronLabels.mobile, true)}
       {parts.text("email", patronLabels.email, false)}
-      {parts.patronType()}
-      {parts.group()}
-      {parts.date("dateEnrolled", patronLabels.dateEnrolled)}
-      {parts.date("expiryDate", patronLabels.expiryDate)}
       {parts.text(
         "addressLine1",
         patronLabels.addressLine1,

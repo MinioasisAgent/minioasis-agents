@@ -3,31 +3,28 @@ import { settle, type Outcome } from "@/api/settle";
 import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
   isAddedPatron,
-  isPatronGroupList,
   isPatronRecord,
   isPatronSearchResult,
   isPatronTypeList,
   type AddedPatron,
-  type PatronGroup,
   type PatronRecord,
   type PatronSearch,
   type PatronSearchResult,
   type PatronType,
   type NewPatron,
+  type PatronUpdate,
 } from "./answers";
 
-/** The four calls of brief 003, the search of briefs 006 and 016, and the edit of brief 009, through the one API client (FE-005). */
+/** The calls of brief 003, the search of briefs 006 and 016, and the edit of brief 009, through the one API client (FE-005). */
 
-export function loadPatronLists(
+/** The patron types, which Add patron, the patron's page, and the advanced search of the patrons list offer or name. */
+export function loadPatronTypeList(
   signal: AbortSignal,
-): Promise<[Outcome<PatronType[]>, Outcome<PatronGroup[]>]> {
-  return Promise.all([
-    settle(() => api.GET("/api/v1/patron-types", { signal }), isPatronTypeList),
-    settle(
-      () => api.GET("/api/v1/patron-groups", { signal }),
-      isPatronGroupList,
-    ),
-  ]);
+): Promise<Outcome<PatronType[]>> {
+  return settle(
+    () => api.GET("/api/v1/patron-types", { signal }),
+    isPatronTypeList,
+  );
 }
 
 export function loadPatron(
@@ -55,13 +52,14 @@ export function addPatron(patron: NewPatron): Promise<Outcome<AddedPatron>> {
 }
 
 /**
- * Sends the edit of a patron (brief 009). The answer, a 204, has no body. Like
+ * Sends the edit of a patron (brief 009), without the patron type and the
+ * dates, which the edit cannot change (brief 028). The answer, a 204, has no body. Like
  * the add, it takes no abort signal, so that a request that Koha may already
  * be working on always runs to its end.
  */
 export function updatePatron(
   id: string,
-  patron: NewPatron,
+  patron: PatronUpdate,
 ): Promise<Outcome<undefined>> {
   return settle(
     () =>

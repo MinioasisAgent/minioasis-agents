@@ -6,6 +6,9 @@ using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
@@ -146,8 +149,44 @@ public sealed class PayFinesUseCaseTests
         Assert.Equal(0, account.Writes);
     }
 
+    [Fact]
+    public async Task Rule_030_5_after_the_payment_the_deferrals_of_the_charges_it_settled_are_deleted()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Account = FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(
+                5m,
+                0m,
+                owedCharges: new Dictionary<int, decimal> { [153] = 3m, [154] = 2m })),
+        };
+        var marks = new FakePatronMarkGateway();
+
+        var result = await ExecuteAsync(account, "42", 5m, FinesPatrons.Patron(deferrals: [new(7, 153), new(8, 99)]), marks);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["undefer 7"], marks.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_030_5_a_failed_deletion_after_the_payment_changes_nothing_in_the_answer()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Account = FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(
+                5m,
+                0m,
+                owedCharges: new Dictionary<int, decimal> { [153] = 5m })),
+        };
+        var marks = new FakePatronMarkGateway { RemoveOutcome = PatronMarkOutcome.InvalidResponse };
+
+        var result = await ExecuteAsync(account, "42", 5m, FinesPatrons.Patron(deferrals: [new(7, 153)]), marks);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, account.Writes);
+    }
+
     private static FinesGatewayResult<PatronAccount> Account(decimal owed, decimal credit = 0m) =>
-        FinesGatewayResult<PatronAccount>.Read(new PatronAccount(owed, credit));
+        FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(owed, credit));
 
     private static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected)
     {
@@ -160,7 +199,11 @@ public sealed class PayFinesUseCaseTests
         FakePatronAccountGateway account,
         string id,
         decimal? amount,
-        FakeGetPatronGateway? patron = null) =>
-        new PayFinesUseCase(new FinesPatronReader(patron ?? FinesPatrons.Patron(), FinesPatrons.Categories()), account)
+        FakeGetPatronGateway? patron = null,
+        FakePatronMarkGateway? marks = null) =>
+        new PayFinesUseCase(
+            new FinesPatronReader(patron ?? FinesPatrons.Patron(), FinesPatrons.Categories()),
+            account,
+            new DeferralCleanup(marks ?? new FakePatronMarkGateway()))
             .ExecuteAsync(new PayFinesRequest(id, amount), TestContext.Current.CancellationToken);
 }

@@ -13,7 +13,7 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
 {
     private readonly List<string> calls = [];
 
-    public FinesGatewayResult<PatronAccount> Account { get; set; } = FinesGatewayResult<PatronAccount>.Read(new PatronAccount(5m, 0m));
+    public FinesGatewayResult<PatronAccount> Account { get; set; } = FinesGatewayResult<PatronAccount>.Read(AccountOf(5m, 0m));
 
     public FinesGatewayResult<AccountPage<AccountCharge>> Charges
     {
@@ -55,6 +55,10 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
     {
         get; private set;
     }
+
+    /// <summary>An account whose balance is what is owed minus the credit, unless the test names it.</summary>
+    public static PatronAccount AccountOf(decimal owed, decimal credit, decimal? balance = null, IReadOnlyDictionary<int, decimal>? owedCharges = null) =>
+        new(owed, credit, balance ?? owed - credit, owedCharges ?? new Dictionary<int, decimal>());
 
     public static AccountCharge ChargeOf(string? type, decimal amount, decimal owed, int id = 153, int? itemId = null) =>
         new(id, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), type, itemId, null, null, amount, owed);

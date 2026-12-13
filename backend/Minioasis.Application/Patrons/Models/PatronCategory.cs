@@ -11,4 +11,17 @@ namespace Minioasis.Application.Patrons.Models;
 /// <param name="MembershipMonths">
 /// The membership length in months, or null when Koha holds no usable value for it (brief 004, part 3).
 /// </param>
-public sealed record PatronCategory(string Code, string? Name, decimal EnrolmentFee, bool IsStaff, int? MembershipMonths = null);
+/// <param name="Deposit">
+/// The deposit: the category's checkout charge limit, or null when Koha holds none, which counts as 0 (brief 030, rule 1).
+/// </param>
+public sealed record PatronCategory(
+    string Code,
+    string? Name,
+    decimal EnrolmentFee,
+    bool IsStaff,
+    int? MembershipMonths = null,
+    int? Deposit = null)
+{
+    /// <summary>The deposit that the rules of brief 030 use: 0 when Koha holds none.</summary>
+    public int DepositOrZero => Deposit ?? 0;
+}
