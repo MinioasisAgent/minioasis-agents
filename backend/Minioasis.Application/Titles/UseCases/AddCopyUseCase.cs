@@ -58,7 +58,8 @@ internal sealed class AddCopyUseCase(
                 created.Copy.Id.ToString(CultureInfo.InvariantCulture),
                 created.Copy.Barcode,
                 created.Copy.ShelfMark,
-                created.Copy.Source));
+                created.Copy.Source,
+                created.Copy.Price));
         }
 
         return created.Outcome switch

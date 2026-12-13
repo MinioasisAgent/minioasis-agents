@@ -20,4 +20,7 @@ public sealed record AddCopyRequest(string? Id)
     public SubmittedField ShelfMark { get; init; } = SubmittedField.Absent;
 
     public SubmittedField Source { get; init; } = SubmittedField.Absent;
+
+    /// <summary>The price of the copy (brief 031, rule 1).</summary>
+    public SubmittedNumber Price { get; init; } = SubmittedNumber.Absent;
 }

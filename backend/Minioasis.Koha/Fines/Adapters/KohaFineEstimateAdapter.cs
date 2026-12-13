@@ -42,7 +42,7 @@ internal sealed partial class KohaFineEstimateAdapter(
         return await ReadAsync(
             "listCirculationRules",
             $"circulation_rules?effective=true&patron_category_id={Uri.EscapeDataString(categoryCode)}&library_id=*&item_type_id=*" +
-            "&rules=fine,firstremind,chargeperiod,chargeperiod_charge_at,overduefinescap",
+            "&rules=fine,firstremind,chargeperiod,chargeperiod_charge_at,overduefinescap,cap_fine_to_replacement_price",
             ReadRules,
             cancellationToken);
     }
@@ -113,7 +113,7 @@ internal sealed partial class KohaFineEstimateAdapter(
 
     /// <summary>
     /// The one effective rule set. An empty or missing value is Koha's "not set": 0 for the fine, the grace period,
-    /// and the cap, and no charge period. A value that is not a number, or a grace period or charge period that is not
+    /// and the cap, no charge period, and no limit at the copy's price. A value that is not a number, or a grace period or charge period that is not
     /// a whole number, is an invalid response (<c>null</c>).
     /// </summary>
     private static OverdueFineRules? ReadRules(JsonElement answer)
@@ -133,9 +133,16 @@ internal sealed partial class KohaFineEstimateAdapter(
                     (int)(grace ?? 0),
                     (int?)chargePeriod,
                     Text(rules, "chargeperiod_charge_at") == "1",
-                    cap ?? 0)
+                    cap ?? 0,
+                    IsOn(Text(rules, "cap_fine_to_replacement_price")))
                 : null;
     }
+
+    /// <summary>
+    /// A rule that is on or off, read as Koha's <c>CalcFine</c> reads it, as Perl does: on unless it is missing, empty,
+    /// or "0" (brief 031, rule 6). The test Koha writes it as the string "1" (26.11, 2026-12-13).
+    /// </summary>
+    private static bool IsOn(string? value) => value is not (null or "" or "0");
 
     /// <summary>
     /// Reads a rule value as a number: <c>null</c> when it is empty or missing, false when it is not a number.

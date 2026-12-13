@@ -163,8 +163,8 @@ public sealed class TitleEndpointsTests
                 new StoredTitle { Title = "光之書", MaterialTypeId = "BK", Isbn = "9789570812345", LanguageId = "chi", Binding = "paperback" },
                 new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8)),
                 [
-                    new(new StoredCopy(30, "B2", null, null), ["available"], new CheckoutSummary(0, null)),
-                    new(new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店"), ["checked_out", "on_hold"], new CheckoutSummary(7, new DateOnly(2026, 12, 11))),
+                    new(new StoredCopy(30, "B2", null, null, null), ["available"], new CheckoutSummary(0, null), null),
+                    new(new StoredCopy(17, "B000123", "851.486 8563:2", "誠品書店", 45.9m), ["checked_out", "on_hold"], new CheckoutSummary(7, new DateOnly(2026, 12, 11)), null),
                 ]),
         };
         await using var factory = HostWith(koha);
@@ -179,9 +179,9 @@ public sealed class TitleEndpointsTests
               "classMark": null, "author": null, "publisher": null, "subject": null,
               "language": { "id": "chi", "name": "Chinese" }, "binding": "paperback",
               "lastModified": "2026-12-10T14:05:31+08:00", "checkoutCount": 7, "lastCheckout": "2026-12-11",
-              "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "誠品書店",
+              "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "誠品書店", "price": 45.9,
                             "status": [ "checked_out", "on_hold" ], "checkoutCount": 7, "lastCheckout": "2026-12-11" },
-                          { "id": "30", "barcode": "B2", "shelfMark": null, "source": null,
+                          { "id": "30", "barcode": "B2", "shelfMark": null, "source": null, "price": null,
                             "status": [ "available" ], "checkoutCount": 0, "lastCheckout": null } ] }
             """);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
@@ -242,30 +242,30 @@ public sealed class TitleEndpointsTests
         await ProblemAssert.HasShapeAsync(copy, HttpStatusCode.NotFound, "titles.not_found", "Title not found", detail);
     }
 
-    /// <remarks>The answer holds exactly four properties: it leaves out status, checkoutCount, and lastCheckout (brief 027).</remarks>
+    /// <remarks>The answer holds exactly five properties: it leaves out status, checkoutCount, and lastCheckout (brief 027).</remarks>
     [Fact]
     public async Task Adds_a_copy_answers_201_with_the_copy_and_the_route_value_and_body_reach_koha()
     {
         var koha = new FakeTitleGateways
         {
-            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486 8563:2", "Book Fair")),
+            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486 8563:2", "Book Fair", 45.9m)),
         };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(
             factory,
             "/api/v1/titles/42/copies",
-            """{"barcode":" B000123 ","shelfMark":" 851.486 8563:2 ","source":" book fair ","other":1}""");
+            """{"barcode":" B000123 ","shelfMark":" 851.486 8563:2 ","source":" book fair ","price":45.90,"other":1}""");
 
         await AssertJsonAsync(
             response,
             HttpStatusCode.Created,
-            """{ "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "Book Fair" }""");
+            """{ "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2", "source": "Book Fair", "price": 45.9 }""");
         Assert.Equal(["find Sources book fair", "addCopy"], koha.Calls);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Equal(
-            ("B000123", "851.486 8563:2", "Book Fair"),
-            (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark, koha.SentCopy.Source));
+            ("B000123", "851.486 8563:2", "Book Fair", (decimal?)45.90m),
+            (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark, koha.SentCopy.Source, koha.SentCopy.Price));
     }
 
     public static TheoryData<string?, string?, string, string, string> InvalidCopies => new()

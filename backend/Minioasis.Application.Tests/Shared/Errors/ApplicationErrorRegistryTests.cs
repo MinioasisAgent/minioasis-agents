@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_030()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_031()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -206,6 +206,7 @@ public sealed class ApplicationErrorRegistryTests
             ["titles.invalid_date_range"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_shelf_mark"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_source"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_price"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_subject"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_title"] = ApplicationErrorCategory.Validation,
             ["titles.not_found"] = ApplicationErrorCategory.NotFound,

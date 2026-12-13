@@ -11,6 +11,7 @@ namespace Minioasis.Application.Loans.Models;
 /// <param name="Barcode">The item's barcode, or <c>null</c> when it has none.</param>
 /// <param name="Title">The title, or <c>null</c> when it has none.</param>
 /// <param name="Renewals">How many times the loan has been renewed: 0 or more.</param>
+/// <param name="Price">The price of the item, above 0, or <c>null</c> when it has none (brief 031, rule 1).</param>
 public sealed record CurrentLoan(
     LoanId LoanId,
     ItemId ItemId,
@@ -19,4 +20,5 @@ public sealed record CurrentLoan(
     string? Title,
     DateTimeOffset CheckedOutAt,
     DateTimeOffset DueAt,
-    int Renewals);
+    int Renewals,
+    decimal? Price);

@@ -14,28 +14,28 @@ namespace Minioasis.Koha.Tests.Titles.Adapters;
 public sealed class KohaUpdateCopyAdapterTests
 {
     [Fact]
-    public async Task Rule_5_sends_one_put_with_only_the_barcode_the_shelf_mark_and_the_source()
+    public async Task Rule_5_sends_one_put_with_only_the_barcode_the_shelf_mark_the_source_and_the_price()
     {
         using var host = new KohaTestHost(api: Answer(Updated));
 
-        var outcome = await UpdateAsync(host, KohaTitles.Copy("b000123", "851.486 8563:2", "誠品書店"));
+        var outcome = await UpdateAsync(host, KohaTitles.Copy("b000123", "851.486 8563:2", "誠品書店", 45.90m));
 
         Assert.Equal(UpdateCopyOutcome.Updated, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items/17"), request.Uri);
         Assert.Equal("application/json", request.MediaType);
-        AssertBody("""{ "external_id": "b000123", "callnumber": "851.486 8563:2", "acquisition_source": "誠品書店" }""", request.Body);
+        AssertBody("""{ "external_id": "b000123", "callnumber": "851.486 8563:2", "acquisition_source": "誠品書店", "replacement_price": 45.90 }""", request.Body);
     }
 
     [Fact]
-    public async Task Rule_5_an_empty_shelf_mark_and_no_source_are_sent_as_null_so_that_koha_clears_them()
+    public async Task Rule_5_and_rule_031_1_an_empty_shelf_mark_no_source_and_no_price_are_sent_as_null_so_that_koha_clears_them()
     {
         using var host = new KohaTestHost(api: Answer(Updated));
 
         await UpdateAsync(host, KohaTitles.Copy("B1"));
 
-        AssertBody("""{ "external_id": "B1", "callnumber": null, "acquisition_source": null }""", Assert.Single(host.Api.Requests).Body);
+        AssertBody("""{ "external_id": "B1", "callnumber": null, "acquisition_source": null, "replacement_price": null }""", Assert.Single(host.Api.Requests).Body);
     }
 
     [Fact]

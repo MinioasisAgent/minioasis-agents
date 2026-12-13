@@ -8,7 +8,8 @@ namespace Minioasis.Api.Titles.Requests;
 /// <summary>
 /// Converts the bodies of <c>addTitle</c> and <c>updateTitle</c>, and of <c>addCopy</c> and <c>updateCopy</c>, into the
 /// requests of their use cases. It decides nothing about a field's value: it reports each field as a string, as
-/// absent, or as not valid, and Application applies every rule of brief 013, part 3 (CD-002). A field is not valid
+/// absent, or as not valid, and the price as a number, as absent, or as not valid, and Application applies every rule
+/// of brief 013, part 3, and brief 031, rule 1 (CD-002). A field is not valid
 /// when its value is of the wrong JSON type, or when it is a JSON string that cannot be read as text, because it holds
 /// an unpaired surrogate escape such as <c>"\ud800"</c> or bytes that are not valid UTF-8.
 /// </summary>
@@ -51,6 +52,7 @@ internal static class JsonTitleRequestMapper
             Barcode = Field(body, "barcode"),
             ShelfMark = Field(body, "shelfMark"),
             Source = Field(body, "source"),
+            Price = Number(body, "price"),
         };
     }
 
@@ -99,6 +101,25 @@ internal static class JsonTitleRequestMapper
             JsonValueKind.String => Text(value),
             JsonValueKind.Null => SubmittedField.Absent,
             _ => SubmittedField.WrongType,
+        };
+    }
+
+    /// <summary>
+    /// A missing property and <c>null</c> are absent; a JSON number is its value, or out of range when a decimal cannot
+    /// hold it; a value of another JSON type is not valid (brief 031, rule 1).
+    /// </summary>
+    private static SubmittedNumber Number(IReadOnlyDictionary<string, JsonElement> body, string name)
+    {
+        if (!body.TryGetValue(name, out var value))
+        {
+            return SubmittedNumber.Absent;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Number => value.TryGetDecimal(out var number) ? SubmittedNumber.Of(number) : SubmittedNumber.OutOfRange,
+            JsonValueKind.Null => SubmittedNumber.Absent,
+            _ => SubmittedNumber.WrongType,
         };
     }
 

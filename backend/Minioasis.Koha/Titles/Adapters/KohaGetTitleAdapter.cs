@@ -5,6 +5,7 @@ using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Results;
 using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
@@ -17,7 +18,8 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// <summary>
 /// Reads one title from Koha with three requests, and translates Koha's answers into an outcome (brief 013, rules 8 and
 /// 10; brief 027; ER-010): the record as MARC-in-JSON (<c>getBiblio</c>), the record again as JSON for its
-/// <c>timestamp</c> (<c>getBiblio</c>), and its items with their statuses (<c>getBiblioItems</c>).
+/// <c>timestamp</c> (<c>getBiblio</c>), and its items with their statuses and current loans (<c>getBiblioItems</c>;
+/// brief 031, part 3).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by a generated client, because Koha's contract gives <c>getBiblio</c> no
@@ -34,7 +36,9 @@ internal sealed partial class KohaGetTitleAdapter(
 {
     private const string Json = "application/json";
     private const string EmbedHeader = "x-koha-embed";
-    private const string StatusEmbed = "_status";
+
+    /// <summary>The item's status and its current loan (brief 027, decision 1; brief 031, part 3).</summary>
+    private const string StatusEmbed = "_status,checkout";
 
     /// <summary>Koha's page size that returns every entry; Koha otherwise returns 20 (brief 013, part 3).</summary>
     private const string EveryEntry = "_per_page=-1";
@@ -147,8 +151,9 @@ internal sealed partial class KohaGetTitleAdapter(
     /// <summary>
     /// Every item of the title, or <c>null</c> when the answer is not a JSON array of items. An item is an object with a
     /// positive <c>item_id</c>; <c>external_id</c>, <c>callnumber</c>, and <c>acquisition_source</c> are each a string,
-    /// <c>null</c>, or missing; <c>_status</c> is an array of strings, which is kept unchanged and in Koha's order
-    /// (brief 027, rule 1); and the checkouts are read as <see cref="KohaTitleJson.TryReadCheckouts"/> reads them.
+    /// <c>null</c>, or missing; the price, the status, the checkouts, and the loan are read as
+    /// <see cref="KohaLoanJson.TryReadPrice"/>, <see cref="KohaTitleJson.ReadStatus"/>,
+    /// <see cref="KohaTitleJson.TryReadCheckouts"/>, and <see cref="KohaTitleJson.TryReadLoan"/> read them.
     /// </summary>
     private static List<CopyWithCirculation>? ReadCopies(JsonDocument? answer)
     {
@@ -173,41 +178,22 @@ internal sealed partial class KohaGetTitleAdapter(
                 || !TryOptionalText(properties, "external_id", out var barcode)
                 || !TryOptionalText(properties, "callnumber", out var shelfMark)
                 || !TryOptionalText(properties, "acquisition_source", out var source)
-                || ReadStatus(properties) is not { } status
-                || !KohaTitleJson.TryReadCheckouts(properties, out var checkouts))
+                || !KohaLoanJson.TryReadPrice(properties, out var price)
+                || KohaTitleJson.ReadStatus(properties) is not { } status
+                || !KohaTitleJson.TryReadCheckouts(properties, out var checkouts)
+                || !KohaTitleJson.TryReadLoan(properties, out var loan))
             {
                 return null;
             }
 
             copies.Add(new CopyWithCirculation(
-                new StoredCopy(id, barcode, shelfMark, KohaCopySource.Read(source)),
+                new StoredCopy(id, barcode, shelfMark, KohaCopySource.Read(source), price),
                 status,
-                checkouts));
+                checkouts,
+                loan));
         }
 
         return copies;
-    }
-
-    /// <summary>The item's <c>_status</c> when it is an array of strings, otherwise <c>null</c>.</summary>
-    private static List<string>? ReadStatus(IReadOnlyDictionary<string, JsonElement> item)
-    {
-        if (!item.TryGetValue("_status", out var codes) || codes.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        var status = new List<string>();
-        foreach (var code in codes.EnumerateArray())
-        {
-            if (ReadableJson.Text(code) is not { } text)
-            {
-                return null;
-            }
-
-            status.Add(text);
-        }
-
-        return status;
     }
 
     /// <summary>A string, <c>null</c>, or a missing property. A string that cannot be read as text is not valid.</summary>

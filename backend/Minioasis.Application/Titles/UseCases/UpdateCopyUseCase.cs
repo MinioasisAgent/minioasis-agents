@@ -15,8 +15,8 @@ namespace Minioasis.Application.Titles.UseCases;
 /// <summary>
 /// Edits a copy of a title (brief 014, <c>updateCopy</c>): checks the title's number, the copy's number, and then the
 /// fields as add copy does. A source that is given is kept when the copy holds it now, and is otherwise checked
-/// against the source list (brief 026, rule 5). Then only the copy's barcode, shelf mark, and source change; a copy
-/// saved without a source loses its source. The change is sent one time and never again (rule 8).
+/// against the source list (brief 026, rule 5). Then only the copy's barcode, shelf mark, source, and price change; a
+/// copy saved without a source or a price loses it (brief 031, rule 1). The change is sent one time and never again (rule 8).
 /// </summary>
 internal sealed class UpdateCopyUseCase(
     IFindCatalogueEntryGateway catalogueEntries,

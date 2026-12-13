@@ -59,10 +59,13 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeleteTitleUseCase, DeleteTitleUseCase>();
         services.AddScoped<IUpdateCopyUseCase, UpdateCopyUseCase>();
         services.AddScoped<IDeleteCopyUseCase, DeleteCopyUseCase>();
+        services.AddScoped<IMarkCopyLostUseCase, CopyLostUseCase>();
+        services.AddScoped<IMarkCopyFoundUseCase, CopyLostUseCase>();
         services.AddScoped<ISearchCatalogueListUseCase, SearchCatalogueListUseCase>();
         services.AddScoped<IAddCatalogueEntryUseCase, AddCatalogueEntryUseCase>();
         services.AddScoped<IDeleteCatalogueEntryUseCase, DeleteCatalogueEntryUseCase>();
         services.AddScoped<FinesPatronReader>();
+        services.AddScoped<LateLoanEstimator>();
         services.AddScoped<IGetPatronFinesUseCase, GetPatronFinesUseCase>();
         services.AddScoped<IListPatronChargesUseCase, ListPatronChargesUseCase>();
         services.AddScoped<IListPatronCreditsUseCase, ListPatronCreditsUseCase>();

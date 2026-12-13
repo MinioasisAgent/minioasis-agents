@@ -51,9 +51,15 @@ internal static class KohaTitles
             : throw new ArgumentException($"The test title is not valid: {error.Code}.");
     }
 
-    public static NewCopy Copy(string barcode, string? shelfMark = null, string? source = null) =>
+    public static NewCopy Copy(string barcode, string? shelfMark = null, string? source = null, decimal? price = null) =>
         NewCopy.TryCreate(
-            new AddCopyRequest("1") { Barcode = SubmittedField.Of(barcode), ShelfMark = Field(shelfMark), Source = Field(source) },
+            new AddCopyRequest("1")
+            {
+                Barcode = SubmittedField.Of(barcode),
+                ShelfMark = Field(shelfMark),
+                Source = Field(source),
+                Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
+            },
             out var copy,
             out var error)
             ? copy
@@ -87,9 +93,10 @@ internal static class KohaTitles
             $$"""{"author":"羅智成","biblio_id":42,"creation_date":"2026-12-11","item_type":"BK","timestamp":{{timestamp}},"title":"光之書"}""");
 
     /// <summary>
-    /// An item as <c>getBiblioItems</c> returns it with <c>x-koha-embed: _status</c>, shortened. <paramref name="status"/>,
-    /// <paramref name="checkouts"/>, and <paramref name="lastCheckout"/> are the JSON values of <c>_status</c>,
-    /// <c>checkouts_count</c>, and <c>last_checkout_date</c>.
+    /// An item as <c>getBiblioItems</c> returns it with <c>x-koha-embed: _status,checkout</c>, shortened.
+    /// <paramref name="status"/>, <paramref name="checkouts"/>, <paramref name="lastCheckout"/>, <paramref name="price"/>,
+    /// and <paramref name="checkout"/> are the JSON values of <c>_status</c>, <c>checkouts_count</c>,
+    /// <c>last_checkout_date</c>, <c>replacement_price</c>, and <c>checkout</c>.
     /// </summary>
     public static string CopyJson(
         int itemId,
@@ -98,9 +105,20 @@ internal static class KohaTitles
         string? source = null,
         string status = """["available"]""",
         string checkouts = "null",
-        string lastCheckout = "null") =>
+        string lastCheckout = "null",
+        string price = "null",
+        string checkout = "null") =>
         $$"""
-        {"item_id":{{itemId}},"biblio_id":42,"external_id":{{JsonText(barcode)}},"callnumber":{{JsonText(callNumber)}},"acquisition_source":{{JsonText(source)}},"_status":{{status}},"checkouts_count":{{checkouts}},"last_checkout_date":{{lastCheckout}},"damaged_status":0,"home_library_id":"TEST","timestamp":"2026-11-23T08:00:00+08:00"}
+        {"item_id":{{itemId}},"biblio_id":42,"external_id":{{JsonText(barcode)}},"callnumber":{{JsonText(callNumber)}},"acquisition_source":{{JsonText(source)}},"_status":{{status}},"checkouts_count":{{checkouts}},"last_checkout_date":{{lastCheckout}},"replacement_price":{{price}},"checkout":{{checkout}},"damaged_status":0,"home_library_id":"TEST","timestamp":"2026-11-23T08:00:00+08:00"}
+        """;
+
+    /// <summary>
+    /// A checkout as <c>getBiblioItems</c> embeds it with <c>x-koha-embed: checkout</c> (test Koha, 26.11, 2026-12-13),
+    /// shortened.
+    /// </summary>
+    public static string CheckoutJson(int patronId, string dueDate) =>
+        $$"""
+        {"checkout_date":"2026-12-13T20:25:10+08:00","checkout_id":1,"due_date":{{JsonText(dueDate)}},"item_id":3,"library_id":"TEST","patron_id":{{patronId}},"renewals_count":0}
         """;
 
     public static HttpResponseMessage Items(params string[] items) =>

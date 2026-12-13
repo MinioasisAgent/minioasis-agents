@@ -21,9 +21,9 @@ public interface IUpdateCopyGateway
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Sends only the barcode, the shelf mark, and the source, one time and never again (brief 014, rules 5 and 8;
-    /// brief 026, rule 5), so that the library system keeps every other value of the copy, and returns the outcome. A
-    /// copy without a source is sent with none, so that the library system clears it.
+    /// Sends only the barcode, the shelf mark, the source, and the price, one time and never again (brief 014, rules 5
+    /// and 8; brief 026, rule 5; brief 031, rule 1), so that the library system keeps every other value of the copy, and
+    /// returns the outcome. A copy without a source or a price is sent with none, so that the library system clears it.
     /// </summary>
     Task<UpdateCopyOutcome> UpdateCopyAsync(
         TitleId titleId,

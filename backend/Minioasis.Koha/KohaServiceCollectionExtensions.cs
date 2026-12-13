@@ -101,6 +101,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IDeleteTitleGateway, KohaDeleteTitleAdapter>();
         services.AddScoped<IUpdateCopyGateway, KohaUpdateCopyAdapter>();
         services.AddScoped<IDeleteCopyGateway, KohaDeleteCopyAdapter>();
+        services.AddScoped<ICopyLostGateway, KohaCopyLostAdapter>();
         services.AddScoped<KohaListVendorsAdapter>();
         services.AddScoped<ISearchCatalogueListGateway>(provider => provider.GetRequiredService<KohaListVendorsAdapter>());
         services.AddScoped<IFindCatalogueEntryGateway>(provider => provider.GetRequiredService<KohaListVendorsAdapter>());
