@@ -13,6 +13,7 @@ import {
   isbnMessage,
   newCopyRequest,
   newTitleRequest,
+  priceMessage,
   authorMessage,
   subjectMessage,
   rowsToSend,
@@ -180,21 +181,21 @@ test("a too long barcode shows its own message before a repeated one", () => {
 });
 
 test("the copy form of the title's page checks the same rules", () => {
-  expect(copyProblems("  ", "")).toEqual({ barcode: requiredMessage });
-  expect(copyProblems("B1", "")).toEqual({});
-  expect(newCopyRequest("B1", " ", "")).toEqual({ barcode: "B1" });
-  expect(newCopyRequest("B1", "851.486", "")).toEqual({
+  expect(copyProblems("  ", "", "")).toEqual({ barcode: requiredMessage });
+  expect(copyProblems("B1", "", "")).toEqual({});
+  expect(newCopyRequest("B1", " ", "", "")).toEqual({ barcode: "B1" });
+  expect(newCopyRequest("B1", "851.486", "", "")).toEqual({
     barcode: "B1",
     shelfMark: "851.486",
   });
 });
 
 test("a copy request carries the chosen source, and leaves it out when none is chosen (brief 026, part 2, steps 7 and 8)", () => {
-  expect(newCopyRequest("B1", "", "Popular Bookshop")).toEqual({
+  expect(newCopyRequest("B1", "", "Popular Bookshop", "")).toEqual({
     barcode: "B1",
     source: "Popular Bookshop",
   });
-  expect(newCopyRequest("B1", "851.486", "")).not.toHaveProperty("source");
+  expect(newCopyRequest("B1", "851.486", "", "")).not.toHaveProperty("source");
 });
 
 test("a row that holds only a source is ignored, and is neither checked nor sent (brief 026, part 2, step 7)", () => {
@@ -279,4 +280,67 @@ test("the lists: a failure comes first, then no material types; no languages is 
   expect(
     titleListsState({ ok: true, data: [bk] }, { ok: true, data: [] }),
   ).toEqual({ kind: "ready", materialTypes: [bk], languages: [] });
+});
+
+test("a price is optional, and otherwise from 0.01 to 999999.99 with at most two decimals (brief 031, part 2, step 1, and part 3, rule 1)", () => {
+  for (const price of ["", "  ", "45.90", "45.9", "45", "0.01", "999999.99"]) {
+    expect(copyProblems("B1", "", price)).toEqual({});
+  }
+  for (const price of [
+    "0",
+    "0.00",
+    "0.001",
+    "45.901",
+    "1000000",
+    "-1",
+    "45,90",
+    "RM 45",
+    "abc",
+  ]) {
+    expect(copyProblems("B1", "", price)).toEqual({ price: priceMessage });
+  }
+  expect(priceMessage).toBe(
+    "Type a price from 0.01 to 999999.99, with at most two decimals.",
+  );
+});
+
+test("a copy request carries the price as a number, and leaves it out when Price is empty, so that updateCopy clears it (brief 031, part 3, rule 1)", () => {
+  expect(newCopyRequest("B1", "", "", "45.90")).toEqual({
+    barcode: "B1",
+    price: 45.9,
+  });
+  expect(newCopyRequest("B1", "", "", "0.07")).toEqual({
+    barcode: "B1",
+    price: 0.07,
+  });
+  expect(newCopyRequest("B1", "", "", " ")).not.toHaveProperty("price");
+});
+
+test("a copy row with only a price needs its barcode, and a wrong price in a row is marked on that row (brief 031, part 2, step 1)", () => {
+  const values: TitleFormValues = {
+    ...emptyTitleForm(),
+    title: "光之書",
+    materialTypeId: "BK",
+    copies: [
+      { ...emptyCopyRow(0), price: "45.90" },
+      { ...emptyCopyRow(1), barcode: "B2", price: "0" },
+    ],
+  };
+
+  expect(isEmptyCopyRow({ ...emptyCopyRow(0), price: "45.90" })).toBe(false);
+  expect(titleFormProblems(values)).toEqual({
+    [copyField(0, "barcode")]: requiredMessage,
+    [copyField(1, "price")]: priceMessage,
+  });
+});
+
+test("the backend's refusal of a price names the Price field", () => {
+  expect(
+    copyFieldOfFailure({
+      kind: "problem",
+      status: 400,
+      title: "Invalid price",
+      code: "titles.invalid_price",
+    }),
+  ).toBe("price");
 });

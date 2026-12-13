@@ -49,7 +49,7 @@ internal sealed class FakeTitleGateways :
 
     public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
 
-    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null));
+    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null, null));
 
     /// <summary>The entries of the publisher list and the source list; a read for a name returns those whose name it is.</summary>
     public List<(CatalogueList List, CatalogueEntry Entry)> CatalogueEntries

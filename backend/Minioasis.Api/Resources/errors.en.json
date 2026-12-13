@@ -422,6 +422,10 @@
     "title": "Invalid source",
     "detail": "Choose a source from the list."
   },
+  "titles.invalid_price": {
+    "title": "Invalid price",
+    "detail": "The price must be from 0.01 to 999999.99, with at most two decimals."
+  },
   "titles.invalid_identifier": {
     "title": "Invalid title identifier",
     "detail": "The title identifier must be a valid positive identifier."

@@ -4,7 +4,7 @@ namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
 /// The errors of the title capability that a client can act on (brief 010, part 3; brief 013, part 3; brief 014, part 3;
-/// brief 026, part 3).
+/// brief 026, part 3; brief 031, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class TitleErrorDefinitions
@@ -57,6 +57,10 @@ public static class TitleErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidSource =
         new("titles.invalid_source", ApplicationErrorCategory.Validation);
+
+    /// <summary>A price that breaks brief 031, rule 1.</summary>
+    public static readonly ApplicationErrorDefinition InvalidPrice =
+        new("titles.invalid_price", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("titles.invalid_identifier", ApplicationErrorCategory.Validation);

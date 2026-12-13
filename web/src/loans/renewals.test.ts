@@ -24,6 +24,7 @@ const loan = (itemId: string, title: string, barcode: string): Loan => ({
   dueDate: "2026-12-15",
   overdue: false,
   renewals: 0,
+  lost: false,
 });
 
 const prince = loan("1", "The Little Prince", "MO-0001");

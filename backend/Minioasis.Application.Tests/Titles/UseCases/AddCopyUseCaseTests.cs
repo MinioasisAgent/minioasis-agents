@@ -16,11 +16,11 @@ public sealed class AddCopyUseCaseTests
     [Fact]
     public async Task Sends_the_checked_copy_once_and_returns_the_copy_that_koha_created()
     {
-        var koha = new FakeTitleKoha { AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486", null)) };
+        var koha = new FakeTitleKoha { AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", "851.486", null, null)) };
 
         var result = await AddAsync(koha, TitleRequests.Copy("42", " B000123 ", " 851.486 "));
 
-        Assert.Equal(new CopyCreatedResponse("17", "B000123", "851.486", null), result.Value);
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", "851.486", null, null), result.Value);
         Assert.Equal(["addCopy"], koha.Calls);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Equal(("B000123", "851.486"), (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark));
@@ -31,14 +31,43 @@ public sealed class AddCopyUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, "Book Fair")),
+            AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, "Book Fair", null)),
         };
 
         var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: " book FAIR "));
 
-        Assert.Equal(new CopyCreatedResponse("17", "B000123", null, "Book Fair"), result.Value);
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", null, "Book Fair", null), result.Value);
         Assert.Equal(["findSource book FAIR", "addCopy"], koha.Calls);
         Assert.Equal("Book Fair", koha.SentCopy!.Source);
+    }
+
+    [Fact]
+    public async Task Rule_031_1_the_price_is_sent_and_the_answer_has_the_price_that_koha_holds()
+    {
+        var koha = new FakeTitleKoha { AddCopyResult = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null, 45.9m)) };
+
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123") with
+        {
+            Price = SubmittedNumber.Of(45.90m)
+        });
+
+        Assert.Equal(45.90m, koha.SentCopy!.Price);
+        Assert.Equal(new CopyCreatedResponse("17", "B000123", null, null, 45.9m), result.Value);
+    }
+
+    [Fact]
+    public async Task Rule_031_1_an_invalid_price_is_refused_before_the_source_list_is_read_and_nothing_is_written()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", source: "Book Fair") with
+        {
+            Price = SubmittedNumber.Of(1000000m)
+        });
+
+        Assert.Equal("titles.invalid_price", result.Error!.Definition.Code);
+        Assert.Equal("titles.add_copy", result.Error.Operation);
+        Assert.Empty(koha.Calls);
     }
 
     [Fact]

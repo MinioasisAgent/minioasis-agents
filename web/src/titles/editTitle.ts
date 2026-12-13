@@ -6,6 +6,7 @@ import {
   bindings,
   copyProblems,
   titleListsState,
+  type CopyProblems,
   type TitleFormValues,
 } from "./titleForm";
 
@@ -126,12 +127,13 @@ export const changesMayNotHaveBeenSavedText =
 /** The message of an empty Barcode when a copy is edited (step 4). */
 export const scanOrTypeBarcodeMessage = "Scan or type a barcode.";
 
-/** The problems of a copy that staff edit (step 4): those of brief 013, rule 6, with the message of step 4 for an empty Barcode. */
+/** The problems of a copy that staff edit (step 4): those of brief 013, rule 6, and of the price, with the message of step 4 for an empty Barcode. */
 export function copyEditProblems(
   barcode: string,
   shelfMark: string,
-): { barcode?: string; shelfMark?: string } {
-  const problems = copyProblems(barcode, shelfMark);
+  price: string,
+): CopyProblems {
+  const problems = copyProblems(barcode, shelfMark, price);
   if (problems.barcode === requiredMessage) {
     problems.barcode = scanOrTypeBarcodeMessage;
   }

@@ -26,6 +26,31 @@ public sealed class UpdateCopyUseCaseTests
     }
 
     [Fact]
+    public async Task Rule_031_1_the_price_is_sent_and_a_copy_saved_without_a_price_is_sent_without_one()
+    {
+        var priced = new FakeTitleKoha();
+        var none = new FakeTitleKoha();
+
+        await UpdateAsync(priced, "42", "17", "B1", price: 45.9m);
+        await UpdateAsync(none, "42", "17", "B1");
+
+        Assert.Equal(45.9m, priced.SentCopy!.Price);
+        Assert.Null(none.SentCopy!.Price);
+        Assert.Equal(["updateCopy"], none.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_031_1_an_invalid_price_is_refused_without_calling_koha()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await UpdateAsync(koha, "42", "17", "B1", source: "Book Fair", price: 0.001m);
+
+        AssertError(result, "titles.invalid_price");
+        Assert.Empty(koha.Calls);
+    }
+
+    [Fact]
     public async Task Rule_5_an_empty_shelf_mark_is_sent_as_none()
     {
         var koha = new FakeTitleKoha();
@@ -208,9 +233,15 @@ public sealed class UpdateCopyUseCaseTests
         string copyId,
         string barcode,
         string? shelfMark = null,
-        string? source = null) =>
+        string? source = null,
+        decimal? price = null) =>
         new UpdateCopyUseCase(koha, koha).ExecuteAsync(
-            new UpdateCopyRequest(copyId, TitleRequests.Copy(id, barcode, shelfMark, source)),
+            new UpdateCopyRequest(
+                copyId,
+                TitleRequests.Copy(id, barcode, shelfMark, source) with
+                {
+                    Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
+                }),
             TestContext.Current.CancellationToken);
 
     private static void AssertError(ApplicationResult<CopyChangedResponse> result, string code)

@@ -40,7 +40,7 @@ public sealed class LoanEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "itemId": "232", "bibliographicRecordId": "233", "barcode": "MO-0001", "title": "The Little Prince",
-                  "checkoutDate": "2026-12-09", "dueDate": "2099-12-23", "overdue": false, "renewals": 0 }
+                  "checkoutDate": "2026-12-09", "dueDate": "2099-12-23", "overdue": false, "renewals": 0, "lost": false }
                 """),
             body), body?.ToJsonString());
         Assert.Equal(42, koha.LastPatronId!.Value);
@@ -69,9 +69,9 @@ public sealed class LoanEndpointsTests
                 {
                   "loans": [
                     { "itemId": "300", "bibliographicRecordId": "301", "barcode": "MO-0001", "title": "The Little Prince",
-                      "checkoutDate": "2099-01-02", "dueDate": "2099-01-16", "overdue": false, "renewals": 2 },
+                      "checkoutDate": "2099-01-02", "dueDate": "2099-01-16", "overdue": false, "renewals": 2, "lost": false },
                     { "itemId": "232", "bibliographicRecordId": "233", "barcode": null, "title": null,
-                      "checkoutDate": "2020-01-01", "dueDate": "2020-01-15", "overdue": true, "renewals": 0 }
+                      "checkoutDate": "2020-01-01", "dueDate": "2020-01-15", "overdue": true, "renewals": 0, "lost": false }
                   ],
                   "renewalsAllowed": 2
                 }

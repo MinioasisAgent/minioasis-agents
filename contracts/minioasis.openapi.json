@@ -721,7 +721,7 @@
       "get": {
         "operationId": "listPatronLoans",
         "summary": "List the books a patron has on loan",
-        "description": "Brief 007. Reads the patron's current loans from Koha in one call. Returned loans are not listed.",
+        "description": "Briefs 007 and 031. Reads the patron's current loans from Koha in one call. Returned loans are not listed. For each late loan it also reads the item's price and, when the item has a price, the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -3272,7 +3272,7 @@
       "get": {
         "operationId": "getTitle",
         "summary": "Get a title and its copies",
-        "description": "Briefs 013 and 027. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).",
+        "description": "Briefs 013, 027, and 031. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8). For each copy on loan whose due date has passed and that has a price, it also reads the patron's category and makes the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5). No patron data is added to the answer.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -3721,7 +3721,7 @@
       "post": {
         "operationId": "addCopy",
         "summary": "Add a copy to a title",
-        "description": "Briefs 013 and 026. When a source is given, reads Koha's source list to find the entry with that name. Then creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID, with the source as the item's acquisition_source. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.",
+        "description": "Briefs 013, 026, and 031. When a source is given, reads Koha's source list to find the entry with that name. Then creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID, with the source as the item's acquisition_source and the price as its replacement_price. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -3770,7 +3770,7 @@
             }
           },
           "400": {
-            "description": "The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. Only when every field has passed is Koha asked whether the source is in the source list; otherwise the code is titles.invalid_source, title \"Invalid source\", detail \"Choose a source from the list.\"",
+            "description": "The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. Only when every field has passed is Koha asked whether the source is in the source list; otherwise the code is titles.invalid_source, title \"Invalid source\", detail \"Choose a source from the list.\" A price that breaks brief 031, rule 1 gives titles.invalid_price, title \"Invalid price\", detail \"The price must be from 0.01 to 999999.99, with at most two decimals.\"",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3794,7 +3794,8 @@
                             "titles.invalid_request",
                             "titles.invalid_barcode",
                             "titles.invalid_shelf_mark",
-                            "titles.invalid_source"
+                            "titles.invalid_source",
+                            "titles.invalid_price"
                           ]
                         }
                       }
@@ -3904,8 +3905,8 @@
     "/api/v1/titles/{id}/copies/{copyId}": {
       "put": {
         "operationId": "updateCopy",
-        "summary": "Change a copy's barcode, shelf mark, and source",
-        "description": "Briefs 014 and 026. When a source is given, reads the copy, and reads Koha's source list when the source differs from the copy's. Then sends only the barcode, the shelf mark, and the source (acquisition_source, null for no source) to Koha, which keeps every other value of the copy. Sending the same body again is safe.",
+        "summary": "Change a copy's barcode, shelf mark, source, and price",
+        "description": "Briefs 014, 026, and 031. When a source is given, reads the copy, and reads Koha's source list when the source differs from the copy's. Then sends only the barcode, the shelf mark, the source (acquisition_source, null for no source), and the price (replacement_price, null for no price) to Koha, which keeps every other value of the copy. Sending the same body again is safe.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -3951,7 +3952,7 @@
             "description": "The copy holds the new values."
           },
           "400": {
-            "description": "An id or a field is not valid. The ids are checked first, then the fields in the order of the properties of NewCopy. Only when every field has passed is a source that differs from the copy's compared with the source list; otherwise the code is titles.invalid_source, title \"Invalid source\", detail \"Choose a source from the list.\"",
+            "description": "An id or a field is not valid. The ids are checked first, then the fields in the order of the properties of NewCopy. Only when every field has passed is a source that differs from the copy's compared with the source list; otherwise the code is titles.invalid_source, title \"Invalid source\", detail \"Choose a source from the list.\" A price that breaks brief 031, rule 1 gives titles.invalid_price, title \"Invalid price\", detail \"The price must be from 0.01 to 999999.99, with at most two decimals.\"",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3976,7 +3977,8 @@
                             "titles.invalid_request",
                             "titles.invalid_barcode",
                             "titles.invalid_shelf_mark",
-                            "titles.invalid_source"
+                            "titles.invalid_source",
+                            "titles.invalid_price"
                           ]
                         }
                       }
@@ -4221,6 +4223,330 @@
                             "titles.copy_reserved",
                             "titles.copy_not_removed"
                           ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Copy on loan",
+                  "detail": "This copy is on loan. Return it first.",
+                  "code": "titles.copy_on_loan",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/titles/{id}/copies/{copyId}/lost": {
+      "post": {
+        "operationId": "markCopyLost",
+        "summary": "Mark a copy as lost",
+        "description": "Brief 031. Reads the title's items with their statuses to find the copy, then sets the item's lost_status to 1 in Koha. Refuses a copy on loan (rule 2). A copy that is already lost gets 204, and nothing is written. The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "copyId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "17"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The copy is lost in Koha."
+          },
+          "400": {
+            "description": "An id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_identifier",
+                            "titles.invalid_copy_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid copy identifier",
+                  "detail": "The copy identifier must be a valid positive identifier.",
+                  "code": "titles.invalid_copy_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no such title, or the title has no copy with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.copy_not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Copy not found",
+                  "detail": "No copy was found with identifier 17.",
+                  "code": "titles.copy_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The copy is on loan (brief 031, rules 2 and 3). Nothing was written.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "const": "titles.copy_on_loan"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "Copy on loan",
+                  "detail": "This copy is on loan. Return it first.",
+                  "code": "titles.copy_on_loan",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "markCopyFound",
+        "summary": "Mark a lost copy as found",
+        "description": "Brief 031. Reads the title's items with their statuses to find the copy, then sets the item's lost_status to 0 in Koha. Refuses a copy on loan (rule 3). A copy that is not lost gets 204, and nothing is written. The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "copyId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "17"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The copy is not lost in Koha."
+          },
+          "400": {
+            "description": "An id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_identifier",
+                            "titles.invalid_copy_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid copy identifier",
+                  "detail": "The copy identifier must be a valid positive identifier.",
+                  "code": "titles.invalid_copy_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no such title, or the title has no copy with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.copy_not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Copy not found",
+                  "detail": "No copy was found with identifier 17.",
+                  "code": "titles.copy_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The copy is on loan (brief 031, rules 2 and 3). Nothing was written.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "const": "titles.copy_on_loan"
                         }
                       }
                     }
@@ -4976,7 +5302,7 @@
       "get": {
         "operationId": "getPatronFines",
         "summary": "Show what a patron owes, and an estimate for late books",
-        "description": "Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. Writes nothing.",
+        "description": "Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. For each late loan it also reads the item's price, which limits the estimate (brief 031, rule 6). Writes nothing.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -8434,7 +8760,8 @@
           "checkoutDate",
           "dueDate",
           "overdue",
-          "renewals"
+          "renewals",
+          "lost"
         ],
         "properties": {
           "itemId": {
@@ -8480,6 +8807,10 @@
             "type": "integer",
             "minimum": 0,
             "description": "How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9)."
+          },
+          "lost": {
+            "type": "boolean",
+            "description": "True when the copy counts as lost: its due date has passed, it has a price above 0, and its fine estimate, without overduefinescap and without the limit of brief 031, rule 6, is equal to or above that price (brief 031, rule 5). Nothing is written to Koha."
           }
         }
       },
@@ -8999,6 +9330,13 @@
               "null"
             ],
             "description": "Where the library got the copy: the name of an entry of the source list, compared without regard to letter case (brief 026, part 3, rule 5). Missing, null, or empty after trimming means no source; updateCopy then clears the copy's source in Koha. updateCopy also accepts the source that the copy holds now, even when it is not in the list. The backend writes the entry's name as Koha holds it."
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The price of the copy: Koha's replacement_price of the item (brief 031, rule 1). From 0.01 to 999999.99 with at most two decimals. Missing or null means no price; updateCopy then clears the copy's price in Koha. Otherwise the backend returns 400 with the code titles.invalid_price."
           }
         }
       },
@@ -9009,7 +9347,8 @@
           "id",
           "barcode",
           "shelfMark",
-          "source"
+          "source",
+          "price"
         ],
         "properties": {
           "id": {
@@ -9036,6 +9375,13 @@
               "null"
             ],
             "description": "Koha's acquisition_source of the item, or null (brief 026)."
+          },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1)."
           }
         }
       },
@@ -9047,6 +9393,7 @@
           "barcode",
           "shelfMark",
           "source",
+          "price",
           "status",
           "checkoutCount",
           "lastCheckout"
@@ -9077,9 +9424,16 @@
             ],
             "description": "Koha's acquisition_source of the item, or null (brief 026)."
           },
+          "price": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1)."
+          },
           "status": {
             "type": "array",
-            "description": "Koha's statuses of the item, its _status, unchanged and in Koha's order, such as [\"checked_out\", \"on_hold\"] (brief 027, rule 1). The frontend chooses the words.",
+            "description": "Koha's statuses of the item, its _status, in Koha's order, such as [\"checked_out\", \"on_hold\"] (brief 027, rule 1). When a copy on loan counts as lost (brief 031, rule 5) and Koha's statuses do not hold \"lost\", the backend adds \"lost\" at the end. The frontend chooses the words.",
             "items": {
               "type": "string"
             }
@@ -9229,7 +9583,7 @@
           "estimatedFine": {
             "type": "number",
             "minimum": 0,
-            "description": "The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. Rounded to two decimal places."
+            "description": "The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. At most the copy's price when the price is above 0 and the effective rule cap_fine_to_replacement_price of the patron's category is on (brief 031, rule 6). Rounded to two decimal places."
           }
         }
       },

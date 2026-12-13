@@ -24,7 +24,8 @@ internal static class KohaLoanJson
     /// <summary>
     /// An item with a positive <c>item_id</c>. The barcode is its <c>external_id</c>; the title and the number of the
     /// title come from the embedded <c>biblio</c>, and are <c>null</c> when Koha embeds none. A barcode or a title that
-    /// is missing, empty, or not a string is <c>null</c>. Anything that is not such an item is <c>null</c>.
+    /// is missing, empty, or not a string is <c>null</c>. The price is read as <see cref="TryReadPrice"/> reads it.
+    /// Anything that is not such an item is <c>null</c>.
     /// </summary>
     public static KohaLoanItem? ReadItem(JsonElement item)
     {
@@ -39,6 +40,11 @@ internal static class KohaLoanJson
             return null;
         }
 
+        if (!TryReadPrice(properties, out var price))
+        {
+            return null;
+        }
+
         var biblio = properties.TryGetValue("biblio", out var embedded) && embedded.ValueKind == JsonValueKind.Object
             ? ReadableJson.Properties(embedded)
             : null;
@@ -46,7 +52,8 @@ internal static class KohaLoanJson
             itemId,
             biblio is null ? null : PositiveNumber(biblio, "biblio_id"),
             TextOrNull(properties, "external_id"),
-            biblio is null ? null : TextOrNull(biblio, "title"));
+            biblio is null ? null : TextOrNull(biblio, "title"),
+            price);
     }
 
     /// <summary>
@@ -64,7 +71,7 @@ internal static class KohaLoanJson
             && DateTime(checkout, "checkout_date") is { } checkedOutAt
             && DateTime(checkout, "due_date") is { } dueAt
             && RenewalsCount(checkout) is { } renewals
-                ? new CurrentLoan(loanId, item.ItemId, item.BibliographicRecordId, item.Barcode, item.Title, checkedOutAt, dueAt, renewals)
+                ? new CurrentLoan(loanId, item.ItemId, item.BibliographicRecordId, item.Barcode, item.Title, checkedOutAt, dueAt, renewals, item.Price)
                 : null;
     }
 
@@ -89,6 +96,30 @@ internal static class KohaLoanJson
         && DateTimeOffset.TryParseExact(text, DateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value)
             ? value
             : null;
+
+    /// <summary>
+    /// The item's <c>replacement_price</c>, its price (brief 031, rule 1): a JSON number above 0, such as <c>45.9</c>
+    /// (test Koha, 26.11, 2026-12-13). A missing property, <c>null</c>, and a number of 0 or less are no price
+    /// (<c>null</c>). Any other value is not valid.
+    /// </summary>
+    public static bool TryReadPrice(IReadOnlyDictionary<string, JsonElement> item, out decimal? price)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        price = null;
+        if (!item.TryGetValue("replacement_price", out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out var number))
+        {
+            return false;
+        }
+
+        price = number > 0 ? number : null;
+        return true;
+    }
 
     /// <summary>Whether a 404 answer's <c>error_code</c> is <c>not_found</c>.</summary>
     public static bool IsNotFound(JsonDocument? error) =>

@@ -13,14 +13,15 @@ namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
 /// The gateways that editing and removing titles and copies use (brief 014), answering with what the test sets and
-/// recording each call. The two lists come from <see cref="FakeTitleGateways"/>.
+/// recording each call, and the gateway of marking a copy as lost or found (brief 031). The two lists come from <see cref="FakeTitleGateways"/>.
 /// </summary>
 internal sealed class FakeTitleEditGateways :
     IUpdateTitleGateway,
     IDeleteTitleGateway,
     IUpdateCopyGateway,
     IDeleteCopyGateway,
-    IGetItemGateway
+    IGetItemGateway,
+    ICopyLostGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
 
@@ -47,6 +48,10 @@ internal sealed class FakeTitleEditGateways :
     public DeleteCopyOutcome DeleteCopyResult { get; set; } = DeleteCopyOutcome.Deleted;
 
     public CopySourceGatewayResult CopySourceResult { get; set; } = CopySourceGatewayResult.Found(null);
+
+    public CopyStatusGatewayResult CopyStatusResult { get; set; } = CopyStatusGatewayResult.Found(["available"]);
+
+    public SetCopyLostOutcome SetCopyLostResult { get; set; } = SetCopyLostOutcome.Changed;
 
     /// <summary>Every call with the numbers it was given, in order; empty when Koha was not called.</summary>
     public IReadOnlyList<string> Calls => [.. calls];
@@ -127,5 +132,17 @@ internal sealed class FakeTitleEditGateways :
     {
         calls.Enqueue($"deleteCopy {copyId}");
         return Task.FromResult(DeleteCopyResult);
+    }
+
+    public Task<CopyStatusGatewayResult> ReadCopyStatusAsync(TitleId titleId, ItemId copyId, CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"readCopyStatus {titleId} {copyId}");
+        return Task.FromResult(CopyStatusResult);
+    }
+
+    public Task<SetCopyLostOutcome> SetCopyLostAsync(TitleId titleId, ItemId copyId, bool lost, CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"setCopyLost {titleId} {copyId} {(lost ? "lost" : "found")}");
+        return Task.FromResult(SetCopyLostResult);
     }
 }

@@ -297,12 +297,16 @@ export function TitleForm({
         copies: changeRow(current.copies, key, part, value),
       }),
       // A copy row that is not empty needs its barcode, so a change of its
-      // Barcode or Shelf mark shows the messages of both. A row that holds
-      // only a source is ignored (brief 026, part 2, step 7), so a change of
-      // the source shows no message.
+      // Barcode, Shelf mark, or Price shows the messages of all three. A row
+      // that holds only a source is ignored (brief 026, part 2, step 7), so a
+      // change of the source shows no message.
       part === "source"
         ? []
-        : [copyField(key, "barcode"), copyField(key, "shelfMark")],
+        : [
+            copyField(key, "barcode"),
+            copyField(key, "shelfMark"),
+            copyField(key, "price"),
+          ],
     );
   };
 
@@ -471,6 +475,23 @@ export function TitleForm({
                       }}
                     />,
                   )}
+                  priceField={fieldBox(
+                    copyField(row.key, "price"),
+                    <Input
+                      type="text"
+                      autoComplete="off"
+                      inputMode="decimal"
+                      aria-label={`Price of copy ${String(index + 1)}`}
+                      className="w-32 max-w-full"
+                      value={row.price}
+                      readOnly={sending}
+                      onChange={(event) => {
+                        setRow(row.key, "price", event.target.value);
+                      }}
+                      onKeyDown={keepEnterInCopyRow}
+                      {...marks(copyField(row.key, "price"))}
+                    />,
+                  )}
                 />
               ))}
             </TableBody>
@@ -503,12 +524,15 @@ const copyFormColumns: TableColumn[] = [
   { key: "barcode", header: "Barcode" },
   { key: "shelfMark", header: "Shelf mark" },
   { key: "source", header: "Source" },
+  // Brief 031, part 2, step 1.
+  { key: "price", header: "Price" },
   { key: "status", header: "Status" },
 ];
 
 /**
  * One row of the section "Copies" (brief 019, part 2, steps 1, 3, 4, and 7,
- * with the source of brief 026, part 2, step 7).
+ * with the source of brief 026, part 2, step 7, and the price of brief 031,
+ * part 2, step 1).
  * A saved row is read-only and shows "Saved" in green. A refused row has a
  * light red background, and its Status gives the reason in red.
  */
@@ -520,6 +544,7 @@ function CopyFormRow({
   barcodeField,
   shelfMarkField,
   sourceField,
+  priceField,
 }: {
   row: CopyRow;
   number: number;
@@ -528,6 +553,7 @@ function CopyFormRow({
   barcodeField: ReactNode;
   shelfMarkField: ReactNode;
   sourceField: ReactNode;
+  priceField: ReactNode;
 }) {
   const { status } = row;
   return (
@@ -556,6 +582,7 @@ function CopyFormRow({
           <TableCell>{row.barcode.trim()}</TableCell>
           <TableCell>{row.shelfMark.trim()}</TableCell>
           <TableCell>{row.source}</TableCell>
+          <TableCell>{row.price.trim()}</TableCell>
           <TableCell className="text-success">Saved</TableCell>
         </>
       ) : (
@@ -569,6 +596,9 @@ function CopyFormRow({
           </TableCell>
           <TableCell className="align-top whitespace-normal">
             {sourceField}
+          </TableCell>
+          <TableCell className="align-top whitespace-normal">
+            {priceField}
           </TableCell>
           <TableCell className="pt-3.5 align-top whitespace-normal text-destructive">
             {status.kind === "refused" ? status.reason : ""}

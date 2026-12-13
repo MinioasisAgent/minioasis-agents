@@ -19,7 +19,7 @@ using Xunit;
 namespace Minioasis.Api.Tests.Titles.Endpoints;
 
 /// <summary>
-/// The four routes of brief 014 through the real endpoints, mapper, and use cases, with only the gateways replaced
+/// The four routes of brief 014 and the two of brief 031 through the real endpoints, mapper, and use cases, with only the gateways replaced
 /// (TS-005).
 /// </summary>
 public sealed class TitleEditEndpointsTests
@@ -201,6 +201,120 @@ public sealed class TitleEditEndpointsTests
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, code, title, detail);
     }
 
+    [Fact]
+    public async Task Rule_031_1_an_edit_of_a_copy_with_a_price_sends_it_to_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2","price":45.9}""");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(45.9m, host.Edit.SentCopy!.Price);
+    }
+
+    [Fact]
+    public async Task Rule_031_1_an_edit_of_a_copy_with_a_null_price_sends_no_price_to_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2","price":null}""");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["updateCopy 42 17"], host.Edit.Calls);
+        Assert.Null(host.Edit.SentCopy!.Price);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("45.905")]
+    [InlineData("1000000")]
+    [InlineData("-1")]
+    [InlineData("1e400")]
+    public async Task Rule_031_1_an_invalid_price_answers_400_with_its_text_without_calling_koha(string price)
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", $$"""{"barcode":"B2","price":{{price}}}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "titles.invalid_price",
+            "Invalid price",
+            "The price must be from 0.01 to 999999.99, with at most two decimals.");
+        Assert.Empty(host.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_031_1_a_price_that_is_not_a_number_is_an_invalid_request()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2","price":"45.90"}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("titles.invalid_request", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Empty(host.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_031_2_marks_a_copy_lost_answers_204_and_both_route_values_reach_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Post, "/api/v1/titles/42/copies/17/lost");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["readCopyStatus 42 17", "setCopyLost 42 17 lost"], host.Edit.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_031_3_marks_a_copy_found_answers_204_and_both_route_values_reach_koha()
+    {
+        var host = new Gateways();
+        host.Edit.CopyStatusResult = CopyStatusGatewayResult.Found(["lost"]);
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42/copies/17/lost");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["readCopyStatus 42 17", "setCopyLost 42 17 found"], host.Edit.Calls);
+    }
+
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("DELETE")]
+    public async Task Rules_031_2_and_3_a_copy_on_loan_answers_409_with_its_text_and_nothing_is_written(string method)
+    {
+        var host = new Gateways();
+        host.Edit.CopyStatusResult = CopyStatusGatewayResult.Found(["checked_out", "lost"]);
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, new HttpMethod(method), "/api/v1/titles/42/copies/17/lost");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Return it first.");
+        Assert.Equal(["readCopyStatus 42 17"], host.Edit.Calls);
+    }
+
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("DELETE")]
+    public async Task Rule_031_4_a_copy_that_the_title_does_not_have_answers_404_with_its_number(string method)
+    {
+        var host = new Gateways();
+        host.Edit.CopyStatusResult = CopyStatusGatewayResult.Failed(ReadCopyOutcome.CopyNotFound);
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, new HttpMethod(method), "/api/v1/titles/42/copies/17/lost");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.NotFound, "titles.copy_not_found", "Copy not found", "No copy was found with identifier 17.");
+    }
+
     public static TheoryData<string, string, string> InvalidNumbers => new()
     {
         { "PUT", "/api/v1/titles/042", "titles.invalid_identifier" },
@@ -208,6 +322,8 @@ public sealed class TitleEditEndpointsTests
         { "PUT", "/api/v1/titles/x/copies/17", "titles.invalid_identifier" },
         { "DELETE", "/api/v1/titles/42/copies/2147483648", "titles.invalid_copy_identifier" },
         { "PUT", "/api/v1/titles/42/copies/017", "titles.invalid_copy_identifier" },
+        { "POST", "/api/v1/titles/x/copies/17/lost", "titles.invalid_identifier" },
+        { "DELETE", "/api/v1/titles/42/copies/0/lost", "titles.invalid_copy_identifier" },
     };
 
     [Theory]
@@ -230,7 +346,7 @@ public sealed class TitleEditEndpointsTests
     public static TheoryData<string, HttpStatusCode> KohaFailures()
     {
         var data = new TheoryData<string, HttpStatusCode>();
-        foreach (var route in new[] { "update title", "delete title", "update copy", "delete copy" })
+        foreach (var route in new[] { "update title", "delete title", "update copy", "delete copy", "mark lost", "mark found" })
         {
             data.Add(route, HttpStatusCode.InternalServerError);
             data.Add(route, HttpStatusCode.BadGateway);
@@ -255,8 +371,17 @@ public sealed class TitleEditEndpointsTests
         host.Edit.DeleteTitleResult = delete;
         host.Edit.UpdateCopyResult = copy;
         host.Edit.DeleteCopyResult = deleteCopy;
+        host.Edit.CopyStatusResult = CopyStatusGatewayResult.Found([route == "mark found" ? "lost" : "available"]);
+        host.Edit.SetCopyLostResult = status switch
+        {
+            HttpStatusCode.InternalServerError => SetCopyLostOutcome.AuthenticationFailed,
+            HttpStatusCode.BadGateway => SetCopyLostOutcome.InvalidResponse,
+            _ => SetCopyLostOutcome.Unavailable,
+        };
         var (method, path, body, operation) = route switch
         {
+            "mark lost" => (HttpMethod.Post, "/api/v1/titles/42/copies/17/lost", null, "titles.mark_copy_lost"),
+            "mark found" => (HttpMethod.Delete, "/api/v1/titles/42/copies/17/lost", null, "titles.mark_copy_found"),
             "update title" => (HttpMethod.Put, "/api/v1/titles/42", Title, "titles.update"),
             "delete title" => (HttpMethod.Delete, "/api/v1/titles/42", null, "titles.delete"),
             "update copy" => (HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B1"}""", "titles.update_copy"),
@@ -282,8 +407,10 @@ public sealed class TitleEditEndpointsTests
         using var deleted = await client.DeleteAsync("/api/v1/titles/42", cancellation);
         using var copy = await client.PutAsync("/api/v1/titles/42/copies/17", Json("""{"barcode":"B1"}"""), cancellation);
         using var deletedCopy = await client.DeleteAsync("/api/v1/titles/42/copies/17", cancellation);
+        using var lost = await client.PostAsync("/api/v1/titles/42/copies/17/lost", null, cancellation);
+        using var found = await client.DeleteAsync("/api/v1/titles/42/copies/17/lost", cancellation);
 
-        Assert.All([updated, deleted, copy, deletedCopy], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        Assert.All([updated, deleted, copy, deletedCopy, lost, found], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
         Assert.Empty(host.Calls);
     }
 
@@ -297,6 +424,7 @@ public sealed class TitleEditEndpointsTests
             services.RemoveAll<IUpdateCopyGateway>();
             services.RemoveAll<IDeleteCopyGateway>();
             services.RemoveAll<IGetItemGateway>();
+            services.RemoveAll<ICopyLostGateway>();
             services.RemoveAll<ICoverStorageGateway>();
             services.RemoveAll<IFindCatalogueEntryGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(host.Lists);
@@ -306,6 +434,7 @@ public sealed class TitleEditEndpointsTests
             services.AddSingleton<IUpdateCopyGateway>(host.Edit);
             services.AddSingleton<IDeleteCopyGateway>(host.Edit);
             services.AddSingleton<IGetItemGateway>(host.Edit);
+            services.AddSingleton<ICopyLostGateway>(host.Edit);
             services.AddSingleton<ICoverStorageGateway>(host.Covers);
             services.AddSingleton<IFindCatalogueEntryGateway>(host.Lists);
         });

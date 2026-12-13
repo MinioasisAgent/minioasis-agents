@@ -62,6 +62,27 @@ public sealed class KohaListPatronLoansAdapterTests
         Assert.Equal(3, loan.Renewals);
     }
 
+    /// <summary>Koha writes <c>replacement_price</c> as a number, such as 45.9, or <c>null</c> (test Koha, 26.11, 2026-12-13).</summary>
+    [Fact]
+    public async Task Rule_031_1_each_loan_carries_the_items_price_and_none_for_null_0_or_a_missing_price()
+    {
+        var priced = KohaLoans.Item(1);
+        priced["replacement_price"] = 45.9;
+        var empty = KohaLoans.Item(2);
+        empty["replacement_price"] = null;
+        var zero = KohaLoans.Item(3);
+        zero["replacement_price"] = 0;
+        using var host = new KohaTestHost(api: Answer(() => Checkouts(
+            Checkout(priced.DeepClone().AsObject()),
+            Checkout(empty.DeepClone().AsObject()),
+            Checkout(zero.DeepClone().AsObject()),
+            Checkout(KohaLoans.Item(4)))));
+
+        var result = await ListAsync(host, 42);
+
+        Assert.Equal([45.9m, null, null, null], result.Loans!.Select(loan => loan.Price));
+    }
+
     [Fact]
     public async Task An_item_without_its_bibliographic_record_has_no_title_and_no_title_number()
     {
@@ -114,6 +135,7 @@ public sealed class KohaListPatronLoansAdapterTests
         { "renewal count null", Unusable(checkout => checkout["renewals_count"] = null) },
         { "renewal count negative", Unusable(checkout => checkout["renewals_count"] = -1) },
         { "renewal count a string", Unusable(checkout => checkout["renewals_count"] = "1") },
+        { "price a string", Unusable(checkout => checkout["item"]!["replacement_price"] = "45.90") },
     };
 
     [Theory]

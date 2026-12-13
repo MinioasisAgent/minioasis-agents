@@ -14,7 +14,7 @@ internal sealed class FakeFineEstimateGateway : IFineEstimateGateway
     {
         get; set;
     } =
-        FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 0m));
+        FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 0m, false));
 
     public FinesGatewayResult<bool> IncludeGrace { get; set; } = FinesGatewayResult<bool>.Read(true);
 

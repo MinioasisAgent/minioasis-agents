@@ -28,7 +28,8 @@ export function isLoan(data: unknown): data is Loan {
     typeof data.checkoutDate === "string" &&
     typeof data.dueDate === "string" &&
     typeof data.overdue === "boolean" &&
-    typeof data.renewals === "number"
+    typeof data.renewals === "number" &&
+    typeof data.lost === "boolean"
   );
 }
 

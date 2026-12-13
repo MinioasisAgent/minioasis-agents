@@ -63,6 +63,49 @@ public sealed class KohaAddCopyAdapterTests
     }
 
     [Fact]
+    public async Task Rule_031_1_a_copy_with_a_price_is_sent_with_it_as_the_replacement_price()
+    {
+        using var host = new KohaTestHost(api: Answer(Created));
+
+        await AddAsync(host, KohaTitles.Copy("B1", price: 45.90m));
+
+        var body = JsonNode.Parse(Assert.Single(host.Api.Requests).Body!);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""
+                { "external_id": "B1", "replacement_price": 45.9,
+                  "home_library_id": "MAIN", "holding_library_id": "MAIN" }
+                """),
+            body), body?.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(0.01)]
+    [InlineData(999999.99)]
+    [InlineData(12.3)]
+    public async Task Rule_031_1_every_price_is_sent_exactly(double expected)
+    {
+        using var host = new KohaTestHost(api: Answer(Created));
+
+        await AddAsync(host, KohaTitles.Copy("B1", price: (decimal)expected));
+
+        var body = JsonNode.Parse(Assert.Single(host.Api.Requests).Body!)!;
+        Assert.Equal((decimal)expected, decimal.Parse(body["replacement_price"]!.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData(45.9, 45.9)]
+    [InlineData(0.0, null)]
+    [InlineData(null, null)]
+    public async Task Rule_031_1_a_201_has_kohas_replacement_price_and_none_for_0_or_null(double? price, double? expected)
+    {
+        using var host = new KohaTestHost(api: Answer(() => Item(17, "B1", null, price: price)));
+
+        var result = await AddAsync(host, KohaTitles.Copy("B1"));
+
+        Assert.Equal((decimal?)expected, result.Copy!.Price);
+    }
+
+    [Fact]
     public async Task Rule_013_10_a_201_is_the_copy_that_koha_created()
     {
         using var host = new KohaTestHost(api: Answer(() => Item(17, "B000123", null, source: "Book Fair")));
@@ -70,7 +113,7 @@ public sealed class KohaAddCopyAdapterTests
         var result = await AddAsync(host, KohaTitles.Copy("B000123"));
 
         Assert.True(result.IsAdded);
-        Assert.Equal(new StoredCopy(17, "B000123", null, "Book Fair"), result.Copy);
+        Assert.Equal(new StoredCopy(17, "B000123", null, "Book Fair", null), result.Copy);
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>, AddCopyOutcome> KohaAnswers => new()
@@ -200,7 +243,8 @@ public sealed class KohaAddCopyAdapterTests
         string? barcode,
         string? callNumber,
         HttpStatusCode status = HttpStatusCode.Created,
-        string? source = null) =>
+        string? source = null,
+        double? price = null) =>
         KohaResponses.Json(status, new JsonObject
         {
             ["acquisition_date"] = "2026-12-10",
@@ -220,6 +264,7 @@ public sealed class KohaAddCopyAdapterTests
             ["last_seen_date"] = "2026-12-10T00:17:24+08:00",
             ["lost_status"] = 0,
             ["not_for_loan_status"] = 0,
+            ["replacement_price"] = price,
             ["replacement_price_date"] = "2026-12-10",
             ["timestamp"] = "2026-12-10T00:17:24+08:00",
             ["withdrawn"] = 0,

@@ -77,7 +77,7 @@ internal sealed class FakeFinesGateways :
         get; private set;
     }
 
-    public static CurrentLoan Loan(int itemId, string dueAt) => new(
+    public static CurrentLoan Loan(int itemId, string dueAt, decimal? price = null) => new(
         LoanId.TryCreate(itemId + 5000, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(itemId)),
         ItemId.TryCreate(itemId, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(itemId)),
         itemId + 1,
@@ -85,7 +85,8 @@ internal sealed class FakeFinesGateways :
         "The Little Prince",
         DateTimeOffset.Parse("2020-01-01T10:00:00+08:00", CultureInfo.InvariantCulture),
         DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture),
-        0);
+        0,
+        price);
 
     public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, GetPatronGatewayResult.Found(new GetPatronResponse(
@@ -123,7 +124,7 @@ internal sealed class FakeFinesGateways :
         Record(patronId, ListPatronLoansGatewayResult.Listed(Loans));
 
     public Task<FinesGatewayResult<OverdueFineRules>> ReadFineRulesAsync(string categoryCode, CancellationToken cancellationToken) =>
-        Record(null, FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 2m)));
+        Record(null, FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 2m, false)));
 
     public Task<FinesGatewayResult<bool>> ReadFinesIncludeGracePeriodAsync(CancellationToken cancellationToken) =>
         Record(null, FinesGatewayResult<bool>.Read(true));
