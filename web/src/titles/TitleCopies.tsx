@@ -19,6 +19,7 @@ import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody } from "@/components/ui/table";
+import type { ListValue } from "@/catalogueLists/answers";
 import type { Copy } from "./answers";
 import { CopyListRow } from "./CopyListRow";
 import {
@@ -338,7 +339,8 @@ type CopyField = "barcode" | "shelfMark" | "price";
 
 /**
  * The form "Add a copy" (brief 013, part 2, step 10), with the Source box of
- * brief 026, part 2, step 8, and the Price field of brief 031, part 2,
+ * brief 026, part 2, step 8, which can add a source (brief 032, part 2,
+ * step 4), and the Price field of brief 031, part 2,
  * step 1. After a copy is added, Barcode and Shelf mark empty, and the form
  * keeps the chosen source and the price, so that staff can scan the next copy
  * of the same purchase at once.
@@ -352,12 +354,12 @@ function AddCopyForm({
 }) {
   const headingId = useId();
   const formId = useId();
-  const [values, setValues] = useState({
-    barcode: "",
-    shelfMark: "",
-    source: "",
-    price: "",
-  });
+  const [values, setValues] = useState<{
+    barcode: string;
+    shelfMark: string;
+    source: ListValue | null;
+    price: string;
+  }>({ barcode: "", shelfMark: "", source: null, price: "" });
   // The fields that staff have changed, which show their messages (FE-007).
   const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
     () => new Set(),
@@ -490,9 +492,9 @@ function AddCopyForm({
             list="sources"
             value={values.source}
             readOnly={sending}
-            onChange={(name) => {
+            onChange={(source) => {
               if (!sendingNow.current) {
-                setValues((current) => ({ ...current, source: name }));
+                setValues((current) => ({ ...current, source }));
               }
             }}
             input={{

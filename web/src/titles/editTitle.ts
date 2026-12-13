@@ -43,7 +43,7 @@ export function choicesWithHeldValue(
   return [...list, { id: held, name: `${held} (not in the list)` }];
 }
 
-/** The three lists of the edit form, each with the title's own value if it is not in the list. */
+/** The three lists of the edit form, each with the title's own values that are not in the list. */
 export interface EditTitleChoices {
   materialTypes: Choice[];
   languages: Choice[];
@@ -57,23 +57,35 @@ export function editTitleChoices(
 ): EditTitleChoices {
   return {
     materialTypes: choicesWithHeldValue(materialTypes, title.materialType?.id),
-    languages: choicesWithHeldValue(languages, title.language?.id),
+    // Each language of the title that is not in the list (brief 032,
+    // part 2, step 3).
+    languages: title.languages.reduce<Choice[]>(
+      (choices, language) => choicesWithHeldValue(choices, language.id),
+      [...languages],
+    ),
     bindings: choicesWithHeldValue(bindings, title.binding),
   };
 }
 
-/** The form filled in with the title's values (step 1). The edit form has no copy rows. */
+/**
+ * The form filled in with the title's values (step 1). A title without an
+ * ISBN opens with "This book has no ISBN" ticked (brief 032, part 2, step 2).
+ * The edit form has no copy rows.
+ */
 export function formValuesOfTitle(title: TitleRecord): TitleFormValues {
   const text = (value: string | null | undefined) => value ?? "";
   return {
     title: text(title.title),
     materialTypeId: text(title.materialType?.id),
     isbn: text(title.isbn),
+    noIsbn: text(title.isbn).trim() === "",
     classMark: text(title.classMark),
     author: text(title.author),
-    publisher: text(title.publisher),
+    publisher: title.publisher,
+    series: title.series,
     subject: text(title.subject),
-    languageId: text(title.language?.id),
+    languageIds: title.languages.map((language) => language.id),
+    tags: title.tags,
     binding: text(title.binding),
     copies: [],
   };

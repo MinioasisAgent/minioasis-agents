@@ -1,4 +1,5 @@
 import type { components } from "@/api/generated/schema";
+import { isListValue } from "@/catalogueLists/answers";
 
 /**
  * The API's types for titles and copies (FE-005), and the checks that an
@@ -31,6 +32,10 @@ function isTextOrNull(value: unknown): value is string | null {
 
 function isCount(value: unknown): value is number {
   return Number.isInteger(value);
+}
+
+function isListValueOrNull(value: unknown): boolean {
+  return value === null || isListValue(value);
 }
 
 function isId(value: unknown): value is string {
@@ -89,7 +94,7 @@ export function isAddedCopy(data: unknown): data is AddedCopy {
     isId(data.id) &&
     isTextOrNull(data.barcode) &&
     isTextOrNull(data.shelfMark) &&
-    isTextOrNull(data.source) &&
+    isListValueOrNull(data.source) &&
     (typeof data.price === "number" || data.price === null)
   );
 }
@@ -115,9 +120,13 @@ export function isTitleRecord(data: unknown): data is TitleRecord {
     isTextOrNull(data.isbn) &&
     isTextOrNull(data.classMark) &&
     isTextOrNull(data.author) &&
-    isTextOrNull(data.publisher) &&
+    isListValueOrNull(data.publisher) &&
+    isListValueOrNull(data.series) &&
     isTextOrNull(data.subject) &&
-    (data.language === null || isCodeAndName(data.language)) &&
+    Array.isArray(data.languages) &&
+    data.languages.every(isCodeAndName) &&
+    Array.isArray(data.tags) &&
+    data.tags.every(isListValue) &&
     isTextOrNull(data.binding) &&
     isTextOrNull(data.lastModified) &&
     isCount(data.checkoutCount) &&

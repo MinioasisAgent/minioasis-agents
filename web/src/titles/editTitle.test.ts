@@ -49,8 +49,10 @@ const record: TitleRecord = {
   classMark: null,
   author: "羅智成",
   publisher: null,
+  series: null,
   subject: "",
-  language: chinese,
+  languages: [chinese],
+  tags: [],
   binding: "thread-bound",
   lastModified: null,
   checkoutCount: 0,
@@ -98,10 +100,13 @@ test("the form is filled in with the title's values, and a value that Koha does 
     isbn: "9789570812345",
     classMark: "",
     author: "羅智成",
-    publisher: "",
+    publisher: null,
+    series: null,
     subject: "",
-    languageId: "chi",
+    languageIds: ["chi"],
+    tags: [],
     binding: "thread-bound",
+    noIsbn: false,
     copies: [],
   });
   expect(
@@ -109,14 +114,52 @@ test("the form is filled in with the title's values, and a value that Koha does 
       ...record,
       title: null,
       materialType: null,
-      language: null,
+      languages: [],
       binding: null,
     }),
   ).toMatchObject({
     title: "",
     materialTypeId: "",
-    languageId: "",
+    languageIds: [],
     binding: "",
+  });
+});
+
+test("a title without an ISBN opens with 'This book has no ISBN' ticked, and its form passes the checks (brief 032, part 2, step 2)", () => {
+  for (const isbn of [null, ""]) {
+    const values = formValuesOfTitle({ ...record, isbn });
+    expect(values).toMatchObject({ isbn: "", noIsbn: true });
+    expect(titleFormProblems(values)).toEqual({});
+    expect(newTitleRequest(values)).toMatchObject({ noIsbn: true });
+  }
+});
+
+test("the form holds the title's publisher, series, tags, and languages in their order, and sends them back by id (brief 032, part 2, step 7)", () => {
+  const oldPress = { id: "Old Press", name: "Old Press", inList: false };
+  const series = { id: "9", name: "Poets", inList: true };
+  const tags = [
+    { id: "12", name: "Poetry", inList: true },
+    { id: "classic", name: "classic", inList: false },
+  ];
+  const values = formValuesOfTitle({
+    ...record,
+    publisher: oldPress,
+    series,
+    tags,
+    languages: [{ id: "eng", name: "English" }, chinese],
+  });
+
+  expect(values).toMatchObject({
+    publisher: oldPress,
+    series,
+    tags,
+    languageIds: ["eng", "chi"],
+  });
+  expect(newTitleRequest(values)).toMatchObject({
+    publisherId: "Old Press",
+    seriesId: "9",
+    tagIds: ["12", "classic"],
+    languageIds: ["eng", "chi"],
   });
 });
 
@@ -151,7 +194,7 @@ test("the page loads until all three arrive; a missing title shows without Try a
   const migrated: TitleRecord = {
     ...record,
     materialType: { id: "MAP", name: "MAP" },
-    language: { id: "tib", name: "tib" },
+    languages: [chinese, { id: "tib", name: "tib" }],
     binding: "Leather",
   };
   const ready = editTitlePageState(ok(migrated), ...lists);
@@ -172,21 +215,21 @@ test("a title with values that are not in their lists passes the form's checks a
   const values = formValuesOfTitle({
     ...record,
     materialType: { id: "MAP", name: "MAP" },
-    language: { id: "tib", name: "tib" },
+    languages: [{ id: "tib", name: "tib" }],
     binding: "Leather",
   });
 
   expect(titleFormProblems(values)).toEqual({});
   expect(newTitleRequest(values)).toMatchObject({
     materialTypeId: "MAP",
-    languageId: "tib",
+    languageIds: ["tib"],
     binding: "Leather",
   });
 });
 
 test("Save changes sends the form to PUT /api/v1/titles/{id}; an emptied field is left out, which removes it (step 2)", async () => {
   client.PUT.mockResolvedValue(noContent());
-  const values = { ...formValuesOfTitle(record), isbn: "  " };
+  const values = { ...formValuesOfTitle(record), author: "  " };
 
   expect(await updateTitle("42", newTitleRequest(values))).toEqual({
     ok: true,
@@ -199,7 +242,7 @@ test("Save changes sends the form to PUT /api/v1/titles/{id}; an emptied field i
   ];
   expect(route).toBe("/api/v1/titles/{id}");
   expect(options.params).toEqual({ path: { id: "42" } });
-  expect(options.body).not.toHaveProperty("isbn");
+  expect(options.body).not.toHaveProperty("author");
   expect(options.body).toMatchObject({
     title: "光之書",
     binding: "thread-bound",
@@ -222,7 +265,7 @@ test("a copy's Save sends the barcode and shelf mark to PUT .../copies/{copyId};
   client.PUT.mockResolvedValue(noContent());
 
   expect(
-    await updateCopy("42", "17", newCopyRequest("B000124", " ", "", " ")),
+    await updateCopy("42", "17", newCopyRequest("B000124", " ", null, " ")),
   ).toEqual({
     ok: true,
     data: undefined,
