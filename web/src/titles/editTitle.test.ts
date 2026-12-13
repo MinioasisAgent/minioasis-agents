@@ -54,6 +54,7 @@ const record: TitleRecord = {
   languages: [chinese],
   tags: [],
   binding: "thread-bound",
+  dateAdded: null,
   lastModified: null,
   checkoutCount: 0,
   lastCheckout: null,
@@ -67,6 +68,8 @@ const record: TitleRecord = {
       status: ["available"],
       checkoutCount: 0,
       lastCheckout: null,
+      dateAdded: null,
+      lastModified: null,
     },
   ],
 };

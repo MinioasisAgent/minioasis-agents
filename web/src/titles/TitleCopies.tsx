@@ -71,6 +71,9 @@ const copyColumns: TableColumn[] = [
     className: "text-right",
   },
   { key: "lastCheckout", header: "Last checkout" },
+  // Brief 034, part 2, step 6.
+  { key: "dateAdded", header: "Added" },
+  { key: "lastModified", header: "Last modified" },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,

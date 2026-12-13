@@ -99,7 +99,7 @@ export function isAddedCopy(data: unknown): data is AddedCopy {
   );
 }
 
-/** A copy as getTitle lists it, with its status and checkouts (brief 027). */
+/** A copy as getTitle lists it, with its status and checkouts (brief 027) and its timestamps (brief 034). */
 function isCopy(data: unknown): data is Copy {
   return (
     isObject(data) &&
@@ -107,6 +107,8 @@ function isCopy(data: unknown): data is Copy {
     data.status.every((code) => typeof code === "string") &&
     isCount(data.checkoutCount) &&
     isTextOrNull(data.lastCheckout) &&
+    isTextOrNull(data.dateAdded) &&
+    isTextOrNull(data.lastModified) &&
     isAddedCopy(data)
   );
 }
@@ -128,6 +130,7 @@ export function isTitleRecord(data: unknown): data is TitleRecord {
     Array.isArray(data.tags) &&
     data.tags.every(isListValue) &&
     isTextOrNull(data.binding) &&
+    isTextOrNull(data.dateAdded) &&
     isTextOrNull(data.lastModified) &&
     isCount(data.checkoutCount) &&
     isTextOrNull(data.lastCheckout) &&

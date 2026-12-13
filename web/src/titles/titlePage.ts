@@ -7,7 +7,8 @@ import { listValueLabel } from "@/catalogueLists/catalogueBox";
 import { dash } from "@/patrons/display";
 import type { AddedCopy, Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
-import { lastCheckoutText, lastModifiedText } from "./usage";
+import { dateTimeText } from "@/lib/dateTime";
+import { lastCheckoutText } from "./usage";
 import { titleFieldLabels } from "./labels";
 
 /**
@@ -84,6 +85,8 @@ export const titleLabels = [
   titleFieldLabels.languages,
   titleFieldLabels.tags,
   titleFieldLabels.binding,
+  // Brief 034, part 2, step 6.
+  "Added",
   // Brief 027, part 2, step 2.
   "Last modified",
   "Checkouts",
@@ -123,7 +126,8 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
     shown(title.languages.map((language) => language.name).join(", ")),
     listValuesText(title.tags),
     bindingName(title.binding),
-    lastModifiedText(title.lastModified),
+    shown(title.dateAdded),
+    dateTimeText(title.lastModified),
     formatCount(title.checkoutCount),
     lastCheckoutText(title.lastCheckout),
   ];

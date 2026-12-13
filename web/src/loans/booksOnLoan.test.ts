@@ -11,7 +11,7 @@ const loan: Loan = {
   bibliographicRecordId: "233",
   barcode: "MO-0001",
   title: "The Little Prince",
-  checkoutDate: "2026-12-09",
+  checkoutDate: "2026-12-09T10:15:00+08:00",
   dueDate: "2026-12-23",
   overdue: false,
   renewals: 1,
