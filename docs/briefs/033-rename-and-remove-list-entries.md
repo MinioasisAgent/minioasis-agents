@@ -43,7 +43,7 @@ The rename operations receive `NewCatalogueEntry` and return `CatalogueEntry` (b
 
 - Rename: `GET /acquisitions/vendors/{id}` (read), which checks that the entry is of this list; `GET /acquisitions/vendors` with `q` for the type and the exact name (read); then `PUT /acquisitions/vendors/{id}` with `name` only (write).
 - Remove: `GET /acquisitions/vendors/{id}` (read); the use check of rule 3 (read); then `DELETE /acquisitions/vendors/{id}` (write).
-- The use check reads one record with `_per_page=1`: for a publisher, `GET /biblios` with `q` `{"publisher": number}`; for a series, the same with `series_title`; for a tag, the same with `collection_title` equal to the number, or `-like` "number \| %", "% \| number", or "% \| number \| %" (brief 032, decision 4); for a source, `GET /items` with `q` `{"acquisition_source": number}`.
+- The use check reads one record with `_per_page=1`: for a publisher, `GET /biblios` with `q` `{"publisher": number}`; for a series, the same with `series_title`; for a tag, the same with `collection_title` matching the `-regexp` of brief 032 with the one number (brief 032, decision 4); for a source, `GET /items` with `q` `{"acquisition_source": number}`.
 
 No patron data is involved. Logs may contain an entry's number.
 
