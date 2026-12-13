@@ -7,7 +7,7 @@ This file lists every Koha setting and record that Minioasis needs, and why. The
 
 `.github/CODEOWNERS` lists this file, so a change to it is Level 2. A brief that needs a new Koha setting adds its row here in the brief's own pull request. A row is removed only when no feature needs it any more.
 
-The rows for briefs 028, 029, and 030 go into production Koha only when those briefs are transferred, because Minioasis must already refuse services to a suspended patron when Koha stops doing so.
+In production Koha, the maintainer changes `AllFinesNeedOverride`, `noissuescharge`, `FineNoRenewals`, and `maxoutstanding` (the section "Debt") only when brief 030 is transferred, because Minioasis must already refuse services to a suspended patron when Koha stops doing so.
 
 "System preference" means Administration, System preferences, in Koha's staff interface. The project uses Koha 26.11.
 
@@ -28,10 +28,11 @@ The rows for briefs 028, 029, and 030 go into production Koha only when those br
 | System preference `autoMemberNum` | Do | Koha gives each new patron the next card number. Minioasis sends no card number, so with the preference off a new patron gets none and Minioasis answers the add with an error. | Brief 003 |
 | System preference `ExtendedPatronAttributes` | Enable | It turns on patron attributes, which hold the IC and the three marks below. | Briefs 003, 029, 030 |
 | Patron attribute type `IC` (Administration, Patron attribute types) | Code exactly `IC`, "Unique identifier" ticked, "Repeatable" not ticked | It holds the patron's IC. "Unique identifier" makes Koha refuse a second patron with the same IC, which is the only protection against adding a patron twice. | Brief 003 |
-| Patron attribute type `NEXT_TYPE` | Not repeatable, not unique | It holds the patron type booked at a renewal and the day on which it starts. | Brief 029 |
-| Patron attribute type `TERMINATED` | Not repeatable, not unique | It marks a terminated patron, with the date and the reason. | Brief 030 |
-| Patron attribute type `DEFERRED` | Repeatable, not unique | It holds the number of each deferred charge. | Brief 030 |
-| System preference `RequirePaymentType` | Don't require | Minioasis records every payment without a payment type. With the preference on, Koha refuses such a payment (Koha's source; not tried), so a new patron would still owe the enrolment fee. | Briefs 003, 022 |
+| Patron attribute type `NEXT_TYPE` | Not repeatable, not unique, not mandatory | It holds the patron type booked at a renewal and the day on which it starts. | Brief 029 |
+| Patron attribute type `TERMINATED` | Not repeatable, not unique, not mandatory | It marks a terminated patron, with the date and the reason. | Brief 030 |
+| Patron attribute type `DEFERRED` | Repeatable, not unique, not mandatory | It holds the number of each deferred charge. | Brief 030 |
+| Any other patron attribute type | Not mandatory | Minioasis sends only the IC when it adds a patron, and Koha refuses a new patron who lacks a mandatory attribute. | Brief 003 |
+| System preference `RequirePaymentType` | Don't require | Minioasis records every payment without a payment type. With the preference on, Koha's source shows that Koha refuses such a payment, so a new patron would still owe the enrolment fee. This has not been tried. | Briefs 003, 022 |
 | System preference `FeeOnChangePatronCategory` | Don't charge | Minioasis charges an upgrade itself, and a booked type starts without a fee. With the preference on, Koha charges the new type's enrolment fee as well, and Minioasis neither shows nor records it. | Briefs 009, 029 |
 | Patron types (Administration, Patron categories) | One category for each patron type, not of the type "Staff". Staff create them in Minioasis. | They are the "Patron type" list. With none, staff cannot add a patron. | Briefs 003, 004 |
 | The enrolment period of each patron type | 1 month or 12 months | Minioasis offers only a month of 30 days and a year of 365 days. It shows a type with another length as "Not usable". | Brief 028 |
@@ -61,23 +62,25 @@ All rows are in Administration, Circulation and fine rules.
 
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
-| System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the reader in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023 |
+| System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the patron who reserved it in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023 |
 | System preference `finesMode` | Calculate and charge | Koha charges an overdue fine at the return only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Brief 022 |
 | System preference `CalculateFinesOnReturn` | Do | Koha charges the overdue fine when the book is returned. | Brief 022 |
-| System preference `finesCalendar` | Don't charge fines on days the library is closed | The maintainer decided that a closed day costs no fine. Minioasis's estimate skips the same days. | Brief 022 |
+| System preference `finesCalendar` | Use the calendar (`noFinesWhenClosed`) | The maintainer decided that a closed day costs no fine. Minioasis's estimate skips the same days. | Brief 022 |
 | The library's closed days (Tools, Calendar) | The weekly closing days and every holiday | Koha and Minioasis skip only the days that the calendar marks closed. | Brief 022 |
-| Koha's scheduled job `fines.pl` | Not running | The maintainer decided that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead. | Brief 022 |
+| Koha's nightly job `fines.pl` | Not running. The daily cron of Koha's Debian package runs it, so the maintainer removes it from that cron. | The maintainer decided that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead. If the job ran, a late book's fine would be counted twice, once as owed and once in the estimate, and a patron could be suspended for it. | Brief 022 |
 | System preference `ReservesMaxPickUpDelay` | 3 | The days that a book ready for pickup waits, for a patron type without its own pickup days. | Brief 023 |
 | System preference `ExpireReservesMaxPickUpDelay` | Allow | Koha's nightly job cancels a reservation that is not collected in time. | Brief 023 |
 | System preference `ExpireReservesAutoFill` | Do | When the nightly job cancels such a reservation, Koha sets the book aside for the next patron in the queue. | Brief 023 |
 | System preference `ExpireReservesMaxPickUpDelayCharge` | 0 | A patron who does not collect a book is not charged. | Brief 023 |
 | System preference `maxreserves`, and "Holds allowed (daily)" in the default rule | Not lower than the highest reservation limit of a patron type | Otherwise Koha refuses a reservation that Minioasis allows. | Brief 023 |
+| "Maximum total holds allowed (count)" in the default policy for each patron category | Empty | Otherwise Koha refuses a reservation at that number, whatever the type's reservation limit in Minioasis is. | Brief 023 |
 | Koha's nightly job `cancel_expired_holds.pl` | Runs every day. The daily cron of Koha's Debian package runs it. | Without it, a reservation ready for pickup is never cancelled. Whether the test Koha's server runs it is not known. | Brief 023 |
 
 ## Catalogue
 
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
+| Koha's MARC flavour (system preference `marcflavour`) | MARC 21 | Minioasis writes each title as a MARC 21 record. | Brief 013 |
 | Item types (Administration, Item types) | One item type for each material type, such as Book and Magazine | Staff choose a title's material type from this list. With none, staff cannot add a title. | Brief 013 |
 | Authorised value category `LANG` (Administration, Authorized values) | Only the languages that the library holds, each with its MARC language code as the value, such as `chi` with the description "Chinese" | Staff choose a title's language from this list. Koha installs about 490 languages, so the maintainer deletes those that the library does not need. | Brief 013 |
 | Vendors of the type `Publisher` and of the type `Source` (Acquisitions, Vendors) | Staff keep them on the page "Catalogue lists". The maintainer does not edit them in Koha. | Minioasis keeps the publisher and source lists as Koha vendors. A vendor of another type never appears in Minioasis. | Brief 026 |
@@ -90,7 +93,7 @@ All rows are in Administration, Circulation and fine rules.
 
 ## Choices that Minioasis works with
 
-Minioasis works with any value of these settings, and the maintainer chooses. Each value changes what staff see.
+Minioasis works with any value of these settings, and the maintainer chooses.
 
 | Setting | Effect |
 | --- | --- |
@@ -110,8 +113,8 @@ Minioasis works with any value of these settings, and the maintainer chooses. Ea
 | `ManualRenewalPeriodBase` | Whether a renewal's days count from the loan's due date or from the day of the renewal. |
 | `FinesIncludeGracePeriod` | On: once a book is later than the grace period, the fine counts the grace days too. Minioasis's estimate reads it. |
 | `MaxFine` | The highest total of overdue fines that one patron can owe. Empty means no maximum. |
-| The rental charge of an item type (Administration, Item types) | Above 0: Koha charges the patron again at each renewal, and Minioasis does not show the charge. |
-| `UpdateItemLostStatusWhenPaid`, `UpdateItemLostStatusWhenWriteOff`, and `MarkLostItemsAsReturned` | When staff pay or waive a lost-book charge, Koha can change the book's lost status or end its loan. |
+| The rental charge of an item type (Administration, Item types) | Above 0: Koha charges the patron at each loan and at each renewal, and Minioasis does not show the charge. |
+| `UpdateItemLostStatusWhenPaid`, `UpdateItemLostStatusWhenWriteoff`, and `MarkLostItemsAsReturned` | When staff pay or waive a lost-book charge, Koha can change the book's lost status or end its loan. |
 
 After brief 028 is transferred, the maintainer may delete the values of the authorised value category `Bsort1`, because Minioasis no longer reads them.
 
@@ -123,7 +126,7 @@ The test Koha checks (`docs/running.md`) need these records. Do not delete them.
 | --- | --- | --- |
 | The library and the item type `TEST`, and the language `chi` in `LANG` | As they are | The checks add copies of this item type at this library, and titles in this language. |
 | The service account's category `TEST` | Category type "Staff" | Checks confirm that a "Staff" category is left out of the patron types. |
-| Patron type `FREE` | Enrolment fee 0, 12 months | Checks add their patrons to it. |
+| Patron type `FREE` | Enrolment fee 0, 12 months, no checkout charge limit | Checks add their patrons to it. |
 | Patron type `SPIKE` | Enrolment fee 30, 12 months, category type "Adult". Rules for all libraries and all item types: current checkouts allowed 3, loan period 21 days, renewals allowed 2, renewal period 14, fine amount 0.5, fine charging interval 1, holds allowed (total) 5, and holds pickup period 3. | The checks of brief 004 change its rules and set them back to these values, because Koha's REST API cannot delete a category that a check would create. Other checks use it as a yearly type with a fee and a fine. |
 | Patron types `RESCHECK`, `MONTHCHECK`, and `DEPCHECK` | Created by the checks of briefs 023, 029, and 030 when they are missing | They are a type that allows one reservation, a type of 1 month, and a type with a deposit. |
 | System preference `FinesIncludeGracePeriod` | On | The check of the fine estimate expects it. |
