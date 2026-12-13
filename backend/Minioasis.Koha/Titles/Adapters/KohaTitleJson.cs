@@ -15,7 +15,8 @@ namespace Minioasis.Koha.Titles.Adapters;
 internal static class KohaTitleJson
 {
     /// <summary>
-    /// The biblio's <c>timestamp</c>, at the offset from UTC that Koha wrote (brief 027, rule 4). A missing property
+    /// The <c>timestamp</c> of a biblio (brief 027, rule 4) or an item (brief 034, decision 4), at the offset from UTC
+    /// that Koha wrote. A missing property
     /// and <c>null</c> give <c>null</c>. A date-time that is not in Koha's format, or has no offset, is not valid.
     /// </summary>
     public static bool TryReadTimestamp(IReadOnlyDictionary<string, JsonElement> biblio, out DateTimeOffset? value)
@@ -118,7 +119,11 @@ internal static class KohaTitleJson
             && count >= 0;
     }
 
-    private static bool TryReadDate(IReadOnlyDictionary<string, JsonElement> properties, string name, out DateOnly? value)
+    /// <summary>
+    /// The named date, <c>YYYY-MM-DD</c>, such as a biblio's <c>creation_date</c> or an item's <c>acquisition_date</c>
+    /// (brief 034, decision 4). A missing property and <c>null</c> give <c>null</c>. Any other value is not valid.
+    /// </summary>
+    public static bool TryReadDate(IReadOnlyDictionary<string, JsonElement> properties, string name, out DateOnly? value)
     {
         value = null;
         if (IsAbsent(properties, name))

@@ -105,6 +105,7 @@ internal sealed class GetTitleUseCase(
             ],
             Tags = [.. title.Tags.Select(tag => TitleRules.ListValueOf(entries, CatalogueList.Tags, tag))],
             Binding = title.Binding,
+            DateAdded = found.DateAdded,
             LastModified = found.LastModified,
             CheckoutCount = checkouts.Count,
             LastCheckout = checkouts.LastDate,
@@ -122,7 +123,9 @@ internal sealed class GetTitleUseCase(
                         copy.Copy.Price,
                         lost!.Contains(copy.Copy.Id) && !copy.Status.Contains(LostStatus) ? [.. copy.Status, LostStatus] : copy.Status,
                         copy.Checkouts.Count,
-                        copy.Checkouts.LastDate)),
+                        copy.Checkouts.LastDate,
+                        copy.DateAdded,
+                        copy.LastModified)),
             ],
         });
     }

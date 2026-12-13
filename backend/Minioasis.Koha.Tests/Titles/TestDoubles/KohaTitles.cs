@@ -90,18 +90,22 @@ internal static class KohaTitles
 
     /// <summary>
     /// The record as JSON, as the test Koha returned it to <c>getBiblio</c> with <c>Accept: application/json</c> on
-    /// 2026-12-12, shortened. <paramref name="timestamp"/> is the JSON value of <c>timestamp</c>.
+    /// 2026-12-12, shortened. <paramref name="timestamp"/> and <paramref name="creationDate"/> are the JSON values of
+    /// <c>timestamp</c> and <c>creation_date</c>.
     /// </summary>
-    public static HttpResponseMessage BiblioJson(string timestamp = "\"2026-12-11T10:59:04+08:00\"") =>
+    public static HttpResponseMessage BiblioJson(
+        string timestamp = "\"2026-12-11T10:59:04+08:00\"",
+        string creationDate = "\"2026-12-11\"") =>
         KohaResponses.Json(
             HttpStatusCode.OK,
-            $$"""{"author":"羅智成","biblio_id":42,"creation_date":"2026-12-11","item_type":"BK","timestamp":{{timestamp}},"title":"光之書"}""");
+            $$"""{"author":"羅智成","biblio_id":42,"creation_date":{{creationDate}},"item_type":"BK","timestamp":{{timestamp}},"title":"光之書"}""");
 
     /// <summary>
     /// An item as <c>getBiblioItems</c> returns it with <c>x-koha-embed: _status,checkout</c>, shortened.
     /// <paramref name="status"/>, <paramref name="checkouts"/>, <paramref name="lastCheckout"/>, <paramref name="price"/>,
-    /// and <paramref name="checkout"/> are the JSON values of <c>_status</c>, <c>checkouts_count</c>,
-    /// <c>last_checkout_date</c>, <c>replacement_price</c>, and <c>checkout</c>.
+    /// <paramref name="checkout"/>, <paramref name="acquisitionDate"/>, and <paramref name="timestamp"/> are the JSON
+    /// values of <c>_status</c>, <c>checkouts_count</c>, <c>last_checkout_date</c>, <c>replacement_price</c>,
+    /// <c>checkout</c>, <c>acquisition_date</c>, and <c>timestamp</c>.
     /// </summary>
     public static string CopyJson(
         int itemId,
@@ -112,9 +116,11 @@ internal static class KohaTitles
         string checkouts = "null",
         string lastCheckout = "null",
         string price = "null",
-        string checkout = "null") =>
+        string checkout = "null",
+        string acquisitionDate = "\"2026-11-23\"",
+        string timestamp = "\"2026-11-23T08:00:00+08:00\"") =>
         $$"""
-        {"item_id":{{itemId}},"biblio_id":42,"external_id":{{JsonText(barcode)}},"callnumber":{{JsonText(callNumber)}},"acquisition_source":{{JsonText(source)}},"_status":{{status}},"checkouts_count":{{checkouts}},"last_checkout_date":{{lastCheckout}},"replacement_price":{{price}},"checkout":{{checkout}},"damaged_status":0,"home_library_id":"TEST","timestamp":"2026-11-23T08:00:00+08:00"}
+        {"item_id":{{itemId}},"biblio_id":42,"external_id":{{JsonText(barcode)}},"callnumber":{{JsonText(callNumber)}},"acquisition_source":{{JsonText(source)}},"_status":{{status}},"checkouts_count":{{checkouts}},"last_checkout_date":{{lastCheckout}},"replacement_price":{{price}},"checkout":{{checkout}},"damaged_status":0,"home_library_id":"TEST","acquisition_date":{{acquisitionDate}},"timestamp":{{timestamp}}}
         """;
 
     /// <summary>

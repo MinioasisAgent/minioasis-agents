@@ -573,7 +573,8 @@ public sealed class PatronEndpointsTests
             Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
                 "42", "1043", "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
                 "900101011234", "012-345 6789", "meiling@example.com", "12 Jalan Example", "Taman Example", "Kuala Lumpur",
-                "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call.", Expired: false)),
+                "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call.", Expired: false,
+                LastModified: new DateTimeOffset(2026, 12, 12, 9, 41, 27, TimeSpan.FromHours(8)))),
         };
         await using var factory = HostWith(koha);
 
@@ -591,7 +592,8 @@ public sealed class PatronEndpointsTests
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
                   "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
                   "expired": false, "nextPatronTypeId": null, "nextPatronTypeFrom": null,
-                  "status": { "state": "active", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": null, "terminationReason": null }
+                  "status": { "state": "active", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": null, "terminationReason": null },
+                  "lastModified": "2026-12-12T09:41:27+08:00"
                 }
                 """),
             JsonNode.Parse(body.GetRawText())));
@@ -668,7 +670,7 @@ public sealed class PatronEndpointsTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadJsonAsync(response);
-        Assert.Equal(23, body.EnumerateObject().Count());
+        Assert.Equal(24, body.EnumerateObject().Count());
         Assert.Equal(expected, body.GetProperty("gender").GetString());
         Assert.All(
             body.EnumerateObject().Where(property => property.Name is not ("id" or "lastName" or "gender" or "expired" or "status")),

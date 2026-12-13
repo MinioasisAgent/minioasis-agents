@@ -18,8 +18,8 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// <summary>
 /// Reads one title from Koha with three requests, and translates Koha's answers into an outcome (brief 013, rules 8 and
 /// 10; brief 027; ER-010): the record as MARC-in-JSON (<c>getBiblio</c>), the record again as JSON for its
-/// <c>timestamp</c> (<c>getBiblio</c>), and its items with their statuses and current loans (<c>getBiblioItems</c>;
-/// brief 031, part 3).
+/// <c>creation_date</c> and <c>timestamp</c> (<c>getBiblio</c>), and its items with their statuses and current loans
+/// (<c>getBiblioItems</c>; brief 031, part 3; brief 034, decision 4).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by a generated client, because Koha's contract gives <c>getBiblio</c> no
@@ -68,6 +68,7 @@ internal sealed partial class KohaGetTitleAdapter(
             }
 
             DateTimeOffset? lastModified;
+            DateOnly? dateAdded;
             (status, answer) = await GetAsync(biblio, Json, embed: null, cancellationToken);
             using (answer)
             {
@@ -76,7 +77,7 @@ internal sealed partial class KohaGetTitleAdapter(
                     return Failed(Translate(status, HasNotFoundCode(answer)), status);
                 }
 
-                if (!TryReadLastModified(answer, out lastModified))
+                if (!TryReadTimes(answer, out dateAdded, out lastModified))
                 {
                     return Failed(GetTitleOutcome.InvalidResponse, status);
                 }
@@ -91,7 +92,7 @@ internal sealed partial class KohaGetTitleAdapter(
                 }
 
                 return ReadCopies(answer) is { } copies
-                    ? GetTitleGatewayResult.Found(title, lastModified, copies)
+                    ? GetTitleGatewayResult.Found(title, lastModified, copies, dateAdded)
                     : Failed(GetTitleOutcome.InvalidResponse, status);
             }
         }
@@ -140,11 +141,16 @@ internal sealed partial class KohaGetTitleAdapter(
         return ((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken));
     }
 
-    /// <summary>The <c>timestamp</c> of a JSON object, as <see cref="KohaTitleJson.TryReadTimestamp"/> reads it.</summary>
-    private static bool TryReadLastModified(JsonDocument? answer, out DateTimeOffset? lastModified)
+    /// <summary>
+    /// The <c>creation_date</c> and the <c>timestamp</c> of a JSON object, as <see cref="KohaTitleJson.TryReadDate"/>
+    /// and <see cref="KohaTitleJson.TryReadTimestamp"/> read them (brief 034, decision 4).
+    /// </summary>
+    private static bool TryReadTimes(JsonDocument? answer, out DateOnly? dateAdded, out DateTimeOffset? lastModified)
     {
+        dateAdded = null;
         lastModified = null;
         return answer?.RootElement is { ValueKind: JsonValueKind.Object } biblio
+            && KohaTitleJson.TryReadDate(ReadableJson.Properties(biblio), "creation_date", out dateAdded)
             && KohaTitleJson.TryReadTimestamp(ReadableJson.Properties(biblio), out lastModified);
     }
 
@@ -153,7 +159,9 @@ internal sealed partial class KohaGetTitleAdapter(
     /// positive <c>item_id</c>; <c>external_id</c>, <c>callnumber</c>, and <c>acquisition_source</c> are each a string,
     /// <c>null</c>, or missing; the price, the status, the checkouts, and the loan are read as
     /// <see cref="KohaLoanJson.TryReadPrice"/>, <see cref="KohaTitleJson.ReadStatus"/>,
-    /// <see cref="KohaTitleJson.TryReadCheckouts"/>, and <see cref="KohaTitleJson.TryReadLoan"/> read them.
+    /// <see cref="KohaTitleJson.TryReadCheckouts"/>, and <see cref="KohaTitleJson.TryReadLoan"/> read them; the
+    /// <c>acquisition_date</c> and the <c>timestamp</c> as <see cref="KohaTitleJson.TryReadDate"/> and
+    /// <see cref="KohaTitleJson.TryReadTimestamp"/> read them (brief 034, decision 4).
     /// </summary>
     private static List<CopyWithCirculation>? ReadCopies(JsonDocument? answer)
     {
@@ -181,7 +189,9 @@ internal sealed partial class KohaGetTitleAdapter(
                 || !KohaLoanJson.TryReadPrice(properties, out var price)
                 || KohaTitleJson.ReadStatus(properties) is not { } status
                 || !KohaTitleJson.TryReadCheckouts(properties, out var checkouts)
-                || !KohaTitleJson.TryReadLoan(properties, out var loan))
+                || !KohaTitleJson.TryReadLoan(properties, out var loan)
+                || !KohaTitleJson.TryReadDate(properties, "acquisition_date", out var dateAdded)
+                || !KohaTitleJson.TryReadTimestamp(properties, out var lastModified))
             {
                 return null;
             }
@@ -190,7 +200,9 @@ internal sealed partial class KohaGetTitleAdapter(
                 new StoredCopy(id, barcode, shelfMark, KohaCopySource.Read(source), price),
                 status,
                 checkouts,
-                loan));
+                loan,
+                dateAdded,
+                lastModified));
         }
 
         return copies;

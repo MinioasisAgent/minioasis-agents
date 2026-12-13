@@ -219,9 +219,16 @@ public sealed class TitleEndpointsTests
                 },
                 new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8)),
                 [
-                    new(new StoredCopy(30, "B2", null, null, null), ["available"], new CheckoutSummary(0, null), null),
-                    new(new StoredCopy(17, "B000123", "851.486 8563:2", "8", 45.9m), ["checked_out", "on_hold"], new CheckoutSummary(7, new DateOnly(2026, 12, 11)), null),
-                ]),
+                    new(new StoredCopy(30, "B2", null, null, null), ["available"], new CheckoutSummary(0, null), null, null, null),
+                    new(
+                        new StoredCopy(17, "B000123", "851.486 8563:2", "8", 45.9m),
+                        ["checked_out", "on_hold"],
+                        new CheckoutSummary(7, new DateOnly(2026, 12, 11)),
+                        null,
+                        new DateOnly(2026, 12, 1),
+                        new DateTimeOffset(2026, 12, 11, 16, 20, 5, TimeSpan.FromHours(8))),
+                ],
+                new DateOnly(2026, 12, 1)),
         };
         await using var factory = HostWith(koha);
 
@@ -236,13 +243,15 @@ public sealed class TitleEndpointsTests
               "series": { "id": "Old Series", "name": "Old Series", "inList": false }, "subject": null,
               "languages": [ { "id": "chi", "name": "Chinese" }, { "id": "eng", "name": "English" } ],
               "tags": [ { "id": "41", "name": "Poetry", "inList": true }, { "id": "Poetry", "name": "Poetry", "inList": false } ],
-              "binding": "paperback",
+              "binding": "paperback", "dateAdded": "2026-12-01",
               "lastModified": "2026-12-10T14:05:31+08:00", "checkoutCount": 7, "lastCheckout": "2026-12-11",
               "copies": [ { "id": "17", "barcode": "B000123", "shelfMark": "851.486 8563:2",
                             "source": { "id": "8", "name": "Book Fair", "inList": true }, "price": 45.9,
-                            "status": [ "checked_out", "on_hold" ], "checkoutCount": 7, "lastCheckout": "2026-12-11" },
+                            "status": [ "checked_out", "on_hold" ], "checkoutCount": 7, "lastCheckout": "2026-12-11",
+                            "dateAdded": "2026-12-01", "lastModified": "2026-12-11T16:20:05+08:00" },
                           { "id": "30", "barcode": "B2", "shelfMark": null, "source": null, "price": null,
-                            "status": [ "available" ], "checkoutCount": 0, "lastCheckout": null } ] }
+                            "status": [ "available" ], "checkoutCount": 0, "lastCheckout": null,
+                            "dateAdded": null, "lastModified": null } ] }
             """);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Contains("readEntries 5,41,8", koha.Calls);
@@ -261,7 +270,7 @@ public sealed class TitleEndpointsTests
             """
             { "id": "42", "title": null, "materialType": null, "isbn": null, "classMark": null, "author": null,
               "publisher": null, "series": null, "subject": null, "languages": [], "tags": [], "binding": null,
-              "lastModified": null, "checkoutCount": 0, "lastCheckout": null, "copies": [] }
+              "dateAdded": null, "lastModified": null, "checkoutCount": 0, "lastCheckout": null, "copies": [] }
             """);
     }
 

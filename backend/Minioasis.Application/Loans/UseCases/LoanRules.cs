@@ -10,7 +10,8 @@ namespace Minioasis.Application.Loans.UseCases;
 internal static class LoanRules
 {
     /// <summary>
-    /// The loan as the client sees it. The dates are the calendar dates of the date-times (rule 7). The loan is overdue
+    /// The loan as the client sees it. The checkout date-time keeps the library system's offset (brief 034, step 6), and
+    /// the due date is the calendar date of the due date-time (rule 7). The loan is overdue
     /// when its due date-time is earlier than <paramref name="now"/> (rule 8). The renewals are the library system's
     /// count (brief 021, rule 9). <paramref name="lost"/> is whether the copy counts as lost (brief 031, rule 5).
     /// </summary>
@@ -23,7 +24,7 @@ internal static class LoanRules
             loan.BibliographicRecordId?.ToString(CultureInfo.InvariantCulture),
             loan.Barcode,
             loan.Title,
-            CalendarDate(loan.CheckedOutAt),
+            loan.CheckedOutAt,
             CalendarDate(loan.DueAt),
             IsOverdue(loan, now),
             loan.Renewals,
