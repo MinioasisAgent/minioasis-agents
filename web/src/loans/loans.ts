@@ -128,8 +128,12 @@ export interface LoanRow {
   dueDate: string;
   /** How often the loan has been renewed, and of how many renewals (brief 021, step 1). */
   renewals: string;
-  overdue: boolean;
-  state: "Overdue" | "On loan";
+  /**
+   * "Lost" for a late copy that counts as lost (brief 031, part 2, step 5),
+   * "Overdue" for another late loan, and "On loan". A row whose state is not
+   * "On loan" is red (brief 024, step 3).
+   */
+  state: "Lost" | "Overdue" | "On loan";
   /** The loan itself, for the row's "Renew" button (brief 021, step 2). */
   loan: Loan;
 }
@@ -152,10 +156,16 @@ export function loanRows(
     checkoutDate: loan.checkoutDate,
     dueDate: loan.dueDate,
     renewals: renewalsCell(loan.renewals, renewalsAllowed),
-    overdue: loan.overdue,
-    state: loan.overdue ? "Overdue" : "On loan",
+    state: loanState(loan),
     loan,
   }));
+}
+
+function loanState(loan: Loan): LoanRow["state"] {
+  if (loan.lost) {
+    return "Lost";
+  }
+  return loan.overdue ? "Overdue" : "On loan";
 }
 
 /** The cell of the column "Renewals": "1 of 2", or "1" when Koha holds no limit (brief 021, step 1). */

@@ -32,6 +32,7 @@ const record: TitleRecord = {
       barcode: "B000123",
       shelfMark: null,
       source: null,
+      price: null,
       status: ["checked_out"],
       checkoutCount: 7,
       lastCheckout: "2026-12-11",
@@ -84,6 +85,7 @@ test("a title's answer holds the status and the checkouts of each copy (brief 02
     barcode: "B000124",
     shelfMark: null,
     source: null,
+    price: null,
   };
   expect(isAddedCopy(addedCopy)).toBe(true);
   expect(isTitleRecord({ ...record, copies: [addedCopy] })).toBe(false);

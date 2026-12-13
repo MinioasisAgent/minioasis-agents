@@ -1,5 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { formatAmount } from "@/fines/fines";
 import { formatCount } from "@/lib/paging";
 import { dash } from "@/patrons/display";
 import type { AddedCopy, Copy, TitleRecord } from "./answers";
@@ -119,6 +120,16 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
 /** A copy's barcode or shelf mark as the list "Copies" shows it. */
 export function copyCell(value: Copy["barcode"]): string {
   return shown(value);
+}
+
+/** A copy's price as the list "Copies" shows it, with two decimals, or a dash when it has none (brief 031, part 2, step 1). */
+export function priceCell(price: number | null): string {
+  return price === null ? dash : formatAmount(price);
+}
+
+/** A copy's price in its edit row, or the empty string when it has none (brief 031, part 2, step 1). */
+export function priceFieldValue(price: number | null): string {
+  return price === null ? "" : formatAmount(price);
 }
 
 /** The text that follows a server failure or no usable answer to "Add copy" (step 10). */

@@ -301,8 +301,10 @@ function LoansTable({
           <TableRow
             key={row.key}
             className={cn(
-              // Every cell of an overdue loan's row is light red (brief 024, step 3).
-              row.overdue && "bg-destructive/10 hover:bg-destructive/15",
+              // Every cell of an overdue or lost loan's row is light red
+              // (brief 024, step 3, and brief 031, part 2, step 5).
+              row.state !== "On loan" &&
+                "bg-destructive/10 hover:bg-destructive/15",
             )}
           >
             <TableCell className="text-right tabular-nums">
@@ -317,7 +319,7 @@ function LoansTable({
             <TableCell className="tabular-nums">{row.dueDate}</TableCell>
             <TableCell className="tabular-nums">{row.renewals}</TableCell>
             <TableCell>
-              {row.overdue ? (
+              {row.state !== "On loan" ? (
                 <span className="rounded-md bg-destructive/10 px-1.5 py-0.5 text-small font-medium text-destructive">
                   {row.state}
                 </span>

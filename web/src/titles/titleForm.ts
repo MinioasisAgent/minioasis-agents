@@ -2,6 +2,7 @@ import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { Problems } from "@/lib/saveButton";
 import { requiredMessage } from "@/patrons/addPatronForm";
+import { scaledValue } from "@/patronTypes/patronTypes";
 import type {
   Binding,
   Language,
@@ -29,6 +30,8 @@ export interface CopyRow {
   shelfMark: string;
   /** The name of an entry of the source list, or the empty string (brief 026, part 2, step 7). */
   source: string;
+  /** What staff typed as the copy's price, or the empty string (brief 031, part 2, step 1). */
+  price: string;
   status: CopyRowStatus;
 }
 
@@ -59,10 +62,11 @@ export type TitleFormField =
   | TitleTextField
   | `copy-${string}-barcode`
   | `copy-${string}-shelfMark`
-  | `copy-${string}-source`;
+  | `copy-${string}-source`
+  | `copy-${string}-price`;
 
 /** The fields of one copy row. */
-export type CopyRowPart = "barcode" | "shelfMark" | "source";
+export type CopyRowPart = "barcode" | "shelfMark" | "source" | "price";
 
 export const copyField = (key: number, part: CopyRowPart): TitleFormField =>
   `copy-${String(key)}-${part}`;
@@ -99,6 +103,8 @@ export const subjectMessage = "The subject must have at most 255 characters.";
 export const barcodeMessage = "The barcode must have from 1 to 32 characters.";
 export const shelfMarkMessage =
   "The shelf mark must have at most 255 characters.";
+export const priceMessage =
+  "Type a price from 0.01 to 999999.99, with at most two decimals.";
 
 /** A new copy row. It starts with `source`, the source of the row above it (brief 026, part 2, step 7). */
 export function emptyCopyRow(key: number, source = ""): CopyRow {
@@ -107,6 +113,7 @@ export function emptyCopyRow(key: number, source = ""): CopyRow {
     barcode: "",
     shelfMark: "",
     source,
+    price: "",
     status: { kind: "not-sent" },
   };
 }
@@ -133,24 +140,36 @@ export function sameBarcodeMessage(n: number): string {
 }
 
 /**
- * A row whose Barcode and Shelf mark are both empty is ignored (step 5),
- * also when it holds a source (brief 026, part 2, step 7).
+ * A row whose Barcode, Shelf mark, and Price are all empty is ignored
+ * (step 5), also when it holds a source (brief 026, part 2, step 7). A row
+ * with a price is a copy that staff typed, so it needs its barcode.
  */
 export function isEmptyCopyRow(row: CopyRow): boolean {
-  return row.barcode.trim() === "" && row.shelfMark.trim() === "";
+  return (
+    row.barcode.trim() === "" &&
+    row.shelfMark.trim() === "" &&
+    row.price.trim() === ""
+  );
 }
+
+/** The problems of one copy, by field. */
+export type CopyProblems = Partial<
+  Record<"barcode" | "shelfMark" | "price", string>
+>;
 
 /**
  * The problems of one copy (rule 6): the barcode is required and has at most
  * 32 characters, and the shelf mark has at most 255. White space around a
  * field is ignored, as in the backend. A character is one UTF-16 code unit,
- * as the backend counts it.
+ * as the backend counts it. The price is optional; otherwise it is from 0.01
+ * to 999999.99 with at most two decimals (brief 031, part 3, rule 1).
  */
 export function copyProblems(
   barcode: string,
   shelfMark: string,
-): { barcode?: string; shelfMark?: string } {
-  const problems: { barcode?: string; shelfMark?: string } = {};
+  price: string,
+): CopyProblems {
+  const problems: CopyProblems = {};
   const trimmedBarcode = barcode.trim();
   if (trimmedBarcode === "") {
     problems.barcode = requiredMessage;
@@ -160,7 +179,23 @@ export function copyProblems(
   if (shelfMark.trim().length > 255) {
     problems.shelfMark = shelfMarkMessage;
   }
+  if (!isValidPrice(price)) {
+    problems.price = priceMessage;
+  }
   return problems;
+}
+
+/**
+ * Whether a price that staff typed is empty or from 0.01 to 999999.99 with at
+ * most two decimals. The text is read digit by digit, so "0.07" is exact.
+ */
+function isValidPrice(price: string): boolean {
+  const text = price.trim();
+  if (text === "") {
+    return true;
+  }
+  const cents = scaledValue(text, 2);
+  return cents !== undefined && cents >= 1n && cents <= 99999999n;
 }
 
 /** Every problem of the add title form at once (part 3, rules 2 to 6). */
@@ -233,7 +268,11 @@ export function copyRowProblems(
     if (row.status.kind === "saved" || isEmptyCopyRow(row)) {
       return;
     }
-    const { barcode, shelfMark } = copyProblems(row.barcode, row.shelfMark);
+    const { barcode, shelfMark, price } = copyProblems(
+      row.barcode,
+      row.shelfMark,
+      row.price,
+    );
     const other = numbersOfBarcode
       .get(row.barcode.trim())
       ?.find((number) => number !== index + 1);
@@ -244,6 +283,9 @@ export function copyRowProblems(
     }
     if (shelfMark !== undefined) {
       problems[copyField(row.key, "shelfMark")] = shelfMark;
+    }
+    if (price !== undefined) {
+      problems[copyField(row.key, "price")] = price;
     }
   });
   return problems;
@@ -280,13 +322,15 @@ export function newTitleRequest(values: TitleFormValues): NewTitle {
 
 /**
  * The copy request of one row, of the form "Add a copy", or of a copy's edit
- * row. An empty shelf mark and an empty source are left out. `updateCopy`
- * without a source clears the copy's source (brief 026, part 3, rule 5).
+ * row. An empty shelf mark, source, and price are left out. `updateCopy`
+ * without a source or a price clears it (brief 026, part 3, rule 5, and
+ * brief 031, part 3, rule 1).
  */
 export function newCopyRequest(
   barcode: string,
   shelfMark: string,
   source: string,
+  price: string,
 ): NewCopy {
   const request: NewCopy = { barcode };
   if (shelfMark.trim() !== "") {
@@ -294,6 +338,9 @@ export function newCopyRequest(
   }
   if (source !== "") {
     request.source = source;
+  }
+  if (price.trim() !== "") {
+    request.price = Number(price.trim());
   }
   return request;
 }
@@ -353,6 +400,8 @@ export function copyFieldOfFailure(failure: Failure): CopyRowPart | undefined {
       return "shelfMark";
     case "titles.invalid_source":
       return "source";
+    case "titles.invalid_price":
+      return "price";
     default:
       return undefined;
   }
