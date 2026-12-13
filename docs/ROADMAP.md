@@ -44,7 +44,7 @@ The order below is a proposal. The maintainer decides it.
 | 031 | Lost copies and the price of a copy | `docs/briefs/031-lost-copies-and-price.md` | The maintainer's requests of 2026-12-13. Each copy has a price. Staff mark a copy that is not on loan as lost, and mark it found again in one step. A late copy counts as lost once its fine reaches its price, and Koha caps its fine at the price. Built on 2026-12-13. |
 | 032 | ISBN, series, tags, several languages, and list entries | `docs/briefs/032-title-fields-and-list-entries.md` | The maintainer's requests of 2026-12-13. The ISBN is required unless staff tick "This book has no ISBN". A title gains a series, tags, and several languages. Staff add a new publisher, source, series, or tag from the field itself, and titles and copies hold the entry's number. Built on 2026-12-13. |
 | 033 | Catalogue lists: series, tags, rename, and removal | `docs/briefs/033-rename-and-remove-list-entries.md` | The maintainer's requests of 2026-12-13. The page "Catalogue lists" holds all four lists. A rename shows on every title at once, and an entry in use cannot be removed. Built on 2026-12-13. |
-| 034 | History page and timestamps | `docs/briefs/034-history-and-timestamps.md` | The maintainer's requests of 2026-12-13. The page "History" lists loans, returns, renewals, new titles and copies, lost and found copies, and removals from Koha's log. Each record shows when it was added and last changed. |
+| 034 | History page and timestamps | `docs/briefs/034-history-and-timestamps.md` | The maintainer's requests of 2026-12-13. The page "History" lists loans, returns, renewals, new titles and copies, lost and found copies, and removals from Koha's log. Each record shows when it was added and last changed. Built on 2026-12-13. |
 
 ## Ideas not yet scheduled
 
@@ -83,4 +83,6 @@ The maintainer orders these. None is approved.
 - **A number within a series,** such as volume 3 (left out of brief 032).
 - **The lower catalogue lists need scrolling** (noted in the check of brief 033). Each table of "Catalogue lists" fills the window as `FE-008` sizes it, so Series and Tags start below the first screen and show 3 to 7 rows. When a full table in the first row refuses a removal, the message "Titles or copies still use {name}. Change them first." starts at the window's lower edge, and staff scroll to read it.
 - **Merge two list entries, or count the titles that use one** (left out of brief 033).
+- **The title and barcode of a removed copy's older events** (noted in the check of brief 034). After a copy is removed, only its event "Copy removed" shows its title and barcode; its earlier events, such as "Checked out" and "Marked lost", show a dash, even when the title still exists. This is rule 4 of brief 034 as written.
+- **One time zone for "Recent returns"** (noted in the check of brief 034). "Recent returns" shows the time in the browser's time zone (brief 008, rule 7), and every other page shows the library's time. Staff whose computer is set to the library's time zone see no difference.
 - **Mutation testing,** to measure how strong the tests are. It needs a new tool, so it is Level 2.
