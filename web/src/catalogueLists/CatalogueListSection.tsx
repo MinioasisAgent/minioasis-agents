@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
 import { PagingLine } from "@/components/PagingLine";
 import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
@@ -24,6 +25,7 @@ import type { CatalogueEntry, CatalogueList } from "./answers";
 import {
   addCatalogueEntry,
   deleteCatalogueEntry,
+  renameCatalogueEntry,
   searchCatalogueList,
 } from "./catalogueListApi";
 import {
@@ -33,17 +35,22 @@ import {
   catalogueListView,
   listWords,
   nameMayHaveBeenAddedText,
+  nameMayHaveBeenChangedText,
   newNameProblem,
   removeEntryQuestion,
   removeEntryView,
   removeReloadsList,
+  renameBlockedReason,
+  renameChanged,
+  renameEntryView,
+  renameReloadsList,
   totalText,
   type AddEntryView,
   type CatalogueListShown,
-  type RemoveEntryView,
+  type RenameEntryView,
 } from "./catalogueLists";
 
-/** A row holds one line of text and a small "Remove" button: 32px, the cell's 6px above and below it, and the row's 1px line. */
+/** A row holds one line of text and small buttons: 32px, the cell's 6px above and below it, and the row's 1px line. */
 const rowHeight = 32 + 2 * 6 + 1;
 
 /** The columns of each section's table (step 2), each as wide as its content (FE-009). */
@@ -56,30 +63,41 @@ const columns: TableColumn[] = [
   },
 ];
 
-/** Reads one page of a list and turns the answer into what the table shows. */
-const loaders: Record<
-  CatalogueList,
-  (
-    search: Search,
-    signal: AbortSignal,
-  ) => Promise<SearchListView<CatalogueListShown>>
-> = {
-  publishers: async (search, signal) =>
-    catalogueListView(
-      search,
-      await searchCatalogueList("publishers", search, signal),
-    ),
-  sources: async (search, signal) =>
-    catalogueListView(
-      search,
-      await searchCatalogueList("sources", search, signal),
-    ),
+/** Reads one page of the list `list` and turns the answer into what the table shows. */
+function loader(
+  list: CatalogueList,
+): (
+  search: Search,
+  signal: AbortSignal,
+) => Promise<SearchListView<CatalogueListShown>> {
+  return async (search, signal) =>
+    catalogueListView(search, await searchCatalogueList(list, search, signal));
+}
+
+/** Each list's loader, the same on every render, as `useSearchList` needs. */
+const loaders: Readonly<Record<CatalogueList, ReturnType<typeof loader>>> = {
+  publishers: loader("publishers"),
+  sources: loader("sources"),
+  series: loader("series"),
+  tags: loader("tags"),
 };
 
 /**
+ * The failure that a section shows after "Rename" or "Remove", and where:
+ * above the table, with the line that a rename may have happened when
+ * `mayHaveChanged` is set, or under the table for an entry in use (brief
+ * 033, step 3).
+ */
+type SectionNotice =
+  | { kind: "none" }
+  | { kind: "above"; failure: Failure; mayHaveChanged: boolean }
+  | { kind: "below"; failure: Failure };
+
+/**
  * One section of the page "Catalogue lists" (brief 026, part 2, steps 2 to
- * 4): the search field "Name", the field and button that add an entry, and
- * the table of the entries that match, one page at a time (FE-008).
+ * 4, and brief 033, part 2): the search field "Name", the field and button
+ * that add an entry, and the table of the entries that match, one page at a
+ * time (FE-008), with "Rename" and "Remove" on each row.
  */
 export function CatalogueListSection({
   list,
@@ -101,7 +119,9 @@ export function CatalogueListSection({
   });
   // The entry that staff chose to remove, while the question shows.
   const [toRemove, setToRemove] = useState<CatalogueEntry | undefined>();
-  const [removal, setRemoval] = useState<RemoveEntryView>({ kind: "none" });
+  // The entry whose name is a field, while staff rename it.
+  const [renaming, setRenaming] = useState<CatalogueEntry | undefined>();
+  const [notice, setNotice] = useState<SectionNotice>({ kind: "none" });
   const [removing, setRemoving] = useState(false);
   // Set at once, so that one press is one request (FE-007).
   const removingNow = useRef(false);
@@ -115,13 +135,43 @@ export function CatalogueListSection({
     }
     removingNow.current = true;
     setRemoving(true);
-    setRemoval({ kind: "none" });
+    setNotice({ kind: "none" });
     const outcome = await deleteCatalogueEntry(list, target.id);
     removingNow.current = false;
     setRemoving(false);
     const next = removeEntryView(outcome);
-    setRemoval(next);
+    if (next.kind === "in-use") {
+      setNotice({ kind: "below", failure: next.failure });
+    } else if (next.kind === "failed") {
+      setNotice({
+        kind: "above",
+        failure: next.failure,
+        mayHaveChanged: false,
+      });
+    }
     if (removeReloadsList(next)) {
+      tryAgain();
+    }
+  }
+
+  /** What the section does with the answer to a rename of `target` (brief 033, step 2). */
+  function renamed(target: CatalogueEntry, view: RenameEntryView) {
+    if (
+      view.kind === "gone" ||
+      view.kind === "unknown" ||
+      view.kind === "refused"
+    ) {
+      setNotice({
+        kind: "above",
+        failure: view.failure,
+        mayHaveChanged: view.kind === "unknown",
+      });
+    }
+    if (renameReloadsList(view)) {
+      // Staff may have started to rename another entry meanwhile.
+      setRenaming((current) =>
+        current?.id === target.id ? undefined : current,
+      );
       tryAgain();
     }
   }
@@ -144,6 +194,18 @@ export function CatalogueListSection({
           list={list}
           shown={shown}
           busy={view.kind === "waiting" || loading}
+          renaming={renaming}
+          onRename={(target) => {
+            setNotice({ kind: "none" });
+            setRenaming(target);
+          }}
+          onCancelRename={() => {
+            setRenaming(undefined);
+          }}
+          onRenameSending={() => {
+            setNotice({ kind: "none" });
+          }}
+          onRenamed={renamed}
           onRemove={(target) => {
             if (!removingNow.current) {
               setToRemove(target);
@@ -207,9 +269,17 @@ export function CatalogueListSection({
           Removing…
         </p>
       )}
-      {removal.kind === "failed" && <FailureAlert failure={removal.failure} />}
+      {notice.kind === "above" && (
+        <FailureAlert failure={notice.failure}>
+          {notice.mayHaveChanged && (
+            <AlertDescription>{nameMayHaveBeenChangedText}</AlertDescription>
+          )}
+        </FailureAlert>
+      )}
 
       <div ref={listArea}>{content}</div>
+
+      {notice.kind === "below" && <FailureAlert failure={notice.failure} />}
 
       <Dialog
         open={toRemove !== undefined}
@@ -380,16 +450,26 @@ function AddEntryForm({
   );
 }
 
-/** One page of entries (step 2), with "Remove" on each row (step 4). */
+/** One page of entries (step 2), with "Rename" and "Remove" on each row (brief 033, steps 2 and 3). */
 function EntriesTable({
   list,
   shown,
   busy,
+  renaming,
+  onRename,
+  onCancelRename,
+  onRenameSending,
+  onRenamed,
   onRemove,
 }: {
   list: CatalogueList;
   shown: CatalogueListShown | undefined;
   busy: boolean;
+  renaming: CatalogueEntry | undefined;
+  onRename: (entry: CatalogueEntry) => void;
+  onCancelRename: () => void;
+  onRenameSending: () => void;
+  onRenamed: (entry: CatalogueEntry, view: RenameEntryView) => void;
   onRemove: (entry: CatalogueEntry) => void;
 }) {
   return (
@@ -400,26 +480,236 @@ function EntriesTable({
     >
       <TableBody>
         {shown?.rows.map((row, index) => (
-          <TableRow key={row.id}>
-            <TableCell className="text-right text-muted-foreground tabular-nums">
-              {rowNumber(shown, index)}
-            </TableCell>
-            <TableCell>{row.name}</TableCell>
-            <TableCell className="text-right">
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Remove ${row.name}`}
-                onClick={() => {
-                  onRemove(row);
-                }}
-              >
-                Remove
-              </Button>
-            </TableCell>
-          </TableRow>
+          <EntryRow
+            key={row.id}
+            list={list}
+            row={row}
+            number={rowNumber(shown, index)}
+            editing={renaming?.id === row.id}
+            onRename={onRename}
+            onCancelRename={onCancelRename}
+            onRenameSending={onRenameSending}
+            onRenamed={onRenamed}
+            onRemove={onRemove}
+          />
         ))}
       </TableBody>
     </ResizableTable>
+  );
+}
+
+/** One entry. While staff rename it, its name is a field with "Save" and "Cancel". */
+function EntryRow({
+  list,
+  row,
+  number,
+  editing,
+  onRename,
+  onCancelRename,
+  onRenameSending,
+  onRenamed,
+  onRemove,
+}: {
+  list: CatalogueList;
+  row: CatalogueEntry;
+  number: number;
+  editing: boolean;
+  onRename: (entry: CatalogueEntry) => void;
+  onCancelRename: () => void;
+  onRenameSending: () => void;
+  onRenamed: (entry: CatalogueEntry, view: RenameEntryView) => void;
+  onRemove: (entry: CatalogueEntry) => void;
+}) {
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(editing);
+
+  // When the field closes, the focus, which was in the field, returns to
+  // the row's "Rename".
+  useEffect(() => {
+    if (
+      wasEditing.current &&
+      !editing &&
+      (document.activeElement === null ||
+        document.activeElement === document.body)
+    ) {
+      renameButton.current?.focus();
+    }
+    wasEditing.current = editing;
+  }, [editing]);
+
+  return (
+    <TableRow>
+      <TableCell className="text-right align-top text-muted-foreground tabular-nums">
+        {number}
+      </TableCell>
+      <TableCell className="align-top">
+        {editing ? (
+          <RenameForm
+            list={list}
+            entry={row}
+            onCancel={onCancelRename}
+            onSending={onRenameSending}
+            onDone={(view) => {
+              onRenamed(row, view);
+            }}
+          />
+        ) : (
+          row.name
+        )}
+      </TableCell>
+      <TableCell className="text-right align-top">
+        <div className="flex justify-end gap-2">
+          <Button
+            ref={renameButton}
+            variant="outline"
+            size="sm"
+            disabled={editing}
+            aria-label={`Rename ${row.name}`}
+            onClick={() => {
+              onRename(row);
+            }}
+          >
+            Rename
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={editing}
+            aria-label={`Remove ${row.name}`}
+            onClick={() => {
+              onRemove(row);
+            }}
+          >
+            Remove
+          </Button>
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/**
+ * The field that renames an entry (brief 033, step 2). "Save" is enabled
+ * when the name has 1 to 255 characters and differs from the old name
+ * (FE-007), and Enter saves. A name that another entry holds shows under
+ * the field, which stays open.
+ */
+function RenameForm({
+  list,
+  entry,
+  onCancel,
+  onSending,
+  onDone,
+}: {
+  list: CatalogueList;
+  entry: CatalogueEntry;
+  onCancel: () => void;
+  /** Called when a rename is sent, so that the section clears an earlier failure. */
+  onSending: () => void;
+  onDone: (view: RenameEntryView) => void;
+}) {
+  const formId = useId();
+  const messageId = `${formId}-message`;
+  const blockedLineId = `${formId}-blocked`;
+  const [name, setName] = useState(entry.name);
+  const [refusedText, setRefusedText] = useState<string | undefined>();
+  const [sending, setSending] = useState(false);
+  // Set at once, so that one press is one request (FE-007).
+  const sendingNow = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    field.current?.select();
+  }, []);
+
+  const changed = renameChanged(name, entry.name);
+  const blockedReason = renameBlockedReason(name, entry.name);
+  // An edit form shows the field's problem once the field differs from the
+  // old name (FE-007).
+  const problem = changed ? newNameProblem(name) : undefined;
+  const message = problem ?? refusedText;
+
+  async function submit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sendingNow.current || blockedReason !== undefined) {
+      return;
+    }
+    sendingNow.current = true;
+    setSending(true);
+    setRefusedText(undefined);
+    onSending();
+    const outcome = await renameCatalogueEntry(list, entry.id, name);
+    sendingNow.current = false;
+    setSending(false);
+    const view = renameEntryView(outcome);
+    if (view.kind === "name-refused") {
+      setRefusedText(view.text);
+      field.current?.focus();
+    }
+    onDone(view);
+  }
+
+  return (
+    <form
+      noValidate
+      aria-label={`Rename ${entry.name}`}
+      onSubmit={(event) => void submit(event)}
+      className="flex flex-col gap-1"
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Input
+          ref={field}
+          className="h-8 w-64"
+          type="text"
+          autoComplete="off"
+          autoFocus
+          aria-label={`New name for ${entry.name}`}
+          value={name}
+          // While a request runs, the field keeps what was sent.
+          readOnly={sending}
+          onChange={(event) => {
+            if (!sendingNow.current) {
+              setName(event.target.value);
+              setRefusedText(undefined);
+            }
+          }}
+          data-changed={changed || undefined}
+          aria-required
+          aria-invalid={message !== undefined || undefined}
+          aria-describedby={message === undefined ? undefined : messageId}
+        />
+        <Button
+          type="submit"
+          size="sm"
+          disabled={blockedReason !== undefined}
+          aria-describedby={
+            blockedReason === undefined ? undefined : blockedLineId
+          }
+        >
+          Save
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={sending}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        {sending ? (
+          <p role="status" className="text-small text-muted-foreground">
+            Saving…
+          </p>
+        ) : (
+          <SaveBlockedLine id={blockedLineId} reason={blockedReason} />
+        )}
+      </div>
+      {message !== undefined && (
+        <p id={messageId} className="text-small text-destructive">
+          {message}
+        </p>
+      )}
+    </form>
   );
 }

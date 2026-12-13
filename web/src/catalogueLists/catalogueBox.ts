@@ -1,7 +1,7 @@
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type {
-  BoxList,
+  CatalogueList,
   CatalogueEntry,
   CatalogueListPage,
   ListValue,
@@ -20,7 +20,7 @@ export const boxPageSize = 50;
 export const typeMoreText = "Type more to narrow the list.";
 
 /** The text of a box whose list has no entries (brief 032, step 4). */
-export const noEntriesText: Readonly<Record<BoxList, string>> = {
+export const noEntriesText: Readonly<Record<CatalogueList, string>> = {
   publishers: "No publishers yet. Type a name to add one.",
   sources: "No sources yet. Type a name to add one.",
   series: "No series yet. Type a name to add one.",
@@ -28,7 +28,7 @@ export const noEntriesText: Readonly<Record<BoxList, string>> = {
 };
 
 /** The text of a box whose search matches no entry. */
-export const noMatchText: Readonly<Record<BoxList, string>> = {
+export const noMatchText: Readonly<Record<CatalogueList, string>> = {
   publishers: "No publisher matches this search.",
   sources: "No source matches this search.",
   series: "No series matches this search.",
@@ -51,7 +51,7 @@ export type BoxView =
   | { kind: "failed"; failure: Failure; canRetry: boolean };
 
 export function boxView(
-  list: BoxList,
+  list: CatalogueList,
   text: string,
   outcome: Outcome<CatalogueListPage>,
 ): BoxView {

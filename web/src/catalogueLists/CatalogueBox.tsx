@@ -20,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { typingDelayMs } from "@/lib/searchList";
 import { cn } from "@/lib/utils";
-import type { BoxList, ListValue } from "./answers";
+import type { CatalogueList, ListValue } from "./answers";
 import {
   addView,
   boxChoices,
@@ -60,7 +60,7 @@ export interface BoxInputMarks {
  * order. A newer search, and closing the list, abort the older one, so that
  * its answer is ignored.
  */
-function useListSearch(list: BoxList) {
+function useListSearch(list: CatalogueList) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState<BoxSearch>({ text: "", delay: 0 });
   const [view, setView] = useState<BoxView>({ kind: "waiting" });
@@ -114,7 +114,7 @@ function useListSearch(list: BoxList) {
  * message under the box instead. Like every write, the request takes no
  * abort signal, so it always runs to its end.
  */
-function useAddEntry(list: BoxList) {
+function useAddEntry(list: CatalogueList) {
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
   // Set at once, so that one choice is one request (FE-007).
@@ -274,7 +274,7 @@ export function CatalogueBox({
   className,
   input,
 }: {
-  list: BoxList;
+  list: CatalogueList;
   value: ListValue | null;
   onChange: (value: ListValue | null) => void;
   held?: ListValue | null;
@@ -399,7 +399,7 @@ export function CatalogueMultiBox({
   className,
   input,
 }: {
-  list: BoxList;
+  list: CatalogueList;
   values: readonly ListValue[];
   onChange: (values: ListValue[]) => void;
   held?: readonly ListValue[];
