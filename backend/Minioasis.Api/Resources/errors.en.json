@@ -597,5 +597,9 @@
   "catalogue_lists.not_found": {
     "title": "Entry not found",
     "detail": "This entry was already removed."
+  },
+  "catalogue_lists.in_use": {
+    "title": "Entry in use",
+    "detail": "Titles or copies still use {name}. Change them first."
   }
 }

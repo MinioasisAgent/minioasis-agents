@@ -4,15 +4,16 @@ using Minioasis.Application.CatalogueLists.Outcomes;
 namespace Minioasis.Application.CatalogueLists.Results;
 
 /// <summary>
-/// The gateway's answer to the read of one entry before it is removed: the list that the entry belongs to when it was
-/// found, otherwise the outcome.
+/// The gateway's answer to the read of one entry before it is renamed or removed: the entry's name and the list that it
+/// belongs to when it was found, otherwise the outcome.
 /// </summary>
 public sealed class ReadCatalogueEntryGatewayResult
 {
-    private ReadCatalogueEntryGatewayResult(ReadCatalogueEntryOutcome outcome, CatalogueList? list)
+    private ReadCatalogueEntryGatewayResult(ReadCatalogueEntryOutcome outcome, CatalogueList? list, string? name)
     {
         Outcome = outcome;
         List = list;
+        Name = name;
     }
 
     public ReadCatalogueEntryOutcome Outcome
@@ -29,10 +30,19 @@ public sealed class ReadCatalogueEntryGatewayResult
         get;
     }
 
+    /// <summary>The entry's name, spelled as the library system holds it, when it was found; otherwise <c>null</c>.</summary>
+    public string? Name
+    {
+        get;
+    }
+
     public bool IsFound => Outcome == ReadCatalogueEntryOutcome.Found;
 
-    public static ReadCatalogueEntryGatewayResult Found(CatalogueList? list) =>
-        new(ReadCatalogueEntryOutcome.Found, list);
+    public static ReadCatalogueEntryGatewayResult Found(CatalogueList? list, string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return new ReadCatalogueEntryGatewayResult(ReadCatalogueEntryOutcome.Found, list, name);
+    }
 
     public static ReadCatalogueEntryGatewayResult Failed(ReadCatalogueEntryOutcome outcome)
     {
@@ -41,6 +51,6 @@ public sealed class ReadCatalogueEntryGatewayResult
             throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "A failure needs a failure outcome.");
         }
 
-        return new ReadCatalogueEntryGatewayResult(outcome, null);
+        return new ReadCatalogueEntryGatewayResult(outcome, null, null);
     }
 }

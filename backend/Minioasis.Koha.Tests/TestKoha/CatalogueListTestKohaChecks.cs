@@ -14,7 +14,8 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 026, part 3, and the copy check of brief 032, against the test Koha (TS-013). They run the use cases of Application with
+/// The checks of brief 026, part 3, and the copy check of brief 032 and brief 033, rule 3, against the test Koha
+/// (TS-013). They run the use cases of Application with
 /// the Koha integration, as Api does. Each check creates its own vendors, and the third its own title and copy, and
 /// deletes them all. The third needs the item type <c>TEST</c> (<c>koha-config.md</c>), and the service
 /// account needs the permission <c>acquisition: vendors_manage</c>. The checks skip themselves when the five
@@ -113,9 +114,13 @@ public sealed class CatalogueListTestKohaChecks
         Assert.Equal(inList, added.Value.Source);
         Assert.Equal(inList, Assert.Single((await GetTitleAsync(host, titleId)).Copies).Source);
 
-        // Brief 032, rule 7: once the entry is removed, the copy keeps the number, and Edit keeps it unchanged.
-        var removed = await DeleteAsync(host, CatalogueList.Sources, source.Id);
-        Assert.True(removed.IsSuccess, removed.Error?.Definition.Code);
+        // Brief 033, rule 3: the source that the copy uses is not removed.
+        AssertError(await DeleteAsync(host, CatalogueList.Sources, source.Id), CatalogueListErrorDefinitions.InUse);
+        Assert.True(await vendors.ExistsAsync(source.Id));
+
+        // Brief 032, rule 7, and brief 033, decision 2: once the entry is removed without Minioasis, the copy keeps the
+        // number, and Edit keeps it unchanged.
+        await vendors.DeleteAsync(source.Id);
         var kept = await UpdateCopyAsync(host, titleId, added.Value.Id, barcode, source.Id);
         Assert.True(kept.IsSuccess, kept.Error?.Definition.Code);
         Assert.Equal(

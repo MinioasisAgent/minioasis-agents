@@ -76,6 +76,23 @@ internal sealed class TestKohaTitles(HttpClient client) : IAsyncDisposable
         return await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
     }
 
+    /// <summary>
+    /// The <c>collection_title</c> that Koha's <c>getBiblio</c> gives the title, read without the application. Koha
+    /// fills it with the title's tags only when <c>690 $a</c> is mapped to <c>biblioitems.collectiontitle</c> (brief 032,
+    /// decision 4).
+    /// </summary>
+    public async Task<string?> CollectionTitleAsync(string titleId)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"biblios/{titleId}");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        using var response = await client.SendAsync(request, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var biblio = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
+        return biblio.TryGetProperty("collection_title", out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+    }
+
     /// <summary>Koha's own record of the title's items, read without the application.</summary>
     public async Task<IReadOnlyList<JsonElement>> ItemsAsync(string titleId)
     {

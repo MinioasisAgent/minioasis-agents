@@ -3,7 +3,7 @@
 
 # 033 — Catalogue lists: series, tags, rename, and removal
 
-- **Status:** draft
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because a rename and a removal are each one Koha write that either records the change or records nothing.
 - **Changes data in Koha:** yes
 - **Related:** It changes the page "Catalogue lists" of brief 026, and is built after brief 032, which makes titles and copies hold the entry's number.

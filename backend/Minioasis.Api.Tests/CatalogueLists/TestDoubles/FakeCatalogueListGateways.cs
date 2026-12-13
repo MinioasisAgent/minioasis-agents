@@ -9,12 +9,15 @@ using System.Collections.Concurrent;
 namespace Minioasis.Api.Tests.CatalogueLists.TestDoubles;
 
 /// <summary>
-/// The four gateways of the catalogue lists (brief 026), answering with what the test sets and recording each call.
+/// The gateways of the catalogue lists (brief 026; brief 033), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeCatalogueListGateways :
     ISearchCatalogueListGateway,
     IFindCatalogueEntryGateway,
     IAddCatalogueEntryGateway,
+    IReadCatalogueEntryGateway,
+    IRenameCatalogueEntryGateway,
+    IFindCatalogueEntryUseGateway,
     IDeleteCatalogueEntryGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
@@ -31,7 +34,11 @@ internal sealed class FakeCatalogueListGateways :
     public ReadCatalogueEntryGatewayResult ReadResult
     {
         get; set;
-    } = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Publishers);
+    } = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Publishers, "Sunrise Press");
+
+    public RenameCatalogueEntryOutcome RenameResult { get; set; } = RenameCatalogueEntryOutcome.Renamed;
+
+    public CatalogueEntryUseOutcome UseResult { get; set; } = CatalogueEntryUseOutcome.Unused;
 
     public DeleteCatalogueEntryOutcome DeleteResult { get; set; } = DeleteCatalogueEntryOutcome.Deleted;
 
@@ -72,6 +79,24 @@ internal sealed class FakeCatalogueListGateways :
     {
         calls.Enqueue($"read {entryId}");
         return Task.FromResult(ReadResult);
+    }
+
+    public Task<RenameCatalogueEntryOutcome> RenameCatalogueEntryAsync(
+        CatalogueEntryId entryId,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"rename {entryId} {name}");
+        return Task.FromResult(RenameResult);
+    }
+
+    public Task<CatalogueEntryUseOutcome> FindCatalogueEntryUseAsync(
+        CatalogueList list,
+        CatalogueEntryId entryId,
+        CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"use {list} {entryId}");
+        return Task.FromResult(UseResult);
     }
 
     public Task<DeleteCatalogueEntryOutcome> DeleteCatalogueEntryAsync(

@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_032()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_033()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -176,6 +176,7 @@ public sealed class ApplicationErrorRegistryTests
             ["catalogue_lists.name_in_use"] = ApplicationErrorCategory.Conflict,
             ["catalogue_lists.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["catalogue_lists.not_found"] = ApplicationErrorCategory.NotFound,
+            ["catalogue_lists.in_use"] = ApplicationErrorCategory.Conflict,
             ["returns.book_not_found"] = ApplicationErrorCategory.NotFound,
             ["returns.invalid_barcode"] = ApplicationErrorCategory.Validation,
             ["returns.invalid_request"] = ApplicationErrorCategory.Validation,

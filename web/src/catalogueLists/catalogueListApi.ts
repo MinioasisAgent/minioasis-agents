@@ -4,18 +4,17 @@ import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
   isCatalogueEntry,
   isCatalogueListPage,
-  type BoxList,
   type CatalogueEntry,
   type CatalogueList,
   type CatalogueListPage,
   type CatalogueListSearch,
 } from "./answers";
 
-/** The calls of brief 026, part 3, and brief 032, part 3, through the one API client (FE-005). */
+/** The calls of brief 026, brief 032, and brief 033, each in part 3, through the one API client (FE-005). */
 
 /** Reads one page of the entries whose name contains every word of the text, in alphabetical order. */
 export function searchCatalogueList(
-  list: BoxList,
+  list: CatalogueList,
   search: CatalogueListSearch,
   signal: AbortSignal,
 ): Promise<Outcome<CatalogueListPage>> {
@@ -40,7 +39,7 @@ export function searchCatalogueList(
  * its end.
  */
 export function addCatalogueEntry(
-  list: BoxList,
+  list: CatalogueList,
   name: string,
 ): Promise<Outcome<CatalogueEntry>> {
   const options = { body: { name } };
@@ -58,17 +57,46 @@ export function addCatalogueEntry(
   }, isCatalogueEntry);
 }
 
+/**
+ * Renames the entry `id` (brief 033). Like `addCatalogueEntry`, it takes no
+ * abort signal.
+ */
+export function renameCatalogueEntry(
+  list: CatalogueList,
+  id: string,
+  name: string,
+): Promise<Outcome<CatalogueEntry>> {
+  const options = { params: { path: { id } }, body: { name } };
+  return settle(() => {
+    switch (list) {
+      case "publishers":
+        return api.PUT("/api/v1/publishers/{id}", options);
+      case "sources":
+        return api.PUT("/api/v1/sources/{id}", options);
+      case "series":
+        return api.PUT("/api/v1/series/{id}", options);
+      case "tags":
+        return api.PUT("/api/v1/tags/{id}", options);
+    }
+  }, isCatalogueEntry);
+}
+
 /** Removes the entry `id`. Like `addCatalogueEntry`, it takes no abort signal. */
 export function deleteCatalogueEntry(
   list: CatalogueList,
   id: string,
 ): Promise<Outcome<undefined>> {
-  const params = { path: { id } };
-  return settle(
-    () =>
-      list === "publishers"
-        ? api.DELETE("/api/v1/publishers/{id}", { params })
-        : api.DELETE("/api/v1/sources/{id}", { params }),
-    isNoContent,
-  );
+  const options = { params: { path: { id } } };
+  return settle(() => {
+    switch (list) {
+      case "publishers":
+        return api.DELETE("/api/v1/publishers/{id}", options);
+      case "sources":
+        return api.DELETE("/api/v1/sources/{id}", options);
+      case "series":
+        return api.DELETE("/api/v1/series/{id}", options);
+      case "tags":
+        return api.DELETE("/api/v1/tags/{id}", options);
+    }
+  }, isNoContent);
 }

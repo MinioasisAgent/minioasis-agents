@@ -176,17 +176,12 @@ internal sealed partial class KohaSearchTitlesAdapter(
     /// </summary>
     private static JsonObject ListCondition(TitleListCondition list)
     {
-        var numbers = list.EntryIds.Select(entryId => entryId.ToString(CultureInfo.InvariantCulture)).ToList();
         if (list.Field == TitleListField.Tag)
         {
-            return new JsonObject
-            {
-                ["collection_title"] = new JsonObject
-                {
-                    ["-regexp"] = $"(^| [|] )({string.Join('|', numbers)})( [|] |$)",
-                },
-            };
+            return new JsonObject { ["collection_title"] = KohaQuery.HoldsTag(list.EntryIds) };
         }
+
+        var numbers = list.EntryIds.Select(entryId => entryId.ToString(CultureInfo.InvariantCulture)).ToList();
 
         var column = list.Field switch
         {

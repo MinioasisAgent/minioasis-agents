@@ -171,7 +171,7 @@ public sealed class AdvancedSearchTestKohaChecks
         await AddTitleAsync(host, titles, $"Minioasis check of brief 032, {unique}, other tag", tagIds: [otherId]);
 
         Assert.SkipUnless(
-            await CollectionTitleAsync(client, found) is { Length: > 0 },
+            await titles.CollectionTitleAsync(found) is { Length: > 0 },
             "Not proven: the test Koha does not map 690 $a to biblioitems.collectiontitle (brief 032, decision 4).");
 
         var byTag = await SearchTitlesAsync(host, new TitleAdvancedSearchRequest { Tag = $"poetry {unique.ToLowerInvariant()}" });
@@ -240,19 +240,6 @@ public sealed class AdvancedSearchTestKohaChecks
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, $"Expected a copy, got {copy.Error?.Definition.Code}.");
         return (barcode, int.Parse(copy.Value.Id, CultureInfo.InvariantCulture));
-    }
-
-    /// <summary>The <c>collection_title</c> that Koha's <c>getBiblio</c> gives the title, read without the application.</summary>
-    private static async Task<string?> CollectionTitleAsync(HttpClient client, string titleId)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"biblios/{titleId}");
-        request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
-        using var response = await client.SendAsync(request, Cancellation);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var biblio = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
-        return biblio.TryGetProperty("collection_title", out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
     }
 
     /// <summary>Creates a patron with <c>addPatron</c>, without the application, and records it for the clean-up.</summary>
