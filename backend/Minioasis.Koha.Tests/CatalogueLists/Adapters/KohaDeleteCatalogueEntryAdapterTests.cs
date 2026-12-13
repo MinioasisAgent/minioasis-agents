@@ -16,15 +16,17 @@ public sealed class KohaDeleteCatalogueEntryAdapterTests
     [InlineData("publisher", CatalogueList.Publishers)]
     [InlineData("Source", CatalogueList.Sources)]
     [InlineData("SOURCE", CatalogueList.Sources)]
+    [InlineData("Series", CatalogueList.Series)]
+    [InlineData("Tag", CatalogueList.Tags)]
     [InlineData("Bookseller", null)]
     [InlineData(null, null)]
-    public async Task Rule_4_the_read_asks_for_the_vendor_and_returns_the_list_of_its_type(string? type, CatalogueList? list)
+    public async Task Rule_4_the_read_asks_for_the_vendor_and_returns_its_name_and_the_list_of_its_type(string? type, CatalogueList? list)
     {
-        using var host = new KohaTestHost(api: Answer(() => One(Vendor(12, "Sunrise Press", type))));
+        using var host = new KohaTestHost(api: Answer(() => One(Vendor(12, "現代詩叢", type))));
 
         var result = await ReadAsync(host, "12");
 
-        Assert.Equal((ReadCatalogueEntryOutcome.Found, list), (result.Outcome, result.List));
+        Assert.Equal((ReadCatalogueEntryOutcome.Found, list, "現代詩叢"), (result.Outcome, result.List, result.Name));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/acquisitions/vendors/12"), request.Uri);
@@ -37,6 +39,7 @@ public sealed class KohaDeleteCatalogueEntryAdapterTests
         { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), ReadCatalogueEntryOutcome.AuthenticationFailed },
         { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), ReadCatalogueEntryOutcome.Unavailable },
         { "200 with another vendor", () => One(Vendor(13, "A", "Publisher")), ReadCatalogueEntryOutcome.InvalidResponse },
+        { "200 without a name", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":12,"type":"Publisher"}"""), ReadCatalogueEntryOutcome.InvalidResponse },
         { "200 that is not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), ReadCatalogueEntryOutcome.InvalidResponse },
     };
 
@@ -104,7 +107,7 @@ public sealed class KohaDeleteCatalogueEntryAdapterTests
     }
 
     private static Task<ReadCatalogueEntryGatewayResult> ReadAsync(KohaTestHost host, string id) =>
-        host.Resolve<IDeleteCatalogueEntryGateway>()
+        host.Resolve<IReadCatalogueEntryGateway>()
             .ReadCatalogueEntryAsync(Id(id), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 

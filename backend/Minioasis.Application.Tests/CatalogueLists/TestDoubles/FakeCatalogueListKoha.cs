@@ -14,6 +14,9 @@ internal sealed class FakeCatalogueListKoha :
     ISearchCatalogueListGateway,
     IFindCatalogueEntryGateway,
     IAddCatalogueEntryGateway,
+    IReadCatalogueEntryGateway,
+    IRenameCatalogueEntryGateway,
+    IFindCatalogueEntryUseGateway,
     IDeleteCatalogueEntryGateway
 {
     public SearchCatalogueListGatewayResult SearchResult
@@ -28,7 +31,11 @@ internal sealed class FakeCatalogueListKoha :
     public ReadCatalogueEntryGatewayResult ReadResult
     {
         get; set;
-    } = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Publishers);
+    } = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Publishers, "Sunrise Press");
+
+    public RenameCatalogueEntryOutcome RenameResult { get; set; } = RenameCatalogueEntryOutcome.Renamed;
+
+    public CatalogueEntryUseOutcome UseResult { get; set; } = CatalogueEntryUseOutcome.Unused;
 
     public DeleteCatalogueEntryOutcome DeleteResult { get; set; } = DeleteCatalogueEntryOutcome.Deleted;
 
@@ -81,6 +88,24 @@ internal sealed class FakeCatalogueListKoha :
     {
         Calls.Add($"read {entryId}");
         return Task.FromResult(ReadResult);
+    }
+
+    public Task<RenameCatalogueEntryOutcome> RenameCatalogueEntryAsync(
+        CatalogueEntryId entryId,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        Calls.Add($"rename {entryId} {name}");
+        return Task.FromResult(RenameResult);
+    }
+
+    public Task<CatalogueEntryUseOutcome> FindCatalogueEntryUseAsync(
+        CatalogueList list,
+        CatalogueEntryId entryId,
+        CancellationToken cancellationToken)
+    {
+        Calls.Add($"use {list} {entryId}");
+        return Task.FromResult(UseResult);
     }
 
     public Task<DeleteCatalogueEntryOutcome> DeleteCatalogueEntryAsync(

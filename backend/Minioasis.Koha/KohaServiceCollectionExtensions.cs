@@ -107,7 +107,11 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IFindCatalogueEntryGateway>(provider => provider.GetRequiredService<KohaListVendorsAdapter>());
         services.AddScoped<IReadCatalogueEntriesGateway>(provider => provider.GetRequiredService<KohaListVendorsAdapter>());
         services.AddScoped<IAddCatalogueEntryGateway, KohaAddCatalogueEntryAdapter>();
-        services.AddScoped<IDeleteCatalogueEntryGateway, KohaDeleteCatalogueEntryAdapter>();
+        services.AddScoped<KohaDeleteCatalogueEntryAdapter>();
+        services.AddScoped<IReadCatalogueEntryGateway>(provider => provider.GetRequiredService<KohaDeleteCatalogueEntryAdapter>());
+        services.AddScoped<IDeleteCatalogueEntryGateway>(provider => provider.GetRequiredService<KohaDeleteCatalogueEntryAdapter>());
+        services.AddScoped<IRenameCatalogueEntryGateway, KohaRenameCatalogueEntryAdapter>();
+        services.AddScoped<IFindCatalogueEntryUseGateway, KohaCatalogueEntryUseAdapter>();
         services.AddScoped<IPatronAccountGateway, KohaPatronAccountAdapter>();
         services.AddScoped<IFineEstimateGateway, KohaFineEstimateAdapter>();
         services.AddScoped<IListPatronReservationsGateway, KohaListPatronReservationsAdapter>();

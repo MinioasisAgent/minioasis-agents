@@ -65,6 +65,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [Theory]
     [InlineData(typeof(ISearchCatalogueListUseCase), typeof(SearchCatalogueListUseCase))]
     [InlineData(typeof(IAddCatalogueEntryUseCase), typeof(AddCatalogueEntryUseCase))]
+    [InlineData(typeof(IRenameCatalogueEntryUseCase), typeof(RenameCatalogueEntryUseCase))]
     [InlineData(typeof(IDeleteCatalogueEntryUseCase), typeof(DeleteCatalogueEntryUseCase))]
     public void Registers_each_catalogue_list_use_case_per_request(Type service, Type implementation)
     {
