@@ -268,6 +268,19 @@ public sealed class TitleEndpointsTests
             (koha.SentCopy!.Barcode, koha.SentCopy.ShelfMark, koha.SentCopy.Source, koha.SentCopy.Price));
     }
 
+    [Fact]
+    public async Task Rule_031_1_adds_a_copy_with_a_null_price_and_sends_no_price_to_koha()
+    {
+        var koha = new FakeTitleGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, "/api/v1/titles/42/copies", """{"barcode":"B000123","price":null}""");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(["addCopy"], koha.Calls);
+        Assert.Null(koha.SentCopy!.Price);
+    }
+
     public static TheoryData<string?, string?, string, string, string> InvalidCopies => new()
     {
         { null, null, "titles.invalid_request", "Invalid request", "The request must be a JSON object." },

@@ -213,6 +213,19 @@ public sealed class TitleEditEndpointsTests
         Assert.Equal(45.9m, host.Edit.SentCopy!.Price);
     }
 
+    [Fact]
+    public async Task Rule_031_1_an_edit_of_a_copy_with_a_null_price_sends_no_price_to_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/titles/42/copies/17", """{"barcode":"B2","price":null}""");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["updateCopy 42 17"], host.Edit.Calls);
+        Assert.Null(host.Edit.SentCopy!.Price);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("45.905")]
