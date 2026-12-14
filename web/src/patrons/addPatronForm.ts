@@ -305,7 +305,7 @@ export type FormListsState =
   | { kind: "ready"; patronTypes: PatronType[] };
 
 export const noPatronTypesMessage =
-  "No patron types are set up in Koha. Ask the maintainer.";
+  "No patron types are set up. Add one under Patron types.";
 
 /** A failure of the list comes first, then an empty list. */
 export function formListsState(
@@ -360,7 +360,7 @@ export function chosenFeeLines(
 }
 
 export const unusableMembershipMessage =
-  "This patron type has no usable membership length. Ask the maintainer.";
+  "This patron type has no usable membership length. Tell the maintainer.";
 
 /**
  * The membership of a patron added today with the chosen patron type (brief

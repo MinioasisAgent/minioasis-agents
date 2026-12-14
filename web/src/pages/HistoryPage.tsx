@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { FailureAlert } from "@/components/FailureAlert";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { ChoicesBox } from "@/components/ChoicesBox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +14,8 @@ import {
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { searchHistory } from "@/history/historyApi";
 import {
-  eventChoice,
+  allEventsText,
+  chosenEvents,
   eventChoices,
   historyRows,
   historySearch,
@@ -21,7 +23,10 @@ import {
   loadingHistory,
   nextHistory,
   noEventsMessage,
+  noEventMatchText,
   noFilters,
+  orderChoice,
+  orderChoices,
   sameFilters,
   type HistoryFilters,
   type HistoryShown,
@@ -51,15 +56,16 @@ const linkClassName =
   "font-medium text-brand underline-offset-4 hover:underline";
 
 /**
- * The page "History", `/history` (brief 034, part 2, steps 1 to 5): one page
- * of what happened in the library, newest first, sized to the window
- * (FE-008), with the filters "Event", "From", and "To".
+ * The page "History", `/history` (brief 034, part 2, steps 1 to 5, and brief
+ * 035, part 4): one page of what happened in the library, in the chosen
+ * order, sized to the window (FE-008), with the filters "Event", "Order",
+ * "From", and "To".
  */
 export function HistoryPage() {
   const [list, dispatch] = useReducer(nextHistory, loadingHistory);
   // What the filters show, and what the table was last asked for. A change of
-  // "Event" applies at once; a change of a date applies once staff stop
-  // typing, so that a date that is only half typed is not sent.
+  // "Event" or "Order" applies at once; a change of a date applies once staff
+  // stop typing, so that a date that is only half typed is not sent.
   const [filters, setFilters] = useState<HistoryFilters>(noFilters);
   const [applied, setApplied] = useState<HistoryFilters>(noFilters);
   const [page, setPage] = useState(1);
@@ -78,8 +84,10 @@ export function HistoryPage() {
     }
   });
 
-  // A change of a filter shows page 1 (step 4).
-  function apply(next: HistoryFilters) {
+  // A change of "Event" or "Order" applies at once and shows page 1 (brief
+  // 034, step 4, and brief 035, step 9).
+  function change(next: HistoryFilters) {
+    setFilters(next);
     setApplied(next);
     setPage(1);
   }
@@ -179,20 +187,32 @@ export function HistoryPage() {
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-event`}>Event</Label>
+            <ChoicesBox
+              className="w-80"
+              choices={eventChoices}
+              values={filters.events}
+              onChange={(ids) => {
+                change({ ...filters, events: chosenEvents(ids) });
+              }}
+              input={{ id: `${formId}-event` }}
+              // "All events" shows only while no event is chosen (step 7).
+              placeholder={
+                filters.events.length === 0 ? allEventsText : undefined
+              }
+              noMatchText={noEventMatchText}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${formId}-order`}>Order</Label>
             <NativeSelect
-              id={`${formId}-event`}
-              className="w-48"
-              value={filters.event}
+              id={`${formId}-order`}
+              className="w-40"
+              value={filters.order}
               onChange={(event) => {
-                const next = {
-                  ...filters,
-                  event: eventChoice(event.target.value),
-                };
-                setFilters(next);
-                apply(next);
+                change({ ...filters, order: orderChoice(event.target.value) });
               }}
             >
-              {eventChoices.map((choice) => (
+              {orderChoices.map((choice) => (
                 <NativeSelectOption key={choice.value} value={choice.value}>
                   {choice.label}
                 </NativeSelectOption>

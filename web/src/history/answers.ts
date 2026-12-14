@@ -12,7 +12,8 @@ export type HistoryPage = components["schemas"]["HistoryPage"];
 export type HistoryEvent = components["schemas"]["HistoryEvent"];
 export type HistoryPatron = components["schemas"]["HistoryPatron"];
 export type HistoryKind = HistoryEvent["kind"];
-export type HistoryChoice = NonNullable<HistorySearch["event"]>;
+export type HistoryChoice = HistorySearch["events"][number];
+export type HistoryOrder = HistorySearch["order"];
 
 const kinds: ReadonlySet<unknown> = new Set<HistoryKind>([
   "checkedOut",

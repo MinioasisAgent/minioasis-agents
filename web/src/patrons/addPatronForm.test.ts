@@ -26,7 +26,7 @@ import {
 // The literal texts of brief 005, part 3, and brief 028, part 2, step 5, so
 // that a change of wording fails.
 const unusableMessage =
-  "This patron type has no usable membership length. Ask the maintainer.";
+  "This patron type has no usable membership length. Tell the maintainer.";
 const icMessage = "The IC must have from 1 to 32 letters and digits.";
 const emailMessage = "The email must be a valid email address.";
 const noteMessage =
@@ -462,7 +462,7 @@ describe("formListsState", () => {
       message: noPatronTypesMessage,
     });
     expect(noPatronTypesMessage).toBe(
-      "No patron types are set up in Koha. Ask the maintainer.",
+      "No patron types are set up. Add one under Patron types.",
     );
   });
 });

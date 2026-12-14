@@ -89,6 +89,35 @@ export const catalogueListMemory: Readonly<
   tags: listMemory<CatalogueListShown>(),
 };
 
+/** The tabs of the page, in order; the first is chosen when the page opens (brief 035, step 4). */
+export const catalogueListTabs: readonly CatalogueList[] = [
+  "publishers",
+  "sources",
+  "series",
+  "tags",
+];
+
+/**
+ * The chosen tab of the page's last history entry, kept in memory only, as
+ * each list's search is, so that Back shows the same tab (brief 035, step 5).
+ */
+export function catalogueTabMemory(): {
+  remember: (entry: string, list: CatalogueList) => void;
+  recall: (entry: string) => CatalogueList;
+} {
+  let remembered: { entry: string; list: CatalogueList } | undefined;
+  return {
+    remember: (entry, list) => {
+      remembered = { entry, list };
+    },
+    recall: (entry) =>
+      remembered?.entry === entry ? remembered.list : "publishers",
+  };
+}
+
+/** The page's tab memory. */
+export const catalogueListTab = catalogueTabMemory();
+
 /** The detail of `catalogue_lists.invalid_name`, which the form repeats (part 3, rule 2). */
 export const nameMessage = "The name must have from 1 to 255 characters.";
 

@@ -25,7 +25,7 @@ export const addPatronKind: PatronFormKind = {
   sendingLine: "Adding the patron…",
   // Brief 003, part 2, step 7, as brief 006, part 2, step 9, changed it.
   afterServerFailure:
-    "The patron may have been added. Before you choose Add patron again, search for the IC in Patrons. If the patron is listed, the add worked: do not add again, and tell the maintainer to check the enrolment fee. If not, choose Add patron again.",
+    "The patron may have been added. Before you choose Add patron again, search for the IC in Patrons. If the patron is listed, the add worked: do not add again, and check the enrolment fee on the patron's Fines tab. If not, choose Add patron again.",
   showsEnrolmentFee: true,
 };
 

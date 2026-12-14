@@ -480,7 +480,7 @@ export type TitleListsState =
   | { kind: "ready"; materialTypes: MaterialType[]; languages: Language[] };
 
 export const noMaterialTypesMessage =
-  "No material types are set up in Koha. Ask the maintainer.";
+  "No material types are set up. Tell the maintainer.";
 
 /**
  * A failure of either list comes first, the material types' before the
