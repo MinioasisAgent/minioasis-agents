@@ -1,10 +1,12 @@
+using Amazon.S3;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Minioasis.Application.Covers.Abstractions;
-using Minioasis.Application.Portraits.Abstractions;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Images;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Files.Covers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Clients;
@@ -17,8 +19,8 @@ public static class FilesServiceCollectionExtensions
     /// <summary>
     /// Registers the connection to the file storage and the two gateways that use it, for covers and for portraits
     /// (AR-005). The settings are read from <paramref name="configuration"/> when the options are first needed, and
-    /// checked when the host starts. Each gateway is one instance for the application, because its S3 client is safe to
-    /// share and holds the connections.
+    /// checked when the host starts. The application has one S3 client, which both gateways share, because the client is
+    /// safe to share and holds the connections. The container disposes of the client when the application stops.
     /// </summary>
     public static IServiceCollection AddFileStorage(this IServiceCollection services, IConfiguration configuration)
     {
@@ -36,14 +38,11 @@ public static class FilesServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<StorageOptions>, StorageOptionsValidator>());
 
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<ICoverStorageGateway>(provider => new S3CoverStorageAdapter(
-            StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value),
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<S3CoverStorageAdapter>>()));
-        services.AddSingleton<IPortraitStorageGateway>(provider => new S3PortraitStorageAdapter(
-            StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value),
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<S3PortraitStorageAdapter>>()));
+
+        services.AddSingleton<IAmazonS3>(provider => StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value));
+        services.AddSingleton<IImageStorageGateway<TitleId>, S3TitleCoverStorageAdapter>();
+        services.AddSingleton<IImageStorageGateway<PatronId>, S3PortraitStorageAdapter>();
+
         return services;
     }
 }

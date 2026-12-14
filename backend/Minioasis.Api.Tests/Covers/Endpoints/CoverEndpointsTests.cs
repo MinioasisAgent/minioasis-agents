@@ -1,12 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Minioasis.Api.Tests.Covers.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
-using Minioasis.Application.Covers.Abstractions;
-using Minioasis.Application.Covers.Outcomes;
-using Minioasis.Application.Covers.Results;
 using Minioasis.Application.Covers.UseCases;
+using Minioasis.Application.Shared.Files;
+using Minioasis.Application.Shared.Images;
+using Minioasis.Application.Titles.Models;
 using System.Net;
 using System.Text;
 using Xunit;
@@ -27,7 +26,7 @@ public sealed class CoverEndpointsTests
     [Fact]
     public async Task Put_stores_both_images_unchanged_and_answers_204_without_a_body()
     {
-        var gateway = new FakeCoverStorageGateway();
+        var gateway = new FakeImageStorageGateway<TitleId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().PutAsync(
@@ -38,14 +37,14 @@ public sealed class CoverEndpointsTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsByteArrayAsync(Token));
         Assert.Equal(["store standard 42", "store thumbnail 42"], gateway.Calls);
-        Assert.Equal(Standard, gateway.StoredImages[0].Content.ToArray());
-        Assert.Equal(Thumbnail, gateway.StoredImages[1].Content.ToArray());
+        Assert.Equal(Standard, gateway.StoredContents[0].ToArray());
+        Assert.Equal(Thumbnail, gateway.StoredContents[1].ToArray());
     }
 
     [Fact]
     public async Task Put_accepts_the_parts_in_either_order_and_without_a_file_name_or_content_type()
     {
-        var gateway = new FakeCoverStorageGateway();
+        var gateway = new FakeImageStorageGateway<TitleId>();
         await using var factory = HostWith(gateway);
         var body = new MultipartFormDataContent
         {
@@ -56,8 +55,8 @@ public sealed class CoverEndpointsTests
         using var response = await factory.CreateStaffClient().PutAsync("/api/v1/titles/42/cover", body, Token);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(Standard, gateway.StoredImages[0].Content.ToArray());
-        Assert.Equal(Thumbnail, gateway.StoredImages[1].Content.ToArray());
+        Assert.Equal(Standard, gateway.StoredContents[0].ToArray());
+        Assert.Equal(Thumbnail, gateway.StoredContents[1].ToArray());
     }
 
     [Theory]
@@ -68,7 +67,7 @@ public sealed class CoverEndpointsTests
     [InlineData("2147483648")]
     public async Task Rule_1_answers_400_for_an_invalid_identifier_on_every_route_without_calling_the_storage(string id)
     {
-        var gateway = new FakeCoverStorageGateway();
+        var gateway = new FakeImageStorageGateway<TitleId>();
         await using var factory = HostWith(gateway);
         var client = factory.CreateStaffClient();
 
@@ -121,7 +120,7 @@ public sealed class CoverEndpointsTests
     [MemberData(nameof(InvalidBodies))]
     public async Task Put_answers_400_invalid_request_for_a_body_without_exactly_the_two_parts(string name, Func<HttpContent> body)
     {
-        var gateway = new FakeCoverStorageGateway();
+        var gateway = new FakeImageStorageGateway<TitleId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().PutAsync("/api/v1/titles/42/cover", body(), Token);
@@ -148,7 +147,7 @@ public sealed class CoverEndpointsTests
     [MemberData(nameof(InvalidPhotos))]
     public async Task Rule_2_answers_400_invalid_photo_and_stores_nothing(byte[] standard, byte[] thumbnail)
     {
-        var gateway = new FakeCoverStorageGateway();
+        var gateway = new FakeImageStorageGateway<TitleId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().PutAsync(
@@ -171,7 +170,7 @@ public sealed class CoverEndpointsTests
     public async Task Rule_5_get_answers_the_stored_bytes_unchanged_as_webp_with_no_store(string size, string call)
     {
         var stored = ImageBodies.WebP(5_000, fill: 7);
-        var gateway = new FakeCoverStorageGateway { ReadResult = ReadCoverGatewayResult.Found(stored) };
+        var gateway = new FakeImageStorageGateway<TitleId> { ReadResult = ReadFileGatewayResult.Found(stored) };
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().GetAsync($"/api/v1/titles/42/cover/{size}", Token);
@@ -189,7 +188,7 @@ public sealed class CoverEndpointsTests
     [InlineData("thumbnail")]
     public async Task Get_answers_404_with_the_title_number_when_the_title_has_no_image_of_this_size(string size)
     {
-        await using var factory = HostWith(new FakeCoverStorageGateway());
+        await using var factory = HostWith(new FakeImageStorageGateway<TitleId>());
 
         using var response = await factory.CreateStaffClient().GetAsync($"/api/v1/titles/2147483647/cover/{size}", Token);
 
@@ -204,7 +203,7 @@ public sealed class CoverEndpointsTests
     [Fact]
     public async Task Rule_4_delete_removes_both_images_and_answers_204_without_a_body()
     {
-        var gateway = new FakeCoverStorageGateway();
+        var gateway = new FakeImageStorageGateway<TitleId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().DeleteAsync("/api/v1/titles/42/cover", Token);
@@ -215,11 +214,11 @@ public sealed class CoverEndpointsTests
     }
 
     [Theory]
-    [InlineData(CoverWriteOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(CoverWriteOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_storage_failure_of_a_write_with_its_status(CoverWriteOutcome outcome, HttpStatusCode status)
+    [InlineData(FileWriteOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
+    [InlineData(FileWriteOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
+    public async Task Masks_each_storage_failure_of_a_write_with_its_status(FileWriteOutcome outcome, HttpStatusCode status)
     {
-        await using var factory = HostWith(new FakeCoverStorageGateway { WriteOutcome = outcome });
+        await using var factory = HostWith(new FakeImageStorageGateway<TitleId> { WriteOutcome = outcome });
         var client = factory.CreateStaffClient();
 
         using var put = await client.PutAsync(
@@ -233,13 +232,13 @@ public sealed class CoverEndpointsTests
     }
 
     [Theory]
-    [InlineData(CoverReadOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(CoverReadOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
+    [InlineData(FileReadOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
+    [InlineData(FileReadOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
     public async Task Masks_each_storage_failure_of_a_read_with_its_status_and_without_no_store(
-        CoverReadOutcome outcome,
+        FileReadOutcome outcome,
         HttpStatusCode status)
     {
-        await using var factory = HostWith(new FakeCoverStorageGateway { ReadResult = ReadCoverGatewayResult.Failed(outcome) });
+        await using var factory = HostWith(new FakeImageStorageGateway<TitleId> { ReadResult = ReadFileGatewayResult.Failed(outcome) });
 
         using var response = await factory.CreateStaffClient().GetAsync("/api/v1/titles/42/cover/thumbnail", Token);
 
@@ -249,7 +248,7 @@ public sealed class CoverEndpointsTests
     [Fact]
     public async Task Logs_a_storage_failure_with_its_internal_code_and_the_trace_identifier_of_the_response()
     {
-        await using var factory = HostWith(new FakeCoverStorageGateway { WriteOutcome = CoverWriteOutcome.Unavailable });
+        await using var factory = HostWith(new FakeImageStorageGateway<TitleId> { WriteOutcome = FileWriteOutcome.Unavailable });
 
         using var response = await factory.CreateStaffClient().DeleteAsync("/api/v1/titles/42/cover", Token);
 
@@ -268,16 +267,16 @@ public sealed class CoverEndpointsTests
         _ = factory.Server;
         using var scope = factory.Services.CreateScope();
 
-        Assert.Equal("S3CoverStorageAdapter", scope.ServiceProvider.GetRequiredService<ICoverStorageGateway>().GetType().Name);
+        Assert.Equal("S3TitleCoverStorageAdapter", scope.ServiceProvider.GetRequiredService<IImageStorageGateway<TitleId>>().GetType().Name);
         Assert.Equal("StoreTitleCoverUseCase", scope.ServiceProvider.GetRequiredService<StoreTitleCoverUseCase>().GetType().Name);
         Assert.Equal("GetTitleCoverUseCase", scope.ServiceProvider.GetRequiredService<GetTitleCoverUseCase>().GetType().Name);
         Assert.Equal("DeleteTitleCoverUseCase", scope.ServiceProvider.GetRequiredService<DeleteTitleCoverUseCase>().GetType().Name);
     }
 
-    private static ApiTestHostFactory HostWith(ICoverStorageGateway gateway) =>
+    private static ApiTestHostFactory HostWith(IImageStorageGateway<TitleId> gateway) =>
         new(services =>
         {
-            services.RemoveAll<ICoverStorageGateway>();
+            services.RemoveAll<IImageStorageGateway<TitleId>>();
             services.AddSingleton(gateway);
         });
 }

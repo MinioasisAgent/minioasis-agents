@@ -1,7 +1,8 @@
-using Minioasis.Application.Covers.Outcomes;
+using Minioasis.Application.Shared.Files;
 using Minioasis.Application.Shared.Results;
-using Minioasis.Application.Tests.Covers.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Minioasis.Application.Tests.Titles.TestDoubles;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
@@ -16,7 +17,7 @@ public sealed class DeleteTitleUseCaseTests
     public async Task Rule_7_deletes_the_title_once_and_then_both_images_of_its_cover()
     {
         var koha = new FakeTitleKoha();
-        var covers = new FakeCoverStorageGateway();
+        var covers = new FakeImageStorageGateway<TitleId>();
 
         var result = await DeleteAsync(koha, covers, "42");
 
@@ -27,11 +28,11 @@ public sealed class DeleteTitleUseCaseTests
     }
 
     [Theory]
-    [InlineData(CoverWriteOutcome.Unavailable)]
-    [InlineData(CoverWriteOutcome.AuthenticationFailed)]
-    public async Task Rule_7_a_failure_of_the_storage_does_not_change_the_response(CoverWriteOutcome outcome)
+    [InlineData(FileWriteOutcome.Unavailable)]
+    [InlineData(FileWriteOutcome.AuthenticationFailed)]
+    public async Task Rule_7_a_failure_of_the_storage_does_not_change_the_response(FileWriteOutcome outcome)
     {
-        var covers = new FakeCoverStorageGateway().ThenWrite(outcome);
+        var covers = new FakeImageStorageGateway<TitleId>().ThenWrite(outcome);
 
         var result = await DeleteAsync(new FakeTitleKoha(), covers, "42");
 
@@ -46,7 +47,7 @@ public sealed class DeleteTitleUseCaseTests
     public async Task Rule_1_an_invalid_number_is_refused_without_calling_koha_or_the_storage(string id)
     {
         var koha = new FakeTitleKoha();
-        var covers = new FakeCoverStorageGateway();
+        var covers = new FakeImageStorageGateway<TitleId>();
 
         var result = await DeleteAsync(koha, covers, id);
 
@@ -64,7 +65,7 @@ public sealed class DeleteTitleUseCaseTests
     public async Task Rules_7_and_8_a_refused_or_failed_deletion_is_returned_and_the_cover_is_kept(DeleteTitleOutcome outcome, string code)
     {
         var koha = new FakeTitleKoha { DeleteTitleResult = outcome };
-        var covers = new FakeCoverStorageGateway();
+        var covers = new FakeImageStorageGateway<TitleId>();
 
         var result = await DeleteAsync(koha, covers, "42");
 
@@ -76,12 +77,12 @@ public sealed class DeleteTitleUseCaseTests
     [Fact]
     public async Task Rule_7_a_title_that_koha_does_not_have_is_not_found_with_its_number()
     {
-        var result = await DeleteAsync(new FakeTitleKoha { DeleteTitleResult = DeleteTitleOutcome.NotFound }, new FakeCoverStorageGateway(), "42");
+        var result = await DeleteAsync(new FakeTitleKoha { DeleteTitleResult = DeleteTitleOutcome.NotFound }, new FakeImageStorageGateway<TitleId>(), "42");
 
         Assert.Equal(new Dictionary<string, string> { ["id"] = "42" }, result.Error?.Metadata);
     }
 
-    private static Task<ApplicationResult<TitleChangedResponse>> DeleteAsync(FakeTitleKoha koha, FakeCoverStorageGateway covers, string id) =>
+    private static Task<ApplicationResult<TitleChangedResponse>> DeleteAsync(FakeTitleKoha koha, FakeImageStorageGateway<TitleId> covers, string id) =>
         new DeleteTitleUseCase(koha, covers).ExecuteAsync(new DeleteTitleRequest(id), TestContext.Current.CancellationToken);
 
     private static void AssertError(ApplicationResult<TitleChangedResponse> result, string code)

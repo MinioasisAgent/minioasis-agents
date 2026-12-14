@@ -1,12 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Minioasis.Api.Tests.Portraits.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
-using Minioasis.Application.Portraits.Abstractions;
-using Minioasis.Application.Portraits.Outcomes;
-using Minioasis.Application.Portraits.Results;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Portraits.UseCases;
+using Minioasis.Application.Shared.Files;
+using Minioasis.Application.Shared.Images;
 using System.Net;
 using System.Text;
 using Xunit;
@@ -27,7 +26,7 @@ public sealed class PortraitEndpointsTests
     [Fact]
     public async Task Put_stores_both_images_unchanged_and_answers_204_without_a_body()
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().PutAsync(
@@ -38,14 +37,14 @@ public sealed class PortraitEndpointsTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsByteArrayAsync(Token));
         Assert.Equal(["store standard 42", "store thumbnail 42"], gateway.Calls);
-        Assert.Equal(Standard, gateway.StoredImages[0].Content.ToArray());
-        Assert.Equal(Thumbnail, gateway.StoredImages[1].Content.ToArray());
+        Assert.Equal(Standard, gateway.StoredContents[0].ToArray());
+        Assert.Equal(Thumbnail, gateway.StoredContents[1].ToArray());
     }
 
     [Fact]
     public async Task Put_accepts_the_parts_in_either_order_and_without_a_file_name_or_content_type()
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
         await using var factory = HostWith(gateway);
         var body = new MultipartFormDataContent
         {
@@ -56,8 +55,8 @@ public sealed class PortraitEndpointsTests
         using var response = await factory.CreateStaffClient().PutAsync("/api/v1/patrons/42/portrait", body, Token);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(Standard, gateway.StoredImages[0].Content.ToArray());
-        Assert.Equal(Thumbnail, gateway.StoredImages[1].Content.ToArray());
+        Assert.Equal(Standard, gateway.StoredContents[0].ToArray());
+        Assert.Equal(Thumbnail, gateway.StoredContents[1].ToArray());
     }
 
     [Theory]
@@ -69,7 +68,7 @@ public sealed class PortraitEndpointsTests
     [InlineData("2147483648")]
     public async Task Rule_1_answers_400_for_an_invalid_identifier_on_every_route_without_calling_the_storage(string id)
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
         await using var factory = HostWith(gateway);
         var client = factory.CreateStaffClient();
 
@@ -118,7 +117,7 @@ public sealed class PortraitEndpointsTests
     [MemberData(nameof(InvalidBodies))]
     public async Task Put_answers_400_invalid_request_for_a_body_without_exactly_the_two_parts(string name, Func<HttpContent> body)
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().PutAsync("/api/v1/patrons/42/portrait", body(), Token);
@@ -145,7 +144,7 @@ public sealed class PortraitEndpointsTests
     [MemberData(nameof(InvalidPhotos))]
     public async Task Rule_2_answers_400_invalid_photo_and_stores_nothing(byte[] standard, byte[] thumbnail)
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().PutAsync(
@@ -168,7 +167,7 @@ public sealed class PortraitEndpointsTests
     public async Task Rule_4_get_answers_the_stored_bytes_unchanged_as_webp_with_no_store(string size, string call)
     {
         var stored = ImageBodies.WebP(5_000, fill: 7);
-        var gateway = new FakePortraitStorageGateway { ReadResult = ReadPortraitGatewayResult.Found(stored) };
+        var gateway = new FakeImageStorageGateway<PatronId> { ReadResult = ReadFileGatewayResult.Found(stored) };
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().GetAsync($"/api/v1/patrons/42/portrait/{size}", Token);
@@ -186,7 +185,7 @@ public sealed class PortraitEndpointsTests
     [InlineData("thumbnail")]
     public async Task Get_answers_404_with_the_patron_number_when_the_patron_has_no_image_of_this_size(string size)
     {
-        await using var factory = HostWith(new FakePortraitStorageGateway());
+        await using var factory = HostWith(new FakeImageStorageGateway<PatronId>());
 
         using var response = await factory.CreateStaffClient().GetAsync($"/api/v1/patrons/2147483647/portrait/{size}", Token);
 
@@ -201,7 +200,7 @@ public sealed class PortraitEndpointsTests
     [Fact]
     public async Task Rule_4_delete_removes_both_images_and_answers_204_without_a_body()
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
         await using var factory = HostWith(gateway);
 
         using var response = await factory.CreateStaffClient().DeleteAsync("/api/v1/patrons/42/portrait", Token);
@@ -212,11 +211,11 @@ public sealed class PortraitEndpointsTests
     }
 
     [Theory]
-    [InlineData(PortraitWriteOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(PortraitWriteOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_storage_failure_of_a_write_with_its_status(PortraitWriteOutcome outcome, HttpStatusCode status)
+    [InlineData(FileWriteOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
+    [InlineData(FileWriteOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
+    public async Task Masks_each_storage_failure_of_a_write_with_its_status(FileWriteOutcome outcome, HttpStatusCode status)
     {
-        await using var factory = HostWith(new FakePortraitStorageGateway { WriteOutcome = outcome });
+        await using var factory = HostWith(new FakeImageStorageGateway<PatronId> { WriteOutcome = outcome });
         var client = factory.CreateStaffClient();
 
         using var put = await client.PutAsync(
@@ -230,11 +229,11 @@ public sealed class PortraitEndpointsTests
     }
 
     [Theory]
-    [InlineData(PortraitReadOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(PortraitReadOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_storage_failure_of_a_read_with_its_status(PortraitReadOutcome outcome, HttpStatusCode status)
+    [InlineData(FileReadOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
+    [InlineData(FileReadOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
+    public async Task Masks_each_storage_failure_of_a_read_with_its_status(FileReadOutcome outcome, HttpStatusCode status)
     {
-        await using var factory = HostWith(new FakePortraitStorageGateway { ReadResult = ReadPortraitGatewayResult.Failed(outcome) });
+        await using var factory = HostWith(new FakeImageStorageGateway<PatronId> { ReadResult = ReadFileGatewayResult.Failed(outcome) });
 
         using var standard = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/portrait/standard", Token);
         using var thumbnail = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/portrait/thumbnail", Token);
@@ -246,7 +245,7 @@ public sealed class PortraitEndpointsTests
     [Fact]
     public async Task Logs_a_storage_failure_with_its_internal_code_and_the_trace_identifier_of_the_response()
     {
-        await using var factory = HostWith(new FakePortraitStorageGateway { WriteOutcome = PortraitWriteOutcome.Unavailable });
+        await using var factory = HostWith(new FakeImageStorageGateway<PatronId> { WriteOutcome = FileWriteOutcome.Unavailable });
 
         using var response = await factory.CreateStaffClient().DeleteAsync("/api/v1/patrons/42/portrait", Token);
 
@@ -262,7 +261,7 @@ public sealed class PortraitEndpointsTests
     public async Task No_log_entry_holds_the_bytes_of_a_portrait_that_failed_to_store()
     {
         var standard = ImageBodies.WebP(64, fill: 0x41);
-        await using var factory = HostWith(new FakePortraitStorageGateway { WriteOutcome = PortraitWriteOutcome.Unavailable });
+        await using var factory = HostWith(new FakeImageStorageGateway<PatronId> { WriteOutcome = FileWriteOutcome.Unavailable });
 
         using var response = await factory.CreateStaffClient().PutAsync(
             "/api/v1/patrons/42/portrait",
@@ -287,16 +286,16 @@ public sealed class PortraitEndpointsTests
         _ = factory.Server;
         using var scope = factory.Services.CreateScope();
 
-        Assert.Equal("S3PortraitStorageAdapter", scope.ServiceProvider.GetRequiredService<IPortraitStorageGateway>().GetType().Name);
+        Assert.Equal("S3PortraitStorageAdapter", scope.ServiceProvider.GetRequiredService<IImageStorageGateway<PatronId>>().GetType().Name);
         Assert.Equal("StorePatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<StorePatronPortraitUseCase>().GetType().Name);
         Assert.Equal("GetPatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<GetPatronPortraitUseCase>().GetType().Name);
         Assert.Equal("DeletePatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<DeletePatronPortraitUseCase>().GetType().Name);
     }
 
-    private static ApiTestHostFactory HostWith(IPortraitStorageGateway gateway) =>
+    private static ApiTestHostFactory HostWith(IImageStorageGateway<PatronId> gateway) =>
         new(services =>
         {
-            services.RemoveAll<IPortraitStorageGateway>();
+            services.RemoveAll<IImageStorageGateway<PatronId>>();
             services.AddSingleton(gateway);
         });
 }

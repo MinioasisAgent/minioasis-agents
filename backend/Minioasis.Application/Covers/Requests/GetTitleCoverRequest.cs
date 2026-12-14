@@ -1,4 +1,4 @@
-using Minioasis.Application.Covers.Models;
+using Minioasis.Application.Shared.Images;
 
 namespace Minioasis.Application.Covers.Requests;
 
@@ -6,4 +6,4 @@ namespace Minioasis.Application.Covers.Requests;
 /// The input to get one image of a cover photo: the title number as the client sent it, and the size that the route
 /// names.
 /// </summary>
-public sealed record GetTitleCoverRequest(string? Id, CoverSize Size);
+public sealed record GetTitleCoverRequest(string? Id, ImageSize Size);

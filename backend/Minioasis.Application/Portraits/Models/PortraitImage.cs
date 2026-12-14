@@ -15,13 +15,13 @@ public sealed class PortraitImage
     /// <summary>The largest thumbnail, in bytes: twice the target of 5 KB.</summary>
     public const int ThumbnailMaximumBytes = 10_240;
 
-    private PortraitImage(PortraitSize size, ReadOnlyMemory<byte> content)
+    private PortraitImage(ImageSize size, ReadOnlyMemory<byte> content)
     {
         Size = size;
         Content = content;
     }
 
-    public PortraitSize Size
+    public ImageSize Size
     {
         get;
     }
@@ -35,7 +35,7 @@ public sealed class PortraitImage
     /// Accepts <paramref name="content"/> when it has the WebP signature and its length is at most the limit of
     /// <paramref name="size"/>. An empty part is refused, because it has no signature.
     /// </summary>
-    public static bool TryCreate(PortraitSize size, byte[]? content, [NotNullWhen(true)] out PortraitImage? image)
+    public static bool TryCreate(ImageSize size, byte[]? content, [NotNullWhen(true)] out PortraitImage? image)
     {
         image = content is not null && WebPSignature.IsPresentIn(content) && content.Length <= MaximumBytes(size)
             ? new PortraitImage(size, content)
@@ -43,10 +43,10 @@ public sealed class PortraitImage
         return image is not null;
     }
 
-    public static int MaximumBytes(PortraitSize size) => size switch
+    public static int MaximumBytes(ImageSize size) => size switch
     {
-        PortraitSize.Standard => StandardMaximumBytes,
-        PortraitSize.Thumbnail => ThumbnailMaximumBytes,
+        ImageSize.Standard => StandardMaximumBytes,
+        ImageSize.Thumbnail => ThumbnailMaximumBytes,
         _ => throw new ArgumentOutOfRangeException(nameof(size), size, "The size is not a portrait size."),
     };
 }
