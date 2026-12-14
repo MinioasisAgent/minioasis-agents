@@ -1,4 +1,5 @@
 using Minioasis.Application.Covers.Models;
+using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Titles.Models;
 using Xunit;
 
@@ -10,7 +11,7 @@ namespace Minioasis.Files.Tests.Shared.TestDoubles;
 /// </summary>
 internal static class CoverBytes
 {
-    public static CoverImage Image(CoverSize size, int length, byte fill)
+    public static CoverImage Image(ImageSize size, int length, byte fill)
     {
         var bytes = Enumerable.Range(0, length).Select(index => (byte)(fill + index)).ToArray();
         "RIFF"u8.CopyTo(bytes);

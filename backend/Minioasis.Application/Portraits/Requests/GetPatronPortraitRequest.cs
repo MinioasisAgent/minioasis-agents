@@ -1,4 +1,4 @@
-using Minioasis.Application.Portraits.Models;
+using Minioasis.Application.Shared.Images;
 
 namespace Minioasis.Application.Portraits.Requests;
 
@@ -6,4 +6,4 @@ namespace Minioasis.Application.Portraits.Requests;
 /// The input to get one image of a portrait: the patron number as the client sent it, and the size that the route
 /// names.
 /// </summary>
-public sealed record GetPatronPortraitRequest(string? Id, PortraitSize Size);
+public sealed record GetPatronPortraitRequest(string? Id, ImageSize Size);
