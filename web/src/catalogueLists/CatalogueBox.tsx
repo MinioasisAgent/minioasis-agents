@@ -469,7 +469,9 @@ export function CatalogueMultiBox({
                   : undefined,
               )}
               autoComplete="off"
-              placeholder={boxPlaceholder}
+              // The grey text shows only while no tag is chosen (brief 035,
+              // step 6).
+              placeholder={values.length === 0 ? boxPlaceholder : undefined}
               className={chipsInputClassName}
             />
           </Combobox.Chips>

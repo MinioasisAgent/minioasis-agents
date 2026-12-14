@@ -32,6 +32,15 @@ function page(path: string, pattern: string, element: ReactElement) {
   );
 }
 
+/** The opening tag of the input that the label `label` names. */
+function labelledInput(html: string, label: string) {
+  const id = new RegExp(
+    `<label\\b[^>]*for="([^"]+)"[^>]*>${label}</label>`,
+  ).exec(html)?.[1];
+  expect(id).toBeDefined();
+  return new RegExp(`<input\\b[^>]*id="${id ?? ""}"[^>]*>`).exec(html)?.[0];
+}
+
 const headings = (html: string) =>
   [...html.matchAll(/<th\b[^>]*>(?:<[^>]*>)*([^<]*)</g)].map(
     (match) => match[1],
@@ -117,16 +126,13 @@ test("Add title shows the cover photo in its own column at the left of the title
 test("Add title has the Publisher box, and its copies table has Source between Shelf mark and Status (steps 5 and 7)", () => {
   const html = page("/titles/new", "/titles/new", createElement(AddTitlePage));
 
-  const publisherId = /<label\b[^>]*for="([^"]+)"[^>]*>Publisher<\/label>/.exec(
-    html,
-  )?.[1];
-  expect(publisherId).toBeDefined();
-  const input = new RegExp(
-    `<input\\b[^>]*id="${publisherId ?? ""}"[^>]*>`,
-  ).exec(html)?.[0];
+  const input = labelledInput(html, "Publisher");
   expect(input).toContain('role="combobox"');
   // An empty box says that staff can search or add (brief 035, step 6).
   expect(input).toContain('placeholder="Search or add one"');
+  expect(labelledInput(html, "Tags")).toContain(
+    'placeholder="Search or add one"',
+  );
   // Brief 031, part 2, step 1, adds Price after Source.
   expect(headings(html).slice(-5)).toEqual([
     "Barcode",
@@ -205,7 +211,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
   expect(html.match(/<td\b[^>]*>—<\/td>/g)).toHaveLength(3);
 });
 
-test("Edit title shows the title's publisher in the Publisher box, with the mark when it is not in the list (brief 032, step 7)", () => {
+test("Edit title shows the title's publisher in the Publisher box, with the mark when it is not in the list, and no grey text in Tags while a tag is chosen (brief 032, step 7, and brief 035, step 6)", () => {
   const record: TitleRecord = {
     id: "42",
     title: "光之書",
@@ -217,7 +223,7 @@ test("Edit title shows the title's publisher in the Publisher box, with the mark
     series: null,
     subject: null,
     languages: [],
-    tags: [],
+    tags: [{ id: "12", name: "Poetry", inList: true }],
     binding: null,
     dateAdded: null,
     lastModified: null,
@@ -242,4 +248,6 @@ test("Edit title shows the title's publisher in the Publisher box, with the mark
 
   expect(html).toMatch(/<input\b[^>]*role="combobox"[^>]*value="Linking"/);
   expect(html).toContain("(not in the list)");
+  expect(html).toContain("Poetry");
+  expect(labelledInput(html, "Tags")).not.toContain("placeholder=");
 });
