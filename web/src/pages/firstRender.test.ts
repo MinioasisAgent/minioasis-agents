@@ -372,7 +372,7 @@ test("a patron type without a usable membership length says so and keeps Add pat
   // Once staff have chosen the type, its line shows below the list.
   const problems = patronFormProblems(values, [adult, quarterly]);
   expect(addPatronFields(false, problems, values)).toMatch(
-    /<\/select>.*<p id="[^"]+" class="text-small text-destructive">This patron type has no usable membership length. Ask the maintainer.<\/p>/,
+    /<\/select>.*<p id="[^"]+" class="text-small text-destructive">This patron type has no usable membership length. Tell the maintainer.<\/p>/,
   );
 });
 
@@ -692,6 +692,6 @@ test("Add patron type offers Membership as a list of 1 month and 1 year, with th
     ["12", "1 year"],
   ]);
   expect(html).toContain(
-    "The name, the enrolment fee, the deposit, the membership length, and the fine per day cannot be changed later, and a patron type cannot be deleted here. The maintainer does both in Koha.",
+    "The name, the enrolment fee, the deposit, the membership length, and the fine per day cannot be changed later, and a patron type cannot be deleted.",
   );
 });

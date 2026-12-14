@@ -772,7 +772,7 @@ function LateBooksSection({ lateBooks }: { lateBooks: LateBook[] }) {
         </TableBody>
       </ResizableTable>
       <p className="text-small text-muted-foreground">
-        These amounts are estimates. Koha charges the fine when the book is
+        These amounts are estimates. The fine is charged when the book is
         returned.
       </p>
     </section>

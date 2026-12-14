@@ -419,7 +419,7 @@ describe("the answer to Upgrade and record payment (steps 5 to 7, part 5)", () =
       expect(upgradeAnswerView({ ok: false, failure }, "Gold")).toEqual({
         kind: "stopped",
         failure,
-        line: 'Reload the page and look at the Fines tab before you try again. If the charge "Membership upgrade fee" is there, Koha recorded it: waive it first.',
+        line: 'Reload the page and look at the Fines tab before you try again. If the charge "Membership upgrade fee" is there, it was recorded: waive it first.',
       });
     },
   );
@@ -467,7 +467,7 @@ describe("the answer to Renew and record payment (steps 5 to 7, part 5)", () => 
     expect(renewalAnswerView({ ok: false, failure: internal })).toEqual({
       kind: "stopped",
       failure: internal,
-      line: 'Reload the page and look at the Fines tab before you try again. If the charge "Membership renewal fee" is there, Koha recorded it: waive it first.',
+      line: 'Reload the page and look at the Fines tab before you try again. If the charge "Membership renewal fee" is there, it was recorded: waive it first.',
     });
   });
 

@@ -8,15 +8,16 @@ import type {
   HistoryChoice,
   HistoryEvent,
   HistoryKind,
+  HistoryOrder,
   HistoryPage,
   HistoryPatron,
   HistorySearch,
 } from "./answers";
 
 /**
- * What the page "History" shows (brief 034, part 2, steps 1 to 5). This is
- * presentation only: which log rows are events, their order, the total, and
- * the check of the dates are the backend's.
+ * What the page "History" shows (brief 034, part 2, steps 1 to 5, and brief
+ * 035, part 4). This is presentation only: which log rows are events, their
+ * order, the total, and the check of the dates are the backend's.
  */
 
 export const noEventsMessage = "No events match.";
@@ -34,56 +35,86 @@ export const eventWords: Readonly<Record<HistoryKind, string>> = {
   titleRemoved: "Title removed",
 };
 
-/** The value of the choice "All events" in the list "Event". */
-export const allEvents = "";
+/** What the box "Event" shows in grey while no event is chosen (brief 035, step 7). */
+export const allEventsText = "All events";
+
+/** What the open list of "Event" shows when no choice matches the typed text. */
+export const noEventMatchText = "No event matches this search.";
 
 /**
- * The choices of the list "Event" (step 4): "All events" first, then the
- * events of step 3, with "Marked lost" and "Marked found" as one choice.
+ * The choices of the box "Event" (brief 034, step 4, and brief 035, step 7):
+ * the events of step 3, with "Marked lost" and "Marked found" as one choice.
  */
-export const eventChoices: readonly {
-  value: HistoryChoice | typeof allEvents;
-  label: string;
-}[] = [
-  { value: allEvents, label: "All events" },
-  { value: "checkedOut", label: eventWords.checkedOut },
-  { value: "returned", label: eventWords.returned },
-  { value: "renewed", label: eventWords.renewed },
-  { value: "titleAdded", label: eventWords.titleAdded },
-  { value: "copyAdded", label: eventWords.copyAdded },
-  { value: "lostOrFound", label: "Lost or found" },
-  { value: "copyRemoved", label: eventWords.copyRemoved },
-  { value: "titleRemoved", label: eventWords.titleRemoved },
+export const eventChoices: readonly { id: HistoryChoice; name: string }[] = [
+  { id: "checkedOut", name: eventWords.checkedOut },
+  { id: "returned", name: eventWords.returned },
+  { id: "renewed", name: eventWords.renewed },
+  { id: "titleAdded", name: eventWords.titleAdded },
+  { id: "copyAdded", name: eventWords.copyAdded },
+  { id: "lostOrFound", name: "Lost or found" },
+  { id: "copyRemoved", name: eventWords.copyRemoved },
+  { id: "titleRemoved", name: eventWords.titleRemoved },
 ];
 
-/** The filters as staff set them: a choice of the list, and two dates `YYYY-MM-DD` or "" for none. */
+/** The chosen events among `ids`, in the order chosen; an id that is not a choice is left out. */
+export function chosenEvents(ids: readonly string[]): HistoryChoice[] {
+  return ids.flatMap((id) => {
+    const choice = eventChoices.find((each) => each.id === id);
+    return choice === undefined ? [] : [choice.id];
+  });
+}
+
+/** The choices of the list "Order" (brief 035, step 8); the first is chosen when the page opens. */
+export const orderChoices: readonly { value: HistoryOrder; label: string }[] = [
+  { value: "newestFirst", label: "Newest first" },
+  { value: "oldestFirst", label: "Oldest first" },
+];
+
+/** The choice of the list "Order" whose value is `value`, or "Newest first" for a value that the list does not hold. */
+export function orderChoice(value: string): HistoryOrder {
+  return (
+    orderChoices.find((choice) => choice.value === value)?.value ??
+    "newestFirst"
+  );
+}
+
+/**
+ * The filters as staff set them: the chosen events, none for every event;
+ * the order; and two dates `YYYY-MM-DD` or "" for none.
+ */
 export interface HistoryFilters {
-  event: HistoryChoice | typeof allEvents;
+  events: readonly HistoryChoice[];
+  order: HistoryOrder;
   from: string;
   to: string;
 }
 
-export const noFilters: HistoryFilters = { event: allEvents, from: "", to: "" };
+export const noFilters: HistoryFilters = {
+  events: [],
+  order: "newestFirst",
+  from: "",
+  to: "",
+};
 
 export function sameFilters(a: HistoryFilters, b: HistoryFilters): boolean {
-  return a.event === b.event && a.from === b.from && a.to === b.to;
-}
-
-/** The choice of the list "Event" whose value is `value`, or "All events" for a value that the list does not hold. */
-export function eventChoice(value: string): HistoryFilters["event"] {
   return (
-    eventChoices.find((choice) => choice.value === value)?.value ?? allEvents
+    a.events.length === b.events.length &&
+    a.events.every((event, index) => event === b.events[index]) &&
+    a.order === b.order &&
+    a.from === b.from &&
+    a.to === b.to
   );
 }
 
-/** The request for one page of the history with the filters `filters`. An empty choice or date is sent as null. */
+/** The request for one page of the history with the filters `filters`. No events means every event; an empty date is sent as null. */
 export function historySearch(
   filters: HistoryFilters,
   page: number,
   pageSize: number,
 ): HistorySearch {
   return {
-    event: filters.event === allEvents ? null : filters.event,
+    events: [...filters.events],
+    order: filters.order,
     from: filters.from === "" ? null : filters.from,
     to: filters.to === "" ? null : filters.to,
     page,
@@ -213,9 +244,9 @@ export interface HistoryRow {
 }
 
 /**
- * The rows in the order of the answer, newest first as the backend gives
- * them. An event has no identifier in the answer, and a new page replaces
- * every row, so a row's key is its place on the page.
+ * The rows in the order of the answer, which is the chosen order (brief
+ * 035, step 8). An event has no identifier in the answer, and a new page
+ * replaces every row, so a row's key is its place on the page.
  */
 export function historyRows(events: readonly HistoryEvent[]): HistoryRow[] {
   return events.map((event, index) => ({

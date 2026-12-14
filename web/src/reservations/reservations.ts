@@ -32,7 +32,7 @@ export const checkReservationsSentence =
   "Check the reservations below before you try again.";
 export const moreTitlesMessage = "More titles match. Type more words.";
 export const readyIntro =
-  "Koha cancels a reservation in the night after its last day and gives the book to the next patron in the queue. Put back on the shelf any book on the pickup shelf that this list no longer shows. If a book is still listed after its last day, tell the maintainer.";
+  "A reservation ends in the night after its last day, and the book then goes to the next patron in the queue. Put back on the shelf any book on the pickup shelf that this list no longer shows. If a book is still listed after its last day, tell the maintainer.";
 export const noReadyMessage = "No books are ready for pickup.";
 
 /** "Find a title" shows the first 50 titles that match (brief 025, step 9). */
