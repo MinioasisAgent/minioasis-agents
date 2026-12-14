@@ -241,15 +241,15 @@ public sealed class RenewalEndpointsTests
         },
         {
             RenewLoanOutcome.PatronBlocked, HttpStatusCode.Conflict, "renewals.patron_blocked", "Patron cannot renew",
-            "Koha does not allow this patron to renew now because of a restriction."
+            "This patron cannot renew now because of a restriction."
         },
         {
             RenewLoanOutcome.PatronOwes, HttpStatusCode.Conflict, "renewals.patron_owes", "Patron owes money",
-            "This patron owes more than Koha allows for renewing."
+            "This patron owes more than the library allows for renewing."
         },
         {
             RenewLoanOutcome.TooSoon, HttpStatusCode.Conflict, "renewals.too_soon", "Too soon to renew",
-            "Koha does not allow this book to be renewed yet."
+            "This book cannot be renewed yet."
         },
     };
 
@@ -281,7 +281,7 @@ public sealed class RenewalEndpointsTests
             HttpStatusCode.Conflict,
             "renewals.refused",
             "Renewal refused",
-            "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer.");
+            "This renewal is not allowed (item_denied_renewal). Tell the maintainer.");
     }
 
     [Theory]

@@ -21,7 +21,8 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The check of brief 034, part 3, "Test Koha check", and the timestamps of step 6, against the test Koha (TS-013). They
+/// The checks of brief 034, part 3, "Test Koha check", and of brief 035, part 3, "Test Koha check", and the timestamps
+/// of brief 034, step 6, against the test Koha (TS-013). They
 /// run the use cases of Application with the Koha integration, as Api does. The history check creates a title with a
 /// copy and a patron of the type <c>FREE</c>; it lends, renews, and returns the copy, marks it lost and found, and then
 /// removes the copy and the title; the clean-up removes the patron. Koha writes the log rows only when
@@ -39,7 +40,7 @@ public sealed class HistoryTestKohaChecks
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
     [Fact]
-    public async Task Brief_034_lists_the_events_of_a_title_and_its_copy_newest_first_and_after_their_removal()
+    public async Task Briefs_034_and_035_list_the_events_of_a_title_and_its_copy_in_each_order_and_after_their_removal()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -82,7 +83,7 @@ public sealed class HistoryTestKohaChecks
         // barcode, and the patron of each loan, renewal, and return. The days around today cover a check that runs
         // across midnight.
         var today = TestKohaHost.Today;
-        var all = await SearchAsync(host, null, today.AddDays(-1), today.AddDays(1));
+        var all = await SearchAsync(host, [], today.AddDays(-1), today.AddDays(1));
         var mine = all.Events.Where(entry => entry.TitleId == titleId).ToList();
         Assert.Equal(
             [
@@ -103,17 +104,27 @@ public sealed class HistoryTestKohaChecks
 
         // Rule 2 and Koha's X-Total-Count: the total counts only the rows of the chosen event and days, and a day with
         // no event of the check gives none of them.
-        var lostOrFound = await SearchAsync(host, "lostOrFound", today.AddDays(-1), today.AddDays(1));
+        var lostOrFound = await SearchAsync(host, ["lostOrFound"], today.AddDays(-1), today.AddDays(1));
         Assert.Equal(lostOrFound.Events.Count, lostOrFound.Total);
         Assert.Equal(
             [HistoryEventKind.MarkedFound, HistoryEventKind.MarkedLost],
             lostOrFound.Events.Where(entry => entry.TitleId == titleId).Select(entry => entry.Kind));
         Assert.All(lostOrFound.Events, entry => Assert.Contains(entry.Kind, new[] { HistoryEventKind.MarkedLost, HistoryEventKind.MarkedFound }));
-        var onePerPage = await SearchAsync(host, null, today.AddDays(-1), today.AddDays(1), pageSize: 1);
+        var onePerPage = await SearchAsync(host, [], today.AddDays(-1), today.AddDays(1), pageSize: 1);
         Assert.Equal(all.Total, onePerPage.Total);
         Assert.Single(onePerPage.Events);
-        var tomorrow = await SearchAsync(host, null, today.AddDays(2), today.AddDays(2));
+        var tomorrow = await SearchAsync(host, [], today.AddDays(2), today.AddDays(2));
         Assert.DoesNotContain(tomorrow.Events, entry => entry.TitleId == titleId);
+
+        // Brief 035, part 3: a search for two events returns those two and no other, and oldestFirst returns the same
+        // events and total in the opposite order. Every page is read, because other checks also lend and return.
+        var newestFirst = await SearchEveryPageAsync(host, ["returned", "checkedOut"], today.AddDays(-1), today.AddDays(1), "newestFirst");
+        Assert.All(newestFirst, entry => Assert.Contains(entry.Kind, new[] { HistoryEventKind.Returned, HistoryEventKind.CheckedOut }));
+        Assert.Equal(
+            [HistoryEventKind.Returned, HistoryEventKind.CheckedOut],
+            newestFirst.Where(entry => entry.TitleId == titleId).Select(entry => entry.Kind));
+        var oldestFirst = await SearchEveryPageAsync(host, ["returned", "checkedOut"], today.AddDays(-1), today.AddDays(1), "oldestFirst");
+        Assert.Equal(Enumerable.Reverse(newestFirst), oldestFirst);
 
         // Rule 4 after the removal: "Copy removed" has the barcode and no title, because the title is removed too, and
         // "Title removed" has the title and no titleId. Koha's log keeps its rows, so the loan's events stay, without the
@@ -128,14 +139,14 @@ public sealed class HistoryTestKohaChecks
         Assert.True(titleRemoved.IsSuccess, $"Expected the title removed, got {titleRemoved.Error?.Definition.Code}.");
         titles.Deleted(titleId);
 
-        var removedCopies = await SearchAsync(host, "copyRemoved", today.AddDays(-1), today.AddDays(1));
+        var removedCopies = await SearchAsync(host, ["copyRemoved"], today.AddDays(-1), today.AddDays(1));
         var removedCopy = Assert.Single(removedCopies.Events, entry => entry.Barcode == barcode);
         Assert.Equal(((string?)null, (string?)null, (HistoryPatronResponse?)null), (removedCopy.TitleId, removedCopy.Title, removedCopy.Patron));
-        var removedTitles = await SearchAsync(host, "titleRemoved", today.AddDays(-1), today.AddDays(1));
+        var removedTitles = await SearchAsync(host, ["titleRemoved"], today.AddDays(-1), today.AddDays(1));
         var removedTitle = Assert.Single(removedTitles.Events, entry => entry.Title == name);
         Assert.Equal(((string?)null, (string?)null), (removedTitle.TitleId, removedTitle.Barcode));
 
-        var after = await SearchAsync(host, null, today.AddDays(-1), today.AddDays(1));
+        var after = await SearchAsync(host, [], today.AddDays(-1), today.AddDays(1));
         Assert.DoesNotContain(after.Events, entry => entry.TitleId == titleId);
         Assert.Equal(
             [HistoryEventKind.Returned, HistoryEventKind.Renewed, HistoryEventKind.CheckedOut],
@@ -192,20 +203,53 @@ public sealed class HistoryTestKohaChecks
         Assert.Equal(TimeSpan.FromHours(8), read.Value.Offset);
     }
 
-    private static async Task<HistoryPageResponse> SearchAsync(TestKohaHost host, string? chosen, DateOnly from, DateOnly to, int pageSize = 100)
+    private static async Task<HistoryPageResponse> SearchAsync(
+        TestKohaHost host,
+        string[] events,
+        DateOnly from,
+        DateOnly to,
+        int pageSize = 100,
+        string order = "newestFirst",
+        int page = 1)
     {
         var result = await host.Resolve<ISearchHistoryUseCase>()
             .ExecuteAsync(
                 new SearchHistoryRequest(
-                    chosen,
+                    events,
+                    order,
                     from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    1,
+                    page,
                     pageSize),
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the history, got {result.Error?.Definition.Code}.");
         return result.Value;
+    }
+
+    /// <summary>
+    /// The events of every page of a search, in its order. Each page's total must be the same, and the pages together
+    /// must hold that many events.
+    /// </summary>
+    private static async Task<List<HistoryEventResponse>> SearchEveryPageAsync(
+        TestKohaHost host,
+        string[] events,
+        DateOnly from,
+        DateOnly to,
+        string order)
+    {
+        var first = await SearchAsync(host, events, from, to, order: order);
+        var all = new List<HistoryEventResponse>(first.Events);
+        for (var page = 2; all.Count < first.Total; page++)
+        {
+            var next = await SearchAsync(host, events, from, to, order: order, page: page);
+            Assert.Equal(first.Total, next.Total);
+            Assert.NotEmpty(next.Events);
+            all.AddRange(next.Events);
+        }
+
+        Assert.Equal(first.Total, all.Count);
+        return all;
     }
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, string name)

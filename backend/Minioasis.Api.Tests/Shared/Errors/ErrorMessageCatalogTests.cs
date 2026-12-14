@@ -1,5 +1,6 @@
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application.Shared.Errors;
+using System.Text.Json;
 using Xunit;
 
 namespace Minioasis.Api.Tests.Shared.Errors;
@@ -61,7 +62,7 @@ public sealed class ErrorMessageCatalogTests
         { "patrons.invalid_last_name", "Invalid last name", "The last name must have from 1 to 255 characters." },
         { "patrons.invalid_chinese_name", "Invalid Chinese name", "The Chinese name must have at most 255 characters." },
         { "patrons.invalid_patron_type", "Invalid patron type", "Choose a patron type from the list." },
-        { "patrons.unusable_membership_length", "No usable membership length", "This patron type has no usable membership length. Ask the maintainer." },
+        { "patrons.unusable_membership_length", "No usable membership length", "This patron type has no usable membership length. Tell the maintainer." },
         { "patrons.invalid_gender", "Invalid gender", "Choose Male or Female." },
         { "patrons.invalid_ic", "Invalid IC", "The IC must have from 1 to 32 letters and digits." },
         { "patrons.invalid_mobile", "Invalid mobile number", "The mobile number must have from 1 to 32 characters." },
@@ -266,13 +267,13 @@ public sealed class ErrorMessageCatalogTests
         { "loans.item_not_found", "Book not found", "No book has the barcode {barcode}." },
         { "loans.already_on_loan", "Already on loan", "This book is already on loan to this patron." },
         { "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow." },
-        { "loans.patron_blocked", "Patron cannot borrow", "Koha does not allow this patron to borrow now, for example because of overdue books or a restriction." },
-        { "loans.patron_owes", "Patron owes money", "This patron owes more than Koha allows for borrowing." },
+        { "loans.patron_blocked", "Patron cannot borrow", "This patron cannot borrow now, for example because of overdue books or a restriction." },
+        { "loans.patron_owes", "Patron owes money", "This patron owes more than the library allows for borrowing." },
         { "loans.too_many", "Book limit reached", "This patron already has as many books as the patron type allows." },
         { "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Record its return first." },
         { "loans.reserved", "Reserved", "This book is reserved for another patron." },
-        { "loans.not_for_loan", "Not for loan", "This book cannot be checked out: Koha marks it as not for loan, withdrawn, or lost." },
-        { "loans.refused", "Loan refused", "Koha does not allow this loan ({reasons}). Tell the maintainer." },
+        { "loans.not_for_loan", "Not for loan", "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost." },
+        { "loans.refused", "Loan refused", "This loan is not allowed ({reasons}). Tell the maintainer." },
     };
 
     [Theory]
@@ -306,7 +307,7 @@ public sealed class ErrorMessageCatalogTests
         { "returns.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { "returns.book_not_found", "Book not found", "No book has the barcode {barcode}." },
         { "returns.not_on_loan", "Not on loan", "The book with barcode {barcode} is not on loan." },
-        { "returns.refused", "Return refused", "Koha did not return the book with barcode {barcode}. Tell the maintainer." },
+        { "returns.refused", "Return refused", "The book with barcode {barcode} was not returned. Tell the maintainer." },
     };
 
     [Theory]
@@ -372,8 +373,8 @@ public sealed class ErrorMessageCatalogTests
         { "titles.copy_not_found", "Copy not found", "No copy was found with identifier {copyId}." },
         { "titles.has_copies", "Title has copies", "Remove its copies first." },
         { "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Return it first." },
-        { "titles.copy_reserved", "Copy reserved", "This copy is reserved for a reader. Ask the maintainer." },
-        { "titles.copy_not_removed", "Copy not removed", "Koha did not remove this copy. Ask the maintainer." },
+        { "titles.copy_reserved", "Copy reserved", "This copy has a reservation. Remove it after the reservation is collected or cancelled." },
+        { "titles.copy_not_removed", "Copy not removed", "This copy could not be removed. Tell the maintainer." },
     };
 
     [Theory]
@@ -387,6 +388,53 @@ public sealed class ErrorMessageCatalogTests
 
         var message = catalog.Get(code);
         Assert.Equal((title, detail), (message.Title, message.Detail));
+    }
+
+    /// <summary>The new details of brief 035, step 2, word for word; each title stays.</summary>
+    public static TheoryData<string, string> StaffWordingMessages => new()
+    {
+        { "patrons.unusable_membership_length", "This patron type has no usable membership length. Tell the maintainer." },
+        { "loans.patron_blocked", "This patron cannot borrow now, for example because of overdue books or a restriction." },
+        { "loans.patron_owes", "This patron owes more than the library allows for borrowing." },
+        { "loans.not_for_loan", "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost." },
+        { "loans.refused", "This loan is not allowed ({reasons}). Tell the maintainer." },
+        { "renewals.patron_blocked", "This patron cannot renew now because of a restriction." },
+        { "renewals.patron_owes", "This patron owes more than the library allows for renewing." },
+        { "renewals.too_soon", "This book cannot be renewed yet." },
+        { "renewals.refused", "This renewal is not allowed ({reason}). Tell the maintainer." },
+        { "returns.refused", "The book with barcode {barcode} was not returned. Tell the maintainer." },
+        { "titles.copy_reserved", "This copy has a reservation. Remove it after the reservation is collected or cancelled." },
+        { "titles.copy_not_removed", "This copy could not be removed. Tell the maintainer." },
+        { "fines.unapplied_credit", "This patron has {amount} of credit that has not been set against the charges. Tell the maintainer." },
+        { "reservations.patron_owes", "This patron owes more than the library allows for reserving." },
+        { "reservations.patron_blocked", "This patron cannot reserve now because of a restriction." },
+        { "reservations.refused", "This reservation is not allowed ({reason}). Tell the maintainer." },
+        { "reservations.ready_for_pickup", "This book is waiting for the patron. The reservation ends after its last day." },
+    };
+
+    [Theory]
+    [MemberData(nameof(StaffWordingMessages))]
+    public void Step_035_2_the_shipped_message_file_holds_each_new_detail(string code, string detail)
+    {
+        var catalog = ErrorMessageCatalog.Load(
+            ApplicationErrorRegistry.Default,
+            HttpErrorDefinitions.All,
+            ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        Assert.Equal(detail, catalog.Get(code).Detail);
+    }
+
+    [Fact]
+    public void Rule_035_3_no_title_or_detail_in_the_shipped_message_file_names_koha()
+    {
+        using var messages = JsonDocument.Parse(ErrorMessageCatalog.ReadEmbeddedMessages());
+
+        var naming = messages.RootElement.EnumerateObject()
+            .SelectMany(entry => new[] { "title", "detail" }.Select(field => (entry.Name, Text: entry.Value.GetProperty(field).GetString()!)))
+            .Where(message => message.Text.Contains("Koha", StringComparison.OrdinalIgnoreCase))
+            .Select(message => $"{message.Name}: {message.Text}");
+
+        Assert.Empty(naming);
     }
 
     [Theory]

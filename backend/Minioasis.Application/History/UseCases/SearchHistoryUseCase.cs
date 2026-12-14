@@ -13,13 +13,17 @@ using System.Globalization;
 namespace Minioasis.Application.History.UseCases;
 
 /// <summary>
-/// Lists one page of the history, newest first (<c>searchHistory</c>, brief 034, part 3). The page of the log is read
+/// Lists one page of the history in the chosen order (<c>searchHistory</c>, brief 034, part 3, and brief 035, part 3).
+/// The page of the log is read
 /// first; then, for that page's events only, the copies, the titles, and the patrons that they name, with one read
 /// each. When a read fails, nothing is returned in part.
 /// </summary>
 internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalendar calendar) : ISearchHistoryUseCase
 {
-    /// <summary>The values of <c>event</c> in the contract, and the events that each chooses (brief 034, step 4).</summary>
+    /// <summary>The most values that <c>events</c> may hold (brief 035, part 3).</summary>
+    private const int MaximumEvents = 8;
+
+    /// <summary>The values of <c>events</c> in the contract, and the events that each chooses (brief 034, step 4).</summary>
     private static readonly Dictionary<string, HistoryEventFilter> Filters = new(StringComparer.Ordinal)
     {
         ["checkedOut"] = HistoryEventFilter.CheckedOut,
@@ -32,6 +36,13 @@ internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalen
         ["titleRemoved"] = HistoryEventFilter.TitleRemoved,
     };
 
+    /// <summary>The values of <c>order</c> in the contract (brief 035, part 3).</summary>
+    private static readonly Dictionary<string, HistoryOrder> Orders = new(StringComparer.Ordinal)
+    {
+        ["newestFirst"] = HistoryOrder.NewestFirst,
+        ["oldestFirst"] = HistoryOrder.OldestFirst,
+    };
+
     public async Task<ApplicationResult<HistoryPageResponse>> ExecuteAsync(
         SearchHistoryRequest request,
         CancellationToken cancellationToken)
@@ -39,7 +50,8 @@ internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalen
         ArgumentNullException.ThrowIfNull(request);
 
         if (request.IsMalformed
-            || !TryReadEvent(request.Event, out var filter)
+            || !TryReadEvents(request.Events, out var events)
+            || !Orders.TryGetValue(request.Order, out var order)
             || !TryReadDate(request.From, out var from)
             || !TryReadDate(request.To, out var to))
         {
@@ -56,15 +68,15 @@ internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalen
             return Failure(HistoryErrorDefinitions.InvalidDateRange);
         }
 
-        var log = await gateway.ReadLogAsync(new HistoryQuery(filter, Since(from), Before(to)), page, cancellationToken);
+        var log = await gateway.ReadLogAsync(new HistoryQuery(events, order, Since(from), Before(to)), page, cancellationToken);
         if (!log.IsListed)
         {
             return Failure(ListRules.ErrorOf(log.Outcome));
         }
 
-        var events = log.Events;
+        var entries = log.Events;
         var copies = await ReadAsync(
-            events.Where(entry => entry.Kind != HistoryEventKind.CopyRemoved).Select(entry => entry.CopyNumber),
+            entries.Where(entry => entry.Kind != HistoryEventKind.CopyRemoved).Select(entry => entry.CopyNumber),
             gateway.ReadCopiesAsync,
             copy => copy.Number,
             cancellationToken);
@@ -74,7 +86,7 @@ internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalen
         }
 
         var titles = await ReadAsync(
-            events.Select(entry => TitleNumberOf(entry, copies.Found)),
+            entries.Select(entry => TitleNumberOf(entry, copies.Found)),
             gateway.ReadTitlesAsync,
             title => title.Number,
             cancellationToken);
@@ -84,7 +96,7 @@ internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalen
         }
 
         var patrons = await ReadAsync(
-            events.Select(entry => entry.PatronNumber),
+            entries.Select(entry => entry.PatronNumber),
             gateway.ReadPatronsAsync,
             patron => patron.Number,
             cancellationToken);
@@ -95,27 +107,35 @@ internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalen
 
         return ApplicationResult<HistoryPageResponse>.Success(new HistoryPageResponse(
             log.Total,
-            [.. events.Select(entry => ToResponse(entry, copies.Found, titles.Found, patrons.Found))]));
+            [.. entries.Select(entry => ToResponse(entry, copies.Found, titles.Found, patrons.Found))]));
     }
 
     /// <summary>
-    /// Whether <paramref name="text"/> is <c>null</c>, which chooses every event, or one of the contract's values of
-    /// <c>event</c>.
+    /// Whether <paramref name="texts"/> holds at most <see cref="MaximumEvents"/> values, each one of the contract's
+    /// values of <c>events</c>. The chosen events are each taken once (rule 1), in the order of
+    /// <see cref="HistoryEventFilter"/>; none chooses every event.
     /// </summary>
-    private static bool TryReadEvent(string? text, out HistoryEventFilter? filter)
+    private static bool TryReadEvents(IReadOnlyList<string> texts, out IReadOnlyList<HistoryEventFilter> events)
     {
-        filter = null;
-        if (text is null)
-        {
-            return true;
-        }
-
-        if (!Filters.TryGetValue(text, out var chosen))
+        events = [];
+        if (texts.Count > MaximumEvents)
         {
             return false;
         }
 
-        filter = chosen;
+        var chosen = new List<HistoryEventFilter>();
+
+        foreach (var text in texts)
+        {
+            if (!Filters.TryGetValue(text, out var filter))
+            {
+                return false;
+            }
+
+            chosen.Add(filter);
+        }
+
+        events = [.. chosen.Distinct().Order()];
         return true;
     }
 
