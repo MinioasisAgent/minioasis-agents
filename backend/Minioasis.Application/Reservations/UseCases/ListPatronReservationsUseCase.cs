@@ -7,6 +7,7 @@ using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Reservations.UseCases;
 
@@ -14,7 +15,7 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// Lists a patron's current reservations, oldest first (brief 023, part 2, step 1; part 3, rule 8). When Koha's read
 /// fails, nothing is returned in part.
 /// </summary>
-internal sealed class ListPatronReservationsUseCase(IListPatronReservationsGateway gateway) : IListPatronReservationsUseCase
+public sealed class ListPatronReservationsUseCase(IListPatronReservationsGateway gateway) : IUseCase<ListPatronReservationsRequest, PatronReservationsResponse>
 {
     public async Task<ApplicationResult<PatronReservationsResponse>> ExecuteAsync(
         ListPatronReservationsRequest request,

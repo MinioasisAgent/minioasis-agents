@@ -10,6 +10,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Memberships.UseCases;
 
@@ -20,10 +21,10 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// the new expiration date, the deletion of the attribute <c>TERMINATED</c> for a terminated patron, and a payment for
 /// the charge, in this order; after a write fails, no further write is made (part 5).
 /// </summary>
-internal sealed class RenewMembershipUseCase(
+public sealed class RenewMembershipUseCase(
     MembershipReader reader,
     IMembershipGateway memberships,
-    LibraryCalendar calendar) : IRenewMembershipUseCase
+    LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, RenewalResponse>
 {
     private const string Operation = MembershipOperationNames.Renew;
 

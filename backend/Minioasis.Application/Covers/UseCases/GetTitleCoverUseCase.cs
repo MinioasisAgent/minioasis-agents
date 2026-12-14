@@ -4,6 +4,7 @@ using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Covers.UseCases;
@@ -12,7 +13,7 @@ namespace Minioasis.Application.Covers.UseCases;
 /// Gets one image of a title's cover photo, with its bytes unchanged (brief 012, <c>getTitleCoverStandard</c> and
 /// <c>getTitleCoverThumbnail</c>).
 /// </summary>
-internal sealed class GetTitleCoverUseCase(ICoverStorageGateway gateway) : IGetTitleCoverUseCase
+public sealed class GetTitleCoverUseCase(ICoverStorageGateway gateway) : IUseCase<GetTitleCoverRequest, TitleCoverImageResponse>
 {
     /// <summary>The operation name that the log carries with every failure of this use case.</summary>
     public const string Operation = "covers.get";

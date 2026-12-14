@@ -6,6 +6,7 @@ using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Returns.UseCases;
@@ -14,7 +15,7 @@ namespace Minioasis.Application.Returns.UseCases;
 /// Lists one page of the recent returns (brief 008, part 3, rules 5 to 7; brief 016, part 3, rule 6). When Koha's
 /// read fails, nothing is returned in part.
 /// </summary>
-internal sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) : IListRecentReturnsUseCase
+public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) : IUseCase<ListRecentReturnsRequest, RecentReturnsResponse>
 {
     public async Task<ApplicationResult<RecentReturnsResponse>> ExecuteAsync(
         ListRecentReturnsRequest request,

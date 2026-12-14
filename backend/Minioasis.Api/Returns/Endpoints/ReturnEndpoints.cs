@@ -22,7 +22,7 @@ internal static partial class ReturnEndpoints
     /// passed on joined with commas, so it is not a whole number.
     /// </summary>
     private static async Task<IResult> ListRecentReturnsAsync(
-        IListRecentReturnsUseCase useCase,
+        ListRecentReturnsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -36,7 +36,7 @@ internal static partial class ReturnEndpoints
     /// trace identifier, and the log holds Koha's cause under the same identifier (brief 008, part 3, rule 4; ER-007).
     /// </summary>
     private static async Task<IResult> ReturnBookAsync(
-        IReturnBookUseCase useCase,
+        ReturnBookUseCase useCase,
         ApplicationResultHttpMapper mapper,
         ILoggerFactory loggerFactory,
         HttpContext context,

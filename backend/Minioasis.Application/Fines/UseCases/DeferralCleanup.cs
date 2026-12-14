@@ -9,9 +9,9 @@ namespace Minioasis.Application.Fines.UseCases;
 /// rule 5). The gateway logs a deletion that fails; it changes neither the answer nor what staff see, because a
 /// deferral of a settled charge is ignored.
 /// </summary>
-internal sealed class DeferralCleanup(IPatronMarkGateway marks)
+public sealed class DeferralCleanup(IPatronMarkGateway marks)
 {
-    public async Task RemoveAsync(
+    internal async Task RemoveAsync(
         PatronId patronId,
         GetPatronResponse patron,
         IEnumerable<int> settledChargeIds,

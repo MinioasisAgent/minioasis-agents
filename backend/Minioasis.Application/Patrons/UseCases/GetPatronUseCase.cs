@@ -7,6 +7,7 @@ using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
@@ -17,11 +18,11 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// patron's balance, and adds the patron's status (brief 030, rule 2); when one of these reads fails, nothing is
 /// returned in part.
 /// </summary>
-internal sealed class GetPatronUseCase(
+public sealed class GetPatronUseCase(
     IGetPatronGateway gateway,
     BookedTypeSwitch bookedTypes,
     PatronStanding standing,
-    LibraryCalendar calendar) : IGetPatronUseCase
+    LibraryCalendar calendar) : IUseCase<GetPatronRequest, GetPatronResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

@@ -20,7 +20,7 @@ internal static class RenewalEndpoints
     private static async Task<IResult> RenewLoanAsync(
         string id,
         string itemId,
-        IRenewLoanUseCase useCase,
+        RenewLoanUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -28,7 +28,7 @@ internal static class RenewalEndpoints
 
     private static async Task<IResult> RenewLoanByBarcodeAsync(
         string id,
-        IRenewLoanByBarcodeUseCase useCase,
+        RenewLoanByBarcodeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)

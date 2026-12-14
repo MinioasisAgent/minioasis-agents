@@ -96,7 +96,7 @@ public sealed class LostCopyTestKohaChecks
         Assert.Equal(["checked_out"], copy.Status);
         Assert.Equal(45.9m, copy.Price);
         Assert.DoesNotContain(host.Api.Exchanges, exchange => exchange.Uri.AbsolutePath.EndsWith($"/patrons/{patron}", StringComparison.Ordinal));
-        var loans = await host.Resolve<IListPatronLoansUseCase>()
+        var loans = await host.Resolve<ListPatronLoansUseCase>()
             .ExecuteAsync(new ListPatronLoansRequest(patron.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(loans.IsSuccess, $"Expected the loans, got {loans.Error?.Definition.Code}.");
@@ -113,14 +113,14 @@ public sealed class LostCopyTestKohaChecks
 
         var titleId = await AddTitleAsync(host, titles);
         var barcode = TestKohaTitles.UniqueBarcode();
-        var added = await host.Resolve<IAddCopyUseCase>()
+        var added = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode), Price = SubmittedNumber.Of(45.90m) }, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(added.IsSuccess, $"Expected a copy, got {added.Error?.Definition.Code}.");
         Assert.Equal(45.9m, added.Value.Price);
         Assert.Equal(45.9m, (await CopyAsync(host, titleId)).Price);
 
-        var saved = await host.Resolve<IUpdateCopyUseCase>()
+        var saved = await host.Resolve<UpdateCopyUseCase>()
             .ExecuteAsync(new UpdateCopyRequest(added.Value.Id, new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode) }), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(saved.IsSuccess, $"Expected the copy saved, got {saved.Error?.Definition.Code}.");
@@ -160,7 +160,7 @@ public sealed class LostCopyTestKohaChecks
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles)
     {
-        var added = await host.Resolve<IAddTitleUseCase>()
+        var added = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(
                 new AddTitleRequest
                 {
@@ -178,7 +178,7 @@ public sealed class LostCopyTestKohaChecks
     private static async Task<(string TitleId, string CopyId)> AddTitleWithCopyAsync(TestKohaHost host, TestKohaTitles titles, decimal? price)
     {
         var titleId = await AddTitleAsync(host, titles);
-        var copy = await host.Resolve<IAddCopyUseCase>()
+        var copy = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(
                 new AddCopyRequest(titleId)
                 {
@@ -192,15 +192,15 @@ public sealed class LostCopyTestKohaChecks
     }
 
     private static Task<Application.Shared.Results.ApplicationResult<CopyChangedResponse>> LostAsync(TestKohaHost host, string titleId, string copyId) =>
-        host.Resolve<IMarkCopyLostUseCase>().ExecuteAsync(new MarkCopyLostRequest(titleId, copyId), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        host.Resolve<MarkCopyLostUseCase>().ExecuteAsync(new MarkCopyLostRequest(titleId, copyId), Cancellation).WaitAsync(CheckLimit, Cancellation);
 
     private static Task<Application.Shared.Results.ApplicationResult<CopyChangedResponse>> FoundAsync(TestKohaHost host, string titleId, string copyId) =>
-        host.Resolve<IMarkCopyFoundUseCase>().ExecuteAsync(new MarkCopyFoundRequest(titleId, copyId), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        host.Resolve<MarkCopyFoundUseCase>().ExecuteAsync(new MarkCopyFoundRequest(titleId, copyId), Cancellation).WaitAsync(CheckLimit, Cancellation);
 
     /// <summary>The title's one copy, as <c>getTitle</c> returns it.</summary>
     private static async Task<CopyResponse> CopyAsync(TestKohaHost host, string titleId)
     {
-        var result = await host.Resolve<IGetTitleUseCase>()
+        var result = await host.Resolve<GetTitleUseCase>()
             .ExecuteAsync(new GetTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the title, got {result.Error?.Definition.Code}.");

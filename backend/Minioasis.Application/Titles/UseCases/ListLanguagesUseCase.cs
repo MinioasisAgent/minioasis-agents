@@ -10,7 +10,7 @@ namespace Minioasis.Application.Titles.UseCases;
 /// <summary>
 /// Lists every language, ordered by name without regard to letter case, then by code (<c>listLanguages</c>).
 /// </summary>
-internal sealed class ListLanguagesUseCase(IListLanguagesGateway gateway) : IListLanguagesUseCase
+public sealed class ListLanguagesUseCase(IListLanguagesGateway gateway) : IUseCase<IReadOnlyList<LanguageResponse>>
 {
     public async Task<ApplicationResult<IReadOnlyList<LanguageResponse>>> ExecuteAsync(CancellationToken cancellationToken)
     {

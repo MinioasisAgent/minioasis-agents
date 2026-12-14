@@ -7,6 +7,7 @@ using Minioasis.Application.Portraits.Requests;
 using Minioasis.Application.Portraits.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Portraits.UseCases;
 
@@ -18,7 +19,7 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// says for covers). The standard image is deleted first, then the thumbnail. If the second call fails, sending the
 /// request again completes the change.
 /// </remarks>
-internal sealed class DeletePatronPortraitUseCase(IPortraitStorageGateway gateway) : IDeletePatronPortraitUseCase
+public sealed class DeletePatronPortraitUseCase(IPortraitStorageGateway gateway) : IUseCase<DeletePatronPortraitRequest, PatronPortraitChangedResponse>
 {
     /// <summary>The operation name that the log carries with every failure of this use case.</summary>
     public const string Operation = "portraits.delete";

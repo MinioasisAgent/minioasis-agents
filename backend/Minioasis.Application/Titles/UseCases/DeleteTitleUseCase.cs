@@ -3,6 +3,7 @@ using Minioasis.Application.Covers.Models;
 using Minioasis.Application.Covers.Outcomes;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -16,7 +17,7 @@ namespace Minioasis.Application.Titles.UseCases;
 /// Removes a title that has no copies (brief 014, <c>deleteTitle</c>): asks the library system once to delete it, and
 /// then deletes its cover photo, as brief 012, rule 4, deletes one (rule 7).
 /// </summary>
-internal sealed class DeleteTitleUseCase(IDeleteTitleGateway titles, ICoverStorageGateway covers) : IDeleteTitleUseCase
+public sealed class DeleteTitleUseCase(IDeleteTitleGateway titles, ICoverStorageGateway covers) : IUseCase<DeleteTitleRequest, TitleChangedResponse>
 {
     public async Task<ApplicationResult<TitleChangedResponse>> ExecuteAsync(
         DeleteTitleRequest request,

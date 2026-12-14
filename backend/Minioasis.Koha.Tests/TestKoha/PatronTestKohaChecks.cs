@@ -147,7 +147,7 @@ public sealed partial class PatronTestKohaChecks
             .ToList();
 
         var before = host.Api.Exchanges.Count;
-        var result = await host.Resolve<IListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var result = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         var exchanges = host.Api.Exchanges.Skip(before).ToList();
 
         Assert.True(result.IsSuccess, $"Expected the list, got {result.Error?.Definition.Code}.");
@@ -204,7 +204,7 @@ public sealed partial class PatronTestKohaChecks
         var added = await AddAsync(host, patrons, FullRequest(freeType, unique));
         Assert.True(added.IsSuccess, $"Expected the patron, got {added.Error?.Definition.Code}.");
 
-        var result = await host.Resolve<IGetPatronUseCase>()
+        var result = await host.Resolve<GetPatronUseCase>()
             .ExecuteAsync(new GetPatronRequest(added.Value.Id), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -276,7 +276,7 @@ public sealed partial class PatronTestKohaChecks
     {
         using var host = new TestKohaHost(Settings());
 
-        var result = await host.Resolve<IGetPatronUseCase>()
+        var result = await host.Resolve<GetPatronUseCase>()
             .ExecuteAsync(new GetPatronRequest(AbsentPatronNumber.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -515,7 +515,7 @@ public sealed partial class PatronTestKohaChecks
         TestKohaPatrons patrons,
         AddPatronRequest request)
     {
-        var result = await host.Resolve<IAddPatronUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var result = await host.Resolve<AddPatronUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
         if (result.IsSuccess)
         {
             patrons.Created(int.Parse(result.Value.Id, CultureInfo.InvariantCulture));
@@ -539,7 +539,7 @@ public sealed partial class PatronTestKohaChecks
     /// </summary>
     private static async Task<GetPatronResponse> ReadAsync(TestKohaHost host, string id)
     {
-        var read = await host.Resolve<IGetPatronUseCase>()
+        var read = await host.Resolve<GetPatronUseCase>()
             .ExecuteAsync(new GetPatronRequest(id), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(read.IsSuccess, $"Expected the patron, got {read.Error?.Definition.Code}.");
@@ -554,7 +554,7 @@ public sealed partial class PatronTestKohaChecks
         TestKohaHost host,
         string id,
         AddPatronRequest fields) =>
-        await host.Resolve<IUpdatePatronUseCase>()
+        await host.Resolve<UpdatePatronUseCase>()
             .ExecuteAsync(new UpdatePatronRequest(id, fields), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 

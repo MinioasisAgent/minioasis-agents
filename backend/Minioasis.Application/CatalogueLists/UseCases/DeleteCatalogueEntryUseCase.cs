@@ -6,6 +6,7 @@ using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.CatalogueLists.UseCases;
 
@@ -15,10 +16,10 @@ namespace Minioasis.Application.CatalogueLists.UseCases;
 /// list that the route names (brief 026, rule 4), checks that no title and no copy uses it (brief 033, rule 3), and
 /// only then deletes it. The delete is sent one time and never again (brief 033, rule 4).
 /// </summary>
-internal sealed class DeleteCatalogueEntryUseCase(
+public sealed class DeleteCatalogueEntryUseCase(
     IReadCatalogueEntryGateway reader,
     IFindCatalogueEntryUseGateway useFinder,
-    IDeleteCatalogueEntryGateway deleter) : IDeleteCatalogueEntryUseCase
+    IDeleteCatalogueEntryGateway deleter) : IUseCase<DeleteCatalogueEntryRequest, CatalogueEntryDeletedResponse>
 {
     public async Task<ApplicationResult<CatalogueEntryDeletedResponse>> ExecuteAsync(
         DeleteCatalogueEntryRequest request,

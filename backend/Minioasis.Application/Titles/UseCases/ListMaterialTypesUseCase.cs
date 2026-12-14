@@ -10,7 +10,7 @@ namespace Minioasis.Application.Titles.UseCases;
 /// <summary>
 /// Lists every material type, ordered by name without regard to letter case, then by code (<c>listMaterialTypes</c>).
 /// </summary>
-internal sealed class ListMaterialTypesUseCase(IListMaterialTypesGateway gateway) : IListMaterialTypesUseCase
+public sealed class ListMaterialTypesUseCase(IListMaterialTypesGateway gateway) : IUseCase<IReadOnlyList<MaterialTypeResponse>>
 {
     public async Task<ApplicationResult<IReadOnlyList<MaterialTypeResponse>>> ExecuteAsync(CancellationToken cancellationToken)
     {

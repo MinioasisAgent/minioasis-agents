@@ -20,11 +20,11 @@ namespace Minioasis.Application.Titles.UseCases;
 /// material type differs the title's material type, one copy after another. Each write is sent one time and never
 /// again (rule 8). Saving the same values again completes the copies that a failure left out (rule 4).
 /// </summary>
-internal sealed class UpdateTitleUseCase(
+public sealed class UpdateTitleUseCase(
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
     IReadCatalogueEntriesGateway catalogueEntries,
-    IUpdateTitleGateway titles) : IUpdateTitleUseCase
+    IUpdateTitleGateway titles) : IUseCase<UpdateTitleRequest, TitleChangedResponse>
 {
     public async Task<ApplicationResult<TitleChangedResponse>> ExecuteAsync(
         UpdateTitleRequest request,

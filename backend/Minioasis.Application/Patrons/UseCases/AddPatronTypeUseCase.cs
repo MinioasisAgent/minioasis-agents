@@ -19,11 +19,11 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// The answer holds the values of the request, not of Koha's answers. When the rules fail after the create, the
 /// category stays in Koha without rules of its own, and the client gets the failure (brief 004, part 8).
 /// </remarks>
-internal sealed class AddPatronTypeUseCase(
+public sealed class AddPatronTypeUseCase(
     IListPatronCategoriesGateway categories,
     IAddPatronCategoryGateway patronCategories,
     ISetPatronTypeLimitsGateway limits,
-    LibraryCalendar calendar) : IAddPatronTypeUseCase
+    LibraryCalendar calendar) : IUseCase<AddPatronTypeRequest, PatronTypeResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

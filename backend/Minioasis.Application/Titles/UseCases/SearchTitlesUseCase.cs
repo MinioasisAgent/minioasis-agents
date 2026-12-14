@@ -24,10 +24,10 @@ namespace Minioasis.Application.Titles.UseCases;
 /// read fails, nothing is returned in part. The library system gives no total for its list of titles, so whether more
 /// titles follow is found by reading the first title of the next page (rule 4; EX-014).
 /// </remarks>
-internal sealed class SearchTitlesUseCase(
+public sealed class SearchTitlesUseCase(
     IListMaterialTypesGateway materialTypesGateway,
     ISearchCatalogueListGateway listGateway,
-    ISearchTitlesGateway searchGateway) : ISearchTitlesUseCase
+    ISearchTitlesGateway searchGateway) : IUseCase<SearchTitlesRequest, TitleSearchResponse>
 {
     /// <summary>The most entries of a list that one field uses (brief 032, decision 7).</summary>
     private const int MaximumListEntries = 100;

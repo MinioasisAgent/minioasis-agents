@@ -26,14 +26,14 @@ namespace Minioasis.Application.Titles.UseCases;
 /// its copies together (brief 027, rules 1 to 4). A copy on loan that counts as lost has <c>lost</c> at the end of its
 /// status (brief 031, rule 5).
 /// </summary>
-internal sealed class GetTitleUseCase(
+public sealed class GetTitleUseCase(
     IGetTitleGateway titles,
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
     IReadCatalogueEntriesGateway catalogueEntries,
     IGetPatronGateway patrons,
     LateLoanEstimator estimator,
-    TimeProvider timeProvider) : IGetTitleUseCase
+    TimeProvider timeProvider) : IUseCase<GetTitleRequest, TitleResponse>
 {
     /// <summary>The status code that Koha gives a lost item, and that a copy which counts as lost gets (brief 031, rule 5).</summary>
     private const string LostStatus = "lost";

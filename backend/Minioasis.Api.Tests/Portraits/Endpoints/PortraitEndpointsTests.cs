@@ -288,9 +288,9 @@ public sealed class PortraitEndpointsTests
         using var scope = factory.Services.CreateScope();
 
         Assert.Equal("S3PortraitStorageAdapter", scope.ServiceProvider.GetRequiredService<IPortraitStorageGateway>().GetType().Name);
-        Assert.Equal("StorePatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<IStorePatronPortraitUseCase>().GetType().Name);
-        Assert.Equal("GetPatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<IGetPatronPortraitUseCase>().GetType().Name);
-        Assert.Equal("DeletePatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<IDeletePatronPortraitUseCase>().GetType().Name);
+        Assert.Equal("StorePatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<StorePatronPortraitUseCase>().GetType().Name);
+        Assert.Equal("GetPatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<GetPatronPortraitUseCase>().GetType().Name);
+        Assert.Equal("DeletePatronPortraitUseCase", scope.ServiceProvider.GetRequiredService<DeletePatronPortraitUseCase>().GetType().Name);
     }
 
     private static ApiTestHostFactory HostWith(IPortraitStorageGateway gateway) =>

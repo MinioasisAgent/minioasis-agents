@@ -22,7 +22,7 @@ internal static class PatronEndpoints
     }
 
     private static async Task<IResult> AddPatronAsync(
-        IAddPatronUseCase useCase,
+        AddPatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -36,7 +36,7 @@ internal static class PatronEndpoints
     }
 
     private static async Task<IResult> SearchPatronsAsync(
-        ISearchPatronsUseCase useCase,
+        SearchPatronsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ internal static class PatronEndpoints
 
     private static async Task<IResult> GetPatronAsync(
         string id,
-        IGetPatronUseCase useCase,
+        GetPatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -58,7 +58,7 @@ internal static class PatronEndpoints
 
     private static async Task<IResult> UpdatePatronAsync(
         string id,
-        IUpdatePatronUseCase useCase,
+        UpdatePatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -69,7 +69,7 @@ internal static class PatronEndpoints
 
     private static async Task<IResult> TerminatePatronAsync(
         string id,
-        ITerminatePatronUseCase useCase,
+        TerminatePatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -79,7 +79,7 @@ internal static class PatronEndpoints
     }
 
     private static async Task<IResult> ListPatronTypesAsync(
-        IListPatronTypesUseCase useCase,
+        ListPatronTypesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -89,7 +89,7 @@ internal static class PatronEndpoints
             types => types.Select(PatronTypeBody.From).ToList());
 
     private static async Task<IResult> AddPatronTypeAsync(
-        IAddPatronTypeUseCase useCase,
+        AddPatronTypeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -104,7 +104,7 @@ internal static class PatronEndpoints
 
     private static async Task<IResult> SetPatronTypeLimitsAsync(
         string id,
-        ISetPatronTypeLimitsUseCase useCase,
+        SetPatronTypeLimitsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)

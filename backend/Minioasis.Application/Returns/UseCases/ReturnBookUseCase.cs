@@ -7,6 +7,7 @@ using Minioasis.Application.Returns.Requests;
 using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Returns.UseCases;
@@ -18,7 +19,7 @@ namespace Minioasis.Application.Returns.UseCases;
 /// The barcode is checked without a call to Koha (rule 1). The gateway then sends the one write, which is never
 /// repeated (rule 2; part 5; EX-010).
 /// </remarks>
-internal sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IReturnBookUseCase
+public sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IUseCase<ReturnBookRequest, BookReturnResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

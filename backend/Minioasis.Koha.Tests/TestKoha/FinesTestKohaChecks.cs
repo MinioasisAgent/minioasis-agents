@@ -42,7 +42,7 @@ public sealed class FinesTestKohaChecks
         var overdue = await AddDebitAsync(client, patron, "OVERDUE", 1.25m, itemId);
         var enrolment = await AddDebitAsync(client, patron, "ACCOUNT", 3.5m);
 
-        var fines = await host.Resolve<IGetPatronFinesUseCase>().ExecuteAsync(new GetPatronFinesRequest(Id(patron)), Cancellation);
+        var fines = await host.Resolve<GetPatronFinesUseCase>().ExecuteAsync(new GetPatronFinesRequest(Id(patron)), Cancellation);
         Assert.True(fines.IsSuccess, fines.Error?.Definition.Code);
         Assert.Equal((8.25m, 0m), (fines.Value.Owed, fines.Value.UnappliedCredit));
         Assert.Empty(fines.Value.LateBooks);
@@ -70,7 +70,7 @@ public sealed class FinesTestKohaChecks
 
         var settled = await ChargesAsync(host, patron);
         Assert.All(settled.Value!.Charges, charge => Assert.Equal(0m, charge.Owed));
-        var credits = await host.Resolve<IListPatronCreditsUseCase>()
+        var credits = await host.Resolve<ListPatronCreditsUseCase>()
             .ExecuteAsync(new ListPatronCreditsRequest(Id(patron), "1", "20"), Cancellation);
         Assert.Equal(2, credits.Value!.Total);
         Assert.Equal([("payment", 7m), ("waiver", 1.25m)], credits.Value.Credits.Select(credit => (credit.Kind, credit.Amount)));
@@ -92,7 +92,7 @@ public sealed class FinesTestKohaChecks
         await AddDebitAsync(client, patron, "MANUAL", 1m);
         var paid = await PayAsync(host, patron, 1m);
         Assert.True(paid.IsSuccess, paid.Error?.Definition.Code);
-        var credit = Assert.Single((await host.Resolve<IListPatronCreditsUseCase>()
+        var credit = Assert.Single((await host.Resolve<ListPatronCreditsUseCase>()
             .ExecuteAsync(new ListPatronCreditsRequest(Id(patron), "1", "20"), Cancellation)).Value!.Credits);
 
         var ofAnother = await WaiveAsync(host, patron, othersCharge);
@@ -128,13 +128,13 @@ public sealed class FinesTestKohaChecks
     private static string Id(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static Task<ApplicationResult<Application.Fines.Responses.ChargePageResponse>> ChargesAsync(TestKohaHost host, int patron) =>
-        host.Resolve<IListPatronChargesUseCase>().ExecuteAsync(new ListPatronChargesRequest(Id(patron), "1", "20"), Cancellation);
+        host.Resolve<ListPatronChargesUseCase>().ExecuteAsync(new ListPatronChargesRequest(Id(patron), "1", "20"), Cancellation);
 
     private static Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> PayAsync(TestKohaHost host, int patron, decimal amount) =>
-        host.Resolve<IPayFinesUseCase>().ExecuteAsync(new PayFinesRequest(Id(patron), amount), Cancellation);
+        host.Resolve<PayFinesUseCase>().ExecuteAsync(new PayFinesRequest(Id(patron), amount), Cancellation);
 
     private static Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> WaiveAsync(TestKohaHost host, int patron, int charge) =>
-        host.Resolve<IWaiveChargeUseCase>().ExecuteAsync(new WaiveChargeRequest(Id(patron), Id(charge)), Cancellation);
+        host.Resolve<WaiveChargeUseCase>().ExecuteAsync(new WaiveChargeRequest(Id(patron), Id(charge)), Cancellation);
 
     private static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
     {

@@ -7,6 +7,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Fines.UseCases;
@@ -15,8 +16,8 @@ namespace Minioasis.Application.Fines.UseCases;
 /// Lists one page of a patron's payments, waivers, and other credits in Koha's order, each with its kind (brief 022,
 /// step 9, and rule 8).
 /// </summary>
-internal sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
-    : IListPatronCreditsUseCase
+public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
+    : IUseCase<ListPatronCreditsRequest, CreditPageResponse>
 {
     public async Task<ApplicationResult<CreditPageResponse>> ExecuteAsync(
         ListPatronCreditsRequest request,

@@ -40,7 +40,7 @@ public sealed class CopyStatusTestKohaChecks
         await using var returns = new TestKohaReturns(client);
         var unique = TestKohaTitles.UniqueBarcode();
 
-        var added = await host.Resolve<IAddTitleUseCase>()
+        var added = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(
                 new AddTitleRequest
                 {
@@ -55,7 +55,7 @@ public sealed class CopyStatusTestKohaChecks
         titles.Created(titleId);
 
         var barcode = TestKohaTitles.UniqueBarcode();
-        var copy = await host.Resolve<IAddCopyUseCase>()
+        var copy = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode) }, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, $"Expected a copy, got {copy.Error?.Definition.Code}.");
@@ -73,7 +73,7 @@ public sealed class CopyStatusTestKohaChecks
         Assert.Equal(timestamp.Offset, before.LastModified!.Value.Offset);
 
         var patron = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
-        var loan = await host.Resolve<ICheckOutBookUseCase>()
+        var loan = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(loan.IsSuccess, $"Expected a loan, got {loan.Error?.Definition.Code}.");
@@ -85,7 +85,7 @@ public sealed class CopyStatusTestKohaChecks
         Assert.Equal((1, (DateOnly?)today), (lent.CheckoutCount, lent.LastCheckout));
 
         // The titles list reads the same counts from the embedded items, and the same timestamp (brief 010, step 4).
-        var found = await host.Resolve<ISearchTitlesUseCase>()
+        var found = await host.Resolve<SearchTitlesUseCase>()
             .ExecuteAsync(new SearchTitlesRequest(unique, 1, 20), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(found.IsSuccess, found.Error?.Definition.Code);
@@ -113,7 +113,7 @@ public sealed class CopyStatusTestKohaChecks
 
     private static async Task<TitleResponse> GetTitleAsync(TestKohaHost host, string titleId)
     {
-        var result = await host.Resolve<IGetTitleUseCase>()
+        var result = await host.Resolve<GetTitleUseCase>()
             .ExecuteAsync(new GetTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the title, got {result.Error?.Definition.Code}.");

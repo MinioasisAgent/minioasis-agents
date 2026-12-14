@@ -14,7 +14,7 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// balance (brief 030, rule 2), and refuses a service to a patron who is terminated or owes at least the deposit
 /// (rule 3).
 /// </summary>
-internal sealed class PatronStanding(IListPatronCategoriesGateway categories, IPatronAccountGateway accounts)
+public sealed class PatronStanding(IListPatronCategoriesGateway categories, IPatronAccountGateway accounts)
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -22,7 +22,7 @@ internal sealed class PatronStanding(IListPatronCategoriesGateway categories, IP
     /// Returns the patron's status, or the error of a read that failed. Cancellation by the caller is thrown as
     /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    public async Task<(PatronStatus? Status, ApplicationErrorDefinition? Error)> ReadStatusAsync(
+    internal async Task<(PatronStatus? Status, ApplicationErrorDefinition? Error)> ReadStatusAsync(
         PatronId patronId,
         GetPatronResponse patron,
         CancellationToken cancellationToken)
@@ -53,7 +53,7 @@ internal sealed class PatronStanding(IListPatronCategoriesGateway categories, IP
     /// membership is left to the caller's own refusal, so nothing more is read for it. Returns no error when the
     /// service may go on.
     /// </summary>
-    public async Task<(ApplicationErrorDefinition? Error, IReadOnlyDictionary<string, string> Metadata)> RefusalAsync(
+    internal async Task<(ApplicationErrorDefinition? Error, IReadOnlyDictionary<string, string> Metadata)> RefusalAsync(
         PatronId patronId,
         GetPatronResponse patron,
         CancellationToken cancellationToken)
