@@ -206,10 +206,9 @@ internal abstract partial class FileStorage(IAmazonS3 client, string bucketName,
         return outcome;
     }
 
-    // Every file that the storage holds today is an image, and the log keeps the wording it has always had.
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "The storage call to {Operation} an image in the bucket {Bucket} failed: {Failure}, " +
+        Message = "The storage call to {Operation} a file in the bucket {Bucket} failed: {Failure}, " +
             "status {StatusCode}, error code {ErrorCode}, exception {ExceptionType}, connection error {HttpRequestError}.")]
     private partial void LogFailure(
         string operation,
