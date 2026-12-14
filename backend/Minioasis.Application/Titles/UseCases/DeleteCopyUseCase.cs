@@ -3,6 +3,7 @@ using Minioasis.Application.Items.Models;
 using Minioasis.Application.Items.Outcomes;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -17,7 +18,7 @@ namespace Minioasis.Application.Titles.UseCases;
 /// belongs to the title, and then asks the library system once to delete it. The library system decides whether the
 /// copy may be removed (rule 6).
 /// </summary>
-internal sealed class DeleteCopyUseCase(IGetItemGateway items, IDeleteCopyGateway copies) : IDeleteCopyUseCase
+public sealed class DeleteCopyUseCase(IGetItemGateway items, IDeleteCopyGateway copies) : IUseCase<DeleteCopyRequest, CopyChangedResponse>
 {
     public async Task<ApplicationResult<CopyChangedResponse>> ExecuteAsync(
         DeleteCopyRequest request,

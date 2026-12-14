@@ -128,10 +128,10 @@ public sealed partial class LoanTestKohaChecks
         using var host = new TestKohaHost(settings!);
         var absent = int.MaxValue.ToString(CultureInfo.InvariantCulture);
 
-        var checkedOut = await host.Resolve<ICheckOutBookUseCase>()
+        var checkedOut = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(absent, "MO-ABSENT"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
-        var listed = await host.Resolve<IListPatronLoansUseCase>()
+        var listed = await host.Resolve<ListPatronLoansUseCase>()
             .ExecuteAsync(new ListPatronLoansRequest(absent), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -152,13 +152,13 @@ public sealed partial class LoanTestKohaChecks
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
     private static Task<ApplicationResult<LoanResponse>> CheckOutAsync(TestKohaHost host, int patronId, string barcode) =>
-        host.Resolve<ICheckOutBookUseCase>()
+        host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(patronId.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static async Task<PatronLoansResponse> ListAsync(TestKohaHost host, int patronId)
     {
-        var result = await host.Resolve<IListPatronLoansUseCase>()
+        var result = await host.Resolve<ListPatronLoansUseCase>()
             .ExecuteAsync(new ListPatronLoansRequest(patronId.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the loans, got {result.Error?.Definition.Code}.");

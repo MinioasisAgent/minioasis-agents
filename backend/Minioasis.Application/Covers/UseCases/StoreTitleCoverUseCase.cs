@@ -6,6 +6,7 @@ using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Covers.UseCases;
@@ -18,7 +19,7 @@ namespace Minioasis.Application.Covers.UseCases;
 /// image is stored first, then the thumbnail. If the second call fails, the standard image is already replaced, and
 /// sending the request again completes the change (rule 6).
 /// </remarks>
-internal sealed class StoreTitleCoverUseCase(ICoverStorageGateway gateway) : IStoreTitleCoverUseCase
+public sealed class StoreTitleCoverUseCase(ICoverStorageGateway gateway) : IUseCase<StoreTitleCoverRequest, TitleCoverChangedResponse>
 {
     /// <summary>The operation name that the log carries with every failure of this use case.</summary>
     public const string Operation = "covers.store";

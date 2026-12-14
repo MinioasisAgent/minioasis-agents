@@ -18,7 +18,7 @@ namespace Minioasis.Application.History.UseCases;
 /// first; then, for that page's events only, the copies, the titles, and the patrons that they name, with one read
 /// each. When a read fails, nothing is returned in part.
 /// </summary>
-internal sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalendar calendar) : ISearchHistoryUseCase
+public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalendar calendar) : IUseCase<SearchHistoryRequest, HistoryPageResponse>
 {
     /// <summary>The most values that <c>events</c> may hold (brief 035, part 3).</summary>
     private const int MaximumEvents = 8;

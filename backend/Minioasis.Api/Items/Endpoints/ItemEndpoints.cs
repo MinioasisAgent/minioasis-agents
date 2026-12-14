@@ -14,7 +14,7 @@ internal static class ItemEndpoints
 
     private static async Task<IResult> GetItemAsync(
         string id,
-        IGetItemUseCase useCase,
+        GetItemUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

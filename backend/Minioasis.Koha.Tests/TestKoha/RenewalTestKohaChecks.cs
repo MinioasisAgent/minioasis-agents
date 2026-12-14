@@ -107,7 +107,7 @@ public sealed class RenewalTestKohaChecks
         var checkoutId = Assert.Single(await RawCheckoutsAsync(client, patron)).GetProperty("checkout_id").GetInt32();
 
         // Rule 3: the barcode in lower case and with white space around it finds the item, and its loan is renewed.
-        var renewed = await host.Resolve<IRenewLoanByBarcodeUseCase>()
+        var renewed = await host.Resolve<RenewLoanByBarcodeUseCase>()
             .ExecuteAsync(
                 new RenewLoanByBarcodeRequest(patron.ToString(CultureInfo.InvariantCulture), $"  {record.Barcode.ToLowerInvariant()} "),
                 Cancellation)
@@ -136,13 +136,13 @@ public sealed class RenewalTestKohaChecks
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
     private static Task<ApplicationResult<LoanResponse>> RenewAsync(TestKohaHost host, int patronId, string itemId) =>
-        host.Resolve<IRenewLoanUseCase>()
+        host.Resolve<RenewLoanUseCase>()
             .ExecuteAsync(new RenewLoanRequest(patronId.ToString(CultureInfo.InvariantCulture), itemId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static async Task<PatronLoansResponse> ListAsync(TestKohaHost host, int patronId)
     {
-        var result = await host.Resolve<IListPatronLoansUseCase>()
+        var result = await host.Resolve<ListPatronLoansUseCase>()
             .ExecuteAsync(new ListPatronLoansRequest(patronId.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the loans, got {result.Error?.Definition.Code}.");

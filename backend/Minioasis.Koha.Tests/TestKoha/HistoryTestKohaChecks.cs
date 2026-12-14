@@ -61,20 +61,20 @@ public sealed class HistoryTestKohaChecks
             patron.GetProperty("cardnumber").GetString(),
             $"{patron.GetProperty("surname").GetString()}, {patron.GetProperty("firstname").GetString()}");
 
-        var loan = await host.Resolve<ICheckOutBookUseCase>()
+        var loan = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(patronId.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(loan.IsSuccess, $"Expected a loan, got {loan.Error?.Definition.Code}.");
-        var renewal = await host.Resolve<IRenewLoanUseCase>()
+        var renewal = await host.Resolve<RenewLoanUseCase>()
             .ExecuteAsync(new RenewLoanRequest(patronId.ToString(CultureInfo.InvariantCulture), copyId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(renewal.IsSuccess, $"Expected a renewal, got {renewal.Error?.Definition.Code}.");
         await returns.ReturnAsync(int.Parse(copyId, CultureInfo.InvariantCulture));
-        var lost = await host.Resolve<IMarkCopyLostUseCase>()
+        var lost = await host.Resolve<MarkCopyLostUseCase>()
             .ExecuteAsync(new MarkCopyLostRequest(titleId, copyId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(lost.IsSuccess, $"Expected the copy lost, got {lost.Error?.Definition.Code}.");
-        var found = await host.Resolve<IMarkCopyFoundUseCase>()
+        var found = await host.Resolve<MarkCopyFoundUseCase>()
             .ExecuteAsync(new MarkCopyFoundRequest(titleId, copyId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(found.IsSuccess, $"Expected the copy found, got {found.Error?.Definition.Code}.");
@@ -129,11 +129,11 @@ public sealed class HistoryTestKohaChecks
         // Rule 4 after the removal: "Copy removed" has the barcode and no title, because the title is removed too, and
         // "Title removed" has the title and no titleId. Koha's log keeps its rows, so the loan's events stay, without the
         // title and the barcode that Koha no longer holds.
-        var copyRemoved = await host.Resolve<IDeleteCopyUseCase>()
+        var copyRemoved = await host.Resolve<DeleteCopyUseCase>()
             .ExecuteAsync(new DeleteCopyRequest(titleId, copyId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copyRemoved.IsSuccess, $"Expected the copy removed, got {copyRemoved.Error?.Definition.Code}.");
-        var titleRemoved = await host.Resolve<IDeleteTitleUseCase>()
+        var titleRemoved = await host.Resolve<DeleteTitleUseCase>()
             .ExecuteAsync(new DeleteTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(titleRemoved.IsSuccess, $"Expected the title removed, got {titleRemoved.Error?.Definition.Code}.");
@@ -174,7 +174,7 @@ public sealed class HistoryTestKohaChecks
         var patronId = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
 
         // Decision 4: "Added" is Koha's date, and "Last modified" Koha's date-time with its offset unchanged.
-        var title = await host.Resolve<IGetTitleUseCase>()
+        var title = await host.Resolve<GetTitleUseCase>()
             .ExecuteAsync(new GetTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(title.IsSuccess, $"Expected the title, got {title.Error?.Definition.Code}.");
@@ -186,7 +186,7 @@ public sealed class HistoryTestKohaChecks
         Assert.Equal(DateOnly.ParseExact(item.GetProperty("acquisition_date").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture), copy.DateAdded);
         AssertSameMoment(item.GetProperty("timestamp").GetString()!, copy.LastModified);
 
-        var patron = await host.Resolve<IGetPatronUseCase>()
+        var patron = await host.Resolve<GetPatronUseCase>()
             .ExecuteAsync(new GetPatronRequest(patronId.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(patron.IsSuccess, $"Expected the patron, got {patron.Error?.Definition.Code}.");
@@ -212,7 +212,7 @@ public sealed class HistoryTestKohaChecks
         string order = "newestFirst",
         int page = 1)
     {
-        var result = await host.Resolve<ISearchHistoryUseCase>()
+        var result = await host.Resolve<SearchHistoryUseCase>()
             .ExecuteAsync(
                 new SearchHistoryRequest(
                     events,
@@ -254,7 +254,7 @@ public sealed class HistoryTestKohaChecks
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, string name)
     {
-        var added = await host.Resolve<IAddTitleUseCase>()
+        var added = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(
                 new AddTitleRequest { Title = SubmittedField.Of(name), MaterialTypeId = SubmittedField.Of(MaterialType), NoIsbn = true },
                 Cancellation)
@@ -266,7 +266,7 @@ public sealed class HistoryTestKohaChecks
 
     private static async Task<string> AddCopyAsync(TestKohaHost host, string titleId, string barcode)
     {
-        var copy = await host.Resolve<IAddCopyUseCase>()
+        var copy = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode) }, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, $"Expected a copy, got {copy.Error?.Definition.Code}.");

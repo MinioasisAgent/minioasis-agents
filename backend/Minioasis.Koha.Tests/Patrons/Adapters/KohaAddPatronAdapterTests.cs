@@ -205,7 +205,7 @@ public sealed partial class KohaAddPatronAdapterTests
             _ => KohaPatrons.PaymentRecorded(),
         }));
 
-        var result = await host.Resolve<IAddPatronUseCase>()
+        var result = await host.Resolve<AddPatronUseCase>()
             .ExecuteAsync(KohaPatrons.Valid(), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 

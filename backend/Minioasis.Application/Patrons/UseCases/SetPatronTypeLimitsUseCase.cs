@@ -16,10 +16,10 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// the type's rules, refuses a fine per day that differs from a usable fine that Koha already holds (brief 028, rule
 /// 6), and sets all seven limits.
 /// </summary>
-internal sealed class SetPatronTypeLimitsUseCase(
+public sealed class SetPatronTypeLimitsUseCase(
     IListPatronCategoriesGateway categories,
     IListPatronTypeLimitsGateway storedLimits,
-    ISetPatronTypeLimitsGateway limits) : ISetPatronTypeLimitsUseCase
+    ISetPatronTypeLimitsGateway limits) : IUseCase<SetPatronTypeLimitsRequest, SetPatronTypeLimitsResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

@@ -14,6 +14,7 @@ using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
@@ -24,13 +25,13 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// and only after it, for "deposit withdrawn" and an amount owed above 0, one payment of the whole amount owed. When
 /// the attribute fails, nothing is written; when the payment fails, the patron stays terminated (part 5).
 /// </summary>
-internal sealed class TerminatePatronUseCase(
+public sealed class TerminatePatronUseCase(
     FinesPatronReader patrons,
     IListPatronLoansGateway loans,
     IListPatronReservationsGateway reservations,
     IPatronAccountGateway accounts,
     IPatronMarkGateway marks,
-    LibraryCalendar calendar) : ITerminatePatronUseCase
+    LibraryCalendar calendar) : IUseCase<TerminatePatronRequest, TerminationResponse>
 {
     private const string Operation = PatronOperationNames.Terminate;
 

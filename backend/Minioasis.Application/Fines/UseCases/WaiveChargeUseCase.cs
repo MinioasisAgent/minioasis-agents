@@ -8,6 +8,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Fines.UseCases;
 
@@ -17,10 +18,10 @@ namespace Minioasis.Application.Fines.UseCases;
 /// when there is no unapplied credit and the charge still owes something. So a repeated press after a lost answer
 /// writes nothing (part 5). After Koha has recorded the waiver, the charge's deferrals are deleted (brief 030, rule 5).
 /// </summary>
-internal sealed class WaiveChargeUseCase(
+public sealed class WaiveChargeUseCase(
     FinesPatronReader patrons,
     IPatronAccountGateway accounts,
-    DeferralCleanup deferrals) : IWaiveChargeUseCase
+    DeferralCleanup deferrals) : IUseCase<WaiveChargeRequest, FinesRecordedResponse>
 {
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         WaiveChargeRequest request,

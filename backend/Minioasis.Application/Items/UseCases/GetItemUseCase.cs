@@ -6,6 +6,7 @@ using Minioasis.Application.Items.Requests;
 using Minioasis.Application.Items.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Items.UseCases;
@@ -13,7 +14,7 @@ namespace Minioasis.Application.Items.UseCases;
 /// <summary>
 /// Gets one item by its Koha item number.
 /// </summary>
-internal sealed class GetItemUseCase(IGetItemGateway gateway) : IGetItemUseCase
+public sealed class GetItemUseCase(IGetItemGateway gateway) : IUseCase<GetItemRequest, GetItemResponse>
 {
     /// <summary>The operation name that the log carries with every failure of this use case.</summary>
     public const string Operation = "items.get";

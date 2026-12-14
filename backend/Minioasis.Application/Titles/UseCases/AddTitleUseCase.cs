@@ -17,11 +17,11 @@ namespace Minioasis.Application.Titles.UseCases;
 /// library system's lists, then the publisher, the series, and the tags against their own lists with one read (brief
 /// 032, rule 3), then creates the title. The title is sent one time and never again (rule 9).
 /// </summary>
-internal sealed class AddTitleUseCase(
+public sealed class AddTitleUseCase(
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
     IReadCatalogueEntriesGateway catalogueEntries,
-    IAddTitleGateway titles) : IAddTitleUseCase
+    IAddTitleGateway titles) : IUseCase<AddTitleRequest, TitleCreatedResponse>
 {
     public async Task<ApplicationResult<TitleCreatedResponse>> ExecuteAsync(
         AddTitleRequest request,

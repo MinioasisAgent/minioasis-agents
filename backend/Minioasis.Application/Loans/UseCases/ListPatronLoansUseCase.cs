@@ -12,6 +12,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Loans.UseCases;
 
@@ -24,12 +25,12 @@ namespace Minioasis.Application.Loans.UseCases;
 /// The patron is read first, for the patron's type and to answer <c>patrons.not_found</c> (brief 021, rule 10). A
 /// patron without a type has no renewal rule to read, so its number of renewals is <c>null</c>.
 /// </remarks>
-internal sealed class ListPatronLoansUseCase(
+public sealed class ListPatronLoansUseCase(
     IGetPatronGateway patronGateway,
     IGetRenewalsAllowedGateway renewalsGateway,
     IListPatronLoansGateway loansGateway,
     LateLoanEstimator estimator,
-    TimeProvider timeProvider) : IListPatronLoansUseCase
+    TimeProvider timeProvider) : IUseCase<ListPatronLoansRequest, PatronLoansResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

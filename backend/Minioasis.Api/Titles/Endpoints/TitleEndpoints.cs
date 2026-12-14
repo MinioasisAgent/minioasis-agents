@@ -29,21 +29,21 @@ internal static class TitleEndpoints
     }
 
     private static async Task<IResult> ListMaterialTypesAsync(
-        IListMaterialTypesUseCase useCase,
+        ListMaterialTypesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
 
     private static async Task<IResult> ListLanguagesAsync(
-        IListLanguagesUseCase useCase,
+        ListLanguagesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
 
     private static async Task<IResult> AddTitleAsync(
-        IAddTitleUseCase useCase,
+        AddTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -57,7 +57,7 @@ internal static class TitleEndpoints
     }
 
     private static async Task<IResult> SearchTitlesAsync(
-        ISearchTitlesUseCase useCase,
+        SearchTitlesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -68,7 +68,7 @@ internal static class TitleEndpoints
 
     private static async Task<IResult> GetTitleAsync(
         string id,
-        IGetTitleUseCase useCase,
+        GetTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -76,7 +76,7 @@ internal static class TitleEndpoints
 
     private static async Task<IResult> AddCopyAsync(
         string id,
-        IAddCopyUseCase useCase,
+        AddCopyUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -91,7 +91,7 @@ internal static class TitleEndpoints
 
     private static async Task<IResult> UpdateTitleAsync(
         string id,
-        IUpdateTitleUseCase useCase,
+        UpdateTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -102,7 +102,7 @@ internal static class TitleEndpoints
 
     private static async Task<IResult> DeleteTitleAsync(
         string id,
-        IDeleteTitleUseCase useCase,
+        DeleteTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -111,7 +111,7 @@ internal static class TitleEndpoints
     private static async Task<IResult> UpdateCopyAsync(
         string id,
         string copyId,
-        IUpdateCopyUseCase useCase,
+        UpdateCopyUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -123,7 +123,7 @@ internal static class TitleEndpoints
     private static async Task<IResult> DeleteCopyAsync(
         string id,
         string copyId,
-        IDeleteCopyUseCase useCase,
+        DeleteCopyUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -132,7 +132,7 @@ internal static class TitleEndpoints
     private static async Task<IResult> MarkCopyLostAsync(
         string id,
         string copyId,
-        IMarkCopyLostUseCase useCase,
+        MarkCopyLostUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -141,7 +141,7 @@ internal static class TitleEndpoints
     private static async Task<IResult> MarkCopyFoundAsync(
         string id,
         string copyId,
-        IMarkCopyFoundUseCase useCase,
+        MarkCopyFoundUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

@@ -253,7 +253,7 @@ public sealed class UpdatePatronEndpointsTests
         using var scope = factory.Services.CreateScope();
 
         Assert.Equal("KohaUpdatePatronAdapter", scope.ServiceProvider.GetRequiredService<IUpdatePatronGateway>().GetType().Name);
-        Assert.Equal("UpdatePatronUseCase", scope.ServiceProvider.GetRequiredService<IUpdatePatronUseCase>().GetType().Name);
+        Assert.Equal("UpdatePatronUseCase", scope.ServiceProvider.GetRequiredService<UpdatePatronUseCase>().GetType().Name);
     }
 
     /// <summary>

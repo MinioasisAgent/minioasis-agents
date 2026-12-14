@@ -12,13 +12,13 @@ namespace Minioasis.Application.Fines.UseCases;
 /// Reads the patron and the patron categories before every fines operation, and refuses a patron whom Koha does not
 /// hold or whose category has the type "Staff", such as the service account (brief 022, part 3, rule 1).
 /// </summary>
-internal sealed class FinesPatronReader(IGetPatronGateway patrons, IListPatronCategoriesGateway categories)
+public sealed class FinesPatronReader(IGetPatronGateway patrons, IListPatronCategoriesGateway categories)
 {
     /// <summary>
     /// Returns the patron's record, which has a category, or the error that stops the operation. Cancellation by the
     /// caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
-    public async Task<(GetPatronResponse? Patron, ApplicationErrorDefinition? Error)> ReadAsync(
+    internal async Task<(GetPatronResponse? Patron, ApplicationErrorDefinition? Error)> ReadAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {

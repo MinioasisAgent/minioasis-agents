@@ -10,6 +10,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Fines.UseCases;
@@ -20,12 +21,12 @@ namespace Minioasis.Application.Fines.UseCases;
 /// The fine rules, the system preference, and the closed days are read only when a loan is late. When a read fails,
 /// nothing is returned in part.
 /// </summary>
-internal sealed class GetPatronFinesUseCase(
+public sealed class GetPatronFinesUseCase(
     FinesPatronReader patrons,
     IPatronAccountGateway accounts,
     IListPatronLoansGateway loans,
     LateLoanEstimator estimator,
-    TimeProvider timeProvider) : IGetPatronFinesUseCase
+    TimeProvider timeProvider) : IUseCase<GetPatronFinesRequest, PatronFinesResponse>
 {
     public async Task<ApplicationResult<PatronFinesResponse>> ExecuteAsync(
         GetPatronFinesRequest request,

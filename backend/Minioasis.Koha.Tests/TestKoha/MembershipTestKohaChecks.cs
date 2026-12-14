@@ -59,7 +59,7 @@ public sealed class MembershipTestKohaChecks
         var paid = await gateway.RecordPaymentAsync(Id(patron), upgrade.Value, 1.25m, Cancellation).WaitAsync(CheckLimit, Cancellation);
 
         Assert.Equal(MembershipGatewayOutcome.Done, paid);
-        var charges = await host.Resolve<IListPatronChargesUseCase>()
+        var charges = await host.Resolve<ListPatronChargesUseCase>()
             .ExecuteAsync(new ListPatronChargesRequest(patron.ToString(CultureInfo.InvariantCulture), "1", "20"), Cancellation);
         Assert.True(charges.IsSuccess, charges.Error?.Definition.Code);
         Assert.Equal(
@@ -139,12 +139,12 @@ public sealed class MembershipTestKohaChecks
         var patron = await CreatePatronAsync(client, patrons, Free, expiry);
         var amount = Math.Round(SpikeFee * 200 / 365, 2, MidpointRounding.AwayFromZero);
 
-        var options = await host.Resolve<IListUpgradeOptionsUseCase>()
+        var options = await host.Resolve<ListUpgradeOptionsUseCase>()
             .ExecuteAsync(new MembershipOptionsRequest(patron.ToString(CultureInfo.InvariantCulture)), Cancellation);
         var spike = Assert.Single(options.Value!.Options, option => option.PatronTypeId == Spike);
         Assert.Equal((200, 0m, amount, expiry, false), (spike.DaysLeft, spike.Credit, spike.Amount, spike.ExpiryDate, spike.ExpiryChanges));
 
-        var result = await host.Resolve<IUpgradeMembershipUseCase>()
+        var result = await host.Resolve<UpgradeMembershipUseCase>()
             .ExecuteAsync(Change(patron, Spike, amount, expiry), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -167,7 +167,7 @@ public sealed class MembershipTestKohaChecks
         var expiry = Today.AddDays(11);
         var patron = await CreatePatronAsync(client, patrons, Monthly, expiry);
 
-        var result = await host.Resolve<IUpgradeMembershipUseCase>()
+        var result = await host.Resolve<UpgradeMembershipUseCase>()
             .ExecuteAsync(Change(patron, Spike, 26.00m, expiry), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -187,7 +187,7 @@ public sealed class MembershipTestKohaChecks
         await using var patrons = new TestKohaPatrons(client);
         var expiry = Today.AddDays(30);
         var patron = await CreatePatronAsync(client, patrons, Spike, expiry);
-        var renewal = host.Resolve<IRenewMembershipUseCase>();
+        var renewal = host.Resolve<RenewMembershipUseCase>();
 
         var result = await renewal.ExecuteAsync(Change(patron, Spike, SpikeFee, expiry), Cancellation).WaitAsync(CheckLimit, Cancellation);
         var repeated = await renewal.ExecuteAsync(Change(patron, Spike, SpikeFee, expiry), Cancellation).WaitAsync(CheckLimit, Cancellation);
@@ -213,7 +213,7 @@ public sealed class MembershipTestKohaChecks
         var patron = await CreatePatronAsync(client, patrons, Spike, expiry);
         var gateway = host.Resolve<IMembershipGateway>();
 
-        var result = await host.Resolve<IRenewMembershipUseCase>()
+        var result = await host.Resolve<RenewMembershipUseCase>()
             .ExecuteAsync(Change(patron, Free, 0m, expiry), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -230,7 +230,7 @@ public sealed class MembershipTestKohaChecks
         Assert.Equal(MembershipGatewayOutcome.Done, await gateway.RemoveAttributeAsync(Id(patron), stored.Value!.Booking!.Id, Cancellation));
         Assert.Equal(MembershipGatewayOutcome.Done, await gateway.BookPatronTypeAsync(Id(patron), Free, Today, Cancellation));
 
-        var read = await host.Resolve<IGetPatronUseCase>()
+        var read = await host.Resolve<GetPatronUseCase>()
             .ExecuteAsync(new GetPatronRequest(patron.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -252,7 +252,7 @@ public sealed class MembershipTestKohaChecks
         var expiry = Today.AddDays(-5);
         var patron = await CreatePatronAsync(client, patrons, Free, expiry);
 
-        var result = await host.Resolve<IRenewMembershipUseCase>()
+        var result = await host.Resolve<RenewMembershipUseCase>()
             .ExecuteAsync(Change(patron, Spike, SpikeFee, expiry), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 

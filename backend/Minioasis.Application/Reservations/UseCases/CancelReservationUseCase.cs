@@ -8,6 +8,7 @@ using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Reservations.UseCases;
 
@@ -19,9 +20,9 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// and only one of them is cancelled. A reservation whose book is ready for pickup, or is being set aside, is not
 /// cancelled (decision 4). The gateway then makes the one write, which is never repeated (part 5; EX-010).
 /// </remarks>
-internal sealed class CancelReservationUseCase(
+public sealed class CancelReservationUseCase(
     IListPatronReservationsGateway patronReservations,
-    ICancelReservationGateway cancellations) : ICancelReservationUseCase
+    ICancelReservationGateway cancellations) : IUseCase<CancelReservationRequest, ReservationCancelledResponse>
 {
     public async Task<ApplicationResult<ReservationCancelledResponse>> ExecuteAsync(
         CancelReservationRequest request,

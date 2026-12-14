@@ -107,11 +107,11 @@ public sealed class PatronTypeTestKohaChecks
     private static Task<Minioasis.Application.Shared.Results.ApplicationResult<SetPatronTypeLimitsResponse>> SetAsync(
         TestKohaHost host,
         SetPatronTypeLimitsRequest request) =>
-        host.Resolve<ISetPatronTypeLimitsUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        host.Resolve<SetPatronTypeLimitsUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
 
     private static Task<Minioasis.Application.Shared.Results.ApplicationResult<IReadOnlyList<PatronTypeResponse>>> ListAsync(
         TestKohaHost host) =>
-        host.Resolve<IListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
 
     /// <summary>Runs <paramref name="action"/> and returns its result with the exchanges with Koha that it made.</summary>
     private static async Task<(T Result, IReadOnlyList<RecordingHandler.Exchange> Exchanges)> RecordAsync<T>(

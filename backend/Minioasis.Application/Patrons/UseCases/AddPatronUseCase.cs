@@ -15,10 +15,10 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// membership from the type's length (brief 028, rules 1 and 2), creates the patron, and records the payment of the
 /// enrolment fee when the patron type has one.
 /// </summary>
-internal sealed class AddPatronUseCase(
+public sealed class AddPatronUseCase(
     IListPatronCategoriesGateway categories,
     IAddPatronGateway patrons,
-    LibraryCalendar calendar) : IAddPatronUseCase
+    LibraryCalendar calendar) : IUseCase<AddPatronRequest, AddPatronResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

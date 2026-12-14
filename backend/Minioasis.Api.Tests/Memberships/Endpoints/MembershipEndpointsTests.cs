@@ -350,10 +350,10 @@ public sealed class MembershipEndpointsTests
         var services = scope.ServiceProvider;
 
         Assert.Equal("KohaMembershipAdapter", services.GetRequiredService<IMembershipGateway>().GetType().Name);
-        Assert.Equal("ListUpgradeOptionsUseCase", services.GetRequiredService<IListUpgradeOptionsUseCase>().GetType().Name);
-        Assert.Equal("UpgradeMembershipUseCase", services.GetRequiredService<IUpgradeMembershipUseCase>().GetType().Name);
-        Assert.Equal("ListRenewalOptionsUseCase", services.GetRequiredService<IListRenewalOptionsUseCase>().GetType().Name);
-        Assert.Equal("RenewMembershipUseCase", services.GetRequiredService<IRenewMembershipUseCase>().GetType().Name);
+        Assert.Equal("ListUpgradeOptionsUseCase", services.GetRequiredService<ListUpgradeOptionsUseCase>().GetType().Name);
+        Assert.Equal("UpgradeMembershipUseCase", services.GetRequiredService<UpgradeMembershipUseCase>().GetType().Name);
+        Assert.Equal("ListRenewalOptionsUseCase", services.GetRequiredService<ListRenewalOptionsUseCase>().GetType().Name);
+        Assert.Equal("RenewMembershipUseCase", services.GetRequiredService<RenewMembershipUseCase>().GetType().Name);
     }
 
     private static ApiTestHostFactory HostWith(FakeMembershipGateways koha) =>

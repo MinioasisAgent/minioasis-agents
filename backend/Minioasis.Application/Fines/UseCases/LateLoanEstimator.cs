@@ -10,14 +10,14 @@ namespace Minioasis.Application.Fines.UseCases;
 /// fine rules, the system preference <c>FinesIncludeGracePeriod</c>, and the closed days once for all the loans. The
 /// fines, the loans, and the titles operations share it, so that they agree.
 /// </summary>
-internal sealed class LateLoanEstimator(IFineEstimateGateway estimates)
+public sealed class LateLoanEstimator(IFineEstimateGateway estimates)
 {
     /// <summary>
     /// Returns one estimate for each loan, in the order of <paramref name="loans"/>, or the error of the first read that
     /// failed. <paramref name="loans"/> holds at least one loan. Cancellation by the caller is thrown as
     /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    public async Task<(IReadOnlyList<LateLoanEstimate>? Estimates, ApplicationErrorDefinition? Error)> EstimateAsync(
+    internal async Task<(IReadOnlyList<LateLoanEstimate>? Estimates, ApplicationErrorDefinition? Error)> EstimateAsync(
         string categoryCode,
         IReadOnlyList<LateLoan> loans,
         DateTimeOffset now,

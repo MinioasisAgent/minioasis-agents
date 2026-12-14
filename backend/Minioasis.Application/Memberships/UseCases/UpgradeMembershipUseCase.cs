@@ -10,6 +10,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Memberships.UseCases;
 
@@ -19,10 +20,10 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// a charge of the amount, the new category, and a payment for that charge, in this order; after a write fails, no
 /// further write is made (part 5).
 /// </summary>
-internal sealed class UpgradeMembershipUseCase(
+public sealed class UpgradeMembershipUseCase(
     MembershipReader reader,
     IMembershipGateway memberships,
-    LibraryCalendar calendar) : IUpgradeMembershipUseCase
+    LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, UpgradeResponse>
 {
     private const string Operation = MembershipOperationNames.Upgrade;
 

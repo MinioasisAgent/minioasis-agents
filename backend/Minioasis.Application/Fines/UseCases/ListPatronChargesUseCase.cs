@@ -7,6 +7,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Fines.UseCases;
@@ -15,8 +16,8 @@ namespace Minioasis.Application.Fines.UseCases;
 /// Lists one page of a patron's charges in Koha's order, each with its kind (brief 022, step 8, and rule 8) and whether
 /// it is deferred (brief 030, rule 5).
 /// </summary>
-internal sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
-    : IListPatronChargesUseCase
+public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
+    : IUseCase<ListPatronChargesRequest, ChargePageResponse>
 {
     public async Task<ApplicationResult<ChargePageResponse>> ExecuteAsync(
         ListPatronChargesRequest request,

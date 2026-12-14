@@ -27,25 +27,25 @@ internal static class CatalogueListEndpoints
     {
         endpoints.MapPost(
             path + "/search",
-            (ISearchCatalogueListUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+            (SearchCatalogueListUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
                 SearchAsync(list, useCase, mapper, context, cancellationToken));
         endpoints.MapPost(
             path,
-            (IAddCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+            (AddCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
                 AddAsync(list, useCase, mapper, context, cancellationToken));
         endpoints.MapPut(
             path + "/{id}",
-            (string id, IRenameCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+            (string id, RenameCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
                 RenameAsync(list, id, useCase, mapper, context, cancellationToken));
         endpoints.MapDelete(
             path + "/{id}",
-            (string id, IDeleteCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+            (string id, DeleteCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
                 DeleteAsync(list, id, useCase, mapper, context, cancellationToken));
     }
 
     private static async Task<IResult> SearchAsync(
         CatalogueList list,
-        ISearchCatalogueListUseCase useCase,
+        SearchCatalogueListUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ internal static class CatalogueListEndpoints
 
     private static async Task<IResult> AddAsync(
         CatalogueList list,
-        IAddCatalogueEntryUseCase useCase,
+        AddCatalogueEntryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -72,7 +72,7 @@ internal static class CatalogueListEndpoints
     private static async Task<IResult> RenameAsync(
         CatalogueList list,
         string id,
-        IRenameCatalogueEntryUseCase useCase,
+        RenameCatalogueEntryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -84,7 +84,7 @@ internal static class CatalogueListEndpoints
     private static async Task<IResult> DeleteAsync(
         CatalogueList list,
         string id,
-        IDeleteCatalogueEntryUseCase useCase,
+        DeleteCatalogueEntryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

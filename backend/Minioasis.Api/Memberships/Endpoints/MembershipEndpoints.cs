@@ -23,7 +23,7 @@ internal static class MembershipEndpoints
 
     private static async Task<IResult> ListUpgradeOptionsAsync(
         string id,
-        IListUpgradeOptionsUseCase useCase,
+        ListUpgradeOptionsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -31,7 +31,7 @@ internal static class MembershipEndpoints
 
     private static async Task<IResult> UpgradeMembershipAsync(
         string id,
-        IUpgradeMembershipUseCase useCase,
+        UpgradeMembershipUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -42,7 +42,7 @@ internal static class MembershipEndpoints
 
     private static async Task<IResult> ListRenewalOptionsAsync(
         string id,
-        IListRenewalOptionsUseCase useCase,
+        ListRenewalOptionsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -50,7 +50,7 @@ internal static class MembershipEndpoints
 
     private static async Task<IResult> RenewMembershipAsync(
         string id,
-        IRenewMembershipUseCase useCase,
+        RenewMembershipUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)

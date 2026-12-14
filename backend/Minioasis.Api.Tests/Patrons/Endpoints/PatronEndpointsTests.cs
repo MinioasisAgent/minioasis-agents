@@ -835,10 +835,10 @@ public sealed class PatronEndpointsTests
         Assert.Equal("KohaAddPatronAdapter", services.GetRequiredService<IAddPatronGateway>().GetType().Name);
         Assert.Equal("KohaGetPatronAdapter", services.GetRequiredService<IGetPatronGateway>().GetType().Name);
         Assert.Equal("KohaSearchPatronsAdapter", services.GetRequiredService<ISearchPatronsGateway>().GetType().Name);
-        Assert.Equal("AddPatronUseCase", services.GetRequiredService<IAddPatronUseCase>().GetType().Name);
-        Assert.Equal("GetPatronUseCase", services.GetRequiredService<IGetPatronUseCase>().GetType().Name);
-        Assert.Equal("SearchPatronsUseCase", services.GetRequiredService<ISearchPatronsUseCase>().GetType().Name);
-        Assert.Equal("ListPatronTypesUseCase", services.GetRequiredService<IListPatronTypesUseCase>().GetType().Name);
+        Assert.Equal("AddPatronUseCase", services.GetRequiredService<AddPatronUseCase>().GetType().Name);
+        Assert.Equal("GetPatronUseCase", services.GetRequiredService<GetPatronUseCase>().GetType().Name);
+        Assert.Equal("SearchPatronsUseCase", services.GetRequiredService<SearchPatronsUseCase>().GetType().Name);
+        Assert.Equal("ListPatronTypesUseCase", services.GetRequiredService<ListPatronTypesUseCase>().GetType().Name);
         Assert.Equal("LibraryCalendar", services.GetRequiredService<LibraryCalendar>().GetType().Name);
     }
 
