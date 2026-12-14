@@ -12,15 +12,60 @@ namespace Minioasis.Application.Tests.CatalogueLists.UseCases;
 
 public sealed class DeleteCatalogueEntryUseCaseTests
 {
-    [Fact]
-    public async Task Reads_the_entry_then_deletes_it_once_when_it_belongs_to_the_list_that_the_route_names()
+    [Theory]
+    [InlineData(CatalogueList.Publishers)]
+    [InlineData(CatalogueList.Sources)]
+    [InlineData(CatalogueList.Series)]
+    [InlineData(CatalogueList.Tags)]
+    public async Task Reads_the_entry_checks_its_use_then_deletes_it_once_when_it_belongs_to_the_list_and_is_unused(CatalogueList list)
     {
-        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Sources) };
+        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(list, "Sunrise Press") };
 
-        var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(CatalogueList.Sources, "12"));
+        var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(list, "12"));
 
         Assert.Equal(new CatalogueEntryDeletedResponse("12"), result.Value);
-        Assert.Equal(["read 12", "delete 12"], koha.Calls);
+        Assert.Equal(["read 12", $"use {list} 12", "delete 12"], koha.Calls);
+    }
+
+    [Theory]
+    [InlineData(CatalogueList.Publishers, "catalogue_lists.delete_publisher")]
+    [InlineData(CatalogueList.Sources, "catalogue_lists.delete_source")]
+    [InlineData(CatalogueList.Series, "catalogue_lists.delete_series")]
+    [InlineData(CatalogueList.Tags, "catalogue_lists.delete_tag")]
+    public async Task Brief_033_rule_3_an_entry_in_use_is_refused_with_its_name_in_koha_and_nothing_is_deleted(
+        CatalogueList list,
+        string operation)
+    {
+        var koha = new FakeCatalogueListKoha
+        {
+            ReadResult = ReadCatalogueEntryGatewayResult.Found(list, "現代詩叢"),
+            UseResult = CatalogueEntryUseOutcome.Used,
+        };
+
+        var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(list, "12"));
+
+        Assert.Equal("catalogue_lists.in_use", result.Error?.Definition.Code);
+        Assert.Equal(operation, result.Error?.Operation);
+        Assert.Equal("現代詩叢", result.Error?.Metadata["name"]);
+        Assert.Equal(["read 12", $"use {list} 12"], koha.Calls);
+    }
+
+    [Theory]
+    [InlineData(CatalogueEntryUseOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(CatalogueEntryUseOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(CatalogueEntryUseOutcome.Unavailable, "koha.unavailable")]
+    public async Task Brief_033_rule_3_a_failed_use_check_is_reported_and_nothing_is_deleted(CatalogueEntryUseOutcome outcome, string code)
+    {
+        var koha = new FakeCatalogueListKoha
+        {
+            ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Series, "現代詩叢"),
+            UseResult = outcome,
+        };
+
+        var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(CatalogueList.Series, "12"));
+
+        Assert.Equal(code, result.Error?.Definition.Code);
+        Assert.Equal(["read 12", "use Series 12"], koha.Calls);
     }
 
     [Theory]
@@ -56,9 +101,13 @@ public sealed class DeleteCatalogueEntryUseCaseTests
     [InlineData(CatalogueList.Publishers, CatalogueList.Sources)]
     [InlineData(CatalogueList.Sources, CatalogueList.Publishers)]
     [InlineData(CatalogueList.Sources, null)]
+    [InlineData(CatalogueList.Publishers, CatalogueList.Series)]
+    [InlineData(CatalogueList.Sources, CatalogueList.Tags)]
+    [InlineData(CatalogueList.Series, CatalogueList.Tags)]
+    [InlineData(CatalogueList.Tags, CatalogueList.Series)]
     public async Task Rule_4_an_entry_of_another_type_is_not_found_and_nothing_is_deleted(CatalogueList route, CatalogueList? held)
     {
-        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(held) };
+        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(held, "Sunrise Press") };
 
         var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(route, "12"));
 
@@ -94,19 +143,23 @@ public sealed class DeleteCatalogueEntryUseCaseTests
     [InlineData(DeleteCatalogueEntryOutcome.AuthenticationFailed, "koha.authentication_failed")]
     [InlineData(DeleteCatalogueEntryOutcome.InvalidResponse, "koha.invalid_response")]
     [InlineData(DeleteCatalogueEntryOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_7_a_failed_delete_is_reported_and_never_sent_again(DeleteCatalogueEntryOutcome outcome, string code)
+    public async Task Brief_033_rule_4_a_failed_delete_is_reported_and_never_sent_again(DeleteCatalogueEntryOutcome outcome, string code)
     {
-        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Sources), DeleteResult = outcome };
+        var koha = new FakeCatalogueListKoha
+        {
+            ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Sources, "誠品書店"),
+            DeleteResult = outcome,
+        };
 
         var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(CatalogueList.Sources, "12"));
 
         Assert.Equal(code, result.Error?.Definition.Code);
         Assert.Equal("catalogue_lists.delete_source", result.Error?.Operation);
-        Assert.Equal(["read 12", "delete 12"], koha.Calls);
+        Assert.Equal(["read 12", "use Sources 12", "delete 12"], koha.Calls);
     }
 
     private static Task<ApplicationResult<CatalogueEntryDeletedResponse>> DeleteAsync(
         FakeCatalogueListKoha koha,
         DeleteCatalogueEntryRequest request) =>
-        new DeleteCatalogueEntryUseCase(koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
+        new DeleteCatalogueEntryUseCase(koha, koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
 }

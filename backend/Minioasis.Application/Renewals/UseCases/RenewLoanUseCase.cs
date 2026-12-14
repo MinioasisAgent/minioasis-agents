@@ -162,7 +162,9 @@ internal sealed class RenewLoanUseCase(
                 DueAt = result.Loan.DueAt,
                 Renewals = result.Loan.Renewals
             };
-            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(renewed, timeProvider.GetUtcNow()));
+            // Only a loan that is not overdue is renewed, and its new due date is not earlier, so its copy does not
+            // count as lost (brief 031, rule 5).
+            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(renewed, timeProvider.GetUtcNow(), lost: false));
         }
 
         return result.Outcome switch

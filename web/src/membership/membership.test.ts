@@ -70,6 +70,7 @@ const record: PatronRecord = {
   expired: false,
   nextPatronTypeId: null,
   nextPatronTypeFrom: null,
+  lastModified: null,
 };
 
 // The two examples of step 3.

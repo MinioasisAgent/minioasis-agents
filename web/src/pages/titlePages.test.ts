@@ -80,6 +80,8 @@ test("the add title page draws the whole form and one copy row at once, without 
   const html = page("/titles/new", "/titles/new", createElement(AddTitlePage));
 
   expect(html).toContain(">Add title</h1>");
+  // The fields in the order of brief 032, part 2, step 1.
+  let previous = -1;
   for (const label of [
     "Title",
     "Material type",
@@ -87,15 +89,25 @@ test("the add title page draws the whole form and one copy row at once, without 
     "Class mark",
     "Author",
     "Publisher",
+    "Series",
     "Subject",
-    "Language",
+    "Languages",
+    "Tags",
     "Binding",
   ]) {
     // A required field's label ends with its mark " *" (FE-007).
-    expect(html).toMatch(
+    const at = html.search(
       new RegExp(`<label\\b[^>]*>${label}(<span[^>]*>\\*</span>)?</label>`),
     );
+    expect(at).toBeGreaterThan(previous);
+    previous = at;
   }
+  // ISBN is required until "This book has no ISBN" is ticked (brief 032,
+  // part 2, step 2).
+  expect(html).toMatch(/<label\b[^>]*>ISBN<span[^>]*>\*<\/span><\/label>/);
+  expect(html).toMatch(
+    /<input\b[^>]*type="checkbox"[^>]*>This book has no ISBN<\/label>/,
+  );
   expect(html).toContain("Cover photo");
   expect(button(html, "Add cover photo")).not.toBe("");
   // The bordered section "Copies" with one empty row (brief 019, step 1).
@@ -115,7 +127,7 @@ test("the add title page draws the whole form and one copy row at once, without 
   expect(html).toContain('aria-label="Select every copy that is not saved"');
   expect(button(html, "Add title")).toMatch(/type="submit"/);
   // The lists hold only their placeholder until they arrive; Binding is fixed.
-  expect(openingTags(html, "option")).toHaveLength(3 + 4);
+  expect(openingTags(html, "option")).toHaveLength(2 + 4);
   expect(html).not.toContain("Recently added titles");
   expect(html).not.toContain("Loading");
   expect(html).not.toContain("This field is required.");
@@ -188,7 +200,7 @@ test("the title's page draws its labels, cover box, copies, and Add a copy at on
   const html = page("/titles/42", "/titles/:id", createElement(TitlePage));
 
   expect(html).toContain(">Title</h1>");
-  expect(openingTags(html, "dt")).toHaveLength(12);
+  expect(openingTags(html, "dt")).toHaveLength(15);
   expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(html).toContain(">Copies</h2>");
   expect(html).toMatch(/<th\b[^>]*>#</);

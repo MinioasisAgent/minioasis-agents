@@ -1,5 +1,6 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
+using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Items.Responses;
@@ -15,8 +16,9 @@ using Minioasis.Application.Titles.Results;
 namespace Minioasis.Application.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The gateways of the title capability, the item gateway that removing a copy reads, and the catalogue list gateway
-/// that checks a publisher or a source, answering with what the test sets and recording each call.
+/// The gateways of the title capability, the item gateway that removing a copy reads, and the catalogue list gateways
+/// that read entries by number and search a list (brief 032), answering with what the test sets and recording each
+/// call.
 /// </summary>
 internal sealed class FakeTitleKoha :
     IListMaterialTypesGateway,
@@ -30,7 +32,8 @@ internal sealed class FakeTitleKoha :
     IUpdateCopyGateway,
     IDeleteCopyGateway,
     IGetItemGateway,
-    IFindCatalogueEntryGateway
+    IReadCatalogueEntriesGateway,
+    ISearchCatalogueListGateway
 {
     private readonly Queue<UpdateTitleOutcome> copyMaterialTypeOutcomes = new();
 
@@ -59,7 +62,7 @@ internal sealed class FakeTitleKoha :
 
     public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
 
-    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null));
+    public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null, null));
 
     public TitleRecordGatewayResult TitleRecordResult
     {
@@ -81,11 +84,25 @@ internal sealed class FakeTitleKoha :
 
     public CopySourceGatewayResult CopySourceResult { get; set; } = CopySourceGatewayResult.Found(null);
 
-    /// <summary>The entries that the publisher list holds; a read for a name returns those whose name it is.</summary>
-    public List<CatalogueEntry> Publishers { get; } = [new(5, "Linking Publishing"), new(6, "聯經")];
-
-    /// <summary>The entries that the source list holds; a read for a name returns those whose name it is.</summary>
-    public List<CatalogueEntry> Sources { get; } = [new(8, "Book Fair"), new(9, "誠品書店")];
+    /// <summary>
+    /// The entries that the library system holds, of every list: two publishers, two sources, two series, two tags,
+    /// and one vendor of no list.
+    /// </summary>
+    public List<CatalogueEntryOfList> CatalogueEntries
+    {
+        get;
+    } =
+    [
+        new(5, "Linking Publishing", CatalogueList.Publishers),
+        new(6, "聯經", CatalogueList.Publishers),
+        new(8, "Book Fair", CatalogueList.Sources),
+        new(9, "誠品書店", CatalogueList.Sources),
+        new(31, "現代詩叢", CatalogueList.Series),
+        new(32, "Little Poets", CatalogueList.Series),
+        new(40, "拼音", CatalogueList.Tags),
+        new(41, "Poetry", CatalogueList.Tags),
+        new(50, "A bookseller", null),
+    ];
 
     /// <summary>When set, every read of a catalogue list fails with this outcome.</summary>
     public ListOutcome? CatalogueListFailure
@@ -255,23 +272,48 @@ internal sealed class FakeTitleKoha :
     }
 
     /// <summary>
-    /// Records <c>findPublisher {name}</c> or <c>findSource {name}</c>, and returns the entries whose name equals the
-    /// name without regard to letter case, as Koha's comparison does.
+    /// Records <c>readEntries {numbers}</c>, with the numbers joined by commas in the order given, and returns the
+    /// entries with those numbers.
     /// </summary>
-    public Task<ListGatewayResult<CatalogueEntry>> FindCatalogueEntriesAsync(
-        CatalogueList list,
-        string name,
+    public Task<ListGatewayResult<CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
+        IReadOnlyCollection<CatalogueEntryId> entryIds,
         CancellationToken cancellationToken)
     {
-        Calls.Add($"{(list == CatalogueList.Publishers ? "findPublisher" : "findSource")} {name}");
+        Calls.Add($"readEntries {string.Join(',', entryIds.Select(entryId => entryId.Value))}");
         if (CatalogueListFailure is { } failure)
         {
-            return Task.FromResult(ListGatewayResult<CatalogueEntry>.Failed(failure));
+            return Task.FromResult(ListGatewayResult<CatalogueEntryOfList>.Failed(failure));
         }
 
-        var entries = list == CatalogueList.Publishers ? Publishers : Sources;
-        return Task.FromResult(ListGatewayResult<CatalogueEntry>.Listed(
-            [.. entries.Where(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase))]));
+        return Task.FromResult(ListGatewayResult<CatalogueEntryOfList>.Listed(
+            [.. CatalogueEntries.Where(entry => entryIds.Any(entryId => entryId.Value == entry.Id))]));
+    }
+
+    /// <summary>
+    /// Records <c>searchList {list} {words}</c> and returns the entries of the list whose name contains every word,
+    /// without regard to letter case, in name order, as Koha does.
+    /// </summary>
+    public Task<SearchCatalogueListGatewayResult> SearchCatalogueListAsync(
+        CatalogueList list,
+        CatalogueSearch search,
+        ListPage page,
+        CancellationToken cancellationToken)
+    {
+        Calls.Add($"searchList {list} {string.Join(' ', search.Words)} {page.Number}/{page.Size}");
+        if (CatalogueListFailure is { } failure)
+        {
+            return Task.FromResult(SearchCatalogueListGatewayResult.Failed(failure));
+        }
+
+        List<CatalogueEntry> found =
+        [
+            .. CatalogueEntries
+                .Where(entry => entry.List == list
+                    && search.Words.All(word => entry.Name.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(entry => entry.Name, StringComparer.Ordinal)
+                .Select(entry => new CatalogueEntry(entry.Id, entry.Name)),
+        ];
+        return Task.FromResult(SearchCatalogueListGatewayResult.Listed(found.Count, found));
     }
 
     public Task<DeleteCopyOutcome> DeleteCopyAsync(ItemId copyId, CancellationToken cancellationToken)

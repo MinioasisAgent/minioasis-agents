@@ -34,7 +34,11 @@ import { emptyCopyRow, type CopyRow } from "./titleForm";
  * change them.
  */
 
-const title: NewTitle = { title: "光之書", materialTypeId: "BK" };
+const title: NewTitle = {
+  title: "光之書",
+  materialTypeId: "BK",
+  noIsbn: true,
+};
 const photo: PreparedPhoto = {
   standard: new Blob(["standard"], { type: "image/webp" }),
   thumbnail: new Blob(["thumbnail"], { type: "image/webp" }),
@@ -83,9 +87,12 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
       classMark: null,
       author: null,
       publisher: null,
+      series: null,
       subject: null,
-      language: null,
+      languages: [],
+      tags: [],
       binding: null,
+      dateAdded: null,
       lastModified: null,
       checkoutCount: 0,
       lastCheckout: null,
@@ -94,9 +101,12 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
         barcode,
         shelfMark: null,
         source: null,
+        price: null,
         status: ["available"],
         checkoutCount: 0,
         lastCheckout: null,
+        dateAdded: null,
+        lastModified: null,
       })),
     },
   };
@@ -136,6 +146,7 @@ function recordingCalls({
                 barcode: copy.barcode,
                 shelfMark: null,
                 source: null,
+                price: null,
               },
             }
           : fail(failure),
@@ -209,6 +220,7 @@ test("each copy waits for the answer to the copy before it", async () => {
                     barcode: "B1",
                     shelfMark: null,
                     source: null,
+                    price: null,
                   },
                 });
               };
@@ -564,3 +576,22 @@ test("the title's page reads the panel of an add from the navigation state, and 
 function never(): never {
   throw new Error("Not reached.");
 }
+
+test("each copy is sent with the price typed in its row, and without a price when its Price is empty (brief 031, part 2, step 1)", async () => {
+  const bodies: NewCopy[] = [];
+  const { calls } = recordingCalls();
+  const recording: TitleSaveCalls = {
+    ...calls,
+    addCopy: (titleId, copy) => {
+      bodies.push(copy);
+      return calls.addCopy(titleId, copy);
+    },
+  };
+
+  await saveTitle(recording, {
+    title,
+    rows: [{ ...row("B1"), price: " 45.90 " }, row("B2")],
+  });
+
+  expect(bodies).toEqual([{ barcode: "B1", price: 45.9 }, { barcode: "B2" }]);
+});

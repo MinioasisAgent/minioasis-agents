@@ -48,7 +48,7 @@ public sealed class RenewLoanUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", new DateOnly(2026, 12, 9), new DateOnly(2027, 1, 8), Overdue: false, Renewals: 2),
+            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2027, 1, 8), Overdue: false, Renewals: 2, Lost: false),
             result.Value);
         Assert.Equal(5232, koha.Renewal.LastLoanId!.Value);
         Assert.Equal(42, koha.Loans.LastPatronId!.Value);

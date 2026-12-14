@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CatalogueBox } from "@/catalogueLists/CatalogueBox";
+import type { ListValue } from "@/catalogueLists/answers";
+import { CatalogueBox, CatalogueMultiBox } from "@/catalogueLists/CatalogueBox";
 import { RequiredMark } from "@/components/FormParts";
 import {
   NativeSelect,
@@ -9,12 +10,9 @@ import {
 } from "@/components/ui/native-select";
 import type { Problems } from "@/lib/saveButton";
 import type { Choice } from "./editTitle";
-import type {
-  TitleFormField,
-  TitleFormValues,
-  TitleTextField,
-} from "./titleForm";
+import type { TitleField, TitleFormField, TitleFormValues } from "./titleForm";
 import { titleFieldLabels } from "./labels";
+import { LanguagesBox } from "./LanguagesBox";
 
 /**
  * The title's fields of brief 013, part 2, step 2, which the add title form
@@ -128,14 +126,30 @@ export function titleFieldKit({
   };
 }
 
+/** The values that a title holds on the edit form, which its boxes offer again when they are not in the list (brief 032, part 2, step 7). */
+export interface HeldListValues {
+  publisher: ListValue | null;
+  series: ListValue | null;
+  tags: readonly ListValue[];
+}
+
+/** The text of the tick box beside ISBN (brief 032, part 2, step 2). */
+export const noIsbnLabel = "This book has no ISBN";
+
+/** Changes one field of the title to `value`. */
+export type TitleFieldChange = <Field extends TitleField>(
+  field: Field,
+  value: TitleFormValues[Field],
+) => void;
+
 /**
- * The nine fields of the title, in the order of the form. While the form
- * waits for an answer, every field keeps its normal look: a text field and
- * the Publisher box are read-only, and a change of a list is ignored by
- * `onChange` (FE-007). Publisher is chosen from the publisher list (brief
- * 026, part 2, step 5). `heldPublisher` is the publisher that the title holds
- * on the edit form, which the box marks when the list does not hold it
- * (step 6). `children` follow the fields in the same grid.
+ * The fields of the title, in the order of brief 032, part 2, step 1. While
+ * the form waits for an answer, every field keeps its normal look: a text
+ * field and a box are read-only, and a change of a list or of the tick box
+ * is ignored by `onChange` (FE-007). Publisher, Series, and Tags are chosen
+ * from their lists (brief 026, part 2, step 5, and brief 032, part 2,
+ * steps 4 and 5). `held` holds the title's values on the edit form.
+ * `children` follow the fields in the same grid.
  */
 export function TitleFields({
   kit,
@@ -144,7 +158,7 @@ export function TitleFields({
   materialTypes,
   languages,
   bindings,
-  heldPublisher,
+  held,
   onChange,
   children,
 }: {
@@ -154,14 +168,14 @@ export function TitleFields({
   materialTypes: readonly Choice[];
   languages: readonly Choice[];
   bindings: readonly Choice[];
-  heldPublisher?: string | null;
-  onChange: (field: TitleTextField, value: string) => void;
+  held?: HeldListValues;
+  onChange: TitleFieldChange;
   children?: ReactNode;
 }) {
   const { controlId, marks, fieldBox } = kit;
 
   const textField = (
-    field: "title" | "isbn" | "classMark" | "author" | "subject",
+    field: "title" | "classMark" | "author" | "subject",
     label: string,
     required = false,
     className = "",
@@ -189,7 +203,7 @@ export function TitleFields({
     );
 
   const listField = (
-    field: "materialTypeId" | "languageId" | "binding",
+    field: "materialTypeId" | "binding",
     label: string,
     placeholder: string,
     choices: readonly Choice[],
@@ -235,7 +249,52 @@ export function TitleFields({
         materialTypes,
         true,
       )}
-      {textField("isbn", titleFieldLabels.isbn)}
+      {fieldBox(
+        "isbn",
+        <>
+          <Label htmlFor={controlId("isbn")}>
+            {titleFieldLabels.isbn}
+            {!values.noIsbn && <RequiredMark />}
+          </Label>
+          {/* Ticking the box empties the field and disables it (brief 032,
+              part 2, step 2). */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <Input
+              type="text"
+              autoComplete="off"
+              className="min-w-0 flex-1 basis-40"
+              value={values.isbn}
+              readOnly={sending}
+              disabled={values.noIsbn}
+              onChange={(event) => {
+                onChange("isbn", event.target.value);
+              }}
+              aria-required={!values.noIsbn || undefined}
+              {...marks("isbn")}
+            />
+            <label className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-body whitespace-nowrap has-data-changed:bg-changed">
+              {/* A tick box has no read-only state: a change while the form
+                  waits is ignored. */}
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={values.noIsbn}
+                onChange={(event) => {
+                  const { checked } = event.target;
+                  if (checked) {
+                    onChange("isbn", "");
+                  }
+                  onChange("noIsbn", checked);
+                }}
+                aria-readonly={sending || undefined}
+                {...marks("noIsbn")}
+              />
+              {noIsbnLabel}
+            </label>
+          </div>
+        </>,
+        "col-span-2",
+      )}
       {textField("classMark", titleFieldLabels.classMark)}
       {textField("author", titleFieldLabels.author)}
       {fieldBox(
@@ -247,21 +306,64 @@ export function TitleFields({
           <CatalogueBox
             list="publishers"
             value={values.publisher}
-            held={heldPublisher}
+            held={held?.publisher}
             readOnly={sending}
-            onChange={(name) => {
-              onChange("publisher", name);
+            onChange={(value) => {
+              onChange("publisher", value);
             }}
             input={marks("publisher")}
           />
         </>,
       )}
+      {fieldBox(
+        "series",
+        <>
+          <Label htmlFor={controlId("series")}>{titleFieldLabels.series}</Label>
+          <CatalogueBox
+            list="series"
+            value={values.series}
+            held={held?.series}
+            readOnly={sending}
+            onChange={(value) => {
+              onChange("series", value);
+            }}
+            input={marks("series")}
+          />
+        </>,
+      )}
       {textField("subject", titleFieldLabels.subject)}
-      {listField(
-        "languageId",
-        titleFieldLabels.language,
-        "Not given",
-        languages,
+      {fieldBox(
+        "languageIds",
+        <>
+          <Label htmlFor={controlId("languageIds")}>
+            {titleFieldLabels.languages}
+          </Label>
+          <LanguagesBox
+            choices={languages}
+            values={values.languageIds}
+            readOnly={sending}
+            onChange={(ids) => {
+              onChange("languageIds", ids);
+            }}
+            input={marks("languageIds")}
+          />
+        </>,
+      )}
+      {fieldBox(
+        "tags",
+        <>
+          <Label htmlFor={controlId("tags")}>{titleFieldLabels.tags}</Label>
+          <CatalogueMultiBox
+            list="tags"
+            values={values.tags}
+            held={held?.tags}
+            readOnly={sending}
+            onChange={(tags) => {
+              onChange("tags", tags);
+            }}
+            input={marks("tags")}
+          />
+        </>,
       )}
       {listField("binding", titleFieldLabels.binding, "Not given", bindings)}
       {children}

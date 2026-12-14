@@ -19,7 +19,8 @@ internal static class LoanRecords
         string dueAt,
         string? barcode = "MO-0001",
         string? title = "The Little Prince",
-        int renewals = 0) =>
+        int renewals = 0,
+        decimal? price = null) =>
         new(
             LoanId.TryCreate(itemId + 5000, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(itemId)),
             Item(itemId),
@@ -28,7 +29,8 @@ internal static class LoanRecords
             title,
             DateTimeOffset.Parse(checkedOutAt, CultureInfo.InvariantCulture),
             DateTimeOffset.Parse(dueAt, CultureInfo.InvariantCulture),
-            renewals);
+            renewals,
+            price);
 
     public static ItemId Item(int value) =>
         ItemId.TryCreate(value, out var itemId) ? itemId : throw new ArgumentOutOfRangeException(nameof(value));

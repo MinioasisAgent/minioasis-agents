@@ -14,11 +14,15 @@ public sealed class TitleAdvancedSearch
 {
     private TitleAdvancedSearch(
         IReadOnlyList<SearchTextCondition<TitleTextField>> texts,
+        IReadOnlyList<SearchTextCondition<TitleListField>> listTexts,
+        IReadOnlyList<TitleListCondition> listEntries,
         string? materialTypeId,
         SearchDateRange dateAdded,
         CopyStatusFilter? copyStatus)
     {
         Texts = texts;
+        ListTexts = listTexts;
+        ListEntries = listEntries;
         MaterialTypeId = materialTypeId;
         DateAdded = dateAdded;
         CopyStatus = copyStatus;
@@ -29,6 +33,24 @@ public sealed class TitleAdvancedSearch
     /// hyphens (U+002D), because brief 013 stores an ISBN without them (brief 010, rule 1).
     /// </summary>
     public IReadOnlyList<SearchTextCondition<TitleTextField>> Texts
+    {
+        get;
+    }
+
+    /// <summary>
+    /// The filled list fields, in the order of <see cref="TitleListField"/>: the words that the name of a matching entry
+    /// must contain (brief 032, part 2, step 8).
+    /// </summary>
+    public IReadOnlyList<SearchTextCondition<TitleListField>> ListTexts
+    {
+        get;
+    }
+
+    /// <summary>
+    /// The numbers of the entries that match each filled list field, which the use case finds before the titles are
+    /// searched (<see cref="WithListEntries"/>). Empty until then.
+    /// </summary>
+    public IReadOnlyList<TitleListCondition> ListEntries
     {
         get;
     }
@@ -54,10 +76,12 @@ public sealed class TitleAdvancedSearch
     /// <summary>Whether a field of a copy is filled, so that a title matches only through one of its copies.</summary>
     public bool HasCopyConditions =>
         CopyStatus is not null
-        || Texts.Any(text => text.Field is TitleTextField.CopyBarcode or TitleTextField.CopyShelfMark or TitleTextField.CopySource);
+        || Texts.Any(text => text.Field is TitleTextField.CopyBarcode or TitleTextField.CopyShelfMark)
+        || ListTexts.Any(text => text.Field is TitleListField.CopySource);
 
     /// <summary>Whether no field is filled.</summary>
-    public bool IsEmpty => Texts.Count == 0 && MaterialTypeId is null && !DateAdded.IsFilled && CopyStatus is null;
+    public bool IsEmpty =>
+        Texts.Count == 0 && ListTexts.Count == 0 && MaterialTypeId is null && !DateAdded.IsFilled && CopyStatus is null;
 
     /// <summary>
     /// Validates the fields by the table of brief 025, part 3, and returns the error of the first problem, or
@@ -81,12 +105,18 @@ public sealed class TitleAdvancedSearch
             (TitleTextField.Title, AdvancedSearchInput.Filled(request.Title)),
             (TitleTextField.Author, AdvancedSearchInput.Filled(request.Author)),
             (TitleTextField.Isbn, AdvancedSearchInput.Filled(request.Isbn)),
-            (TitleTextField.Publisher, AdvancedSearchInput.Filled(request.Publisher)),
             (TitleTextField.CopyBarcode, AdvancedSearchInput.Filled(request.CopyBarcode)),
             (TitleTextField.CopyShelfMark, AdvancedSearchInput.Filled(request.CopyShelfMark)),
-            (TitleTextField.CopySource, AdvancedSearchInput.Filled(request.CopySource)),
         };
-        if (texts.Any(text => AdvancedSearchInput.IsTooLong(text.Text)))
+        var listTexts = new (TitleListField Field, string? Text)[]
+        {
+            (TitleListField.Publisher, AdvancedSearchInput.Filled(request.Publisher)),
+            (TitleListField.Series, AdvancedSearchInput.Filled(request.Series)),
+            (TitleListField.Tag, AdvancedSearchInput.Filled(request.Tag)),
+            (TitleListField.CopySource, AdvancedSearchInput.Filled(request.CopySource)),
+        };
+        if (texts.Any(text => AdvancedSearchInput.IsTooLong(text.Text))
+            || listTexts.Any(text => AdvancedSearchInput.IsTooLong(text.Text)))
         {
             return TitleErrorDefinitions.InvalidSearch;
         }
@@ -98,10 +128,22 @@ public sealed class TitleAdvancedSearch
 
         search = new TitleAdvancedSearch(
             [.. texts.Where(text => text.Text is not null).Select(text => new SearchTextCondition<TitleTextField>(text.Field, Words(text.Field, text.Text!)))],
+            [.. listTexts.Where(text => text.Text is not null).Select(text => new SearchTextCondition<TitleListField>(text.Field, AdvancedSearchInput.Words(text.Text!)))],
+            [],
             AdvancedSearchInput.Filled(request.MaterialTypeId),
             dateAdded,
             copyStatus);
         return null;
+    }
+
+    /// <summary>
+    /// The same search with the numbers of the entries that match each filled list field, in the order of
+    /// <see cref="ListTexts"/> (brief 032, part 3).
+    /// </summary>
+    public TitleAdvancedSearch WithListEntries(IReadOnlyList<TitleListCondition> listEntries)
+    {
+        ArgumentNullException.ThrowIfNull(listEntries);
+        return new TitleAdvancedSearch(Texts, ListTexts, listEntries, MaterialTypeId, DateAdded, CopyStatus);
     }
 
     private static string[] Words(TitleTextField field, string text) =>

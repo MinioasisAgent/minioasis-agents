@@ -29,7 +29,7 @@ public sealed class RenewalEndpointsTests
 {
     private const string RenewedLoan = """
         { "itemId": "232", "bibliographicRecordId": "233", "barcode": "MO-0001", "title": "The Little Prince",
-          "checkoutDate": "2026-12-09", "dueDate": "2100-01-06", "overdue": false, "renewals": 2 }
+          "checkoutDate": "2026-12-09T00:21:46+08:00", "dueDate": "2100-01-06", "overdue": false, "renewals": 2, "lost": false }
         """;
 
     [Fact]

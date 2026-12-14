@@ -2,7 +2,7 @@ namespace Minioasis.Application.Titles.Requests;
 
 /// <summary>
 /// The fields of the advanced title search as the client sent them, each a string or <c>null</c>, not yet validated
-/// (brief 025, part 3, <c>TitleAdvancedSearch</c>).
+/// (brief 025, part 3, and brief 032, part 3, <c>TitleAdvancedSearch</c>).
 /// </summary>
 public sealed record TitleAdvancedSearchRequest
 {
@@ -22,6 +22,16 @@ public sealed record TitleAdvancedSearchRequest
     }
 
     public string? Publisher
+    {
+        get; init;
+    }
+
+    public string? Series
+    {
+        get; init;
+    }
+
+    public string? Tag
     {
         get; init;
     }

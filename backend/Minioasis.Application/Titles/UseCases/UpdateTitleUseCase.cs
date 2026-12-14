@@ -14,15 +14,16 @@ namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
 /// Edits a title (brief 014, <c>updateTitle</c>): checks the number and every field as add title does, reads the two
-/// lists and the record, checks the publisher against the publisher list unless the record holds it now (brief 026,
-/// rule 5), saves the record with only Minioasis's own fields changed, and then gives every copy whose
+/// lists and the record, checks the publisher, the series, and the tags against their own lists unless the record
+/// holds them now (brief 032, rule 3), saves the record with only Minioasis's own fields changed, and then gives every
+/// copy whose
 /// material type differs the title's material type, one copy after another. Each write is sent one time and never
 /// again (rule 8). Saving the same values again completes the copies that a failure left out (rule 4).
 /// </summary>
 internal sealed class UpdateTitleUseCase(
     IListMaterialTypesGateway materialTypes,
     IListLanguagesGateway languages,
-    IFindCatalogueEntryGateway catalogueEntries,
+    IReadCatalogueEntriesGateway catalogueEntries,
     IUpdateTitleGateway titles) : IUpdateTitleUseCase
 {
     public async Task<ApplicationResult<TitleChangedResponse>> ExecuteAsync(
@@ -71,36 +72,22 @@ internal sealed class UpdateTitleUseCase(
             return Failure(invalid);
         }
 
-        if (!IsListedOrKept(materialTypeList.Entries, title.MaterialTypeId, current.MaterialTypeId))
+        if (!IsListedOrKept(materialTypeList.Entries, title.MaterialTypeId, [current.MaterialTypeId]))
         {
             return Failure(TitleErrorDefinitions.InvalidMaterialType);
         }
 
-        if (title.LanguageId is not null && !IsListedOrKept(languageList.Entries, title.LanguageId, current.LanguageId))
+        // Brief 032, rule 2: each language is in the list, or is one that the record holds now.
+        if (title.LanguageIds.Any(languageId => !IsListedOrKept(languageList.Entries, languageId, current.LanguageIds)))
         {
             return Failure(TitleErrorDefinitions.InvalidLanguage);
         }
 
-        // Brief 026, rule 5: the publisher that the record holds now is kept as it is, so the list is read only for
-        // another publisher.
-        if (title.Publisher is not null && TitleRules.IsHeld(title.Publisher, current.Publisher))
+        // Brief 032, rule 3: a value that the record holds now in the same place is kept, so the lists are read only
+        // for the other values.
+        if (await TitleRules.CheckListEntriesAsync(catalogueEntries, title, current, cancellationToken) is { } refused)
         {
-            title = title.WithPublisher(current.Publisher!.Trim());
-        }
-        else if (title.Publisher is not null)
-        {
-            var publisher = await TitleRules.ListedNameAsync(
-                catalogueEntries,
-                CatalogueList.Publishers,
-                title.Publisher,
-                TitleErrorDefinitions.InvalidPublisher,
-                cancellationToken);
-            if (!publisher.IsListed)
-            {
-                return Failure(publisher.Error);
-            }
-
-            title = title.WithPublisher(publisher.Name);
+            return Failure(refused);
         }
 
         var saved = await titles.UpdateTitleAsync(titleId, read.Record, title, cancellationToken);
@@ -132,12 +119,13 @@ internal sealed class UpdateTitleUseCase(
     }
 
     /// <summary>
-    /// The code is in the list, or it is the value that the record holds now (rule 2). Both comparisons are exact, as in
-    /// add title (brief 013, rule 5), except that the held value is trimmed as the code is, so that a value from the data
-    /// migration with outer white space can be saved; the trimmed value is written.
+    /// The code is in the list, or it is one of the values that the record holds now in its place (rule 2; brief 032,
+    /// rule 2). Both comparisons are exact, as in add title (brief 013, rule 5), except that a held value is trimmed as
+    /// the code is, so that a value from the data migration with outer white space can be saved; the trimmed value is
+    /// written.
     /// </summary>
-    private static bool IsListedOrKept(IEnumerable<CatalogueValue> values, string code, string? kept) =>
-        string.Equals(code, kept?.Trim(), StringComparison.Ordinal)
+    private static bool IsListedOrKept(IEnumerable<CatalogueValue> values, string code, IEnumerable<string?> kept) =>
+        kept.Any(held => TitleRules.IsHeld(code, held))
         || values.Any(value => string.Equals(value.Code, code, StringComparison.Ordinal));
 
     private static ApplicationErrorDefinition ErrorOf(GetTitleOutcome outcome) => outcome switch

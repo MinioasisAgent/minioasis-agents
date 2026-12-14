@@ -7,9 +7,9 @@ using Minioasis.Application.CatalogueLists.UseCases;
 namespace Minioasis.Api.CatalogueLists.Endpoints;
 
 /// <summary>
-/// The six routes of brief 026, part 3: search, add, and remove, once for the publisher list and once for the source
-/// list. The two lists behave the same, so each pair of routes shares one handler, which passes on the list that its
-/// path names. The use cases' responses have the shapes of the contract's schemas.
+/// The routes of brief 026, part 3, brief 032, part 3, and brief 033, part 3: search, add, rename, and remove for the
+/// publisher, source, series, and tag lists. The lists behave the same, so the routes of one kind share one handler,
+/// which passes on the list that its path names. The use cases' responses have the shapes of the contract's schemas.
 /// </summary>
 internal static class CatalogueListEndpoints
 {
@@ -17,9 +17,12 @@ internal static class CatalogueListEndpoints
     {
         MapList(endpoints, "/api/v1/publishers", CatalogueList.Publishers);
         MapList(endpoints, "/api/v1/sources", CatalogueList.Sources);
+        MapList(endpoints, "/api/v1/series", CatalogueList.Series);
+        MapList(endpoints, "/api/v1/tags", CatalogueList.Tags);
         return endpoints;
     }
 
+    /// <summary>The search, add, rename, and remove routes of a list.</summary>
     private static void MapList(IEndpointRouteBuilder endpoints, string path, CatalogueList list)
     {
         endpoints.MapPost(
@@ -30,6 +33,10 @@ internal static class CatalogueListEndpoints
             path,
             (IAddCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
                 AddAsync(list, useCase, mapper, context, cancellationToken));
+        endpoints.MapPut(
+            path + "/{id}",
+            (string id, IRenameCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+                RenameAsync(list, id, useCase, mapper, context, cancellationToken));
         endpoints.MapDelete(
             path + "/{id}",
             (string id, IDeleteCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
@@ -60,6 +67,18 @@ internal static class CatalogueListEndpoints
             context,
             entry => entry,
             StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> RenameAsync(
+        CatalogueList list,
+        string id,
+        IRenameCatalogueEntryUseCase useCase,
+        ApplicationResultHttpMapper mapper,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var request = await JsonCatalogueListRequestMapper.ReadRenameAsync(list, id, context.Request, cancellationToken);
+        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
     }
 
     private static async Task<IResult> DeleteAsync(

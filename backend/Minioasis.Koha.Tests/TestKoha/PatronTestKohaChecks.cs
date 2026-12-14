@@ -234,8 +234,12 @@ public sealed partial class PatronTestKohaChecks
             result.Value with
             {
                 Deferrals = null,
-                Status = null
+                Status = null,
+                LastModified = null
             });
+
+        // Brief 034, step 6: the record carries Koha's time of its last change, at Koha's offset.
+        Assert.NotNull(result.Value.LastModified);
         var read = Assert.Single(host.Api.Exchanges, exchange => exchange.Method == HttpMethod.Get && exchange.Uri.AbsolutePath.EndsWith($"/patrons/{added.Value.Id}", StringComparison.Ordinal));
         Assert.Equal("extended_attributes", read.KohaHeaders["x-koha-embed"]);
     }
@@ -349,7 +353,10 @@ public sealed partial class PatronTestKohaChecks
                 null,
                 null,
                 Expired: false),
-            await ReadAsync(host, added.Value.Id));
+            (await ReadAsync(host, added.Value.Id)) with
+            {
+                LastModified = null
+            });
         var patron = await patrons.GetAsync(int.Parse(added.Value.Id, CultureInfo.InvariantCulture));
         Assert.Equal("Zhi Hao", patron.GetProperty("preferred_name").GetString());
         Assert.Equal(TestKohaHost.LibraryId, patron.GetProperty("library_id").GetString());

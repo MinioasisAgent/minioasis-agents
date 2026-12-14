@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * List the books a patron has on loan
-         * @description Brief 007. Reads the patron's current loans from Koha in one call. Returned loans are not listed.
+         * @description Briefs 007 and 031. Reads the patron's current loans from Koha in one call. Returned loans are not listed. For each late loan it also reads the item's price and, when the item has a price, the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5).
          */
         get: operations["listPatronLoans"];
         put?: never;
@@ -348,11 +348,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Rename an entry of the publisher list
+         * @description Brief 033. Reads the vendor to confirm that its type is Publisher, reads Koha's vendors whose type is Publisher and whose name equals the new name, then sends Koha the new name only. The type is kept. The write is sent to Koha one time and is never repeated (brief 033, part 3, rule 4). Titles and copies hold the vendor's number (brief 032), so they show the new name at once.
+         */
+        put: operations["renamePublisher"];
         post?: never;
         /**
          * Remove an entry from the publisher list
-         * @description Brief 026. Reads the vendor to confirm that its type is Publisher, then deletes it in Koha. The write is sent to Koha one time and is never repeated. No title and no copy changes (brief 026, part 3, rule 6).
+         * @description Brief 026 and brief 033. Reads the vendor to confirm that its type is Publisher, checks that no title or copy uses it (brief 033, part 3, rule 3), then deletes it in Koha. For a publisher, GET /biblios with q {"publisher": number} and _per_page=1. The write is sent to Koha one time and is never repeated.
          */
         delete: operations["deletePublisher"];
         options?: never;
@@ -408,13 +412,145 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Rename an entry of the source list
+         * @description Brief 033. Reads the vendor to confirm that its type is Source, reads Koha's vendors whose type is Source and whose name equals the new name, then sends Koha the new name only. The type is kept. The write is sent to Koha one time and is never repeated (brief 033, part 3, rule 4). Titles and copies hold the vendor's number (brief 032), so they show the new name at once.
+         */
+        put: operations["renameSource"];
         post?: never;
         /**
          * Remove an entry from the source list
-         * @description Brief 026. Reads the vendor to confirm that its type is Source, then deletes it in Koha. The write is sent to Koha one time and is never repeated. No title and no copy changes (brief 026, part 3, rule 6).
+         * @description Brief 026 and brief 033. Reads the vendor to confirm that its type is Source, checks that no title or copy uses it (brief 033, part 3, rule 3), then deletes it in Koha. For a source, GET /items with q {"acquisition_source": number} and _per_page=1. The write is sent to Koha one time and is never repeated.
          */
         delete: operations["deleteSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an entry to the series list
+         * @description Brief 032, with the rules of the publisher operations of brief 026. Reads Koha's vendors whose type is Series and whose name equals the new name, then creates one vendor in Koha with the name and the type Series only. The write is sent to Koha one time and is never repeated (brief 026, part 3, rule 7).
+         */
+        post: operations["addSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/series/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List or find the entries of the series list
+         * @description Brief 032, with the rules of the publisher operations of brief 026. Reads one page of Koha's vendors whose type is Series, in alphabetical order of the name, with one request. The total is Koha's X-Total-Count. The search text is in the body, as for searchTitles.
+         */
+        post: operations["searchSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/series/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename an entry of the series list
+         * @description Brief 033. Reads the vendor to confirm that its type is Series, reads Koha's vendors whose type is Series and whose name equals the new name, then sends Koha the new name only. The type is kept. The write is sent to Koha one time and is never repeated (brief 033, part 3, rule 4). Titles and copies hold the vendor's number (brief 032), so they show the new name at once.
+         */
+        put: operations["renameSeries"];
+        post?: never;
+        /**
+         * Remove an entry from the series list
+         * @description Brief 033. Reads the vendor to confirm that its type is Series, checks that no title or copy uses it (brief 033, part 3, rule 3), then deletes it in Koha. For a series, GET /biblios with q {"series_title": number} and _per_page=1. The write is sent to Koha one time and is never repeated.
+         */
+        delete: operations["deleteSeries"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an entry to the tag list
+         * @description Brief 032, with the rules of the publisher operations of brief 026. Reads Koha's vendors whose type is Tag and whose name equals the new name, then creates one vendor in Koha with the name and the type Tag only. The write is sent to Koha one time and is never repeated (brief 026, part 3, rule 7).
+         */
+        post: operations["addTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List or find the entries of the tag list
+         * @description Brief 032, with the rules of the publisher operations of brief 026. Reads one page of Koha's vendors whose type is Tag, in alphabetical order of the name, with one request. The total is Koha's X-Total-Count. The search text is in the body, as for searchTitles.
+         */
+        post: operations["searchTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename an entry of the tag list
+         * @description Brief 033. Reads the vendor to confirm that its type is Tag, reads Koha's vendors whose type is Tag and whose name equals the new name, then sends Koha the new name only. The type is kept. The write is sent to Koha one time and is never repeated (brief 033, part 3, rule 4). Titles and copies hold the vendor's number (brief 032), so they show the new name at once.
+         */
+        put: operations["renameTag"];
+        post?: never;
+        /**
+         * Remove an entry from the tag list
+         * @description Brief 033. Reads the vendor to confirm that its type is Tag, checks that no title or copy uses it (brief 033, part 3, rule 3), then deletes it in Koha. For a tag, GET /biblios with _per_page=1 and q on collection_title matching the -regexp of brief 032, decision 4, with the one number. The write is sent to Koha one time and is never repeated.
+         */
+        delete: operations["deleteTag"];
         options?: never;
         head?: never;
         patch?: never;
@@ -431,7 +567,7 @@ export interface paths {
         put?: never;
         /**
          * Add a title
-         * @description Briefs 013 and 026. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageId, and, when a publisher is given, reads Koha's publisher list to find the entry with that name. Then creates one bibliographic record in Koha (brief 013, part 3, rule 7). The write is sent to Koha one time and is never repeated. Copies are added with addCopy.
+         * @description Briefs 013, 026, and 032. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageIds, and, when a publisher, a series, or a tag is given, reads the given numbers from Koha's vendors with one request (GET /acquisitions/vendors with q) to check that each is an entry of its own list. Then creates one bibliographic record in Koha (brief 013, part 3, rule 7; brief 032, part 3), which holds the entries' numbers. The write is sent to Koha one time and is never repeated. Copies are added with addCopy.
          */
         post: operations["addTitle"];
         delete?: never;
@@ -451,7 +587,7 @@ export interface paths {
         put?: never;
         /**
          * List titles, newest first, or find titles by title, author, or ISBN
-         * @description Briefs 010 and 027. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons.
+         * @description Briefs 010 and 027. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons. For each filled field among publisher, series, tag, and copySource of advanced, it first searches that list for the entries whose name contains every word, at most 100 in name order, and then finds the titles that hold one of those numbers: publisher and series with -in on Koha's publisher and series_title, tag with one -regexp condition on Koha's collection_title (brief 032, decision 4), and copySource with -in on the copy's acquisition_source. A field that matches no entry gives no titles, without the title search (brief 032, part 3).
          */
         post: operations["searchTitles"];
         delete?: never;
@@ -469,12 +605,12 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Briefs 013 and 027. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8).
+         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each copy on loan whose due date has passed and that has a price, it also reads the patron's category and makes the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5). No patron data is added to the answer.
          */
         get: operations["getTitle"];
         /**
          * Change a title
-         * @description Brief 014. Validates the body as addTitle does, reads the record as MARC-in-JSON, changes only the places that brief 013, rule 7, names, and writes the whole record back. Then sets the item type of every copy whose type differs from the title's material type. Sending the same body again is safe and completes copies that a failure left out (brief 014, rules 3 and 4).
+         * @description Briefs 014 and 032. Validates the body as addTitle does, reads the record as MARC-in-JSON, changes only the places that brief 013, rule 7, and brief 032, part 3, name, and writes the whole record back. Every 690 field is replaced by the tags, in order, and the $a subfields of the first 041 field are replaced by the languages, in order; other fields and subfields are kept (brief 032, rule 4). Then sets the item type of every copy whose type differs from the title's material type. Sending the same body again is safe and completes copies that a failure left out (brief 014, rules 3 and 4).
          */
         put: operations["updateTitle"];
         post?: never;
@@ -499,7 +635,7 @@ export interface paths {
         put?: never;
         /**
          * Add a copy to a title
-         * @description Briefs 013 and 026. When a source is given, reads Koha's source list to find the entry with that name. Then creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID, with the source as the item's acquisition_source. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.
+         * @description Briefs 013, 026, 031, and 032. When a source is given, reads the vendor with that number from Koha to check that it is an entry of the source list. Then creates one item in Koha for the title, in the library MINIOASIS_KOHA_LIBRARY_ID, with the entry's number as the item's acquisition_source and the price as its replacement_price. Koha gives the copy the title's material type. The write is sent to Koha one time and is never repeated.
          */
         post: operations["addCopy"];
         delete?: never;
@@ -517,8 +653,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Change a copy's barcode, shelf mark, and source
-         * @description Briefs 014 and 026. When a source is given, reads the copy, and reads Koha's source list when the source differs from the copy's. Then sends only the barcode, the shelf mark, and the source (acquisition_source, null for no source) to Koha, which keeps every other value of the copy. Sending the same body again is safe.
+         * Change a copy's barcode, shelf mark, source, and price
+         * @description Briefs 014, 026, 031, and 032. When a source is given, reads the copy, and reads the vendor with that number from Koha when the source differs from the copy's. Then sends only the barcode, the shelf mark, the source (acquisition_source, the entry's number, null for no source), and the price (replacement_price, null for no price) to Koha, which keeps every other value of the copy. Sending the same body again is safe.
          */
         put: operations["updateCopy"];
         post?: never;
@@ -527,6 +663,30 @@ export interface paths {
          * @description Brief 014. Reads the copy to confirm that it belongs to the title, then deletes it in Koha. Koha refuses a copy that is on loan or reserved (brief 014, rule 6).
          */
         delete: operations["deleteCopy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/{id}/copies/{copyId}/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a copy as lost
+         * @description Brief 031. Reads the title's items with their statuses to find the copy, then sets the item's lost_status to 1 in Koha. Refuses a copy on loan (rule 2). A copy that is already lost gets 204, and nothing is written. The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.
+         */
+        post: operations["markCopyLost"];
+        /**
+         * Mark a lost copy as found
+         * @description Brief 031. Reads the title's items with their statuses to find the copy, then sets the item's lost_status to 0 in Koha. Refuses a copy on loan (rule 3). A copy that is not lost gets 204, and nothing is written. The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.
+         */
+        delete: operations["markCopyFound"];
         options?: never;
         head?: never;
         patch?: never;
@@ -596,6 +756,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/history/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List what happened in the library, newest first
+         * @description Brief 034. Reads one page of Koha's log with GET /action_logs, newest first, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen event and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.
+         */
+        post: operations["searchHistory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/returns": {
         parameters: {
             query?: never;
@@ -629,7 +809,7 @@ export interface paths {
         };
         /**
          * Show what a patron owes, and an estimate for late books
-         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. Writes nothing.
+         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. For each late loan it also reads the item's price, which limits the estimate (brief 031, rule 6). Writes nothing.
          */
         get: operations["getPatronFines"];
         put?: never;
@@ -1088,6 +1268,11 @@ export interface components {
              */
             nextPatronTypeFrom: string | null;
             status: components["schemas"]["PatronStatus"];
+            /**
+             * Format: date-time
+             * @description Koha's updated_on of the patron, with its offset from UTC unchanged, or null when Koha holds none (brief 034, step 6).
+             */
+            lastModified: string | null;
         };
         /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
         NewPatronType: {
@@ -1342,8 +1527,8 @@ export interface components {
             /** @description The title of the item's bibliographic record, or null when Koha holds none. */
             title: string | null;
             /**
-             * Format: date
-             * @description YYYY-MM-DD: the calendar date of Koha's checkout date-time, in Koha's time zone.
+             * Format: date-time
+             * @description Koha's checkout_date of the checkout, with its offset from UTC unchanged (brief 034, step 6).
              */
             checkoutDate: string;
             /**
@@ -1355,6 +1540,8 @@ export interface components {
             overdue: boolean;
             /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
             renewals: number;
+            /** @description True when the copy counts as lost: its due date has passed, it has a price above 0, and its fine estimate, without overduefinescap and without the limit of brief 031, rule 6, is equal to or above that price (brief 031, rule 5). Nothing is written to Koha. */
+            lost: boolean;
         };
         /** @description A patron's current loans (brief 007, part 3). */
         PatronLoans: {
@@ -1376,24 +1563,30 @@ export interface components {
             /** @description Koha's description, or the id when there is none. */
             name: string;
         };
-        /** @description A title to add or change (brief 013, part 3, rules 2 to 5; brief 014, rules 2 and 3). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha by addTitle, and removes the value in updateTitle. */
+        /** @description A title to add or change (brief 013, part 3, rules 2 to 5; brief 014, rules 2 and 3; brief 032, part 3, rules 1 to 3). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha by addTitle, and removes the value in updateTitle. */
         NewTitle: {
             /** @description 1 to 255 characters after trimming. */
             title: string;
             /** @description The id of a MaterialType. */
             materialTypeId: string;
-            /** @description Without spaces and hyphens: 13 digits, or 9 digits followed by a digit or X. A lower-case x becomes X. */
+            /** @description Required when noIsbn is false: without spaces and hyphens, 13 digits, or 9 digits followed by a digit or X. A lower-case x becomes X. When noIsbn is false and the ISBN is missing, null, or empty after trimming, the backend returns 400 with the code titles.isbn_required. When noIsbn is true, the backend ignores this property and writes no ISBN, and updateTitle removes 020 $a (brief 032, rule 1). */
             isbn?: string | null;
+            /** @description true when the book has no ISBN (brief 032, rule 1). */
+            noIsbn: boolean;
             /** @description Three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits (New Classification Scheme for Chinese Libraries, syntax only). */
             classMark?: string | null;
             /** @description At most 255 characters. */
             author?: string | null;
-            /** @description At most 255 characters. */
-            publisher?: string | null;
+            /** @description The id of an entry of the publisher list (CatalogueEntry.id), written to 264 $b. Missing, null, or an empty string means none; updateTitle then removes the value. updateTitle also accepts the value that the record holds now in this place, even when it is not the number of an entry of the list (brief 032, rule 3). */
+            publisherId?: string | null;
+            /** @description The id of an entry of the series list, written to 490 $a. Missing, null, or an empty string means none; updateTitle then removes the value. updateTitle also accepts the value that the record holds now in this place, even when it is not the number of an entry of the list (brief 032, rule 3). */
+            seriesId?: string | null;
             /** @description At most 255 characters. */
             subject?: string | null;
-            /** @description The id of a Language. */
-            languageId?: string | null;
+            /** @description 0 to 10 language ids, each the id of a Language or, for updateTitle, a code that the title holds now (brief 014, rule 2), with no id twice (brief 032, rule 2). Written in this order as the $a subfields of one 041 field. Missing or null means no language. Otherwise the backend returns 400 with the code titles.invalid_language. */
+            languageIds?: string[] | null;
+            /** @description 0 to 20 ids of entries of the tag list, with no id twice (brief 032, rule 3). updateTitle also accepts a value that one of the title's 690 $a subfields holds now. Written in this order, one 690 field for each. Missing or null means no tag. Otherwise, including an empty string in the array, the backend returns 400 with the code titles.invalid_tag. */
+            tagIds?: string[] | null;
             /** @description The binding, written to MARC 020 $q. addTitle accepts paperback, hardcover, thread-bound, or spiral. updateTitle also accepts the binding that the record holds now (brief 014, rule 2). */
             binding?: string | null;
         };
@@ -1421,8 +1614,12 @@ export interface components {
             author?: string | null;
             /** @description The ISBN; hyphens in a word are ignored (brief 010, rule 1). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
             isbn?: string | null;
-            /** @description The publisher. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            /** @description The publisher: a title matches when its publisher is an entry of the publisher list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
             publisher?: string | null;
+            /** @description The series: a title matches when its series is an entry of the series list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
+            series?: string | null;
+            /** @description A tag: a title matches when one of its tags is an entry of the tag list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
+            tag?: string | null;
             /** @description A material type's id, as listMaterialTypes gives it, matched exactly. */
             materialTypeId?: string | null;
             /**
@@ -1439,7 +1636,7 @@ export interface components {
             copyBarcode?: string | null;
             /** @description A copy's shelf mark. Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
             copyShelfMark?: string | null;
-            /** @description A copy's source (brief 026). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
+            /** @description A copy's source: a copy matches when its source is an entry of the source list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
             copySource?: string | null;
             /**
              * @description checked_out: Koha's checked_out_date is set. lost, withdrawn, damaged, not_for_loan: Koha's lost_status, withdrawn, damaged_status, or not_for_loan_status is not 0.
@@ -1494,14 +1691,23 @@ export interface components {
             classMark: string | null;
             /** @description 100 $a. */
             author: string | null;
-            /** @description 264 $b. */
-            publisher: string | null;
+            /** @description 264 $b, as a ListValue of the publisher list (brief 032, rule 5), or null when the record holds none. */
+            publisher: components["schemas"]["ListValue"] | null;
+            /** @description 490 $a, as a ListValue of the series list (brief 032, rule 5), or null when the record holds none. */
+            series: components["schemas"]["ListValue"] | null;
             /** @description 653 $a. */
             subject: string | null;
-            /** @description 041 $a, with its name. The name is the code when LANG has no such value. */
-            language: components["schemas"]["Language"] | null;
+            /** @description The $a subfields of the first 041 field, in the record's order, each with its name. The name is the code when LANG has no such value. Empty when the record holds none. */
+            languages: components["schemas"]["Language"][];
+            /** @description The $a subfield of each 690 field, in the record's order, each as a ListValue of the tag list (brief 032, rule 5). Empty when the record holds none. */
+            tags: components["schemas"]["ListValue"][];
             /** @description 020 $q, as Koha holds it. */
             binding: string | null;
+            /**
+             * Format: date
+             * @description Koha's creation_date of the title, YYYY-MM-DD, or null when Koha holds none (brief 034, decision 4).
+             */
+            dateAdded: string | null;
             /**
              * Format: date-time
              * @description Koha's timestamp of the title, with its offset from UTC unchanged, or null when Koha holds none (brief 027, rule 4). A change of a copy does not change it.
@@ -1517,14 +1723,16 @@ export interface components {
             /** @description Every item of the title, ordered by Koha's item number, lowest first. */
             copies: components["schemas"]["Copy"][];
         };
-        /** @description A copy to add (brief 013, part 3, rule 6). Text is trimmed of white space. */
+        /** @description A copy to add or change (brief 013, part 3, rule 6; brief 032, rule 3). Text is trimmed of white space. */
         NewCopy: {
             /** @description 1 to 32 characters after trimming. */
             barcode: string;
             /** @description At most 255 characters. Missing, null, or empty after trimming means no shelf mark. */
             shelfMark?: string | null;
-            /** @description Where the library got the copy: the name of an entry of the source list, compared without regard to letter case (brief 026, part 3, rule 5). Missing, null, or empty after trimming means no source; updateCopy then clears the copy's source in Koha. updateCopy also accepts the source that the copy holds now, even when it is not in the list. The backend writes the entry's name as Koha holds it. */
-            source?: string | null;
+            /** @description Where the library got the copy: the id of an entry of the source list, written to Koha's acquisition_source of the item (brief 032, rule 3). Missing, null, or an empty string means no source; updateCopy then clears the copy's source in Koha. updateCopy also accepts the value that the copy holds now, even when it is not the number of an entry of the source list. Otherwise the backend returns 400 with the code titles.invalid_source. */
+            sourceId?: string | null;
+            /** @description The price of the copy: Koha's replacement_price of the item (brief 031, rule 1). From 0.01 to 999999.99 with at most two decimals. Missing or null means no price; updateCopy then clears the copy's price in Koha. Otherwise the backend returns 400 with the code titles.invalid_price. */
+            price?: number | null;
         };
         /** @description The copy that addCopy created. It has no status or checkout counts, because Koha computes a copy's status only when it lists a title's items; getTitle sends them. */
         AddedCopy: {
@@ -1534,8 +1742,10 @@ export interface components {
             barcode: string | null;
             /** @description Koha's callnumber, or null. */
             shelfMark: string | null;
-            /** @description Koha's acquisition_source of the item, or null (brief 026). */
-            source: string | null;
+            /** @description Koha's acquisition_source of the item, as a ListValue of the source list (brief 032, rule 5), or null when Koha holds none. */
+            source: components["schemas"]["ListValue"] | null;
+            /** @description Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1). */
+            price: number | null;
         };
         /** @description One copy of a title, which is a Koha item, as getTitle lists it. */
         Copy: {
@@ -1545,9 +1755,11 @@ export interface components {
             barcode: string | null;
             /** @description Koha's callnumber, or null. */
             shelfMark: string | null;
-            /** @description Koha's acquisition_source of the item, or null (brief 026). */
-            source: string | null;
-            /** @description Koha's statuses of the item, its _status, unchanged and in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). The frontend chooses the words. */
+            /** @description Koha's acquisition_source of the item, as a ListValue of the source list (brief 032, rule 5), or null when Koha holds none. */
+            source: components["schemas"]["ListValue"] | null;
+            /** @description Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1). */
+            price: number | null;
+            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 031, rule 5) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
             status: string[];
             /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
             checkoutCount: number;
@@ -1556,8 +1768,76 @@ export interface components {
              * @description Koha's last_checkout_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 027, rule 2).
              */
             lastCheckout: string | null;
+            /**
+             * Format: date
+             * @description Koha's acquisition_date of the item, YYYY-MM-DD, or null when Koha holds none (brief 034, decision 4).
+             */
+            dateAdded: string | null;
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the item, with its offset from UTC unchanged, or null when Koha holds none. Koha also changes it at each loan and return (brief 034, decision 4).
+             */
+            lastModified: string | null;
         };
-        /** @description A search of the publisher list or the source list for one page (brief 026, part 3, rule 1). */
+        /** @description A search of the history for one page (brief 034, part 3). */
+        HistorySearch: {
+            /**
+             * @description The chosen event, or null for all events. lostOrFound chooses both markedLost and markedFound.
+             * @enum {string|null}
+             */
+            event: "checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved" | null;
+            /**
+             * Format: date
+             * @description The first day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no first day (brief 034, rule 2).
+             */
+            from: string | null;
+            /**
+             * Format: date
+             * @description The last day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no last day. It must not be before from (brief 034, rule 2).
+             */
+            to: string | null;
+            /** @description The page number, counted from 1. */
+            page: number;
+            /** @description The number of events on one page, from 1 to 100. */
+            pageSize: number;
+        };
+        /** @description One page of the history (brief 034, part 3). */
+        HistoryPage: {
+            /** @description The number of all events that match, from Koha's X-Total-Count header. */
+            total: number;
+            events: components["schemas"]["HistoryEvent"][];
+        };
+        /** @description One event: one row of Koha's log (brief 034, part 3, rules 3 and 4). */
+        HistoryEvent: {
+            /**
+             * Format: date-time
+             * @description Koha's timestamp of the log row, with its offset from UTC unchanged.
+             */
+            at: string;
+            /**
+             * @description The event. The frontend chooses the words (brief 034, step 3).
+             * @enum {string}
+             */
+            kind: "checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "markedLost" | "markedFound" | "copyRemoved" | "titleRemoved";
+            /** @description Koha's biblio_id of the title, as a decimal string, or null when Koha no longer holds the title or the event names none (brief 034, rule 4). */
+            titleId: string | null;
+            /** @description 245 $a of the title, or null when it is not known (brief 034, rule 4). */
+            title: string | null;
+            /** @description The copy's barcode, or null when the event names no copy or it is not known (brief 034, rule 4). */
+            barcode: string | null;
+            /** @description The patron of a loan, return, or renewal, or null for other events and when Koha no longer holds the patron. */
+            patron: components["schemas"]["HistoryPatron"] | null;
+        };
+        /** @description The patron that an event names. */
+        HistoryPatron: {
+            /** @description Koha's patron_id, as a decimal string. */
+            id: string;
+            /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
+            cardNumber: string | null;
+            /** @description "{last name}, {first name}", or the one of them that Koha holds, or null when Koha holds neither. */
+            name: string | null;
+        };
+        /** @description A search of the publisher, source, series, or tag list for one page (brief 026, part 3, rule 1; brief 032). */
         CatalogueListSearch: {
             /** @description What staff typed. White space around it is removed; the rest may have at most 100 characters. An empty text matches every entry. */
             text: string;
@@ -1566,13 +1846,13 @@ export interface components {
             /** @description The number of entries on one page, from 1 to 100. */
             pageSize: number;
         };
-        /** @description One page of the result of a search of the publisher list or the source list (brief 026). */
+        /** @description One page of the result of a search of the publisher, source, series, or tag list (briefs 026 and 032). */
         CatalogueListPage: {
             /** @description How many entries match, counted over every page. */
             total: number;
             entries: components["schemas"]["CatalogueEntry"][];
         };
-        /** @description One entry of the publisher list or the source list, which is a Koha vendor whose type is Publisher or Source (brief 026, decision 1). */
+        /** @description One entry of the publisher, source, series, or tag list, which is a Koha vendor whose type is Publisher, Source, Series, or Tag (brief 026, decision 1; brief 032, decision 2). */
         CatalogueEntry: {
             /** @description Koha's vendor number, as a decimal string. */
             id: string;
@@ -1583,6 +1863,15 @@ export interface components {
         NewCatalogueEntry: {
             /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
             name: string;
+        };
+        /** @description The value that a title or a copy holds in the place of a list: the publisher, the series, a tag, or the source (brief 032, part 3, rule 5). For an entry of the place's own list, id is the entry's number and name its name, and inList is true. For a value that is not the number of an entry of that list, such as a name saved before brief 032, id and name are both the value that the record holds, and inList is false. */
+        ListValue: {
+            /** @description The entry's number, as a decimal string, or the value that the record holds. */
+            id: string;
+            /** @description The entry's name, or the value that the record holds. */
+            name: string;
+            /** @description true when the record holds the number of an entry of the place's own list. */
+            inList: boolean;
         };
         /** @description A book on loan to the patron whose due date has passed, with an estimate of the fine that Koha will charge when it is returned (brief 022, rule 7). */
         LateBook: {
@@ -1601,7 +1890,7 @@ export interface components {
             dueDate: string;
             /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time, without the days when the library is closed (brief 022, rule 7). */
             daysLate: number;
-            /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. Rounded to two decimal places. */
+            /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. At most the copy's price when the price is above 0 and the effective rule cap_fine_to_replacement_price of the patron's category is on (brief 031, rule 6). Rounded to two decimal places. */
             estimatedFine: number;
         };
         /** @description What a patron owes now, unapplied credit, and the estimate for late books still on loan (brief 022). */
@@ -2268,7 +2557,8 @@ export interface operations {
                      *         "deposit": 50,
                      *         "terminatedOn": null,
                      *         "terminationReason": null
-                     *       }
+                     *       },
+                     *       "lastModified": "2026-12-12T09:41:27+08:00"
                      *     }
                      */
                     "application/json": components["schemas"]["PatronRecord"];
@@ -2565,7 +2855,7 @@ export interface operations {
                      *           "bibliographicRecordId": "233",
                      *           "barcode": "MO-0001",
                      *           "title": "The Little Prince",
-                     *           "checkoutDate": "2026-12-09",
+                     *           "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *           "dueDate": "2026-12-23",
                      *           "overdue": false,
                      *           "renewals": 0
@@ -2669,7 +2959,7 @@ export interface operations {
                      *       "bibliographicRecordId": "233",
                      *       "barcode": "MO-0001",
                      *       "title": "The Little Prince",
-                     *       "checkoutDate": "2026-12-09",
+                     *       "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *       "dueDate": "2026-12-23",
                      *       "overdue": false,
                      *       "renewals": 0
@@ -2789,7 +3079,7 @@ export interface operations {
                      *       "bibliographicRecordId": "233",
                      *       "barcode": "MO-0001",
                      *       "title": "The Little Prince",
-                     *       "checkoutDate": "2026-12-09",
+                     *       "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *       "dueDate": "2027-01-06",
                      *       "overdue": false,
                      *       "renewals": 1
@@ -2913,7 +3203,7 @@ export interface operations {
                      *       "bibliographicRecordId": "233",
                      *       "barcode": "MO-0001",
                      *       "title": "The Little Prince",
-                     *       "checkoutDate": "2026-12-09",
+                     *       "checkoutDate": "2026-12-09T10:15:00+08:00",
                      *       "dueDate": "2027-01-06",
                      *       "overdue": false,
                      *       "renewals": 1
@@ -3804,6 +4094,124 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    renamePublisher: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Sunrise Press"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha holds the new name. The name is the name of the request without the white space around it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "Sunrise Press"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Publisher, or Koha answered the write with 404. Nothing was changed by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description Another entry of the publisher list already has this name, compared without regard to letter case (brief 033, part 3, rule 2). A rename to the entry's own name in another letter case is allowed. Nothing was changed. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "Sunrise Press is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     deletePublisher: {
         parameters: {
             query?: never;
@@ -3854,7 +4262,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Koha has no vendor with this number, the vendor's type is not Publisher, or Koha answered the delete with 404 (brief 026, part 3, rule 4). Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            /** @description Koha has no vendor with this number, the vendor's type is not Publisher, or Koha answered the delete with 404. Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3874,6 +4282,29 @@ export interface operations {
                         status: 404;
                         /** @constant */
                         code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description A title or a copy still uses the entry (brief 033, part 3, rule 3). Nothing was deleted. The title is "Entry in use" and the detail is "Titles or copies still use {name}. Change them first.", where {name} is Koha's name of the vendor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Entry in use",
+                     *       "detail": "Titles or copies still use Sunrise Press. Change them first.",
+                     *       "code": "catalogue_lists.in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.in_use";
                     };
                 };
             };
@@ -4044,6 +4475,124 @@ export interface operations {
             503: components["responses"]["ServerFailure"];
         };
     };
+    renameSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Book Fair 2026"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha holds the new name. The name is the name of the request without the white space around it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "Book Fair 2026"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Source, or Koha answered the write with 404. Nothing was changed by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description Another entry of the source list already has this name, compared without regard to letter case (brief 033, part 3, rule 2). A rename to the entry's own name in another letter case is allowed. Nothing was changed. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "Book Fair 2026 is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
     deleteSource: {
         parameters: {
             query?: never;
@@ -4094,7 +4643,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description Koha has no vendor with this number, the vendor's type is not Source, or Koha answered the delete with 404 (brief 026, part 3, rule 4). Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            /** @description Koha has no vendor with this number, the vendor's type is not Source, or Koha answered the delete with 404. Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4114,6 +4663,791 @@ export interface operations {
                         status: 404;
                         /** @constant */
                         code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description A title or a copy still uses the entry (brief 033, part 3, rule 3). Nothing was deleted. The title is "Entry in use" and the detail is "Titles or copies still use {name}. Change them first.", where {name} is Koha's name of the vendor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Entry in use",
+                     *       "detail": "Titles or copies still use Book Fair 2026. Change them first.",
+                     *       "code": "catalogue_lists.in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addSeries: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Little Poets"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha created the vendor. The name is the name of the request without the white space around it. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "Little Poets"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description An entry of the series list already has this name, compared without regard to letter case (brief 026, part 3, rule 3). Nothing was created. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "Little Poets is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchSeries: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "sunrise",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["CatalogueListSearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. entries holds the requested page of matches, in alphabetical order of the name. With an empty text, every entry of the series list matches. With a text, an entry matches when its name contains every word of the text, without regard to letter case. total counts every match. entries is empty when nothing matches, and also for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "entries": [
+                     *         {
+                     *           "id": "12",
+                     *           "name": "Little Poets"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueListPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "catalogue_lists.invalid_search",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    renameSeries: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Little Readers"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha holds the new name. The name is the name of the request without the white space around it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "Little Readers"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Series, or Koha answered the write with 404. Nothing was changed by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description Another entry of the series list already has this name, compared without regard to letter case (brief 033, part 3, rule 2). A rename to the entry's own name in another letter case is allowed. Nothing was changed. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "Little Readers is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deleteSeries: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha no longer holds the vendor. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not valid. The title is "Invalid identifier" and the detail is "The identifier must be a valid positive identifier." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid identifier",
+                     *       "detail": "The identifier must be a valid positive identifier.",
+                     *       "code": "catalogue_lists.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "catalogue_lists.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Series, or Koha answered the delete with 404. Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description A title or a copy still uses the entry (brief 033, part 3, rule 3). Nothing was deleted. The title is "Entry in use" and the detail is "Titles or copies still use {name}. Change them first.", where {name} is Koha's name of the vendor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Entry in use",
+                     *       "detail": "Titles or copies still use Little Readers. Change them first.",
+                     *       "code": "catalogue_lists.in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    addTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "拼音"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha created the vendor. The name is the name of the request without the white space around it. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "拼音"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description An entry of the tag list already has this name, compared without regard to letter case (brief 026, part 3, rule 3). Nothing was created. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "拼音 is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchTags: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "sunrise",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["CatalogueListSearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. entries holds the requested page of matches, in alphabetical order of the name. With an empty text, every entry of the tag list matches. With a text, an entry matches when its name contains every word of the text, without regard to letter case. total counts every match. entries is empty when nothing matches, and also for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 1,
+                     *       "entries": [
+                     *         {
+                     *           "id": "12",
+                     *           "name": "拼音"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueListPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid search",
+                     *       "detail": "Type at most 100 characters.",
+                     *       "code": "catalogue_lists.invalid_search",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    renameTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Pinyin"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewCatalogueEntry"];
+            };
+        };
+        responses: {
+            /** @description Koha holds the new name. The name is the name of the request without the white space around it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "12",
+                     *       "name": "Pinyin"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CatalogueEntry"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid name",
+                     *       "detail": "The name must have from 1 to 255 characters.",
+                     *       "code": "catalogue_lists.invalid_name",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Tag, or Koha answered the write with 404. Nothing was changed by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description Another entry of the tag list already has this name, compared without regard to letter case (brief 033, part 3, rule 2). A rename to the entry's own name in another letter case is allowed. Nothing was changed. The title is "Name already in the list" and the detail is "{name} is already in the list.", where {name} is the name of the request without the white space around it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Name already in the list",
+                     *       "detail": "Pinyin is already in the list.",
+                     *       "code": "catalogue_lists.name_in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.name_in_use";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    deleteTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description Koha's vendor number, valid under the rule for getItem's id. Otherwise the backend returns 400 with the code catalogue_lists.invalid_identifier and does not call Koha.
+                 * @example 12
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koha no longer holds the vendor. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not valid. The title is "Invalid identifier" and the detail is "The identifier must be a valid positive identifier." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid identifier",
+                     *       "detail": "The identifier must be a valid positive identifier.",
+                     *       "code": "catalogue_lists.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @constant */
+                        code: "catalogue_lists.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no vendor with this number, the vendor's type is not Tag, or Koha answered the delete with 404. Nothing was deleted by this request. The title is "Entry not found" and the detail is "This entry was already removed." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Entry not found",
+                     *       "detail": "This entry was already removed.",
+                     *       "code": "catalogue_lists.not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "catalogue_lists.not_found";
+                    };
+                };
+            };
+            /** @description A title or a copy still uses the entry (brief 033, part 3, rule 3). Nothing was deleted. The title is "Entry in use" and the detail is "Titles or copies still use {name}. Change them first.", where {name} is Koha's name of the vendor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Entry in use",
+                     *       "detail": "Titles or copies still use Pinyin. Change them first.",
+                     *       "code": "catalogue_lists.in_use",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "catalogue_lists.in_use";
                     };
                 };
             };
@@ -4139,11 +5473,20 @@ export interface operations {
                  *       "title": "光之書",
                  *       "materialTypeId": "BK",
                  *       "isbn": "978-957-08-1234-5",
+                 *       "noIsbn": false,
                  *       "classMark": "851.486",
                  *       "author": "羅智成",
-                 *       "publisher": "聯經",
+                 *       "publisherId": "12",
+                 *       "seriesId": "31",
                  *       "subject": "現代詩",
-                 *       "languageId": "chi",
+                 *       "languageIds": [
+                 *         "chi",
+                 *         "eng"
+                 *       ],
+                 *       "tagIds": [
+                 *         "40",
+                 *         "41"
+                 *       ],
                  *       "binding": "paperback"
                  *     }
                  */
@@ -4165,7 +5508,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleCreated"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. titles.invalid_request means that the content type is not application/json, the body is not a JSON object, or a property has the wrong JSON type. Only when every field has passed is Koha asked whether the material type and the language exist; both comparisons are exact. Then a publisher that is given must be the name of an entry of the publisher list, compared without regard to letter case; otherwise the code is titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026, part 3, rule 5). */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. titles.invalid_request means that the content type is not application/json, the body is not a JSON object, or a property, or an element of languageIds or tagIds, has the wrong JSON type. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title "ISBN required", detail "Type the ISBN, or tick "This book has no ISBN"." (brief 032, rule 1). languageIds with more than 10 ids or an id twice gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type and each language exist; both comparisons are exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026); titles.invalid_series, title "Invalid series", detail "Choose a series from the list."; titles.invalid_tag, title "Invalid tag", detail "Choose each tag from the list, once." (brief 032). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4184,7 +5527,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_binding";
+                        code: "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };
@@ -4309,13 +5652,41 @@ export interface operations {
                      *       "isbn": "9789570812345",
                      *       "classMark": "851.486",
                      *       "author": "羅智成",
-                     *       "publisher": "聯經",
-                     *       "subject": "現代詩",
-                     *       "language": {
-                     *         "id": "chi",
-                     *         "name": "Chinese"
+                     *       "publisher": {
+                     *         "id": "12",
+                     *         "name": "聯經",
+                     *         "inList": true
                      *       },
+                     *       "series": {
+                     *         "id": "31",
+                     *         "name": "現代詩叢",
+                     *         "inList": true
+                     *       },
+                     *       "subject": "現代詩",
+                     *       "languages": [
+                     *         {
+                     *           "id": "chi",
+                     *           "name": "Chinese"
+                     *         },
+                     *         {
+                     *           "id": "eng",
+                     *           "name": "English"
+                     *         }
+                     *       ],
+                     *       "tags": [
+                     *         {
+                     *           "id": "40",
+                     *           "name": "拼音",
+                     *           "inList": true
+                     *         },
+                     *         {
+                     *           "id": "Poetry",
+                     *           "name": "Poetry",
+                     *           "inList": false
+                     *         }
+                     *       ],
                      *       "binding": "paperback",
+                     *       "dateAdded": "2026-12-01",
                      *       "lastModified": "2026-12-10T14:05:31+08:00",
                      *       "checkoutCount": 7,
                      *       "lastCheckout": "2026-12-11",
@@ -4324,13 +5695,19 @@ export interface operations {
                      *           "id": "17",
                      *           "barcode": "B000123",
                      *           "shelfMark": "851.486 8563:2",
-                     *           "source": "Book fair",
+                     *           "source": {
+                     *             "id": "7",
+                     *             "name": "Book fair",
+                     *             "inList": true
+                     *           },
                      *           "status": [
                      *             "checked_out",
                      *             "on_hold"
                      *           ],
                      *           "checkoutCount": 7,
-                     *           "lastCheckout": "2026-12-11"
+                     *           "lastCheckout": "2026-12-11",
+                     *           "dateAdded": "2026-12-01",
+                     *           "lastModified": "2026-12-11T16:20:05+08:00"
                      *         }
                      *       ]
                      *     }
@@ -4414,11 +5791,20 @@ export interface operations {
                  *       "title": "光之書",
                  *       "materialTypeId": "BK",
                  *       "isbn": "9789570812345",
+                 *       "noIsbn": false,
                  *       "classMark": "851.486",
                  *       "author": "羅智成",
-                 *       "publisher": "聯經",
+                 *       "publisherId": "12",
+                 *       "seriesId": "31",
                  *       "subject": "現代詩",
-                 *       "languageId": "chi",
+                 *       "languageIds": [
+                 *         "chi",
+                 *         "eng"
+                 *       ],
+                 *       "tagIds": [
+                 *         "40",
+                 *         "41"
+                 *       ],
                  *       "binding": "hardcover"
                  *     }
                  */
@@ -4433,7 +5819,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The id is not valid (checked first), or a field is not valid, as for addTitle. Each title and detail is in brief 013, part 3, except the detail of titles.invalid_publisher, which is in brief 026, part 3. updateTitle also accepts the publisher that the record holds now, even when it is not in the publisher list. */
+            /** @description The id is not valid (checked first), or a field is not valid, as for addTitle. updateTitle also accepts, for publisherId, seriesId, each of tagIds, and each of languageIds, a value that the record holds now in that place, even when it is not in the list (brief 014, rule 2; brief 032, rules 2 and 3). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4452,7 +5838,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_binding";
+                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };
@@ -4609,7 +5995,7 @@ export interface operations {
                  * @example {
                  *       "barcode": "B000123",
                  *       "shelfMark": "851.486 8563:2",
-                 *       "source": "Book fair"
+                 *       "sourceId": "7"
                  *     }
                  */
                 "application/json": components["schemas"]["NewCopy"];
@@ -4627,13 +6013,18 @@ export interface operations {
                      *       "id": "17",
                      *       "barcode": "B000123",
                      *       "shelfMark": "851.486 8563:2",
-                     *       "source": "Book fair"
+                     *       "source": {
+                     *         "id": "7",
+                     *         "name": "Book fair",
+                     *         "inList": true
+                     *       },
+                     *       "price": null
                      *     }
                      */
                     "application/json": components["schemas"]["AddedCopy"];
                 };
             };
-            /** @description The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. Only when every field has passed is Koha asked whether the source is in the source list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." */
+            /** @description The id is not valid (titles.invalid_identifier, checked first), or a field is not valid. The fields are checked in the order of the properties of NewCopy, without a call to Koha. Only when every field has passed is Koha asked whether the source is the number of an entry of the source list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." A price that breaks brief 031, rule 1 gives titles.invalid_price, title "Invalid price", detail "The price must be from 0.01 to 999999.99, with at most two decimals." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4652,7 +6043,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source";
+                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source" | "titles.invalid_price";
                     };
                 };
             };
@@ -4736,7 +6127,7 @@ export interface operations {
                  * @example {
                  *       "barcode": "B000124",
                  *       "shelfMark": "851.486 8563:2",
-                 *       "source": "Book fair"
+                 *       "sourceId": "7"
                  *     }
                  */
                 "application/json": components["schemas"]["NewCopy"];
@@ -4750,7 +6141,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description An id or a field is not valid. The ids are checked first, then the fields in the order of the properties of NewCopy. Only when every field has passed is a source that differs from the copy's compared with the source list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." */
+            /** @description An id or a field is not valid. The ids are checked first, then the fields in the order of the properties of NewCopy. Only when every field has passed is a source that differs from the copy's compared with the source list: it must be the number of an entry of that list; otherwise the code is titles.invalid_source, title "Invalid source", detail "Choose a source from the list." A price that breaks brief 031, rule 1 gives titles.invalid_price, title "Invalid price", detail "The price must be from 0.01 to 999999.99, with at most two decimals." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4769,7 +6160,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source";
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source" | "titles.invalid_price";
                     };
                 };
             };
@@ -4924,6 +6315,218 @@ export interface operations {
                         status: 409;
                         /** @enum {unknown} */
                         code: "titles.copy_on_loan" | "titles.copy_reserved" | "titles.copy_not_removed";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    markCopyLost: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.
+                 * @example 17
+                 */
+                copyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy is lost in Koha. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid copy identifier",
+                     *       "detail": "The copy identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_copy_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no such title, or the title has no copy with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy was found with identifier 17.",
+                     *       "code": "titles.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.copy_not_found";
+                    };
+                };
+            };
+            /** @description The copy is on loan (brief 031, rules 2 and 3). Nothing was written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Copy on loan",
+                     *       "detail": "This copy is on loan. Return it first.",
+                     *       "code": "titles.copy_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "titles.copy_on_loan";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    markCopyFound: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.
+                 * @example 17
+                 */
+                copyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy is not lost in Koha. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid copy identifier",
+                     *       "detail": "The copy identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_copy_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no such title, or the title has no copy with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy was found with identifier 17.",
+                     *       "code": "titles.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.copy_not_found";
+                    };
+                };
+            };
+            /** @description The copy is on loan (brief 031, rules 2 and 3). Nothing was written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "Copy on loan",
+                     *       "detail": "This copy is on loan. Return it first.",
+                     *       "code": "titles.copy_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @constant */
+                        code: "titles.copy_on_loan";
                     };
                 };
             };
@@ -5212,6 +6815,96 @@ export interface operations {
                 };
             };
             500: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    searchHistory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "event": null,
+                 *       "from": "2026-12-01",
+                 *       "to": "2026-12-13",
+                 *       "page": 1,
+                 *       "pageSize": 20
+                 *     }
+                 */
+                "application/json": components["schemas"]["HistorySearch"];
+            };
+        };
+        responses: {
+            /** @description The search ran. events holds the requested page of events, newest first. events is empty when no event matches, and also for a page past the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 2,
+                     *       "events": [
+                     *         {
+                     *           "at": "2026-12-13T15:02:11+08:00",
+                     *           "kind": "returned",
+                     *           "titleId": "42",
+                     *           "title": "The Little Prince",
+                     *           "barcode": "B000123",
+                     *           "patron": {
+                     *             "id": "51",
+                     *             "cardNumber": "123",
+                     *             "name": "Tan, Mei Ling"
+                     *           }
+                     *         },
+                     *         {
+                     *           "at": "2026-12-13T14:40:00+08:00",
+                     *           "kind": "titleRemoved",
+                     *           "titleId": null,
+                     *           "title": "Old Atlas",
+                     *           "barcode": null,
+                     *           "patron": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            /** @description The request is not valid, checked without a call to Koha. history.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, event is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request must be a JSON object." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid dates",
+                     *       "detail": "The \"from\" date must not be after the \"to\" date.",
+                     *       "code": "history.invalid_date_range"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "history.invalid_request" | "history.invalid_page" | "history.invalid_date_range";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];
         };
     };

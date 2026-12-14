@@ -1,45 +1,53 @@
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type {
-  CatalogueEntry,
   CatalogueList,
+  CatalogueEntry,
   CatalogueListPage,
+  ListValue,
 } from "./answers";
 
 /**
- * The logic of the Publisher box and the Source box (brief 026, part 2,
- * steps 5 and 6). Which entries match and their order are the backend's.
+ * The logic of the boxes that choose from a list: Publisher, Series, a
+ * copy's Source, and Tags (brief 026, part 2, steps 5 and 6, and brief 032,
+ * part 2, steps 4, 5, and 7). Which entries match, their order, and whether a
+ * name is already in the list are the backend's.
  */
 
-/** The box shows at most 50 entries (step 5). */
+/** The box shows at most 50 entries (brief 026, step 5). */
 export const boxPageSize = 50;
 
 export const typeMoreText = "Type more to narrow the list.";
 
-/** The text of a box whose list has no entries (step 5). */
+/** The text of a box whose list has no entries (brief 032, step 4). */
 export const noEntriesText: Readonly<Record<CatalogueList, string>> = {
-  publishers: "No publishers yet. Add them in Catalogue lists.",
-  sources: "No sources yet. Add them in Catalogue lists.",
+  publishers: "No publishers yet. Type a name to add one.",
+  sources: "No sources yet. Type a name to add one.",
+  series: "No series yet. Type a name to add one.",
+  tags: "No tags yet. Type a name to add one.",
 };
 
 /** The text of a box whose search matches no entry. */
 export const noMatchText: Readonly<Record<CatalogueList, string>> = {
   publishers: "No publisher matches this search.",
   sources: "No source matches this search.",
+  series: "No series matches this search.",
+  tags: "No tag matches this search.",
 };
 
 /**
  * What the box's list shows:
  * - `waiting`: nothing yet, before the first answer arrives.
- * - `names`: the names of the matching entries, and whether more match.
- * - `message`: a text in place of the names, when nothing matches.
+ * - `entries`: the matching entries, and whether more match.
+ * - `message`: a text in place of the entries, when nothing matches.
  * - `failed`: the failure, with "Try again" unless the backend refused the
  *   search text itself (400), which a second try would not change.
+ * `text` is the search that the answer is for.
  */
 export type BoxView =
   | { kind: "waiting" }
-  | { kind: "names"; names: string[]; more: boolean }
-  | { kind: "message"; text: string }
+  | { kind: "entries"; text: string; entries: CatalogueEntry[]; more: boolean }
+  | { kind: "message"; text: string; message: string }
   | { kind: "failed"; failure: Failure; canRetry: boolean };
 
 export function boxView(
@@ -59,80 +67,152 @@ export function boxView(
   if (entries.length === 0) {
     return {
       kind: "message",
-      text: text.trim() === "" ? noEntriesText[list] : noMatchText[list],
+      text,
+      message: text.trim() === "" ? noEntriesText[list] : noMatchText[list],
     };
   }
-  return {
-    kind: "names",
-    names: entries.map((entry) => entry.name),
-    more: total > entries.length,
-  };
+  return { kind: "entries", text, entries, more: total > entries.length };
 }
 
-/** The mark of a value that the record holds but the list does not (step 6). */
+/** The mark of a value that the record holds but the list does not (brief 032, step 7). */
 export const notInListMark = "(not in the list)";
 
-/** The label of a value that the record holds but the list does not (step 6). */
+/** The label of a value that the record holds but the list does not (brief 032, step 7). */
 export function notInListLabel(name: string): string {
   return `${name} ${notInListMark}`;
+}
+
+/** How staff see a value of the box: its name, and the mark when it is not an entry of the list. */
+export function listValueLabel(value: ListValue): string {
+  return value.inList ? value.name : notInListLabel(value.name);
 }
 
 /**
  * Whether the closed box shows the mark "(not in the list)" as its own text
  * beside the chosen name, so that a long name cannot push the mark out of
- * sight (step 6). It does while the chosen value is the marked value and
+ * sight. It does while the chosen value is not an entry of the list and
  * staff have not typed over it.
  */
 export function showsNotInListMark(
-  value: string,
-  marked: string | undefined,
+  value: ListValue | null,
   typed: boolean,
 ): boolean {
-  return !typed && marked !== undefined && value === marked;
+  return !typed && value !== null && !value.inList;
 }
 
-/** The text of the search that tells whether the record's value is in the list: the value, cut to 100 characters (step 6). */
-export function heldSearchText(held: string): string {
-  return held.slice(0, 100);
+/** A choice of the box: an entry, a value of the record, or the choice that adds the typed text (brief 032, step 4). */
+export type BoxChoice =
+  { kind: "value"; value: ListValue } | { kind: "add"; name: string };
+
+/** The choice of a value. */
+export function valueChoice(value: ListValue): BoxChoice {
+  return { kind: "value", value };
 }
 
-/** Whether an entry has the name `held`, without regard to letter case (step 6). */
-export function listHasName(
-  entries: readonly CatalogueEntry[],
-  held: string,
-): boolean {
-  const wanted = held.toLowerCase();
-  return entries.some((entry) => entry.name.toLowerCase() === wanted);
+/** Whether two choices are the same: the same value, or both the choice "Add". */
+export function sameChoice(a: BoxChoice, b: BoxChoice): boolean {
+  if (a.kind === "add" || b.kind === "add") {
+    return a.kind === b.kind;
+  }
+  return a.value.id === b.value.id;
+}
+
+/** The label of a choice in the open list. */
+export function choiceLabel(choice: BoxChoice): string {
+  return choice.kind === "add"
+    ? `Add "${choice.name}"`
+    : listValueLabel(choice.value);
 }
 
 /**
- * The record's value that the box marks "(not in the list)", or `undefined`.
- * A failed search marks nothing: the value stays selected under its own name,
- * and saving keeps it, because the backend accepts the value that the record
- * holds (part 3, rule 5).
+ * The name that the choice "Add" would add for the typed text `text`, or
+ * `undefined` when the list offers no such choice. The list offers it once
+ * the answer for this very text has arrived and none of its entries has the
+ * typed name, without regard to letter case (brief 032, step 4). The
+ * backend still refuses a name that the list holds.
  */
-export function markedHeldValue(
-  held: string,
-  outcome: Outcome<CatalogueListPage>,
-): string | undefined {
-  if (!outcome.ok || listHasName(outcome.data.entries, held)) {
+export function nameToAdd(view: BoxView, text: string): string | undefined {
+  const name = text.trim();
+  if (
+    name === "" ||
+    (view.kind !== "entries" && view.kind !== "message") ||
+    view.text !== text
+  ) {
     return undefined;
   }
-  return held;
+  const wanted = name.toLowerCase();
+  if (
+    view.kind === "entries" &&
+    view.entries.some((entry) => entry.name.toLowerCase() === wanted)
+  ) {
+    return undefined;
+  }
+  return name;
 }
 
 /**
- * The choices of the box: the names of the matching entries, and the marked
- * value of the record first, while staff have not typed a search, so that
- * they can choose it again as on a list (brief 014, step 1).
+ * The choices of the open list: the record's values that are not in the
+ * list first, while staff have not typed a search, so that they can choose
+ * them again (brief 014, step 1); then the matching entries; then the choice
+ * "Add "{text}"" when `nameToAdd` gives one.
  */
 export function boxChoices(
-  names: readonly string[],
-  marked: string | undefined,
+  view: BoxView,
   text: string,
-): string[] {
-  if (marked === undefined || text.trim() !== "" || names.includes(marked)) {
-    return [...names];
+  held: readonly ListValue[],
+): BoxChoice[] {
+  const entries: ListValue[] =
+    view.kind === "entries"
+      ? view.entries.map((entry) => ({ ...entry, inList: true }))
+      : [];
+  const notInList =
+    text.trim() === ""
+      ? held.filter(
+          (value) =>
+            !value.inList && !entries.some((entry) => entry.id === value.id),
+        )
+      : [];
+  const choices = [...notInList, ...entries].map(valueChoice);
+  const name = nameToAdd(view, text);
+  return name === undefined ? choices : [...choices, { kind: "add", name }];
+}
+
+/**
+ * What the box shows under itself after the answer to "Add" (brief 032,
+ * step 4, and part 5):
+ * - `added`: the new entry, which the box selects.
+ * - `in-list`: the list already holds the name. The backend's detail is
+ *   "{name} is already in the list."
+ * - `failed`: any other failure, including no usable answer, after which
+ *   Koha may hold the entry. Choosing "Add" again either adds it or gives
+ *   `in-list`, so staff cannot create a duplicate.
+ */
+export type AddView =
+  | { kind: "added"; value: ListValue }
+  | { kind: "in-list"; text: string }
+  | { kind: "failed"; text: string };
+
+export function inListText(name: string): string {
+  return `${name} is already in the list.`;
+}
+
+export function notAddedText(name: string): string {
+  return `${name} could not be added. Try again.`;
+}
+
+export function addView(
+  name: string,
+  outcome: Outcome<CatalogueEntry>,
+): AddView {
+  if (outcome.ok) {
+    return { kind: "added", value: { ...outcome.data, inList: true } };
   }
-  return [marked, ...names];
+  const { failure } = outcome;
+  if (
+    failure.kind === "problem" &&
+    failure.code === "catalogue_lists.name_in_use"
+  ) {
+    return { kind: "in-list", text: failure.detail ?? inListText(name) };
+  }
+  return { kind: "failed", text: notAddedText(name) };
 }

@@ -48,6 +48,13 @@ internal sealed class TestKohaVendors(HttpClient client) : IAsyncDisposable
         return response.StatusCode == HttpStatusCode.OK;
     }
 
+    /// <summary>Deletes a vendor without the application, as a removal in Koha itself would.</summary>
+    public async Task DeleteAsync(string vendorId)
+    {
+        using var response = await client.DeleteAsync($"acquisitions/vendors/{vendorId}", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
     /// <summary>
     /// Deletes every recorded vendor, also after one deletion failed, and then reports every vendor that is left. A
     /// vendor that the check removed itself answers 404, which is not a failure.

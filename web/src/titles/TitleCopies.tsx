@@ -19,6 +19,7 @@ import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { saveBlockedReason, shownProblems } from "@/lib/saveButton";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody } from "@/components/ui/table";
+import type { ListValue } from "@/catalogueLists/answers";
 import type { Copy } from "./answers";
 import { CopyListRow } from "./CopyListRow";
 import {
@@ -29,7 +30,13 @@ import {
   removeCopyQuestion,
   type CopyRemovalView,
 } from "./editTitle";
-import { addCopy, deleteCopy } from "./titleApi";
+import {
+  lostChangeMayNotHaveBeenSavedText,
+  lostChangeView,
+  markLostQuestion,
+  type LostChangeView,
+} from "./lostCopy";
+import { addCopy, deleteCopy, markCopyFound, markCopyLost } from "./titleApi";
 import {
   addCopyView,
   copyCell,
@@ -54,6 +61,8 @@ const copyColumns: TableColumn[] = [
   { key: "barcode", header: "Barcode" },
   { key: "shelfMark", header: "Shelf mark" },
   { key: "source", header: "Source" },
+  // Brief 031, part 2, step 1.
+  { key: "price", header: "Price", className: "text-right" },
   // Brief 027, part 2, step 1.
   { key: "status", header: "Status" },
   {
@@ -62,6 +71,9 @@ const copyColumns: TableColumn[] = [
     className: "text-right",
   },
   { key: "lastCheckout", header: "Last checkout" },
+  // Brief 034, part 2, step 6.
+  { key: "dateAdded", header: "Added" },
+  { key: "lastModified", header: "Last modified" },
   {
     key: "actions",
     header: <span className="sr-only">Actions</span>,
@@ -72,8 +84,9 @@ const copyColumns: TableColumn[] = [
  * The section "Copies" of the title's page: the form "Add a copy" and, below
  * it, the list of copies (brief 013, part 2, step 10, and brief 019, part 2,
  * step 11). Each row has "Edit"
- * and "Remove" (brief 014, part 2, steps 4 and 5). `copies` is `undefined`
- * until the title has loaded.
+ * and "Remove" (brief 014, part 2, steps 4 and 5), and "Mark lost" or "Found"
+ * (brief 031, part 2, steps 2 to 4). `copies` is `undefined` until the title
+ * has loaded.
  */
 export function TitleCopies({
   titleId,
@@ -95,6 +108,38 @@ export function TitleCopies({
   const [removing, setRemoving] = useState(false);
   // Set at once, so that one press is one request (FE-007).
   const removingNow = useRef(false);
+  // The copy that staff chose to mark lost, while the question shows.
+  const [toMarkLost, setToMarkLost] = useState<Copy | undefined>();
+  const [lostChange, setLostChange] = useState<LostChangeView>({
+    kind: "none",
+  });
+  // What is being sent, while "Mark lost" or "Found" waits for its answer.
+  const [changingLost, setChangingLost] = useState<
+    "mark-lost" | "found" | undefined
+  >();
+  // Set at once, so that one press is one request (FE-007).
+  const changingLostNow = useRef(false);
+
+  /**
+   * Marks the copy lost or found (brief 031, part 2, steps 2 to 4). After
+   * every answer the list reloads, so that it shows the copy as Koha holds it.
+   */
+  async function changeLost(copy: Copy, change: "mark-lost" | "found") {
+    if (changingLostNow.current) {
+      return;
+    }
+    changingLostNow.current = true;
+    setChangingLost(change);
+    setLostChange({ kind: "none" });
+    const outcome =
+      change === "mark-lost"
+        ? await markCopyLost(titleId, copy.id)
+        : await markCopyFound(titleId, copy.id);
+    changingLostNow.current = false;
+    setChangingLost(undefined);
+    setLostChange(lostChangeView(outcome));
+    onCopiesChanged();
+  }
 
   async function remove(copy: Copy) {
     if (removingNow.current) {
@@ -146,6 +191,12 @@ export function TitleCopies({
                   setToRemove(copy);
                 }
               }}
+              onMarkLost={() => {
+                if (!changingLostNow.current) {
+                  setToMarkLost(copy);
+                }
+              }}
+              onFound={() => void changeLost(copy, "found")}
             />
           ))}
         </TableBody>
@@ -168,6 +219,15 @@ export function TitleCopies({
       )}
       <CopyRemovalPanel view={removal} />
       {list}
+      {/* Under the list (brief 031, part 2, step 4). */}
+      {changingLost !== undefined && (
+        <p role="status" className="text-muted-foreground">
+          {changingLost === "mark-lost"
+            ? "Marking the copy as lost…"
+            : "Marking the copy as found…"}
+        </p>
+      )}
+      <LostChangePanel view={lostChange} />
       <Dialog
         open={toRemove !== undefined}
         onOpenChange={(open) => {
@@ -201,6 +261,38 @@ export function TitleCopies({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog
+        open={toMarkLost !== undefined}
+        onOpenChange={(open) => {
+          if (!open) {
+            setToMarkLost(undefined);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {markLostQuestion(copyCell(toMarkLost?.barcode ?? null))}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              onClick={() => {
+                const copy = toMarkLost;
+                setToMarkLost(undefined);
+                if (copy !== undefined) {
+                  void changeLost(copy, "mark-lost");
+                }
+              }}
+            >
+              Mark lost
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
@@ -228,13 +320,33 @@ export function CopyRemovalPanel({ view }: { view: CopyRemovalView }) {
   }
 }
 
-type CopyField = "barcode" | "shelfMark";
+/** What the last "Mark lost" or "Found" left under the list (brief 031, part 2, step 4). */
+export function LostChangePanel({ view }: { view: LostChangeView }) {
+  switch (view.kind) {
+    case "none":
+      return null;
+    case "refused":
+      return <FailureAlert failure={view.failure} />;
+    case "unknown":
+      return (
+        <FailureAlert failure={view.failure}>
+          <AlertDescription>
+            {lostChangeMayNotHaveBeenSavedText}
+          </AlertDescription>
+        </FailureAlert>
+      );
+  }
+}
+
+type CopyField = "barcode" | "shelfMark" | "price";
 
 /**
  * The form "Add a copy" (brief 013, part 2, step 10), with the Source box of
- * brief 026, part 2, step 8. After a copy is added, Barcode and Shelf mark
- * empty, and the form keeps the chosen source, so that staff can scan the
- * next copy at once.
+ * brief 026, part 2, step 8, which can add a source (brief 032, part 2,
+ * step 4), and the Price field of brief 031, part 2,
+ * step 1. After a copy is added, Barcode and Shelf mark empty, and the form
+ * keeps the chosen source and the price, so that staff can scan the next copy
+ * of the same purchase at once.
  */
 function AddCopyForm({
   titleId,
@@ -245,11 +357,12 @@ function AddCopyForm({
 }) {
   const headingId = useId();
   const formId = useId();
-  const [values, setValues] = useState({
-    barcode: "",
-    shelfMark: "",
-    source: "",
-  });
+  const [values, setValues] = useState<{
+    barcode: string;
+    shelfMark: string;
+    source: ListValue | null;
+    price: string;
+  }>({ barcode: "", shelfMark: "", source: null, price: "" });
   // The fields that staff have changed, which show their messages (FE-007).
   const [changedByStaff, setChangedByStaff] = useState<ReadonlySet<CopyField>>(
     () => new Set(),
@@ -262,7 +375,11 @@ function AddCopyForm({
   // Set at once, so that one press is one request (FE-007).
   const sendingNow = useRef(false);
 
-  const allProblems = copyProblems(values.barcode, values.shelfMark);
+  const allProblems = copyProblems(
+    values.barcode,
+    values.shelfMark,
+    values.price,
+  );
   const blockedReason = saveBlockedReason({ kind: "add" }, allProblems);
   const problems = shownProblems(allProblems, changedByStaff, { kind: "add" });
   const blockedLineId = `${formId}-blocked`;
@@ -282,7 +399,12 @@ function AddCopyForm({
     setView({ kind: "none" });
     const outcome = await addCopy(
       titleId,
-      newCopyRequest(values.barcode, values.shelfMark, values.source),
+      newCopyRequest(
+        values.barcode,
+        values.shelfMark,
+        values.source,
+        values.price,
+      ),
     );
     sendingNow.current = false;
     setSending(false);
@@ -290,12 +412,13 @@ function AddCopyForm({
     const next = addCopyView(outcome);
     setView(next);
     if (next.kind === "added") {
-      // Barcode and Shelf mark empty, the source stays, and Barcode keeps
-      // the focus for the next copy.
+      // Barcode and Shelf mark empty, the source and the price stay, and
+      // Barcode keeps the focus for the next copy.
       setValues((current) => ({
         barcode: "",
         shelfMark: "",
         source: current.source,
+        price: current.price,
       }));
       setChangedByStaff(new Set());
       controls.current.barcode?.focus();
@@ -326,6 +449,7 @@ function AddCopyForm({
           id={id}
           type="text"
           autoComplete="off"
+          inputMode={name === "price" ? "decimal" : undefined}
           value={values[name]}
           // While a request runs, the field keeps what was sent.
           readOnly={sending}
@@ -361,7 +485,7 @@ function AddCopyForm({
         noValidate
         aria-labelledby={headingId}
         onSubmit={(event) => void submit(event)}
-        className="grid grid-cols-[320px_minmax(190px,1fr)_minmax(190px,1fr)_auto_auto] items-start gap-x-3 gap-y-1.5"
+        className="grid grid-cols-[320px_minmax(190px,1fr)_minmax(190px,1fr)_minmax(120px,160px)_auto_auto] items-start gap-x-3 gap-y-1.5"
       >
         {field("barcode", "Barcode")}
         {field("shelfMark", "Shelf mark")}
@@ -371,9 +495,9 @@ function AddCopyForm({
             list="sources"
             value={values.source}
             readOnly={sending}
-            onChange={(name) => {
+            onChange={(source) => {
               if (!sendingNow.current) {
-                setValues((current) => ({ ...current, source: name }));
+                setValues((current) => ({ ...current, source }));
               }
             }}
             input={{
@@ -385,6 +509,7 @@ function AddCopyForm({
             }}
           />
         </div>
+        {field("price", "Price")}
         {/* The label's height, so that the button lines up with the fields. */}
         <Button
           type="submit"

@@ -117,7 +117,8 @@ public sealed class GetPatronFinesUseCaseTests
                 grace,
                 chargePeriod,
                 chargeAtStart,
-                decimal.Parse(cap, CultureInfo.InvariantCulture))),
+                decimal.Parse(cap, CultureInfo.InvariantCulture),
+                CapToPrice: false)),
             IncludeGrace = FinesGatewayResult<bool>.Read(includeGrace),
         };
 
@@ -126,6 +127,38 @@ public sealed class GetPatronFinesUseCaseTests
         var book = Assert.Single(result.Value!.LateBooks);
         Assert.Equal(10, book.DaysLate);
         Assert.Equal(decimal.Parse(expected, CultureInfo.InvariantCulture), book.EstimatedFine);
+    }
+
+    /// <remarks>10 days late at 0.50 a day is 5.00 before any limit.</remarks>
+    [Theory]
+    [InlineData(true, "0", "3.00", "3.00")]
+    [InlineData(true, "0", "4.99", "4.99")]
+    [InlineData(true, "0", "5.00", "5.00")]
+    [InlineData(true, "0", "10.00", "5.00")]
+    [InlineData(true, "0", null, "5.00")]
+    [InlineData(false, "0", "3.00", "5.00")]
+    [InlineData(true, "4", "3.00", "3.00")]
+    [InlineData(true, "2", "3.00", "2.00")]
+    public async Task Rule_031_6_the_estimate_is_at_most_the_copys_price_when_the_rule_says_so(
+        bool capToPrice,
+        string cap,
+        string? price,
+        string expected)
+    {
+        var estimates = new FakeFineEstimateGateway
+        {
+            Rules = FinesGatewayResult<OverdueFineRules>.Read(
+                new OverdueFineRules(0.5m, 0, 1, false, decimal.Parse(cap, CultureInfo.InvariantCulture), capToPrice)),
+        };
+
+        var result = await ExecuteAsync(
+            new FakePatronAccountGateway(),
+            estimates,
+            Loan("2026-12-01T23:59:00+08:00", price: price is null ? null : decimal.Parse(price, CultureInfo.InvariantCulture)));
+
+        var book = Assert.Single(result.Value!.LateBooks);
+        Assert.Equal(decimal.Parse(expected, CultureInfo.InvariantCulture), book.EstimatedFine);
+        Assert.Equal(book.EstimatedFine, result.Value.LateBooksEstimate);
     }
 
     [Fact]
@@ -180,7 +213,7 @@ public sealed class GetPatronFinesUseCaseTests
                     FinesPatrons.Categories()),
                 account,
                 new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed([])),
-                new FakeFineEstimateGateway(),
+                new LateLoanEstimator(new FakeFineEstimateGateway()),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new GetPatronFinesRequest("42"), TestContext.Current.CancellationToken);
 
@@ -188,8 +221,8 @@ public sealed class GetPatronFinesUseCaseTests
         Assert.Equal(6.5m, result.Value.Owed);
     }
 
-    private static CurrentLoan Loan(string dueAt, int itemId = 232) =>
-        LoanRecords.Loan(itemId, "2026-11-20T10:00:00+08:00", dueAt);
+    private static CurrentLoan Loan(string dueAt, int itemId = 232, decimal? price = null) =>
+        LoanRecords.Loan(itemId, "2026-11-20T10:00:00+08:00", dueAt, price: price);
 
     private static Task<ApplicationResult<PatronFinesResponse>> ExecuteAsync(
         FakePatronAccountGateway account,
@@ -206,7 +239,7 @@ public sealed class GetPatronFinesUseCaseTests
                 new FinesPatronReader(FinesPatrons.Patron(category), FinesPatrons.Categories()),
                 account,
                 new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(loans)),
-                estimates,
+                new LateLoanEstimator(estimates),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new GetPatronFinesRequest("42"), TestContext.Current.CancellationToken);
 }

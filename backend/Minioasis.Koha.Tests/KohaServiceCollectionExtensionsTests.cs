@@ -169,7 +169,7 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void Resolves_the_four_catalogue_list_gateways_to_their_koha_adapters_with_one_list_adapter_per_scope()
+    public void Resolves_each_catalogue_list_gateway_to_its_koha_adapter_with_one_adapter_per_scope_for_shared_reads()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
@@ -177,7 +177,10 @@ public sealed class KohaServiceCollectionExtensionsTests
         var search = Assert.IsType<KohaListVendorsAdapter>(scope.ServiceProvider.GetRequiredService<ISearchCatalogueListGateway>());
         Assert.Same(search, scope.ServiceProvider.GetRequiredService<IFindCatalogueEntryGateway>());
         Assert.IsType<KohaAddCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IAddCatalogueEntryGateway>());
-        Assert.IsType<KohaDeleteCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IDeleteCatalogueEntryGateway>());
+        var delete = Assert.IsType<KohaDeleteCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IDeleteCatalogueEntryGateway>());
+        Assert.Same(delete, scope.ServiceProvider.GetRequiredService<IReadCatalogueEntryGateway>());
+        Assert.IsType<KohaRenameCatalogueEntryAdapter>(scope.ServiceProvider.GetRequiredService<IRenameCatalogueEntryGateway>());
+        Assert.IsType<KohaCatalogueEntryUseAdapter>(scope.ServiceProvider.GetRequiredService<IFindCatalogueEntryUseGateway>());
     }
 
     [Fact]

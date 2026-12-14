@@ -46,6 +46,7 @@ public sealed class CopyStatusTestKohaChecks
                 {
                     Title = SubmittedField.Of($"Minioasis test Koha check of brief 027, {unique}"),
                     MaterialTypeId = SubmittedField.Of(MaterialType),
+                    NoIsbn = true,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
@@ -76,7 +77,7 @@ public sealed class CopyStatusTestKohaChecks
             .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(loan.IsSuccess, $"Expected a loan, got {loan.Error?.Definition.Code}.");
-        var today = loan.Value.CheckoutDate;
+        var today = DateOnly.FromDateTime(loan.Value.CheckoutDate.DateTime);
 
         // Rules 1 to 3 while the copy is lent.
         var lent = await GetTitleAsync(host, titleId);

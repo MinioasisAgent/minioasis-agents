@@ -1,19 +1,25 @@
 import type { components } from "@/api/generated/schema";
 
 /**
- * The API's types for the publisher list and the source list (FE-005,
- * brief 026, part 3), and the checks that an answer has the shape the pages
- * rely on. A success of another shape counts as no usable answer (brief 003,
- * part 2, step 9).
+ * The API's types for the publisher, source, series, and tag lists (FE-005,
+ * brief 026, part 3, and brief 032, part 3), and the checks that an answer
+ * has the shape the pages rely on. A success of another shape counts as no
+ * usable answer (brief 003, part 2, step 9).
  */
 
 export type CatalogueListSearch = components["schemas"]["CatalogueListSearch"];
 export type CatalogueListPage = components["schemas"]["CatalogueListPage"];
 export type CatalogueEntry = components["schemas"]["CatalogueEntry"];
 export type NewCatalogueEntry = components["schemas"]["NewCatalogueEntry"];
+/** The value that a title or a copy holds in the place of a list (brief 032, part 3, rule 5). */
+export type ListValue = components["schemas"]["ListValue"];
 
-/** The two lists that staff keep in Minioasis (brief 026, part 1). */
-export type CatalogueList = "publishers" | "sources";
+/**
+ * The four lists of the page "Catalogue lists" (brief 033, part 2, step 1),
+ * which are also the lists that a box chooses from (brief 032, part 2, steps
+ * 4 and 5).
+ */
+export type CatalogueList = "publishers" | "sources" | "series" | "tags";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,5 +41,14 @@ export function isCatalogueListPage(data: unknown): data is CatalogueListPage {
     (data.total as number) >= 0 &&
     Array.isArray(data.entries) &&
     data.entries.every(isCatalogueEntry)
+  );
+}
+
+export function isListValue(data: unknown): data is ListValue {
+  return (
+    isObject(data) &&
+    typeof data.id === "string" &&
+    typeof data.name === "string" &&
+    typeof data.inList === "boolean"
   );
 }

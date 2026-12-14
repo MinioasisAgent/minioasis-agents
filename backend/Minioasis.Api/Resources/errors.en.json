@@ -338,6 +338,18 @@
     "title": "Return refused",
     "detail": "Koha did not return the book with barcode {barcode}. Tell the maintainer."
   },
+  "history.invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request must be a JSON object."
+  },
+  "history.invalid_page": {
+    "title": "Invalid page",
+    "detail": "The page must be at least 1, and the page size from 1 to 100."
+  },
+  "history.invalid_date_range": {
+    "title": "Invalid dates",
+    "detail": "The \"from\" date must not be after the \"to\" date."
+  },
   "not_found": {
     "title": "Not found",
     "detail": "The requested resource does not exist."
@@ -382,6 +394,10 @@
     "title": "Invalid material type",
     "detail": "Choose a material type from the list."
   },
+  "titles.isbn_required": {
+    "title": "ISBN required",
+    "detail": "Type the ISBN, or tick \"This book has no ISBN\"."
+  },
   "titles.invalid_isbn": {
     "title": "Invalid ISBN",
     "detail": "The ISBN must have 13 digits, or 10 characters of which the last may be X."
@@ -398,6 +414,10 @@
     "title": "Invalid publisher",
     "detail": "Choose a publisher from the list."
   },
+  "titles.invalid_series": {
+    "title": "Invalid series",
+    "detail": "Choose a series from the list."
+  },
   "titles.invalid_subject": {
     "title": "Invalid subject",
     "detail": "The subject must have at most 255 characters."
@@ -405,6 +425,10 @@
   "titles.invalid_language": {
     "title": "Invalid language",
     "detail": "Choose a language from the list."
+  },
+  "titles.invalid_tag": {
+    "title": "Invalid tag",
+    "detail": "Choose each tag from the list, once."
   },
   "titles.invalid_binding": {
     "title": "Invalid binding",
@@ -421,6 +445,10 @@
   "titles.invalid_source": {
     "title": "Invalid source",
     "detail": "Choose a source from the list."
+  },
+  "titles.invalid_price": {
+    "title": "Invalid price",
+    "detail": "The price must be from 0.01 to 999999.99, with at most two decimals."
   },
   "titles.invalid_identifier": {
     "title": "Invalid title identifier",
@@ -581,5 +609,9 @@
   "catalogue_lists.not_found": {
     "title": "Entry not found",
     "detail": "This entry was already removed."
+  },
+  "catalogue_lists.in_use": {
+    "title": "Entry in use",
+    "detail": "Titles or copies still use {name}. Change them first."
   }
 }

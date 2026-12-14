@@ -210,7 +210,7 @@ public sealed class SearchTitlesUseCaseTests
         koha.SearchResults.Enqueue(Titles(Title(9), Title(8)));
         koha.SearchResults.Enqueue(Titles(Title(3)));
 
-        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
             new SearchTitlesRequest("", 3, 2, new TitleAdvancedSearchRequest { CopyBarcode = "000123", CopyStatus = "lost" }),
             TestContext.Current.CancellationToken);
 
@@ -228,7 +228,7 @@ public sealed class SearchTitlesUseCaseTests
     {
         var koha = new FakeTitleKoha();
 
-        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
             new SearchTitlesRequest(" ", 1, 20, new TitleAdvancedSearchRequest { Title = " ", CopyStatus = null }),
             TestContext.Current.CancellationToken);
 
@@ -243,6 +243,7 @@ public sealed class SearchTitlesUseCaseTests
         { "a copy status outside the contract", "", new TitleAdvancedSearchRequest { CopyStatus = "reserved" }, "titles.invalid_request" },
         { "a date that is not YYYY-MM-DD", "", new TitleAdvancedSearchRequest { DateAddedFrom = "20261201" }, "titles.invalid_request" },
         { "a text of 101 characters", "", new TitleAdvancedSearchRequest { Publisher = new string('a', 101) }, "titles.invalid_search" },
+        { "a tag of 101 characters", "", new TitleAdvancedSearchRequest { Tag = new string('a', 101) }, "titles.invalid_search" },
         { "dates reversed", "", new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-02", DateAddedTo = "2026-12-01" }, "titles.invalid_date_range" },
     };
 
@@ -253,7 +254,7 @@ public sealed class SearchTitlesUseCaseTests
     {
         var koha = new FakeTitleKoha();
 
-        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
             new SearchTitlesRequest(text, 1, 20, advanced),
             TestContext.Current.CancellationToken);
 
@@ -271,12 +272,79 @@ public sealed class SearchTitlesUseCaseTests
         var koha = new FakeTitleKoha();
         koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(outcome));
 
-        var result = await new SearchTitlesUseCase(koha, koha).ExecuteAsync(
+        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
             new SearchTitlesRequest("", 1, 20, new TitleAdvancedSearchRequest { Author = "Lat" }),
             TestContext.Current.CancellationToken);
 
         Assert.Equal(code, result.Error!.Definition.Code);
     }
+
+    [Fact]
+    public async Task Brief_032_each_filled_list_field_searches_its_list_for_100_entries_then_the_titles_by_their_numbers()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AdvancedAsync(koha, new TitleAdvancedSearchRequest
+        {
+            Publisher = "linking",
+            Series = "poets  little",
+            Tag = "o",
+            CopySource = "FAIR",
+            Title = "Prince",
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(
+            [
+                "searchList Publishers linking 1/100",
+                "searchList Series poets little 1/100",
+                "searchList Tags o 1/100",
+                "searchList Sources FAIR 1/100",
+                "listMaterialTypes",
+                "searchTitlesAdvanced",
+            ],
+            koha.Calls);
+        var search = Assert.Single(koha.AdvancedSearches).Search;
+        Assert.Equal(
+            [
+                (TitleListField.Publisher, "5"),
+                (TitleListField.Series, "32"),
+                (TitleListField.Tag, "41"),
+                (TitleListField.CopySource, "8"),
+            ],
+            search.ListEntries.Select(list => (list.Field, string.Join(',', list.EntryIds))));
+        Assert.Equal(TitleTextField.Title, Assert.Single(search.Texts).Field);
+    }
+
+    [Fact]
+    public async Task Brief_032_a_list_field_that_matches_no_entry_gives_no_titles_without_the_title_search()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AdvancedAsync(koha, new TitleAdvancedSearchRequest { Publisher = "linking", Tag = "nothing", CopySource = "fair" });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.False(result.Value.HasMore);
+        Assert.Empty(result.Value.Titles);
+        Assert.Equal(["searchList Publishers linking 1/100", "searchList Tags nothing 1/100"], koha.Calls);
+    }
+
+    [Theory]
+    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
+    public async Task Brief_032_a_failed_search_of_a_list_returns_its_error_without_the_title_search(ListOutcome outcome, string code)
+    {
+        var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
+
+        var result = await AdvancedAsync(koha, new TitleAdvancedSearchRequest { Series = "poets" });
+
+        Assert.Equal((code, TitleOperationNames.Search), (result.Error?.Definition.Code, result.Error?.Operation));
+        Assert.Equal(["searchList Series poets 1/100"], koha.Calls);
+    }
+
+    private static Task<ApplicationResult<TitleSearchResponse>> AdvancedAsync(FakeTitleKoha koha, TitleAdvancedSearchRequest advanced) =>
+        new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(new SearchTitlesRequest("", 1, 20, advanced), TestContext.Current.CancellationToken);
 
     private static FoundTitle Title(int id) => new(FakeTitleKoha.Title(id), $"T{id}", null, null, "BK", Copies(1), Modified);
 
@@ -285,5 +353,5 @@ public sealed class SearchTitlesUseCaseTests
     private static ListGatewayResult<FoundTitle> Titles(params FoundTitle[] titles) => ListGatewayResult<FoundTitle>.Listed(titles);
 
     private static Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(FakeTitleKoha koha, string? text, int page, int pageSize) =>
-        new SearchTitlesUseCase(koha, koha).ExecuteAsync(new SearchTitlesRequest(text, page, pageSize), TestContext.Current.CancellationToken);
+        new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(new SearchTitlesRequest(text, page, pageSize), TestContext.Current.CancellationToken);
 }

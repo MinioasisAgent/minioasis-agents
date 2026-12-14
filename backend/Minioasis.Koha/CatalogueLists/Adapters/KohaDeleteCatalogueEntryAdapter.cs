@@ -13,15 +13,15 @@ using Minioasis.Koha.Shared.Options;
 namespace Minioasis.Koha.CatalogueLists.Adapters;
 
 /// <summary>
-/// Reads a vendor (<c>getVendor</c>) and deletes it (<c>deleteVendor</c>), and translates Koha's answers into outcomes
-/// (brief 026, rules 4 and 7; ER-010). The delete is sent one time and is never repeated (EX-010). Koha answered 204
-/// to a delete, and 404 to a second delete of the same vendor (test Koha, 26.11, 2026-12-11). Logs hold the vendor's
-/// number, which brief 026, part 3, allows.
+/// Reads a vendor (<c>getVendor</c>) before it is renamed or removed, and deletes it (<c>deleteVendor</c>), and
+/// translates Koha's answers into outcomes (brief 026, rules 4 and 7; brief 033, part 3; ER-010). The delete is sent
+/// one time and is never repeated (EX-010). Koha answered 204 to a delete, and 404 to a second delete of the same
+/// vendor (test Koha, 26.11, 2026-12-11). Logs hold the vendor's number, which brief 026, part 3, allows.
 /// </summary>
 internal sealed partial class KohaDeleteCatalogueEntryAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
-    ILogger<KohaDeleteCatalogueEntryAdapter> logger) : IDeleteCatalogueEntryGateway
+    ILogger<KohaDeleteCatalogueEntryAdapter> logger) : IReadCatalogueEntryGateway, IDeleteCatalogueEntryGateway
 {
     public async Task<ReadCatalogueEntryGatewayResult> ReadCatalogueEntryAsync(
         CatalogueEntryId entryId,
@@ -32,8 +32,8 @@ internal sealed partial class KohaDeleteCatalogueEntryAdapter(
         try
         {
             var vendor = await CreateClient().GetVendorAsync(entryId.Value, cancellationToken);
-            return vendor.Id == entryId.Value
-                ? ReadCatalogueEntryGatewayResult.Found(KohaVendorTypes.ListOf(vendor.Type))
+            return vendor.Id == entryId.Value && vendor.Name is { } name
+                ? ReadCatalogueEntryGatewayResult.Found(KohaVendorTypes.ListOf(vendor.Type), name)
                 : ReadFailed(ReadCatalogueEntryOutcome.InvalidResponse, entryId, statusCode: 200);
         }
         catch (KohaServiceException exception)

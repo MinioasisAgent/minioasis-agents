@@ -1,4 +1,5 @@
 import type { components } from "@/api/generated/schema";
+import { isListValue } from "@/catalogueLists/answers";
 
 /**
  * The API's types for titles and copies (FE-005), and the checks that an
@@ -31,6 +32,10 @@ function isTextOrNull(value: unknown): value is string | null {
 
 function isCount(value: unknown): value is number {
   return Number.isInteger(value);
+}
+
+function isListValueOrNull(value: unknown): boolean {
+  return value === null || isListValue(value);
 }
 
 function isId(value: unknown): value is string {
@@ -82,18 +87,19 @@ export function isTitleSearchResult(data: unknown): data is TitleSearchResult {
   );
 }
 
-/** The answer to addCopy: the copy without its status and checkouts. */
+/** The answer to addCopy: the copy without its status and checkouts, with its price (brief 031). */
 export function isAddedCopy(data: unknown): data is AddedCopy {
   return (
     isObject(data) &&
     isId(data.id) &&
     isTextOrNull(data.barcode) &&
     isTextOrNull(data.shelfMark) &&
-    isTextOrNull(data.source)
+    isListValueOrNull(data.source) &&
+    (typeof data.price === "number" || data.price === null)
   );
 }
 
-/** A copy as getTitle lists it, with its status and checkouts (brief 027). */
+/** A copy as getTitle lists it, with its status and checkouts (brief 027) and its timestamps (brief 034). */
 function isCopy(data: unknown): data is Copy {
   return (
     isObject(data) &&
@@ -101,6 +107,8 @@ function isCopy(data: unknown): data is Copy {
     data.status.every((code) => typeof code === "string") &&
     isCount(data.checkoutCount) &&
     isTextOrNull(data.lastCheckout) &&
+    isTextOrNull(data.dateAdded) &&
+    isTextOrNull(data.lastModified) &&
     isAddedCopy(data)
   );
 }
@@ -114,10 +122,15 @@ export function isTitleRecord(data: unknown): data is TitleRecord {
     isTextOrNull(data.isbn) &&
     isTextOrNull(data.classMark) &&
     isTextOrNull(data.author) &&
-    isTextOrNull(data.publisher) &&
+    isListValueOrNull(data.publisher) &&
+    isListValueOrNull(data.series) &&
     isTextOrNull(data.subject) &&
-    (data.language === null || isCodeAndName(data.language)) &&
+    Array.isArray(data.languages) &&
+    data.languages.every(isCodeAndName) &&
+    Array.isArray(data.tags) &&
+    data.tags.every(isListValue) &&
     isTextOrNull(data.binding) &&
+    isTextOrNull(data.dateAdded) &&
     isTextOrNull(data.lastModified) &&
     isCount(data.checkoutCount) &&
     isTextOrNull(data.lastCheckout) &&

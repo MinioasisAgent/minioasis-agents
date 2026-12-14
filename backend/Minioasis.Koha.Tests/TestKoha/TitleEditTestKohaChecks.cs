@@ -63,9 +63,10 @@ public sealed class TitleEditTestKohaChecks
             Title = SubmittedField.Of($"光之書：新版 {unique}"),
             MaterialTypeId = SubmittedField.Of(MaterialType),
             Isbn = SubmittedField.Of("957-08-1234-x"),
+            NoIsbn = false,
             Author = SubmittedField.Of("羅智成 編"),
             Subject = SubmittedField.Of("詩"),
-            LanguageId = SubmittedField.Of("eng"),
+            LanguageIds = SubmittedTextList.Of(["eng"]),
         });
         Assert.True(updated.IsSuccess, updated.Error?.Definition.Code);
 
@@ -83,7 +84,7 @@ public sealed class TitleEditTestKohaChecks
         var title = await GetTitleAsync(host, titleId);
         Assert.Equal(
             ($"光之書：新版 {unique}", "957081234X", null, "羅智成 編", null, "詩", "eng", null),
-            (title.Title, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.Language?.Id, title.Binding));
+            (title.Title, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, Assert.Single(title.Languages).Id, title.Binding));
     }
 
     [Fact]
@@ -108,6 +109,7 @@ public sealed class TitleEditTestKohaChecks
         {
             Title = SubmittedField.Of($"Minioasis test Koha check of brief 014, item types, {unique}"),
             MaterialTypeId = SubmittedField.Of(MaterialType),
+            NoIsbn = true,
         });
 
         Assert.True(updated.IsSuccess, updated.Error?.Definition.Code);
@@ -227,6 +229,7 @@ public sealed class TitleEditTestKohaChecks
                 {
                     Title = SubmittedField.Of($"Minioasis test Koha check of brief 014, {name}, {TestKohaTitles.UniqueBarcode()}"),
                     MaterialTypeId = SubmittedField.Of(MaterialType),
+                    NoIsbn = true,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

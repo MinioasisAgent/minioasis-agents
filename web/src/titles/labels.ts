@@ -10,7 +10,9 @@ export const titleFieldLabels = {
   classMark: "Class mark",
   author: "Author",
   publisher: "Publisher",
+  series: "Series",
   subject: "Subject",
-  language: "Language",
+  languages: "Languages",
+  tags: "Tags",
   binding: "Binding",
 } as const;

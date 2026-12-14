@@ -23,6 +23,7 @@ test.each([
   ["/catalogue-lists", ">Catalogue lists</h1>"],
   ["/titles", ">Titles</h1>"],
   ["/ready-for-pickup", ">Ready for pickup</h1>"],
+  ["/history", ">History</h1>"],
 ])("%s shows its page (brief 015, part 2, step 5)", (path, heading) => {
   expect(pageAt(path)).toContain(heading);
 });

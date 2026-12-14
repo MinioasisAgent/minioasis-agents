@@ -19,5 +19,9 @@ public sealed record AddCopyRequest(string? Id)
 
     public SubmittedField ShelfMark { get; init; } = SubmittedField.Absent;
 
-    public SubmittedField Source { get; init; } = SubmittedField.Absent;
+    /// <summary>The number of an entry of the source list, or the value that the copy holds (brief 032, rule 3).</summary>
+    public SubmittedField SourceId { get; init; } = SubmittedField.Absent;
+
+    /// <summary>The price of the copy (brief 031, rule 1).</summary>
+    public SubmittedNumber Price { get; init; } = SubmittedNumber.Absent;
 }

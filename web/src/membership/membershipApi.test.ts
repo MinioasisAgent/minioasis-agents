@@ -152,10 +152,11 @@ describe("the facts of the dialog Terminate (brief 030, step 8)", () => {
     bibliographicRecordId: "1",
     barcode: "MO-1",
     title: "A",
-    checkoutDate: "2026-12-01",
+    checkoutDate: "2026-12-01T10:00:00+08:00",
     dueDate: "2026-12-15",
     overdue: false,
     renewals: 0,
+    lost: false,
   };
   const reservation = {
     id: "5",

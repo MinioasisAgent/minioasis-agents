@@ -20,10 +20,11 @@ const loan: Loan = {
   bibliographicRecordId: "233",
   barcode: "MO-0001",
   title: "The Little Prince",
-  checkoutDate: "2026-12-09",
+  checkoutDate: "2026-12-09T10:15:00+08:00",
   dueDate: "2026-12-23",
   overdue: false,
   renewals: 1,
+  lost: false,
 };
 
 const problem = (status: number, code: string): Failure => ({
@@ -144,17 +145,18 @@ describe("Books on loan", () => {
     expect(nextLoans(failed, { kind: "load-started" })).toEqual(loadingLoans);
   });
 
-  test("numbers the rows from 1 in the order of the answer, with dates as the API gives them", () => {
+  test("numbers the rows from 1 in the order of the answer, with the due date as the API gives it and the checkout date with its time in Koha's offset (brief 034, step 6)", () => {
     const later = {
       ...loan,
       itemId: "7",
       bibliographicRecordId: null,
       title: "Animal Farm",
       barcode: "MO-0002",
-      checkoutDate: "2026-11-01",
+      checkoutDate: "2026-11-01T23:30:00+08:00",
       dueDate: "2026-11-15",
       overdue: true,
       renewals: 0,
+      lost: false,
     };
 
     expect(loanRows([loan, later], 2)).toEqual([
@@ -164,10 +166,9 @@ describe("Books on loan", () => {
         number: 1,
         title: "The Little Prince",
         barcode: "MO-0001",
-        checkoutDate: "2026-12-09",
+        checkoutDate: "2026-12-09 10:15",
         dueDate: "2026-12-23",
         renewals: "1 of 2",
-        overdue: false,
         state: "On loan",
         loan,
       },
@@ -177,10 +178,9 @@ describe("Books on loan", () => {
         number: 2,
         title: "Animal Farm",
         barcode: "MO-0002",
-        checkoutDate: "2026-11-01",
+        checkoutDate: "2026-11-01 23:30",
         dueDate: "2026-11-15",
         renewals: "0 of 2",
-        overdue: true,
         state: "Overdue",
         loan: later,
       },
@@ -194,6 +194,11 @@ describe("Books on loan", () => {
       title: dash,
       barcode: dash,
     });
+  });
+
+  test("a late loan whose copy counts as lost shows Lost in place of Overdue (brief 031, part 2, step 5)", () => {
+    const [row] = loanRows([{ ...loan, overdue: true, lost: true }], 2);
+    expect(row?.state).toBe("Lost");
   });
 
   test("takes the state from the API's overdue flag, whatever the dates say", () => {
@@ -220,5 +225,6 @@ describe("the answers of the contract", () => {
   test("a list without the patron type's renewal limit, or a loan without its renewals, is no usable answer", () => {
     expect(isPatronLoans({ loans: [loan] })).toBe(false);
     expect(isLoan({ ...loan, renewals: undefined })).toBe(false);
+    expect(isLoan({ ...loan, lost: undefined })).toBe(false);
   });
 });

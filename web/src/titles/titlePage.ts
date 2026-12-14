@@ -1,10 +1,14 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { formatAmount } from "@/fines/fines";
 import { formatCount } from "@/lib/paging";
+import type { ListValue } from "@/catalogueLists/answers";
+import { listValueLabel } from "@/catalogueLists/catalogueBox";
 import { dash } from "@/patrons/display";
 import type { AddedCopy, Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
-import { lastCheckoutText, lastModifiedText } from "./usage";
+import { dateTimeText } from "@/lib/dateTime";
+import { lastCheckoutText } from "./usage";
 import { titleFieldLabels } from "./labels";
 
 /**
@@ -75,9 +79,14 @@ export const titleLabels = [
   titleFieldLabels.classMark,
   titleFieldLabels.author,
   titleFieldLabels.publisher,
+  // Brief 032, part 2, step 6.
+  titleFieldLabels.series,
   titleFieldLabels.subject,
-  titleFieldLabels.language,
+  titleFieldLabels.languages,
+  titleFieldLabels.tags,
   titleFieldLabels.binding,
+  // Brief 034, part 2, step 6.
+  "Added",
   // Brief 027, part 2, step 2.
   "Last modified",
   "Checkouts",
@@ -86,6 +95,15 @@ export const titleLabels = [
 
 const shown = (value: string | null | undefined) =>
   value === null || value === undefined || value === "" ? dash : value;
+
+/**
+ * A list's value, or several joined with ", ", with "(not in the list)"
+ * after a value that is not an entry of its list (brief 032, part 2, steps 6
+ * and 7).
+ */
+export function listValuesText(values: readonly ListValue[]): string {
+  return shown(values.map(listValueLabel).join(", "));
+}
 
 /** The name of a binding of rule 5, or the value as Koha holds it. */
 function bindingName(binding: string | null): string {
@@ -102,11 +120,14 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
     shown(title.isbn),
     shown(title.classMark),
     shown(title.author),
-    shown(title.publisher),
+    listValuesText(title.publisher === null ? [] : [title.publisher]),
+    listValuesText(title.series === null ? [] : [title.series]),
     shown(title.subject),
-    shown(title.language?.name),
+    shown(title.languages.map((language) => language.name).join(", ")),
+    listValuesText(title.tags),
     bindingName(title.binding),
-    lastModifiedText(title.lastModified),
+    shown(title.dateAdded),
+    dateTimeText(title.lastModified),
     formatCount(title.checkoutCount),
     lastCheckoutText(title.lastCheckout),
   ];
@@ -116,9 +137,24 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
   }));
 }
 
+/** A copy's source as the list "Copies" shows it. */
+export function sourceCell(source: ListValue | null): string {
+  return listValuesText(source === null ? [] : [source]);
+}
+
 /** A copy's barcode or shelf mark as the list "Copies" shows it. */
 export function copyCell(value: Copy["barcode"]): string {
   return shown(value);
+}
+
+/** A copy's price as the list "Copies" shows it, with two decimals, or a dash when it has none (brief 031, part 2, step 1). */
+export function priceCell(price: number | null): string {
+  return price === null ? dash : formatAmount(price);
+}
+
+/** A copy's price in its edit row, or the empty string when it has none (brief 031, part 2, step 1). */
+export function priceFieldValue(price: number | null): string {
+  return price === null ? "" : formatAmount(price);
 }
 
 /** The text that follows a server failure or no usable answer to "Add copy" (step 10). */

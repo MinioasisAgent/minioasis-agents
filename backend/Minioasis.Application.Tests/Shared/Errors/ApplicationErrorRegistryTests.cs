@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_030()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_034()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -76,6 +76,9 @@ public sealed class ApplicationErrorRegistryTests
             ["fines.invalid_request"] = ApplicationErrorCategory.Validation,
             ["fines.nothing_owed"] = ApplicationErrorCategory.Conflict,
             ["fines.unapplied_credit"] = ApplicationErrorCategory.Conflict,
+            ["history.invalid_date_range"] = ApplicationErrorCategory.Validation,
+            ["history.invalid_page"] = ApplicationErrorCategory.Validation,
+            ["history.invalid_request"] = ApplicationErrorCategory.Validation,
             ["items.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["items.not_found"] = ApplicationErrorCategory.NotFound,
             ["koha.authentication_failed"] = ApplicationErrorCategory.DependencyAuthenticationFailed,
@@ -176,6 +179,7 @@ public sealed class ApplicationErrorRegistryTests
             ["catalogue_lists.name_in_use"] = ApplicationErrorCategory.Conflict,
             ["catalogue_lists.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["catalogue_lists.not_found"] = ApplicationErrorCategory.NotFound,
+            ["catalogue_lists.in_use"] = ApplicationErrorCategory.Conflict,
             ["returns.book_not_found"] = ApplicationErrorCategory.NotFound,
             ["returns.invalid_barcode"] = ApplicationErrorCategory.Validation,
             ["returns.invalid_request"] = ApplicationErrorCategory.Validation,
@@ -197,6 +201,9 @@ public sealed class ApplicationErrorRegistryTests
             ["titles.invalid_copy_identifier"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_identifier"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_isbn"] = ApplicationErrorCategory.Validation,
+            ["titles.isbn_required"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_series"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_tag"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_language"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_material_type"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_page"] = ApplicationErrorCategory.Validation,
@@ -206,6 +213,7 @@ public sealed class ApplicationErrorRegistryTests
             ["titles.invalid_date_range"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_shelf_mark"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_source"] = ApplicationErrorCategory.Validation,
+            ["titles.invalid_price"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_subject"] = ApplicationErrorCategory.Validation,
             ["titles.invalid_title"] = ApplicationErrorCategory.Validation,
             ["titles.not_found"] = ApplicationErrorCategory.NotFound,

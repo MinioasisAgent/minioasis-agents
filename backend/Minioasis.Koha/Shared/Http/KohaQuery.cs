@@ -26,6 +26,19 @@ internal static class KohaQuery
     }
 
     /// <summary>
+    /// A <c>-regexp</c> condition that a title's <c>collection_title</c>, which holds its tags' numbers joined with
+    /// <c>" | "</c>, holds one of <paramref name="numbers"/> as a whole number between separators (brief 032,
+    /// decision 4). The title search and the use check of a tag (brief 033, part 3) both use it.
+    /// </summary>
+    public static JsonObject HoldsTag(IEnumerable<int> numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+
+        var alternatives = string.Join('|', numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)));
+        return new JsonObject { ["-regexp"] = $"(^| [|] )({alternatives})( [|] |$)" };
+    }
+
+    /// <summary>
     /// A condition that a date is from <see cref="SearchDateRange.From"/> to <see cref="SearchDateRange.To"/>, both
     /// included, with <c>&gt;=</c> and <c>&lt;=</c> on the dates written as <c>YYYY-MM-DD</c> (brief 025, rule 2). A date
     /// that is absent gives no comparison. Koha compares a plain date column such as <c>date_enrolled</c> or

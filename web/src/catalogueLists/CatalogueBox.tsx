@@ -1,24 +1,42 @@
-import { useEffect, useId, useState, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Combobox } from "@base-ui/react/combobox";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import {
+  BoxChip,
+  BoxItem,
+  BoxPopup,
+  BoxTrigger,
+  boxGroupClassName,
+  chipsInputClassName,
+} from "@/components/BoxParts";
 import { Button } from "@/components/ui/button";
 import { typingDelayMs } from "@/lib/searchList";
 import { cn } from "@/lib/utils";
-import type { CatalogueList } from "./answers";
+import type { CatalogueList, ListValue } from "./answers";
 import {
+  addView,
   boxChoices,
   boxPageSize,
   boxView,
-  heldSearchText,
-  markedHeldValue,
-  notInListLabel,
+  choiceLabel,
+  listValueLabel,
   notInListMark,
+  sameChoice,
   showsNotInListMark,
   typeMoreText,
+  valueChoice,
+  type BoxChoice,
   type BoxView,
 } from "./catalogueBox";
-import { searchCatalogueList } from "./catalogueListApi";
+import { addCatalogueEntry, searchCatalogueList } from "./catalogueListApi";
 
 /** The search that the open list runs, and how long it waits first. */
 interface BoxSearch {
@@ -37,68 +55,16 @@ export interface BoxInputMarks {
 }
 
 /**
- * The Publisher box and the Source box (brief 026, part 2, steps 5 and 6), on
- * the combobox of Base UI (decision 6). Opening the box, or typing in it,
- * searches the list: the box shows at most 50 entries in alphabetical order,
- * scrolls, and ends with "Type more to narrow the list." when more match.
- * Staff must choose an entry: text that is not an entry is not kept, and
- * emptying the box leaves the field empty. A failed search shows the failure
- * with "Try again" (brief 003, part 2, step 9).
- *
- * `held` is the value that the record holds now, on Edit title and on a
- * copy's edit row. When the list does not hold it, it is shown as the choice
- * "{name} (not in the list)" (step 6). `value` is the chosen name, or the
- * empty string for none.
+ * The search of a box's list (brief 026, part 2, step 5). Opening the box, or
+ * typing in it, searches the list for at most 50 entries in alphabetical
+ * order. A newer search, and closing the list, abort the older one, so that
+ * its answer is ignored.
  */
-export function CatalogueBox({
-  list,
-  value,
-  onChange,
-  held,
-  readOnly = false,
-  className,
-  input,
-}: {
-  list: CatalogueList;
-  value: string;
-  onChange: (name: string) => void;
-  held?: string | null;
-  readOnly?: boolean;
-  className?: string;
-  input: BoxInputMarks;
-}) {
+function useListSearch(list: CatalogueList) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState<BoxSearch>({ text: "", delay: 0 });
   const [view, setView] = useState<BoxView>({ kind: "waiting" });
-  const [marked, setMarked] = useState<string | undefined>();
-  // Whether staff have typed over the chosen value since they last chose
-  // one or closed the list.
-  const [typed, setTyped] = useState(false);
-  const markId = useId();
 
-  // Step 6: the page searches the list for the record's value, cut to 100
-  // characters, and marks the value when no returned entry has its name.
-  useEffect(() => {
-    if (held === null || held === undefined || held === "") {
-      return undefined;
-    }
-    const controller = new AbortController();
-    void searchCatalogueList(
-      list,
-      { text: heldSearchText(held), page: 1, pageSize: 100 },
-      controller.signal,
-    ).then((outcome) => {
-      if (!controller.signal.aborted) {
-        setMarked(markedHeldValue(held, outcome));
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [list, held]);
-
-  // While the list is open, it follows the search. A newer search, and
-  // closing the list, abort the older one, so that its answer is ignored.
   useEffect(() => {
     if (!open) {
       return undefined;
@@ -121,152 +87,398 @@ export function CatalogueBox({
     };
   }, [list, open, search]);
 
-  const names = view.kind === "names" ? view.names : [];
-  const choices = boxChoices(names, marked, search.text);
-  const label = (name: string) =>
-    name === marked ? notInListLabel(name) : name;
-  // Step 6: the closed box shows the name and, as its own text that never
-  // shrinks, the mark; a long name is cut with an ellipsis instead of the mark.
-  const showsMark = showsNotInListMark(value, marked, typed);
-  const describedBy =
-    [input["aria-describedby"], showsMark ? markId : undefined]
-      .filter((id) => id !== undefined)
-      .join(" ") || undefined;
+  return {
+    open,
+    text: search.text,
+    view,
+    /** Opening the list shows every entry until staff type. */
+    openChanged: (next: boolean) => {
+      setOpen(next);
+      if (next) {
+        setSearch({ text: "", delay: 0 });
+      }
+    },
+    typed: (text: string) => {
+      setSearch({ text, delay: typingDelayMs });
+    },
+    tryAgain: () => {
+      setSearch((current) => ({ text: current.text, delay: 0 }));
+    },
+  };
+}
 
-  return (
-    <Combobox.Root<string>
-      items={choices}
-      value={value === "" ? null : value}
-      onValueChange={(next) => {
-        setTyped(false);
-        onChange(next ?? "");
-      }}
-      // The field shows the chosen name; the mark follows it as its own text.
-      itemToStringLabel={(name) => name}
-      // The backend chooses the entries; the box shows them as they come.
-      filter={null}
-      readOnly={readOnly}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) {
-          // Closing the list puts the chosen name back in the field.
-          setTyped(false);
-        }
-        if (next) {
-          // An opened list shows every entry until staff type.
-          setSearch({ text: "", delay: 0 });
-        }
-      }}
-      onInputValueChange={(text, { reason }) => {
-        if (reason === "input-change") {
-          setTyped(true);
-          setSearch({ text, delay: typingDelayMs });
-        }
-      }}
-    >
-      <Combobox.InputGroup
-        // Pointing at the box shows the whole value, mark included.
-        title={value === "" ? undefined : label(value)}
-        // The group draws the box, so that the field, the mark, and the
-        // button sit side by side inside one border.
-        className={cn(
-          "flex h-9 w-full items-center rounded-md border border-input bg-background text-body shadow-xs transition-colors has-aria-invalid:border-destructive has-data-changed:bg-changed has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring",
-          className,
-        )}
-      >
-        <Combobox.Input
-          {...input}
-          aria-describedby={describedBy}
-          autoComplete="off"
-          className="h-full min-w-0 flex-1 bg-transparent py-1 pl-3 text-ellipsis text-foreground outline-none placeholder:text-muted-foreground"
-        />
-        {showsMark && (
-          <span
-            id={markId}
-            className="shrink-0 pl-1 text-small whitespace-nowrap text-muted-foreground"
-          >
-            {notInListMark}
-          </span>
-        )}
-        <Combobox.Trigger
-          aria-label="Open the list"
-          // The field opens the list too, so the button stays out of the
-          // order of the Tab key, which moves from field to field.
-          tabIndex={-1}
-          className="flex h-full w-9 shrink-0 items-center justify-center text-muted-foreground"
-        >
-          <ChevronDownIcon aria-hidden="true" className="size-4" />
-        </Combobox.Trigger>
-      </Combobox.InputGroup>
-      <Combobox.Portal>
-        <Combobox.Positioner sideOffset={4} align="start" className="z-50">
-          <Combobox.Popup className="w-[var(--anchor-width)] min-w-60 max-w-[var(--available-width)] rounded-md border border-border bg-background text-body text-foreground shadow-md outline-none">
-            <div className="max-h-[min(var(--available-height),20rem)] overflow-y-auto overscroll-contain py-1">
-              <Combobox.List>
-                {choices.map((name, index) => (
-                  <Combobox.Item
-                    // Two entries may have the same name (decision 4).
-                    key={`${String(index)}-${name}`}
-                    index={index}
-                    value={name}
-                    className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 px-2 py-1.5 outline-none select-none data-highlighted:bg-muted"
-                  >
-                    <Combobox.ItemIndicator className="col-start-1">
-                      <CheckIcon aria-hidden="true" className="size-4" />
-                    </Combobox.ItemIndicator>
-                    <span className="col-start-2 break-words">
-                      {label(name)}
-                    </span>
-                  </Combobox.Item>
-                ))}
-              </Combobox.List>
-              <BoxFooter
-                view={view}
-                onTryAgain={() => {
-                  setSearch((current) => ({ text: current.text, delay: 0 }));
-                }}
-              />
-            </div>
-          </Combobox.Popup>
-        </Combobox.Positioner>
-      </Combobox.Portal>
-    </Combobox.Root>
+/**
+ * The choice "Add "{text}"" (brief 032, part 2, step 4, and part 5). It adds
+ * the name to the list at once, shows "Adding…" meanwhile, and gives the new
+ * entry to `onAdded`. A name that the list holds, and any failure, show a
+ * message under the box instead. Like every write, the request takes no
+ * abort signal, so it always runs to its end.
+ */
+function useAddEntry(list: CatalogueList) {
+  const [adding, setAdding] = useState(false);
+  const [message, setMessage] = useState<string | undefined>();
+  // Set at once, so that one choice is one request (FE-007).
+  const addingNow = useRef(false);
+
+  return {
+    adding,
+    message,
+    clearMessage: () => {
+      setMessage(undefined);
+    },
+    add: async (name: string, onAdded: (value: ListValue) => void) => {
+      if (addingNow.current) {
+        return;
+      }
+      addingNow.current = true;
+      setAdding(true);
+      setMessage(undefined);
+      const view = addView(name, await addCatalogueEntry(list, name));
+      addingNow.current = false;
+      setAdding(false);
+      if (view.kind === "added") {
+        onAdded(view.value);
+      } else {
+        setMessage(view.text);
+      }
+    },
+  };
+}
+
+/** The lines under a box: "Adding…", or the message of the last "Add". */
+function BoxNotes({
+  id,
+  adding,
+  message,
+}: {
+  id: string;
+  adding: boolean;
+  message: string | undefined;
+}) {
+  if (adding) {
+    return (
+      <p id={id} role="status" className="text-small text-muted-foreground">
+        Adding…
+      </p>
+    );
+  }
+  return message === undefined ? null : (
+    <p id={id} role="alert" className="text-small text-destructive">
+      {message}
+    </p>
   );
 }
 
-/** What follows the entries: "Type more to narrow the list.", a text in their place, or a failure. */
-function BoxFooter({
+/**
+ * The open list: a text when nothing matches, the choices, and then "Type
+ * more to narrow the list." when more entries match, or the failure of the
+ * search with "Try again" (brief 003, part 2, step 9).
+ */
+function OpenList({
   view,
+  choices,
   onTryAgain,
 }: {
   view: BoxView;
+  choices: readonly BoxChoice[];
   onTryAgain: () => void;
 }) {
-  switch (view.kind) {
-    case "waiting":
-      return null;
-    case "names":
-      return view.more ? (
-        <p className="px-2 py-1.5 text-small text-muted-foreground">
-          {typeMoreText}
-        </p>
-      ) : null;
-    case "message":
-      return (
-        <p role="status" className="px-2 py-1.5 text-muted-foreground">
-          {view.text}
-        </p>
-      );
-    case "failed":
-      return (
-        <div className="flex flex-col items-start gap-2 p-2">
-          <FailureAlert failure={view.failure} />
-          {view.canRetry && (
-            <Button variant="outline" size="sm" onClick={onTryAgain}>
-              Try again
-            </Button>
-          )}
-        </div>
-      );
+  let before: ReactNode = null;
+  let after: ReactNode = null;
+  if (view.kind === "message") {
+    before = (
+      <p role="status" className="px-2 py-1.5 text-muted-foreground">
+        {view.message}
+      </p>
+    );
+  } else if (view.kind === "entries" && view.more) {
+    after = (
+      <p className="px-2 py-1.5 text-small text-muted-foreground">
+        {typeMoreText}
+      </p>
+    );
+  } else if (view.kind === "failed") {
+    after = (
+      <div className="flex flex-col items-start gap-2 p-2">
+        <FailureAlert failure={view.failure} />
+        {view.canRetry && (
+          <Button variant="outline" size="sm" onClick={onTryAgain}>
+            Try again
+          </Button>
+        )}
+      </div>
+    );
   }
+  return (
+    <BoxPopup>
+      {before}
+      <Combobox.List>
+        {choices.map((choice, index) => (
+          <BoxItem
+            // Two entries may have the same name (brief 026, decision 4).
+            key={choice.kind === "add" ? "add" : `value-${choice.value.id}`}
+            index={index}
+            value={choice}
+          >
+            {choiceLabel(choice)}
+          </BoxItem>
+        ))}
+      </Combobox.List>
+      {after}
+    </BoxPopup>
+  );
+}
+
+/**
+ * Whether a change is the Escape key on a closed box that chooses several
+ * values, which Base UI takes as "clear every value". Staff press Escape to
+ * close a list, so such a box keeps its values, and each value has its own
+ * "×". The change is cancelled.
+ */
+export function keepsChosenOnEscape(details: {
+  reason: string;
+  cancel: () => void;
+}): boolean {
+  if (details.reason !== "escape-key") {
+    return false;
+  }
+  details.cancel();
+  return true;
+}
+
+/** The `aria-describedby` of the box's field: the form's message, the mark, and the notes under the box. */
+function describedBy(...ids: (string | undefined)[]): string | undefined {
+  return ids.filter((id) => id !== undefined).join(" ") || undefined;
+}
+
+/**
+ * The Publisher box, the Series box, and the Source box (brief 026, part 2,
+ * steps 5 and 6, and brief 032, part 2, steps 4 and 7), on the combobox of
+ * Base UI (brief 026, decision 6). Staff must choose an entry: text that is
+ * not an entry is not kept, and emptying the box leaves the field empty. When
+ * the typed text is not the name of an entry, the list ends with the choice
+ * "Add "{text}"", which adds the name to the list and selects the new entry.
+ *
+ * `value` is the chosen value, or `null` for none. `held` is the value that
+ * the record holds, on Edit title and on a copy's edit row. A value that is
+ * not an entry of the list shows as "{name} (not in the list)", and the list
+ * offers `held` first while staff have not typed, so that they can choose it
+ * again.
+ */
+export function CatalogueBox({
+  list,
+  value,
+  onChange,
+  held,
+  readOnly = false,
+  className,
+  input,
+}: {
+  list: CatalogueList;
+  value: ListValue | null;
+  onChange: (value: ListValue | null) => void;
+  held?: ListValue | null;
+  readOnly?: boolean;
+  className?: string;
+  input: BoxInputMarks;
+}) {
+  const search = useListSearch(list);
+  const entry = useAddEntry(list);
+  // Whether staff have typed over the chosen value since they last chose
+  // one or closed the list.
+  const [typed, setTyped] = useState(false);
+  const actions = useRef<Combobox.Root.Actions>(null);
+  const markId = useId();
+  const notesId = useId();
+  // The same object while the value stays, so that the combobox does not
+  // take a render for a new choice and put the name back over typed text.
+  const selected = useMemo(
+    () => (value === null ? null : valueChoice(value)),
+    [value],
+  );
+  const choices = boxChoices(
+    search.view,
+    search.text,
+    held === null || held === undefined ? [] : [held],
+  );
+  const showsMark = showsNotInListMark(value, typed);
+
+  return (
+    <>
+      <Combobox.Root<BoxChoice>
+        items={choices}
+        value={selected}
+        isItemEqualToValue={sameChoice}
+        actionsRef={actions}
+        onValueChange={(next, details) => {
+          if (next?.kind === "add") {
+            // The choice "Add" selects nothing itself: the new entry is
+            // selected once the list holds it.
+            details.cancel();
+            actions.current?.close();
+            void entry.add(next.name, (added) => {
+              setTyped(false);
+              onChange(added);
+            });
+            return;
+          }
+          setTyped(false);
+          entry.clearMessage();
+          onChange(next === null ? null : next.value);
+        }}
+        // The field shows the chosen name; the mark follows it as its own text.
+        itemToStringLabel={(choice) =>
+          choice.kind === "add" ? choice.name : choice.value.name
+        }
+        // The backend chooses the entries; the box shows them as they come.
+        filter={null}
+        readOnly={readOnly || entry.adding}
+        onOpenChange={(next) => {
+          search.openChanged(next);
+          if (!next) {
+            // Closing the list puts the chosen name back in the field.
+            setTyped(false);
+          }
+        }}
+        onInputValueChange={(text, { reason }) => {
+          if (reason === "input-change") {
+            setTyped(true);
+            search.typed(text);
+          }
+        }}
+      >
+        <Combobox.InputGroup
+          // Pointing at the box shows the whole value, mark included.
+          title={value === null ? undefined : listValueLabel(value)}
+          className={cn(boxGroupClassName, "h-9", className)}
+        >
+          <Combobox.Input
+            {...input}
+            aria-describedby={describedBy(
+              input["aria-describedby"],
+              showsMark ? markId : undefined,
+              entry.adding || entry.message !== undefined ? notesId : undefined,
+            )}
+            autoComplete="off"
+            className="h-full min-w-0 flex-1 bg-transparent py-1 pl-3 text-ellipsis text-foreground outline-none placeholder:text-muted-foreground"
+          />
+          {/* A long name is cut with an ellipsis instead of the mark. */}
+          {showsMark && (
+            <span
+              id={markId}
+              className="shrink-0 pl-1 text-small whitespace-nowrap text-muted-foreground"
+            >
+              {notInListMark}
+            </span>
+          )}
+          <BoxTrigger />
+        </Combobox.InputGroup>
+        <OpenList
+          view={search.view}
+          choices={choices}
+          onTryAgain={search.tryAgain}
+        />
+      </Combobox.Root>
+      <BoxNotes id={notesId} adding={entry.adding} message={entry.message} />
+    </>
+  );
+}
+
+/**
+ * The Tags box (brief 032, part 2, step 5): the box of `CatalogueBox`, but
+ * staff may choose several entries. Each chosen entry is a label with a "×"
+ * that removes it, in the order chosen, and choosing a chosen entry again
+ * removes it. `held` is what the record holds, on Edit title.
+ */
+export function CatalogueMultiBox({
+  list,
+  values,
+  onChange,
+  held,
+  readOnly = false,
+  className,
+  input,
+}: {
+  list: CatalogueList;
+  values: readonly ListValue[];
+  onChange: (values: ListValue[]) => void;
+  held?: readonly ListValue[];
+  readOnly?: boolean;
+  className?: string;
+  input: BoxInputMarks;
+}) {
+  const search = useListSearch(list);
+  const entry = useAddEntry(list);
+  const actions = useRef<Combobox.Root.Actions>(null);
+  const notesId = useId();
+  // The same array while the values stay (see `CatalogueBox`).
+  const selected = useMemo(() => values.map(valueChoice), [values]);
+  const choices = boxChoices(search.view, search.text, held ?? []);
+
+  return (
+    <>
+      <Combobox.Root<BoxChoice, true>
+        multiple
+        items={choices}
+        value={selected}
+        isItemEqualToValue={sameChoice}
+        actionsRef={actions}
+        onValueChange={(next, details) => {
+          if (keepsChosenOnEscape(details)) {
+            return;
+          }
+          const add = next.find((choice) => choice.kind === "add");
+          if (add !== undefined) {
+            details.cancel();
+            actions.current?.close();
+            void entry.add(add.name, (added) => {
+              onChange([...values, added]);
+            });
+            return;
+          }
+          entry.clearMessage();
+          onChange(
+            next.flatMap((choice) =>
+              choice.kind === "value" ? [choice.value] : [],
+            ),
+          );
+        }}
+        itemToStringLabel={choiceLabel}
+        filter={null}
+        readOnly={readOnly || entry.adding}
+        onOpenChange={search.openChanged}
+        onInputValueChange={(text, { reason }) => {
+          if (reason === "input-change") {
+            search.typed(text);
+          }
+        }}
+      >
+        <Combobox.InputGroup className={cn(boxGroupClassName, className)}>
+          <Combobox.Chips className="flex min-w-0 flex-1 flex-wrap items-center gap-1 py-[3px] pl-1.5">
+            {values.map((value) => (
+              <BoxChip key={value.id} label={listValueLabel(value)} />
+            ))}
+            <Combobox.Input
+              {...input}
+              aria-describedby={describedBy(
+                input["aria-describedby"],
+                entry.adding || entry.message !== undefined
+                  ? notesId
+                  : undefined,
+              )}
+              autoComplete="off"
+              className={chipsInputClassName}
+            />
+          </Combobox.Chips>
+          <BoxTrigger />
+        </Combobox.InputGroup>
+        <OpenList
+          view={search.view}
+          choices={choices}
+          onTryAgain={search.tryAgain}
+        />
+      </Combobox.Root>
+      <BoxNotes id={notesId} adding={entry.adding} message={entry.message} />
+    </>
+  );
 }

@@ -74,7 +74,8 @@ internal sealed class CheckOutBookUseCase(
         var result = await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);
         if (result.IsCheckedOut)
         {
-            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow()));
+            // A new loan is not late, so its copy does not count as lost (brief 031, rule 5).
+            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow(), lost: false));
         }
 
         return result.Outcome switch

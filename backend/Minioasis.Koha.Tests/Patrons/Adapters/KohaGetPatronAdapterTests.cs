@@ -51,6 +51,35 @@ public sealed class KohaGetPatronAdapterTests
     }
 
     [Fact]
+    public async Task Step_034_6_the_last_change_is_kohas_updated_on_at_kohas_offset()
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["updated_on"] = "2026-12-12T09:41:27+08:00";
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 12, 9, 41, 27, TimeSpan.FromHours(8)), result.Patron!.LastModified);
+        Assert.Equal(TimeSpan.FromHours(8), result.Patron.LastModified!.Value.Offset);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2026-12-12 09:41:27")]
+    [InlineData("soon")]
+    public async Task Step_034_6_an_updated_on_that_is_missing_or_not_a_date_time_with_an_offset_is_no_last_change(string? updatedOn)
+    {
+        var patron = KohaPatrons.FullPatron(51);
+        patron["updated_on"] = updatedOn;
+        using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
+
+        var result = await GetAsync(host, 51);
+
+        Assert.True(result.IsFound);
+        Assert.Null(result.Patron.LastModified);
+    }
+
+    [Fact]
     public async Task Behavior_003_21_asks_for_the_patron_with_its_extended_attributes()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(KohaPatrons.FullPatron(51))));

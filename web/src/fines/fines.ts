@@ -1,5 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
 import { dash, sumOfAmounts } from "@/patrons/display";
 import type { Charge, Credit, LateBook, PatronFines } from "./answers";
@@ -209,11 +210,6 @@ export function finesAnswerView(
 /** How long "Pay" and "Waive" stay hidden after a failure, and when the page loads the amounts a second time (step 7). */
 export const holdAfterFailureMs = 60_000;
 
-/** The calendar date of a date-time, as Koha recorded it, without a change of time zone. */
-function dateOf(dateTime: string): string {
-  return dateTime.slice(0, 10);
-}
-
 function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
 }
@@ -257,7 +253,7 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
     const title = charge.itemId === null ? null : charge.title;
     return {
       id: charge.id,
-      date: dateOf(charge.date),
+      date: dateTimeText(charge.date),
       charge: chargeKindLabels[charge.kind],
       book: title === null ? dash : `${title} (${shown(charge.barcode)})`,
       title,
@@ -281,7 +277,7 @@ export interface CreditRow {
 export function creditRows(credits: readonly Credit[]): CreditRow[] {
   return credits.map((credit) => ({
     id: credit.id,
-    date: dateOf(credit.date),
+    date: dateTimeText(credit.date),
     kind: creditKindLabels[credit.kind],
     amount: formatAmount(credit.amount),
   }));

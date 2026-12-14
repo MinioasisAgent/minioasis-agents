@@ -4,7 +4,8 @@ namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
 /// The estimate of a late book's fine, as Koha's <c>C4::Overdues::CalcFine</c> at <c>v26.11.00</c> calculates it
-/// when <c>finesCalendar</c> is <c>noFinesWhenClosed</c> (brief 022, part 3, rule 7).
+/// when <c>finesCalendar</c> is <c>noFinesWhenClosed</c> (brief 022, part 3, rule 7), with the limit of the copy's price
+/// and the copy that counts as lost (brief 031, rules 5 and 6).
 /// </summary>
 internal static class FineEstimateRules
 {
@@ -35,12 +36,43 @@ internal static class FineEstimateRules
     /// <summary>
     /// The estimate for <paramref name="daysLate"/>: 0 within the grace period or without a charge period; otherwise
     /// the charge periods, rounded up when a started period counts and down when it does not, times the fine, at most
-    /// the cap. Rounded to two decimal places.
+    /// the cap, and then at most the copy's price when the price is above 0 and the rules cap the fine to it (brief
+    /// 031, rule 6), in the order of Koha's <c>CalcFine</c>. Rounded to two decimal places.
     /// </summary>
-    public static decimal Estimate(int daysLate, OverdueFineRules rules, bool finesIncludeGracePeriod)
+    public static decimal Estimate(int daysLate, OverdueFineRules rules, bool finesIncludeGracePeriod, decimal? price)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
+        var amount = Uncapped(daysLate, rules, finesIncludeGracePeriod);
+        if (rules.Cap > 0 && amount > rules.Cap)
+        {
+            amount = rules.Cap;
+        }
+
+        if (rules.CapToPrice && price is > 0 and var limit && amount > limit)
+        {
+            amount = limit;
+        }
+
+        return FinesRules.Round(amount);
+    }
+
+    /// <summary>
+    /// Brief 031, rule 5: the copy counts as lost when its price is above 0 and the estimate without
+    /// <c>overduefinescap</c> and without the limit of rule 6, rounded to two decimal places, is at least the price.
+    /// </summary>
+    public static bool CountsAsLost(int daysLate, OverdueFineRules rules, bool finesIncludeGracePeriod, decimal? price)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return price is > 0 and var limit && FinesRules.Round(Uncapped(daysLate, rules, finesIncludeGracePeriod)) >= limit;
+    }
+
+    /// <summary>
+    /// The charge periods, rounded up when a started period counts and down when it does not, times the fine; 0 within
+    /// the grace period or without a charge period. Neither limited nor rounded.
+    /// </summary>
+    private static decimal Uncapped(int daysLate, OverdueFineRules rules, bool finesIncludeGracePeriod)
+    {
         var daysAfterGrace = daysLate - rules.GraceDays;
         if (rules.ChargePeriod is not (> 0 and var chargePeriod) || daysAfterGrace <= 0)
         {
@@ -49,12 +81,6 @@ internal static class FineEstimateRules
 
         var units = finesIncludeGracePeriod ? daysLate : daysAfterGrace;
         var periods = rules.ChargeAtStart ? (units + chargePeriod - 1) / chargePeriod : units / chargePeriod;
-        var amount = periods * rules.Fine;
-        if (rules.Cap > 0 && amount > rules.Cap)
-        {
-            amount = rules.Cap;
-        }
-
-        return FinesRules.Round(amount);
+        return periods * rules.Fine;
     }
 }

@@ -158,7 +158,7 @@ async function sendCopies(
   for (const row of rowsToSend(rows)) {
     const outcome = await calls.addCopy(
       titleId,
-      newCopyRequest(row.barcode, row.shelfMark, row.source),
+      newCopyRequest(row.barcode, row.shelfMark, row.source, row.price),
     );
     answers.push(
       outcome.ok

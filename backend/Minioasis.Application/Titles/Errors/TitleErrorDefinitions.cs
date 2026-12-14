@@ -4,7 +4,7 @@ namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
 /// The errors of the title capability that a client can act on (brief 010, part 3; brief 013, part 3; brief 014, part 3;
-/// brief 026, part 3).
+/// brief 026, part 3; brief 031, part 3; brief 032, part 3).
 /// </summary>
 [ErrorDefinitions]
 public static class TitleErrorDefinitions
@@ -28,6 +28,10 @@ public static class TitleErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidMaterialType =
         new("titles.invalid_material_type", ApplicationErrorCategory.Validation);
 
+    /// <summary>The ISBN is missing although the title is not marked as having none (brief 032, rule 1).</summary>
+    public static readonly ApplicationErrorDefinition IsbnRequired =
+        new("titles.isbn_required", ApplicationErrorCategory.Validation);
+
     public static readonly ApplicationErrorDefinition InvalidIsbn =
         new("titles.invalid_isbn", ApplicationErrorCategory.Validation);
 
@@ -40,11 +44,17 @@ public static class TitleErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidPublisher =
         new("titles.invalid_publisher", ApplicationErrorCategory.Validation);
 
+    public static readonly ApplicationErrorDefinition InvalidSeries =
+        new("titles.invalid_series", ApplicationErrorCategory.Validation);
+
     public static readonly ApplicationErrorDefinition InvalidSubject =
         new("titles.invalid_subject", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidLanguage =
         new("titles.invalid_language", ApplicationErrorCategory.Validation);
+
+    public static readonly ApplicationErrorDefinition InvalidTag =
+        new("titles.invalid_tag", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidBinding =
         new("titles.invalid_binding", ApplicationErrorCategory.Validation);
@@ -57,6 +67,10 @@ public static class TitleErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidSource =
         new("titles.invalid_source", ApplicationErrorCategory.Validation);
+
+    /// <summary>A price that breaks brief 031, rule 1.</summary>
+    public static readonly ApplicationErrorDefinition InvalidPrice =
+        new("titles.invalid_price", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("titles.invalid_identifier", ApplicationErrorCategory.Validation);

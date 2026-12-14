@@ -17,15 +17,16 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads the source of an item (<c>getItem</c>), and changes the barcode, the shelf mark, and the source of an item
-/// (<c>updateBiblioItem</c>), and translates Koha's answers into outcomes (brief 014, rules 5 and 8; brief 026, rule 5;
-/// ER-010). The change is sent one time and is never repeated (EX-010).
+/// Reads the source of an item (<c>getItem</c>), and changes the barcode, the shelf mark, the source, and the price of
+/// an item (<c>updateBiblioItem</c>), and translates Koha's answers into outcomes (brief 014, rules 5 and 8; brief 026,
+/// rule 5; brief 031, rule 1; ER-010). The change is sent one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
 /// The change is built here and not by the generated client. The generated client writes its body with the
 /// serializer settings of add copy, which leave out every property that is <c>null</c>; rule 5 needs an empty shelf
 /// mark sent as <c>"callnumber": null</c>, so that Koha clears it, and brief 026, rule 5, needs a copy without a source
-/// sent as <c>"acquisition_source": null</c> for the same reason (test Koha, 26.11, 2026-12-11). The path, method, and
+/// sent as <c>"acquisition_source": null</c> for the same reason (test Koha, 26.11, 2026-12-11), and brief 031, rule 1,
+/// needs a copy without a price sent as <c>"replacement_price": null</c> (test Koha, 26.11, 2026-12-13). The path, method, and
 /// fields come from <c>updateBiblioItem</c> in <c>contracts/biblios.openapi.json</c> (EX-001).
 /// </remarks>
 internal sealed partial class KohaUpdateCopyAdapter(
@@ -90,7 +91,8 @@ internal sealed partial class KohaUpdateCopyAdapter(
         {
             ["external_id"] = copy.Barcode,
             ["callnumber"] = copy.ShelfMark,
-            ["acquisition_source"] = copy.Source,
+            ["acquisition_source"] = copy.SourceId,
+            ["replacement_price"] = copy.Price,
         };
         var path = string.Create(CultureInfo.InvariantCulture, $"biblios/{titleId.Value}/items/{copyId.Value}");
         using var content = new StringContent(body.ToJsonString(), new MediaTypeHeaderValue("application/json"));

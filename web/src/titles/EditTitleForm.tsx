@@ -32,6 +32,7 @@ import {
   type FocusRequest,
 } from "./TitleFields";
 import {
+  comparableTitleValues,
   newTitleRequest,
   titleFieldOfFailure,
   titleFieldOrder,
@@ -116,7 +117,11 @@ export function EditTitleForm({
   }
 
   const allProblems = titleFormProblems(values);
-  const changed = changedFields(titleFieldOrder, values, saved);
+  const changed = changedFields(
+    titleFieldOrder,
+    comparableTitleValues(values),
+    comparableTitleValues(saved),
+  );
   const formKind: FormKind = { kind: "edit", changed: changed.size > 0 };
   const blockedReason = saveBlockedReason(formKind, allProblems);
   const problems = shownProblems(allProblems, changedByStaff, formKind);
@@ -147,7 +152,7 @@ export function EditTitleForm({
           materialTypes={choices.materialTypes}
           languages={choices.languages}
           bindings={choices.bindings}
-          heldPublisher={title.publisher}
+          held={title}
           onChange={(field, value) => {
             // What is on screen while the form waits is what was sent.
             if (!sendingNow.current) {

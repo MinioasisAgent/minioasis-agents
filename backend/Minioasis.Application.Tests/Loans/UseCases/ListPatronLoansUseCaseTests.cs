@@ -1,3 +1,7 @@
+using Minioasis.Application.Fines.Models;
+using Minioasis.Application.Fines.Outcomes;
+using Minioasis.Application.Fines.Results;
+using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
@@ -7,6 +11,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using System.Globalization;
@@ -53,7 +58,7 @@ public sealed class ListPatronLoansUseCaseTests
         var result = await ExecuteAsync(gateway, "42");
 
         Assert.Equal(
-            new LoanResponse("232", "1232", null, null, new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0),
+            new LoanResponse("232", "1232", null, null, DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0, Lost: false),
             Assert.Single(result.Value!.Loans));
     }
 
@@ -214,17 +219,110 @@ public sealed class ListPatronLoansUseCaseTests
         Assert.Equal(0, loans.Calls);
     }
 
+    /// <remarks>Due on 29 November, the loan is 10 days late on 9 December; at 0.50 a day its estimate is 5.00.</remarks>
+    [Theory]
+    [InlineData("4.99", true)]
+    [InlineData("5.00", true)]
+    [InlineData("5.01", false)]
+    public async Task Rule_031_5_a_late_copy_counts_as_lost_when_its_estimate_reaches_its_price(string price, bool lost)
+    {
+        var estimates = new FakeFineEstimateGateway();
+        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        [
+            LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: decimal.Parse(price, CultureInfo.InvariantCulture)),
+        ]));
+
+        var result = await ExecuteAsync(gateway, "42", estimates: estimates);
+
+        var loan = Assert.Single(result.Value!.Loans);
+        Assert.Equal((true, lost), (loan.Overdue, loan.Lost));
+        Assert.Equal("M3", estimates.LastCategoryCode);
+    }
+
+    [Fact]
+    public async Task Rule_031_5_the_estimate_that_is_compared_ignores_overduefinescap_and_the_limit_at_the_price()
+    {
+        var estimates = new FakeFineEstimateGateway
+        {
+            Rules = FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 2m, CapToPrice: true)),
+        };
+        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        [
+            LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 4m),
+        ]));
+
+        var result = await ExecuteAsync(gateway, "42", estimates: estimates);
+
+        Assert.True(Assert.Single(result.Value!.Loans).Lost);
+    }
+
+    [Fact]
+    public async Task Rule_031_5_only_a_late_loan_with_a_price_counts_and_the_estimate_is_read_only_for_one()
+    {
+        var estimates = new FakeFineEstimateGateway();
+        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        [
+            LoanRecords.Loan(1, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: null),
+            LoanRecords.Loan(2, "2026-11-25T10:00:00+08:00", "2026-12-09T23:59:00+08:00", price: 0.01m),
+            LoanRecords.Loan(3, "2026-12-08T10:00:00+08:00", "2026-12-22T23:59:00+08:00", price: 0.01m),
+        ]));
+
+        var result = await ExecuteAsync(gateway, "42", estimates: estimates);
+
+        Assert.All(result.Value!.Loans, loan => Assert.False(loan.Lost));
+        Assert.Equal(0, estimates.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_031_5_a_patron_without_a_type_has_no_fine_rules_so_no_copy_counts_as_lost()
+    {
+        var estimates = new FakeFineEstimateGateway();
+        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        [
+            LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 1m),
+        ]));
+
+        var result = await ExecuteAsync(
+            gateway,
+            "42",
+            patrons: new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron(patronTypeId: null))),
+            estimates: estimates);
+
+        Assert.False(Assert.Single(result.Value!.Loans).Lost);
+        Assert.Equal(0, estimates.Calls);
+    }
+
+    [Theory]
+    [InlineData(FinesGatewayOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(FinesGatewayOutcome.InvalidResponse, "koha.invalid_response")]
+    [InlineData(FinesGatewayOutcome.Unavailable, "koha.unavailable")]
+    public async Task Rule_031_5_a_failed_read_of_the_estimate_gives_its_error_and_no_loans(FinesGatewayOutcome outcome, string code)
+    {
+        var estimates = new FakeFineEstimateGateway { ClosedDaysAnswer = FinesGatewayResult<IReadOnlySet<DateOnly>>.Failed(outcome) };
+        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        [
+            LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 1m),
+        ]));
+
+        var result = await ExecuteAsync(gateway, "42", estimates: estimates);
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal("loans.list", result.Error.Operation);
+    }
+
     private static FakeListPatronLoansGateway Listed() => new(ListPatronLoansGatewayResult.Listed([]));
 
     private static Task<ApplicationResult<PatronLoansResponse>> ExecuteAsync(
         FakeListPatronLoansGateway loans,
         string id,
         FakeGetPatronGateway? patrons = null,
-        FakeGetRenewalsAllowedGateway? renewals = null) =>
+        FakeGetRenewalsAllowedGateway? renewals = null,
+        FakeFineEstimateGateway? estimates = null) =>
         new ListPatronLoansUseCase(
                 patrons ?? new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron())),
                 renewals ?? new FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayResult.Read(2)),
                 loans,
+                new LateLoanEstimator(estimates ?? new FakeFineEstimateGateway()),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new ListPatronLoansRequest(id), TestContext.Current.CancellationToken);
 }

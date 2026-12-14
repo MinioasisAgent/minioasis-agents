@@ -10,12 +10,15 @@ using Minioasis.Application.Shared.Results;
 namespace Minioasis.Application.CatalogueLists.UseCases;
 
 /// <summary>
-/// Removes an entry from a catalogue list (<c>deletePublisher</c> and <c>deleteSource</c>, brief 026, part 3): checks
-/// the number, reads the entry, and deletes it only when it belongs to the list that the route names (rule 4). The
-/// delete is sent one time and never again (rule 7). No title and no copy changes (rule 6), because they hold the name
-/// and not the entry's number (decision 2).
+/// Removes an entry from a catalogue list (<c>deletePublisher</c>, <c>deleteSource</c>, <c>deleteSeries</c>, and
+/// <c>deleteTag</c>; brief 026, part 3; brief 033, part 3): checks the number, reads the entry, which must belong to the
+/// list that the route names (brief 026, rule 4), checks that no title and no copy uses it (brief 033, rule 3), and
+/// only then deletes it. The delete is sent one time and never again (brief 033, rule 4).
 /// </summary>
-internal sealed class DeleteCatalogueEntryUseCase(IDeleteCatalogueEntryGateway gateway) : IDeleteCatalogueEntryUseCase
+internal sealed class DeleteCatalogueEntryUseCase(
+    IReadCatalogueEntryGateway reader,
+    IFindCatalogueEntryUseGateway useFinder,
+    IDeleteCatalogueEntryGateway deleter) : IDeleteCatalogueEntryUseCase
 {
     public async Task<ApplicationResult<CatalogueEntryDeletedResponse>> ExecuteAsync(
         DeleteCatalogueEntryRequest request,
@@ -28,24 +31,33 @@ internal sealed class DeleteCatalogueEntryUseCase(IDeleteCatalogueEntryGateway g
             return Failure(request.List, CatalogueListErrorDefinitions.InvalidIdentifier);
         }
 
-        var read = await gateway.ReadCatalogueEntryAsync(entryId, cancellationToken);
-        switch (read.Outcome)
+        var read = await reader.ReadCatalogueEntryAsync(entryId, cancellationToken);
+        if (CatalogueListRules.ErrorOf(read, request.List) is { } readError)
         {
-            case ReadCatalogueEntryOutcome.Found when read.List == request.List:
-                break;
-            case ReadCatalogueEntryOutcome.Found or ReadCatalogueEntryOutcome.NotFound:
-                return Failure(request.List, CatalogueListErrorDefinitions.NotFound);
-            case ReadCatalogueEntryOutcome.AuthenticationFailed:
-                return Failure(request.List, KohaErrorDefinitions.AuthenticationFailed);
-            case ReadCatalogueEntryOutcome.InvalidResponse:
-                return Failure(request.List, KohaErrorDefinitions.InvalidResponse);
-            case ReadCatalogueEntryOutcome.Unavailable:
-                return Failure(request.List, KohaErrorDefinitions.Unavailable);
-            default:
-                throw new InvalidOperationException($"The gateway returned the unknown outcome {read.Outcome}.");
+            return Failure(request.List, readError);
         }
 
-        var deleted = await gateway.DeleteCatalogueEntryAsync(entryId, cancellationToken);
+        var use = await useFinder.FindCatalogueEntryUseAsync(request.List, entryId, cancellationToken);
+        switch (use)
+        {
+            case CatalogueEntryUseOutcome.Unused:
+                break;
+            case CatalogueEntryUseOutcome.Used:
+                return Failure(
+                    request.List,
+                    CatalogueListErrorDefinitions.InUse,
+                    new Dictionary<string, string> { ["name"] = read.Name! });
+            case CatalogueEntryUseOutcome.AuthenticationFailed:
+                return Failure(request.List, KohaErrorDefinitions.AuthenticationFailed);
+            case CatalogueEntryUseOutcome.InvalidResponse:
+                return Failure(request.List, KohaErrorDefinitions.InvalidResponse);
+            case CatalogueEntryUseOutcome.Unavailable:
+                return Failure(request.List, KohaErrorDefinitions.Unavailable);
+            default:
+                throw new InvalidOperationException($"The gateway returned the unknown outcome {use}.");
+        }
+
+        var deleted = await deleter.DeleteCatalogueEntryAsync(entryId, cancellationToken);
         return deleted switch
         {
             DeleteCatalogueEntryOutcome.Deleted => ApplicationResult<CatalogueEntryDeletedResponse>.Success(
@@ -60,7 +72,10 @@ internal sealed class DeleteCatalogueEntryUseCase(IDeleteCatalogueEntryGateway g
 
     private static ApplicationResult<CatalogueEntryDeletedResponse> Failure(
         CatalogueList list,
-        ApplicationErrorDefinition definition) =>
-        ApplicationResult<CatalogueEntryDeletedResponse>.Failure(
-            new ApplicationError(definition, CatalogueListOperationNames.Delete(list), new Dictionary<string, string>()));
+        ApplicationErrorDefinition definition,
+        IReadOnlyDictionary<string, string>? metadata = null) =>
+        ApplicationResult<CatalogueEntryDeletedResponse>.Failure(new ApplicationError(
+            definition,
+            CatalogueListOperationNames.Delete(list),
+            metadata ?? new Dictionary<string, string>()));
 }

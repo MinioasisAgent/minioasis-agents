@@ -21,19 +21,24 @@ public sealed class NewTitleTests
             Title = SubmittedField.Of("　 光之書 \t"),
             MaterialTypeId = SubmittedField.Of(" BK "),
             Isbn = SubmittedField.Of(" 978-957-08-1234-5 "),
+            NoIsbn = false,
             ClassMark = SubmittedField.Of(" 851.486 "),
             Author = SubmittedField.Of(" 羅智成 "),
-            Publisher = SubmittedField.Of(" 聯經 "),
+            PublisherId = SubmittedField.Of(" 6 "),
+            SeriesId = SubmittedField.Of(" 31 "),
             Subject = SubmittedField.Of(" 現代詩 "),
-            LanguageId = SubmittedField.Of(" chi "),
+            LanguageIds = SubmittedTextList.Of([" chi ", "eng"]),
+            TagIds = SubmittedTextList.Of([" 41", "40 "]),
             Binding = SubmittedField.Of(" thread-bound "),
         };
 
         var title = Valid(request);
 
         Assert.Equal(
-            ("光之書", "BK", "9789570812345", "851.486", "羅智成", "聯經", "現代詩", "chi", "thread-bound"),
-            (title.Title, title.MaterialTypeId, title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.LanguageId, title.Binding));
+            ("光之書", "BK", "9789570812345", "851.486", "羅智成", "6", "31", "現代詩", "thread-bound"),
+            (title.Title, title.MaterialTypeId, title.Isbn, title.ClassMark, title.Author, title.PublisherId, title.SeriesId, title.Subject, title.Binding));
+        Assert.Equal(["chi", "eng"], title.LanguageIds);
+        Assert.Equal(["41", "40"], title.TagIds);
     }
 
     [Fact]
@@ -41,20 +46,73 @@ public sealed class NewTitleTests
     {
         var request = TitleRequests.Minimal with
         {
-            Isbn = SubmittedField.Of("   "),
             ClassMark = SubmittedField.Of(""),
             Author = SubmittedField.Absent,
-            Publisher = SubmittedField.Of(" \t "),
+            PublisherId = SubmittedField.Of(" \t "),
+            SeriesId = SubmittedField.Of(""),
             Subject = SubmittedField.Of("　"),
-            LanguageId = SubmittedField.Of(" "),
+            LanguageIds = SubmittedTextList.Absent,
+            TagIds = SubmittedTextList.Absent,
             Binding = SubmittedField.Of(" "),
         };
 
         var title = Valid(request);
 
         Assert.Equal(
-            (null, null, null, null, null, null, null),
-            (title.Isbn, title.ClassMark, title.Author, title.Publisher, title.Subject, title.LanguageId, title.Binding));
+            (null, null, null, null, null, null),
+            (title.ClassMark, title.Author, title.PublisherId, title.SeriesId, title.Subject, title.Binding));
+        Assert.Empty(title.LanguageIds);
+        Assert.Empty(title.TagIds);
+    }
+
+    [Fact]
+    public void Rule_032_1_without_an_isbn_writes_none_whatever_the_isbn_holds()
+    {
+        var title = Valid(TitleRequests.Minimal with
+        {
+            Isbn = SubmittedField.Of("not an ISBN"),
+            NoIsbn = true,
+        });
+
+        Assert.Null(title.Isbn);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t ")]
+    public void Rule_032_1_requires_the_isbn_when_the_title_is_not_marked_as_having_none(string? isbn)
+    {
+        Assert.Same(TitleErrorDefinitions.IsbnRequired, ErrorOf(TitleRequests.Minimal with
+        {
+            Isbn = isbn is null ? SubmittedField.Absent : SubmittedField.Of(isbn),
+            NoIsbn = false,
+        }));
+    }
+
+    [Fact]
+    public void Rule_032_2_and_3_accept_10_languages_and_20_tags()
+    {
+        var title = Valid(TitleRequests.Minimal with
+        {
+            LanguageIds = SubmittedTextList.Of([.. Enumerable.Range(1, 10).Select(number => $"l{number}")]),
+            TagIds = SubmittedTextList.Of([.. Enumerable.Range(1, 20).Select(number => $"{number}")]),
+        });
+
+        Assert.Equal((10, 20), (title.LanguageIds.Count, title.TagIds.Count));
+    }
+
+    [Fact]
+    public void Rule_032_2_and_3_leave_the_lists_to_the_library_system()
+    {
+        var title = Valid(TitleRequests.Minimal with
+        {
+            PublisherId = SubmittedField.Of("not a number"),
+            SeriesId = SubmittedField.Of("0"),
+            TagIds = SubmittedTextList.Of(["Poetry"]),
+        });
+
+        Assert.Equal(("not a number", "0", "Poetry"), (title.PublisherId, title.SeriesId, title.TagIds[0]));
     }
 
     [Fact]
@@ -64,7 +122,6 @@ public sealed class NewTitleTests
         {
             Title = SubmittedField.Of(Longest),
             Author = SubmittedField.Of(Longest),
-            Publisher = SubmittedField.Of(Longest),
             Subject = SubmittedField.Of(Longest),
         });
 
@@ -76,22 +133,32 @@ public sealed class NewTitleTests
         { "malformed body", AddTitleRequest.Malformed, TitleErrorDefinitions.InvalidRequest },
         { "title number", TitleRequests.Minimal with { Title = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
         { "binding number, the last field", TitleRequests.Minimal with { Binding = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
-        { "wrong type before an invalid title", new AddTitleRequest { LanguageId = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
+        { "wrong type before an invalid title", new AddTitleRequest { SeriesId = SubmittedField.WrongType, NoIsbn = true }, TitleErrorDefinitions.InvalidRequest },
+        { "no-ISBN mark missing", TitleRequests.Minimal with { NoIsbn = null }, TitleErrorDefinitions.InvalidRequest },
+        { "ISBN number though no ISBN", TitleRequests.Minimal with { Isbn = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
+        { "publisher number", TitleRequests.Minimal with { PublisherId = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
+        { "languages not texts", TitleRequests.Minimal with { LanguageIds = SubmittedTextList.WrongType }, TitleErrorDefinitions.InvalidRequest },
+        { "tags not texts", TitleRequests.Minimal with { TagIds = SubmittedTextList.WrongType }, TitleErrorDefinitions.InvalidRequest },
         { "title missing", TitleRequests.Minimal with { Title = SubmittedField.Absent }, TitleErrorDefinitions.InvalidTitle },
         { "title only white space", TitleRequests.Minimal with { Title = SubmittedField.Of(" 　 ") }, TitleErrorDefinitions.InvalidTitle },
         { "title of 256", TitleRequests.Minimal with { Title = SubmittedField.Of(Long) }, TitleErrorDefinitions.InvalidTitle },
         { "material type missing", TitleRequests.Minimal with { MaterialTypeId = SubmittedField.Absent }, TitleErrorDefinitions.InvalidMaterialType },
         { "material type empty", TitleRequests.Minimal with { MaterialTypeId = SubmittedField.Of("  ") }, TitleErrorDefinitions.InvalidMaterialType },
         { "author of 256", TitleRequests.Minimal with { Author = SubmittedField.Of(Long) }, TitleErrorDefinitions.InvalidAuthor },
-        { "publisher of 256", TitleRequests.Minimal with { Publisher = SubmittedField.Of(Long) }, TitleErrorDefinitions.InvalidPublisher },
         { "subject of 256", TitleRequests.Minimal with { Subject = SubmittedField.Of(Long) }, TitleErrorDefinitions.InvalidSubject },
+        { "11 languages", TitleRequests.Minimal with { LanguageIds = SubmittedTextList.Of([.. Enumerable.Range(1, 11).Select(number => $"l{number}")]) }, TitleErrorDefinitions.InvalidLanguage },
+        { "a language twice", TitleRequests.Minimal with { LanguageIds = SubmittedTextList.Of(["chi", " chi "]) }, TitleErrorDefinitions.InvalidLanguage },
+        { "an empty language", TitleRequests.Minimal with { LanguageIds = SubmittedTextList.Of(["chi", " "]) }, TitleErrorDefinitions.InvalidLanguage },
+        { "21 tags", TitleRequests.Minimal with { TagIds = SubmittedTextList.Of([.. Enumerable.Range(1, 21).Select(number => $"{number}")]) }, TitleErrorDefinitions.InvalidTag },
+        { "a tag twice", TitleRequests.Minimal with { TagIds = SubmittedTextList.Of(["40", "41", "40"]) }, TitleErrorDefinitions.InvalidTag },
+        { "an empty tag", TitleRequests.Minimal with { TagIds = SubmittedTextList.Of([""]) }, TitleErrorDefinitions.InvalidTag },
         { "binding unknown", TitleRequests.Minimal with { Binding = SubmittedField.Of("leather") }, TitleErrorDefinitions.InvalidBinding },
         { "binding in other letter case", TitleRequests.Minimal with { Binding = SubmittedField.Of("Paperback") }, TitleErrorDefinitions.InvalidBinding },
     };
 
     [Theory]
     [MemberData(nameof(InvalidRequests))]
-    public void Rules_013_2_and_5_refuse_each_invalid_field_with_its_code(string name, AddTitleRequest request, ApplicationErrorDefinition expected)
+    public void Rules_013_2_and_5_and_032_1_to_3_refuse_each_invalid_field_with_its_code(string name, AddTitleRequest request, ApplicationErrorDefinition expected)
     {
         Assert.False(NewTitle.TryCreate(request, out var title, out var error), name);
         Assert.Null(title);
@@ -105,53 +172,38 @@ public sealed class NewTitleTests
         {
             Title = SubmittedField.Of(Long),
             Isbn = SubmittedField.Of("123"),
+            NoIsbn = false,
             ClassMark = SubmittedField.Of("85"),
             Author = SubmittedField.Of(Long),
-            Publisher = SubmittedField.Of(Long),
+            PublisherId = SubmittedField.Of("not a number"),
+            SeriesId = SubmittedField.Of("not a number"),
             Subject = SubmittedField.Of(Long),
+            LanguageIds = SubmittedTextList.Of(["chi", "chi"]),
+            TagIds = SubmittedTextList.Of(["40", "40"]),
             Binding = SubmittedField.Of("leather"),
         };
 
-        Assert.Same(TitleErrorDefinitions.InvalidTitle, ErrorOf(everythingWrong));
-        Assert.Same(TitleErrorDefinitions.InvalidMaterialType, ErrorOf(everythingWrong with
+        var steps = new (ApplicationErrorDefinition Expected, Func<AddTitleRequest, AddTitleRequest> Fix)[]
         {
-            Title = SubmittedField.Of("A")
-        }));
-        var withMaterialType = everythingWrong with
-        {
-            Title = SubmittedField.Of("A"),
-            MaterialTypeId = SubmittedField.Of("BK")
+            (TitleErrorDefinitions.InvalidTitle, request => request with { Title = SubmittedField.Of("A") }),
+            (TitleErrorDefinitions.InvalidMaterialType, request => request with { MaterialTypeId = SubmittedField.Of("BK") }),
+            (TitleErrorDefinitions.InvalidIsbn, request => request with { Isbn = SubmittedField.Absent }),
+            (TitleErrorDefinitions.IsbnRequired, request => request with { NoIsbn = true }),
+            (TitleErrorDefinitions.InvalidClassMark, request => request with { ClassMark = SubmittedField.Absent }),
+            (TitleErrorDefinitions.InvalidAuthor, request => request with { Author = SubmittedField.Absent }),
+            (TitleErrorDefinitions.InvalidSubject, request => request with { Subject = SubmittedField.Absent }),
+            (TitleErrorDefinitions.InvalidLanguage, request => request with { LanguageIds = SubmittedTextList.Absent }),
+            (TitleErrorDefinitions.InvalidTag, request => request with { TagIds = SubmittedTextList.Absent }),
+            (TitleErrorDefinitions.InvalidBinding, request => request with { Binding = SubmittedField.Absent }),
         };
-        Assert.Same(TitleErrorDefinitions.InvalidIsbn, ErrorOf(withMaterialType));
-        Assert.Same(TitleErrorDefinitions.InvalidClassMark, ErrorOf(withMaterialType with
+        var request = everythingWrong;
+        foreach (var (expected, fix) in steps)
         {
-            Isbn = SubmittedField.Absent
-        }));
-        var withClassMark = withMaterialType with
-        {
-            Isbn = SubmittedField.Absent,
-            ClassMark = SubmittedField.Absent
-        };
-        Assert.Same(TitleErrorDefinitions.InvalidAuthor, ErrorOf(withClassMark));
-        Assert.Same(TitleErrorDefinitions.InvalidPublisher, ErrorOf(withClassMark with
-        {
-            Author = SubmittedField.Absent
-        }));
-        Assert.Same(
-            TitleErrorDefinitions.InvalidSubject,
-            ErrorOf(withClassMark with
-            {
-                Author = SubmittedField.Absent,
-                Publisher = SubmittedField.Absent
-            }));
-        Assert.Same(
-            TitleErrorDefinitions.InvalidBinding,
-            ErrorOf(withClassMark with
-            {
-                Author = SubmittedField.Absent,
-                Publisher = SubmittedField.Absent,
-                Subject = SubmittedField.Absent
-            }));
+            Assert.Same(expected, ErrorOf(request));
+            request = fix(request);
+        }
+
+        Assert.Null(ErrorOf(request));
     }
 
     [Theory]
@@ -166,7 +218,8 @@ public sealed class NewTitleTests
     {
         var title = Valid(TitleRequests.Minimal with
         {
-            Isbn = SubmittedField.Of(isbn)
+            Isbn = SubmittedField.Of(isbn),
+            NoIsbn = false,
         });
 
         Assert.Equal(stored, title.Isbn);
@@ -187,7 +240,8 @@ public sealed class NewTitleTests
     {
         Assert.Same(TitleErrorDefinitions.InvalidIsbn, ErrorOf(TitleRequests.Minimal with
         {
-            Isbn = SubmittedField.Of(isbn)
+            Isbn = SubmittedField.Of(isbn),
+            NoIsbn = false,
         }));
     }
 
@@ -238,15 +292,15 @@ public sealed class NewTitleTests
     }
 
     [Fact]
-    public void Rule_013_5_leaves_the_material_type_and_the_language_to_the_lists_of_the_library_system()
+    public void Rule_013_5_leaves_the_material_type_and_the_languages_to_the_lists_of_the_library_system()
     {
         var title = Valid(TitleRequests.Minimal with
         {
             MaterialTypeId = SubmittedField.Of("NO SUCH TYPE"),
-            LanguageId = SubmittedField.Of("xx"),
+            LanguageIds = SubmittedTextList.Of(["xx"]),
         });
 
-        Assert.Equal(("NO SUCH TYPE", "xx"), (title.MaterialTypeId, title.LanguageId));
+        Assert.Equal(("NO SUCH TYPE", "xx"), (title.MaterialTypeId, title.LanguageIds[0]));
     }
 
     private static NewTitle Valid(AddTitleRequest request)

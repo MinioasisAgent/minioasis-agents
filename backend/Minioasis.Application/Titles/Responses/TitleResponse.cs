@@ -1,8 +1,8 @@
 namespace Minioasis.Application.Titles.Responses;
 
 /// <summary>
-/// One title and its copies (brief 013, rule 8; brief 027). A field of the record is null when the record holds no
-/// value in the place where add title writes it.
+/// One title and its copies (brief 013, rule 8; brief 027; brief 032, part 3). A field of the record is null, and a
+/// list empty, when the record holds no value in the place where add title writes it.
 /// </summary>
 public sealed record TitleResponse
 {
@@ -36,7 +36,12 @@ public sealed record TitleResponse
         get; init;
     }
 
-    public string? Publisher
+    public ListValueResponse? Publisher
+    {
+        get; init;
+    }
+
+    public ListValueResponse? Series
     {
         get; init;
     }
@@ -46,12 +51,19 @@ public sealed record TitleResponse
         get; init;
     }
 
-    public LanguageResponse? Language
+    /// <summary>The languages, in the record's order.</summary>
+    public IReadOnlyList<LanguageResponse> Languages { get; init; } = [];
+
+    /// <summary>The tags, in the record's order.</summary>
+    public IReadOnlyList<ListValueResponse> Tags { get; init; } = [];
+
+    public string? Binding
     {
         get; init;
     }
 
-    public string? Binding
+    /// <summary>The day the library system added the title, or null when it holds none (brief 034, decision 4).</summary>
+    public DateOnly? DateAdded
     {
         get; init;
     }

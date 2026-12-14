@@ -19,10 +19,10 @@ public sealed class KohaFineEstimateAdapterTests
 
         var result = await Gateway(host).ReadFineRulesAsync("M 3", Token);
 
-        Assert.Equal(new OverdueFineRules(0.5m, 3, 2, true, 10m), result.Value);
+        Assert.Equal(new OverdueFineRules(0.5m, 3, 2, true, 10m, false), result.Value);
         Assert.Equal(
             "https://koha.test/api/v1/circulation_rules?effective=true&patron_category_id=M%203&library_id=*&item_type_id=*" +
-            "&rules=fine,firstremind,chargeperiod,chargeperiod_charge_at,overduefinescap",
+            "&rules=fine,firstremind,chargeperiod,chargeperiod_charge_at,overduefinescap,cap_fine_to_replacement_price",
             Assert.Single(host.Api.Requests).Uri.AbsoluteUri);
     }
 
@@ -34,7 +34,24 @@ public sealed class KohaFineEstimateAdapterTests
 
         var result = await Gateway(host).ReadFineRulesAsync("M3", Token);
 
-        Assert.Equal(new OverdueFineRules(0m, 0, null, false, 0m), result.Value);
+        Assert.Equal(new OverdueFineRules(0m, 0, null, false, 0m, false), result.Value);
+    }
+
+    /// <summary>The test Koha writes the rule as the string "1" (26.11, 2026-12-13); Koha reads it as Perl does.</summary>
+    [Theory]
+    [InlineData("\"1\"", true)]
+    [InlineData("1", true)]
+    [InlineData("\"0\"", false)]
+    [InlineData("\"\"", false)]
+    [InlineData("null", false)]
+    public async Task Rule_031_6_reads_whether_the_fine_is_limited_to_the_copys_price(string value, bool expected)
+    {
+        using var host = new KohaTestHost(api: Answer(HttpStatusCode.OK,
+            $$"""[{"cap_fine_to_replacement_price":{{value}},"chargeperiod":"1","chargeperiod_charge_at":"0","fine":"0.40","firstremind":"","overduefinescap":""}]"""));
+
+        var result = await Gateway(host).ReadFineRulesAsync("3BOOKS", Token);
+
+        Assert.Equal(new OverdueFineRules(0.4m, 0, 1, false, 0m, expected), result.Value);
     }
 
     [Theory]

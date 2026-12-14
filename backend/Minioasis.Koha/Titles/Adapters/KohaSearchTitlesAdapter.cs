@@ -9,6 +9,7 @@ using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -17,7 +18,7 @@ namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
 /// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer into an
-/// outcome (brief 010, part 3; brief 025, part 3; brief 027; ER-010).
+/// outcome (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, because Koha's contract gives the answer 200 of
@@ -132,6 +133,11 @@ internal sealed partial class KohaSearchTitlesAdapter(
             }
         }
 
+        foreach (var list in search.ListEntries)
+        {
+            conditions.Add(ListCondition(list));
+        }
+
         if (search.MaterialTypeId is { } materialTypeId)
         {
             conditions.Add(new JsonObject { ["item_type"] = materialTypeId });
@@ -156,12 +162,39 @@ internal sealed partial class KohaSearchTitlesAdapter(
         TitleTextField.Title => "title",
         TitleTextField.Author => "author",
         TitleTextField.Isbn => "isbn",
-        TitleTextField.Publisher => "publisher",
         TitleTextField.CopyBarcode => "items.external_id",
         TitleTextField.CopyShelfMark => "items.callnumber",
-        TitleTextField.CopySource => "items.acquisition_source",
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, "A field without a column."),
     };
+
+    /// <summary>
+    /// The condition of a list field (brief 032, part 3): the place holds one of the entries' numbers, written in
+    /// decimal. The publisher, the series, and the copy's source are each one column, compared with <c>-in</c>. A
+    /// title's tags are joined with <c>" | "</c> in <c>collection_title</c> once the maintainer maps <c>690 $a</c> to
+    /// <c>biblioitems.collectiontitle</c>, so a tag is found with one <c>-regexp</c> condition that matches a whole
+    /// number between separators (decision 4).
+    /// </summary>
+    private static JsonObject ListCondition(TitleListCondition list)
+    {
+        if (list.Field == TitleListField.Tag)
+        {
+            return new JsonObject { ["collection_title"] = KohaQuery.HoldsTag(list.EntryIds) };
+        }
+
+        var numbers = list.EntryIds.Select(entryId => entryId.ToString(CultureInfo.InvariantCulture)).ToList();
+
+        var column = list.Field switch
+        {
+            TitleListField.Publisher => "publisher",
+            TitleListField.Series => "series_title",
+            TitleListField.CopySource => "items.acquisition_source",
+            _ => throw new ArgumentOutOfRangeException(nameof(list), list.Field, "A list field without a column."),
+        };
+        return new JsonObject
+        {
+            [column] = new JsonObject { ["-in"] = new JsonArray([.. numbers.Select(number => JsonValue.Create(number))]) },
+        };
+    }
 
     /// <summary>
     /// The condition of a copy status (rule 6): the copy's <c>checked_out_date</c> is set, or its status field is not 0.

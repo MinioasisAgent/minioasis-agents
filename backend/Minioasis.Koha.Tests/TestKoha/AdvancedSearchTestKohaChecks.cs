@@ -16,7 +16,7 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 025, part 3, against the test Koha (TS-013). They run the use cases of Application with the Koha
+/// The checks of brief 025, part 3, and the search checks of brief 032, against the test Koha (TS-013). They run the use cases of Application with the Koha
 /// integration, as Api does, search with values unique to the run, so that records of other sessions cannot change the
 /// result, and delete what they create. They need the patron type <c>FREE</c> and the item type <c>TEST</c>
 /// (<c>koha-config.md</c>), and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are
@@ -120,6 +120,65 @@ public sealed class AdvancedSearchTestKohaChecks
         Assert.Empty((await SearchTitlesAsync(host, notLent)).Titles);
     }
 
+    /// <summary>
+    /// Brief 032, rule 6: Publisher, Series, and Copy source each find the title whose record or copy holds the number of
+    /// an entry whose name contains the words, and not a title that holds another entry of the run.
+    /// </summary>
+    [Fact]
+    public async Task Brief_032_finds_a_title_by_the_name_of_its_publisher_its_series_and_the_source_of_a_copy()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        await using var vendors = new TestKohaVendors(client);
+        var unique = "ADV" + TestKohaTitles.UniqueBarcode();
+        var publisherId = await vendors.CreateAsync($"MOV {unique} Alpha Press", "Publisher");
+        var otherPublisherId = await vendors.CreateAsync($"MOV {unique} Beta Press", "Publisher");
+        var seriesId = await vendors.CreateAsync($"MOV {unique} 現代詩叢", "Series");
+        var sourceId = await vendors.CreateAsync($"MOV {unique} 誠品書店", "Source");
+        var found = await AddTitleAsync(host, titles, $"Minioasis check of brief 032, {unique}, found", publisherId, seriesId);
+        await AddTitleAsync(host, titles, $"Minioasis check of brief 032, {unique}, other", otherPublisherId);
+        await AddCopyAsync(host, found, sourceId);
+
+        var byPublisher = await SearchTitlesAsync(host, new TitleAdvancedSearchRequest { Publisher = $"alpha {unique.ToLowerInvariant()}" });
+        Assert.Equal(found, Assert.Single(byPublisher.Titles).Id);
+        var bySeries = await SearchTitlesAsync(host, new TitleAdvancedSearchRequest { Series = $"{unique} 現代詩叢" });
+        Assert.Equal(found, Assert.Single(bySeries.Titles).Id);
+        var bySource = await SearchTitlesAsync(host, new TitleAdvancedSearchRequest { CopySource = $"誠品書店 {unique}" });
+        Assert.Equal(found, Assert.Single(bySource.Titles).Id);
+        Assert.Equal(2, (await SearchTitlesAsync(host, new TitleAdvancedSearchRequest { Publisher = unique })).Titles.Count);
+    }
+
+    /// <summary>
+    /// Brief 032, rule 6 and decision 4: Tag finds, once, the title that holds a tag whose name contains the words, and
+    /// not a title that holds only another tag. Koha copies the tags into <c>collection_title</c> only when the
+    /// maintainer has mapped <c>690 $a</c> to <c>biblioitems.collectiontitle</c>; until then the check says that this
+    /// is not proven.
+    /// </summary>
+    [Fact]
+    public async Task Brief_032_finds_a_title_once_by_the_name_of_one_of_its_tags()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        await using var vendors = new TestKohaVendors(client);
+        var unique = "ADV" + TestKohaTitles.UniqueBarcode();
+        var searchedId = await vendors.CreateAsync($"MOV {unique} Poetry", "Tag");
+        var otherId = await vendors.CreateAsync($"MOV {unique} 拼音", "Tag");
+        var found = await AddTitleAsync(host, titles, $"Minioasis check of brief 032, {unique}, tagged", tagIds: [otherId, searchedId]);
+        await AddTitleAsync(host, titles, $"Minioasis check of brief 032, {unique}, other tag", tagIds: [otherId]);
+
+        Assert.SkipUnless(
+            await titles.CollectionTitleAsync(found) is { Length: > 0 },
+            "Not proven: the test Koha does not map 690 $a to biblioitems.collectiontitle (brief 032, decision 4).");
+
+        var byTag = await SearchTitlesAsync(host, new TitleAdvancedSearchRequest { Tag = $"poetry {unique.ToLowerInvariant()}" });
+        Assert.Equal(found, Assert.Single(byTag.Titles).Id);
+        Assert.Equal(2, (await SearchTitlesAsync(host, new TitleAdvancedSearchRequest { Tag = $"{unique} 拼音" })).Titles.Count);
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     private static string Id(int patronId) => patronId.ToString(CultureInfo.InvariantCulture);
@@ -142,11 +201,25 @@ public sealed class AdvancedSearchTestKohaChecks
         return result.Value;
     }
 
-    private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, string title)
+    private static async Task<string> AddTitleAsync(
+        TestKohaHost host,
+        TestKohaTitles titles,
+        string title,
+        string? publisherId = null,
+        string? seriesId = null,
+        string[]? tagIds = null)
     {
         var added = await host.Resolve<IAddTitleUseCase>()
             .ExecuteAsync(
-                new AddTitleRequest { Title = SubmittedField.Of(title), MaterialTypeId = SubmittedField.Of(MaterialType) },
+                new AddTitleRequest
+                {
+                    Title = SubmittedField.Of(title),
+                    MaterialTypeId = SubmittedField.Of(MaterialType),
+                    NoIsbn = true,
+                    PublisherId = publisherId is null ? SubmittedField.Absent : SubmittedField.Of(publisherId),
+                    SeriesId = seriesId is null ? SubmittedField.Absent : SubmittedField.Of(seriesId),
+                    TagIds = SubmittedTextList.Of(tagIds ?? []),
+                },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(added.IsSuccess, $"Expected a title, got {added.Error?.Definition.Code}.");
@@ -154,11 +227,16 @@ public sealed class AdvancedSearchTestKohaChecks
         return added.Value.Id;
     }
 
-    private static async Task<(string Barcode, int CopyId)> AddCopyAsync(TestKohaHost host, string titleId)
+    private static async Task<(string Barcode, int CopyId)> AddCopyAsync(TestKohaHost host, string titleId, string? sourceId = null)
     {
         var barcode = TestKohaTitles.UniqueBarcode();
+        var request = new AddCopyRequest(titleId)
+        {
+            Barcode = SubmittedField.Of(barcode),
+            SourceId = sourceId is null ? SubmittedField.Absent : SubmittedField.Of(sourceId),
+        };
         var copy = await host.Resolve<IAddCopyUseCase>()
-            .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode) }, Cancellation)
+            .ExecuteAsync(request, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, $"Expected a copy, got {copy.Error?.Definition.Code}.");
         return (barcode, int.Parse(copy.Value.Id, CultureInfo.InvariantCulture));
