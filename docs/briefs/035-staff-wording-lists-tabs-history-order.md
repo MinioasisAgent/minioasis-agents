@@ -58,7 +58,7 @@ Staff never read that Koha exists or that the maintainer changes records by hand
 
 **Part 3: the list boxes.**
 
-6. **Every box that chooses from a catalogue list** (Publisher, Series, Source, and Tags, on every page) shows "Search or add one" in grey while its text field is empty. The texts in the open list, such as "No publishers yet. Type a name to add one.", do not change.
+6. **Every box that chooses from a catalogue list** (Publisher, Series, Source, and Tags, on every page) shows "Search or add one" in grey while its text field is empty and, for Tags, no tag is chosen. The texts in the open list, such as "No publishers yet. Type a name to add one.", do not change.
 
 **Part 4: history.**
 
