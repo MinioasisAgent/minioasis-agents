@@ -25,7 +25,7 @@ internal static class CoverEndpoints
 
     private static async Task<IResult> StoreTitleCoverAsync(
         string id,
-        IStoreTitleCoverUseCase useCase,
+        StoreTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -37,7 +37,7 @@ internal static class CoverEndpoints
 
     private static Task<IResult> GetStandardAsync(
         string id,
-        IGetTitleCoverUseCase useCase,
+        GetTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -45,7 +45,7 @@ internal static class CoverEndpoints
 
     private static Task<IResult> GetThumbnailAsync(
         string id,
-        IGetTitleCoverUseCase useCase,
+        GetTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -57,7 +57,7 @@ internal static class CoverEndpoints
     /// </summary>
     private static async Task<IResult> GetImageAsync(
         GetTitleCoverRequest request,
-        IGetTitleCoverUseCase useCase,
+        GetTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -72,7 +72,7 @@ internal static class CoverEndpoints
 
     private static async Task<IResult> DeleteTitleCoverAsync(
         string id,
-        IDeleteTitleCoverUseCase useCase,
+        DeleteTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

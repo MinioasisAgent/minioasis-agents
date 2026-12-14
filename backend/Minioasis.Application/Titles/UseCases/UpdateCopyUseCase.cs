@@ -3,6 +3,7 @@ using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -18,9 +19,9 @@ namespace Minioasis.Application.Titles.UseCases;
 /// of an entry of the source list (brief 032, rule 3). Then only the copy's barcode, shelf mark, source, and price change; a
 /// copy saved without a source or a price loses it (brief 031, rule 1). The change is sent one time and never again (rule 8).
 /// </summary>
-internal sealed class UpdateCopyUseCase(
+public sealed class UpdateCopyUseCase(
     IReadCatalogueEntriesGateway catalogueEntries,
-    IUpdateCopyGateway copies) : IUpdateCopyUseCase
+    IUpdateCopyGateway copies) : IUseCase<UpdateCopyRequest, CopyChangedResponse>
 {
     public async Task<ApplicationResult<CopyChangedResponse>> ExecuteAsync(
         UpdateCopyRequest request,

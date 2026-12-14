@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import type { CatalogueList, ListValue } from "./answers";
 import {
   addView,
+  boxPlaceholder,
   boxChoices,
   boxPageSize,
   boxView,
@@ -360,6 +361,7 @@ export function CatalogueBox({
               entry.adding || entry.message !== undefined ? notesId : undefined,
             )}
             autoComplete="off"
+            placeholder={boxPlaceholder}
             className="h-full min-w-0 flex-1 bg-transparent py-1 pl-3 text-ellipsis text-foreground outline-none placeholder:text-muted-foreground"
           />
           {/* A long name is cut with an ellipsis instead of the mark. */}
@@ -467,6 +469,9 @@ export function CatalogueMultiBox({
                   : undefined,
               )}
               autoComplete="off"
+              // The grey text shows only while no tag is chosen (brief 035,
+              // step 6).
+              placeholder={values.length === 0 ? boxPlaceholder : undefined}
               className={chipsInputClassName}
             />
           </Combobox.Chips>

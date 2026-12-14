@@ -9,6 +9,7 @@ import { TitleCopies } from "@/titles/TitleCopies";
 import { fillInFieldsReason } from "@/lib/saveButton";
 import { AddTitlePage } from "./AddTitlePage";
 import { CatalogueListsPage } from "./CatalogueListsPage";
+import { catalogueTabMemory } from "@/catalogueLists/catalogueLists";
 import { EditTitleContent } from "./EditTitlePage";
 import { TitlePage } from "./TitlePage";
 
@@ -31,6 +32,15 @@ function page(path: string, pattern: string, element: ReactElement) {
   );
 }
 
+/** The opening tag of the input that the label `label` names. */
+function labelledInput(html: string, label: string) {
+  const id = new RegExp(
+    `<label\\b[^>]*for="([^"]+)"[^>]*>${label}</label>`,
+  ).exec(html)?.[1];
+  expect(id).toBeDefined();
+  return new RegExp(`<input\\b[^>]*id="${id ?? ""}"[^>]*>`).exec(html)?.[0];
+}
+
 const headings = (html: string) =>
   [...html.matchAll(/<th\b[^>]*>(?:<[^>]*>)*([^<]*)</g)].map(
     (match) => match[1],
@@ -50,7 +60,7 @@ test("the group Settings has Catalogue lists below Patron types (step 1)", () =>
   expect(catalogueLists).toBeGreaterThan(patronTypes);
 });
 
-test("the page shows Publishers and Sources, then Series and Tags, each with Name, an add field, and the table #, Name, and Actions, with only Add disabled (brief 026, steps 1 to 3, and brief 033, step 1)", () => {
+test("the page shows the tabs Publishers, Sources, Series, and Tags, with only Publishers' list: Name, an add field, and the table #, Name, and Actions, with Add disabled (brief 026, steps 1 to 3, brief 033, step 1, and brief 035, step 4)", () => {
   const html = page(
     "/catalogue-lists",
     "/catalogue-lists",
@@ -58,52 +68,46 @@ test("the page shows Publishers and Sources, then Series and Tags, each with Nam
   );
 
   expect(html).toContain(">Catalogue lists</h1>");
-  const order = [
-    ">Publishers</h2>",
-    ">Sources</h2>",
-    ">Series</h2>",
-    ">Tags</h2>",
-  ].map((heading) => html.indexOf(heading));
-  expect(order[0]).toBeGreaterThan(-1);
-  expect([...order].sort((a, b) => a - b)).toEqual(order);
-  // Two rows: the first row ends between Sources and Series.
-  const rows = html.split(/<div class="flex items-start gap-8">/).slice(1);
-  expect(rows).toHaveLength(2);
-  expect(rows[0]).toContain(">Publishers</h2>");
-  expect(rows[0]).toContain(">Sources</h2>");
-  expect(rows[1]).toContain(">Series</h2>");
-  expect(rows[1]).toContain(">Tags</h2>");
-
-  const sections = order.map((start, index) =>
-    html.slice(start, order[index + 1]),
+  const tabs = [
+    ...html.matchAll(
+      /<button\b[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]*)<\/button>/g,
+    ),
+  ].map((match) => [match[2], match[1]]);
+  expect(tabs).toEqual([
+    ["Publishers", "true"],
+    ["Sources", "false"],
+    ["Series", "false"],
+    ["Tags", "false"],
+  ]);
+  // The tab names the list, so the list has no heading of its own.
+  expect(html).not.toContain("<h2");
+  const panel = html.slice(html.indexOf('role="tabpanel"'));
+  expect(panel).toMatch(/<section\b[^>]*aria-label="Publishers"/);
+  expect(panel).toMatch(/<label\b[^>]*>Name<\/label>/);
+  // The search field, then the field and "Add", then the table.
+  expect(panel.indexOf(">Name</label>")).toBeLessThan(
+    panel.indexOf(">Add</button>"),
   );
-  for (const section of sections) {
-    expect(section).toMatch(/<label\b[^>]*>Name<\/label>/);
-    // The search field, then the field and "Add", then the table.
-    expect(section.indexOf(">Name</label>")).toBeLessThan(
-      section.indexOf(">Add</button>"),
-    );
-    expect(section.indexOf(">Add</button>")).toBeLessThan(
-      section.indexOf("<table"),
-    );
-    expect(headings(section)).toEqual(["#", "Name", "Actions"]);
-    // "Add" is disabled while the name is empty, and the line says why (FE-007).
-    expect(section).toMatch(/<button\b[^>]*\sdisabled=""[^>]*>Add<\/button>/);
-    expect(section).toContain(fillInFieldsReason);
-    expect(section).not.toContain("This field is required.");
+  expect(panel.indexOf(">Add</button>")).toBeLessThan(panel.indexOf("<table"));
+  expect(headings(panel)).toEqual(["#", "Name", "Actions"]);
+  // "Add" is disabled while the name is empty, and the line says why (FE-007).
+  expect(panel).toMatch(/<button\b[^>]*\sdisabled=""[^>]*>Add<\/button>/);
+  expect(panel).toContain(fillInFieldsReason);
+  expect(panel).not.toContain("This field is required.");
+  expect(panel).toMatch(/<label\b[^>]*>New publisher<span[^>]*>\*<\/span>/);
+  for (const other of ["New source", "New series", "New tag"]) {
+    expect(html).not.toContain(other);
   }
-  for (const label of [
-    "New publisher",
-    "New source",
-    "New series",
-    "New tag",
-  ]) {
-    expect(html).toMatch(
-      new RegExp(`<label\\b[^>]*>${label}<span[^>]*>\\*</span>`),
-    );
-  }
-  expect(html.match(/\sdisabled=""/g)).toHaveLength(4);
+  expect(html.match(/\sdisabled=""/g)).toHaveLength(1);
   expect(html).not.toContain("Loading");
+});
+
+test("the page shows again the tab that staff last chose on the same history entry, and Publishers on a new one (brief 035, step 5)", () => {
+  const memory = catalogueTabMemory();
+  expect(memory.recall("a")).toBe("publishers");
+  memory.remember("a", "series");
+  expect(memory.recall("a")).toBe("series");
+  expect(memory.recall("b")).toBe("publishers");
 });
 
 test("Add title shows the cover photo in its own column at the left of the title's fields, with its box and its button (step 9)", () => {
@@ -122,14 +126,13 @@ test("Add title shows the cover photo in its own column at the left of the title
 test("Add title has the Publisher box, and its copies table has Source between Shelf mark and Status (steps 5 and 7)", () => {
   const html = page("/titles/new", "/titles/new", createElement(AddTitlePage));
 
-  const publisherId = /<label\b[^>]*for="([^"]+)"[^>]*>Publisher<\/label>/.exec(
-    html,
-  )?.[1];
-  expect(publisherId).toBeDefined();
-  const input = new RegExp(
-    `<input\\b[^>]*id="${publisherId ?? ""}"[^>]*>`,
-  ).exec(html)?.[0];
+  const input = labelledInput(html, "Publisher");
   expect(input).toContain('role="combobox"');
+  // An empty box says that staff can search or add (brief 035, step 6).
+  expect(input).toContain('placeholder="Search or add one"');
+  expect(labelledInput(html, "Tags")).toContain(
+    'placeholder="Search or add one"',
+  );
   // Brief 031, part 2, step 1, adds Price after Source.
   expect(headings(html).slice(-5)).toEqual([
     "Barcode",
@@ -208,7 +211,7 @@ test("each copy row shows its source, and a dash for none (step 8)", () => {
   expect(html.match(/<td\b[^>]*>—<\/td>/g)).toHaveLength(3);
 });
 
-test("Edit title shows the title's publisher in the Publisher box, with the mark when it is not in the list (brief 032, step 7)", () => {
+test("Edit title shows the title's publisher in the Publisher box, with the mark when it is not in the list, and no grey text in Tags while a tag is chosen (brief 032, step 7, and brief 035, step 6)", () => {
   const record: TitleRecord = {
     id: "42",
     title: "光之書",
@@ -220,7 +223,7 @@ test("Edit title shows the title's publisher in the Publisher box, with the mark
     series: null,
     subject: null,
     languages: [],
-    tags: [],
+    tags: [{ id: "12", name: "Poetry", inList: true }],
     binding: null,
     dateAdded: null,
     lastModified: null,
@@ -245,4 +248,6 @@ test("Edit title shows the title's publisher in the Publisher box, with the mark
 
   expect(html).toMatch(/<input\b[^>]*role="combobox"[^>]*value="Linking"/);
   expect(html).toContain("(not in the list)");
+  expect(html).toContain("Poetry");
+  expect(labelledInput(html, "Tags")).not.toContain("placeholder=");
 });

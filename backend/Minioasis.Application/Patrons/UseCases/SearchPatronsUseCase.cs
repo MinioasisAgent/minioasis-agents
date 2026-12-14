@@ -22,9 +22,9 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// (brief 025, rule 3). An advanced search whose card number box can match no card gives an empty page with a total
 /// of 0, without a call to Koha (brief 025, rule 1; brief 006, rule 2.1).
 /// </remarks>
-internal sealed class SearchPatronsUseCase(
+public sealed class SearchPatronsUseCase(
     IListPatronCategoriesGateway categoriesGateway,
-    ISearchPatronsGateway searchGateway) : ISearchPatronsUseCase
+    ISearchPatronsGateway searchGateway) : IUseCase<SearchPatronsRequest, PatronSearchResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

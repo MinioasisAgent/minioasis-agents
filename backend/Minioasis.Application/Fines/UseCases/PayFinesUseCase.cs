@@ -7,6 +7,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Fines.UseCases;
 
@@ -16,10 +17,10 @@ namespace Minioasis.Application.Fines.UseCases;
 /// amount that staff saw. So a repeated press after a lost answer writes nothing (part 5). After Koha has recorded the
 /// payment, the deferrals of the charges that it settled are deleted (brief 030, rule 5).
 /// </summary>
-internal sealed class PayFinesUseCase(
+public sealed class PayFinesUseCase(
     FinesPatronReader patrons,
     IPatronAccountGateway accounts,
-    DeferralCleanup deferrals) : IPayFinesUseCase
+    DeferralCleanup deferrals) : IUseCase<PayFinesRequest, FinesRecordedResponse>
 {
     public async Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(
         PayFinesRequest request,

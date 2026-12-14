@@ -25,7 +25,7 @@ internal static class PortraitEndpoints
 
     private static async Task<IResult> StorePatronPortraitAsync(
         string id,
-        IStorePatronPortraitUseCase useCase,
+        StorePatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -37,7 +37,7 @@ internal static class PortraitEndpoints
 
     private static Task<IResult> GetStandardAsync(
         string id,
-        IGetPatronPortraitUseCase useCase,
+        GetPatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -45,7 +45,7 @@ internal static class PortraitEndpoints
 
     private static Task<IResult> GetThumbnailAsync(
         string id,
-        IGetPatronPortraitUseCase useCase,
+        GetPatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -57,7 +57,7 @@ internal static class PortraitEndpoints
     /// </summary>
     private static async Task<IResult> GetImageAsync(
         GetPatronPortraitRequest request,
-        IGetPatronPortraitUseCase useCase,
+        GetPatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -72,7 +72,7 @@ internal static class PortraitEndpoints
 
     private static async Task<IResult> DeletePatronPortraitAsync(
         string id,
-        IDeletePatronPortraitUseCase useCase,
+        DeletePatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

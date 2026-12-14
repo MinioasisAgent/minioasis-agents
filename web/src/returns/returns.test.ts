@@ -197,7 +197,7 @@ describe("the result panel", () => {
     problem(
       409,
       "Return refused",
-      "Koha did not return the book with barcode 30001. Tell the maintainer.",
+      "The book with barcode 30001 was not returned. Tell the maintainer.",
     ),
     problem(
       400,

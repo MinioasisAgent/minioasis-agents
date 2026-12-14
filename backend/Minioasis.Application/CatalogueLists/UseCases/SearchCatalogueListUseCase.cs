@@ -16,7 +16,7 @@ namespace Minioasis.Application.CatalogueLists.UseCases;
 /// (<c>searchPublishers</c> and <c>searchSources</c>, brief 026, part 3, rule 1). When the read fails, nothing is
 /// returned in part.
 /// </summary>
-internal sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gateway) : ISearchCatalogueListUseCase
+public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gateway) : IUseCase<SearchCatalogueListRequest, CatalogueListPageResponse>
 {
     public async Task<ApplicationResult<CatalogueListPageResponse>> ExecuteAsync(
         SearchCatalogueListRequest request,

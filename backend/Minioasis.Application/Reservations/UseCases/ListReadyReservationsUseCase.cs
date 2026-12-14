@@ -13,7 +13,7 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// Lists one page of the books ready for pickup (brief 023, part 2, step 7; part 3, rule 1). When Koha's read fails,
 /// nothing is returned in part.
 /// </summary>
-internal sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway gateway) : IListReadyReservationsUseCase
+public sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway gateway) : IUseCase<ListReadyReservationsRequest, ReadyReservationsResponse>
 {
     public async Task<ApplicationResult<ReadyReservationsResponse>> ExecuteAsync(
         ListReadyReservationsRequest request,

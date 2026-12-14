@@ -16,9 +16,9 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// changes the patron. The edit keeps the patron type, both dates, the group, and every attribute other than the IC as
 /// it read them (brief 028, rule 4).
 /// </summary>
-internal sealed class UpdatePatronUseCase(
+public sealed class UpdatePatronUseCase(
     IListPatronCategoriesGateway categories,
-    IUpdatePatronGateway patrons) : IUpdatePatronUseCase
+    IUpdatePatronGateway patrons) : IUseCase<UpdatePatronRequest, UpdatePatronResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

@@ -215,12 +215,12 @@ public sealed class LoanEndpointsTests
     {
         { CheckOutBookOutcome.AlreadyOnLoan, "loans.already_on_loan", "Already on loan", "This book is already on loan to this patron." },
         { CheckOutBookOutcome.PatronExpired, "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow." },
-        { CheckOutBookOutcome.PatronBlocked, "loans.patron_blocked", "Patron cannot borrow", "Koha does not allow this patron to borrow now, for example because of overdue books or a restriction." },
-        { CheckOutBookOutcome.PatronOwes, "loans.patron_owes", "Patron owes money", "This patron owes more than Koha allows for borrowing." },
+        { CheckOutBookOutcome.PatronBlocked, "loans.patron_blocked", "Patron cannot borrow", "This patron cannot borrow now, for example because of overdue books or a restriction." },
+        { CheckOutBookOutcome.PatronOwes, "loans.patron_owes", "Patron owes money", "This patron owes more than the library allows for borrowing." },
         { CheckOutBookOutcome.TooMany, "loans.too_many", "Book limit reached", "This patron already has as many books as the patron type allows." },
         { CheckOutBookOutcome.OnLoanToAnother, "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Record its return first." },
         { CheckOutBookOutcome.Reserved, "loans.reserved", "Reserved", "This book is reserved for another patron." },
-        { CheckOutBookOutcome.NotForLoan, "loans.not_for_loan", "Not for loan", "This book cannot be checked out: Koha marks it as not for loan, withdrawn, or lost." },
+        { CheckOutBookOutcome.NotForLoan, "loans.not_for_loan", "Not for loan", "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost." },
     };
 
     [Theory]
@@ -283,7 +283,7 @@ public sealed class LoanEndpointsTests
             HttpStatusCode.Conflict,
             "loans.refused",
             "Loan refused",
-            "Koha does not allow this loan (AGE_RESTRICTION, BIBLIO_ALREADY_ISSUED). Tell the maintainer.");
+            "This loan is not allowed (AGE_RESTRICTION, BIBLIO_ALREADY_ISSUED). Tell the maintainer.");
     }
 
     [Fact]
@@ -298,7 +298,7 @@ public sealed class LoanEndpointsTests
             HttpStatusCode.Conflict,
             "loans.refused",
             "Loan refused",
-            "Koha does not allow this loan (no reason given). Tell the maintainer.");
+            "This loan is not allowed (no reason given). Tell the maintainer.");
     }
 
     [Theory]

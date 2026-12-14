@@ -17,7 +17,7 @@ internal static class HistoryEndpoints
     }
 
     private static async Task<IResult> SearchHistoryAsync(
-        ISearchHistoryUseCase useCase,
+        SearchHistoryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)

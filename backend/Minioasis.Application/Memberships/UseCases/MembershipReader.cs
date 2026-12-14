@@ -13,13 +13,13 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// Reads the patron categories and the patron's membership before every membership operation, and refuses a patron
 /// whom Koha does not hold or whose category has the type "Staff", such as the service account (brief 029, rule 10).
 /// </summary>
-internal sealed class MembershipReader(IListPatronCategoriesGateway categories, IMembershipGateway memberships)
+public sealed class MembershipReader(IListPatronCategoriesGateway categories, IMembershipGateway memberships)
 {
     /// <summary>
     /// Returns what the operation needs, or the error that stops it. Cancellation by the caller is thrown as
     /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    public async Task<(MembershipContext? Context, ApplicationErrorDefinition? Error)> ReadAsync(
+    internal async Task<(MembershipContext? Context, ApplicationErrorDefinition? Error)> ReadAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
@@ -56,7 +56,7 @@ internal sealed class MembershipReader(IListPatronCategoriesGateway categories, 
     }
 
     /// <summary>The error of a failed gateway call; a write never answers "not found".</summary>
-    public static ApplicationErrorDefinition ErrorOf(MembershipGatewayOutcome outcome) => outcome switch
+    internal static ApplicationErrorDefinition ErrorOf(MembershipGatewayOutcome outcome) => outcome switch
     {
         MembershipGatewayOutcome.NotFound => PatronErrorDefinitions.NotFound,
         MembershipGatewayOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,

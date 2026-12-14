@@ -133,7 +133,7 @@ public sealed class TitleSearchTestKohaChecks
 
     private static async Task<TitleSearchResponse> SearchAsync(TestKohaHost host, string text, int page, int pageSize)
     {
-        ApplicationResult<TitleSearchResponse> result = await host.Resolve<ISearchTitlesUseCase>()
+        ApplicationResult<TitleSearchResponse> result = await host.Resolve<SearchTitlesUseCase>()
             .ExecuteAsync(new SearchTitlesRequest(text, page, pageSize), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected titles, got {result.Error?.Definition.Code}.");

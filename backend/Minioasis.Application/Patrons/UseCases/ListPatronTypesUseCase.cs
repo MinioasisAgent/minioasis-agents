@@ -16,10 +16,10 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// <remarks>
 /// The categories are read first. When that read fails, the rules are not read.
 /// </remarks>
-internal sealed class ListPatronTypesUseCase(
+public sealed class ListPatronTypesUseCase(
     IListPatronCategoriesGateway gateway,
     IListPatronTypeLimitsGateway limitsGateway,
-    LibraryCalendar calendar) : IListPatronTypesUseCase
+    LibraryCalendar calendar) : IUseCase<IReadOnlyList<PatronTypeResponse>>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 

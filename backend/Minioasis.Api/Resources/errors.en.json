@@ -53,7 +53,7 @@
   },
   "patrons.unusable_membership_length": {
     "title": "No usable membership length",
-    "detail": "This patron type has no usable membership length. Ask the maintainer."
+    "detail": "This patron type has no usable membership length. Tell the maintainer."
   },
   "patrons.ic_already_registered": {
     "title": "IC already registered",
@@ -201,11 +201,11 @@
   },
   "loans.patron_blocked": {
     "title": "Patron cannot borrow",
-    "detail": "Koha does not allow this patron to borrow now, for example because of overdue books or a restriction."
+    "detail": "This patron cannot borrow now, for example because of overdue books or a restriction."
   },
   "loans.patron_owes": {
     "title": "Patron owes money",
-    "detail": "This patron owes more than Koha allows for borrowing."
+    "detail": "This patron owes more than the library allows for borrowing."
   },
   "loans.too_many": {
     "title": "Book limit reached",
@@ -221,11 +221,11 @@
   },
   "loans.not_for_loan": {
     "title": "Not for loan",
-    "detail": "This book cannot be checked out: Koha marks it as not for loan, withdrawn, or lost."
+    "detail": "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost."
   },
   "loans.refused": {
     "title": "Loan refused",
-    "detail": "Koha does not allow this loan ({reasons}). Tell the maintainer.",
+    "detail": "This loan is not allowed ({reasons}). Tell the maintainer.",
     "defaults": {
       "reasons": "no reason given"
     }
@@ -268,19 +268,19 @@
   },
   "renewals.patron_blocked": {
     "title": "Patron cannot renew",
-    "detail": "Koha does not allow this patron to renew now because of a restriction."
+    "detail": "This patron cannot renew now because of a restriction."
   },
   "renewals.patron_owes": {
     "title": "Patron owes money",
-    "detail": "This patron owes more than Koha allows for renewing."
+    "detail": "This patron owes more than the library allows for renewing."
   },
   "renewals.too_soon": {
     "title": "Too soon to renew",
-    "detail": "Koha does not allow this book to be renewed yet."
+    "detail": "This book cannot be renewed yet."
   },
   "renewals.refused": {
     "title": "Renewal refused",
-    "detail": "Koha does not allow this renewal ({reason}). Tell the maintainer."
+    "detail": "This renewal is not allowed ({reason}). Tell the maintainer."
   },
   "covers.invalid_identifier": {
     "title": "Invalid title identifier",
@@ -336,7 +336,7 @@
   },
   "returns.refused": {
     "title": "Return refused",
-    "detail": "Koha did not return the book with barcode {barcode}. Tell the maintainer."
+    "detail": "The book with barcode {barcode} was not returned. Tell the maintainer."
   },
   "history.invalid_request": {
     "title": "Invalid request",
@@ -480,11 +480,11 @@
   },
   "titles.copy_reserved": {
     "title": "Copy reserved",
-    "detail": "This copy is reserved for a reader. Ask the maintainer."
+    "detail": "This copy has a reservation. Remove it after the reservation is collected or cancelled."
   },
   "titles.copy_not_removed": {
     "title": "Copy not removed",
-    "detail": "Koha did not remove this copy. Ask the maintainer."
+    "detail": "This copy could not be removed. Tell the maintainer."
   },
   "fines.invalid_identifier": {
     "title": "Invalid charge identifier",
@@ -524,7 +524,7 @@
   },
   "fines.unapplied_credit": {
     "title": "Credit not applied",
-    "detail": "This patron has {amount} of credit that Koha has not set against the charges. Tell the maintainer."
+    "detail": "This patron has {amount} of credit that has not been set against the charges. Tell the maintainer."
   },
   "reservations.invalid_identifier": {
     "title": "Invalid identifier",
@@ -568,19 +568,19 @@
   },
   "reservations.patron_owes": {
     "title": "Patron owes money",
-    "detail": "This patron owes more than Koha allows for reserving."
+    "detail": "This patron owes more than the library allows for reserving."
   },
   "reservations.patron_blocked": {
     "title": "Patron cannot reserve",
-    "detail": "Koha does not allow this patron to reserve now because of a restriction."
+    "detail": "This patron cannot reserve now because of a restriction."
   },
   "reservations.refused": {
     "title": "Reservation refused",
-    "detail": "Koha does not allow this reservation ({reason}). Tell the maintainer."
+    "detail": "This reservation is not allowed ({reason}). Tell the maintainer."
   },
   "reservations.ready_for_pickup": {
     "title": "Ready for pickup",
-    "detail": "This book is waiting for the patron. Koha cancels the reservation after its last day."
+    "detail": "This book is waiting for the patron. The reservation ends after its last day."
   },
   "catalogue_lists.invalid_request": {
     "title": "Invalid request",

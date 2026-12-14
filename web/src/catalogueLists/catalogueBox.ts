@@ -19,6 +19,9 @@ export const boxPageSize = 50;
 
 export const typeMoreText = "Type more to narrow the list.";
 
+/** What a box shows in grey while its text field is empty (brief 035, step 6). */
+export const boxPlaceholder = "Search or add one";
+
 /** The text of a box whose list has no entries (brief 032, step 4). */
 export const noEntriesText: Readonly<Record<CatalogueList, string>> = {
   publishers: "No publishers yet. Type a name to add one.",

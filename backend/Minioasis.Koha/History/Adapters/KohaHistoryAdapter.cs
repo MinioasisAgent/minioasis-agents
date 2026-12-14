@@ -18,7 +18,7 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.History.Adapters;
 
 /// <summary>
-/// Reads the history from Koha (brief 034, part 3): one page of Koha's log with <c>listActionLogs</c>, and the items,
+/// Reads the history from Koha (brief 034, part 3, and brief 035, part 3): one page of Koha's log with <c>listActionLogs</c>, and the items,
 /// the biblios, and the patrons that a page names with <c>listItems</c>, <c>listBiblio</c>, and <c>listPatrons</c>, one
 /// request each. It translates Koha's answers into outcomes (ER-010).
 /// </summary>
@@ -39,6 +39,9 @@ internal sealed partial class KohaHistoryAdapter(
     /// <summary>Koha's newest log row first; the number grows with each row (brief 034, part 3).</summary>
     private const string NewestFirstOrder = "-action_id";
 
+    /// <summary>Koha's oldest log row first (brief 035, part 3).</summary>
+    private const string OldestFirstOrder = "+action_id";
+
     /// <summary>
     /// Koha's format of a date-time in <c>q</c>: RFC 3339 with an offset. Koha answers 400 <c>bad_parameter</c> to a date
     /// alone on <c>timestamp</c>, and compares a date-time with an offset as the moment it names (test Koha, 26.11,
@@ -52,7 +55,7 @@ internal sealed partial class KohaHistoryAdapter(
         ArgumentNullException.ThrowIfNull(page);
 
         var path = $"action_logs?q={Uri.EscapeDataString(Query(query).ToJsonString())}"
-            + $"&_order_by={Uri.EscapeDataString(NewestFirstOrder)}&{KohaPaging.Query(page)}";
+            + $"&_order_by={Uri.EscapeDataString(OrderBy(query.Order))}&{KohaPaging.Query(page)}";
         var (failure, status, result) = await ReadAsync(path, "listActionLogs", ReadLog, cancellationToken);
         return failure is null && result is not null
             ? result
@@ -69,17 +72,22 @@ internal sealed partial class KohaHistoryAdapter(
     public Task<ListGatewayResult<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
         ReadRecordsAsync("patrons", "patron_id", "listPatrons", numbers, ReadPerson, cancellationToken);
 
+    private static string OrderBy(HistoryOrder order) => order switch
+    {
+        HistoryOrder.NewestFirst => NewestFirstOrder,
+        HistoryOrder.OldestFirst => OldestFirstOrder,
+        _ => throw new ArgumentOutOfRangeException(nameof(order), order, "No such order."),
+    };
+
     /// <summary>
-    /// The query of rules 2 and 3: the rows of the chosen event, or of every event, from <see cref="HistoryQuery.Since"/>
-    /// and before <see cref="HistoryQuery.Before"/>. Koha filters before it counts and pages, so <c>X-Total-Count</c>
-    /// counts only these rows (test Koha, 26.11, 2026-12-13).
+    /// The query of rules 2 and 3: the rows of any of the chosen events, or of every event when none is chosen, from
+    /// <see cref="HistoryQuery.Since"/> and before <see cref="HistoryQuery.Before"/>. Koha filters before it counts and
+    /// pages, so <c>X-Total-Count</c> counts only these rows (test Koha, 26.11, 2026-12-13).
     /// </summary>
     private static JsonObject Query(HistoryQuery query)
     {
-        var events = query.Event is { } chosen
-            ? Rows(chosen)
-            : new JsonObject { ["-or"] = new JsonArray([.. Enum.GetValues<HistoryEventFilter>().Select(Rows)]) };
-        var conditions = new JsonArray(events);
+        IReadOnlyList<HistoryEventFilter> chosen = query.Events.Count == 0 ? Enum.GetValues<HistoryEventFilter>() : query.Events;
+        var conditions = new JsonArray(new JsonObject { ["-or"] = new JsonArray([.. chosen.Select(Rows)]) });
 
         var moment = new JsonObject();
         if (query.Since is { } since)

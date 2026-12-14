@@ -85,19 +85,19 @@ public sealed class DepositTestKohaChecks
         Assert.Equal(50m, account.Value.OwedCharges[charge]);
 
         // The status on the record and on the list (account_balance embedded with the attributes).
-        var record = await host.Resolve<IGetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(record.IsSuccess, record.Error?.Definition.Code);
         Assert.Equal(
             new PatronStatus(PatronState.Suspended, SuspensionReason.Owes, 50m, Deposit, null, null),
             record.Value.Status);
-        var found = await host.Resolve<ISearchPatronsUseCase>()
+        var found = await host.Resolve<SearchPatronsUseCase>()
             .ExecuteAsync(new SearchPatronsRequest(surname, 1, 20), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(found.IsSuccess, found.Error?.Definition.Code);
         Assert.Equal(PatronState.Suspended, Assert.Single(found.Value.Patrons).State);
 
         // Rule 3: refused before any write to Koha, although Koha itself allows a loan at exactly the limit.
-        var loan = await host.Resolve<ICheckOutBookUseCase>()
+        var loan = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(id, "CHECK030NONE"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.owes_deposit", loan.Error?.Definition.Code);
@@ -105,16 +105,16 @@ public sealed class DepositTestKohaChecks
 
         // Rule 5: a deferral is stored, counted, refused twice, and undone; a deferral already gone counts as deleted.
         var request = new ChargeDeferralRequest(id, Text(charge));
-        var deferred = await host.Resolve<IDeferChargeUseCase>().DeferAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        var again = await host.Resolve<IDeferChargeUseCase>().DeferAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var deferred = await host.Resolve<DeferChargeUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var again = await host.Resolve<DeferChargeUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(deferred.IsSuccess, deferred.Error?.Definition.Code);
         Assert.Equal("fines.already_deferred", again.Error?.Definition.Code);
         Assert.Equal([Text(charge)], AttributeValues(await patrons.GetAsync(patron), "DEFERRED"));
-        var fines = await host.Resolve<IGetPatronFinesUseCase>().ExecuteAsync(new GetPatronFinesRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var fines = await host.Resolve<GetPatronFinesUseCase>().ExecuteAsync(new GetPatronFinesRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal(50m, fines.Value!.DeferredOwed);
-        var stored = (await host.Resolve<IGetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation)).Value!.Deferrals!.Single();
+        var stored = (await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation)).Value!.Deferrals!.Single();
 
-        var undone = await host.Resolve<IUndeferChargeUseCase>().UndeferAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var undone = await host.Resolve<UndeferChargeUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
         var goneAgain = await host.Resolve<IPatronMarkGateway>().RemoveDeferralAsync(Id(patron), stored, Cancellation).WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(undone.IsSuccess, undone.Error?.Definition.Code);
@@ -133,7 +133,7 @@ public sealed class DepositTestKohaChecks
         var (patron, surname) = await CreatePatronAsync(client, patrons, DepositType);
         var charge = await AddDebitAsync(client, patron, "MANUAL", 12.50m);
         var id = Text(patron);
-        var terminate = host.Resolve<ITerminatePatronUseCase>();
+        var terminate = host.Resolve<TerminatePatronUseCase>();
 
         var changed = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 12.49m), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.owed_changed", changed.Error?.Definition.Code);
@@ -152,16 +152,16 @@ public sealed class DepositTestKohaChecks
             .WaitAsync(CheckLimit, Cancellation);
         Assert.Equal(PatronMarkOutcome.InvalidResponse, secondMark);
 
-        var record = await host.Resolve<IGetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal(new PatronStatus(PatronState.Terminated, null, 0m, Deposit, Today, TerminationReason.DepositWithdrawn), record.Value!.Status);
-        var loan = await host.Resolve<ICheckOutBookUseCase>()
+        var loan = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(id, "CHECK030NONE"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.terminated", loan.Error?.Definition.Code);
 
         // Brief 028's edit sends back every stored attribute, so the marks of brief 030 survive it.
         Assert.Equal(PatronMarkOutcome.Done, await host.Resolve<IPatronMarkGateway>().AddDeferralAsync(Id(patron), Charge(charge), Cancellation));
-        var edited = await host.Resolve<IUpdatePatronUseCase>()
+        var edited = await host.Resolve<UpdatePatronUseCase>()
             .ExecuteAsync(new UpdatePatronRequest(id, Edit(surname)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(edited.IsSuccess, edited.Error?.Definition.Code);
@@ -171,12 +171,12 @@ public sealed class DepositTestKohaChecks
 
         // Rule 8: a rejoin starts today and deletes TERMINATED after the change of the patron.
         var expiry = DateOnly.Parse(afterEdit.GetProperty("expiry_date").GetString()!, CultureInfo.InvariantCulture);
-        var options = await host.Resolve<IListRenewalOptionsUseCase>()
+        var options = await host.Resolve<ListRenewalOptionsUseCase>()
             .ExecuteAsync(new MembershipOptionsRequest(id), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         var option = Assert.Single(options.Value!.Options, entry => entry.PatronTypeId == DepositType);
         Assert.Equal((Today, (decimal)Deposit), (option.Start, option.DepositDifference));
-        var rejoined = await host.Resolve<IRenewMembershipUseCase>()
+        var rejoined = await host.Resolve<RenewMembershipUseCase>()
             .ExecuteAsync(new ChangeMembershipRequest(id, DepositType, 0m, Text(expiry)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -198,7 +198,7 @@ public sealed class DepositTestKohaChecks
         var (patron, _) = await CreatePatronAsync(client, patrons, Free);
         await AddDebitAsync(client, patron, "MANUAL", 3.25m);
 
-        var result = await host.Resolve<ITerminatePatronUseCase>()
+        var result = await host.Resolve<TerminatePatronUseCase>()
             .ExecuteAsync(new TerminatePatronRequest(Text(patron), "rules_broken", 3.25m), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 

@@ -7,6 +7,7 @@ using Minioasis.Application.Portraits.Requests;
 using Minioasis.Application.Portraits.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Portraits.UseCases;
 
@@ -19,7 +20,7 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// image is stored first, then the thumbnail. If the second call fails, the standard image is already replaced, and
 /// sending the request again completes the change (rule 4).
 /// </remarks>
-internal sealed class StorePatronPortraitUseCase(IPortraitStorageGateway gateway) : IStorePatronPortraitUseCase
+public sealed class StorePatronPortraitUseCase(IPortraitStorageGateway gateway) : IUseCase<StorePatronPortraitRequest, PatronPortraitChangedResponse>
 {
     /// <summary>The operation name that the log carries with every failure of this use case.</summary>
     public const string Operation = "portraits.store";

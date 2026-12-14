@@ -144,7 +144,7 @@ public sealed class PatronEndpointsTests
             HttpStatusCode.BadRequest,
             "patrons.unusable_membership_length",
             "No usable membership length",
-            "This patron type has no usable membership length. Ask the maintainer.");
+            "This patron type has no usable membership length. Tell the maintainer.");
         Assert.Null(koha.LastNewPatron);
     }
 
@@ -835,10 +835,10 @@ public sealed class PatronEndpointsTests
         Assert.Equal("KohaAddPatronAdapter", services.GetRequiredService<IAddPatronGateway>().GetType().Name);
         Assert.Equal("KohaGetPatronAdapter", services.GetRequiredService<IGetPatronGateway>().GetType().Name);
         Assert.Equal("KohaSearchPatronsAdapter", services.GetRequiredService<ISearchPatronsGateway>().GetType().Name);
-        Assert.Equal("AddPatronUseCase", services.GetRequiredService<IAddPatronUseCase>().GetType().Name);
-        Assert.Equal("GetPatronUseCase", services.GetRequiredService<IGetPatronUseCase>().GetType().Name);
-        Assert.Equal("SearchPatronsUseCase", services.GetRequiredService<ISearchPatronsUseCase>().GetType().Name);
-        Assert.Equal("ListPatronTypesUseCase", services.GetRequiredService<IListPatronTypesUseCase>().GetType().Name);
+        Assert.Equal("AddPatronUseCase", services.GetRequiredService<AddPatronUseCase>().GetType().Name);
+        Assert.Equal("GetPatronUseCase", services.GetRequiredService<GetPatronUseCase>().GetType().Name);
+        Assert.Equal("SearchPatronsUseCase", services.GetRequiredService<SearchPatronsUseCase>().GetType().Name);
+        Assert.Equal("ListPatronTypesUseCase", services.GetRequiredService<ListPatronTypesUseCase>().GetType().Name);
         Assert.Equal("LibraryCalendar", services.GetRequiredService<LibraryCalendar>().GetType().Name);
     }
 

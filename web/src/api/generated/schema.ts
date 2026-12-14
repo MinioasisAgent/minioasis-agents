@@ -766,8 +766,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * List what happened in the library, newest first
-         * @description Brief 034. Reads one page of Koha's log with GET /action_logs, newest first, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen event and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.
+         * List what happened in the library, newest or oldest first
+         * @description Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.
          */
         post: operations["searchHistory"];
         delete?: never;
@@ -1779,13 +1779,15 @@ export interface components {
              */
             lastModified: string | null;
         };
-        /** @description A search of the history for one page (brief 034, part 3). */
+        /** @description A search of the history for one page (brief 034, part 3, and brief 035, part 3). */
         HistorySearch: {
+            /** @description The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound. */
+            events: ("checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved")[];
             /**
-             * @description The chosen event, or null for all events. lostOrFound chooses both markedLost and markedFound.
-             * @enum {string|null}
+             * @description newestFirst lists the newest event first, oldestFirst the oldest; the events and the total are the same (brief 035, rule 2).
+             * @enum {string}
              */
-            event: "checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved" | null;
+            order: "newestFirst" | "oldestFirst";
             /**
              * Format: date
              * @description The first day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no first day (brief 034, rule 2).
@@ -3016,7 +3018,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "Koha does not allow this loan (BIBLIO_ALREADY_ISSUED). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
+            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "This loan is not allowed (BIBLIO_ALREADY_ISSUED). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3136,7 +3138,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "This renewal is not allowed (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3260,7 +3262,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "Koha does not allow this renewal (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "This renewal is not allowed (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6832,7 +6834,11 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "event": null,
+                 *       "events": [
+                 *         "checkedOut",
+                 *         "returned"
+                 *       ],
+                 *       "order": "newestFirst",
                  *       "from": "2026-12-01",
                  *       "to": "2026-12-13",
                  *       "page": 1,
@@ -6843,7 +6849,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The search ran. events holds the requested page of events, newest first. events is empty when no event matches, and also for a page past the end. */
+            /** @description The search ran. events holds the requested page of events, in the chosen order. events is empty when no event matches, and also for a page past the end. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6879,7 +6885,7 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. history.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, event is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request must be a JSON object." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
+            /** @description The request is not valid, checked without a call to Koha. history.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request must be a JSON object." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7084,7 +7090,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Return refused", detail "Koha did not return the book with barcode {barcode}. Tell the maintainer.". The book stays on loan (brief 008, part 5). */
+            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Return refused", detail "The book with barcode {barcode} was not returned. Tell the maintainer.". The book stays on loan (brief 008, part 5). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7934,7 +7940,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Ready for pickup",
-                     *       "detail": "This book is waiting for the patron. Koha cancels the reservation after its last day.",
+                     *       "detail": "This book is waiting for the patron. The reservation ends after its last day.",
                      *       "code": "reservations.ready_for_pickup",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }

@@ -2,6 +2,7 @@ using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -17,9 +18,9 @@ namespace Minioasis.Application.Titles.UseCases;
 /// is the number of an entry of the source list (brief 032, rule 3), then creates the copy. The copy is sent one time and never again
 /// (rule 9).
 /// </summary>
-internal sealed class AddCopyUseCase(
+public sealed class AddCopyUseCase(
     IReadCatalogueEntriesGateway catalogueEntries,
-    IAddCopyGateway copies) : IAddCopyUseCase
+    IAddCopyGateway copies) : IUseCase<AddCopyRequest, CopyCreatedResponse>
 {
     public async Task<ApplicationResult<CopyCreatedResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
     {

@@ -11,6 +11,7 @@ using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Loans.UseCases;
 
@@ -23,11 +24,11 @@ namespace Minioasis.Application.Loans.UseCases;
 /// the deposit, are refused before anything is written (brief 030, rule 3). The gateway then makes the one write,
 /// which is never repeated (part 5; EX-010).
 /// </remarks>
-internal sealed class CheckOutBookUseCase(
+public sealed class CheckOutBookUseCase(
     IGetPatronGateway patronGateway,
     PatronStanding standing,
     ICheckOutBookGateway checkOutGateway,
-    TimeProvider timeProvider) : ICheckOutBookUseCase
+    TimeProvider timeProvider) : IUseCase<CheckOutBookRequest, LoanResponse>
 {
     private const string ReasonSeparator = ", ";
 

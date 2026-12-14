@@ -14,8 +14,9 @@ public interface IHistoryGateway
 {
     /// <summary>
     /// Returns the events of <paramref name="page"/> among the log's rows that are events of
-    /// <paramref name="query"/> (rules 2 and 3), newest first, with the number of all of them. The library system
-    /// filters, orders, and counts them itself, so that each page continues the previous one.
+    /// <paramref name="query"/> (rules 2 and 3), in its order (brief 035, part 3), with the number of all of them. The
+    /// library system filters, orders, and counts them itself, so that each page continues the previous one, and the
+    /// two orders hold the same events and the same number (brief 035, rule 2).
     /// </summary>
     Task<HistoryLogGatewayResult> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken);
 

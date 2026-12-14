@@ -846,9 +846,9 @@ public sealed class PatronTypeEndpointsTests
         Assert.Equal("KohaAddPatronCategoryAdapter", services.GetRequiredService<IAddPatronCategoryGateway>().GetType().Name);
         Assert.Equal("KohaPatronTypeLimitsAdapter", services.GetRequiredService<IListPatronTypeLimitsGateway>().GetType().Name);
         Assert.Equal("KohaPatronTypeLimitsAdapter", services.GetRequiredService<ISetPatronTypeLimitsGateway>().GetType().Name);
-        Assert.Equal("AddPatronTypeUseCase", services.GetRequiredService<IAddPatronTypeUseCase>().GetType().Name);
-        Assert.Equal("SetPatronTypeLimitsUseCase", services.GetRequiredService<ISetPatronTypeLimitsUseCase>().GetType().Name);
-        Assert.Equal("ListPatronTypesUseCase", services.GetRequiredService<IListPatronTypesUseCase>().GetType().Name);
+        Assert.Equal("AddPatronTypeUseCase", services.GetRequiredService<AddPatronTypeUseCase>().GetType().Name);
+        Assert.Equal("SetPatronTypeLimitsUseCase", services.GetRequiredService<SetPatronTypeLimitsUseCase>().GetType().Name);
+        Assert.Equal("ListPatronTypesUseCase", services.GetRequiredService<ListPatronTypesUseCase>().GetType().Name);
     }
 
     // ---- Helpers ----

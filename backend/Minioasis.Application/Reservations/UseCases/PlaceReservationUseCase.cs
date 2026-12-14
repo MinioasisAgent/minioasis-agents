@@ -24,10 +24,10 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// (rule 4). Minioasis checks a copy on the shelf itself, because Koha's <c>POST /holds</c> ignores the rule
 /// <c>onshelfholds</c> (decision 3). The gateway then makes the one write, which is never repeated (part 5; EX-010).
 /// </remarks>
-internal sealed class PlaceReservationUseCase(
+public sealed class PlaceReservationUseCase(
     IGetPatronGateway patrons,
     PatronStanding standing,
-    IPlaceReservationGateway reservations) : IPlaceReservationUseCase
+    IPlaceReservationGateway reservations) : IUseCase<PlaceReservationRequest, PatronReservationResponse>
 {
     public async Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(
         PlaceReservationRequest request,

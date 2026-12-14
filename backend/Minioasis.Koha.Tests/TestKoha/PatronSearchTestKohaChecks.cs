@@ -238,7 +238,7 @@ public sealed class PatronSearchTestKohaChecks
 
     private static async Task<PatronSearchResponse> SearchAsync(TestKohaHost host, string text, int page = 1, int pageSize = 50)
     {
-        var result = await host.Resolve<ISearchPatronsUseCase>()
+        var result = await host.Resolve<SearchPatronsUseCase>()
             .ExecuteAsync(new SearchPatronsRequest(text, page, pageSize), TestContext.Current.CancellationToken)
             .WaitAsync(CheckLimit, TestContext.Current.CancellationToken);
         Assert.True(result.IsSuccess, $"Expected a result, got {result.Error?.Definition.Code}.");

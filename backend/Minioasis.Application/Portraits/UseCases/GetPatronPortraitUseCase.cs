@@ -5,6 +5,7 @@ using Minioasis.Application.Portraits.Requests;
 using Minioasis.Application.Portraits.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Portraits.UseCases;
 
@@ -12,7 +13,7 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// Gets one image of a patron's portrait, with its bytes unchanged (brief 018, <c>getPatronPortraitStandard</c> and
 /// <c>getPatronPortraitThumbnail</c>).
 /// </summary>
-internal sealed class GetPatronPortraitUseCase(IPortraitStorageGateway gateway) : IGetPatronPortraitUseCase
+public sealed class GetPatronPortraitUseCase(IPortraitStorageGateway gateway) : IUseCase<GetPatronPortraitRequest, PatronPortraitImageResponse>
 {
     /// <summary>The operation name that the log carries with every failure of this use case.</summary>
     public const string Operation = "portraits.get";

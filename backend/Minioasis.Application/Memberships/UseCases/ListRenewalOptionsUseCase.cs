@@ -5,6 +5,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Memberships.UseCases;
 
@@ -12,7 +13,7 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// Lists the renewal of a patron's membership with each usable patron type (brief 029, part 2, step 4, and rules 6 and
 /// 8), each with the deposit difference of brief 030, rule 9. Writes nothing.
 /// </summary>
-internal sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCalendar calendar) : IListRenewalOptionsUseCase
+public sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCalendar calendar) : IUseCase<MembershipOptionsRequest, RenewalOptionsResponse>
 {
     public async Task<ApplicationResult<RenewalOptionsResponse>> ExecuteAsync(
         MembershipOptionsRequest request,

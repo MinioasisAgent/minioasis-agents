@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-14
 
 # Roadmap
 
@@ -45,6 +45,7 @@ The order below is a proposal. The maintainer decides it.
 | 032 | ISBN, series, tags, several languages, and list entries | `docs/briefs/032-title-fields-and-list-entries.md` | The maintainer's requests of 2026-12-13. The ISBN is required unless staff tick "This book has no ISBN". A title gains a series, tags, and several languages. Staff add a new publisher, source, series, or tag from the field itself, and titles and copies hold the entry's number. Built on 2026-12-13. |
 | 033 | Catalogue lists: series, tags, rename, and removal | `docs/briefs/033-rename-and-remove-list-entries.md` | The maintainer's requests of 2026-12-13. The page "Catalogue lists" holds all four lists. A rename shows on every title at once, and an entry in use cannot be removed. Built on 2026-12-13. |
 | 034 | History page and timestamps | `docs/briefs/034-history-and-timestamps.md` | The maintainer's requests of 2026-12-13. The page "History" lists loans, returns, renewals, new titles and copies, lost and found copies, and removals from Koha's log. Each record shows when it was added and last changed. Built on 2026-12-13. |
+| 035 | Staff wording, catalogue list tabs, and history filters | `docs/briefs/035-staff-wording-lists-tabs-history-order.md` | The maintainer's requests of 2026-12-14. No text that staff see names Koha. "Catalogue lists" shows one list at a time in tabs, the list boxes say "Search or add one", and the history can be filtered by several events and read oldest first. |
 
 ## Ideas not yet scheduled
 
@@ -81,7 +82,6 @@ The maintainer orders these. None is approved.
 - **Red text on a terminated patron's row** (noted in the check of brief 030). In the light theme, the red word "Terminated" on the red row has a contrast of 4.1 to 1, slightly below the usual 4.5 to 1. It is readable, and the row's colour and the dot say the same.
 - **A nightly job that saves a late copy as lost** (deferred from brief 031, decision 5). A late copy that counts as lost is worked out each time and not saved in Koha. A stock check may need it saved; the maintainer said on 2026-12-13 that a stock check is not needed soon. Saving it has a cost: Koha charges no overdue fine at the return of a copy whose lost status is set.
 - **A number within a series,** such as volume 3 (left out of brief 032).
-- **The lower catalogue lists need scrolling** (noted in the check of brief 033). Each table of "Catalogue lists" fills the window as `FE-008` sizes it, so Series and Tags start below the first screen and show 3 to 7 rows. When a full table in the first row refuses a removal, the message "Titles or copies still use {name}. Change them first." starts at the window's lower edge, and staff scroll to read it.
 - **Merge two list entries, or count the titles that use one** (left out of brief 033).
 - **The title and barcode of a removed copy's older events** (noted in the check of brief 034). After a copy is removed, only its event "Copy removed" shows its title and barcode; its earlier events, such as "Checked out" and "Marked lost", show a dash, even when the title still exists. This is rule 4 of brief 034 as written.
 - **One time zone for "Recent returns"** (noted in the check of brief 034). "Recent returns" shows the time in the browser's time zone (brief 008, rule 7), and every other page shows the library's time. Staff whose computer is set to the library's time zone see no difference.

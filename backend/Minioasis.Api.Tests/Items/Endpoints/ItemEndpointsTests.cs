@@ -115,7 +115,7 @@ public sealed class ItemEndpointsTests
         using var scope = factory.Services.CreateScope();
 
         Assert.Equal("KohaGetItemAdapter", scope.ServiceProvider.GetRequiredService<IGetItemGateway>().GetType().Name);
-        Assert.Equal("GetItemUseCase", scope.ServiceProvider.GetRequiredService<IGetItemUseCase>().GetType().Name);
+        Assert.Equal("GetItemUseCase", scope.ServiceProvider.GetRequiredService<GetItemUseCase>().GetType().Name);
     }
 
     private static ApiTestHostFactory HostWith(IGetItemGateway gateway) =>

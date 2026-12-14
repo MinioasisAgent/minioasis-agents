@@ -17,10 +17,10 @@ namespace Minioasis.Application.CatalogueLists.UseCases;
 /// only when no other entry has it (rule 2). The name is sent one time and never again (rule 4). Titles and copies hold
 /// the entry's number, so they show the new name at once (decision 1).
 /// </summary>
-internal sealed class RenameCatalogueEntryUseCase(
+public sealed class RenameCatalogueEntryUseCase(
     IReadCatalogueEntryGateway reader,
     IFindCatalogueEntryGateway finder,
-    IRenameCatalogueEntryGateway renamer) : IRenameCatalogueEntryUseCase
+    IRenameCatalogueEntryGateway renamer) : IUseCase<RenameCatalogueEntryRequest, CatalogueEntryResponse>
 {
     public async Task<ApplicationResult<CatalogueEntryResponse>> ExecuteAsync(
         RenameCatalogueEntryRequest request,

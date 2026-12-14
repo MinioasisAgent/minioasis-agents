@@ -16,7 +16,7 @@ internal static class LoanEndpoints
 
     private static async Task<IResult> ListPatronLoansAsync(
         string id,
-        IListPatronLoansUseCase useCase,
+        ListPatronLoansUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -24,7 +24,7 @@ internal static class LoanEndpoints
 
     private static async Task<IResult> CheckOutBookAsync(
         string id,
-        ICheckOutBookUseCase useCase,
+        CheckOutBookUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)

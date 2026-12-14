@@ -141,7 +141,7 @@ describe("Pay and Waive", () => {
     const credit = loaded({ unappliedCredit: 3 });
 
     expect(unappliedCreditWarning(credit)).toBe(
-      "This patron has 3.00 of credit that Koha has not set against the charges. Tell the maintainer.",
+      "This patron has 3.00 of credit that has not been set against the charges. Tell the maintainer.",
     );
     expect(payableAmount(credit, false)).toBeUndefined();
     expect(waiverOffered(credit, false)).toBe(false);

@@ -16,9 +16,9 @@ namespace Minioasis.Application.CatalogueLists.UseCases;
 /// reads the entries of the list that have the same name, and creates the entry only when none of them has it (rules 2
 /// and 3). The entry is sent one time and never again (rule 7).
 /// </summary>
-internal sealed class AddCatalogueEntryUseCase(
+public sealed class AddCatalogueEntryUseCase(
     IFindCatalogueEntryGateway finder,
-    IAddCatalogueEntryGateway creator) : IAddCatalogueEntryUseCase
+    IAddCatalogueEntryGateway creator) : IUseCase<AddCatalogueEntryRequest, CatalogueEntryResponse>
 {
     public async Task<ApplicationResult<CatalogueEntryResponse>> ExecuteAsync(
         AddCatalogueEntryRequest request,

@@ -130,7 +130,7 @@ export function waiverOffered(state: FinesState, held: boolean): boolean {
 export function unappliedCreditWarning(state: FinesState): string | undefined {
   const credit = knownFines(state)?.unappliedCredit ?? 0;
   return credit > 0
-    ? `This patron has ${formatAmount(credit)} of credit that Koha has not set against the charges. Tell the maintainer.`
+    ? `This patron has ${formatAmount(credit)} of credit that has not been set against the charges. Tell the maintainer.`
     : undefined;
 }
 
