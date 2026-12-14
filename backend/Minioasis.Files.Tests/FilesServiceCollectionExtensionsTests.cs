@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Files.Covers.Adapters;
+using Minioasis.Files.TitleCovers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Options;
 using Xunit;
@@ -20,7 +20,7 @@ public sealed class FilesServiceCollectionExtensionsTests
 
         var gateway = services.GetRequiredService<IImageStorageGateway<TitleId>>();
 
-        Assert.IsType<S3CoverStorageAdapter>(gateway);
+        Assert.IsType<S3BooksCoverStorageAdapter>(gateway);
         Assert.Same(gateway, services.GetRequiredService<IImageStorageGateway<TitleId>>());
     }
 

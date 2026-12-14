@@ -6,10 +6,11 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Files.Covers.Adapters;
+using Minioasis.Files.TitleCovers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Clients;
 using Minioasis.Files.Shared.Options;
+using Amazon.S3;
 
 namespace Minioasis.Files;
 
@@ -37,14 +38,11 @@ public static class FilesServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<StorageOptions>, StorageOptionsValidator>());
 
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<IImageStorageGateway<TitleId>>(provider => new S3CoverStorageAdapter(
-            StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value),
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<S3CoverStorageAdapter>>()));
-        services.AddSingleton<IImageStorageGateway<PatronId>>(provider => new S3PortraitStorageAdapter(
-            StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value),
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<S3PortraitStorageAdapter>>()));
+
+        services.AddSingleton<IAmazonS3>(provider => StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value));
+        services.AddSingleton<IImageStorageGateway<TitleId>, S3BooksCoverStorageAdapter>();
+        services.AddSingleton<IImageStorageGateway<PatronId>, S3PortraitStorageAdapter>();
+
         return services;
     }
 }
