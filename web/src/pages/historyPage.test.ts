@@ -41,20 +41,32 @@ test("History is the last entry of the group Circulation (step 1)", () => {
   expect(sidebar.slice(ready, catalogue).match(/<li\b/g) ?? []).toHaveLength(1);
 });
 
-test("the page draws the filters and the table's headings at once (steps 2 and 4)", () => {
+test("the page draws the filters and the table's headings at once (brief 034, steps 2 and 4, and brief 035, steps 7 and 8)", () => {
   const page = html();
 
   expect(page).toContain(">History</h1>");
-  for (const label of ["Event", "From", "To"]) {
-    expect(page).toMatch(new RegExp(`<label\\b[^>]*>${label}</label>`));
-  }
-  expect(page.match(/<input\b[^>]*type="date"/g)).toHaveLength(2);
-  const options = [...page.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map(
+  const labels = [...page.matchAll(/<label\b[^>]*>([^<]*)<\/label>/g)].map(
     (match) => match[1],
   );
-  expect(options[0]).toBe("All events");
-  expect(options).toContain("Lost or found");
-  expect(options).toHaveLength(9);
+  expect(labels).toEqual(["Event", "Order", "From", "To"]);
+  expect(page.match(/<input\b[^>]*type="date"/g)).toHaveLength(2);
+  // "Event" is a box that shows "All events" in grey while no event is chosen.
+  const eventId = /<label\b[^>]*for="([^"]+)"[^>]*>Event<\/label>/.exec(
+    page,
+  )?.[1];
+  const eventInput = new RegExp(
+    `<input\\b[^>]*id="${eventId ?? ""}"[^>]*>`,
+  ).exec(page)?.[0];
+  expect(eventInput).toContain('role="combobox"');
+  expect(eventInput).toContain('placeholder="All events"');
+  // "Order" is a list with "Newest first" chosen.
+  const options = [...page.matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)].map(
+    (match) => match[2],
+  );
+  expect(options).toEqual(["Newest first", "Oldest first"]);
+  expect(page).toMatch(
+    /<select\b[^>]*>.*<option\b[^>]*selected=""[^>]*>Newest first</,
+  );
   const headings = [...page.matchAll(/<th\b[^>]*>(?:<[^>]*>)*([^<]*)/g)].map(
     (match) => match[1],
   );

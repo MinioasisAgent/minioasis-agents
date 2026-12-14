@@ -3,7 +3,7 @@ import { noAnswer, type Failure } from "@/api/failure";
 import { dash } from "@/patrons/display";
 import { isHistoryPage, type HistoryEvent, type HistoryPage } from "./answers";
 import {
-  eventChoice,
+  chosenEvents,
   eventChoices,
   historyRows,
   historySearch,
@@ -11,6 +11,9 @@ import {
   loadingHistory,
   nextHistory,
   noFilters,
+  orderChoice,
+  orderChoices,
+  sameFilters,
   patronCell,
   type HistoryList,
 } from "./history";
@@ -102,10 +105,9 @@ describe("the rows (steps 2 and 3)", () => {
   });
 });
 
-describe("the filters (step 4)", () => {
-  test("the list Event has All events first, then the events, with Lost or found as one choice", () => {
-    expect(eventChoices.map((choice) => choice.label)).toEqual([
-      "All events",
+describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => {
+  test("the box Event offers the events, with Lost or found as one choice, and no All events", () => {
+    expect(eventChoices.map((choice) => choice.name)).toEqual([
       "Checked out",
       "Returned",
       "Renewed",
@@ -115,13 +117,25 @@ describe("the filters (step 4)", () => {
       "Copy removed",
       "Title removed",
     ]);
-    expect(eventChoice("lostOrFound")).toBe("lostOrFound");
-    expect(eventChoice("")).toBe("");
+    expect(chosenEvents(["returned", "checkedOut"])).toEqual([
+      "returned",
+      "checkedOut",
+    ]);
   });
 
-  test("no choice and no dates are sent as null", () => {
+  test("the list Order offers Newest first, chosen when the page opens, and Oldest first", () => {
+    expect(orderChoices.map((choice) => choice.label)).toEqual([
+      "Newest first",
+      "Oldest first",
+    ]);
+    expect(noFilters.order).toBe("newestFirst");
+    expect(orderChoice("oldestFirst")).toBe("oldestFirst");
+  });
+
+  test("no event is sent as an empty list, and no dates as null", () => {
     expect(historySearch(noFilters, 1, 20)).toEqual({
-      event: null,
+      events: [],
+      order: "newestFirst",
       from: null,
       to: null,
       page: 1,
@@ -129,17 +143,48 @@ describe("the filters (step 4)", () => {
     });
     expect(
       historySearch(
-        { event: "lostOrFound", from: "2026-12-01", to: "2026-12-13" },
+        {
+          events: ["lostOrFound", "returned"],
+          order: "oldestFirst",
+          from: "2026-12-01",
+          to: "2026-12-13",
+        },
         3,
         25,
       ),
     ).toEqual({
-      event: "lostOrFound",
+      events: ["lostOrFound", "returned"],
+      order: "oldestFirst",
       from: "2026-12-01",
       to: "2026-12-13",
       page: 3,
       pageSize: 25,
     });
+  });
+
+  test("filters with other events, another order, or other dates are not the same", () => {
+    expect(sameFilters(noFilters, { ...noFilters, events: [] })).toBe(true);
+    expect(
+      sameFilters(
+        { ...noFilters, events: ["returned", "checkedOut"] },
+        { ...noFilters, events: ["returned", "checkedOut"] },
+      ),
+    ).toBe(true);
+    expect(sameFilters(noFilters, { ...noFilters, events: ["returned"] })).toBe(
+      false,
+    );
+    expect(
+      sameFilters(
+        { ...noFilters, events: ["returned", "checkedOut"] },
+        { ...noFilters, events: ["returned", "renewed"] },
+      ),
+    ).toBe(false);
+    expect(sameFilters(noFilters, { ...noFilters, order: "oldestFirst" })).toBe(
+      false,
+    );
+    expect(sameFilters(noFilters, { ...noFilters, to: "2026-12-13" })).toBe(
+      false,
+    );
   });
 });
 

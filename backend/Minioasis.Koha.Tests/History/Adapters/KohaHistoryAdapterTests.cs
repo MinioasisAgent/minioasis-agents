@@ -23,7 +23,7 @@ public sealed class KohaHistoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
 
-        await ReadLogAsync(host, new HistoryQuery(null, null, null), Page(3, 25));
+        await ReadLogAsync(host, new HistoryQuery([], HistoryOrder.NewestFirst, null, null), Page(3, 25));
 
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
@@ -53,12 +53,12 @@ public sealed class KohaHistoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
 
-        await ReadLogAsync(host, new HistoryQuery(HistoryEventFilter.Returned, StartOfDay, StartOfNextDay));
+        await ReadLogAsync(host, new HistoryQuery([HistoryEventFilter.Returned], HistoryOrder.NewestFirst, StartOfDay, StartOfNextDay));
 
         Assert.True(
             JsonNode.DeepEquals(
                 JsonNode.Parse("""
-                    { "-and": [ { "module": "CIRCULATION", "action": "RETURN" },
+                    { "-and": [ { "-or": [ { "module": "CIRCULATION", "action": "RETURN" } ] },
                                 { "timestamp": { ">=": "2026-12-01T00:00:00+08:00", "<": "2026-12-14T00:00:00+08:00" } } ] }
                     """),
                 JsonNode.Parse(Parameter(Assert.Single(host.Api.Requests), "q")!)));
@@ -69,15 +69,51 @@ public sealed class KohaHistoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
 
-        await ReadLogAsync(host, new HistoryQuery(HistoryEventFilter.LostOrFound, null, StartOfNextDay));
+        await ReadLogAsync(host, new HistoryQuery([HistoryEventFilter.LostOrFound], HistoryOrder.NewestFirst, null, StartOfNextDay));
 
         Assert.True(
             JsonNode.DeepEquals(
                 JsonNode.Parse("""
-                    { "-and": [ { "module": "CATALOGUING", "action": "MODIFY", "info": { "-like": "item%" }, "diff": { "-like": "%\"itemlost\"%" } },
+                    { "-and": [ { "-or": [ { "module": "CATALOGUING", "action": "MODIFY", "info": { "-like": "item%" }, "diff": { "-like": "%\"itemlost\"%" } } ] },
                                 { "timestamp": { "<": "2026-12-14T00:00:00+08:00" } } ] }
                     """),
                 JsonNode.Parse(Parameter(Assert.Single(host.Api.Requests), "q")!)));
+    }
+
+    [Fact]
+    public async Task Part_035_3_joins_the_rows_of_the_chosen_events_with_or()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
+
+        await ReadLogAsync(host, new HistoryQuery([HistoryEventFilter.CheckedOut, HistoryEventFilter.Returned], HistoryOrder.NewestFirst, null, null));
+
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [ { "-or": [ { "module": "CIRCULATION", "action": "ISSUE" },
+                                           { "module": "CIRCULATION", "action": "RETURN" } ] } ] }
+                    """),
+                JsonNode.Parse(Parameter(Assert.Single(host.Api.Requests), "q")!)));
+    }
+
+    [Fact]
+    public async Task Rule_035_2_oldest_first_asks_for_the_same_rows_and_page_in_the_opposite_order()
+    {
+        using var newest = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
+        using var oldest = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
+        IReadOnlyList<HistoryEventFilter> events = [HistoryEventFilter.Renewed, HistoryEventFilter.LostOrFound];
+
+        await ReadLogAsync(newest, new HistoryQuery(events, HistoryOrder.NewestFirst, StartOfDay, StartOfNextDay), Page(2, 30));
+        await ReadLogAsync(oldest, new HistoryQuery(events, HistoryOrder.OldestFirst, StartOfDay, StartOfNextDay), Page(2, 30));
+
+        var newestRequest = Assert.Single(newest.Api.Requests);
+        var oldestRequest = Assert.Single(oldest.Api.Requests);
+        Assert.Equal("-action_id", Parameter(newestRequest, "_order_by"));
+        Assert.Equal("+action_id", Parameter(oldestRequest, "_order_by"));
+        Assert.Contains("_order_by=%2Baction_id", oldestRequest.Uri.Query, StringComparison.Ordinal);
+        Assert.Equal(
+            (Parameter(newestRequest, "q"), Parameter(newestRequest, "_page"), Parameter(newestRequest, "_per_page")),
+            (Parameter(oldestRequest, "q"), Parameter(oldestRequest, "_page"), Parameter(oldestRequest, "_per_page")));
     }
 
     [Fact]
@@ -223,7 +259,7 @@ public sealed class KohaHistoryAdapterTests
             return KohaActionLogs.Rows("0");
         });
 
-        var pending = host.Resolve<IHistoryGateway>().ReadLogAsync(new HistoryQuery(null, null, null), Page(1, 20), CancellationToken.None);
+        var pending = host.Resolve<IHistoryGateway>().ReadLogAsync(new HistoryQuery([], HistoryOrder.NewestFirst, null, null), Page(1, 20), CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -332,6 +368,6 @@ public sealed class KohaHistoryAdapterTests
 
     private static Task<HistoryLogGatewayResult> ReadLogAsync(KohaTestHost host, HistoryQuery? query = null, ListPage? page = null) =>
         host.Resolve<IHistoryGateway>()
-            .ReadLogAsync(query ?? new HistoryQuery(null, null, null), page ?? Page(1, 20), TestContext.Current.CancellationToken)
+            .ReadLogAsync(query ?? new HistoryQuery([], HistoryOrder.NewestFirst, null, null), page ?? Page(1, 20), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 }

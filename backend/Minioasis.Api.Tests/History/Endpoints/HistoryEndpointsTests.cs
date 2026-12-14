@@ -48,7 +48,7 @@ public sealed class HistoryEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, """{"event":null,"from":"2026-12-01","to":"2026-12-13","page":2,"pageSize":9,"other":1}""");
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":"2026-12-01","to":"2026-12-13","page":2,"pageSize":9,"other":1}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
@@ -73,9 +73,10 @@ public sealed class HistoryEndpointsTests
                 body),
             body?.ToJsonString());
         Assert.Equal((2, 9), (koha.LastPage!.Number, koha.LastPage.Size));
+        Assert.Empty(koha.LastQuery!.Events);
         Assert.Equal(
-            new HistoryQuery(null, new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(8)), new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.FromHours(8))),
-            koha.LastQuery);
+            (HistoryOrder.NewestFirst, new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(8)), new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.FromHours(8))),
+            (koha.LastQuery.Order, koha.LastQuery.Since, koha.LastQuery.Before));
     }
 
     [Fact]
@@ -84,10 +85,26 @@ public sealed class HistoryEndpointsTests
         var koha = new FakeHistoryGateway();
         await using var factory = HostWith(koha, new Dictionary<string, string?> { ["MINIOASIS_TIME_ZONE"] = "Europe/London" });
 
-        using var response = await PostAsync(factory, """{"event":"lostOrFound","from":"2026-07-01","to":null,"page":1,"pageSize":20}""");
+        using var response = await PostAsync(factory, """{"events":["lostOrFound"],"order":"newestFirst","from":"2026-07-01","to":null,"page":1,"pageSize":20}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(new HistoryQuery(HistoryEventFilter.LostOrFound, new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.FromHours(1)), null), koha.LastQuery);
+        Assert.Equal([HistoryEventFilter.LostOrFound], koha.LastQuery!.Events);
+        Assert.Equal((new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.FromHours(1)), (DateTimeOffset?)null), (koha.LastQuery.Since, koha.LastQuery.Before));
+    }
+
+    [Fact]
+    public async Task Part_035_3_reads_several_events_once_each_and_the_order_oldest_first()
+    {
+        var koha = new FakeHistoryGateway();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(
+            factory,
+            """{"events":["returned","checkedOut","returned"],"order":"oldestFirst","from":null,"to":null,"page":1,"pageSize":20}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal([HistoryEventFilter.CheckedOut, HistoryEventFilter.Returned], koha.LastQuery!.Events);
+        Assert.Equal(HistoryOrder.OldestFirst, koha.LastQuery.Order);
     }
 
     public static TheoryData<string, string?, string?> MalformedBodies => new()
@@ -95,16 +112,29 @@ public sealed class HistoryEndpointsTests
         { "no body", null, null },
         { "array", "[]", "application/json" },
         { "not JSON", "{", "application/json" },
-        { "text/plain", """{"event":null,"from":null,"to":null,"page":1,"pageSize":20}""", "text/plain" },
-        { "event missing", """{"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "from missing", """{"event":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "to missing", """{"event":null,"from":null,"page":1,"pageSize":20}""", "application/json" },
-        { "event a number", """{"event":1,"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "event not in the enum", """{"event":"markedLost","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "from not a date", """{"event":null,"from":"2026-12-1","to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "to a date-time", """{"event":null,"from":null,"to":"2026-12-13T00:00:00+08:00","page":1,"pageSize":20}""", "application/json" },
-        { "page a string", """{"event":null,"from":null,"to":null,"page":"1","pageSize":20}""", "application/json" },
-        { "pageSize missing", """{"event":null,"from":null,"to":null,"page":1}""", "application/json" },
+        { "text/plain", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "text/plain" },
+        { "events missing", """{"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "events null", """{"events":null,"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "events a string", """{"events":"returned","order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "events holds a number", """{"events":["returned",1],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "events holds null", """{"events":[null],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "events holds a value not in the enum", """{"events":["returned","markedLost"],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        {
+            "events holds nine values",
+            """{"events":["checkedOut","returned","renewed","titleAdded","copyAdded","lostOrFound","copyRemoved","titleRemoved","returned"],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""",
+            "application/json"
+        },
+        { "the old field event instead of events", """{"event":null,"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "order missing", """{"events":[],"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "order null", """{"events":[],"order":null,"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "order not in the enum", """{"events":[],"order":"newest","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "order a number", """{"events":[],"order":1,"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "from missing", """{"events":[],"order":"newestFirst","to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "to missing", """{"events":[],"order":"newestFirst","from":null,"page":1,"pageSize":20}""", "application/json" },
+        { "from not a date", """{"events":[],"order":"newestFirst","from":"2026-12-1","to":null,"page":1,"pageSize":20}""", "application/json" },
+        { "to a date-time", """{"events":[],"order":"newestFirst","from":null,"to":"2026-12-13T00:00:00+08:00","page":1,"pageSize":20}""", "application/json" },
+        { "page a string", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":"1","pageSize":20}""", "application/json" },
+        { "pageSize missing", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1}""", "application/json" },
     };
 
     [Theory]
@@ -135,7 +165,7 @@ public sealed class HistoryEndpointsTests
         var koha = new FakeHistoryGateway();
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, $$"""{"event":null,"from":null,"to":null,"page":{{page}},"pageSize":{{pageSize}}}""");
+        using var response = await PostAsync(factory, $$"""{"events":[],"order":"newestFirst","from":null,"to":null,"page":{{page}},"pageSize":{{pageSize}}}""");
 
         await ProblemAssert.HasShapeAsync(
             response,
@@ -152,7 +182,7 @@ public sealed class HistoryEndpointsTests
         var koha = new FakeHistoryGateway();
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, """{"event":"returned","from":"2026-12-14","to":"2026-12-13","page":1,"pageSize":20}""");
+        using var response = await PostAsync(factory, """{"events":["returned"],"order":"newestFirst","from":"2026-12-14","to":"2026-12-13","page":1,"pageSize":20}""");
 
         await ProblemAssert.HasShapeAsync(
             response,
@@ -180,7 +210,7 @@ public sealed class HistoryEndpointsTests
 
         foreach (var factory in new[] { log, patrons })
         {
-            using var response = await PostAsync(factory, """{"event":null,"from":null,"to":null,"page":1,"pageSize":20}""");
+            using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""");
 
             await ProblemAssert.IsMaskedAsync(response, status);
             Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("history.search", StringComparison.Ordinal));
@@ -197,7 +227,7 @@ public sealed class HistoryEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, """{"event":null,"from":null,"to":null,"page":1,"pageSize":20}""");
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.DoesNotContain(
@@ -210,7 +240,7 @@ public sealed class HistoryEndpointsTests
     {
         var koha = new FakeHistoryGateway();
         await using var factory = HostWith(koha);
-        using var content = new StringContent("""{"event":null,"from":null,"to":null,"page":1,"pageSize":20}""", Encoding.UTF8, "application/json");
+        using var content = new StringContent("""{"events":[],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", Encoding.UTF8, "application/json");
 
         using var response = await factory.CreateClient().PostAsync(SearchRoute, content, TestContext.Current.CancellationToken);
 

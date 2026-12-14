@@ -232,7 +232,7 @@ function failedView(action: Action, failure: Failure): MembershipAnswerView {
   return {
     kind: "stopped",
     failure,
-    line: `Reload the page and look at the Fines tab before you try again. If the charge "${chargeKind[action]}" is there, Koha recorded it: waive it first.`,
+    line: `Reload the page and look at the Fines tab before you try again. If the charge "${chargeKind[action]}" is there, it was recorded: waive it first.`,
   };
 }
 

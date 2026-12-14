@@ -262,7 +262,7 @@ public sealed class ReservationEndpointsTests
             HttpStatusCode.Conflict,
             "reservations.ready_for_pickup",
             "Ready for pickup",
-            "This book is waiting for the patron. Koha cancels the reservation after its last day.");
+            "This book is waiting for the patron. The reservation ends after its last day.");
         Assert.Equal(0, koha.Writes);
     }
 
@@ -271,8 +271,8 @@ public sealed class ReservationEndpointsTests
         { PlaceReservationOutcome.PatronExpired, "reservations.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot reserve." },
         { PlaceReservationOutcome.LimitReached, "reservations.limit_reached", "Reservation limit reached", "This patron holds as many reservations as the patron type allows." },
         { PlaceReservationOutcome.AlreadyReserved, "reservations.already_reserved", "Already reserved", "This patron has already reserved this title." },
-        { PlaceReservationOutcome.PatronOwes, "reservations.patron_owes", "Patron owes money", "This patron owes more than Koha allows for reserving." },
-        { PlaceReservationOutcome.PatronBlocked, "reservations.patron_blocked", "Patron cannot reserve", "Koha does not allow this patron to reserve now because of a restriction." },
+        { PlaceReservationOutcome.PatronOwes, "reservations.patron_owes", "Patron owes money", "This patron owes more than the library allows for reserving." },
+        { PlaceReservationOutcome.PatronBlocked, "reservations.patron_blocked", "Patron cannot reserve", "This patron cannot reserve now because of a restriction." },
     };
 
     [Theory]
@@ -294,7 +294,7 @@ public sealed class ReservationEndpointsTests
         using var response = await PlaceAsync(factory, "42", """{"titleId":"977"}""");
 
         await ProblemAssert.HasShapeAsync(
-            response, HttpStatusCode.Conflict, "reservations.refused", "Reservation refused", "Koha does not allow this reservation (ageRestricted). Tell the maintainer.");
+            response, HttpStatusCode.Conflict, "reservations.refused", "Reservation refused", "This reservation is not allowed (ageRestricted). Tell the maintainer.");
     }
 
     [Fact]

@@ -29,7 +29,7 @@ export function markLostQuestion(barcode: string): string {
 
 /** The text that follows a server failure or no usable answer to "Mark lost" or "Found" (step 4). */
 export const lostChangeMayNotHaveBeenSavedText =
-  "The change may not have been saved. The table now shows the copy as Koha holds it.";
+  "The change may not have been saved. The table now shows the copy's current status.";
 
 /**
  * What the section "Copies" shows under the list after "Mark lost" or

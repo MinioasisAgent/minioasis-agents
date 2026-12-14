@@ -38,7 +38,7 @@ export function AddPatronTypeForm(handlers: FormHandlers) {
         <p className="text-body text-muted-foreground">
           The name, the enrolment fee, the deposit, the membership length, and
           the fine per day cannot be changed later, and a patron type cannot be
-          deleted here. The maintainer does both in Koha.
+          deleted.
         </p>
       }
     />

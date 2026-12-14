@@ -3,7 +3,7 @@
 
 # 035 — Staff wording, catalogue list tabs, and history filters
 
-- **Status:** approved
+- **Status:** built
 - **Size:** small. The feature changes no data in Koha. It changes wording, the layout of one page, and one read of Koha's log.
 - **Changes data in Koha:** no
 - **Related:** It changes texts of briefs 007, 008, 014, 021, 022, 023, 028, 030, and 031; the page "Catalogue lists" of briefs 026 and 033; the list boxes of brief 032; and the page "History" of brief 034. Brief 034 is not yet in production, so its API can change without a client to update.

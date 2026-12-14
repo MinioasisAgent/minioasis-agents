@@ -144,7 +144,7 @@ public sealed class PatronEndpointsTests
             HttpStatusCode.BadRequest,
             "patrons.unusable_membership_length",
             "No usable membership length",
-            "This patron type has no usable membership length. Ask the maintainer.");
+            "This patron type has no usable membership length. Tell the maintainer.");
         Assert.Null(koha.LastNewPatron);
     }
 

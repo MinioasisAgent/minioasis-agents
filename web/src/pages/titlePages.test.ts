@@ -148,9 +148,7 @@ test("no material types shows the message in place of the form; a failed list sh
     );
 
   const empty = draw({ kind: "empty" });
-  expect(empty).toContain(
-    "No material types are set up in Koha. Ask the maintainer.",
-  );
+  expect(empty).toContain("No material types are set up. Tell the maintainer.");
   expect(empty).not.toContain("<form");
 
   const failed = draw({ kind: "failed", failure: noAnswer });

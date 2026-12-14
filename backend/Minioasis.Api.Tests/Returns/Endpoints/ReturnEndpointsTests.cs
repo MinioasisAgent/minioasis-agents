@@ -220,7 +220,7 @@ public sealed class ReturnEndpointsTests
     {
         { ReturnBookOutcome.BookNotFound, HttpStatusCode.NotFound, "returns.book_not_found", "Book not found", "No book has the barcode 30001." },
         { ReturnBookOutcome.NotOnLoan, HttpStatusCode.Conflict, "returns.not_on_loan", "Not on loan", "The book with barcode 30001 is not on loan." },
-        { ReturnBookOutcome.Refused, HttpStatusCode.Conflict, "returns.refused", "Return refused", "Koha did not return the book with barcode 30001. Tell the maintainer." },
+        { ReturnBookOutcome.Refused, HttpStatusCode.Conflict, "returns.refused", "Return refused", "The book with barcode 30001 was not returned. Tell the maintainer." },
     };
 
     [Theory]
