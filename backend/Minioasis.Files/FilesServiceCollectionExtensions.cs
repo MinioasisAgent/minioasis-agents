@@ -1,3 +1,4 @@
+using Amazon.S3;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -6,11 +7,10 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Files.TitleCovers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Clients;
 using Minioasis.Files.Shared.Options;
-using Amazon.S3;
+using Minioasis.Files.TitleCovers.Adapters;
 
 namespace Minioasis.Files;
 
@@ -19,8 +19,8 @@ public static class FilesServiceCollectionExtensions
     /// <summary>
     /// Registers the connection to the file storage and the two gateways that use it, for covers and for portraits
     /// (AR-005). The settings are read from <paramref name="configuration"/> when the options are first needed, and
-    /// checked when the host starts. Each gateway is one instance for the application, because its S3 client is safe to
-    /// share and holds the connections.
+    /// checked when the host starts. The application has one S3 client, which both gateways share, because the client is
+    /// safe to share and holds the connections. The container disposes of the client when the application stops.
     /// </summary>
     public static IServiceCollection AddFileStorage(this IServiceCollection services, IConfiguration configuration)
     {

@@ -17,7 +17,8 @@ namespace Minioasis.Files.Shared.Storage;
 /// <remarks>
 /// Every S3 exception stays in this class. Each S3 request has its own deadline of ten seconds. The log names the
 /// bucket, the storage's status, and its error code, never a credential, an object key, or the bytes of a file
-/// (ER-008). This class owns the S3 client that it receives and disposes of it.
+/// (ER-008). The S3 client is shared with the other storages, so the dependency injection container, not this
+/// class, disposes of it.
 /// </remarks>
 internal abstract partial class FileStorage(IAmazonS3 client, string bucketName, TimeProvider timeProvider, ILogger logger)
 {

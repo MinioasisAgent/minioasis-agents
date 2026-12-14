@@ -25,7 +25,7 @@ public sealed class FileStorageTests
     public async Task Rule_3_creates_the_missing_bucket_and_stores_the_file_under_its_key_with_its_content_type()
     {
         await TestStorage.RemoveBucketAsync(Bucket);
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
         var content = Bytes(204_800, fill: 1);
 
         Assert.Equal(FileWriteOutcome.Succeeded, await storage.PutFileAsync("folder/4101.txt", content, ContentType, Token));
@@ -41,7 +41,7 @@ public sealed class FileStorageTests
     [Fact]
     public async Task Rule_5_reads_a_file_with_its_bytes_unchanged()
     {
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
         var content = Bytes(150_000, fill: 3);
         await storage.PutFileAsync("folder/4102.txt", content, ContentType, Token);
 
@@ -54,7 +54,7 @@ public sealed class FileStorageTests
     [Fact]
     public async Task Rule_3_replaces_an_earlier_file_under_the_same_key()
     {
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
         var replacement = Bytes(500, fill: 6);
         await storage.PutFileAsync("folder/4103.txt", Bytes(90_000, fill: 5), ContentType, Token);
 
@@ -67,7 +67,7 @@ public sealed class FileStorageTests
     [Fact]
     public async Task Rule_3_counts_a_bucket_that_already_exists_as_created()
     {
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
         await storage.CreateBucketAsync(Token);
 
         await storage.CreateBucketAsync(Token);
@@ -77,7 +77,7 @@ public sealed class FileStorageTests
     public async Task Reports_a_file_that_was_never_stored_as_not_found()
     {
         await TestStorage.EnsureFileBucketAsync();
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
 
         var read = await storage.GetFileAsync("folder/4104.txt", Token);
 
@@ -89,7 +89,7 @@ public sealed class FileStorageTests
     public async Task Rule_4_reports_not_found_when_the_bucket_does_not_exist_yet()
     {
         await TestStorage.RemoveBucketAsync(Bucket);
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
 
         var read = await storage.GetFileAsync("folder/4105.txt", Token);
 
@@ -99,7 +99,7 @@ public sealed class FileStorageTests
     [Fact]
     public async Task Rule_4_deletes_one_file_and_leaves_the_others()
     {
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
         await storage.PutFileAsync("folder/4106-a.txt", Bytes(1_000, fill: 7), ContentType, Token);
         await storage.PutFileAsync("folder/4106-b.txt", Bytes(100, fill: 8), ContentType, Token);
 
@@ -113,7 +113,7 @@ public sealed class FileStorageTests
     public async Task Rule_4_deletes_a_file_that_does_not_exist_successfully()
     {
         await TestStorage.EnsureFileBucketAsync();
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
 
         Assert.Equal(FileWriteOutcome.Succeeded, await storage.DeleteFileAsync("folder/4107.txt", Token));
     }
@@ -122,7 +122,7 @@ public sealed class FileStorageTests
     public async Task Rule_4_deletes_successfully_when_the_bucket_does_not_exist_yet()
     {
         await TestStorage.RemoveBucketAsync(Bucket);
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
 
         Assert.Equal(FileWriteOutcome.Succeeded, await storage.DeleteFileAsync("folder/4108.txt", Token));
     }
@@ -133,7 +133,7 @@ public sealed class FileStorageTests
     public async Task Reports_rejected_credentials_as_an_authentication_failure_for_every_call(string accessKeyId, string secret)
     {
         await TestStorage.EnsureFileBucketAsync();
-        using var storage = TestStorage.FileStorage(TestStorage.Options(accessKeyId: accessKeyId, secretAccessKey: secret));
+        var storage = TestStorage.FileStorage(TestStorage.Options(accessKeyId: accessKeyId, secretAccessKey: secret));
         const string key = "folder/4109.txt";
 
         Assert.Equal(FileWriteOutcome.AuthenticationFailed, await storage.PutFileAsync(key, Bytes(100, fill: 9), ContentType, Token));
@@ -153,7 +153,7 @@ public sealed class FileStorageTests
             Assert.Equal((HttpStatusCode.NotFound, "NotFound"), (answer.StatusCode, answer.ErrorCode));
         }
 
-        using var storage = TestStorage.FileStorage(options);
+        var storage = TestStorage.FileStorage(options);
         const string key = "folder/4110.txt";
 
         Assert.Equal(FileWriteOutcome.Unavailable, await storage.PutFileAsync(key, Bytes(100, fill: 10), ContentType, Token));
@@ -165,7 +165,7 @@ public sealed class FileStorageTests
     public async Task Reports_a_storage_that_cannot_be_reached_as_unavailable_for_every_call()
     {
         // Nothing listens on port 1 of the machine, so the connection is refused.
-        using var storage = TestStorage.FileStorage(TestStorage.Options(url: "http://127.0.0.1:1/s3"));
+        var storage = TestStorage.FileStorage(TestStorage.Options(url: "http://127.0.0.1:1/s3"));
         const string key = "folder/4111.txt";
 
         Assert.Equal(FileWriteOutcome.Unavailable, await storage.PutFileAsync(key, Bytes(100, fill: 11), ContentType, Token));
@@ -180,17 +180,13 @@ public sealed class FileStorageTests
         const string key = "folder/987654321-standard.webp";
         var logs = new CapturingLoggerProvider();
         var content = Bytes(64, fill: 0x41);
-        using (var rejected = TestStorage.FileStorage(TestStorage.Options(secretAccessKey: secret), logs: logs))
-        {
-            await rejected.PutFileAsync(key, content, ContentType, Token);
-            await rejected.GetFileAsync(key, Token);
-            await rejected.DeleteFileAsync(key, Token);
-        }
+        var rejected = TestStorage.FileStorage(TestStorage.Options(secretAccessKey: secret), logs: logs);
+        await rejected.PutFileAsync(key, content, ContentType, Token);
+        await rejected.GetFileAsync(key, Token);
+        await rejected.DeleteFileAsync(key, Token);
 
-        using (var unreachable = TestStorage.FileStorage(TestStorage.Options(url: "http://127.0.0.1:1/s3"), logs: logs))
-        {
-            await unreachable.PutFileAsync(key, content, ContentType, Token);
-        }
+        var unreachable = TestStorage.FileStorage(TestStorage.Options(url: "http://127.0.0.1:1/s3"), logs: logs);
+        await unreachable.PutFileAsync(key, content, ContentType, Token);
 
         Assert.NotEmpty(logs.Entries);
         var contentText = System.Text.Encoding.ASCII.GetString(content);
@@ -210,7 +206,7 @@ public sealed class FileStorageTests
     [InlineData("delete")]
     public async Task Lets_the_callers_cancellation_travel_up_as_a_cancellation(string call)
     {
-        using var storage = TestStorage.FileStorage();
+        var storage = TestStorage.FileStorage();
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
         const string key = "folder/4113.txt";

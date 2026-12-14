@@ -2,10 +2,10 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
-using Minioasis.Files.TitleCovers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Clients;
 using Minioasis.Files.Shared.Options;
+using Minioasis.Files.TitleCovers.Adapters;
 using Xunit;
 
 namespace Minioasis.Files.Tests.Shared.TestDoubles;
@@ -90,14 +90,14 @@ internal static class TestStorage
     /// <summary>Creates the bucket <c>catalogue</c> if it does not exist yet.</summary>
     public static async Task EnsureBucketAsync()
     {
-        using var adapter = Adapter();
+        var adapter = Adapter();
         await adapter.CreateBucketAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>Creates the bucket <c>files-test</c> if it does not exist yet.</summary>
     public static async Task EnsureFileBucketAsync()
     {
-        using var storage = FileStorage();
+        var storage = FileStorage();
         await storage.CreateBucketAsync(TestContext.Current.CancellationToken);
     }
 

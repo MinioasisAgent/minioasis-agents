@@ -27,7 +27,7 @@ public sealed class FileStorageConnectionTests
             await Task.Delay(Timeout.Infinite, token);
             return new HttpResponseMessage();
         });
-        using var storage = TestStorage.FileStorage(timeProvider: time, httpClientFactory: connection);
+        var storage = TestStorage.FileStorage(timeProvider: time, httpClientFactory: connection);
 
         var running = Run(storage, call, CancellationToken.None);
         await time.WaitForPendingTimersAsync(1);
@@ -49,7 +49,7 @@ public sealed class FileStorageConnectionTests
                 HttpRequestError.ResponseEnded,
                 "The response ended prematurely.",
                 new IOException("The connection was reset."))));
-        using var storage = TestStorage.FileStorage(timeProvider: time, httpClientFactory: connection);
+        var storage = TestStorage.FileStorage(timeProvider: time, httpClientFactory: connection);
 
         Assert.Equal("Unavailable", await Run(storage, call, Token).WaitAsync(Limit, Token));
         Assert.Equal(1, connection.Requests);
@@ -63,7 +63,7 @@ public sealed class FileStorageConnectionTests
             await Task.Delay(Timeout.Infinite, token);
             return new HttpResponseMessage();
         });
-        using var storage = TestStorage.FileStorage(timeProvider: time, httpClientFactory: connection);
+        var storage = TestStorage.FileStorage(timeProvider: time, httpClientFactory: connection);
         using var caller = new CancellationTokenSource();
 
         var running = Run(storage, "read", caller.Token);
