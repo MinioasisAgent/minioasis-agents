@@ -20,7 +20,6 @@ namespace Minioasis.Files.Shared.Storage;
 /// (ER-008). This class owns the S3 client that it receives and disposes of it.
 /// </remarks>
 internal abstract partial class FileStorage(IAmazonS3 client, string bucketName, TimeProvider timeProvider, ILogger logger)
-    : IDisposable
 {
     private const string NoSuchBucket = "NoSuchBucket";
     private const string NoSuchKey = "NoSuchKey";
@@ -40,10 +39,9 @@ internal abstract partial class FileStorage(IAmazonS3 client, string bucketName,
         catch (AmazonS3Exception exception)
             when (exception.ErrorCode is "BucketAlreadyOwnedByYou" or "BucketAlreadyExists")
         {
+            // Do nothing. 14 Dec 2026
         }
     }
-
-    public void Dispose() => client.Dispose();
 
     /// <summary>
     /// Stores <paramref name="content"/> under <paramref name="key"/> with <paramref name="contentType"/>, which

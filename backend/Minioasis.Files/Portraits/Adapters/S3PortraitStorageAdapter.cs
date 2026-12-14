@@ -13,6 +13,5 @@ namespace Minioasis.Files.Portraits.Adapters;
 internal sealed class S3PortraitStorageAdapter(IAmazonS3 client, TimeProvider timeProvider, ILogger<S3PortraitStorageAdapter> logger)
     : ImageStorage<PatronId>(client, BucketName, "portrait", timeProvider, logger)
 {
-    /// <summary>The bucket of patron files, beside <c>catalogue</c> (brief 018, decision 4).</summary>
     public const string BucketName = "patrons";
 }
