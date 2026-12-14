@@ -3,8 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Minioasis.Application.Covers.Abstractions;
-using Minioasis.Application.Portraits.Abstractions;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Images;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Files.Covers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Clients;
@@ -36,11 +37,11 @@ public static class FilesServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<StorageOptions>, StorageOptionsValidator>());
 
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<ICoverStorageGateway>(provider => new S3CoverStorageAdapter(
+        services.AddSingleton<IImageStorageGateway<TitleId>>(provider => new S3CoverStorageAdapter(
             StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<S3CoverStorageAdapter>>()));
-        services.AddSingleton<IPortraitStorageGateway>(provider => new S3PortraitStorageAdapter(
+        services.AddSingleton<IImageStorageGateway<PatronId>>(provider => new S3PortraitStorageAdapter(
             StorageClientFactory.Create(provider.GetRequiredService<IOptions<StorageOptions>>().Value),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<S3PortraitStorageAdapter>>()));

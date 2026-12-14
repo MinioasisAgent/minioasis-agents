@@ -1,9 +1,9 @@
 using Microsoft.Net.Http.Headers;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Shared.Requests;
-using Minioasis.Application.Covers.Models;
 using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.UseCases;
+using Minioasis.Application.Shared.Images;
 
 namespace Minioasis.Api.Covers.Endpoints;
 
@@ -41,7 +41,7 @@ internal static class CoverEndpoints
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        GetImageAsync(new GetTitleCoverRequest(id, CoverSize.Standard), useCase, mapper, context, cancellationToken);
+        GetImageAsync(new GetTitleCoverRequest(id, ImageSize.Standard), useCase, mapper, context, cancellationToken);
 
     private static Task<IResult> GetThumbnailAsync(
         string id,
@@ -49,7 +49,7 @@ internal static class CoverEndpoints
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        GetImageAsync(new GetTitleCoverRequest(id, CoverSize.Thumbnail), useCase, mapper, context, cancellationToken);
+        GetImageAsync(new GetTitleCoverRequest(id, ImageSize.Thumbnail), useCase, mapper, context, cancellationToken);
 
     /// <summary>
     /// Answers the stored bytes unchanged, with <c>Cache-Control: no-store</c>, so that a replaced photo never appears

@@ -1,11 +1,10 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Portraits.Abstractions;
 using Minioasis.Application.Portraits.Errors;
-using Minioasis.Application.Portraits.Models;
-using Minioasis.Application.Portraits.Outcomes;
 using Minioasis.Application.Portraits.Requests;
 using Minioasis.Application.Portraits.Responses;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Files;
+using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
 
@@ -19,7 +18,7 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// says for covers). The standard image is deleted first, then the thumbnail. If the second call fails, sending the
 /// request again completes the change.
 /// </remarks>
-public sealed class DeletePatronPortraitUseCase(IPortraitStorageGateway gateway) : IUseCase<DeletePatronPortraitRequest, PatronPortraitChangedResponse>
+public sealed class DeletePatronPortraitUseCase(IImageStorageGateway<PatronId> gateway) : IUseCase<DeletePatronPortraitRequest, PatronPortraitChangedResponse>
 {
     /// <summary>The operation name that the log carries with every failure of this use case.</summary>
     public const string Operation = "portraits.delete";
@@ -35,10 +34,10 @@ public sealed class DeletePatronPortraitUseCase(IPortraitStorageGateway gateway)
             return Failure(PortraitErrorDefinitions.InvalidIdentifier);
         }
 
-        foreach (var size in new[] { PortraitSize.Standard, PortraitSize.Thumbnail })
+        foreach (var size in new[] { ImageSize.Standard, ImageSize.Thumbnail })
         {
             var outcome = await gateway.DeleteAsync(patronId, size, cancellationToken);
-            if (outcome != PortraitWriteOutcome.Succeeded)
+            if (outcome != FileWriteOutcome.Succeeded)
             {
                 return Failure(PortraitFailures.For(outcome));
             }

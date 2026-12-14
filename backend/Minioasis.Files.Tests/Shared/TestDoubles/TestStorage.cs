@@ -29,6 +29,17 @@ internal static class TestStorage
             SecretAccessKey = secretAccessKey
         };
 
+    /// <summary>The file layer alone, in the bucket <c>files-test</c>, with the given settings, clock, and connection.</summary>
+    public static TestFileStorage FileStorage(
+        StorageOptions? options = null,
+        TimeProvider? timeProvider = null,
+        ILoggerProvider? logs = null,
+        HttpClientFactory? httpClientFactory = null) =>
+        new(
+            StorageClientFactory.Create(options ?? Options(), httpClientFactory),
+            timeProvider ?? TimeProvider.System,
+            Loggers(logs).CreateLogger<TestFileStorage>());
+
     /// <summary>The cover adapter as the application creates it, with the given settings, clock, and connection.</summary>
     public static S3CoverStorageAdapter Adapter(
         StorageOptions? options = null,
@@ -83,11 +94,11 @@ internal static class TestStorage
         await adapter.CreateBucketAsync(TestContext.Current.CancellationToken);
     }
 
-    /// <summary>Creates the bucket <c>patrons</c> if it does not exist yet.</summary>
-    public static async Task EnsurePortraitBucketAsync()
+    /// <summary>Creates the bucket <c>files-test</c> if it does not exist yet.</summary>
+    public static async Task EnsureFileBucketAsync()
     {
-        using var adapter = PortraitAdapter();
-        await adapter.CreateBucketAsync(TestContext.Current.CancellationToken);
+        using var storage = FileStorage();
+        await storage.CreateBucketAsync(TestContext.Current.CancellationToken);
     }
 
     private static ILoggerFactory Loggers(ILoggerProvider? logs) =>

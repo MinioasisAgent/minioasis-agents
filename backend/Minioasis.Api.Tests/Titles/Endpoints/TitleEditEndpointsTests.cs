@@ -1,15 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Minioasis.Api.Tests.Covers.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.Covers.Abstractions;
-using Minioasis.Application.Covers.Outcomes;
 using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Shared.Files;
+using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Results;
 using System.Net;
@@ -89,7 +89,7 @@ public sealed class TitleEditEndpointsTests
     public async Task Rule_7_a_failure_of_the_storage_still_answers_204()
     {
         var host = new Gateways();
-        host.Covers.WriteOutcome = CoverWriteOutcome.Unavailable;
+        host.Covers.WriteOutcome = FileWriteOutcome.Unavailable;
         await using var factory = HostWith(host);
 
         using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42");
@@ -435,7 +435,7 @@ public sealed class TitleEditEndpointsTests
             services.RemoveAll<IDeleteCopyGateway>();
             services.RemoveAll<IGetItemGateway>();
             services.RemoveAll<ICopyLostGateway>();
-            services.RemoveAll<ICoverStorageGateway>();
+            services.RemoveAll<IImageStorageGateway<TitleId>>();
             services.RemoveAll<IReadCatalogueEntriesGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(host.Lists);
             services.AddSingleton<IListLanguagesGateway>(host.Lists);
@@ -445,7 +445,7 @@ public sealed class TitleEditEndpointsTests
             services.AddSingleton<IDeleteCopyGateway>(host.Edit);
             services.AddSingleton<IGetItemGateway>(host.Edit);
             services.AddSingleton<ICopyLostGateway>(host.Edit);
-            services.AddSingleton<ICoverStorageGateway>(host.Covers);
+            services.AddSingleton<IImageStorageGateway<TitleId>>(host.Covers);
             services.AddSingleton<IReadCatalogueEntriesGateway>(host.Lists);
         });
 
@@ -470,7 +470,7 @@ public sealed class TitleEditEndpointsTests
 
         public FakeTitleEditGateways Edit { get; } = new();
 
-        public FakeCoverStorageGateway Covers { get; } = new();
+        public FakeImageStorageGateway<TitleId> Covers { get; } = new();
 
         /// <summary>Every call to Koha or the storage.</summary>
         public IReadOnlyList<string> Calls => [.. Lists.Calls, .. Edit.Calls, .. Covers.Calls];

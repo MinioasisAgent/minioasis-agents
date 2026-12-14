@@ -1,6 +1,6 @@
 using Minioasis.Application.Covers.Errors;
-using Minioasis.Application.Covers.Outcomes;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Files;
 
 namespace Minioasis.Application.Covers.UseCases;
 
@@ -11,18 +11,18 @@ internal static class CoverFailures
 {
     public static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
-    public static ApplicationErrorDefinition For(CoverWriteOutcome outcome) => outcome switch
+    public static ApplicationErrorDefinition For(FileWriteOutcome outcome) => outcome switch
     {
-        CoverWriteOutcome.AuthenticationFailed => CoverErrorDefinitions.StorageAuthenticationFailed,
-        CoverWriteOutcome.Unavailable => CoverErrorDefinitions.StorageUnavailable,
+        FileWriteOutcome.AuthenticationFailed => CoverErrorDefinitions.StorageAuthenticationFailed,
+        FileWriteOutcome.Unavailable => CoverErrorDefinitions.StorageUnavailable,
         _ => throw new InvalidOperationException($"The gateway returned the unexpected outcome {outcome}."),
     };
 
-    public static ApplicationErrorDefinition For(CoverReadOutcome outcome) => outcome switch
+    public static ApplicationErrorDefinition For(FileReadOutcome outcome) => outcome switch
     {
-        CoverReadOutcome.NotFound => CoverErrorDefinitions.NotFound,
-        CoverReadOutcome.AuthenticationFailed => CoverErrorDefinitions.StorageAuthenticationFailed,
-        CoverReadOutcome.Unavailable => CoverErrorDefinitions.StorageUnavailable,
+        FileReadOutcome.NotFound => CoverErrorDefinitions.NotFound,
+        FileReadOutcome.AuthenticationFailed => CoverErrorDefinitions.StorageAuthenticationFailed,
+        FileReadOutcome.Unavailable => CoverErrorDefinitions.StorageUnavailable,
         _ => throw new InvalidOperationException($"The gateway returned the unexpected outcome {outcome}."),
     };
 }

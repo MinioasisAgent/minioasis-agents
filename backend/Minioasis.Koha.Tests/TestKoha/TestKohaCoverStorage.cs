@@ -1,7 +1,5 @@
-using Minioasis.Application.Covers.Abstractions;
-using Minioasis.Application.Covers.Models;
-using Minioasis.Application.Covers.Outcomes;
-using Minioasis.Application.Covers.Results;
+using Minioasis.Application.Shared.Files;
+using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Koha.Tests.TestKoha;
@@ -10,14 +8,14 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// A cover storage that holds nothing, for the test Koha checks that remove a title: the title's cover is deleted from
 /// Minioasis's own storage, which these checks do not test (brief 012).
 /// </summary>
-internal sealed class TestKohaCoverStorage : ICoverStorageGateway
+internal sealed class TestKohaCoverStorage : IImageStorageGateway<TitleId>
 {
-    public Task<CoverWriteOutcome> StoreAsync(TitleId titleId, CoverImage image, CancellationToken cancellationToken) =>
-        Task.FromResult(CoverWriteOutcome.Succeeded);
+    public Task<FileWriteOutcome> StoreAsync(TitleId ownerId, ImageSize size, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>
+        Task.FromResult(FileWriteOutcome.Succeeded);
 
-    public Task<ReadCoverGatewayResult> ReadAsync(TitleId titleId, CoverSize size, CancellationToken cancellationToken) =>
-        Task.FromResult(ReadCoverGatewayResult.Failed(CoverReadOutcome.NotFound));
+    public Task<ReadFileGatewayResult> ReadAsync(TitleId ownerId, ImageSize size, CancellationToken cancellationToken) =>
+        Task.FromResult(ReadFileGatewayResult.Failed(FileReadOutcome.NotFound));
 
-    public Task<CoverWriteOutcome> DeleteAsync(TitleId titleId, CoverSize size, CancellationToken cancellationToken) =>
-        Task.FromResult(CoverWriteOutcome.Succeeded);
+    public Task<FileWriteOutcome> DeleteAsync(TitleId ownerId, ImageSize size, CancellationToken cancellationToken) =>
+        Task.FromResult(FileWriteOutcome.Succeeded);
 }
