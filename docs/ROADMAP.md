@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-14
 
 # Roadmap
 
@@ -45,6 +45,7 @@ The order below is a proposal. The maintainer decides it.
 | 032 | ISBN, series, tags, several languages, and list entries | `docs/briefs/032-title-fields-and-list-entries.md` | The maintainer's requests of 2026-12-13. The ISBN is required unless staff tick "This book has no ISBN". A title gains a series, tags, and several languages. Staff add a new publisher, source, series, or tag from the field itself, and titles and copies hold the entry's number. Built on 2026-12-13. |
 | 033 | Catalogue lists: series, tags, rename, and removal | `docs/briefs/033-rename-and-remove-list-entries.md` | The maintainer's requests of 2026-12-13. The page "Catalogue lists" holds all four lists. A rename shows on every title at once, and an entry in use cannot be removed. Built on 2026-12-13. |
 | 034 | History page and timestamps | `docs/briefs/034-history-and-timestamps.md` | The maintainer's requests of 2026-12-13. The page "History" lists loans, returns, renewals, new titles and copies, lost and found copies, and removals from Koha's log. Each record shows when it was added and last changed. Built on 2026-12-13. |
+| 035 | Staff wording, catalogue list tabs, and history filters | `docs/briefs/035-staff-wording-lists-tabs-history-order.md` | The maintainer's requests of 2026-12-14. No text that staff see names Koha. "Catalogue lists" shows one list at a time in tabs, the list boxes say "Search or add one", and the history can be filtered by several events and read oldest first. |
 
 ## Ideas not yet scheduled
 
