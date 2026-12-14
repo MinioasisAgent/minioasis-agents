@@ -12,7 +12,7 @@ namespace Minioasis.Files.Tests.Covers.Adapters;
 /// These tests fail when the storage is not running; start it with <c>scripts/test-storage.sh start</c>.
 /// </summary>
 [Collection(StorageCollection.Name)]
-public sealed class S3CoverStorageAdapterTests
+public sealed class S3TitleCoverStorageAdapterTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

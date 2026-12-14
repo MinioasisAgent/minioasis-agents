@@ -2,10 +2,10 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
+using Minioasis.Files.Covers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Clients;
 using Minioasis.Files.Shared.Options;
-using Minioasis.Files.TitleCovers.Adapters;
 using Xunit;
 
 namespace Minioasis.Files.Tests.Shared.TestDoubles;
@@ -41,7 +41,7 @@ internal static class TestStorage
             Loggers(logs).CreateLogger<TestFileStorage>());
 
     /// <summary>The cover adapter as the application creates it, with the given settings, clock, and connection.</summary>
-    public static S3BooksCoverStorageAdapter Adapter(
+    public static S3TitleCoverStorageAdapter Adapter(
         StorageOptions? options = null,
         TimeProvider? timeProvider = null,
         ILoggerProvider? logs = null,
@@ -49,7 +49,7 @@ internal static class TestStorage
         new(
             StorageClientFactory.Create(options ?? Options(), httpClientFactory),
             timeProvider ?? TimeProvider.System,
-            Loggers(logs).CreateLogger<S3BooksCoverStorageAdapter>());
+            Loggers(logs).CreateLogger<S3TitleCoverStorageAdapter>());
 
     /// <summary>The portrait adapter as the application creates it, with the given settings, clock, and connection.</summary>
     public static S3PortraitStorageAdapter PortraitAdapter(
@@ -68,7 +68,7 @@ internal static class TestStorage
     /// <summary>
     /// Deletes the bucket (by default <c>catalogue</c>) and everything in it, so that the next call finds no bucket.
     /// </summary>
-    public static async Task RemoveBucketAsync(string bucketName = S3BooksCoverStorageAdapter.BucketName)
+    public static async Task RemoveBucketAsync(string bucketName = S3TitleCoverStorageAdapter.BucketName)
     {
         using var client = Client();
         var token = TestContext.Current.CancellationToken;
