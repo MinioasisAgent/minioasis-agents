@@ -267,7 +267,7 @@ public sealed class CoverEndpointsTests
         _ = factory.Server;
         using var scope = factory.Services.CreateScope();
 
-        Assert.Equal("S3CoverStorageAdapter", scope.ServiceProvider.GetRequiredService<IImageStorageGateway<TitleId>>().GetType().Name);
+        Assert.Equal("S3TitleCoverStorageAdapter", scope.ServiceProvider.GetRequiredService<IImageStorageGateway<TitleId>>().GetType().Name);
         Assert.Equal("StoreTitleCoverUseCase", scope.ServiceProvider.GetRequiredService<StoreTitleCoverUseCase>().GetType().Name);
         Assert.Equal("GetTitleCoverUseCase", scope.ServiceProvider.GetRequiredService<GetTitleCoverUseCase>().GetType().Name);
         Assert.Equal("DeleteTitleCoverUseCase", scope.ServiceProvider.GetRequiredService<DeleteTitleCoverUseCase>().GetType().Name);

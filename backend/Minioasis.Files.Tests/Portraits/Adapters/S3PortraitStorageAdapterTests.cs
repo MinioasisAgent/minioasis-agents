@@ -23,7 +23,7 @@ public sealed class S3PortraitStorageAdapterTests
     public async Task Rule_3_creates_the_missing_bucket_patrons_and_stores_each_image_under_its_key_as_webp()
     {
         await TestStorage.RemoveBucketAsync(Bucket);
-        using var adapter = TestStorage.PortraitAdapter();
+        var adapter = TestStorage.PortraitAdapter();
         var patron = PortraitBytes.Patron(5101);
         var standard = PortraitBytes.Image(ImageSize.Standard, 102_400, fill: 1);
         var thumbnail = PortraitBytes.Image(ImageSize.Thumbnail, 10_240, fill: 2);
@@ -46,7 +46,7 @@ public sealed class S3PortraitStorageAdapterTests
     public async Task Rule_3_stores_nothing_in_the_bucket_of_covers()
     {
         await TestStorage.EnsureBucketAsync();
-        using var adapter = TestStorage.PortraitAdapter();
+        var adapter = TestStorage.PortraitAdapter();
         var patron = PortraitBytes.Patron(5102);
         var image = PortraitBytes.Image(ImageSize.Standard, 100, fill: 3);
 
@@ -62,7 +62,7 @@ public sealed class S3PortraitStorageAdapterTests
     [Fact]
     public async Task Rule_4_reads_each_image_with_its_bytes_unchanged()
     {
-        using var adapter = TestStorage.PortraitAdapter();
+        var adapter = TestStorage.PortraitAdapter();
         var patron = PortraitBytes.Patron(5103);
         var standard = PortraitBytes.Image(ImageSize.Standard, 60_000, fill: 4);
         var thumbnail = PortraitBytes.Image(ImageSize.Thumbnail, 4_000, fill: 5);
@@ -81,7 +81,7 @@ public sealed class S3PortraitStorageAdapterTests
     [Fact]
     public async Task Rule_4_deletes_one_image_and_leaves_the_other()
     {
-        using var adapter = TestStorage.PortraitAdapter();
+        var adapter = TestStorage.PortraitAdapter();
         var patron = PortraitBytes.Patron(5107);
         var standard = PortraitBytes.Image(ImageSize.Standard, 1_000, fill: 8);
         var thumbnail = PortraitBytes.Image(ImageSize.Thumbnail, 100, fill: 9);
@@ -101,17 +101,13 @@ public sealed class S3PortraitStorageAdapterTests
         var logs = new CapturingLoggerProvider();
         var image = PortraitBytes.Image(ImageSize.Standard, 64, fill: 0x41);
         var patron = PortraitBytes.Patron(987654321);
-        using (var rejected = TestStorage.PortraitAdapter(TestStorage.Options(secretAccessKey: secret), logs: logs))
-        {
-            await rejected.StoreAsync(patron, image.Size, image.Content, Token);
-            await rejected.ReadAsync(patron, ImageSize.Standard, Token);
-            await rejected.DeleteAsync(patron, ImageSize.Standard, Token);
-        }
+        var rejected = TestStorage.PortraitAdapter(TestStorage.Options(secretAccessKey: secret), logs: logs);
+        await rejected.StoreAsync(patron, image.Size, image.Content, Token);
+        await rejected.ReadAsync(patron, ImageSize.Standard, Token);
+        await rejected.DeleteAsync(patron, ImageSize.Standard, Token);
 
-        using (var unreachable = TestStorage.PortraitAdapter(TestStorage.Options(url: "http://127.0.0.1:1/s3"), logs: logs))
-        {
-            await unreachable.StoreAsync(patron, image.Size, image.Content, Token);
-        }
+        var unreachable = TestStorage.PortraitAdapter(TestStorage.Options(url: "http://127.0.0.1:1/s3"), logs: logs);
+        await unreachable.StoreAsync(patron, image.Size, image.Content, Token);
 
         Assert.NotEmpty(logs.Entries);
         var photoText = System.Text.Encoding.ASCII.GetString(image.Content.Span[12..]);
@@ -128,7 +124,7 @@ public sealed class S3PortraitStorageAdapterTests
     [Fact]
     public void Rule_3_names_each_key_after_the_patron_number_and_the_size()
     {
-        using var adapter = TestStorage.PortraitAdapter();
+        var adapter = TestStorage.PortraitAdapter();
         var patron = PortraitBytes.Patron(2147483647);
 
         Assert.Equal("portrait/2147483647-standard.webp", adapter.KeyOf(patron, ImageSize.Standard));
