@@ -19,15 +19,23 @@ export function stateLabel(state: PatronState): string {
   }
 }
 
-/** The text of the row "Status" of the patron's page (step 5). */
+/**
+ * The text of the row "Status" of the patron's page (step 5, and brief 036,
+ * part 2, step 2 for the reason `late_books`).
+ */
 export function statusText(status: PatronStatus): string {
   switch (status.state) {
     case "active":
       return "Active";
     case "suspended":
-      return status.suspendedBecause === "owes"
-        ? `Suspended: owes ${formatFee(status.owed)}, deposit ${formatFee(status.deposit)}`
-        : "Suspended: membership expired";
+      switch (status.suspendedBecause) {
+        case "owes":
+          return `Suspended: owes ${formatFee(status.owed)}, deposit ${formatFee(status.deposit)}`;
+        case "late_books":
+          return `Suspended: owes ${formatFee(status.owed)} and ${formatFee(status.lateFinesSoFar)} so far for late books, deposit ${formatFee(status.deposit)}`;
+        default:
+          return "Suspended: membership expired";
+      }
     case "terminated": {
       const reason =
         status.terminationReason === "rules_broken"

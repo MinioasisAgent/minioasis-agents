@@ -28,6 +28,17 @@ describe("the row Status of the patron's page (step 5)", () => {
       "Suspended: owes 62.50, deposit 50.00",
     ],
     [
+      "a patron whose debt and late books together reach the deposit (brief 036)",
+      {
+        ...active,
+        state: "suspended",
+        suspendedBecause: "late_books",
+        owed: 12.5,
+        lateFinesSoFar: 40,
+      },
+      "Suspended: owes 12.50 and 40.00 so far for late books, deposit 50.00",
+    ],
+    [
       "a patron who withdrew the deposit",
       {
         ...active,

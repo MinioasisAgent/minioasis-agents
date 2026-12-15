@@ -312,6 +312,7 @@ describe("Reserve and Cancel (steps 3 to 6)", () => {
     [409, "reservations.copy_on_shelf"],
     [409, "reservations.already_reserved"],
     [409, "reservations.ready_for_pickup"],
+    [409, "patrons.late_books_reach_deposit"],
   ])(
     "a %i %s is a refusal, shown with its title and detail",
     (status, code) => {

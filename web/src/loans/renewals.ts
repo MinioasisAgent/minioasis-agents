@@ -68,13 +68,15 @@ const stopCodes: ReadonlySet<string> = new Set([
   "renewals.patron_expired",
   "patrons.terminated",
   "patrons.owes_deposit",
+  "patrons.late_books_reach_deposit",
 ]);
 
 /**
  * Whether "Renew all" stops after this failure (step 8): after a server
  * failure or no usable answer, after `patrons.not_found`,
- * `renewals.patron_expired`, and the two refusals of the patron of brief
- * 030, rule 3, and when the sign-in has expired (401, FE-004).
+ * `renewals.patron_expired`, the two refusals of the patron of brief 030,
+ * rule 3, and `patrons.late_books_reach_deposit` of brief 036, rule 3, and
+ * when the sign-in has expired (401, FE-004).
  */
 export function stopsRenewAll(failure: Failure): boolean {
   if (isServerFailureOrNoAnswer(failure)) {

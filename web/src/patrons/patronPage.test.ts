@@ -158,6 +158,27 @@ describe("the summary card (step 1)", () => {
     expect(
       isPatronRecord({ ...record, status: { ...record.status, state: "x" } }),
     ).toBe(false);
+    const withoutLateFines: Partial<PatronRecord["status"]> = {
+      ...record.status,
+    };
+    delete withoutLateFines.lateFinesSoFar;
+    expect(isPatronRecord({ ...record, status: withoutLateFines })).toBe(false);
+  });
+
+  test("a patron suspended for late books is a usable answer (brief 036)", () => {
+    expect(
+      isPatronRecord({
+        ...record,
+        status: {
+          ...record.status,
+          state: "suspended",
+          suspendedBecause: "late_books",
+          owed: 12.5,
+          lateFinesSoFar: 40,
+          deposit: 50,
+        },
+      }),
+    ).toBe(true);
   });
 });
 

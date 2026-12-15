@@ -70,6 +70,7 @@ describe("the answer to Check out", () => {
     [404, "patrons.not_found"],
     [409, "loans.already_on_loan"],
     [409, "loans.refused"],
+    [409, "patrons.late_books_reach_deposit"],
   ])(
     "a %i %s is shown as it is, keeps the barcode, and does not reload the table",
     (status, code) => {

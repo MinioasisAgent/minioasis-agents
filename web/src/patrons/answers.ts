@@ -77,16 +77,18 @@ function isPatronState(value: unknown): value is PatronState {
   return states.includes(value);
 }
 
-/** The status of brief 030, rule 2, which the row "Status" shows. */
+/** The status of brief 030, rule 2, as brief 036, rule 2, changes it, which the row "Status" shows. */
 function isPatronStatus(data: unknown): data is PatronStatus {
   return (
     isObject(data) &&
     isPatronState(data.state) &&
     (data.suspendedBecause === "expired" ||
       data.suspendedBecause === "owes" ||
+      data.suspendedBecause === "late_books" ||
       data.suspendedBecause === null) &&
     isFee(data.owed) &&
     isFee(data.deposit) &&
+    isFee(data.lateFinesSoFar) &&
     isTextOrNull(data.terminatedOn) &&
     (data.terminationReason === "deposit_withdrawn" ||
       data.terminationReason === "rules_broken" ||

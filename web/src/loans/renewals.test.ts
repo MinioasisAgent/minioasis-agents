@@ -73,6 +73,7 @@ describe("one renewal, by a row's Renew or by the tab", () => {
     [409, "renewals.limit_reached"],
     [409, "renewals.patron_expired"],
     [409, "renewals.refused"],
+    [409, "patrons.late_books_reach_deposit"],
   ])(
     "a %i %s is shown with its title and detail, and the tab keeps the barcode (step 6)",
     (status, code) => {
@@ -106,6 +107,10 @@ describe("which answers stop Renew all (step 8)", () => {
     ["renewals.patron_expired", problem(409, "renewals.patron_expired")],
     ["patrons.terminated", problem(409, "patrons.terminated")],
     ["patrons.owes_deposit", problem(409, "patrons.owes_deposit")],
+    [
+      "patrons.late_books_reach_deposit",
+      problem(409, "patrons.late_books_reach_deposit"),
+    ],
     ["an ended sign-in", problem(401, "auth.unauthenticated")],
     [
       "an ended sign-in without a code",
