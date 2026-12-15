@@ -1,6 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import type { Charge } from "./answers";
 import {
   loadCharges,
+  loadOwedCharges,
   payFines,
   setChargeDeferral,
   waiveCharge,
@@ -49,7 +51,7 @@ test("a waiver names the charge and sends no body (rule 5)", async () => {
 test("a 409 to a payment is the backend's refusal, with its title and detail (step 6)", async () => {
   const body = {
     title: "Amount changed",
-    detail: "This patron now owes 7.00. Check the charges and pay again.",
+    detail: "The amount to pay is now 7.00. Check the charges and pay again.",
     code: "fines.amount_changed",
   };
   client.POST.mockResolvedValue({
@@ -81,6 +83,67 @@ test("a page of charges asks for the page and the page size (FE-008)", async () 
     "/api/v1/patrons/{id}/fines/charges",
     { params: { path: { id: "42" }, query: { page: 2, pageSize: 7 } }, signal },
   );
+});
+
+const charge = (id: string, owed: number): Charge => ({
+  id,
+  date: "2026-12-11T10:15:00+08:00",
+  kind: "overdue",
+  itemId: null,
+  title: null,
+  barcode: null,
+  amount: 3,
+  owed,
+  deferred: false,
+  stillOnLoan: false,
+});
+
+const chargePage = (total: number, charges: Charge[]) => ({
+  data: { total, charges },
+  response: new Response(null, { status: 200 }),
+});
+
+test("the owed charges for the Check out notice come from one page of 100 when it ends with a settled charge (brief 037, step 3)", async () => {
+  const signal = new AbortController().signal;
+  client.GET.mockResolvedValue(
+    chargePage(250, [charge("1", 2), charge("2", 0)]),
+  );
+
+  expect(await loadOwedCharges("42", signal)).toEqual({
+    ok: true,
+    data: [charge("1", 2)],
+  });
+  expect(client.GET).toHaveBeenCalledOnce();
+  expect(client.GET).toHaveBeenCalledWith(
+    "/api/v1/patrons/{id}/fines/charges",
+    {
+      params: { path: { id: "42" }, query: { page: 1, pageSize: 100 } },
+      signal,
+    },
+  );
+});
+
+test("the owed charges are read on the next page while a full page ends with an owed charge", async () => {
+  const signal = new AbortController().signal;
+  const full = Array.from({ length: 100 }, (_, index) =>
+    charge(String(index), 1),
+  );
+  client.GET.mockResolvedValueOnce(chargePage(101, full)).mockResolvedValueOnce(
+    chargePage(101, [charge("100", 1)]),
+  );
+
+  const outcome = await loadOwedCharges("42", signal);
+
+  expect(outcome.ok && outcome.data.length).toBe(101);
+  expect(client.GET).toHaveBeenCalledTimes(2);
+});
+
+test("a failure to read the owed charges is that failure", async () => {
+  client.GET.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  expect(
+    await loadOwedCharges("42", new AbortController().signal),
+  ).toMatchObject({ ok: false });
 });
 
 test("Defer posts to the charge's deferral, and Undo deletes it (brief 030, rule 5)", async () => {
