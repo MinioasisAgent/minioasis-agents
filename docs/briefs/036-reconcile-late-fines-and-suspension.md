@@ -3,7 +3,7 @@
 
 # 036 — Reconciliation of late fines and suspension
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. The feature writes nothing to Koha, so it is not risky. It is not small, because it decides who may borrow and adds reads of Koha to the patron's page, the Patrons list, and every check-out, renewal, and reservation.
 - **Changes data in Koha:** no
 - **Related:** brief 030 (deposit and status), brief 022 (the fine so far of late books), brief 031 (that fine stops at the copy's price), brief 016 (the Patrons list).
