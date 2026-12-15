@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-14
+- **Last Updated:** 2026-12-15
 
 # Roadmap
 
@@ -46,6 +46,7 @@ The order below is a proposal. The maintainer decides it.
 | 033 | Catalogue lists: series, tags, rename, and removal | `docs/briefs/033-rename-and-remove-list-entries.md` | The maintainer's requests of 2026-12-13. The page "Catalogue lists" holds all four lists. A rename shows on every title at once, and an entry in use cannot be removed. Built on 2026-12-13. |
 | 034 | History page and timestamps | `docs/briefs/034-history-and-timestamps.md` | The maintainer's requests of 2026-12-13. The page "History" lists loans, returns, renewals, new titles and copies, lost and found copies, and removals from Koha's log. Each record shows when it was added and last changed. Built on 2026-12-13. |
 | 035 | Staff wording, catalogue list tabs, and history filters | `docs/briefs/035-staff-wording-lists-tabs-history-order.md` | The maintainer's requests of 2026-12-14. No text that staff see names Koha. "Catalogue lists" shows one list at a time in tabs, the list boxes say "Search or add one", and the history can be filtered by several events and read oldest first. |
+| 036 | Reconciliation of late fines and suspension | `docs/briefs/036-reconcile-late-fines-and-suspension.md` | The maintainer's decision of 2026-12-15. A patron is suspended when what they owe, together with the estimate for their late books not yet returned, reaches the deposit, so that a patron who keeps books long past their due date cannot borrow more. |
 
 ## Ideas not yet scheduled
 

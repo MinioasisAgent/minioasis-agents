@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-15
 
 # Koha configuration
 
@@ -67,9 +67,10 @@ All rows are in Administration, Circulation and fine rules.
 | System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the patron who reserved it in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023 |
 | System preference `finesMode` | Calculate and charge | Koha charges an overdue fine at the return only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Brief 022 |
 | System preference `CalculateFinesOnReturn` | Do | Koha charges the overdue fine when the book is returned. | Brief 022 |
+| System preference `MaxFine` | Empty | Koha then charges each late book its full fine at the return. Minioasis's fine so far of late books does not apply this ceiling, and a patron is suspended on it (brief 036), so with a value set Koha would charge less than Minioasis counts. | Briefs 022, 036 |
 | System preference `finesCalendar` | Use the calendar (`noFinesWhenClosed`) | The maintainer decided that a closed day costs no fine. Minioasis's estimate skips the same days. | Brief 022 |
 | The library's closed days (Tools, Calendar) | The weekly closing days and every holiday | Koha and Minioasis skip only the days that the calendar marks closed. | Brief 022 |
-| Koha's nightly job `fines.pl` | Not running. The daily cron of Koha's Debian package runs it, so the maintainer removes it from that cron. | The maintainer decided that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead. If the job ran, a late book's fine would be counted twice, once as owed and once in the estimate, and a patron could be suspended for it. | Brief 022 |
+| Koha's nightly job `fines.pl` | Not running. The daily cron of Koha's Debian package runs it, so the maintainer removes it from that cron. | The maintainer decided that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead. If the job ran, a late book's fine would be counted twice, once as owed and once in the estimate, and a patron could be suspended for it. | Briefs 022, 036 |
 | System preference `ReservesMaxPickUpDelay` | 3 | The days that a book ready for pickup waits, for a patron type without its own pickup days. | Brief 023 |
 | System preference `ExpireReservesMaxPickUpDelay` | Allow | Koha's nightly job cancels a reservation that is not collected in time. | Brief 023 |
 | System preference `ExpireReservesAutoFill` | Do | When the nightly job cancels such a reservation, Koha sets the book aside for the next patron in the queue. | Brief 023 |
@@ -121,7 +122,6 @@ Minioasis works with any value of these settings, and the maintainer chooses.
 | `AllowRenewalIfOtherItemsAvailable` | On: a reserved book can be renewed when another copy of the title can fill the reservation. |
 | `ManualRenewalPeriodBase` | Whether a renewal's days count from the loan's due date or from the day of the renewal. |
 | `FinesIncludeGracePeriod` | On: once a book is later than the grace period, the fine counts the grace days too. Minioasis's estimate reads it. |
-| `MaxFine` | The highest total of overdue fines that one patron can owe. Empty means no maximum. |
 | The rental charge of an item type (Administration, Item types) | Above 0: Koha charges the patron at each loan and at each renewal, and Minioasis does not show the charge. |
 | `UpdateItemLostStatusWhenPaid`, `UpdateItemLostStatusWhenWriteoff`, and `MarkLostItemsAsReturned` | When staff pay or waive a lost-book charge, Koha can change the book's lost status or end its loan. |
 
