@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-15
 
 # Koha configuration
 
@@ -69,7 +69,7 @@ All rows are in Administration, Circulation and fine rules.
 | System preference `CalculateFinesOnReturn` | Do | Koha charges the overdue fine when the book is returned. | Brief 022 |
 | System preference `finesCalendar` | Use the calendar (`noFinesWhenClosed`) | The maintainer decided that a closed day costs no fine. Minioasis's estimate skips the same days. | Brief 022 |
 | The library's closed days (Tools, Calendar) | The weekly closing days and every holiday | Koha and Minioasis skip only the days that the calendar marks closed. | Brief 022 |
-| Koha's nightly job `fines.pl` | Not running. The daily cron of Koha's Debian package runs it, so the maintainer removes it from that cron. | The maintainer decided that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead. If the job ran, a late book's fine would be counted twice, once as owed and once in the estimate, and a patron could be suspended for it. | Brief 022 |
+| Koha's nightly job `fines.pl` | Not running. The daily cron of Koha's Debian package runs it, so the maintainer removes it from that cron. | The maintainer decided that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead. If the job ran, a late book's fine would be counted twice, once as owed and once in the estimate, and a patron could be suspended for it. | Briefs 022, 036 |
 | System preference `ReservesMaxPickUpDelay` | 3 | The days that a book ready for pickup waits, for a patron type without its own pickup days. | Brief 023 |
 | System preference `ExpireReservesMaxPickUpDelay` | Allow | Koha's nightly job cancels a reservation that is not collected in time. | Brief 023 |
 | System preference `ExpireReservesAutoFill` | Do | When the nightly job cancels such a reservation, Koha sets the book aside for the next patron in the queue. | Brief 023 |
