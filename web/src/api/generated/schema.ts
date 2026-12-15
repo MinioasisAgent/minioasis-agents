@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * List the books a patron has on loan
-         * @description Briefs 007 and 031. Reads the patron's current loans from Koha in one call. Returned loans are not listed. For each late loan it also reads the item's price and, when the item has a price, the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5).
+         * @description Briefs 007, 031, and 037. Reads the patron's current loans from Koha in one call. Returned loans are not listed. When a loan is late, it also reads the item's price and the patron's UNRETURNED overdue debits, to decide whether the copy counts as lost (brief 037, rule 4).
          */
         get: operations["listPatronLoans"];
         put?: never;
@@ -605,7 +605,7 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each copy on loan whose due date has passed and that has a price, it also reads the patron's category and makes the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5). No patron data is added to the answer.
+         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed and that has a price, it also reads that patron's UNRETURNED overdue debits once, to decide whether the copy counts as lost (brief 037, rule 4). No patron data is added to the answer.
          */
         get: operations["getTitle"];
         /**
@@ -808,8 +808,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Show what a patron owes, and an estimate for late books
-         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. For each late loan it also reads the item's price, which limits the estimate (brief 031, rule 6). Writes nothing.
+         * Show what a patron owes
+         * @description Briefs 022 and 037. Reads the patron and the patron's account from Koha. Minioasis calculates no fine (brief 037, rule 1). Writes nothing.
          */
         get: operations["getPatronFines"];
         put?: never;
@@ -870,8 +870,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record payment of the whole amount a patron owes
-         * @description Brief 022, rules 3, 4, and 6. Reads the account, then sends exactly one PAYMENT credit for the whole amount owed, which Koha sets against every owed charge. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
+         * Record payment of every charge that can be paid now
+         * @description Brief 022, rules 3 and 6, and brief 037, rule 5. Reads the patron's owed debits immediately before the write, keeps those that are not still on loan (brief 037, rule 2), and compares their total with the amount sent, in cents. Then sends exactly one PAYMENT credit for that total, whose account_lines_ids list exactly those debits, so that Koha sets it against them only. The fine of a book still on loan stays owed. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
          */
         post: operations["payFines"];
         delete?: never;
@@ -891,7 +891,7 @@ export interface paths {
         put?: never;
         /**
          * Waive one whole charge
-         * @description Brief 022, rules 3, 5, and 6. Reads the account and the charge, then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
+         * @description Brief 022, rules 3, 5, and 6, and brief 037, rule 3. Reads the account and the charge, refuses the charge when it is still on loan (brief 037, rule 2), then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
          */
         post: operations["waiveCharge"];
         delete?: never;
@@ -1540,7 +1540,7 @@ export interface components {
             overdue: boolean;
             /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
             renewals: number;
-            /** @description True when the copy counts as lost: its due date has passed, it has a price above 0, and its fine estimate, without overduefinescap and without the limit of brief 031, rule 6, is equal to or above that price (brief 031, rule 5). Nothing is written to Koha. */
+            /** @description True when the copy counts as lost: its price is above 0, and the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above that price (brief 037, rule 4). Nothing is written to Koha. */
             lost: boolean;
         };
         /** @description A patron's current loans (brief 007, part 3). */
@@ -1759,7 +1759,7 @@ export interface components {
             source: components["schemas"]["ListValue"] | null;
             /** @description Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1). */
             price: number | null;
-            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 031, rule 5) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
+            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 037, rule 4) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
             status: string[];
             /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
             checkoutCount: number;
@@ -1875,36 +1875,14 @@ export interface components {
             /** @description true when the record holds the number of an entry of the place's own list. */
             inList: boolean;
         };
-        /** @description A book on loan to the patron whose due date has passed, with an estimate of the fine that Koha will charge when it is returned (brief 022, rule 7). */
-        LateBook: {
-            /** @description Koha's item number. */
-            itemId: string;
-            /** @description Koha's biblio number of the title, or null when Koha does not send it. */
-            bibliographicRecordId: string | null;
-            /** @description The title, or null when Koha holds none. */
-            title: string | null;
-            /** @description The barcode, or null when Koha holds none. */
-            barcode: string | null;
-            /**
-             * Format: date
-             * @description The due date, the calendar date of Koha's due date-time in Koha's time zone, as Loan.dueDate (brief 007, rule 7).
-             */
-            dueDate: string;
-            /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time, without the days when the library is closed (brief 022, rule 7). */
-            daysLate: number;
-            /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. At most the copy's price when the price is above 0 and the effective rule cap_fine_to_replacement_price of the patron's category is on (brief 031, rule 6). Rounded to two decimal places. */
-            estimatedFine: number;
-        };
-        /** @description What a patron owes now, unapplied credit, and the estimate for late books still on loan (brief 022). */
+        /** @description What a patron owes now, what can be paid now, and unapplied credit (briefs 022 and 037). */
         PatronFines: {
-            /** @description What the patron owes now: Koha's outstanding_debits.total. Rounded to two decimal places. */
+            /** @description What the patron owes now: Koha's outstanding_debits.total. It includes the fine so far of each late book still on loan, which Koha's nightly job raises (brief 037, step 1). Rounded to two decimal places. */
             owed: number;
+            /** @description The sum of the owed amounts of the charges that are not still on loan (Charge.stillOnLoan, brief 037, rule 2): the amount that payFines takes. Rounded to two decimal places. */
+            payable: number;
             /** @description Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places. */
             unappliedCredit: number;
-            /** @description The patron's overdue loans, the most overdue first. Empty when no loan is overdue. */
-            lateBooks: components["schemas"]["LateBook"][];
-            /** @description The sum of estimatedFine over lateBooks. It is not part of owed and cannot be paid. Rounded to two decimal places. */
-            lateBooksEstimate: number;
             /** @description The sum of the owed amounts of the deferred charges (brief 030, step 7). */
             deferredOwed: number;
         };
@@ -1934,6 +1912,8 @@ export interface components {
             owed: number;
             /** @description Whether staff deferred this charge (brief 030, rule 5). Always false for a settled charge. */
             deferred: boolean;
+            /** @description True when Koha's status of the debit is UNRETURNED and its checkout_id is not null: the fine of a book still on loan, which Koha's nightly job raises (brief 037, rule 2). Such a charge cannot be paid or waived until the book is returned. */
+            stillOnLoan: boolean;
         };
         /** @description One page of a patron's charges (brief 022, step 8). */
         ChargePage: {
@@ -1966,7 +1946,7 @@ export interface components {
         };
         /** @description The amount that staff saw on the Pay button (brief 022, rule 4). */
         FinesPayment: {
-            /** @description The whole amount owed, with at most two decimal places. */
+            /** @description PatronFines.payable as staff saw it, with at most two decimal places. */
             amount: number;
         };
         /** @description A reservation to place (brief 023, part 3). */
@@ -7136,7 +7116,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What the patron owes and the estimate for late books. */
+            /** @description What the patron owes, and what can be paid now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7144,20 +7124,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "owed": 5,
+                     *       "owed": 7,
+                     *       "payable": 5,
                      *       "unappliedCredit": 0,
-                     *       "lateBooks": [
-                     *         {
-                     *           "itemId": "232",
-                     *           "bibliographicRecordId": "233",
-                     *           "title": "The Little Prince",
-                     *           "barcode": "MO-0001",
-                     *           "dueDate": "2026-12-07",
-                     *           "daysLate": 4,
-                     *           "estimatedFine": 2
-                     *         }
-                     *       ],
-                     *       "lateBooksEstimate": 2
+                     *       "deferredOwed": 0
                      *     }
                      */
                     "application/json": components["schemas"]["PatronFines"];
@@ -7443,7 +7413,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Koha recorded the payment, and it settled every owed charge. */
+            /** @description Koha recorded the payment, and it settled every owed charge that is not still on loan. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -7498,7 +7468,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.nothing_owed: the patron owes nothing. fines.amount_changed: the amount owed, in cents, is not the amount sent; the detail names the amount owed now. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            /** @description Nothing is recorded. fines.nothing_owed: payable is 0, with the detail "This patron has nothing to pay now. Fines of books not yet returned are paid after the return." fines.amount_changed: payable, in cents, is not the amount sent, with the detail "The amount to pay is now {payable}. Check the charges and pay again." fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7508,7 +7478,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Amount changed",
-                     *       "detail": "This patron now owes 6.50. Check the charges and pay again.",
+                     *       "detail": "The amount to pay is now 6.50. Check the charges and pay again.",
                      *       "code": "fines.amount_changed",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
@@ -7604,7 +7574,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. fines.book_not_returned: the charge is the fine of a book still on loan (brief 037, rule 3), with the title "Book not returned" and the detail "This fine is still growing, because the book has not been returned. Waive it after the return." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7623,7 +7593,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "fines.already_settled" | "fines.unapplied_credit";
+                        code: "fines.already_settled" | "fines.unapplied_credit" | "fines.book_not_returned";
                     };
                 };
             };
