@@ -15,7 +15,8 @@ import { Label } from "@/components/ui/label";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
-import { owesNotice, type FinesState } from "@/fines/fines";
+import type { FinesState } from "@/fines/fines";
+import { useOwesNotice } from "@/fines/PatronFines";
 import { cn } from "@/lib/utils";
 import { RenewalMessagesView, type Renewals } from "./Renewals";
 import { renewAllButtonText, rowButtonText } from "./renewals";
@@ -132,8 +133,8 @@ export function CheckOutBook({
     void checkOut();
   }
 
+  const notice = useOwesNotice(patronId, fines);
   const empty = view.kind === "empty";
-  const notice = owesNotice(fines);
 
   return (
     <div className="flex flex-col gap-4">

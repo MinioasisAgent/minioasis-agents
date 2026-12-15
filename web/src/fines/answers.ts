@@ -8,7 +8,6 @@ import type { components } from "@/api/generated/schema";
  */
 
 export type PatronFines = components["schemas"]["PatronFines"];
-export type LateBook = components["schemas"]["LateBook"];
 export type Charge = components["schemas"]["Charge"];
 export type ChargePage = components["schemas"]["ChargePage"];
 export type Credit = components["schemas"]["Credit"];
@@ -43,28 +42,13 @@ const creditKinds: ReadonlySet<unknown> = new Set<Credit["kind"]>([
   "other",
 ]);
 
-function isLateBook(data: unknown): data is LateBook {
-  return (
-    isObject(data) &&
-    typeof data.itemId === "string" &&
-    isTextOrNull(data.bibliographicRecordId) &&
-    isTextOrNull(data.title) &&
-    isTextOrNull(data.barcode) &&
-    typeof data.dueDate === "string" &&
-    isAmount(data.daysLate) &&
-    isAmount(data.estimatedFine)
-  );
-}
-
 export function isPatronFines(data: unknown): data is PatronFines {
   return (
     isObject(data) &&
     isAmount(data.owed) &&
+    isAmount(data.payable) &&
     isAmount(data.unappliedCredit) &&
-    isAmount(data.lateBooksEstimate) &&
-    isAmount(data.deferredOwed) &&
-    Array.isArray(data.lateBooks) &&
-    data.lateBooks.every(isLateBook)
+    isAmount(data.deferredOwed)
   );
 }
 
@@ -79,7 +63,8 @@ function isCharge(data: unknown): data is Charge {
     isTextOrNull(data.barcode) &&
     isAmount(data.amount) &&
     isAmount(data.owed) &&
-    typeof data.deferred === "boolean"
+    typeof data.deferred === "boolean" &&
+    typeof data.stillOnLoan === "boolean"
   );
 }
 
