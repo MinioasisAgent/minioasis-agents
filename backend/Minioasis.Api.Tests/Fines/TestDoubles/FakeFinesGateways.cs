@@ -25,7 +25,7 @@ namespace Minioasis.Api.Tests.Fines.TestDoubles;
 /// 42 is of the category <c>M3</c>; Koha holds no staff category here.
 /// </summary>
 internal sealed class FakeFinesGateways :
-    IGetPatronGateway, IListPatronCategoriesGateway, IPatronAccountGateway, IListPatronLoansGateway, IFineEstimateGateway,
+    IGetPatronGateway, IListPatronCategoriesGateway, IPatronAccountGateway, IListPatronLoansGateway,
     IListPatronReservationsGateway, IPatronMarkGateway
 {
     private readonly List<string> marks = [];
@@ -48,7 +48,10 @@ internal sealed class FakeFinesGateways :
     /// <summary>Each mark written, in order: <c>defer 153</c>, <c>undefer 7</c>, or <c>terminate 2026-12-12 RulesBroken</c>.</summary>
     public IReadOnlyList<string> Marks => marks;
 
-    public PatronAccount Account { get; set; } = new(5m, 0m, 5m, new Dictionary<int, decimal>());
+    public PatronAccount Account { get; set; } = new(5m, 0m, 5m, []);
+
+    /// <summary>The answer of the read of every owed charge (brief 037, rule 5): one charge of 5.00 unless the test sets it.</summary>
+    public IReadOnlyList<AccountCharge> OwedCharges { get; set; } = [ChargeOf(153, 5m)];
 
     public IReadOnlyList<CurrentLoan> Loans { get; set; } = [];
 
@@ -76,6 +79,25 @@ internal sealed class FakeFinesGateways :
     {
         get; private set;
     }
+
+    /// <summary>The charges that the last payment of <c>payFines</c> named (brief 037, rule 5).</summary>
+    public IReadOnlyList<int>? PaidChargeIds
+    {
+        get; private set;
+    }
+
+    /// <summary>A charge, still on loan when it has <paramref name="checkoutId"/> (brief 037, rule 2).</summary>
+    public static AccountCharge ChargeOf(int id, decimal owed, int? checkoutId = null) => new(
+        id,
+        DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture),
+        "OVERDUE",
+        232,
+        "The Little Prince",
+        "MO-0001",
+        owed,
+        owed,
+        checkoutId is null ? "RETURNED" : "UNRETURNED",
+        checkoutId);
 
     public static CurrentLoan Loan(int itemId, string dueAt, decimal? price = null) => new(
         LoanId.TryCreate(itemId + 5000, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(itemId)),
@@ -111,9 +133,26 @@ internal sealed class FakeFinesGateways :
     public Task<FinesGatewayResult<AccountCharge>> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
         Record(patronId, Charge);
 
+    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Record(patronId, FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read(OwedCharges));
+
+    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Record(patronId, FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read([]));
+
     public Task<FinesGatewayOutcome> PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
     {
         PaidAmount = amount;
+        return Record(patronId, PayOutcome);
+    }
+
+    public Task<FinesGatewayOutcome> PayChargesAsync(
+        PatronId patronId,
+        decimal amount,
+        IReadOnlyList<int> chargeIds,
+        CancellationToken cancellationToken)
+    {
+        PaidAmount = amount;
+        PaidChargeIds = chargeIds;
         return Record(patronId, PayOutcome);
     }
 
@@ -122,15 +161,6 @@ internal sealed class FakeFinesGateways :
 
     public Task<ListPatronLoansGatewayResult> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, ListPatronLoansGatewayResult.Listed(Loans));
-
-    public Task<FinesGatewayResult<OverdueFineRules>> ReadFineRulesAsync(string categoryCode, CancellationToken cancellationToken) =>
-        Record(null, FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 2m, false)));
-
-    public Task<FinesGatewayResult<bool>> ReadFinesIncludeGracePeriodAsync(CancellationToken cancellationToken) =>
-        Record(null, FinesGatewayResult<bool>.Read(true));
-
-    public Task<FinesGatewayResult<IReadOnlySet<DateOnly>>> ListClosedDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
-        Record(null, FinesGatewayResult<IReadOnlySet<DateOnly>>.Read(new HashSet<DateOnly>()));
 
     public Task<ListPatronReservationsGatewayResult> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record(patronId, ListPatronReservationsGatewayResult.Listed(Reservations));

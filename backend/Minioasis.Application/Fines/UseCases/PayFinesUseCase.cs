@@ -12,9 +12,11 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Records payment of the whole amount a patron owes (brief 022, rules 2 to 4). The account is read immediately
-/// before the write; the payment is sent only when there is no unapplied credit and the amount owed, in cents, is the
-/// amount that staff saw. So a repeated press after a lost answer writes nothing (part 5). After Koha has recorded the
+/// Records payment of every charge that can be paid now (brief 022, rules 2 and 3; brief 037, rule 5). The account is
+/// read for the unapplied credit, then the owed charges immediately before the write. The charges still on loan (brief
+/// 037, rule 2) are left owed. The payment is sent only when there is no unapplied credit and the total of the other
+/// owed charges, in cents, is the amount that staff saw; it names exactly those charges, so that Koha sets it against
+/// them only. So a repeated press after a lost answer writes nothing (brief 022, part 5). After Koha has recorded the
 /// payment, the deferrals of the charges that it settled are deleted (brief 030, rule 5).
 /// </summary>
 public sealed class PayFinesUseCase(
@@ -56,24 +58,38 @@ public sealed class PayFinesUseCase(
             return Failure(FineErrorDefinitions.UnappliedCredit, amount: FinesRules.Format(unappliedCredit));
         }
 
-        var owed = FinesRules.Round(account.Value.Owed);
-        if (owed <= 0)
+        var owedCharges = await accounts.ListOwedChargesAsync(patronId, cancellationToken);
+        if (!owedCharges.IsRead)
+        {
+            return Failure(FinesRules.ErrorOf(owedCharges.Outcome));
+        }
+
+        List<int> payableCharges = [];
+        var payable = 0m;
+        foreach (var charge in owedCharges.Value.Where(charge => charge.Owed > 0m && !FinesRules.IsStillOnLoan(charge.Status, charge.CheckoutId)))
+        {
+            payableCharges.Add(charge.Id);
+            payable += charge.Owed;
+        }
+
+        payable = FinesRules.Round(payable);
+        if (payable <= 0)
         {
             return Failure(FineErrorDefinitions.NothingOwed);
         }
 
-        if (owed != amount)
+        if (payable != amount)
         {
-            return Failure(FineErrorDefinitions.AmountChanged, amount: FinesRules.Format(owed));
+            return Failure(FineErrorDefinitions.AmountChanged, amount: FinesRules.Format(payable));
         }
 
-        var outcome = await accounts.PayAsync(patronId, owed, cancellationToken);
+        var outcome = await accounts.PayChargesAsync(patronId, payable, payableCharges, cancellationToken);
         if (outcome != FinesGatewayOutcome.Done)
         {
             return Failure(FinesRules.ErrorOf(outcome));
         }
 
-        await deferrals.RemoveAsync(patronId, patron!, account.Value.OwedCharges.Keys, cancellationToken);
+        await deferrals.RemoveAsync(patronId, patron!, payableCharges, cancellationToken);
         return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 

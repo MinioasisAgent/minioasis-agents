@@ -1,4 +1,3 @@
-using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Errors;
@@ -18,7 +17,7 @@ namespace Minioasis.Application.Loans.UseCases;
 
 /// <summary>
 /// Lists a patron's current loans (brief 007, part 3, rules 7 to 10) with the number of renewals that the patron's type
-/// allows (brief 021, rule 10), and whether each copy counts as lost (brief 031, rule 5). When any of Koha's reads
+/// allows (brief 021, rule 10), and whether each copy counts as lost (brief 037, rule 4). When any of Koha's reads
 /// fails, nothing is returned in part.
 /// </summary>
 /// <remarks>
@@ -29,7 +28,7 @@ public sealed class ListPatronLoansUseCase(
     IGetPatronGateway patronGateway,
     IGetRenewalsAllowedGateway renewalsGateway,
     IListPatronLoansGateway loansGateway,
-    LateLoanEstimator estimator,
+    LostLoanReader lostLoans,
     TimeProvider timeProvider) : IUseCase<ListPatronLoansRequest, PatronLoansResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
@@ -80,14 +79,17 @@ public sealed class ListPatronLoansUseCase(
         if (result.IsListed)
         {
             var now = timeProvider.GetUtcNow();
-            var (lost, error) = await LostLoansAsync(result.Loans, patron.Patron.PatronTypeId, now, cancellationToken);
+            var (lost, error) = await lostLoans.ReadAsync(
+                patronId,
+                [.. result.Loans.Where(loan => loan.Price > 0 && LoanRules.IsOverdue(loan, now)).Select(loan => (loan.LoanId.Value, loan.Price))],
+                cancellationToken);
             if (error is not null)
             {
                 return Failure(error, NoMetadata);
             }
 
             return ApplicationResult<PatronLoansResponse>.Success(new PatronLoansResponse(
-                [.. LoanRules.Ordered(result.Loans).Select(loan => LoanRules.ToResponse(loan, now, lost!.Contains(loan.LoanId)))],
+                [.. LoanRules.Ordered(result.Loans).Select(loan => LoanRules.ToResponse(loan, now, lost!.Contains(loan.LoanId.Value)))],
                 renewalsAllowed));
         }
 
@@ -99,32 +101,6 @@ public sealed class ListPatronLoansUseCase(
             ListPatronLoansOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, NoMetadata),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
         };
-    }
-
-    /// <summary>
-    /// The loans whose copy counts as lost (brief 031, rule 5). Only a late loan of a copy with a price can count, and
-    /// only then are the estimate's reads made. A patron without a type has no fine rules, so none of its loans counts.
-    /// </summary>
-    private async Task<(HashSet<LoanId>? Lost, ApplicationErrorDefinition? Error)> LostLoansAsync(
-        IReadOnlyList<CurrentLoan> loans,
-        string? patronTypeCode,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        List<CurrentLoan> candidates = [.. loans.Where(loan => loan.Price > 0 && FineEstimateRules.IsLate(loan.DueAt, now))];
-        if (candidates.Count == 0 || patronTypeCode is null)
-        {
-            return ([], null);
-        }
-
-        var (estimates, error) = await estimator.EstimateAsync(
-            patronTypeCode,
-            [.. candidates.Select(loan => new LateLoan(loan.DueAt, loan.Price))],
-            now,
-            cancellationToken);
-        return error is not null
-            ? (null, error)
-            : ([.. candidates.Zip(estimates!).Where(pair => pair.Second.CountsAsLost).Select(pair => pair.First.LoanId)], null);
     }
 
     private static ApplicationResult<PatronLoansResponse> PatronNotFound(PatronId patronId) =>

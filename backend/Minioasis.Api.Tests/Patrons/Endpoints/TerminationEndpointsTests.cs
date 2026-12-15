@@ -81,7 +81,7 @@ public sealed class TerminationEndpointsTests
     [Fact]
     public async Task A_changed_amount_owed_answers_409_owed_changed()
     {
-        var koha = new FakeFinesGateways { Account = new PatronAccount(5.01m, 0m, 5.01m, new Dictionary<int, decimal>()) };
+        var koha = new FakeFinesGateways { Account = new PatronAccount(5.01m, 0m, 5.01m, []) };
         await using var factory = HostWith(koha);
 
         using var response = await TerminateAsync(factory, """{"reason":"deposit_withdrawn","owed":5}""");

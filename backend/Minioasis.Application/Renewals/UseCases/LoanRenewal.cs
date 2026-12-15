@@ -125,7 +125,7 @@ public sealed class LoanRenewal(
                 Renewals = result.Loan.Renewals
             };
             // Only a loan that is not overdue is renewed, and its new due date is not earlier, so its copy does not
-            // count as lost (brief 031, rule 5).
+            // count as lost (brief 037, rule 4).
             return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(renewed, timeProvider.GetUtcNow(), lost: false));
         }
 

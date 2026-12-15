@@ -82,7 +82,7 @@ public sealed class DepositTestKohaChecks
         var account = await host.Resolve<IPatronAccountGateway>().ReadAccountAsync(Id(patron), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(account.IsRead, account.Outcome.ToString());
         Assert.Equal((50m, 50m), (account.Value.Balance, account.Value.Owed));
-        Assert.Equal(50m, account.Value.OwedCharges[charge]);
+        Assert.Equal(50m, account.Value.OwedCharges.Single(owed => owed.Id == charge).Owed);
 
         // The status on the record and on the list (account_balance embedded with the attributes).
         var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);

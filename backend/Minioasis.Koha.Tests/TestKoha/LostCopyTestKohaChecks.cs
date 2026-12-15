@@ -1,4 +1,3 @@
-using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Shared.Requests;
@@ -18,9 +17,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// The checks of brief 031, part 3, against the test Koha (TS-013). They run the use cases of Application with the Koha
 /// integration, as Api does. Each creates a title with a copy, and the check of a lent copy also a patron of the type
 /// <c>3BOOKS</c> and a loan; each removes all of them. They need the item type <c>TEST</c> and the patron type
-/// <c>3BOOKS</c>, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent. Rules 5 and 6 are proven
-/// by unit tests, because the test Koha cannot make a loan late without waiting; these checks show that the
-/// answers they read have the shapes that those unit tests use.
+/// <c>3BOOKS</c>, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent. Whether a copy on loan
+/// counts as lost follows brief 037, rule 4, which <c>FinesTestKohaChecks</c> shows against the test Koha.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class LostCopyTestKohaChecks
@@ -90,17 +88,16 @@ public sealed class LostCopyTestKohaChecks
         Assert.Equal(writes, Writes(host));
         Assert.Equal(0, await LostStatusAsync(titles, titleId, copyId));
 
-        // The item read with its checkout and the loans read with the item's price have the shapes that the unit tests
-        // of rules 5 and 6 use. The loan is not late, so the copy does not count as lost and no patron is read.
+        // The loan is not late, so the copy does not count as lost and the patron's fines are not read (brief 037, rule 4).
         var copy = await CopyAsync(host, titleId);
         Assert.Equal(["checked_out"], copy.Status);
         Assert.Equal(45.9m, copy.Price);
-        Assert.DoesNotContain(host.Api.Exchanges, exchange => exchange.Uri.AbsolutePath.EndsWith($"/patrons/{patron}", StringComparison.Ordinal));
         var loans = await host.Resolve<ListPatronLoansUseCase>()
             .ExecuteAsync(new ListPatronLoansRequest(patron.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(loans.IsSuccess, $"Expected the loans, got {loans.Error?.Definition.Code}.");
         Assert.False(Assert.Single(loans.Value.Loans).Lost);
+        Assert.DoesNotContain(host.Api.Exchanges, exchange => exchange.Uri.AbsolutePath.EndsWith("/account/debits", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -127,27 +124,6 @@ public sealed class LostCopyTestKohaChecks
         Assert.Null((await CopyAsync(host, titleId)).Price);
         var item = Assert.Single(await titles.ItemsAsync(titleId));
         Assert.Equal(JsonValueKind.Null, item.GetProperty("replacement_price").ValueKind);
-    }
-
-    [Fact]
-    public async Task Rule_031_6_the_fine_rules_are_read_with_the_limit_at_the_copys_price_as_koha_holds_it()
-    {
-        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
-        using var host = new TestKohaHost(settings!);
-        using var client = host.CreateApiClient();
-
-        var rules = await host.Resolve<IFineEstimateGateway>().ReadFineRulesAsync(PatronType, Cancellation).WaitAsync(CheckLimit, Cancellation);
-
-        Assert.True(rules.IsRead, rules.Outcome.ToString());
-        using var response = await client.GetAsync(
-            $"circulation_rules?effective=true&patron_category_id={PatronType}&library_id=*&item_type_id=*&rules=cap_fine_to_replacement_price",
-            Cancellation);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var held = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation))[0];
-        var value = held.TryGetProperty("cap_fine_to_replacement_price", out var element) && element.ValueKind == JsonValueKind.String
-            ? element.GetString()
-            : null;
-        Assert.Equal(value is not (null or "" or "0"), rules.Value.CapToPrice);
     }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
