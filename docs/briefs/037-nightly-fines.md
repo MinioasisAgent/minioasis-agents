@@ -3,7 +3,7 @@
 
 # 037 — Nightly fines from Koha
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. It changes what staff see as owed and which copies count as lost, so it is not small. It is not risky, because Minioasis writes nothing new to Koha: Koha's own nightly job writes the fines.
 - **Changes data in Koha:** no new kind of write. `payFines` now also settles the fines of books still at home (step 3).
 - **Related:** brief 022 (fines and payments), brief 030 (suspension on what the patron owes), brief 031 (a late copy that counts as lost), brief 036 (rejected by this brief).
