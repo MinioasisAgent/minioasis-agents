@@ -27,10 +27,10 @@ import {
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { ListPage } from "@/lib/paging";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
-import type { LateBook } from "./answers";
 import {
   loadCharges,
   loadCredits,
+  loadOwedCharges,
   loadPatronFines,
   payFines,
   setChargeDeferral,
@@ -46,9 +46,13 @@ import {
   finesSummary,
   formatAmount,
   holdAfterFailureMs,
-  lateBookRows,
   loadingFines,
   nextFines,
+  noticeAmountOfCharges,
+  noticeAmountOfFines,
+  notReturnedPart,
+  owesNotice,
+  paidAfterReturnLine,
   payableAmount,
   paymentQuestion,
   unappliedCreditWarning,
@@ -142,6 +146,46 @@ export function usePatronFines(
   return { fines, reload, answer, held, tables, answered, changed: reloadAll };
 }
 
+/**
+ * The notice of the Check out tab (brief 030, part 2, step 7): the charges
+ * that can be paid now and are not deferred (brief 037, part 2, step 3).
+ * While nothing is deferred, the amounts give it. Otherwise this reads the
+ * owed charges each time the amounts are loaded, and keeps the last amount
+ * while it reads. When that read fails, there is no notice, as when the
+ * amounts cannot be loaded.
+ */
+export function useOwesNotice(
+  patronId: string,
+  fines: FinesState,
+): string | undefined {
+  const [fromCharges, setFromCharges] = useState<number | undefined>();
+
+  useEffect(() => {
+    if (
+      fines.state !== "loaded" ||
+      noticeAmountOfFines(fines.fines) !== undefined
+    ) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    void loadOwedCharges(patronId, controller.signal).then((outcome) => {
+      if (!controller.signal.aborted) {
+        setFromCharges(
+          outcome.ok ? noticeAmountOfCharges(outcome.data) : undefined,
+        );
+      }
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [patronId, fines]);
+
+  if (fines.state === "failed" || fines.fines === undefined) {
+    return undefined;
+  }
+  return owesNotice(noticeAmountOfFines(fines.fines) ?? fromCharges);
+}
+
 /** The row "Owes" of the summary card (step 1). Brief 024, step 2, removed the row "Late books". */
 export function finesSummaryRows(fines: FinesState): [string, ReactNode][] {
   const summary = finesSummary(fines);
@@ -193,6 +237,7 @@ export function FinesTab({
   const waivable = waiverOffered(fines, held);
   const warning = unappliedCreditWarning(fines);
   const summary = finesSummary(fines);
+  const afterReturn = paidAfterReturnLine(fines);
 
   async function confirm() {
     if (runningNow.current || confirming === undefined) {
@@ -243,6 +288,7 @@ export function FinesTab({
             <p className="text-card-title tabular-nums">
               Owes: {summary.owes}
               {deferredPart(fines)}
+              {notReturnedPart(fines)}
             </p>
             {payable !== undefined && (
               <Button
@@ -256,6 +302,9 @@ export function FinesTab({
               >
                 Pay {formatAmount(payable)}
               </Button>
+            )}
+            {afterReturn !== undefined && (
+              <p className="text-body text-muted-foreground">{afterReturn}</p>
             )}
           </div>
         </div>
@@ -277,11 +326,6 @@ export function FinesTab({
         patronId={patronId}
         pageSize={pageSize}
       />
-      {fines.state !== "failed" &&
-        fines.fines !== undefined &&
-        fines.fines.lateBooks.length > 0 && (
-          <LateBooksSection lateBooks={fines.fines.lateBooks} />
-        )}
 
       {confirming !== undefined && (
         <ConfirmDialog
@@ -544,7 +588,8 @@ const chargeColumns: TableColumn[] = [
 
 /**
  * "Charges" (steps 5 and 8), with "Defer" and "Undo" (brief 030, part 2,
- * step 7). "Defer" and "Undo" ask nothing first, because neither changes
+ * step 7). The fine of a book still on loan has no "Waive" (brief 037, part
+ * 2, step 4). "Defer" and "Undo" ask nothing first, because neither changes
  * what the patron owes. After either, the amounts and the page of charges
  * are read again; a failure is shown above the table, and staff may try
  * again (part 5).
@@ -652,7 +697,7 @@ function ChargesSection({
                         >
                           {deferralButtonText(row)}
                         </Button>
-                        {waivable && (
+                        {waivable && !row.stillOnLoan && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -733,48 +778,5 @@ function CreditsSection({
         </ResizableTable>
       )}
     />
-  );
-}
-
-const lateBookColumns: TableColumn[] = [
-  { key: "book", header: "Book" },
-  { key: "dueDate", header: "Due date" },
-  { key: "daysLate", header: "Days late", className: "text-right" },
-  { key: "fine", header: "Fine so far", className: "text-right" },
-];
-
-/**
- * "Late books not yet returned" (step 10), in the order of the answer, the
- * most overdue first. The loan limit bounds it, so it is shown whole (FE-008).
- */
-function LateBooksSection({ lateBooks }: { lateBooks: LateBook[] }) {
-  const headingId = useId();
-
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="text-section-title">
-        Late books not yet returned
-      </h2>
-      <ResizableTable storageKey="lateBooks" columns={lateBookColumns}>
-        <TableBody>
-          {lateBookRows(lateBooks).map((row) => (
-            <TableRow key={row.key}>
-              <TableCell>{row.book}</TableCell>
-              <TableCell className="tabular-nums">{row.dueDate}</TableCell>
-              <TableCell className="text-right tabular-nums">
-                {row.daysLate}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {row.fine}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </ResizableTable>
-      <p className="text-small text-muted-foreground">
-        These amounts are estimates. The fine is charged when the book is
-        returned.
-      </p>
-    </section>
   );
 }

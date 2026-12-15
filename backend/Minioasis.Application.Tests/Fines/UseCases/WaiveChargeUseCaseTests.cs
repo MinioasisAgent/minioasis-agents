@@ -46,6 +46,65 @@ public sealed class WaiveChargeUseCaseTests
         Assert.Equal(1.75m, account.WrittenAmount);
     }
 
+    [Fact]
+    public async Task Rule_037_3_the_fine_of_a_book_still_on_loan_is_refused_after_the_checks_of_rule_022_2_and_nothing_is_written()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.GrowingFineOf(4m, 4m, id: 153, checkoutId: 71)),
+        };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        AssertError(result, FineErrorDefinitions.BookNotReturned);
+        Assert.Equal(["charge", "account"], account.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_037_3_unapplied_credit_is_refused_before_the_fine_of_a_book_still_on_loan()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.GrowingFineOf(4m, 4m, id: 153, checkoutId: 71)),
+            Account = Credit(0.5m),
+        };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        AssertError(result, FineErrorDefinitions.UnappliedCredit);
+    }
+
+    [Fact]
+    public async Task Rule_037_3_a_settled_fine_of_a_book_still_on_loan_is_already_settled()
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.GrowingFineOf(4m, 0m, id: 153, checkoutId: 71)),
+        };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        AssertError(result, FineErrorDefinitions.AlreadySettled);
+    }
+
+    [Theory]
+    [InlineData("UNRETURNED", null)]
+    [InlineData("RETURNED", 71)]
+    [InlineData(null, 71)]
+    public async Task Rule_037_2_an_overdue_fine_without_a_loan_or_whose_book_is_returned_is_waived(string? status, int? checkoutId)
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charge = FinesGatewayResult<AccountCharge>.Read(
+                FakePatronAccountGateway.ChargeOf("OVERDUE", 4m, 4m, status: status, checkoutId: checkoutId)),
+        };
+
+        var result = await ExecuteAsync(account, "42", "153");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, account.Writes);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("0")]

@@ -26,7 +26,7 @@ internal sealed class FakeStandingGateways : IPatronAccountGateway, IListPatronC
 
     public Task<FinesGatewayResult<PatronAccount>> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Task.FromResult(FinesGatewayResult<PatronAccount>.Read(
-            new PatronAccount(Math.Max(Balance, 0m), Math.Max(-Balance, 0m), Balance, new Dictionary<int, decimal>())));
+            new PatronAccount(Math.Max(Balance, 0m), Math.Max(-Balance, 0m), Balance, [])));
 
     public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
         Task.FromResult(ListGatewayResult<PatronCategory>.Listed(Categories));
@@ -40,7 +40,20 @@ internal sealed class FakeStandingGateways : IPatronAccountGateway, IListPatronC
     public Task<FinesGatewayResult<AccountCharge>> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<FinesGatewayOutcome> PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<FinesGatewayOutcome> PayChargesAsync(
+        PatronId patronId,
+        decimal amount,
+        IReadOnlyList<int> chargeIds,
+        CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public Task<FinesGatewayOutcome> WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken) =>

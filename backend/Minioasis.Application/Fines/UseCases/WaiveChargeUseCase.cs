@@ -15,8 +15,9 @@ namespace Minioasis.Application.Fines.UseCases;
 /// <summary>
 /// Waives one whole charge (brief 022, rules 2, 3, and 5). The charge is read through the patron, so that a charge of
 /// another patron is not found; then the account is read immediately before the write, and the waiver is sent only
-/// when there is no unapplied credit and the charge still owes something. So a repeated press after a lost answer
-/// writes nothing (part 5). After Koha has recorded the waiver, the charge's deferrals are deleted (brief 030, rule 5).
+/// when there is no unapplied credit, the charge still owes something, and it is not the fine of a book still on loan
+/// (brief 037, rule 3), because Koha's nightly job would raise a waived growing fine again (brief 037, decision 3). So
+/// a repeated press after a lost answer writes nothing (part 5). After Koha has recorded the waiver, the charge's deferrals are deleted (brief 030, rule 5).
 /// </summary>
 public sealed class WaiveChargeUseCase(
     FinesPatronReader patrons,
@@ -68,6 +69,11 @@ public sealed class WaiveChargeUseCase(
         if (FinesRules.Round(charge.Value.Owed) <= 0)
         {
             return Failure(FineErrorDefinitions.AlreadySettled);
+        }
+
+        if (FinesRules.IsStillOnLoan(charge.Value.Status, charge.Value.CheckoutId))
+        {
+            return Failure(FineErrorDefinitions.BookNotReturned);
         }
 
         var outcome = await accounts.WaiveAsync(patronId, chargeId, charge.Value.Owed, cancellationToken);

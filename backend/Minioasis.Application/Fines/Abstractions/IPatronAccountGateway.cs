@@ -43,8 +43,36 @@ public interface IPatronAccountGateway
         ChargeId chargeId,
         CancellationToken cancellationToken);
 
-    /// <summary>Records one payment of <paramref name="amount"/>, which the library system sets against every owed charge (rule 4).</summary>
+    /// <summary>
+    /// Returns every charge of the patron that still owes something, without its book, in one read (brief 037, rule 5).
+    /// </summary>
+    Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListOwedChargesAsync(
+        PatronId patronId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns every overdue fine of the patron whose book has not been returned (Koha's type <c>OVERDUE</c> and status
+    /// <c>UNRETURNED</c>), without its book, in one read (brief 037, rule 4).
+    /// </summary>
+    Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListUnreturnedFinesAsync(
+        PatronId patronId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records one payment of <paramref name="amount"/>, which the library system sets against every owed charge (brief
+    /// 030, rule 6: the deposit withdrawn at termination).
+    /// </summary>
     Task<FinesGatewayOutcome> PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records one payment of <paramref name="amount"/>, which the library system sets against exactly the charges
+    /// <paramref name="chargeIds"/> (brief 037, rule 5).
+    /// </summary>
+    Task<FinesGatewayOutcome> PayChargesAsync(
+        PatronId patronId,
+        decimal amount,
+        IReadOnlyList<int> chargeIds,
+        CancellationToken cancellationToken);
 
     /// <summary>Records one waiver of <paramref name="amount"/>, set against the one charge <paramref name="chargeId"/> (rule 5).</summary>
     Task<FinesGatewayOutcome> WaiveAsync(

@@ -14,7 +14,7 @@ namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
 /// Lists one page of a patron's charges in Koha's order, each with its kind (brief 022, step 8, and rule 8) and whether
-/// it is deferred (brief 030, rule 5).
+/// it is deferred (brief 030, rule 5) and whether it is still on loan (brief 037, rule 2).
 /// </summary>
 public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
     : IUseCase<ListPatronChargesRequest, ChargePageResponse>
@@ -59,7 +59,8 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
                     charge.Barcode,
                     FinesRules.Round(charge.Amount),
                     FinesRules.Round(charge.Owed),
-                    FinesRules.IsDeferred(patron!, charge.Id, charge.Owed))),
+                    FinesRules.IsDeferred(patron!, charge.Id, charge.Owed),
+                    FinesRules.IsStillOnLoan(charge.Status, charge.CheckoutId))),
             ]));
     }
 

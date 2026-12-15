@@ -49,6 +49,28 @@ public sealed class ListPatronAccountUseCaseTests
     }
 
     [Theory]
+    [InlineData("UNRETURNED", 71, true)]
+    [InlineData("UNRETURNED", null, false)]
+    [InlineData("RETURNED", 71, false)]
+    [InlineData(null, null, false)]
+    public async Task Rule_037_2_a_charge_is_still_on_loan_exactly_when_its_status_is_unreturned_and_it_names_a_loan(
+        string? status,
+        int? checkoutId,
+        bool stillOnLoan)
+    {
+        var account = new FakePatronAccountGateway
+        {
+            Charges = FinesGatewayResult<AccountPage<AccountCharge>>.Read(new AccountPage<AccountCharge>(
+                1,
+                [FakePatronAccountGateway.ChargeOf("OVERDUE", 4m, 4m, status: status, checkoutId: checkoutId)])),
+        };
+
+        var result = await ListChargesAsync(account, "1", "20");
+
+        Assert.Equal(stillOnLoan, Assert.Single(result.Value!.Charges).StillOnLoan);
+    }
+
+    [Theory]
     [InlineData("PAYMENT", "payment")]
     [InlineData("WRITEOFF", "waiver")]
     [InlineData("FORGIVEN", "waiver")]

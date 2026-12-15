@@ -215,7 +215,7 @@ public sealed class KohaGetTitleAdapterTests
     }
 
     [Fact]
-    public async Task Brief_031_each_copy_on_loan_has_the_borrowers_number_and_the_due_date_time_with_kohas_offset()
+    public async Task Brief_031_and_brief_037_each_copy_on_loan_has_its_loans_number_the_borrowers_number_and_the_due_date_time_with_kohas_offset()
     {
         using var host = new KohaTestHost(api: Answers(
             KohaTitles.Marc(KohaTitles.CompleteRecord),
@@ -228,7 +228,7 @@ public sealed class KohaGetTitleAdapterTests
         var result = await GetAsync(host);
 
         var loans = result.Copies!.Select(copy => copy.Loan).ToList();
-        Assert.Equal(7, loans[0]!.PatronId.Value);
+        Assert.Equal((1, 7), (loans[0]!.LoanId.Value, loans[0]!.PatronId.Value));
         Assert.Equal(new DateTimeOffset(2026, 12, 27, 23, 59, 0, TimeSpan.FromHours(8)), loans[0]!.DueAt);
         Assert.Equal(TimeSpan.FromHours(8), loans[0]!.DueAt.Offset);
         Assert.Equal([null, null], loans.Skip(1));
@@ -437,8 +437,9 @@ public sealed class KohaGetTitleAdapterTests
         { "last_checkout_date a number", () => KohaTitles.Items(KohaTitles.CopyJson(5, lastCheckout: "20261211")), GetTitleOutcome.InvalidResponse },
         { "replacement_price text", () => KohaTitles.Items(KohaTitles.CopyJson(5, price: "\"45.90\"")), GetTitleOutcome.InvalidResponse },
         { "checkout text", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: "\"x\"")), GetTitleOutcome.InvalidResponse },
-        { "checkout without patron_id", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: """{"due_date":"2026-12-27T23:59:00+08:00"}""")), GetTitleOutcome.InvalidResponse },
-        { "checkout without due_date", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: """{"patron_id":7}""")), GetTitleOutcome.InvalidResponse },
+        { "checkout without patron_id", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: """{"checkout_id":1,"due_date":"2026-12-27T23:59:00+08:00"}""")), GetTitleOutcome.InvalidResponse },
+        { "checkout without due_date", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: """{"checkout_id":1,"patron_id":7}""")), GetTitleOutcome.InvalidResponse },
+        { "checkout without checkout_id", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: """{"patron_id":7,"due_date":"2026-12-27T23:59:00+08:00"}""")), GetTitleOutcome.InvalidResponse },
         { "acquisition_date a date-time", () => KohaTitles.Items(KohaTitles.CopyJson(5, acquisitionDate: "\"2026-12-11T08:00:00+08:00\"")), GetTitleOutcome.InvalidResponse },
         { "timestamp without offset", () => KohaTitles.Items(KohaTitles.CopyJson(5, timestamp: "\"2026-12-11 08:00:00\"")), GetTitleOutcome.InvalidResponse },
         { "checkout due_date without offset", () => KohaTitles.Items(KohaTitles.CopyJson(5, checkout: KohaTitles.CheckoutJson(7, "2026-12-27T23:59:00"))), GetTitleOutcome.InvalidResponse },

@@ -504,15 +504,19 @@
   },
   "fines.nothing_owed": {
     "title": "Nothing owed",
-    "detail": "This patron owes nothing."
+    "detail": "This patron has nothing to pay now. Fines of books not yet returned are paid after the return."
   },
   "fines.amount_changed": {
     "title": "Amount changed",
-    "detail": "This patron now owes {amount}. Check the charges and pay again."
+    "detail": "The amount to pay is now {amount}. Check the charges and pay again."
   },
   "fines.already_settled": {
     "title": "Already settled",
     "detail": "This charge has already been paid or waived."
+  },
+  "fines.book_not_returned": {
+    "title": "Book not returned",
+    "detail": "This fine is still growing, because the book has not been returned. Waive it after the return."
   },
   "fines.already_deferred": {
     "title": "Already deferred",

@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_034()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_037()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -68,6 +68,7 @@ public sealed class ApplicationErrorRegistryTests
             ["covers.storage_unavailable"] = ApplicationErrorCategory.DependencyUnavailable,
             ["fines.already_deferred"] = ApplicationErrorCategory.Conflict,
             ["fines.already_settled"] = ApplicationErrorCategory.Conflict,
+            ["fines.book_not_returned"] = ApplicationErrorCategory.Conflict,
             ["fines.not_deferred"] = ApplicationErrorCategory.Conflict,
             ["fines.amount_changed"] = ApplicationErrorCategory.Conflict,
             ["fines.charge_not_found"] = ApplicationErrorCategory.NotFound,

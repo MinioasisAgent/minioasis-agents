@@ -75,7 +75,7 @@ public sealed class CheckOutBookUseCase(
         var result = await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);
         if (result.IsCheckedOut)
         {
-            // A new loan is not late, so its copy does not count as lost (brief 031, rule 5).
+            // A new loan is not late, so its copy does not count as lost (brief 037, rule 4).
             return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow(), lost: false));
         }
 
