@@ -66,7 +66,8 @@ All rows are in Administration, Circulation and fine rules.
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
 | System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the patron who reserved it in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023 |
-| System preference `finesMode` | Calculate and charge | Koha charges an overdue fine at the return only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Brief 022 |
+| System preference `finesMode` | Calculate and charge | Koha charges overdue fines, at night and at the return, only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Briefs 022, 037 |
+| System preference `RenewAccruingItemWhenPaid` | Don't renew | With it on, Koha renews a late book as soon as a payment settles its growing fine, which brief 021, rule 4, forbids. | Brief 037 |
 | System preference `CalculateFinesOnReturn` | Do | At the return, Koha adds the fine of the return day to the fine that the nightly job has built up. | Briefs 022, 037 |
 | System preference `MaxFine` | Empty | With a value below a copy's price, Koha's fine for that copy would stop below the price, and the copy would never count as lost (brief 037, rule 4). | Brief 037 |
 | System preference `finesCalendar` | Use the calendar (`noFinesWhenClosed`) | The maintainer decided that a closed day costs no fine. | Brief 022 |
