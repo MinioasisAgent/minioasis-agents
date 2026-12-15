@@ -36,6 +36,7 @@ const record: PatronRecord = {
     suspendedBecause: null,
     owed: 0,
     deposit: 0,
+    lateFinesSoFar: 0,
     terminatedOn: null,
     terminationReason: null,
   },

@@ -9,6 +9,7 @@ const active: PatronStatus = {
   suspendedBecause: null,
   owed: 0,
   deposit: 50,
+  lateFinesSoFar: 0,
   terminatedOn: null,
   terminationReason: null,
 };
