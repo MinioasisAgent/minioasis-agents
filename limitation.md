@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-15
 
 # Limitations
 
@@ -32,6 +32,18 @@ Add an entry when a limitation of another system changes what Minioasis can offe
 **Decision (the maintainer, 2026-12-12).** Minioasis calculates every membership date (brief 028, decision 1).
 
 **When to review.** Review this entry when Koha can count an enrolment period in days.
+
+### The library calendar cannot be changed through the REST API
+
+**Limitation.** The REST API of Koha 26.11 can read the days on which a library is closed, and cannot add or delete a holiday. Koha's own staff interface can do both.
+
+**Evidence.** `contracts/official_koha_openapi.json` holds one operation for the calendar: `get` on `/libraries/{library_id}/closed_dates`, which answers a list of dates without names. Koha's bug 42311, "REST API CRUD endpoints for library calendar", proposes the missing routes; on 2026-12-15 its status was "Failed QA".
+
+**Consequence.** Staff cannot manage holidays in Minioasis. Koha still applies the calendar that the maintainer keeps: it moves a due date that falls on a closed day at check-out and at renewal (`useDaysMode`, `koha-config.md`), and it skips closed days when it charges a fine at the return (`finesCalendar`). Minioasis's fine estimate reads the same closed days (brief 022). A holiday added after a loan does not move that loan's due date, so the book counts as late from the next day, although Koha charges no fine for the closed days.
+
+**Decision (the maintainer, 2026-12-15).** The maintainer enters holidays in Koha's calendar. Holidays in Minioasis wait until bug 42311 is resolved and pushed to Koha's main branch (`docs/ROADMAP.md`).
+
+**When to review.** Review this entry when the project moves to a Koha version whose REST API can add and delete holidays.
 
 ### A patron restriction cannot be added through the REST API
 

@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-14
+- **Last Updated:** 2026-12-15
 
 # Roadmap
 
@@ -51,6 +51,7 @@ The order below is a proposal. The maintainer decides it.
 
 The maintainer orders these. None is approved.
 
+- **Library holidays managed in Minioasis** (deferred by the maintainer on 2026-12-15). Staff would add and delete holidays under Settings: one-time holidays and holidays that repeat weekly or yearly, each with a unique name and a start and end date, never edited, never overlapping. A due date at check-out or renewal never falls on a holiday, and staff choose whether fines count on holidays. A past holiday cannot be deleted, deleting a repeating holiday removes only its future days, and a new repeating holiday starts from its next date, not from past dates. Koha 26.11's REST API can only read the closed days (`GET /libraries/{library_id}/closed_dates`); it cannot add or delete them (`limitation.md`). The maintainer will plan this feature only when Koha's bug 42311, "REST API CRUD endpoints for library calendar", is resolved and pushed to Koha's main branch. Until then, the maintainer enters holidays in Koha's calendar (`koha-config.md`), and check-out, renewal, the fine at return, and the fine estimate already follow them. Open questions from 2026-12-15 for the brief: whether monthly holidays are needed, whether a holiday may include a weekly closed day, one fine switch or a choice for each holiday, whether a holiday may be added on past days, what happens to books already due on a new holiday, and whether pickup days skip holidays.
 - **"Renew all" names the books it did not try** (known limitation of brief 021). When "Renew all" stops after a failure, an expired membership, or a patron that Koha no longer holds, the page lists only the books it tried and counts the rest in "Renewed {k} of {N} books.". Naming the untried books needs a wording for them, which is a change to the brief.
 - **Renew and delete a member, and renewal fees.** Deferred from brief 003. Finding a member is brief 006, editing a member is brief 009, and showing, paying, and waiving what a patron owes is brief 022.
 - **Mark a copy damaged or withdrawn** (deferred from briefs 027 and 031). Brief 031 marks a copy lost and found. Damaged and withdrawn are not planned.

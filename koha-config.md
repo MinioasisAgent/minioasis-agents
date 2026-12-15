@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-15
 
 # Koha configuration
 
@@ -58,6 +58,7 @@ All rows are in Administration, Circulation and fine rules.
 | The default rule (all libraries, all patron categories, all item types) | It exists, with "Current checkouts allowed", a loan period in days, "Holds allowed (total)" 5, "Holds per record (count)" 1, and "Holds pickup period (day)" empty | Koha applies it to a patron type whose limits show "Not set" in Minioasis. Without "Current checkouts allowed" or "Holds allowed (total)", a patron of such a type cannot borrow or reserve. Its fine grace period, overdue fines cap, hard due date, and "No renewal before" apply to every type, because Minioasis does not set them. Minioasis's fine estimate reads the grace period and the cap. | Briefs 004, 022, 023 |
 | "Cap fine at replacement price" in the default rule | Ticked | Koha then charges a late book's fine up to the copy's price and no more. Minioasis's estimate applies the same limit. Minioasis does not set this rule for a patron type, so the default rule applies to every type. | Brief 031 |
 | System preference `useDefaultReplacementCost` | Don't use | With it on, Koha caps the fine of a copy without a price at its item type's default cost, which Minioasis's estimate does not do. | Brief 031 |
+| System preference `useDaysMode` | Use the calendar to push the due date to the next open day (`Datedue`) | The maintainer decided on 2026-12-15 that a due date never falls on a closed day, at check-out and at renewal. The value "Use the calendar to skip days the library is closed" (`Calendar`) would instead make every loan longer by each closed day inside it. | Briefs 007, 021 |
 | The fine amount of each patron type | Never changed once set | Koha charges the rate that applies on the day of the return, so a change would alter the fine of every book on loan. Minioasis therefore locks it. | Brief 028 |
 
 ## Returns, fines, and reservations
@@ -68,7 +69,7 @@ All rows are in Administration, Circulation and fine rules.
 | System preference `finesMode` | Calculate and charge | Koha charges an overdue fine at the return only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Brief 022 |
 | System preference `CalculateFinesOnReturn` | Do | Koha charges the overdue fine when the book is returned. | Brief 022 |
 | System preference `finesCalendar` | Use the calendar (`noFinesWhenClosed`) | The maintainer decided that a closed day costs no fine. Minioasis's estimate skips the same days. | Brief 022 |
-| The library's closed days (Tools, Calendar) | The weekly closing days and every holiday | Koha and Minioasis skip only the days that the calendar marks closed. | Brief 022 |
+| The library's closed days (Tools, Calendar) | The weekly closing days and every holiday, entered by the maintainer | Koha moves due dates and skips fines only on the days that the calendar marks closed, and Minioasis's estimate skips the same days. Minioasis cannot change the calendar (`limitation.md`). | Briefs 007, 021, 022 |
 | Koha's nightly job `fines.pl` | Not running. The daily cron of Koha's Debian package runs it, so the maintainer removes it from that cron. | The maintainer decided that Koha charges a fine at the return, not every night. Minioasis shows an estimate for late books still on loan instead. If the job ran, a late book's fine would be counted twice, once as owed and once in the estimate, and a patron could be suspended for it. | Brief 022 |
 | System preference `ReservesMaxPickUpDelay` | 3 | The days that a book ready for pickup waits, for a patron type without its own pickup days. | Brief 023 |
 | System preference `ExpireReservesMaxPickUpDelay` | Allow | Koha's nightly job cancels a reservation that is not collected in time. | Brief 023 |
