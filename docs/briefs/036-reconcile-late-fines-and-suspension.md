@@ -3,7 +3,7 @@
 
 # 036 — Reconciliation of late fines and suspension
 
-- **Status:** approved
+- **Status:** rejected. tundx decided on 2026-12-15 that Koha's nightly job `fines.pl` updates every late book's fine each night (brief 037). "Owes" then includes the fines of books still at home, so brief 030, rule 2, already suspends on them, and this brief is not needed.
 - **Size:** normal. The feature writes nothing to Koha, so it is not risky. It is not small, because it decides who may borrow and adds reads of Koha to the patron's page, the Patrons list, and every check-out, renewal, and reservation.
 - **Changes data in Koha:** no
 - **Related:** brief 030 (deposit and status), brief 022 (the fine so far of late books), brief 031 (that fine stops at the copy's price), brief 016 (the Patrons list).
