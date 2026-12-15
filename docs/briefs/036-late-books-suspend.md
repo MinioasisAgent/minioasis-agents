@@ -1,0 +1,47 @@
+- **Access:** Level 1
+- **Last Updated:** 2026-12-15
+
+# 036 — Late books count towards the deposit
+
+- **Status:** draft
+- **Size:** normal. The feature writes nothing to Koha, so it is not risky. It is not small, because it decides who may borrow and adds reads of Koha to the patron's page, the Patrons list, and every check-out, renewal, and reservation.
+- **Changes data in Koha:** no
+- **Related:** brief 030 (deposit and status), brief 022 (the estimate for late books), brief 031 (the estimate stops at the copy's price), brief 016 (the Patrons list).
+
+## 1. Goal
+
+A patron is suspended when what they owe, together with the estimated fines of their late books that they have not yet returned, reaches the deposit of their patron type. Staff can then no longer lend to such a patron, even though Koha writes the fines into the patron's account only when the books are returned.
+
+## 2. What staff do and see
+
+1. **The status.** A patron is suspended when the membership has expired, or when "Owes" plus the "Late books" estimate of the summary card (brief 022) is above 0 and at least the deposit. This replaces brief 030, step 4, "Suspended", and rule 2. Expired still wins when both apply.
+2. **The patron's page.** The row "Status" keeps "Suspended: owes {owed}, deposit {deposit}" when "Owes" alone reaches the deposit. When only the sum reaches it, the row shows "Suspended: owes {owed} and about {late} for late books, deposit {deposit}" (yellow), where {late} is the "Late books" estimate.
+3. **The Patrons list.** A patron suspended by step 1 has a yellow row and the status "Suspended", as in brief 030, step 6.
+4. **Check out, renew, and reserve.** When "Owes" alone reaches the deposit, staff see the refusal `patrons.owes_deposit` of brief 030, unchanged. When only the sum reaches it, staff see "Late books reach the deposit" / "The patron owes {owed} and about {late} for late books not yet returned, which together reach the deposit of {deposit}. Take the late books back or take payment first." Nothing is written to Koha.
+5. **When the patron returns the late books,** Koha writes their fines into "Owes", the estimate falls to 0, and the status follows the sum again. Nothing else changes for staff.
+6. **When Koha cannot be reached** for a read that the status needs, the patron's page, the Patrons list, check-out, renewal, and reservation fail as they do today when the patron's account cannot be read: staff see the error of brief 001 and try again.
+
+## 3. The API and the rules
+
+No route is added. `contracts/minioasis.openapi.json` changes in this pull request:
+
+- `PatronStatus` gains `lateBooks`, the "Late books" estimate rounded to two decimal places, and `suspendedBecause` gains the value `late_books`.
+- `checkOutBook`, `renewLoan`, `renewLoanByBarcode`, and `placeReservation` gain the 409 code `patrons.late_books_reach_deposit`, with the title and detail of step 4. Its detail has the placeholders `owed`, `late`, and `deposit`, each with two decimal places.
+
+**Koha operations,** all reads: those of brief 030, rule 2, and those of the estimate of brief 022, rule 7, and brief 031, rule 6. For the Patrons list, the backend reads the late loans of every patron on the page in one `GET /checkouts` request, filtered by the patrons' numbers and a due date before today, and then reads the fine rules once for each patron category on the page and the closed days once. The build checks this filter on the test Koha (`TS-013`). No patron data is logged.
+
+**Rules the backend enforces:**
+
+1. **The late-books amount** of a patron is the sum of the estimates of the patron's loans due before today, computed exactly as `getPatronFines` computes its total (brief 022, rule 7, and brief 031, rule 6). It is 0 when no loan is late.
+2. **The status.** A patron with the attribute `TERMINATED` is terminated. Otherwise the patron is suspended with the reason `expired` when the expiration date is before today; otherwise with the reason `owes` when `owed` is above 0 and at least the deposit; otherwise with the reason `late_books` when `owed` plus the late-books amount is above 0 and at least the deposit. Otherwise the patron is active. `getPatron` and `searchPatrons` use this rule.
+3. `checkOutBook`, `renewLoan`, `renewLoanByBarcode`, and `placeReservation` refuse a patron suspended with the reason `owes` with `patrons.owes_deposit`, and a patron suspended with the reason `late_books` with `patrons.late_books_reach_deposit`, before they write to Koha. The refusal of a terminated patron and of an expired membership stays as it is.
+4. The late-books amount is computed when the request arrives. Minioasis stores nothing.
+
+## 4. Decisions
+
+1. **The estimate counts towards the deposit** (tundx, 2026-12-15, in the thread "Add library holidays"). Reason: a patron who keeps books long past their due date must be suspended before the books come back, and Koha writes a fine into the patron's account only at the return (brief 022, decision 6). A nightly job that writes fines every night was the alternative; it would undo the choice of 2026-12-11 and change briefs 022, 030, and 031.
+2. **Koha's own check-out block stays as it is.** Koha refuses a loan when the charged balance is above the category's checkout charge limit (brief 030, decision 1), and it does not know the estimate. Minioasis's refusal of rule 3 comes first, so staff see Minioasis's reason.
+3. **Two codes, not one,** so that the text staff see names the late books only when they are the reason.
+4. **Left out:** the Check out tab's notice of brief 030, step 7, does not mention late books, because the refusal of step 4 already names them.
+
+## Acceptance
