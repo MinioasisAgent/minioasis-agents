@@ -191,6 +191,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(CopyLostStatusChange))]
     [InlineData(typeof(FinesPatronReader))]
     [InlineData(typeof(LateLoanEstimator))]
+    [InlineData(typeof(LateFinesSoFarReader))]
     [InlineData(typeof(DeferralCleanup))]
     [InlineData(typeof(DeferralChargeReader))]
     [InlineData(typeof(MembershipReader))]

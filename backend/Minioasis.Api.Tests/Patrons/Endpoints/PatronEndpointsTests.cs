@@ -592,7 +592,7 @@ public sealed class PatronEndpointsTests
                   "addressLine1": "12 Jalan Example", "addressLine2": "Taman Example", "city": "Kuala Lumpur",
                   "state": "Wilayah Persekutuan", "postcode": "50000", "country": "Malaysia", "note": "Prefers a phone call.",
                   "expired": false, "nextPatronTypeId": null, "nextPatronTypeFrom": null,
-                  "status": { "state": "active", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": null, "terminationReason": null },
+                  "status": { "state": "active", "suspendedBecause": null, "owed": 0, "deposit": 0, "lateFinesSoFar": 0, "terminatedOn": null, "terminationReason": null },
                   "lastModified": "2026-12-12T09:41:27+08:00"
                 }
                 """),
@@ -630,7 +630,7 @@ public sealed class PatronEndpointsTests
 
         var status = (await ReadJsonAsync(response)).GetProperty("status");
         Assert.True(JsonNode.DeepEquals(
-            JsonNode.Parse("""{ "state": "terminated", "suspendedBecause": null, "owed": 0, "deposit": 0, "terminatedOn": "2027-02-01", "terminationReason": "deposit_withdrawn" }"""),
+            JsonNode.Parse("""{ "state": "terminated", "suspendedBecause": null, "owed": 0, "deposit": 0, "lateFinesSoFar": 0, "terminatedOn": "2027-02-01", "terminationReason": "deposit_withdrawn" }"""),
             JsonNode.Parse(status.GetRawText())), status.GetRawText());
     }
 
@@ -650,7 +650,28 @@ public sealed class PatronEndpointsTests
 
         var status = (await ReadJsonAsync(response)).GetProperty("status");
         Assert.True(JsonNode.DeepEquals(
-            JsonNode.Parse("""{ "state": "suspended", "suspendedBecause": "owes", "owed": 60, "deposit": 50, "terminatedOn": null, "terminationReason": null }"""),
+            JsonNode.Parse("""{ "state": "suspended", "suspendedBecause": "owes", "owed": 60, "deposit": 50, "lateFinesSoFar": 0, "terminatedOn": null, "terminationReason": null }"""),
+            JsonNode.Parse(status.GetRawText())), status.GetRawText());
+    }
+
+    [Fact]
+    public async Task Rule_036_2_the_record_of_a_patron_whose_late_books_reach_the_deposit_names_the_fine_so_far()
+    {
+        var koha = new FakePatronGateways
+        {
+            Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50)]),
+            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+                "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
+                Expired: false)),
+        };
+        var standing = new FakeStandingGateways { Balance = 40m, FinePerDay = 1m, Loans = [FakeStandingGateways.LateLoan(10)] };
+        await using var factory = HostWith(koha, standing);
+
+        using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
+
+        var status = (await ReadJsonAsync(response)).GetProperty("status");
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{ "state": "suspended", "suspendedBecause": "late_books", "owed": 40, "deposit": 50, "lateFinesSoFar": 10, "terminatedOn": null, "terminationReason": null }"""),
             JsonNode.Parse(status.GetRawText())), status.GetRawText());
     }
 

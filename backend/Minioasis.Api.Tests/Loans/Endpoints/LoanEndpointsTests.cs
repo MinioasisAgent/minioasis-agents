@@ -254,6 +254,27 @@ public sealed class LoanEndpointsTests
     }
 
     [Fact]
+    public async Task Rule_036_3_a_patron_whose_late_books_reach_the_deposit_gets_409_with_the_three_amounts_and_nothing_is_checked_out()
+    {
+        var koha = new FakeLoanGateways { Loans = ListPatronLoansGatewayResult.Listed([FakeStandingGateways.LateLoan(10)]) };
+        var standing = new FakeStandingGateways
+        {
+            Balance = 40.5m,
+            FinePerDay = 1m,
+            Categories = [new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50)],
+        };
+        await using var factory = HostWith(koha, standing);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001"}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "patrons.late_books_reach_deposit", "Late books reach the deposit",
+            "The patron owes 40.50 and 10.00 so far for late books not yet returned, which together reach the deposit of 50.00. "
+            + "Take the late books back and take payment first.");
+        Assert.Null(koha.LastBarcode);
+    }
+
+    [Fact]
     public async Task Rule_030_3_a_terminated_patron_gets_409_terminated()
     {
         var koha = new FakeLoanGateways
@@ -355,7 +376,7 @@ public sealed class LoanEndpointsTests
             services.AddSingleton<ICheckOutBookGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IGetRenewalsAllowedGateway>(koha);
-            services.AddStanding(standing ?? new());
+            services.AddStanding(standing ?? new(), loans: false);
         });
 
     private static Task<HttpResponseMessage> CheckOutAsync(ApiTestHostFactory factory, string id, string body)

@@ -1,3 +1,7 @@
+using Minioasis.Application.Fines.Models;
+using Minioasis.Application.Fines.Outcomes;
+using Minioasis.Application.Fines.Results;
+using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
@@ -7,7 +11,9 @@ using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using System.Globalization;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -183,7 +189,7 @@ public sealed class SearchPatronsUseCaseTests
         var categories = new FakeListPatronCategoriesGateway(Categories);
         var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
 
-        var result = await new SearchPatronsUseCase(categories, search)
+        var result = await new SearchPatronsUseCase(categories, search, LateFinesReaders.Of())
             .ExecuteAsync(SearchPatronsRequest.Malformed, TestContext.Current.CancellationToken);
 
         Assert.Same(PatronErrorDefinitions.InvalidRequest, result.Error!.Definition);
@@ -228,7 +234,7 @@ public sealed class SearchPatronsUseCaseTests
     {
         var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "M3")]));
 
-        var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search).ExecuteAsync(
+        var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search, LateFinesReaders.Of()).ExecuteAsync(
             new SearchPatronsRequest(" ", 2, 10, new PatronAdvancedSearchRequest { AddressLine1 = "Ampang", DateEnrolledFrom = "2026-12-01" }),
             TestContext.Current.CancellationToken);
 
@@ -247,7 +253,7 @@ public sealed class SearchPatronsUseCaseTests
     {
         var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
 
-        var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search).ExecuteAsync(
+        var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search, LateFinesReaders.Of()).ExecuteAsync(
             new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { FirstName = "  ", Gender = null }),
             TestContext.Current.CancellationToken);
 
@@ -265,7 +271,7 @@ public sealed class SearchPatronsUseCaseTests
         var categories = new FakeListPatronCategoriesGateway(Categories);
         var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "M3")]));
 
-        var result = await new SearchPatronsUseCase(categories, search).ExecuteAsync(
+        var result = await new SearchPatronsUseCase(categories, search, LateFinesReaders.Of()).ExecuteAsync(
             new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { CardNumber = cardNumber, City = "Ipoh" }),
             TestContext.Current.CancellationToken);
 
@@ -293,7 +299,7 @@ public sealed class SearchPatronsUseCaseTests
         var categories = new FakeListPatronCategoriesGateway(Categories);
         var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
 
-        var result = await new SearchPatronsUseCase(categories, search).ExecuteAsync(
+        var result = await new SearchPatronsUseCase(categories, search, LateFinesReaders.Of()).ExecuteAsync(
             new SearchPatronsRequest(text, 1, 20, advanced),
             TestContext.Current.CancellationToken);
 
@@ -310,11 +316,123 @@ public sealed class SearchPatronsUseCaseTests
     {
         var result = await new SearchPatronsUseCase(
                 new FakeListPatronCategoriesGateway(Categories),
-                new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Failed(outcome)))
+                new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Failed(outcome)),
+                LateFinesReaders.Of())
             .ExecuteAsync(new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { City = "Ipoh" }), TestContext.Current.CancellationToken);
 
         Assert.Equal(code, result.Error!.Definition.Code);
     }
+
+    [Fact]
+    public async Task Rule_036_2_the_list_suspends_a_patron_whose_balance_and_late_books_reach_the_deposit_from_one_read_of_late_loans()
+    {
+        // On 12 December at 0.50 a day: due 2 December is 5.00, due 3 December is 4.50.
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(6,
+        [
+            Patron("7", "D50", balance: 45m),
+            Patron("8", "D50", balance: 45m),
+            Patron("9", "M3"),
+            Patron("3", "M3"),
+            Patron("10", "D50", balance: 50m),
+            Patron("11", "D50", expired: true),
+        ]));
+        var lateLoans = new FakeListLateLoansGateway
+        {
+            Answer = FinesGatewayResult<IReadOnlyList<PatronLateLoan>>.Read(
+            [
+                LateLoan(7, "2026-12-02"),
+                LateLoan(8, "2026-12-03"),
+                LateLoan(9, "2026-12-11"),
+            ]),
+        };
+        var estimates = new FakeFineEstimateGateway();
+
+        var result = await ExecuteAsync(search, LateFinesReaders.Of(lateLoans: lateLoans, estimates: estimates));
+
+        Assert.Equal(
+            [PatronState.Suspended, PatronState.Active, PatronState.Suspended, PatronState.Active, PatronState.Suspended, PatronState.Suspended],
+            result.Value!.Patrons.Select(patron => patron.State));
+        Assert.Equal(1, lateLoans.Calls);
+        Assert.Equal([3, 7, 8, 9], lateLoans.LastPatronIds!.Select(id => id.Value).Order());
+        Assert.Equal(new DateTimeOffset(2026, 12, 12, 0, 0, 0, TimeSpan.FromHours(8)), lateLoans.LastDueBefore);
+        Assert.Equal(["D50", "M3"], estimates.RuleReads.Order(StringComparer.Ordinal));
+        Assert.Equal(1, estimates.ClosedDayReads);
+    }
+
+    [Fact]
+    public async Task Rule_036_2_reads_no_late_loans_when_nothing_on_the_page_needs_them()
+    {
+        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(3,
+        [
+            Patron("10", "D50", balance: 50m),
+            Patron("11", "D50", expired: true),
+            Patron("12", "D50", terminated: true),
+        ]));
+        var lateLoans = new FakeListLateLoansGateway();
+
+        var result = await ExecuteAsync(search, LateFinesReaders.Of(lateLoans: lateLoans));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(0, lateLoans.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_036_1_reads_no_fine_rule_when_no_patron_on_the_page_has_a_late_loan()
+    {
+        var estimates = new FakeFineEstimateGateway();
+
+        var result = await ExecuteAsync(
+            new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "D50", balance: 49.99m)])),
+            LateFinesReaders.Of(estimates: estimates));
+
+        Assert.Equal(PatronState.Active, Assert.Single(result.Value!.Patrons).State);
+        Assert.Equal(0, estimates.Calls);
+    }
+
+    [Theory]
+    [InlineData(FinesGatewayOutcome.Unavailable, "koha.unavailable")]
+    [InlineData(FinesGatewayOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(FinesGatewayOutcome.InvalidResponse, "koha.invalid_response")]
+    public async Task Step_036_6_a_failed_read_of_the_late_loans_fails_the_page(FinesGatewayOutcome outcome, string code)
+    {
+        var lateLoans = new FakeListLateLoansGateway { Answer = FinesGatewayResult<IReadOnlyList<PatronLateLoan>>.Failed(outcome) };
+
+        var result = await ExecuteAsync(
+            new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "D50")])),
+            LateFinesReaders.Of(lateLoans: lateLoans));
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal("patrons.search", result.Error.Operation);
+    }
+
+    [Fact]
+    public async Task Step_036_6_a_failed_read_of_the_closed_days_fails_the_page_when_a_patron_has_a_late_loan()
+    {
+        var lateLoans = new FakeListLateLoansGateway
+        {
+            Answer = FinesGatewayResult<IReadOnlyList<PatronLateLoan>>.Read([LateLoan(7, "2026-12-02")]),
+        };
+        var estimates = new FakeFineEstimateGateway
+        {
+            ClosedDaysAnswer = FinesGatewayResult<IReadOnlySet<DateOnly>>.Failed(FinesGatewayOutcome.Unavailable),
+        };
+
+        var result = await ExecuteAsync(
+            new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "D50")])),
+            LateFinesReaders.Of(lateLoans: lateLoans, estimates: estimates));
+
+        Assert.Equal("koha.unavailable", result.Error!.Definition.Code);
+    }
+
+    private static PatronLateLoan LateLoan(int patronId, string dueDate) =>
+        new(
+            PatronId.TryCreate(patronId, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(patronId)),
+            new LateLoan(DateTimeOffset.Parse($"{dueDate}T23:59:00+08:00", CultureInfo.InvariantCulture), Price: null));
+
+    private static Task<ApplicationResult<PatronSearchResponse>> ExecuteAsync(FakeSearchPatronsGateway search, LateFinesSoFarReader lateFines) =>
+        new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search, lateFines).ExecuteAsync(
+            new SearchPatronsRequest("tan", 1, 20),
+            TestContext.Current.CancellationToken);
 
     private static Task<ApplicationResult<PatronSearchResponse>> ExecuteAsync(
         FakeListPatronCategoriesGateway categories,
@@ -322,7 +440,7 @@ public sealed class SearchPatronsUseCaseTests
         string text,
         int page = 1,
         int pageSize = 20) =>
-        new SearchPatronsUseCase(categories, search).ExecuteAsync(
+        new SearchPatronsUseCase(categories, search, LateFinesReaders.Of()).ExecuteAsync(
             new SearchPatronsRequest(text, page, pageSize),
             TestContext.Current.CancellationToken);
 }

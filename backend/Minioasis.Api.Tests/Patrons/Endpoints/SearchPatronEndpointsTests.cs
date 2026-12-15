@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Api.Tests.Patrons.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
+using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Results;
@@ -314,13 +315,40 @@ public sealed class SearchPatronEndpointsTests
         await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.BadGateway);
     }
 
-    private static ApiTestHostFactory HostWith(FakePatronGateways koha) =>
+    [Fact]
+    public async Task Rule_036_2_a_patron_whose_late_books_reach_the_deposit_is_suspended_on_the_list()
+    {
+        var koha = new FakePatronGateways
+        {
+            Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50)]),
+            Search = SearchPatronsGatewayResult.Listed(1,
+            [
+                new FoundPatron("42", "1043", "Mei Ling", "Tan", null, null, null, "M3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: false, null, Balance: 45m),
+            ]),
+        };
+        var patron = PatronId.TryCreate(42, out var id) ? id : throw new InvalidOperationException();
+        var standing = new FakeStandingGateways
+        {
+            FinePerDay = 1m,
+            LateLoans = [new PatronLateLoan(patron, new LateLoan(FakeStandingGateways.DueDaysAgo(5), Price: null))],
+        };
+        await using var factory = HostWith(koha, standing);
+
+        using var response = await PostAsync(factory, """{"text":"tan","page":1,"pageSize":20}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        Assert.Equal("suspended", body["patrons"]![0]!["state"]!.GetValue<string>());
+    }
+
+    private static ApiTestHostFactory HostWith(FakePatronGateways koha, FakeStandingGateways? standing = null) =>
         new(services =>
         {
             services.RemoveAll<IListPatronCategoriesGateway>();
             services.RemoveAll<ISearchPatronsGateway>();
             services.AddSingleton<IListPatronCategoriesGateway>(koha);
             services.AddSingleton<ISearchPatronsGateway>(koha);
+            services.AddStanding(standing ?? new(), categories: false);
         });
 
     private static Task<HttpResponseMessage> PostAsync(ApiTestHostFactory factory, string body)

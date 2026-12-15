@@ -117,6 +117,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IFindCatalogueEntryUseGateway, KohaCatalogueEntryUseAdapter>();
         services.AddScoped<IPatronAccountGateway, KohaPatronAccountAdapter>();
         services.AddScoped<IFineEstimateGateway, KohaFineEstimateAdapter>();
+        services.AddScoped<IListLateLoansGateway, KohaListLateLoansAdapter>();
         services.AddScoped<IListPatronReservationsGateway, KohaListPatronReservationsAdapter>();
         services.AddScoped<IPlaceReservationGateway, KohaPlaceReservationAdapter>();
         services.AddScoped<ICancelReservationGateway, KohaCancelReservationAdapter>();

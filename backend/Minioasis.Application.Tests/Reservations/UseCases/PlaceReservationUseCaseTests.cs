@@ -13,6 +13,7 @@ using Minioasis.Application.Reservations.Results;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
 using Xunit;
@@ -326,6 +327,24 @@ public sealed class PlaceReservationUseCaseTests
             PatronStandings.Of(50m, 50));
 
         Assert.Same(PatronErrorDefinitions.OwesDeposit, result.Error!.Definition);
+        Assert.Equal(0, gateway.CopyReads);
+        Assert.Equal(0, gateway.Writes);
+    }
+
+    [Fact]
+    public async Task Rule_036_3_refuses_a_patron_whose_balance_and_late_books_reach_the_deposit_before_any_other_read_or_write()
+    {
+        var gateway = Gateway();
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(PatronRecord(expired: false))),
+            gateway,
+            "42",
+            "977",
+            PatronStandings.Of(45m, 50, lateFines: LateFinesReaders.WithLoans(null, LateFinesReaders.LoanDue("2026-12-02"))));
+
+        Assert.Same(PatronErrorDefinitions.LateBooksReachDeposit, result.Error!.Definition);
+        Assert.Equal(("45.00", "5.00", "50.00"), (result.Error.Metadata["owed"], result.Error.Metadata["late"], result.Error.Metadata["deposit"]));
         Assert.Equal(0, gateway.CopyReads);
         Assert.Equal(0, gateway.Writes);
     }

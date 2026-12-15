@@ -83,6 +83,10 @@
     "title": "Owes the deposit",
     "detail": "The patron owes {owed}, which is at least the deposit of {deposit}. Take payment first."
   },
+  "patrons.late_books_reach_deposit": {
+    "title": "Late books reach the deposit",
+    "detail": "The patron owes {owed} and {late} so far for late books not yet returned, which together reach the deposit of {deposit}. Take the late books back and take payment first."
+  },
   "patrons.loans_or_reservations": {
     "title": "Books on loan or reservations",
     "detail": "Return the patron's books and cancel the reservations first."

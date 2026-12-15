@@ -55,7 +55,7 @@ public sealed class ApplicationErrorRegistryTests
     }
 
     [Fact]
-    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_034()
+    public void The_default_registry_holds_the_codes_and_categories_of_briefs_001_to_036()
     {
         var expected = new Dictionary<string, ApplicationErrorCategory>
         {
@@ -106,6 +106,7 @@ public sealed class ApplicationErrorRegistryTests
             ["patrons.loans_or_reservations"] = ApplicationErrorCategory.Conflict,
             ["patrons.owed_changed"] = ApplicationErrorCategory.Conflict,
             ["patrons.owes_deposit"] = ApplicationErrorCategory.Conflict,
+            ["patrons.late_books_reach_deposit"] = ApplicationErrorCategory.Conflict,
             ["patrons.terminated"] = ApplicationErrorCategory.Conflict,
             ["patrons.invalid_address"] = ApplicationErrorCategory.Validation,
             ["patrons.invalid_chinese_name"] = ApplicationErrorCategory.Validation,

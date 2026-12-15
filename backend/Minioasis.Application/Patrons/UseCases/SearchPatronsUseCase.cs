@@ -1,3 +1,4 @@
+using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
@@ -20,11 +21,13 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// rule 6). When that read fails, the search is not made, and nothing is returned in part (brief 006, rule 7). An
 /// advanced search is ordered as a search with a text, and one with no field filled is the search with an empty text
 /// (brief 025, rule 3). An advanced search whose card number box can match no card gives an empty page with a total
-/// of 0, without a call to Koha (brief 025, rule 1; brief 006, rule 2.1).
+/// of 0, without a call to Koha (brief 025, rule 1; brief 006, rule 2.1). The late loans of the page's patrons are read
+/// in one request; when that read or a read of the estimate fails, nothing is returned in part (brief 036, step 6).
 /// </remarks>
 public sealed class SearchPatronsUseCase(
     IListPatronCategoriesGateway categoriesGateway,
-    ISearchPatronsGateway searchGateway) : IUseCase<SearchPatronsRequest, PatronSearchResponse>
+    ISearchPatronsGateway searchGateway,
+    LateFinesSoFarReader lateFines) : IUseCase<SearchPatronsRequest, PatronSearchResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -94,12 +97,41 @@ public sealed class SearchPatronsUseCase(
             types.TryAdd(category.Code, category);
         }
 
-        return ApplicationResult<PatronSearchResponse>.Success(
-            new PatronSearchResponse(result.Total, [.. result.Patrons.Select(patron => ToResponse(patron, types))]));
+        // Only a patron whom nothing else suspends needs the fine so far of the late books (brief 036, rule 2).
+        var undecided = result.Patrons
+            .Where(patron => StatusOf(patron, types, lateFinesSoFar: 0m).State == PatronState.Active)
+            .Select(patron => (IdOf(patron), patron.CategoryCode))
+            .ToList();
+        var (late, lateError) = await lateFines.OfPatronsAsync(undecided, cancellationToken);
+        if (lateError is not null)
+        {
+            return Failure(lateError);
+        }
+
+        return ApplicationResult<PatronSearchResponse>.Success(new PatronSearchResponse(
+            result.Total,
+            [.. result.Patrons.Select(patron => ToResponse(patron, types, late!.GetValueOrDefault(IdOf(patron))))]));
     }
 
-    /// <summary>The status comes from the same answer and the same category list (brief 030, rule 2, and decision 8).</summary>
-    private static PatronSummaryResponse ToResponse(FoundPatron patron, Dictionary<string, PatronCategory> types)
+    /// <summary>
+    /// The status comes from the same answer and the same category list (brief 030, rule 2, and decision 8), and from
+    /// the fine so far of the patron's late books (brief 036, rule 2).
+    /// </summary>
+    private static PatronStatus StatusOf(FoundPatron patron, Dictionary<string, PatronCategory> types, decimal lateFinesSoFar) =>
+        PatronStatusRules.Of(
+            patron.Terminated ? new PatronTermination(null, null) : null,
+            patron.Expired,
+            patron.Balance,
+            types.GetValueOrDefault(patron.CategoryCode)?.DepositOrZero ?? 0,
+            lateFinesSoFar);
+
+    /// <summary>The search adapter writes each patron's Koha number, which is always a valid one.</summary>
+    private static PatronId IdOf(FoundPatron patron) =>
+        PatronId.TryCreate(patron.Id, out var id)
+            ? id
+            : throw new InvalidOperationException("The search returned a patron without a valid Koha number.");
+
+    private static PatronSummaryResponse ToResponse(FoundPatron patron, Dictionary<string, PatronCategory> types, decimal lateFinesSoFar)
     {
         var type = types.GetValueOrDefault(patron.CategoryCode);
         return new(
@@ -116,11 +148,7 @@ public sealed class SearchPatronsUseCase(
             patron.ExpiryDate,
             patron.Expired,
             patron.Note,
-            PatronStatusRules.Of(
-                patron.Terminated ? new PatronTermination(null, null) : null,
-                patron.Expired,
-                patron.Balance,
-                type?.DepositOrZero ?? 0).State);
+            StatusOf(patron, types, lateFinesSoFar).State);
     }
 
     private static ApplicationResult<PatronSearchResponse> Failure(ApplicationErrorDefinition definition) =>

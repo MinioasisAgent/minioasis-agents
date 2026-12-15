@@ -14,9 +14,9 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// <summary>
 /// Gets one patron's record by the patron's Koha number. When a booked patron type starts today or earlier, it first
 /// switches the patron to that type and then reads the record again (brief 029, rule 9); when the switch or the second
-/// read fails, it answers with the record that it read first. Then it reads the deposit of the patron's type and the
-/// patron's balance, and adds the patron's status (brief 030, rule 2); when one of these reads fails, nothing is
-/// returned in part.
+/// read fails, it answers with the record that it read first. Then it reads the deposit of the patron's type, the
+/// patron's balance, and the fine so far of the late books, and adds the patron's status (brief 036, rule 2); when one
+/// of these reads fails, nothing is returned in part (brief 036, step 6).
 /// </summary>
 public sealed class GetPatronUseCase(
     IGetPatronGateway gateway,
@@ -41,13 +41,13 @@ public sealed class GetPatronUseCase(
         if (result.IsFound)
         {
             var patron = await SwitchBookedTypeAsync(patronId, result.Patron, cancellationToken);
-            var (status, error) = await standing.ReadStatusAsync(patronId, patron, cancellationToken);
+            var (status, error, metadata) = await standing.ReadStatusAsync(patronId, patron, cancellationToken);
             return error is null
                 ? ApplicationResult<GetPatronResponse>.Success(patron with
                 {
                     Status = status
                 })
-                : Failure(error, NoMetadata);
+                : Failure(error, metadata);
         }
 
         return result.Outcome switch

@@ -75,6 +75,14 @@ public static class PatronErrorDefinitions
     public static readonly ApplicationErrorDefinition OwesDeposit =
         new("patrons.owes_deposit", ApplicationErrorCategory.Conflict);
 
+    /// <summary>
+    /// What the patron owes and the fine so far of the late books together reach the deposit, while what the patron owes
+    /// alone does not (brief 036, rule 3). The placeholders <c>{owed}</c>, <c>{late}</c>, and <c>{deposit}</c> hold the
+    /// three amounts with two decimal places.
+    /// </summary>
+    public static readonly ApplicationErrorDefinition LateBooksReachDeposit =
+        new("patrons.late_books_reach_deposit", ApplicationErrorCategory.Conflict);
+
     /// <summary>A termination while the patron has a loan or a reservation (brief 030, rule 6).</summary>
     public static readonly ApplicationErrorDefinition LoansOrReservations =
         new("patrons.loans_or_reservations", ApplicationErrorCategory.Conflict);

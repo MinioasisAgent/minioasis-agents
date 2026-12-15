@@ -27,6 +27,14 @@ internal sealed class FakeFineEstimateGateway : IFineEstimateGateway
 
     public int Calls => calls;
 
+    /// <summary>The category of each read of the fine rules, in order.</summary>
+    public List<string> RuleReads { get; } = [];
+
+    public int ClosedDayReads
+    {
+        get; private set;
+    }
+
     public string? LastCategoryCode
     {
         get; private set;
@@ -41,6 +49,10 @@ internal sealed class FakeFineEstimateGateway : IFineEstimateGateway
     {
         Interlocked.Increment(ref calls);
         LastCategoryCode = categoryCode;
+        lock (RuleReads)
+        {
+            RuleReads.Add(categoryCode);
+        }
         return Task.FromResult(Rules);
     }
 
@@ -54,6 +66,7 @@ internal sealed class FakeFineEstimateGateway : IFineEstimateGateway
     {
         Interlocked.Increment(ref calls);
         LastRange = (from, to);
+        ClosedDayReads++;
         return Task.FromResult(ClosedDaysAnswer ?? FinesGatewayResult<IReadOnlySet<DateOnly>>.Read(ClosedDays));
     }
 }

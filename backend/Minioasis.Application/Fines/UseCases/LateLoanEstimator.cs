@@ -8,7 +8,8 @@ namespace Minioasis.Application.Fines.UseCases;
 /// Estimates the fines of the late loans of one patron category (brief 022, part 3, rule 7), limits each to the copy's
 /// price (brief 031, rule 6), and decides whether each copy counts as lost (brief 031, rule 5). It reads the category's
 /// fine rules, the system preference <c>FinesIncludeGracePeriod</c>, and the closed days once for all the loans. The
-/// fines, the loans, and the titles operations share it, so that they agree.
+/// fines, the loans, and the titles operations and the status of a patron (brief 036, rule 1) share it, so that they
+/// agree.
 /// </summary>
 public sealed class LateLoanEstimator(IFineEstimateGateway estimates)
 {
@@ -27,10 +28,39 @@ public sealed class LateLoanEstimator(IFineEstimateGateway estimates)
         ArgumentNullException.ThrowIfNull(loans);
         ArgumentOutOfRangeException.ThrowIfZero(loans.Count);
 
-        var rules = await estimates.ReadFineRulesAsync(categoryCode, cancellationToken);
-        if (!rules.IsRead)
+        var (estimates, error) = await EstimateAsync([(categoryCode, loans)], now, cancellationToken);
+        return (estimates?[0], error);
+    }
+
+    /// <summary>
+    /// The same estimates for the loans of several patron categories, such as those of the patrons of one page of the
+    /// Patrons list (brief 036, part 3): the fine rules are read once for each category, and the system preference and
+    /// the closed days once for all. Returns one list of estimates for each group, in the order of
+    /// <paramref name="groups"/>, or the error of the first read that failed. Each group holds at least one loan.
+    /// </summary>
+    internal async Task<(IReadOnlyList<IReadOnlyList<LateLoanEstimate>>? Estimates, ApplicationErrorDefinition? Error)> EstimateAsync(
+        IReadOnlyList<(string CategoryCode, IReadOnlyList<LateLoan> Loans)> groups,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentOutOfRangeException.ThrowIfZero(groups.Count);
+
+        var rulesByCategory = new Dictionary<string, OverdueFineRules>(StringComparer.Ordinal);
+        foreach (var (categoryCode, _) in groups)
         {
-            return (null, FinesRules.ErrorOf(rules.Outcome));
+            if (rulesByCategory.ContainsKey(categoryCode))
+            {
+                continue;
+            }
+
+            var rules = await estimates.ReadFineRulesAsync(categoryCode, cancellationToken);
+            if (!rules.IsRead)
+            {
+                return (null, FinesRules.ErrorOf(rules.Outcome));
+            }
+
+            rulesByCategory[categoryCode] = rules.Value;
         }
 
         var includeGrace = await estimates.ReadFinesIncludeGracePeriodAsync(cancellationToken);
@@ -40,6 +70,7 @@ public sealed class LateLoanEstimator(IFineEstimateGateway estimates)
         }
 
         // One request covers every loan; Koha answers for at most 365 days, so older days are not checked.
+        var loans = groups.SelectMany(group => group.Loans).ToList();
         var to = loans.Max(loan => FineEstimateRules.Today(loan.DueAt, now));
         var earliestDue = loans.Min(loan => FineEstimateRules.DueDate(loan.DueAt));
         var from = earliestDue > to.AddDays(-FineEstimateRules.ClosedDaysRange)
@@ -52,16 +83,19 @@ public sealed class LateLoanEstimator(IFineEstimateGateway estimates)
         }
 
         return ([
-            .. loans.Select(loan =>
-            {
-                var dueDate = FineEstimateRules.DueDate(loan.DueAt);
-                var daysLate = FineEstimateRules.DaysLate(dueDate, FineEstimateRules.Today(loan.DueAt, now), closed.Value);
-                return new LateLoanEstimate(
-                    dueDate,
-                    daysLate,
-                    FineEstimateRules.Estimate(daysLate, rules.Value, includeGrace.Value, loan.Price),
-                    FineEstimateRules.CountsAsLost(daysLate, rules.Value, includeGrace.Value, loan.Price));
-            }),
+            .. groups.Select(group => (IReadOnlyList<LateLoanEstimate>)[
+                .. group.Loans.Select(loan =>
+                {
+                    var rules = rulesByCategory[group.CategoryCode];
+                    var dueDate = FineEstimateRules.DueDate(loan.DueAt);
+                    var daysLate = FineEstimateRules.DaysLate(dueDate, FineEstimateRules.Today(loan.DueAt, now), closed.Value);
+                    return new LateLoanEstimate(
+                        dueDate,
+                        daysLate,
+                        FineEstimateRules.Estimate(daysLate, rules, includeGrace.Value, loan.Price),
+                        FineEstimateRules.CountsAsLost(daysLate, rules, includeGrace.Value, loan.Price));
+                }),
+            ]),
         ], null);
     }
 }

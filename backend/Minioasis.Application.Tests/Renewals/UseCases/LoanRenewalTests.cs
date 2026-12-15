@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Errors;
 using Minioasis.Application.Renewals.Results;
+using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Renewals.TestDoubles;
@@ -71,6 +72,23 @@ public sealed class LoanRenewalTests
 
         AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.OwesDeposit, "renewals.renew");
         AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.OwesDeposit, "renewals.renew_by_barcode");
+        Assert.Equal(0, koha.Renewal.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_036_3_refuses_a_patron_whose_balance_and_late_books_reach_the_deposit_before_any_write()
+    {
+        var koha = new RenewalKoha
+        {
+            Standing = PatronStandings.Of(45m, 50, lateFines: LateFinesReaders.WithLoans(null, LateFinesReaders.LoanDue("2026-12-02"))),
+        };
+
+        var byItem = await koha.RenewAsync("42", "232");
+        var byBarcode = await koha.RenewByBarcodeAsync("42", "MO-0001");
+
+        AssertError(byItem, PatronErrorDefinitions.LateBooksReachDeposit, "renewals.renew");
+        AssertError(byBarcode, PatronErrorDefinitions.LateBooksReachDeposit, "renewals.renew_by_barcode");
+        Assert.Equal("5.00", byBarcode.Error!.Metadata["late"]);
         Assert.Equal(0, koha.Renewal.Calls);
     }
 }

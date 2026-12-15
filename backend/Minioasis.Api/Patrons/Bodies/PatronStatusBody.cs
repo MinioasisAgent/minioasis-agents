@@ -3,14 +3,15 @@ using Minioasis.Application.Patrons.Models;
 namespace Minioasis.Api.Patrons.Bodies;
 
 /// <summary>
-/// The schema <c>PatronStatus</c> of <c>contracts/minioasis.openapi.json</c> (brief 030, rule 2). <c>terminatedOn</c> is
-/// written as <c>YYYY-MM-DD</c>.
+/// The schema <c>PatronStatus</c> of <c>contracts/minioasis.openapi.json</c> (brief 030, rule 2; brief 036, rule 2).
+/// <c>terminatedOn</c> is written as <c>YYYY-MM-DD</c>.
 /// </summary>
 internal sealed record PatronStatusBody(
     string State,
     string? SuspendedBecause,
     decimal Owed,
     decimal Deposit,
+    decimal LateFinesSoFar,
     DateOnly? TerminatedOn,
     string? TerminationReason)
 {
@@ -24,10 +25,12 @@ internal sealed record PatronStatusBody(
                 null => null,
                 SuspensionReason.Expired => "expired",
                 SuspensionReason.Owes => "owes",
+                SuspensionReason.LateBooks => "late_books",
                 _ => throw new ArgumentOutOfRangeException(nameof(status), status.SuspendedBecause, "No such reason."),
             },
             status.Owed,
             status.Deposit,
+            status.LateFinesSoFar,
             status.TerminatedOn,
             ReasonName(status.TerminationReason));
     }

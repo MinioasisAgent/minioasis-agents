@@ -232,6 +232,64 @@ public sealed class CheckOutBookUseCaseTests
     }
 
     [Fact]
+    public async Task Rule_036_3_refuses_a_patron_whose_balance_and_late_books_reach_the_deposit_before_any_write()
+    {
+        var checkOut = new FakeCheckOutBookGateway(CheckedOut);
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            checkOut,
+            new CheckOutBookRequest("42", "MO-0001"),
+            LateBooks(45m));
+
+        Assert.Same(PatronErrorDefinitions.LateBooksReachDeposit, result.Error!.Definition);
+        Assert.Equal(
+            new Dictionary<string, string> { ["owed"] = "45.00", ["late"] = "5.00", ["deposit"] = "50.00" },
+            result.Error.Metadata);
+        Assert.Equal(0, checkOut.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_036_3_a_patron_who_owes_the_deposit_alone_keeps_the_refusal_of_brief_030_with_late_books()
+    {
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeCheckOutBookGateway(CheckedOut),
+            new CheckOutBookRequest("42", "MO-0001"),
+            LateBooks(50m));
+
+        Assert.Same(PatronErrorDefinitions.OwesDeposit, result.Error!.Definition);
+    }
+
+    [Fact]
+    public async Task Rule_036_3_lends_when_the_balance_and_late_books_stay_below_the_deposit()
+    {
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeCheckOutBookGateway(CheckedOut),
+            new CheckOutBookRequest("42", "MO-0001"),
+            LateBooks(44.99m));
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Step_036_6_when_the_loans_cannot_be_read_nothing_is_lent()
+    {
+        var checkOut = new FakeCheckOutBookGateway(CheckedOut);
+        var loans = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Failed(ListPatronLoansOutcome.Unavailable));
+
+        var result = await ExecuteAsync(
+            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            checkOut,
+            new CheckOutBookRequest("42", "MO-0001"),
+            PatronStandings.Of(lateFines: LateFinesReaders.Of(loans)));
+
+        Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
+        Assert.Equal(0, checkOut.Calls);
+    }
+
+    [Fact]
     public async Task Rule_030_3_lends_to_a_patron_who_owes_less_than_the_deposit()
     {
         var result = await ExecuteAsync(
@@ -278,6 +336,10 @@ public sealed class CheckOutBookUseCaseTests
         Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
         Assert.Equal(0, checkOut.Calls);
     }
+
+    /// <summary>A deposit of 50, <paramref name="balance"/>, and one book due on 2 December: 5.00 so far on 12 December.</summary>
+    private static PatronStanding LateBooks(decimal balance) =>
+        PatronStandings.Of(balance, 50, lateFines: LateFinesReaders.WithLoans(null, LateFinesReaders.LoanDue("2026-12-02")));
 
     private static Task<ApplicationResult<LoanResponse>> ExecuteAsync(
         FakeGetPatronGateway patrons,

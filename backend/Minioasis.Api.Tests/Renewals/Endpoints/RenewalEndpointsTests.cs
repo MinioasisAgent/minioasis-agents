@@ -329,7 +329,7 @@ public sealed class RenewalEndpointsTests
             services.AddSingleton<IFindItemByBarcodeGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IRenewLoanGateway>(koha);
-            services.AddStanding(standing ?? new());
+            services.AddStanding(standing ?? new(), loans: false);
         });
 
     private static Task<HttpResponseMessage> RenewAsync(ApiTestHostFactory factory, string id, string itemId) =>

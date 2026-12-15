@@ -88,7 +88,7 @@ public sealed class DepositTestKohaChecks
         var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(record.IsSuccess, record.Error?.Definition.Code);
         Assert.Equal(
-            new PatronStatus(PatronState.Suspended, SuspensionReason.Owes, 50m, Deposit, null, null),
+            new PatronStatus(PatronState.Suspended, SuspensionReason.Owes, 50m, Deposit, 0m, null, null),
             record.Value.Status);
         var found = await host.Resolve<SearchPatronsUseCase>()
             .ExecuteAsync(new SearchPatronsRequest(surname, 1, 20), Cancellation)
@@ -153,7 +153,7 @@ public sealed class DepositTestKohaChecks
         Assert.Equal(PatronMarkOutcome.InvalidResponse, secondMark);
 
         var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
-        Assert.Equal(new PatronStatus(PatronState.Terminated, null, 0m, Deposit, Today, TerminationReason.DepositWithdrawn), record.Value!.Status);
+        Assert.Equal(new PatronStatus(PatronState.Terminated, null, 0m, Deposit, 0m, Today, TerminationReason.DepositWithdrawn), record.Value!.Status);
         var loan = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(id, "CHECK030NONE"), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

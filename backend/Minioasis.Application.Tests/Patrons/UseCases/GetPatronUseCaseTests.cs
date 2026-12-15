@@ -1,6 +1,11 @@
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Outcomes;
+using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Results;
+using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.Loans.Models;
+using Minioasis.Application.Loans.Outcomes;
+using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Memberships.Results;
@@ -14,6 +19,7 @@ using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Fines.TestDoubles;
+using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Memberships.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -72,7 +78,7 @@ public sealed class GetPatronUseCaseTests
             new GetPatronRequest("42"),
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(new PatronStatus(state, reason, owed, deposit ?? 0, null, null), result.Value!.Status);
+        Assert.Equal(new PatronStatus(state, reason, owed, deposit ?? 0, 0m, null, null), result.Value!.Status);
     }
 
     [Fact]
@@ -85,7 +91,7 @@ public sealed class GetPatronUseCaseTests
 
         var result = await UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
-        Assert.Equal(new PatronStatus(PatronState.Active, null, 40m, 50, null, null), result.Value!.Status);
+        Assert.Equal(new PatronStatus(PatronState.Active, null, 40m, 50, 0m, null, null), result.Value!.Status);
     }
 
     [Fact]
@@ -103,7 +109,7 @@ public sealed class GetPatronUseCaseTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            new PatronStatus(PatronState.Terminated, null, 80m, 50m, new DateOnly(2027, 2, 1), TerminationReason.RulesBroken),
+            new PatronStatus(PatronState.Terminated, null, 80m, 50m, 0m, new DateOnly(2027, 2, 1), TerminationReason.RulesBroken),
             result.Value!.Status);
     }
 
@@ -118,6 +124,127 @@ public sealed class GetPatronUseCaseTests
         var result = await UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
         Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
+    }
+
+    /// <summary>
+    /// A loan due on 2 December is 10 days late on 12 December: 5.00 at 0.50 a day. The deposit is 50, or none.
+    /// </summary>
+    public static TheoryData<string, decimal, int?, bool, PatronState, SuspensionReason?, decimal> LateBookStatuses => new()
+    {
+        { "only the sum reaches", 45m, 50, false, PatronState.Suspended, SuspensionReason.LateBooks, 5m },
+        { "the sum stays below", 44.99m, 50, false, PatronState.Active, null, 5m },
+        { "owes wins over late books", 50m, 50, false, PatronState.Suspended, SuspensionReason.Owes, 5m },
+        { "expired wins over late books", 45m, 50, true, PatronState.Suspended, SuspensionReason.Expired, 5m },
+        { "no deposit and a fine so far", 0m, null, false, PatronState.Suspended, SuspensionReason.LateBooks, 5m },
+        { "a credit is not owed", -10m, 10, false, PatronState.Active, null, 5m },
+    };
+
+    [Theory]
+    [MemberData(nameof(LateBookStatuses))]
+    public async Task Rule_036_2_the_fine_so_far_of_late_books_counts_towards_the_deposit_after_expired_and_owes(
+        string name,
+        decimal balance,
+        int? deposit,
+        bool expired,
+        PatronState state,
+        SuspensionReason? reason,
+        decimal late)
+    {
+        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record with
+        {
+            Expired = expired
+        }));
+        var standing = PatronStandings.Of(balance, deposit, lateFines: LateFinesReaders.WithLoans(null, LateFinesReaders.LoanDue("2026-12-02")));
+
+        var result = await UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+
+        var status = result.Value!.Status!;
+        Assert.True((state, reason, late) == (status.State, status.SuspendedBecause, status.LateFinesSoFar), name);
+    }
+
+    [Fact]
+    public async Task Rule_036_1_the_fine_so_far_is_the_late_books_total_of_get_patron_fines_with_the_limit_of_the_copys_price()
+    {
+        // 10 days late, 5.00 limited to the price 2.00; 4 days late, 2.00; due today, not late.
+        CurrentLoan[] loans =
+        [
+            LateFinesReaders.LoanDue("2026-12-02", itemId: 1, price: 2m),
+            LateFinesReaders.LoanDue("2026-12-08", itemId: 2, price: 30m),
+            LateFinesReaders.LoanDue("2026-12-12", itemId: 3),
+        ];
+        var estimates = new FakeFineEstimateGateway
+        {
+            Rules = FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 0m, CapToPrice: true)),
+        };
+        var standing = PatronStandings.Of(10m, 50, lateFines: LateFinesReaders.WithLoans(estimates, loans));
+
+        var result = await UseCase(new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record)), standing: standing)
+            .ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+        var fines = await new GetPatronFinesUseCase(
+                new FinesPatronReader(FinesPatrons.Patron(), FinesPatrons.Categories()),
+                new FakePatronAccountGateway(),
+                new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(loans)),
+                new LateLoanEstimator(estimates),
+                new FixedTimeProvider(LateFinesReaders.Now))
+            .ExecuteAsync(new GetPatronFinesRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(4m, result.Value!.Status!.LateFinesSoFar);
+        Assert.Equal(fines.Value!.LateBooksEstimate, result.Value.Status.LateFinesSoFar);
+        Assert.Equal("M3", estimates.LastCategoryCode);
+    }
+
+    [Fact]
+    public async Task Rule_036_1_reads_no_fine_rule_when_no_loan_is_late()
+    {
+        var estimates = new FakeFineEstimateGateway();
+        var standing = PatronStandings.Of(lateFines: LateFinesReaders.WithLoans(estimates, LateFinesReaders.LoanDue("2026-12-12")));
+
+        var result = await UseCase(new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record)), standing: standing)
+            .ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(0m, result.Value!.Status!.LateFinesSoFar);
+        Assert.Equal(0, estimates.Calls);
+    }
+
+    [Theory]
+    [InlineData(ListPatronLoansOutcome.Unavailable, "koha.unavailable")]
+    [InlineData(ListPatronLoansOutcome.AuthenticationFailed, "koha.authentication_failed")]
+    [InlineData(ListPatronLoansOutcome.InvalidResponse, "koha.invalid_response")]
+    public async Task Step_036_6_when_the_loans_cannot_be_read_nothing_is_returned_in_part(ListPatronLoansOutcome outcome, string code)
+    {
+        var loans = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Failed(outcome));
+        var standing = PatronStandings.Of(lateFines: LateFinesReaders.Of(loans));
+
+        var result = await UseCase(new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record)), standing: standing)
+            .ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(code, result.Error!.Definition.Code);
+        Assert.Equal("patrons.get", result.Error.Operation);
+    }
+
+    [Fact]
+    public async Task Step_036_6_when_a_read_of_the_estimate_fails_for_a_late_loan_nothing_is_returned_in_part()
+    {
+        var estimates = new FakeFineEstimateGateway { Rules = FinesGatewayResult<OverdueFineRules>.Failed(FinesGatewayOutcome.Unavailable) };
+        var standing = PatronStandings.Of(lateFines: LateFinesReaders.WithLoans(estimates, LateFinesReaders.LoanDue("2026-12-02")));
+
+        var result = await UseCase(new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record)), standing: standing)
+            .ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
+    }
+
+    [Fact]
+    public async Task A_patron_that_koha_no_longer_holds_when_its_loans_are_read_is_not_found()
+    {
+        var loans = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Failed(ListPatronLoansOutcome.PatronNotFound));
+        var standing = PatronStandings.Of(lateFines: LateFinesReaders.Of(loans));
+
+        var result = await UseCase(new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record)), standing: standing)
+            .ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
+
+        Assert.Same(PatronErrorDefinitions.NotFound, result.Error!.Definition);
+        Assert.Equal("42", result.Error.Metadata["id"]);
     }
 
     [Theory]
