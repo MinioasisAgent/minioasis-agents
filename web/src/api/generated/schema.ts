@@ -2191,19 +2191,21 @@ export interface components {
              */
             stoppedAt: "next_type" | "membership" | "termination" | "payment" | null;
         };
-        /** @description The patron's status (brief 030, rule 2). */
+        /** @description The patron's status (brief 030, rule 2, as brief 036, rule 2, changes it). */
         PatronStatus: {
             /** @enum {unknown} */
             state: "active" | "suspended" | "terminated";
             /**
-             * @description Why the patron is suspended; expired wins when both apply. null unless state is suspended.
+             * @description Why the patron is suspended (brief 036, rule 2): expired wins over owes, and owes wins over late_books. null unless state is suspended.
              * @enum {unknown}
              */
-            suspendedBecause: "expired" | "owes" | null;
+            suspendedBecause: "expired" | "owes" | "late_books" | null;
             /** @description The patron's balance in Koha (account_balance, or balance of the account), rounded to two decimal places, and 0 when it is not above 0. */
             owed: number;
             /** @description The deposit of the patron's type. */
             deposit: number;
+            /** @description The fine so far of the patron's late books not yet returned (brief 036, rule 1), rounded to two decimal places, and 0 when no loan is late. */
+            lateFinesSoFar: number;
             /**
              * Format: date
              * @description The date of the termination, or null.
@@ -2557,6 +2559,7 @@ export interface operations {
                      *         "suspendedBecause": null,
                      *         "owed": 0,
                      *         "deposit": 50,
+                     *         "lateFinesSoFar": 0,
                      *         "terminatedOn": null,
                      *         "terminationReason": null
                      *       },
@@ -3018,7 +3021,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "This loan is not allowed (BIBLIO_ALREADY_ISSUED). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
+            /** @description Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example "This loan is not allowed (BIBLIO_ALREADY_ISSUED). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3037,7 +3040,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "loans.already_on_loan" | "loans.patron_expired" | "loans.patron_blocked" | "loans.patron_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                        code: "loans.already_on_loan" | "loans.patron_expired" | "loans.patron_blocked" | "loans.patron_owes" | "loans.too_many" | "loans.on_loan_to_another" | "loans.reserved" | "loans.not_for_loan" | "loans.refused" | "patrons.terminated" | "patrons.owes_deposit" | "patrons.late_books_reach_deposit";
                     };
                 };
             };
@@ -3138,7 +3141,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "This renewal is not allowed (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "This renewal is not allowed (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3157,7 +3160,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit" | "patrons.late_books_reach_deposit";
                     };
                 };
             };
@@ -3262,7 +3265,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "This renewal is not allowed (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
+            /** @description The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example "This renewal is not allowed (item_denied_renewal). Tell the maintainer." patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3281,7 +3284,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                        code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit" | "patrons.late_books_reach_deposit";
                     };
                 };
             };
@@ -7824,7 +7827,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail. patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write. */
+            /** @description The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail. patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7843,7 +7846,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "reservations.patron_expired" | "reservations.no_copies" | "reservations.copy_on_shelf" | "reservations.already_reserved" | "reservations.limit_reached" | "reservations.patron_owes" | "reservations.patron_blocked" | "reservations.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                        code: "reservations.patron_expired" | "reservations.no_copies" | "reservations.copy_on_shelf" | "reservations.already_reserved" | "reservations.limit_reached" | "reservations.patron_owes" | "reservations.patron_blocked" | "reservations.refused" | "patrons.terminated" | "patrons.owes_deposit" | "patrons.late_books_reach_deposit";
                     };
                 };
             };

@@ -336,6 +336,7 @@
                     "suspendedBecause": null,
                     "owed": 0,
                     "deposit": 50,
+                    "lateFinesSoFar": 0,
                     "terminatedOn": null,
                     "terminationReason": null
                   },
@@ -986,7 +987,7 @@
             }
           },
           "409": {
-            "description": "Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example \"This loan is not allowed (BIBLIO_ALREADY_ISSUED). Tell the maintainer.\" patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write.",
+            "description": "Koha does not allow the loan, and nothing is lent. The code is chosen by brief 007, part 3, rule 4, from the reasons that Koha names; loans.refused is also the answer when Koha refuses the loan itself after allowing it (rule 6). The detail of loans.refused names Koha's reasons, for example \"This loan is not allowed (BIBLIO_ALREADY_ISSUED). Tell the maintainer.\" patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1013,7 +1014,8 @@
                             "loans.not_for_loan",
                             "loans.refused",
                             "patrons.terminated",
-                            "patrons.owes_deposit"
+                            "patrons.owes_deposit",
+                            "patrons.late_books_reach_deposit"
                           ]
                         }
                       }
@@ -1172,7 +1174,7 @@
             }
           },
           "409": {
-            "description": "The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example \"This renewal is not allowed (item_denied_renewal). Tell the maintainer.\" patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write.",
+            "description": "The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example \"This renewal is not allowed (item_denied_renewal). Tell the maintainer.\" patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1198,7 +1200,8 @@
                             "renewals.too_soon",
                             "renewals.refused",
                             "patrons.terminated",
-                            "patrons.owes_deposit"
+                            "patrons.owes_deposit",
+                            "patrons.late_books_reach_deposit"
                           ]
                         }
                       }
@@ -1349,7 +1352,7 @@
             }
           },
           "409": {
-            "description": "The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example \"This renewal is not allowed (item_denied_renewal). Tell the maintainer.\" patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write.",
+            "description": "The renewal is not allowed, and nothing is renewed. renewals.patron_expired is Minioasis's own rule (brief 021, rule 2); rule 5 chooses the other codes from Koha's error_code. The detail of renewals.refused names Koha's code, for example \"This renewal is not allowed (item_denied_renewal). Tell the maintainer.\" patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1375,7 +1378,8 @@
                             "renewals.too_soon",
                             "renewals.refused",
                             "patrons.terminated",
-                            "patrons.owes_deposit"
+                            "patrons.owes_deposit",
+                            "patrons.late_books_reach_deposit"
                           ]
                         }
                       }
@@ -8031,7 +8035,7 @@
             }
           },
           "409": {
-            "description": "The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail. patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3). Both are checked before any write.",
+            "description": "The reservation is refused, and nothing is written. The titles and details are in brief 023, part 3. reservations.refused carries Koha's code or status in its detail. patrons.terminated: the patron is terminated; patrons.owes_deposit: the patron owes at least the deposit (brief 030, rule 3); patrons.late_books_reach_deposit: what the patron owes and the fine so far of late books together reach the deposit (brief 036, rule 3). All are checked before any write.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8057,7 +8061,8 @@
                             "reservations.patron_blocked",
                             "reservations.refused",
                             "patrons.terminated",
-                            "patrons.owes_deposit"
+                            "patrons.owes_deposit",
+                            "patrons.late_books_reach_deposit"
                           ]
                         }
                       }
@@ -12323,17 +12328,18 @@
           "suspendedBecause",
           "owed",
           "deposit",
+          "lateFinesSoFar",
           "terminatedOn",
           "terminationReason"
         ],
-        "description": "The patron's status (brief 030, rule 2).",
+        "description": "The patron's status (brief 030, rule 2, as brief 036, rule 2, changes it).",
         "properties": {
           "state": {
             "enum": ["active", "suspended", "terminated"]
           },
           "suspendedBecause": {
-            "enum": ["expired", "owes", null],
-            "description": "Why the patron is suspended; expired wins when both apply. null unless state is suspended."
+            "enum": ["expired", "owes", "late_books", null],
+            "description": "Why the patron is suspended (brief 036, rule 2): expired wins over owes, and owes wins over late_books. null unless state is suspended."
           },
           "owed": {
             "type": "number",
@@ -12344,6 +12350,11 @@
             "type": "number",
             "minimum": 0,
             "description": "The deposit of the patron's type."
+          },
+          "lateFinesSoFar": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The fine so far of the patron's late books not yet returned (brief 036, rule 1), rounded to two decimal places, and 0 when no loan is late."
           },
           "terminatedOn": {
             "type": ["string", "null"],
