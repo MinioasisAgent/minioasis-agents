@@ -1,7 +1,7 @@
 - **Access:** Level 1
 - **Last Updated:** 2026-12-15
 
-# 036 — Late books count towards the deposit
+# 036 — Reconciliation of late fines and suspension
 
 - **Status:** draft
 - **Size:** normal. The feature writes nothing to Koha, so it is not risky. It is not small, because it decides who may borrow and adds reads of Koha to the patron's page, the Patrons list, and every check-out, renewal, and reservation.
@@ -9,6 +9,8 @@
 - **Related:** brief 030 (deposit and status), brief 022 (the estimate for late books), brief 031 (the estimate stops at the copy's price), brief 016 (the Patrons list).
 
 ## 1. Goal
+
+This brief reconciles two earlier rules: brief 022 writes a late fine into what the patron owes only at the return, and brief 030 suspends a patron only on what they owe. Together, they never suspended a patron for books still at home.
 
 A patron is suspended when what they owe, together with the estimated fines of their late books that they have not yet returned, reaches the deposit of their patron type. Staff can then no longer lend to such a patron, even though Koha writes the fines into the patron's account only when the books are returned.
 
