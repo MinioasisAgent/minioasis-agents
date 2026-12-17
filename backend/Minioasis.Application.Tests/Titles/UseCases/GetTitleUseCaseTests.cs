@@ -1,22 +1,15 @@
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
-using Minioasis.Application.Titles.Results;
 using Minioasis.Application.Titles.UseCases;
 using System.Globalization;
 using Xunit;
@@ -50,7 +43,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(17, "B000123", "851.486 8563:2", "9", null)), Copy(new StoredCopy(18, "B2", null, "9", null))]),
@@ -76,7 +69,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored with
                 {
                     Publisher = "聯經",
@@ -103,7 +96,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored with
                 {
                     Publisher = "聯經",
@@ -119,26 +112,12 @@ public sealed class GetTitleUseCaseTests
         Assert.DoesNotContain(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_032_5_a_failed_read_of_the_entries_gives_its_koha_error(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, []), CatalogueListFailure = outcome };
-
-        var result = await GetAsync(koha, "42");
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.get", result.Error?.Operation);
-    }
-
     [Fact]
     public async Task Rule_013_8_returns_the_copies_in_the_order_of_their_number_oldest_first()
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(30, "C", null, null, null)), Copy(new StoredCopy(4, "A", null, null, null)), Copy(new StoredCopy(17, null, "S", null, null))]),
@@ -153,7 +132,7 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task Rule_013_8_a_field_that_the_record_does_not_hold_is_null()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []) };
+        var koha = new FakeTitleKoha { GetTitleResult = new TitleWithCopies(new StoredTitle(), null, []) };
 
         var title = await FoundAsync(koha, "42");
 
@@ -171,8 +150,8 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(Stored with { MaterialTypeId = "OLD", LanguageIds = ["eng"] }, Modified, []),
-            Languages = ListGatewayResult<CatalogueValue>.Listed([new("eng", ""), new("ENG", "English")]),
+            GetTitleResult = new TitleWithCopies(Stored with { MaterialTypeId = "OLD", LanguageIds = ["eng"] }, Modified, []),
+            Languages = [new("eng", ""), new("ENG", "English")],
         };
 
         var title = await FoundAsync(koha, "42");
@@ -186,7 +165,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [
@@ -208,7 +187,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [
@@ -229,7 +208,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(1, "A", null, null, null)), Copy(new StoredCopy(2, "B", null, null, null))]),
@@ -243,7 +222,7 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task Rule_027_4_the_last_modified_time_keeps_its_offset()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, []) };
+        var koha = new FakeTitleKoha { GetTitleResult = new TitleWithCopies(Stored, Modified, []) };
 
         var title = await FoundAsync(koha, "42");
 
@@ -270,7 +249,7 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task A_title_that_koha_does_not_have_is_not_found_with_its_number()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Failed(GetTitleOutcome.NotFound) };
+        var koha = new FakeTitleKoha { GetTitleResult = null };
 
         var result = await GetAsync(koha, "42");
 
@@ -279,41 +258,12 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal(["getTitle"], koha.Calls);
     }
 
-    [Theory]
-    [InlineData(GetTitleOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetTitleOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetTitleOutcome.Unavailable, "koha.unavailable")]
-    public async Task Each_failure_to_read_the_title_gives_its_koha_error(GetTitleOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Failed(outcome) };
-
-        var result = await GetAsync(koha, "42");
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.get", result.Error?.Operation);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failure_to_read_either_list_gives_its_koha_error(ListOutcome outcome, string code)
-    {
-        var materialTypesDown = new FakeTitleKoha { MaterialTypes = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-        var languagesDown = new FakeTitleKoha { Languages = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-
-        var first = await GetAsync(materialTypesDown, "42");
-        var second = await GetAsync(languagesDown, "42");
-
-        Assert.Equal((code, code), (first.Error?.Definition.Code, second.Error?.Definition.Code));
-    }
-
     [Fact]
     public async Task Rule_031_1_each_copy_has_its_price_or_none()
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(1, "A", null, null, 45.9m)), Copy(new StoredCopy(2, "B", null, null, null))]),
@@ -382,23 +332,8 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal([7, 8], accounts.UnreturnedFinesPatrons.Select(patron => patron.Value).Order());
     }
 
-    [Theory]
-    [InlineData(FinesGatewayOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(FinesGatewayOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(FinesGatewayOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_037_4_a_failed_read_of_the_unreturned_fines_gives_its_error_and_no_title(FinesGatewayOutcome outcome, string code)
-    {
-        var accounts = new FakePatronAccountGateway { UnreturnedFines = FinesGatewayResult<IReadOnlyList<AccountCharge>>.Failed(outcome) };
-        var koha = OnLoan(new LoanedCopy(17, 5m, 7, "2026-12-01T23:59:00+08:00"));
-
-        var result = await GetAsync(koha, "42", accounts);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("titles.get", result.Error.Operation);
-    }
-
-    private static FinesGatewayResult<IReadOnlyList<AccountCharge>> Fines(params AccountCharge[] fines) =>
-        FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read(fines);
+    private static IReadOnlyList<AccountCharge> Fines(params AccountCharge[] fines) =>
+        fines;
 
     /// <summary>
     /// A copy on loan to <paramref name="PatronId"/>, whose status is a comma-separated list. Its loan has the number
@@ -408,7 +343,7 @@ public sealed class GetTitleUseCaseTests
 
     private static FakeTitleKoha OnLoan(params LoanedCopy[] copies) => new()
     {
-        GetTitleResult = GetTitleGatewayResult.Found(
+        GetTitleResult = new TitleWithCopies(
             Stored,
             Modified,
             [

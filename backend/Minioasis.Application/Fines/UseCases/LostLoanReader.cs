@@ -1,6 +1,5 @@
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Fines.UseCases;
 
@@ -13,12 +12,12 @@ namespace Minioasis.Application.Fines.UseCases;
 public sealed class LostLoanReader(IPatronAccountGateway accounts)
 {
     /// <summary>
-    /// Returns the numbers of the loans in <paramref name="loans"/> that count as lost, or the error of the read. It reads
+    /// Returns the numbers of the loans in <paramref name="loans"/> that count as lost. It reads
     /// the patron's unreturned fines once, and not at all when <paramref name="loans"/> is empty. Cancellation by the
     /// caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
     /// <param name="loans">Koha's number of each loan, with its copy's price.</param>
-    internal async Task<(IReadOnlySet<int>? Lost, ApplicationErrorDefinition? Error)> ReadAsync(
+    internal async Task<IReadOnlySet<int>> ReadAsync(
         PatronId patronId,
         IReadOnlyCollection<(int LoanId, decimal? Price)> loans,
         CancellationToken cancellationToken)
@@ -28,21 +27,14 @@ public sealed class LostLoanReader(IPatronAccountGateway accounts)
 
         if (loans.Count == 0)
         {
-            return (new HashSet<int>(), null);
+            return new HashSet<int>();
         }
 
         var fines = await accounts.ListUnreturnedFinesAsync(patronId, cancellationToken);
-        if (!fines.IsRead)
-        {
-            return (null, FinesRules.ErrorOf(fines.Outcome));
-        }
-
-        return (
-            loans
-                .Where(loan => loan.Price is > 0m and var price && fines.Value.Any(fine =>
-                    fine.CheckoutId == loan.LoanId && FinesRules.Round(fine.Amount) >= price))
-                .Select(loan => loan.LoanId)
-                .ToHashSet(),
-            null);
+        return loans
+            .Where(loan => loan.Price is > 0m and var price && fines.Any(fine =>
+                fine.CheckoutId == loan.LoanId && FinesRules.Round(fine.Amount) >= price))
+            .Select(loan => loan.LoanId)
+            .ToHashSet();
     }
 }

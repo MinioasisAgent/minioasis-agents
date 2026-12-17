@@ -1,7 +1,6 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Errors;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
 using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
 using Minioasis.Application.Shared.Errors;
@@ -44,18 +43,13 @@ public sealed class RenameCatalogueEntryUseCase(
         }
 
         var read = await reader.ReadCatalogueEntryAsync(entryId, cancellationToken);
-        if (CatalogueListRules.ErrorOf(read, request.List) is { } readError)
+        if (!CatalogueListRules.IsIn(read, request.List))
         {
-            return Failure(request.List, readError);
+            return Failure(request.List, CatalogueListErrorDefinitions.NotFound);
         }
 
         var sameName = await finder.FindCatalogueEntriesAsync(request.List, name, cancellationToken);
-        if (!sameName.IsListed)
-        {
-            return Failure(request.List, ListRules.ErrorOf(sameName.Outcome));
-        }
-
-        if (CatalogueListRules.Named(sameName.Entries.Where(entry => entry.Id != entryId.Value), name) is not null)
+        if (CatalogueListRules.Named(sameName.Where(entry => entry.Id != entryId.Value), name) is not null)
         {
             return Failure(
                 request.List,
@@ -63,17 +57,9 @@ public sealed class RenameCatalogueEntryUseCase(
                 new Dictionary<string, string> { ["name"] = name });
         }
 
-        var renamed = await renamer.RenameCatalogueEntryAsync(entryId, name, cancellationToken);
-        return renamed switch
-        {
-            RenameCatalogueEntryOutcome.Renamed => ApplicationResult<CatalogueEntryResponse>.Success(
-                new CatalogueEntryResponse(entryId.ToString(), name)),
-            RenameCatalogueEntryOutcome.NotFound => Failure(request.List, CatalogueListErrorDefinitions.NotFound),
-            RenameCatalogueEntryOutcome.AuthenticationFailed => Failure(request.List, KohaErrorDefinitions.AuthenticationFailed),
-            RenameCatalogueEntryOutcome.InvalidResponse => Failure(request.List, KohaErrorDefinitions.InvalidResponse),
-            RenameCatalogueEntryOutcome.Unavailable => Failure(request.List, KohaErrorDefinitions.Unavailable),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {renamed}."),
-        };
+        return await renamer.RenameCatalogueEntryAsync(entryId, name, cancellationToken)
+            ? ApplicationResult<CatalogueEntryResponse>.Success(new CatalogueEntryResponse(entryId.ToString(), name))
+            : Failure(request.List, CatalogueListErrorDefinitions.NotFound);
     }
 
     private static ApplicationResult<CatalogueEntryResponse> Failure(

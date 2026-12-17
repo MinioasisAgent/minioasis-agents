@@ -1,7 +1,5 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Shared.Results;
 
 namespace Minioasis.Application.Tests.Patrons.TestDoubles;
 
@@ -15,19 +13,15 @@ internal sealed class FakePatronTypeKoha
 
     public FakePatronTypeKoha(params PatronCategory[] categories)
     {
-        Categories = ListGatewayResult<PatronCategory>.Listed(categories);
+        Categories = categories;
     }
 
-    public ListGatewayResult<PatronCategory> Categories
+    public IReadOnlyList<PatronCategory> Categories
     {
         get; set;
     }
 
-    public ListGatewayResult<PatronTypeRuleEntry> Rules { get; set; } = ListGatewayResult<PatronTypeRuleEntry>.Listed([]);
-
-    public PatronTypeWriteOutcome Created { get; set; } = PatronTypeWriteOutcome.Written;
-
-    public PatronTypeWriteOutcome Set { get; set; } = PatronTypeWriteOutcome.Written;
+    public IReadOnlyList<PatronTypeRuleEntry> Rules { get; set; } = [];
 
     /// <summary>The calls in order: <c>categories</c>, <c>rules</c>, <c>create CODE</c>, and <c>set CODE</c>.</summary>
     public IReadOnlyList<string> Calls => calls;
@@ -42,35 +36,35 @@ internal sealed class FakePatronTypeKoha
         get; private set;
     }
 
-    public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         calls.Add("categories");
         return Task.FromResult(Categories);
     }
 
-    public Task<ListGatewayResult<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
     {
         calls.Add("rules");
         return Task.FromResult(Rules);
     }
 
-    public Task<PatronTypeWriteOutcome> AddPatronCategoryAsync(
+    public Task AddPatronCategoryAsync(
         string code,
         NewPatronType patronType,
         CancellationToken cancellationToken)
     {
         calls.Add($"create {code}");
         CreatedType = patronType;
-        return Task.FromResult(Created);
+        return Task.CompletedTask;
     }
 
-    public Task<PatronTypeWriteOutcome> SetPatronTypeLimitsAsync(
+    public Task SetPatronTypeLimitsAsync(
         string patronTypeCode,
         PatronTypeLimits limits,
         CancellationToken cancellationToken)
     {
         calls.Add($"set {patronTypeCode}");
         SetLimits = limits;
-        return Task.FromResult(Set);
+        return Task.CompletedTask;
     }
 }

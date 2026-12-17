@@ -1,9 +1,6 @@
 using Minioasis.Application.Patrons.Abstractions;
-using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
 
@@ -21,30 +18,18 @@ public sealed class ListPatronTypesUseCase(
     IListPatronTypeLimitsGateway limitsGateway,
     LibraryCalendar calendar) : IUseCase<IReadOnlyList<PatronTypeResponse>>
 {
-    private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
-
     public async Task<ApplicationResult<IReadOnlyList<PatronTypeResponse>>> ExecuteAsync(CancellationToken cancellationToken)
     {
         var result = await gateway.ListPatronCategoriesAsync(cancellationToken);
-        if (!result.IsListed)
-        {
-            return Failure(result.Outcome);
-        }
-
         var rules = await limitsGateway.ListPatronTypeLimitsAsync(cancellationToken);
-        if (!rules.IsListed)
-        {
-            return Failure(rules.Outcome);
-        }
-
         var limitsByCode = new Dictionary<string, StoredPatronTypeLimits>(StringComparer.Ordinal);
-        foreach (var entry in rules.Entries)
+        foreach (var entry in rules)
         {
             limitsByCode.TryAdd(entry.Code, entry.Limits);
         }
 
         var today = calendar.Today();
-        var patronTypes = PatronListRules.PatronTypes(result.Entries)
+        var patronTypes = PatronListRules.PatronTypes(result)
             .Select(category => ToResponse(
                 category,
                 limitsByCode.GetValueOrDefault(category.Code, StoredPatronTypeLimits.NotSet),
@@ -68,8 +53,4 @@ public sealed class ListPatronTypesUseCase(
             limits.PickupDays,
             PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate,
             category.Deposit);
-
-    private static ApplicationResult<IReadOnlyList<PatronTypeResponse>> Failure(ListOutcome outcome) =>
-        ApplicationResult<IReadOnlyList<PatronTypeResponse>>.Failure(
-            new ApplicationError(ListRules.ErrorOf(outcome), PatronOperationNames.ListTypes, NoMetadata));
 }

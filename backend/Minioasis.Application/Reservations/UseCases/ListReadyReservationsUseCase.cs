@@ -27,10 +27,8 @@ public sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway g
         }
 
         var result = await gateway.ListReadyReservationsAsync(page, cancellationToken);
-        return result.IsListed
-            ? ApplicationResult<ReadyReservationsResponse>.Success(
-                new ReadyReservationsResponse(result.Total, [.. result.Reservations.Select(ReservationRules.ToResponse)]))
-            : Failure(ListRules.ErrorOf(result.Outcome));
+        return ApplicationResult<ReadyReservationsResponse>.Success(
+            new ReadyReservationsResponse(result.Total, [.. result.Entries.Select(ReservationRules.ToResponse)]));
     }
 
     private static ApplicationResult<ReadyReservationsResponse> Failure(ApplicationErrorDefinition definition) =>

@@ -1,15 +1,10 @@
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
-using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
-using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.Errors;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
@@ -30,7 +25,7 @@ public sealed class ListPatronLoansUseCaseTests
         // the due date in either direction gives another order. 12 and 11 were checked out on the same day, 12 later, so the
         // time of day counts and not only the calendar date. 31 and 30 were checked out in the same second and are given in
         // the wrong order, so the item number decides between them.
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        var gateway = new FakeListPatronLoansGateway(
         [
             LoanRecords.Loan(11, "2026-12-01T10:00:00+08:00", "2026-12-23T23:59:00+08:00"),
             LoanRecords.Loan(31, "2026-12-01T08:30:00+08:00", "2026-12-23T23:59:00+08:00"),
@@ -38,7 +33,7 @@ public sealed class ListPatronLoansUseCaseTests
             LoanRecords.Loan(40, "2026-12-09T09:00:00+08:00", "2026-12-16T23:59:00+08:00"),
             LoanRecords.Loan(30, "2026-12-01T08:30:00+08:00", "2026-12-23T23:59:00+08:00"),
             LoanRecords.Loan(12, "2026-12-01T18:00:00+08:00", "2026-12-23T23:59:00+08:00"),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42");
 
@@ -50,10 +45,10 @@ public sealed class ListPatronLoansUseCaseTests
     [Fact]
     public async Task Rule_007_7_gives_the_calendar_dates_of_kohas_date_times_without_converting_them()
     {
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        var gateway = new FakeListPatronLoansGateway(
         [
             LoanRecords.Loan(232, "2026-12-09T00:21:46+08:00", "2026-12-23T23:59:00+08:00", barcode: null, title: null),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42");
 
@@ -69,10 +64,10 @@ public sealed class ListPatronLoansUseCaseTests
     [InlineData("2026-12-08T23:59:00+08:00", true)]
     public async Task Rule_007_8_a_loan_is_overdue_when_its_due_date_time_is_earlier_than_now(string dueAt, bool overdue)
     {
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        var gateway = new FakeListPatronLoansGateway(
         [
             LoanRecords.Loan(232, "2026-12-01T10:00:00+08:00", dueAt),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42");
 
@@ -82,7 +77,7 @@ public sealed class ListPatronLoansUseCaseTests
     [Fact]
     public async Task Returns_an_empty_list_for_a_patron_without_loans()
     {
-        var result = await ExecuteAsync(new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed([])), "42");
+        var result = await ExecuteAsync(new FakeListPatronLoansGateway([]), "42");
 
         Assert.Empty(result.Value!.Loans);
     }
@@ -95,8 +90,8 @@ public sealed class ListPatronLoansUseCaseTests
     [InlineData("2147483648")]
     public async Task Refuses_an_invalid_patron_id_without_calling_koha(string id)
     {
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed([]));
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron()));
+        var gateway = new FakeListPatronLoansGateway([]);
+        var patrons = new FakeGetPatronGateway(LoanRecords.Patron());
 
         var result = await ExecuteAsync(gateway, id, patrons);
 
@@ -110,34 +105,20 @@ public sealed class ListPatronLoansUseCaseTests
     public async Task Reports_a_patron_that_koha_removed_before_the_read_of_the_loans_as_not_found_with_its_number()
     {
         var result = await ExecuteAsync(
-            new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Failed(ListPatronLoansOutcome.PatronNotFound)),
+            new FakeListPatronLoansGateway(null),
             "77");
 
         Assert.Same(PatronErrorDefinitions.NotFound, result.Error!.Definition);
         Assert.Equal("77", result.Error.Metadata["id"]);
     }
 
-    [Theory]
-    [InlineData(ListPatronLoansOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListPatronLoansOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListPatronLoansOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_007_10_each_failure_of_koha_gives_its_error_and_no_loans(ListPatronLoansOutcome outcome, string code)
-    {
-        var result = await ExecuteAsync(new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Failed(outcome)), "42");
-
-        Assert.False(result.IsSuccess);
-        Assert.Null(result.Value);
-        Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal("loans.list", result.Error.Operation);
-    }
-
     [Fact]
     public async Task Rule_021_9_each_loan_carries_kohas_renewal_count()
     {
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        var gateway = new FakeListPatronLoansGateway(
         [
             LoanRecords.Loan(232, "2026-12-01T10:00:00+08:00", "2026-12-23T23:59:00+08:00", renewals: 2),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42");
 
@@ -150,8 +131,8 @@ public sealed class ListPatronLoansUseCaseTests
     [InlineData(null)]
     public async Task Rule_021_10_gives_the_renewals_of_the_patrons_type_as_the_gateway_read_them(int? renewalsAllowed)
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron(patronTypeId: "M3")));
-        var renewals = new FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayResult.Read(renewalsAllowed));
+        var patrons = new FakeGetPatronGateway(LoanRecords.Patron(patronTypeId: "M3"));
+        var renewals = new FakeGetRenewalsAllowedGateway(renewalsAllowed);
 
         var result = await ExecuteAsync(Listed(), "42", patrons, renewals);
 
@@ -164,8 +145,8 @@ public sealed class ListPatronLoansUseCaseTests
     [Fact]
     public async Task Rule_021_10_a_patron_without_a_type_has_no_renewal_number_and_no_rule_is_read()
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron(patronTypeId: null)));
-        var renewals = new FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayResult.Read(2));
+        var patrons = new FakeGetPatronGateway(LoanRecords.Patron(patronTypeId: null));
+        var renewals = new FakeGetRenewalsAllowedGateway(2);
 
         var result = await ExecuteAsync(Listed(), "42", patrons, renewals);
 
@@ -177,8 +158,8 @@ public sealed class ListPatronLoansUseCaseTests
     [Fact]
     public async Task Rule_021_10_reads_the_patron_first_and_a_patron_that_koha_does_not_have_reads_nothing_else()
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound));
-        var renewals = new FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayResult.Read(2));
+        var patrons = new FakeGetPatronGateway((GetPatronResponse?)null);
+        var renewals = new FakeGetRenewalsAllowedGateway(2);
         var loans = Listed();
 
         var result = await ExecuteAsync(loans, "77", patrons, renewals);
@@ -186,36 +167,6 @@ public sealed class ListPatronLoansUseCaseTests
         Assert.Same(PatronErrorDefinitions.NotFound, result.Error!.Definition);
         Assert.Equal("77", result.Error.Metadata["id"]);
         Assert.Equal(0, renewals.Calls);
-        Assert.Equal(0, loans.Calls);
-    }
-
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetPatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_021_11_a_failed_read_of_the_patron_gives_its_error_and_no_loans(GetPatronOutcome outcome, string code)
-    {
-        var loans = Listed();
-
-        var result = await ExecuteAsync(loans, "42", new FakeGetPatronGateway(GetPatronGatewayResult.Failed(outcome)));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("loans.list", result.Error.Operation);
-        Assert.Equal(0, loans.Calls);
-    }
-
-    [Theory]
-    [InlineData(GetRenewalsAllowedOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetRenewalsAllowedOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetRenewalsAllowedOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_021_11_a_failed_read_of_the_renewal_rule_gives_its_error_and_no_loans(GetRenewalsAllowedOutcome outcome, string code)
-    {
-        var loans = Listed();
-
-        var result = await ExecuteAsync(loans, "42", renewals: new FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayResult.Failed(outcome)));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("loans.list", result.Error.Operation);
         Assert.Equal(0, loans.Calls);
     }
 
@@ -227,10 +178,10 @@ public sealed class ListPatronLoansUseCaseTests
     public async Task Rule_037_4_a_late_copy_counts_as_lost_when_the_amount_of_its_unreturned_fine_reaches_its_price(string price, bool lost)
     {
         var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(5m, 5m, id: 153, checkoutId: 5232)) };
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        var gateway = new FakeListPatronLoansGateway(
         [
             LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: decimal.Parse(price, CultureInfo.InvariantCulture)),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42", accounts: accounts);
 
@@ -248,11 +199,11 @@ public sealed class ListPatronLoansUseCaseTests
                 FakePatronAccountGateway.GrowingFineOf(5m, 1m, id: 153, checkoutId: 5232),
                 FakePatronAccountGateway.GrowingFineOf(9m, 9m, id: 154, checkoutId: 9999)),
         };
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        var gateway = new FakeListPatronLoansGateway(
         [
             LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 5m),
             LoanRecords.Loan(233, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 5m),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42", accounts: accounts);
 
@@ -264,12 +215,12 @@ public sealed class ListPatronLoansUseCaseTests
     public async Task Rule_037_4_only_an_overdue_loan_with_a_price_can_count_and_the_fines_are_read_only_for_one()
     {
         var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(9m, 9m, id: 153, checkoutId: 5003)) };
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
+        var gateway = new FakeListPatronLoansGateway(
         [
             LoanRecords.Loan(1, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: null),
             LoanRecords.Loan(2, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 0m),
             LoanRecords.Loan(3, "2026-12-08T10:00:00+08:00", "2026-12-22T23:59:00+08:00", price: 0.01m),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42", accounts: accounts);
 
@@ -277,28 +228,10 @@ public sealed class ListPatronLoansUseCaseTests
         Assert.Empty(accounts.Calls);
     }
 
-    [Theory]
-    [InlineData(FinesGatewayOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(FinesGatewayOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(FinesGatewayOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_037_4_a_failed_read_of_the_unreturned_fines_gives_its_error_and_no_loans(FinesGatewayOutcome outcome, string code)
-    {
-        var accounts = new FakePatronAccountGateway { UnreturnedFines = FinesGatewayResult<IReadOnlyList<AccountCharge>>.Failed(outcome) };
-        var gateway = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
-        [
-            LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 1m),
-        ]));
+    private static IReadOnlyList<AccountCharge> Fines(params AccountCharge[] fines) =>
+        fines;
 
-        var result = await ExecuteAsync(gateway, "42", accounts: accounts);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("loans.list", result.Error.Operation);
-    }
-
-    private static FinesGatewayResult<IReadOnlyList<AccountCharge>> Fines(params AccountCharge[] fines) =>
-        FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read(fines);
-
-    private static FakeListPatronLoansGateway Listed() => new(ListPatronLoansGatewayResult.Listed([]));
+    private static FakeListPatronLoansGateway Listed() => new([]);
 
     private static Task<ApplicationResult<PatronLoansResponse>> ExecuteAsync(
         FakeListPatronLoansGateway loans,
@@ -307,8 +240,8 @@ public sealed class ListPatronLoansUseCaseTests
         FakeGetRenewalsAllowedGateway? renewals = null,
         FakePatronAccountGateway? accounts = null) =>
         new ListPatronLoansUseCase(
-                patrons ?? new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron())),
-                renewals ?? new FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayResult.Read(2)),
+                patrons ?? new FakeGetPatronGateway(LoanRecords.Patron()),
+                renewals ?? new FakeGetRenewalsAllowedGateway(2),
                 loans,
                 new LostLoanReader(accounts ?? new FakePatronAccountGateway()),
                 new FixedTimeProvider(Now))

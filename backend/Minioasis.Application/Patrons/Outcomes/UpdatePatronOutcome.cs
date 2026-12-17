@@ -8,7 +8,4 @@ public enum UpdatePatronOutcome
     Updated = 1,
     IcAlreadyRegistered,
     NotFound,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

@@ -1,18 +1,14 @@
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
-using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Fines.UseCases;
@@ -116,14 +112,11 @@ public sealed class PayFinesUseCaseTests
     [Fact]
     public async Task Koha_unavailable_when_the_owed_charges_are_read_writes_nothing()
     {
-        var account = new FakePatronAccountGateway
-        {
-            OwedCharges = FinesGatewayResult<IReadOnlyList<AccountCharge>>.Failed(FinesGatewayOutcome.Unavailable),
-        };
+        var account = new FakePatronAccountGateway();
+        account.Failures["owed"] = KohaFailure.Unavailable();
 
-        var result = await ExecuteAsync(account, "42", 5m);
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", 5m));
 
-        AssertError(result, KohaErrorDefinitions.Unavailable);
         Assert.Equal(0, account.Writes);
     }
 
@@ -174,27 +167,14 @@ public sealed class PayFinesUseCaseTests
         Assert.Empty(account.Calls);
     }
 
-    [Theory]
-    [InlineData(FinesGatewayOutcome.Unavailable)]
-    [InlineData(FinesGatewayOutcome.InvalidResponse)]
-    public async Task A_failed_payment_is_a_koha_failure(FinesGatewayOutcome outcome)
-    {
-        var account = new FakePatronAccountGateway { WriteOutcome = outcome };
-
-        var result = await ExecuteAsync(account, "42", 5m);
-
-        Assert.Equal(outcome == FinesGatewayOutcome.Unavailable ? KohaErrorDefinitions.Unavailable : KohaErrorDefinitions.InvalidResponse, result.Error!.Definition);
-        Assert.Equal(1, account.Writes);
-    }
-
     [Fact]
     public async Task Koha_unavailable_when_the_account_is_read_writes_nothing()
     {
-        var account = new FakePatronAccountGateway { Account = FinesGatewayResult<PatronAccount>.Failed(FinesGatewayOutcome.Unavailable) };
+        var account = new FakePatronAccountGateway();
+        account.Failures["account"] = KohaFailure.Unavailable();
 
-        var result = await ExecuteAsync(account, "42", 5m);
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(account, "42", 5m));
 
-        AssertError(result, KohaErrorDefinitions.Unavailable);
         Assert.Equal(0, account.Writes);
     }
 
@@ -225,7 +205,7 @@ public sealed class PayFinesUseCaseTests
         {
             OwedCharges = Owed(Charge(153, 5m)),
         };
-        var marks = new FakePatronMarkGateway { RemoveOutcome = PatronMarkOutcome.InvalidResponse };
+        var marks = new FakePatronMarkGateway { RemoveFailure = KohaFailure.Unavailable() };
 
         var result = await ExecuteAsync(account, "42", 5m, FinesPatrons.Patron(deferrals: [new(7, 153)]), marks);
 
@@ -235,11 +215,11 @@ public sealed class PayFinesUseCaseTests
 
     private static AccountCharge Charge(int id, decimal owed) => FakePatronAccountGateway.ChargeOf("MANUAL", owed, owed, id);
 
-    private static FinesGatewayResult<IReadOnlyList<AccountCharge>> Owed(params AccountCharge[] charges) =>
-        FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read(charges);
+    private static IReadOnlyList<AccountCharge> Owed(params AccountCharge[] charges) =>
+        charges;
 
-    private static FinesGatewayResult<PatronAccount> Account(decimal owed, decimal credit = 0m) =>
-        FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(owed, credit));
+    private static PatronAccount Account(decimal owed, decimal credit = 0m) =>
+        FakePatronAccountGateway.AccountOf(owed, credit);
 
     private static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected)
     {

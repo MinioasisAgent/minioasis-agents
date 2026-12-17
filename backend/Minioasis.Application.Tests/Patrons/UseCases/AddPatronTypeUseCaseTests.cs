@@ -1,10 +1,7 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -166,63 +163,6 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: "Gold"));
 
         Assert.Equal("GOLD2", result.Value!.Id);
-    }
-
-    public static TheoryData<ListOutcome, string> ReadFailures => new()
-    {
-        { ListOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { ListOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { ListOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
-
-    [Theory]
-    [MemberData(nameof(ReadFailures))]
-    public async Task Behavior_004_10_a_failure_of_the_read_gives_its_error_and_neither_write_is_sent(ListOutcome outcome, string code)
-    {
-        var koha = new FakePatronTypeKoha { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-
-        var result = await ExecuteAsync(koha, Request());
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
-        Assert.Equal(["categories"], koha.Calls);
-    }
-
-    public static TheoryData<PatronTypeWriteOutcome, string> WriteFailures => new()
-    {
-        { PatronTypeWriteOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { PatronTypeWriteOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { PatronTypeWriteOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
-
-    [Theory]
-    [MemberData(nameof(WriteFailures))]
-    public async Task Behavior_004_10_a_failure_of_the_create_gives_its_error_and_the_rules_are_not_sent(
-        PatronTypeWriteOutcome outcome,
-        string code)
-    {
-        var koha = new FakePatronTypeKoha { Created = outcome };
-
-        var result = await ExecuteAsync(koha, Request(name: "Gold"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
-        Assert.Equal(["categories", "create GOLD"], koha.Calls);
-    }
-
-    [Theory]
-    [MemberData(nameof(WriteFailures))]
-    public async Task Behavior_004_10_a_failure_of_the_rules_after_the_create_gives_its_error(
-        PatronTypeWriteOutcome outcome,
-        string code)
-    {
-        var koha = new FakePatronTypeKoha { Set = outcome };
-
-        var result = await ExecuteAsync(koha, Request(name: "Gold"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
-        Assert.Equal(["categories", "create GOLD", "set GOLD"], koha.Calls);
     }
 
     private static Task<ApplicationResult<PatronTypeResponse>> ExecuteAsync(FakePatronTypeKoha koha, AddPatronTypeRequest request) =>

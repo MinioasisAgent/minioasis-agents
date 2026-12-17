@@ -1,14 +1,10 @@
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Errors;
-using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
-using Minioasis.Application.Titles.Results;
 using Minioasis.Application.Titles.UseCases;
 using Xunit;
 
@@ -109,20 +105,6 @@ public sealed class AddTitleUseCaseTests
         Assert.Single(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_032_3_a_failed_read_of_the_entries_is_reported_without_a_write(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
-
-        var result = await AddAsync(koha, TitleRequests.Complete);
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.DoesNotContain("addTitle", koha.Calls);
-    }
-
     [Fact]
     public async Task Rule_013_2_an_invalid_field_is_refused_without_calling_koha()
     {
@@ -172,44 +154,12 @@ public sealed class AddTitleUseCaseTests
     [Fact]
     public async Task Rule_013_5_a_title_without_a_language_needs_no_language_in_the_list()
     {
-        var koha = new FakeTitleKoha { Languages = ListGatewayResult<CatalogueValue>.Listed([]) };
+        var koha = new FakeTitleKoha { Languages = [] };
 
         var result = await AddAsync(koha, TitleRequests.Minimal);
 
         Assert.True(result.IsSuccess);
         Assert.Empty(koha.SentTitle!.LanguageIds);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failed_read_of_either_list_stops_before_the_write(ListOutcome outcome, string code)
-    {
-        var materialTypesDown = new FakeTitleKoha { MaterialTypes = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-        var languagesDown = new FakeTitleKoha { Languages = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-
-        var first = await AddAsync(materialTypesDown, TitleRequests.Complete);
-        var second = await AddAsync(languagesDown, TitleRequests.Complete);
-
-        Assert.Equal((code, code), (first.Error?.Definition.Code, second.Error?.Definition.Code));
-        Assert.Equal(["listMaterialTypes"], materialTypesDown.Calls);
-        Assert.Equal(["listMaterialTypes", "listLanguages"], languagesDown.Calls);
-    }
-
-    [Theory]
-    [InlineData(AddTitleOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(AddTitleOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(AddTitleOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rules_013_9_and_10_a_failed_write_is_reported_and_never_sent_again(AddTitleOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { AddTitleResult = AddTitleGatewayResult.Failed(outcome) };
-
-        var result = await AddAsync(koha, TitleRequests.Complete);
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.add", result.Error?.Operation);
-        Assert.Single(koha.Calls, call => call == "addTitle");
     }
 
     private static Task<ApplicationResult<TitleCreatedResponse>> AddAsync(FakeTitleKoha koha, AddTitleRequest request) =>

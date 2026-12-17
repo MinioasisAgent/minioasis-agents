@@ -1,6 +1,5 @@
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Models;
-using Minioasis.Application.Items.Outcomes;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
@@ -37,19 +36,7 @@ public sealed class DeleteCopyUseCase(IGetItemGateway items, IDeleteCopyGateway 
         }
 
         var found = await items.GetItemAsync(copyId, cancellationToken);
-        if (!found.IsFound)
-        {
-            return found.Outcome switch
-            {
-                GetItemOutcome.NotFound => Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId)),
-                GetItemOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata),
-                GetItemOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata),
-                GetItemOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {found.Outcome}."),
-            };
-        }
-
-        if (found.Item.BibliographicRecordId != titleId.ToString())
+        if (found?.BibliographicRecordId != titleId.ToString())
         {
             return Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId));
         }
@@ -61,9 +48,6 @@ public sealed class DeleteCopyUseCase(IGetItemGateway items, IDeleteCopyGateway 
             DeleteCopyOutcome.OnLoan => Failure(TitleErrorDefinitions.CopyOnLoan, TitleRules.NoMetadata),
             DeleteCopyOutcome.Reserved => Failure(TitleErrorDefinitions.CopyReserved, TitleRules.NoMetadata),
             DeleteCopyOutcome.Refused => Failure(TitleErrorDefinitions.CopyNotRemoved, TitleRules.NoMetadata),
-            DeleteCopyOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata),
-            DeleteCopyOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata),
-            DeleteCopyOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {deleted}."),
         };
     }

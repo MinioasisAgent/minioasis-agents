@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Errors;
@@ -51,40 +50,26 @@ public sealed class PlaceReservationUseCase(
         }
 
         var patron = await patrons.GetPatronAsync(patronId, cancellationToken);
-        if (!patron.IsFound)
+        if (patron is null)
         {
-            return patron.Outcome switch
-            {
-                GetPatronOutcome.NotFound => Failure(PatronErrorDefinitions.NotFound, ReservationRules.PatronMetadata(patronId)),
-                GetPatronOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-                GetPatronOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-                GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
-            };
+            return Failure(PatronErrorDefinitions.NotFound, ReservationRules.PatronMetadata(patronId));
         }
 
-        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron.Patron, cancellationToken);
+        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron, cancellationToken);
         if (refusal is not null)
         {
             return Failure(refusal, refusalMetadata);
         }
 
-        if (patron.Patron.Expired)
+        if (patron.Expired)
         {
             return Failure(ReservationErrorDefinitions.PatronExpired);
         }
 
         var copies = await reservations.ListTitleCopiesAsync(titleId, cancellationToken);
-        if (!copies.IsListed)
+        if (copies is null)
         {
-            return copies.Outcome switch
-            {
-                ListTitleCopiesOutcome.TitleNotFound => Failure(ReservationErrorDefinitions.TitleNotFound),
-                ListTitleCopiesOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-                ListTitleCopiesOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-                ListTitleCopiesOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {copies.Outcome}."),
-            };
+            return Failure(ReservationErrorDefinitions.TitleNotFound);
         }
 
         if (!copies.Copies.Any(ReservationRules.CanBeLent))
@@ -93,17 +78,12 @@ public sealed class PlaceReservationUseCase(
         }
 
         var titleReservations = await reservations.ListTitleReservationsAsync(titleId, cancellationToken);
-        if (!titleReservations.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(titleReservations.Outcome));
-        }
-
-        if (copies.Copies.Any(copy => ReservationRules.IsOnShelf(copy, titleReservations.Entries)))
+        if (copies.Copies.Any(copy => ReservationRules.IsOnShelf(copy, titleReservations)))
         {
             return Failure(ReservationErrorDefinitions.CopyOnShelf);
         }
 
-        if (titleReservations.Entries.Any(reservation => reservation.PatronId == patronId))
+        if (titleReservations.Any(reservation => reservation.PatronId == patronId))
         {
             return Failure(ReservationErrorDefinitions.AlreadyReserved);
         }
@@ -124,9 +104,6 @@ public sealed class PlaceReservationUseCase(
             PlaceReservationOutcome.Refused => Failure(
                 ReservationErrorDefinitions.Refused,
                 new Dictionary<string, string> { ["reason"] = placed.Reason! }),
-            PlaceReservationOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-            PlaceReservationOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-            PlaceReservationOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {placed.Outcome}."),
         };
     }

@@ -1,5 +1,4 @@
 using Minioasis.Application.Memberships.Abstractions;
-using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
@@ -24,19 +23,14 @@ public sealed class MembershipReader(IListPatronCategoriesGateway categories, IM
         CancellationToken cancellationToken)
     {
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return (null, ListRules.ErrorOf(categoryList.Outcome));
-        }
-
         var membership = await memberships.ReadMembershipAsync(patronId, cancellationToken);
-        if (!membership.IsDone)
+        if (membership is null)
         {
-            return (null, ErrorOf(membership.Outcome));
+            return (null, PatronErrorDefinitions.NotFound);
         }
 
-        var category = categoryList.Entries.FirstOrDefault(entry =>
-            string.Equals(entry.Code, membership.Value.CategoryCode, StringComparison.Ordinal));
+        var category = categoryList.FirstOrDefault(entry =>
+            string.Equals(entry.Code, membership.CategoryCode, StringComparison.Ordinal));
         if (category is { IsStaff: true })
         {
             return (null, PatronErrorDefinitions.NotFound);
@@ -49,19 +43,9 @@ public sealed class MembershipReader(IListPatronCategoriesGateway categories, IM
         }
 
         var patronTypes = ListRules.Ordered(
-            PatronListRules.PatronTypes(categoryList.Entries),
+            PatronListRules.PatronTypes(categoryList),
             MembershipRules.Name,
             type => type.Code);
-        return (new MembershipContext(patronTypes, membership.Value, category), null);
+        return (new MembershipContext(patronTypes, membership, category), null);
     }
-
-    /// <summary>The error of a failed gateway call; a write never answers "not found".</summary>
-    internal static ApplicationErrorDefinition ErrorOf(MembershipGatewayOutcome outcome) => outcome switch
-    {
-        MembershipGatewayOutcome.NotFound => PatronErrorDefinitions.NotFound,
-        MembershipGatewayOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        MembershipGatewayOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        MembershipGatewayOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
-        _ => throw new InvalidOperationException($"The gateway returned the unexpected outcome {outcome}."),
-    };
 }

@@ -4,7 +4,7 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Results;
-using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Generated.Patrons;
 using Minioasis.Koha.Generated.Patrons.Contracts;
 using Minioasis.Koha.Shared.Failures;
@@ -32,6 +32,7 @@ internal sealed partial class KohaAddPatronAdapter(
     private const int UseridRandomDigits = 32;
     private const string PaymentCreditType = "PAYMENT";
     private const string IcNotUnique = "attribute_not_unique";
+    private const string AddPatron = "addPatron in patrons.add";
 
     public async Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
@@ -52,19 +53,7 @@ internal sealed partial class KohaAddPatronAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return CreateFailed(KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
-        }
-        catch (KohaAuthenticationException)
-        {
-            return CreateFailed(KohaFailure.AuthenticationFailed, statusCode: null, errorCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return CreateFailed(KohaFailure.Unavailable, statusCode: null, errorCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return CreateFailed(KohaFailure.Unavailable, statusCode: null, errorCode: null);
+            throw KohaFailures.Status(logger, AddPatron, exception.StatusCode, ErrorCodeOf(exception));
         }
     }
 
@@ -97,17 +86,11 @@ internal sealed partial class KohaAddPatronAdapter(
         {
             return PaymentNotConfirmed(patronId, KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
         }
-        catch (KohaAuthenticationException)
+        catch (KohaFailedException exception)
         {
-            return PaymentNotConfirmed(patronId, KohaFailure.AuthenticationFailed, statusCode: null, errorCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return PaymentNotConfirmed(patronId, KohaFailure.Unavailable, statusCode: null, errorCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return PaymentNotConfirmed(patronId, KohaFailure.Unavailable, statusCode: null, errorCode: null);
+            // A failure of the connection or of the token, which the failure handler has already logged. The patron
+            // exists, so the request does not fail: the payment is only not confirmed (brief 003, part 8).
+            return PaymentNotConfirmed(patronId, exception.Failure, statusCode: null, errorCode: null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -159,7 +142,7 @@ internal sealed partial class KohaAddPatronAdapter(
     private AddPatronGatewayResult ToResult(object? answer) =>
         ReadPatron(answer) is { } patron
             ? AddPatronGatewayResult.Added(patron)
-            : CreateFailed(KohaFailure.InvalidResponse, statusCode: 201, errorCode: null);
+            : throw KohaFailures.InvalidAnswer(logger, AddPatron, 201);
 
     private static AddedPatron? ReadPatron(object? answer)
     {
@@ -197,27 +180,11 @@ internal sealed partial class KohaAddPatronAdapter(
             ? KohaErrorCodeLogFilter.Filter(errorCode)
             : null;
 
-    private AddPatronGatewayResult CreateFailed(KohaFailure failure, int? statusCode, string? errorCode)
+    private EnrolmentFeePayment PaymentNotConfirmed(PatronId patronId, ApplicationErrorDefinition failure, int? statusCode, string? errorCode)
     {
-        LogCreateFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, errorCode);
-        return AddPatronGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => AddPatronOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => AddPatronOutcome.Unavailable,
-            _ => AddPatronOutcome.InvalidResponse,
-        });
-    }
-
-    private EnrolmentFeePayment PaymentNotConfirmed(PatronId patronId, KohaFailure failure, int? statusCode, string? errorCode)
-    {
-        LogPaymentNotConfirmed(patronId.Value, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, errorCode);
+        LogPaymentNotConfirmed(patronId.Value, failure.Code, statusCode, errorCode);
         return EnrolmentFeePayment.NotConfirmed;
     }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addPatron failed in patrons.add: {ErrorCode}, Koha status {KohaStatus}, Koha error_code {KohaErrorCode}.")]
-    private partial void LogCreateFailure(string errorCode, int? kohaStatus, string? kohaErrorCode);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

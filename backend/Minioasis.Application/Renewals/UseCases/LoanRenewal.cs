@@ -1,13 +1,11 @@
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Abstractions;
 using Minioasis.Application.Renewals.Errors;
@@ -48,64 +46,41 @@ public sealed class LoanRenewal(
         CancellationToken cancellationToken)
     {
         var patron = await patronGateway.GetPatronAsync(patronId, cancellationToken);
-        if (!patron.IsFound)
+        if (patron is null)
         {
-            return patron.Outcome switch
-            {
-                GetPatronOutcome.NotFound => PatronNotFound(patronId, operation),
-                GetPatronOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, operation),
-                GetPatronOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, operation),
-                GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, operation),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
-            };
+            return PatronNotFound(patronId, operation);
         }
 
-        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron.Patron, cancellationToken);
+        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron, cancellationToken);
         if (refusal is not null)
         {
             return Failure(refusal, operation, refusalMetadata);
         }
 
-        if (patron.Patron.Expired)
+        if (patron.Expired)
         {
             return Failure(RenewalErrorDefinitions.PatronExpired, operation);
         }
 
         if (barcode is not null)
         {
-            var item = await itemGateway.FindItemByBarcodeAsync(barcode, cancellationToken);
-            if (!item.IsFound)
+            itemId = await itemGateway.FindItemByBarcodeAsync(barcode, cancellationToken);
+            if (itemId is null)
             {
-                return item.Outcome switch
-                {
-                    FindItemByBarcodeOutcome.NotFound => Failure(
-                        RenewalErrorDefinitions.BookNotFound,
-                        operation,
-                        new Dictionary<string, string> { ["barcode"] = barcode.Value }),
-                    FindItemByBarcodeOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, operation),
-                    FindItemByBarcodeOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, operation),
-                    FindItemByBarcodeOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, operation),
-                    _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {item.Outcome}."),
-                };
+                return Failure(
+                    RenewalErrorDefinitions.BookNotFound,
+                    operation,
+                    new Dictionary<string, string> { ["barcode"] = barcode.Value });
             }
-
-            itemId = item.ItemId;
         }
 
         var loans = await loansGateway.ListPatronLoansAsync(patronId, cancellationToken);
-        if (!loans.IsListed)
+        if (loans is null)
         {
-            return loans.Outcome switch
-            {
-                ListPatronLoansOutcome.PatronNotFound => PatronNotFound(patronId, operation),
-                ListPatronLoansOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, operation),
-                ListPatronLoansOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, operation),
-                ListPatronLoansOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, operation),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {loans.Outcome}."),
-            };
+            return PatronNotFound(patronId, operation);
         }
 
-        var loan = loans.Loans.FirstOrDefault(current => current.ItemId == itemId);
+        var loan = loans.FirstOrDefault(current => current.ItemId == itemId);
         if (loan is null)
         {
             return Failure(RenewalErrorDefinitions.NotOnLoan, operation);
@@ -142,9 +117,6 @@ public sealed class LoanRenewal(
                 RenewalErrorDefinitions.Refused,
                 operation,
                 new Dictionary<string, string> { ["reason"] = result.Reason! }),
-            RenewLoanOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, operation),
-            RenewLoanOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, operation),
-            RenewLoanOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, operation),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
         };
     }

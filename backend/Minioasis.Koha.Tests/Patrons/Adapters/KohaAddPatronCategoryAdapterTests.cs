@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -68,7 +67,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
             HttpStatusCode.Created,
             """{"patron_category_id":"GOLD","name":"Another name","enrolment_fee":"99.000000","category_type":"A"}""")));
 
-        Assert.Equal(PatronTypeWriteOutcome.Written, await AddAsync(host, "GOLD"));
+        await AddAsync(host, "GOLD");
     }
 
     [Fact]
@@ -79,7 +78,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
             HttpStatusCode.Created,
             $$"""{"description":"{{note}}","patron_category_id":"GOLD","name":"Gold","default_privacy":"{{note}}"}""")));
 
-        Assert.Equal(PatronTypeWriteOutcome.Written, await AddAsync(host, "GOLD"));
+        await AddAsync(host, "GOLD");
     }
 
     [Theory]
@@ -92,7 +91,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
             HttpStatusCode.Created,
             $$"""{"patron_category_id":"{{unreadable}}","name":"Gold"}""")));
 
-        Assert.Equal(PatronTypeWriteOutcome.InvalidResponse, await AddAsync(host, "GOLD"));
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"))).Failure);
     }
 
     [Theory]
@@ -111,9 +110,9 @@ public sealed class KohaAddPatronCategoryAdapterTests
             HttpStatusCode.Created,
             $$"""{"name":"Gold","{{unreadable}}":"GOLD"}""")));
 
-        Assert.Equal(PatronTypeWriteOutcome.Written, await AddAsync(first, "GOLD"));
-        Assert.Equal(PatronTypeWriteOutcome.Written, await AddAsync(last, "GOLD"));
-        Assert.Equal(PatronTypeWriteOutcome.InvalidResponse, await AddAsync(only, "GOLD"));
+        await AddAsync(first, "GOLD");
+        await AddAsync(last, "GOLD");
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(only, "GOLD"))).Failure);
     }
 
     [Theory]
@@ -124,12 +123,11 @@ public sealed class KohaAddPatronCategoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Conflict, body)));
 
-        var outcome = await AddAsync(host, "GOLD");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"));
 
-        Assert.Equal(PatronTypeWriteOutcome.InvalidResponse, outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
         var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
-        Assert.Equal(409, entry.Values["KohaStatus"]);
-        Assert.Null(entry.Values["KohaErrorCode"]);
+        Assert.EndsWith("answered with status 409.", entry.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -140,36 +138,26 @@ public sealed class KohaAddPatronCategoryAdapterTests
             """{"patron_category_id":"GOLD"}""",
             "application/json; charset=unknown-charset")));
 
-        Assert.Equal(PatronTypeWriteOutcome.Written, await AddAsync(host, "GOLD"));
+        await AddAsync(host, "GOLD");
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, PatronTypeWriteOutcome> Answers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> Answers => new()
     {
-        { "401", Unauthorized, PatronTypeWriteOutcome.AuthenticationFailed },
-        { "403", Forbidden, PatronTypeWriteOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), PatronTypeWriteOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong, check Koha logs for details.","error_code":"internal_server_error"}"""), PatronTypeWriteOutcome.Unavailable },
-        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), PatronTypeWriteOutcome.Unavailable },
-        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), PatronTypeWriteOutcome.Unavailable },
-        { "504", () => KohaResponses.Status(HttpStatusCode.GatewayTimeout), PatronTypeWriteOutcome.Unavailable },
-        { "599", () => KohaResponses.Status((HttpStatusCode)599), PatronTypeWriteOutcome.Unavailable },
-        { "200", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_category_id":"GOLD"}"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), PatronTypeWriteOutcome.InvalidResponse },
-        { "301", () => Redirect(HttpStatusCode.MovedPermanently), PatronTypeWriteOutcome.InvalidResponse },
-        { "302", () => Redirect(HttpStatusCode.Found), PatronTypeWriteOutcome.InvalidResponse },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"Expected string - got null.","path":"/body/name"}],"status":400}"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"Conflict","error_code":"duplicate"}"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "600", () => KohaResponses.Status((HttpStatusCode)600), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 another code", () => Created("GOLD2"), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 the code in other letter case", () => Created("gold"), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 without patron_category_id", () => KohaResponses.Json(HttpStatusCode.Created, """{"name":"Gold"}"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 patron_category_id a number", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_category_id":1}"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 an array", () => KohaResponses.Json(HttpStatusCode.Created, """[{"patron_category_id":"GOLD"}]"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 null", () => KohaResponses.Json(HttpStatusCode.Created, "null"), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 unreadable", () => KohaResponses.Json(HttpStatusCode.Created, "<html>created</html>", "text/html"), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 truncated JSON", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_category_id":"GO"""), PatronTypeWriteOutcome.InvalidResponse },
-        { "201 empty", () => KohaResponses.Status(HttpStatusCode.Created), PatronTypeWriteOutcome.InvalidResponse },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong, check Koha logs for details.","error_code":"internal_server_error"}"""), "koha.unavailable" },
+        { "200", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_category_id":"GOLD"}"""), "koha.invalid_response" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"Expected string - got null.","path":"/body/name"}],"status":400}"""), "koha.invalid_response" },
+        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), "koha.invalid_response" },
+        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"Conflict","error_code":"duplicate"}"""), "koha.invalid_response" },
+        { "201 another code", () => Created("GOLD2"), "koha.invalid_response" },
+        { "201 the code in other letter case", () => Created("gold"), "koha.invalid_response" },
+        { "201 without patron_category_id", () => KohaResponses.Json(HttpStatusCode.Created, """{"name":"Gold"}"""), "koha.invalid_response" },
+        { "201 patron_category_id a number", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_category_id":1}"""), "koha.invalid_response" },
+        { "201 an array", () => KohaResponses.Json(HttpStatusCode.Created, """[{"patron_category_id":"GOLD"}]"""), "koha.invalid_response" },
+        { "201 null", () => KohaResponses.Json(HttpStatusCode.Created, "null"), "koha.invalid_response" },
+        { "201 unreadable", () => KohaResponses.Json(HttpStatusCode.Created, "<html>created</html>", "text/html"), "koha.invalid_response" },
+        { "201 truncated JSON", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_category_id":"GO"""), "koha.invalid_response" },
+        { "201 empty", () => KohaResponses.Status(HttpStatusCode.Created), "koha.invalid_response" },
     };
 
     [Theory]
@@ -177,23 +165,14 @@ public sealed class KohaAddPatronCategoryAdapterTests
     public async Task Behavior_004_10_translates_each_answer_to_the_create_into_its_outcome(
         string name,
         Func<HttpResponseMessage> answer,
-        PatronTypeWriteOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var outcome = await AddAsync(host, "GOLD");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"));
 
-        Assert.True(expected == outcome, $"{name}: expected {expected}, got {outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Behavior_004_10_reports_a_failure_to_get_a_token_as_authentication_failure_without_sending_the_create()
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(Forbidden()));
-
-        Assert.Equal(PatronTypeWriteOutcome.AuthenticationFailed, await AddAsync(host, "GOLD"));
-        Assert.Empty(host.Api.Requests);
     }
 
     [Fact]
@@ -204,11 +183,11 @@ public sealed class KohaAddPatronCategoryAdapterTests
             oauth: (_, _) => Task.FromResult(KohaResponses.Token(token: $"tok-{Guid.NewGuid():N}")),
             api: Answer(answers.Dequeue));
 
-        Assert.Equal(PatronTypeWriteOutcome.AuthenticationFailed, await AddAsync(host, "GOLD"));
+        Assert.Same(KohaErrorDefinitions.AuthenticationFailed, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"))).Failure);
         Assert.Single(host.Api.Requests);
         Assert.Single(host.OAuth.Requests);
 
-        Assert.Equal(PatronTypeWriteOutcome.Written, await AddAsync(host, "GOLD"));
+        await AddAsync(host, "GOLD");
         Assert.Equal(2, host.OAuth.Requests.Count);
         Assert.NotEqual(host.Api.Requests[0].Authorization?.Parameter, host.Api.Requests[1].Authorization?.Parameter);
     }
@@ -218,7 +197,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Status(HttpStatusCode.ServiceUnavailable)));
 
-        Assert.Equal(PatronTypeWriteOutcome.Unavailable, await AddAsync(host, "GOLD"));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -227,7 +206,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(PatronTypeWriteOutcome.Unavailable, await AddAsync(host, "GOLD"));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -236,7 +215,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.CutOff(HttpStatusCode.Created, """{"patron_category_id":"GO""")));
 
-        Assert.Equal(PatronTypeWriteOutcome.Unavailable, await AddAsync(host, "GOLD"));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -249,24 +228,9 @@ public sealed class KohaAddPatronCategoryAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        var outcome = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(PatronTypeWriteOutcome.Unavailable, outcome);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
-    {
-        using var host = new KohaTestHost(api: Hang);
-        using var caller = new CancellationTokenSource();
-
-        var pending = host.Resolve<IAddPatronCategoryGateway>().AddPatronCategoryAsync("GOLD", PatronType(), caller.Token);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        await caller.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     [Fact]
@@ -276,13 +240,13 @@ public sealed class KohaAddPatronCategoryAdapterTests
             HttpStatusCode.InternalServerError,
             """{"error":"secret detail","error_code":"internal_server_error"}""")));
 
-        await AddAsync(host, "GOLD", PatronType("Secret name"));
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD", PatronType("Secret name")));
 
         var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
-        Assert.Equal("GOLD", entry.Values["PatronTypeCode"]);
-        Assert.Equal(500, entry.Values["KohaStatus"]);
-        Assert.Equal("internal_server_error", entry.Values["KohaErrorCode"]);
+        Assert.Contains("addCategory for patron type GOLD answered with status 500 and error_code internal_server_error.", entry.Message, StringComparison.Ordinal);
         Assert.Equal(KohaErrorDefinitions.Unavailable.Code, entry.Values["ErrorCode"]);
+        Assert.DoesNotContain("secret detail", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Secret name", failure.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret detail", entry.AllText, StringComparison.Ordinal);
         Assert.DoesNotContain("Secret name", entry.AllText, StringComparison.Ordinal);
     }
@@ -294,10 +258,10 @@ public sealed class KohaAddPatronCategoryAdapterTests
             HttpStatusCode.BadRequest,
             """{"error":"x","error_code":"Name 3-book patron\nforged line"}""")));
 
-        await AddAsync(host, "GOLD");
+        await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"));
 
         var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
-        Assert.Null(entry.Values["KohaErrorCode"]);
+        Assert.DoesNotContain("error_code", entry.Message, StringComparison.Ordinal);
     }
 
     public static TheoryData<string> SecrecyScenarios => [.. SecrecyAnswers.Keys];
@@ -320,7 +284,7 @@ public sealed class KohaAddPatronCategoryAdapterTests
             oauth: (_, _) => Task.FromResult(KohaResponses.Token(token: Token)),
             api: Answer(SecrecyAnswers[scenario]));
 
-        await AddAsync(host, "GOLD");
+        var failure = await Record.ExceptionAsync(() => AddAsync(host, "GOLD"));
 
         var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{KohaTestHost.ClientId}:{KohaTestHost.ClientSecret}"));
         Assert.All(host.Logs.Entries, entry =>
@@ -329,9 +293,10 @@ public sealed class KohaAddPatronCategoryAdapterTests
             Assert.DoesNotContain(KohaTestHost.ClientSecret, entry.AllText, StringComparison.Ordinal);
             Assert.DoesNotContain(basic, entry.AllText, StringComparison.Ordinal);
         });
+        Assert.DoesNotContain(Token, failure?.Message ?? "", StringComparison.Ordinal);
     }
 
-    private static Task<PatronTypeWriteOutcome> AddAsync(KohaTestHost host, string code, NewPatronType? patronType = null) =>
+    private static Task AddAsync(KohaTestHost host, string code, NewPatronType? patronType = null) =>
         host.Resolve<IAddPatronCategoryGateway>()
             .AddPatronCategoryAsync(code, patronType ?? PatronType(), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
@@ -367,11 +332,4 @@ public sealed class KohaAddPatronCategoryAdapterTests
 
     private static HttpResponseMessage Forbidden() =>
         KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Authorization failure. Missing required permission(s)."}""", KohaResponses.Utf8WithoutHyphen);
-
-    private static HttpResponseMessage Redirect(HttpStatusCode status)
-    {
-        var response = new HttpResponseMessage(status);
-        response.Headers.Location = new Uri("https://koha.test/cgi-bin/koha/mainpage.pl");
-        return response;
-    }
 }

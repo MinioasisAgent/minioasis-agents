@@ -5,8 +5,6 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
@@ -205,7 +203,7 @@ public sealed class TitleEndpointsTests
     {
         var koha = new FakeTitleGateways
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            StoredTitle = new TitleWithCopies(
                 new StoredTitle
                 {
                     Title = "光之書",
@@ -299,7 +297,7 @@ public sealed class TitleEndpointsTests
     {
         var koha = new FakeTitleGateways
         {
-            GetTitleResult = GetTitleGatewayResult.Failed(GetTitleOutcome.NotFound),
+            StoredTitle = null,
             AddCopyResult = AddCopyGatewayResult.Failed(AddCopyOutcome.TitleNotFound),
         };
         await using var factory = HostWith(koha);
@@ -388,51 +386,6 @@ public sealed class TitleEndpointsTests
 
         await ProblemAssert.HasShapeAsync(
             response, HttpStatusCode.Conflict, "titles.barcode_in_use", "Barcode already in use", "Another copy already has the barcode B000123.");
-    }
-
-    public static TheoryData<string, HttpStatusCode> KohaFailures()
-    {
-        var data = new TheoryData<string, HttpStatusCode>();
-        foreach (var route in new[] { "material types", "languages", "add title", "get title", "add copy" })
-        {
-            data.Add(route, HttpStatusCode.InternalServerError);
-            data.Add(route, HttpStatusCode.BadGateway);
-            data.Add(route, HttpStatusCode.ServiceUnavailable);
-        }
-
-        return data;
-    }
-
-    [Theory]
-    [MemberData(nameof(KohaFailures))]
-    public async Task Rule_013_10_masks_each_koha_failure_of_each_route_and_logs_the_operation(string route, HttpStatusCode status)
-    {
-        var (list, addTitle, getTitle, addCopy) = status switch
-        {
-            HttpStatusCode.InternalServerError => (ListOutcome.AuthenticationFailed, AddTitleOutcome.AuthenticationFailed, GetTitleOutcome.AuthenticationFailed, AddCopyOutcome.AuthenticationFailed),
-            HttpStatusCode.BadGateway => (ListOutcome.InvalidResponse, AddTitleOutcome.InvalidResponse, GetTitleOutcome.InvalidResponse, AddCopyOutcome.InvalidResponse),
-            _ => (ListOutcome.Unavailable, AddTitleOutcome.Unavailable, GetTitleOutcome.Unavailable, AddCopyOutcome.Unavailable),
-        };
-        var koha = new FakeTitleGateways();
-        var (method, path, body, operation) = route switch
-        {
-            "material types" => (HttpMethod.Get, "/api/v1/material-types", null, "titles.list_material_types"),
-            "languages" => (HttpMethod.Get, "/api/v1/languages", null, "titles.list_languages"),
-            "add title" => (HttpMethod.Post, "/api/v1/titles", """{"title":"x","materialTypeId":"BK","noIsbn":true}""", "titles.add"),
-            "get title" => (HttpMethod.Get, "/api/v1/titles/42", null, "titles.get"),
-            _ => (HttpMethod.Post, "/api/v1/titles/42/copies", """{"barcode":"B1"}""", "titles.add_copy"),
-        };
-        koha.MaterialTypes = route == "material types" ? ListGatewayResult<CatalogueValue>.Failed(list) : koha.MaterialTypes;
-        koha.Languages = route == "languages" ? ListGatewayResult<CatalogueValue>.Failed(list) : koha.Languages;
-        koha.AddTitleResult = AddTitleGatewayResult.Failed(addTitle);
-        koha.GetTitleResult = GetTitleGatewayResult.Failed(getTitle);
-        koha.AddCopyResult = AddCopyGatewayResult.Failed(addCopy);
-        await using var factory = HostWith(koha);
-
-        using var response = await SendAsync(factory, method, path, body, body is null ? null : "application/json");
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains(operation, StringComparison.Ordinal));
     }
 
     [Fact]

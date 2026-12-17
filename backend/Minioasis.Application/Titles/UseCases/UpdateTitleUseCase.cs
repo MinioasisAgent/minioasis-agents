@@ -1,12 +1,10 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 
@@ -47,38 +45,26 @@ public sealed class UpdateTitleUseCase(
         }
 
         var materialTypeList = await materialTypes.ListMaterialTypesAsync(cancellationToken);
-        if (!materialTypeList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(materialTypeList.Outcome));
-        }
-
         var languageList = await languages.ListLanguagesAsync(cancellationToken);
-        if (!languageList.IsListed)
+        var record = await titles.ReadTitleRecordAsync(titleId, cancellationToken);
+        if (record is null)
         {
-            return Failure(ListRules.ErrorOf(languageList.Outcome));
+            return Failure(TitleErrorDefinitions.NotFound, TitleRules.IdentifierMetadata(titleId));
         }
 
-        var read = await titles.ReadTitleRecordAsync(titleId, cancellationToken);
-        if (!read.IsFound)
-        {
-            return read.Outcome == GetTitleOutcome.NotFound
-                ? Failure(TitleErrorDefinitions.NotFound, TitleRules.IdentifierMetadata(titleId))
-                : Failure(ErrorOf(read.Outcome));
-        }
-
-        var current = read.Record.Fields;
+        var current = record.Fields;
         if (title is null && !NewTitle.TryCreate(request.Fields, current.Binding, out title, out invalid))
         {
             return Failure(invalid);
         }
 
-        if (!IsListedOrKept(materialTypeList.Entries, title.MaterialTypeId, [current.MaterialTypeId]))
+        if (!IsListedOrKept(materialTypeList, title.MaterialTypeId, [current.MaterialTypeId]))
         {
             return Failure(TitleErrorDefinitions.InvalidMaterialType);
         }
 
         // Brief 032, rule 2: each language is in the list, or is one that the record holds now.
-        if (title.LanguageIds.Any(languageId => !IsListedOrKept(languageList.Entries, languageId, current.LanguageIds)))
+        if (title.LanguageIds.Any(languageId => !IsListedOrKept(languageList, languageId, current.LanguageIds)))
         {
             return Failure(TitleErrorDefinitions.InvalidLanguage);
         }
@@ -90,29 +76,16 @@ public sealed class UpdateTitleUseCase(
             return Failure(refused);
         }
 
-        var saved = await titles.UpdateTitleAsync(titleId, read.Record, title, cancellationToken);
-        if (saved != UpdateTitleOutcome.Updated)
-        {
-            return Failure(ErrorOf(saved));
-        }
-
+        await titles.UpdateTitleAsync(titleId, record, title, cancellationToken);
         var copies = await titles.ListCopyMaterialTypesAsync(titleId, cancellationToken);
-        if (!copies.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(copies.Outcome));
-        }
 
-        // Rule 4: a failure stops the copies that remain. Saving again sets them, because every copy that differs is
-        // set, not only after a change of material type.
-        foreach (var copy in copies.Entries
+        // Rule 4: a failure stops the copies that remain and fails the request. Saving again sets them, because every
+        // copy that differs is set, not only after a change of material type.
+        foreach (var copy in copies
             .Where(copy => !string.Equals(copy.MaterialTypeId, title.MaterialTypeId, StringComparison.Ordinal))
             .OrderBy(copy => copy.CopyId))
         {
-            var set = await titles.SetCopyMaterialTypeAsync(titleId, copy.CopyId, title.MaterialTypeId, cancellationToken);
-            if (set != UpdateTitleOutcome.Updated)
-            {
-                return Failure(ErrorOf(set));
-            }
+            await titles.SetCopyMaterialTypeAsync(titleId, copy.CopyId, title.MaterialTypeId, cancellationToken);
         }
 
         return ApplicationResult<TitleChangedResponse>.Success(new TitleChangedResponse(titleId.ToString()));
@@ -127,22 +100,6 @@ public sealed class UpdateTitleUseCase(
     private static bool IsListedOrKept(IEnumerable<CatalogueValue> values, string code, IEnumerable<string?> kept) =>
         kept.Any(held => TitleRules.IsHeld(code, held))
         || values.Any(value => string.Equals(value.Code, code, StringComparison.Ordinal));
-
-    private static ApplicationErrorDefinition ErrorOf(GetTitleOutcome outcome) => outcome switch
-    {
-        GetTitleOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        GetTitleOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        GetTitleOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
-        _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
-    };
-
-    private static ApplicationErrorDefinition ErrorOf(UpdateTitleOutcome outcome) => outcome switch
-    {
-        UpdateTitleOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        UpdateTitleOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        UpdateTitleOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
-        _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
-    };
 
     private static ApplicationResult<TitleChangedResponse> Failure(ApplicationErrorDefinition definition) =>
         Failure(definition, TitleRules.NoMetadata);

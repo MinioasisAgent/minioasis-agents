@@ -1,5 +1,5 @@
 using Minioasis.Application.Reservations.Models;
-using Minioasis.Application.Reservations.Outcomes;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Reservations.Abstractions;
 
@@ -9,9 +9,10 @@ namespace Minioasis.Application.Reservations.Abstractions;
 public interface ICancelReservationGateway
 {
     /// <summary>
-    /// Asks the library system once to delete the reservation, and returns what happened (brief 023, part 3, rule 7).
-    /// The library system checks no ownership, so the caller must have checked it. The write is never repeated
-    /// (EX-010). Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Asks the library system once to delete the reservation, and returns whether it deleted it; false means that the
+    /// library system holds no such reservation (brief 023, part 3, rule 7). The library system checks no ownership, so
+    /// the caller must have checked it. The write is never repeated (EX-010). A failure of Koha is thrown as
+    /// <see cref="KohaFailedException"/>, and cancellation by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<CancelReservationOutcome> CancelReservationAsync(ReservationId reservationId, CancellationToken cancellationToken);
+    Task<bool> CancelReservationAsync(ReservationId reservationId, CancellationToken cancellationToken);
 }

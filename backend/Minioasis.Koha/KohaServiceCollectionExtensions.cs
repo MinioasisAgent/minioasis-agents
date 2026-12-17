@@ -58,6 +58,7 @@ public static class KohaServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<KohaAccessTokenProvider>();
+        services.AddTransient<KohaFailureHandler>();
         services.AddTransient<KohaDeadlineHandler>();
         services.AddTransient<KohaBearerHandler>();
         services.AddTransient<KohaCharsetCorrectionHandler>();
@@ -72,6 +73,7 @@ public static class KohaServiceCollectionExtensions
 
         services.AddHttpClient(KohaClientNames.Api)
             .ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler)
+            .AddHttpMessageHandler<KohaFailureHandler>()
             .AddHttpMessageHandler<KohaDeadlineHandler>()
             .AddHttpMessageHandler<KohaBearerHandler>()
             .AddHttpMessageHandler<KohaCharsetCorrectionHandler>();

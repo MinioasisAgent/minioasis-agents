@@ -2,13 +2,11 @@ using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Errors;
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
@@ -45,62 +43,29 @@ public sealed class ListPatronLoansUseCase(
         }
 
         var patron = await patronGateway.GetPatronAsync(patronId, cancellationToken);
-        if (!patron.IsFound)
+        if (patron is null)
         {
-            return patron.Outcome switch
-            {
-                GetPatronOutcome.NotFound => PatronNotFound(patronId),
-                GetPatronOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, NoMetadata),
-                GetPatronOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, NoMetadata),
-                GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, NoMetadata),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
-            };
+            return PatronNotFound(patronId);
         }
 
-        int? renewalsAllowed = null;
-        if (patron.Patron.PatronTypeId is { } patronTypeCode)
-        {
-            var renewals = await renewalsGateway.GetRenewalsAllowedAsync(patronTypeCode, cancellationToken);
-            if (!renewals.IsRead)
-            {
-                return renewals.Outcome switch
-                {
-                    GetRenewalsAllowedOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, NoMetadata),
-                    GetRenewalsAllowedOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, NoMetadata),
-                    GetRenewalsAllowedOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, NoMetadata),
-                    _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {renewals.Outcome}."),
-                };
-            }
+        var renewalsAllowed = patron.PatronTypeId is { } patronTypeCode
+            ? await renewalsGateway.GetRenewalsAllowedAsync(patronTypeCode, cancellationToken)
+            : null;
 
-            renewalsAllowed = renewals.RenewalsAllowed;
+        var loans = await loansGateway.ListPatronLoansAsync(patronId, cancellationToken);
+        if (loans is null)
+        {
+            return PatronNotFound(patronId);
         }
 
-        var result = await loansGateway.ListPatronLoansAsync(patronId, cancellationToken);
-        if (result.IsListed)
-        {
-            var now = timeProvider.GetUtcNow();
-            var (lost, error) = await lostLoans.ReadAsync(
-                patronId,
-                [.. result.Loans.Where(loan => loan.Price > 0 && LoanRules.IsOverdue(loan, now)).Select(loan => (loan.LoanId.Value, loan.Price))],
-                cancellationToken);
-            if (error is not null)
-            {
-                return Failure(error, NoMetadata);
-            }
-
-            return ApplicationResult<PatronLoansResponse>.Success(new PatronLoansResponse(
-                [.. LoanRules.Ordered(result.Loans).Select(loan => LoanRules.ToResponse(loan, now, lost!.Contains(loan.LoanId.Value)))],
-                renewalsAllowed));
-        }
-
-        return result.Outcome switch
-        {
-            ListPatronLoansOutcome.PatronNotFound => PatronNotFound(patronId),
-            ListPatronLoansOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, NoMetadata),
-            ListPatronLoansOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, NoMetadata),
-            ListPatronLoansOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, NoMetadata),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
-        };
+        var now = timeProvider.GetUtcNow();
+        var lost = await lostLoans.ReadAsync(
+            patronId,
+            [.. loans.Where(loan => loan.Price > 0 && LoanRules.IsOverdue(loan, now)).Select(loan => (loan.LoanId.Value, loan.Price))],
+            cancellationToken);
+        return ApplicationResult<PatronLoansResponse>.Success(new PatronLoansResponse(
+            [.. LoanRules.Ordered(loans).Select(loan => LoanRules.ToResponse(loan, now, lost.Contains(loan.LoanId.Value)))],
+            renewalsAllowed));
     }
 
     private static ApplicationResult<PatronLoansResponse> PatronNotFound(PatronId patronId) =>

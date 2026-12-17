@@ -2,11 +2,10 @@ using Minioasis.Application.History.Errors;
 using Minioasis.Application.History.Models;
 using Minioasis.Application.History.Requests;
 using Minioasis.Application.History.Responses;
-using Minioasis.Application.History.Results;
 using Minioasis.Application.History.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.History.TestDoubles;
 using Xunit;
@@ -23,7 +22,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(57,
+            Log = new ListedPage<LoggedEvent>(57,
             [
                 new LoggedEvent(At("2026-12-13T15:02:11+08:00"), HistoryEventKind.Returned, CopyNumber: 7, PatronNumber: 51),
                 new LoggedEvent(At("2026-12-13T14:40:00+08:00"), HistoryEventKind.TitleRemoved, RemovedTitle: "Old Atlas"),
@@ -132,7 +131,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(31,
+            Log = new ListedPage<LoggedEvent>(31,
             [
                 new LoggedEvent(At("2026-12-13T14:00:00+08:00"), HistoryEventKind.CheckedOut, CopyNumber: 7),
                 new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.Returned, CopyNumber: 7),
@@ -255,7 +254,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(2,
+            Log = new ListedPage<LoggedEvent>(2,
             [
                 new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.CopyRemoved, CopyNumber: 7, TitleNumber: 42, RemovedBarcode: "B7"),
                 new LoggedEvent(At("2026-12-13T14:00:00+08:00"), HistoryEventKind.CopyRemoved, CopyNumber: 8, TitleNumber: 43, RemovedBarcode: "B8"),
@@ -278,7 +277,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(1,
+            Log = new ListedPage<LoggedEvent>(1,
                 [new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.TitleRemoved, RemovedTitle: "Old Atlas")]),
         };
 
@@ -294,7 +293,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(6,
+            Log = new ListedPage<LoggedEvent>(6,
             [
                 new LoggedEvent(At("2026-12-13T16:00:00+08:00"), HistoryEventKind.MarkedFound, CopyNumber: 7),
                 new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.MarkedLost, CopyNumber: 7),
@@ -329,7 +328,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(3,
+            Log = new ListedPage<LoggedEvent>(3,
             [
                 new LoggedEvent(At("2026-12-13T16:00:00+08:00"), HistoryEventKind.Returned, CopyNumber: 7, PatronNumber: 51),
                 new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.Renewed, CopyNumber: 7, PatronNumber: 51),
@@ -359,7 +358,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(1,
+            Log = new ListedPage<LoggedEvent>(1,
                 [new LoggedEvent(At("2026-12-13T16:00:00+08:00"), HistoryEventKind.CheckedOut, CopyNumber: 7, PatronNumber: 51)]),
         };
         koha.Patrons.Add(new HistoryPerson(51, null, firstName, lastName));
@@ -374,7 +373,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(1,
+            Log = new ListedPage<LoggedEvent>(1,
                 [new LoggedEvent(At("2026-12-13T16:00:00+08:00"), HistoryEventKind.CheckedOut, CopyNumber: 7, PatronNumber: 51)]),
         };
 
@@ -386,7 +385,7 @@ public sealed class SearchHistoryUseCaseTests
     [Fact]
     public async Task A_page_past_the_end_has_no_events_and_kohas_total_and_reads_nothing_else()
     {
-        var koha = new FakeHistoryGateway { Log = HistoryLogGatewayResult.Listed(12, []) };
+        var koha = new FakeHistoryGateway { Log = new ListedPage<LoggedEvent>(12, []) };
 
         var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, 5, 20));
 
@@ -394,46 +393,11 @@ public sealed class SearchHistoryUseCaseTests
         Assert.Equal(["log"], koha.Calls);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Each_failure_to_read_the_log_is_the_error_of_brief_001(ListOutcome outcome, string code)
-    {
-        var koha = new FakeHistoryGateway { Log = HistoryLogGatewayResult.Failed(outcome) };
-
-        var result = await ExecuteAsync(koha);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("history.search", result.Error.Operation);
-    }
-
-    [Theory]
-    [InlineData("copies", ListOutcome.Unavailable, "koha.unavailable")]
-    [InlineData("titles", ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData("patrons", ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    public async Task A_failed_read_of_the_records_returns_nothing_in_part(string read, ListOutcome outcome, string code)
-    {
-        var koha = new FakeHistoryGateway
-        {
-            Log = HistoryLogGatewayResult.Listed(1,
-                [new LoggedEvent(At("2026-12-13T16:00:00+08:00"), HistoryEventKind.CheckedOut, CopyNumber: 7, PatronNumber: 51)]),
-            FailingRead = read,
-            Failure = outcome,
-        };
-        koha.Copies.Add(new HistoryCopy(7, "B7", 42));
-
-        var result = await ExecuteAsync(koha);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("history.search", result.Error.Operation);
-    }
-
     private static FakeHistoryGateway WithOneReturn()
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(1,
+            Log = new ListedPage<LoggedEvent>(1,
                 [new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.Returned, CopyNumber: 7, PatronNumber: 51)]),
         };
         koha.Copies.Add(new HistoryCopy(7, "B7", 42));

@@ -1,21 +1,15 @@
-using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
-using Minioasis.Application.Memberships.Results;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Memberships.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -29,7 +23,7 @@ public sealed class GetPatronUseCaseTests
     [Fact]
     public async Task Behavior_21_returns_the_record_that_the_gateway_found()
     {
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record));
+        var gateway = new FakeGetPatronGateway(Record);
 
         var result = await UseCase(gateway).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
@@ -63,10 +57,10 @@ public sealed class GetPatronUseCaseTests
         SuspensionReason? reason,
         decimal owed)
     {
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record with
+        var gateway = new FakeGetPatronGateway(Record with
         {
             Expired = expired
-        }));
+        });
 
         var result = await UseCase(gateway, standing: PatronStandings.Of(balance, deposit)).ExecuteAsync(
             new GetPatronRequest("42"),
@@ -78,10 +72,10 @@ public sealed class GetPatronUseCaseTests
     [Fact]
     public async Task Rule_030_2_the_status_uses_the_balance_in_koha_not_the_charges_owed()
     {
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record));
+        var gateway = new FakeGetPatronGateway(Record);
         var accounts = new FakePatronAccountGateway();
         var standing = PatronStandings.Of(deposit: 50, accounts: accounts);
-        accounts.Account = FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(60m, 20m));
+        accounts.Account = FakePatronAccountGateway.AccountOf(60m, 20m);
 
         var result = await UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
@@ -96,7 +90,7 @@ public sealed class GetPatronUseCaseTests
             Expired = true,
             Termination = new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.RulesBroken)
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated));
+        var gateway = new FakeGetPatronGateway(terminated);
 
         var result = await UseCase(gateway, standing: PatronStandings.Of(80m)).ExecuteAsync(
             new GetPatronRequest("42"),
@@ -110,14 +104,12 @@ public sealed class GetPatronUseCaseTests
     [Fact]
     public async Task Rule_030_2_when_the_balance_cannot_be_read_nothing_is_returned_in_part()
     {
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record));
+        var gateway = new FakeGetPatronGateway(Record);
         var accounts = new FakePatronAccountGateway();
         var standing = PatronStandings.Of(accounts: accounts);
-        accounts.Account = FinesGatewayResult<PatronAccount>.Failed(FinesGatewayOutcome.Unavailable);
+        accounts.Failures["account"] = KohaFailure.Unavailable();
 
-        var result = await UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
-
-        Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
+        await Assert.ThrowsAsync<KohaFailedException>(() => UseCase(gateway, standing: standing).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -131,7 +123,7 @@ public sealed class GetPatronUseCaseTests
     [InlineData("")]
     public async Task Behavior_24_refuses_an_invalid_id_without_calling_koha(string? id)
     {
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Record));
+        var gateway = new FakeGetPatronGateway(Record);
 
         var result = await UseCase(gateway).ExecuteAsync(new GetPatronRequest(id), TestContext.Current.CancellationToken);
 
@@ -143,26 +135,12 @@ public sealed class GetPatronUseCaseTests
     [Fact]
     public async Task Behavior_23_reports_a_patron_that_koha_does_not_have_as_not_found_with_its_number()
     {
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound));
+        var gateway = new FakeGetPatronGateway((GetPatronResponse?)null);
 
         var result = await UseCase(gateway).ExecuteAsync(new GetPatronRequest("2147483647"), TestContext.Current.CancellationToken);
 
         Assert.Same(PatronErrorDefinitions.NotFound, result.Error!.Definition);
         Assert.Equal("2147483647", result.Error.Metadata["id"]);
-    }
-
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetPatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.Unavailable, "koha.unavailable")]
-    public async Task Behavior_24_each_failure_of_the_gateway_gives_its_error(GetPatronOutcome outcome, string code)
-    {
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Failed(outcome));
-
-        var result = await UseCase(gateway).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.get", result.Error.Operation);
     }
 
     private static readonly GetPatronResponse Switched = Record with { PatronTypeId = "M5", NextPatronTypeId = null, NextPatronTypeFrom = null };
@@ -175,7 +153,7 @@ public sealed class GetPatronUseCaseTests
             NextPatronTypeId = "M5",
             NextPatronTypeFrom = LibraryCalendars.Today
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(booked), GetPatronGatewayResult.Found(Switched));
+        var gateway = new FakeGetPatronGateway(booked, Switched);
         var memberships = Memberships(new StoredBooking(998, "M5", LibraryCalendars.Today));
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
@@ -199,7 +177,7 @@ public sealed class GetPatronUseCaseTests
             NextPatronTypeId = "M5",
             NextPatronTypeFrom = earlier
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(booked), GetPatronGatewayResult.Found(Switched));
+        var gateway = new FakeGetPatronGateway(booked, Switched);
         var memberships = Memberships(new StoredBooking(998, "M5", earlier));
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
@@ -219,7 +197,7 @@ public sealed class GetPatronUseCaseTests
             NextPatronTypeId = "M5",
             NextPatronTypeFrom = LibraryCalendars.Today.AddDays(1)
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(booked));
+        var gateway = new FakeGetPatronGateway(booked);
         var memberships = Memberships(new StoredBooking(998, "M5", LibraryCalendars.Today.AddDays(1)));
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
@@ -239,9 +217,9 @@ public sealed class GetPatronUseCaseTests
             NextPatronTypeId = "M5",
             NextPatronTypeFrom = LibraryCalendars.Today
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(booked));
+        var gateway = new FakeGetPatronGateway(booked);
         var memberships = Memberships(new StoredBooking(998, "M5", LibraryCalendars.Today));
-        memberships.UpdateOutcome = MembershipGatewayOutcome.Unavailable;
+        memberships.Failures["update"] = KohaFailure.Unavailable();
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
@@ -265,9 +243,9 @@ public sealed class GetPatronUseCaseTests
         {
             PatronTypeId = "M5"
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(booked), GetPatronGatewayResult.Found(stillBooked));
+        var gateway = new FakeGetPatronGateway(booked, stillBooked);
         var memberships = Memberships(new StoredBooking(998, "M5", LibraryCalendars.Today));
-        memberships.RemoveOutcome = MembershipGatewayOutcome.Unavailable;
+        memberships.Failures["remove"] = KohaFailure.Unavailable();
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
@@ -286,7 +264,7 @@ public sealed class GetPatronUseCaseTests
             NextPatronTypeId = "M5",
             NextPatronTypeFrom = LibraryCalendars.Today
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(booked), GetPatronGatewayResult.Failed(GetPatronOutcome.Unavailable));
+        var gateway = new FakeGetPatronGateway(booked) { FailingCalls = { [2] = KohaFailure.Unavailable() } };
         var memberships = Memberships(new StoredBooking(998, "M5", LibraryCalendars.Today));
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
@@ -305,8 +283,9 @@ public sealed class GetPatronUseCaseTests
             NextPatronTypeId = "M5",
             NextPatronTypeFrom = LibraryCalendars.Today
         };
-        var gateway = new FakeGetPatronGateway(GetPatronGatewayResult.Found(booked));
-        var memberships = new FakeMembershipGateway { Read = MembershipGatewayResult<StoredMembership>.Failed(MembershipGatewayOutcome.InvalidResponse) };
+        var gateway = new FakeGetPatronGateway(booked);
+        var memberships = new FakeMembershipGateway();
+        memberships.Failures["read"] = KohaFailure.Unavailable();
 
         var result = await UseCase(gateway, memberships).ExecuteAsync(new GetPatronRequest("42"), TestContext.Current.CancellationToken);
 
@@ -321,7 +300,7 @@ public sealed class GetPatronUseCaseTests
     private static FakeMembershipGateway Memberships(StoredBooking booking) =>
         new()
         {
-            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(new DateOnly(2027, 6, 29), "M3", booking))
+            Read = FakeMembershipGateway.Membership(new DateOnly(2027, 6, 29), "M3", booking)
         };
 
     private static GetPatronUseCase UseCase(

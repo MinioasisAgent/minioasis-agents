@@ -11,7 +11,7 @@ using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Results;
-using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Models;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -30,12 +30,12 @@ public sealed class ReservationEndpointsTests
     {
         var koha = new FakeReservationGateways
         {
-            PatronReservations = ListPatronReservationsGatewayResult.Listed(
+            PatronReservations =
             [
                 FakeReservationGateways.Reservation(38, priority: 2),
                 FakeReservationGateways.Reservation(37, status: "W", priority: 0, barcode: "MO-0001", lastDay: new DateOnly(2026, 12, 15)),
                 FakeReservationGateways.Reservation(39, status: "T", priority: 0),
-            ]),
+            ],
         };
         await using var factory = HostWith(koha);
 
@@ -83,7 +83,7 @@ public sealed class ReservationEndpointsTests
     {
         var koha = new FakeReservationGateways
         {
-            PatronReservations = ListPatronReservationsGatewayResult.Listed([FakeReservationGateways.Reservation(36)]),
+            PatronReservations = [FakeReservationGateways.Reservation(36)],
         };
         await using var factory = HostWith(koha);
 
@@ -99,7 +99,7 @@ public sealed class ReservationEndpointsTests
     {
         var koha = new FakeReservationGateways
         {
-            Ready = ListReadyReservationsGatewayResult.Listed(
+            Ready = new ListedPage<ReadyReservation>(
                 21,
                 [
                     new ReadyReservation(
@@ -224,7 +224,7 @@ public sealed class ReservationEndpointsTests
     [Fact]
     public async Task Rule_023_3_returns_404_title_not_found()
     {
-        await using var factory = HostWith(new FakeReservationGateways { Copies = ListTitleCopiesGatewayResult.Failed(ListTitleCopiesOutcome.TitleNotFound) });
+        await using var factory = HostWith(new FakeReservationGateways { Copies = null });
 
         using var response = await PlaceAsync(factory, "42", """{"titleId":"977"}""");
 
@@ -236,7 +236,7 @@ public sealed class ReservationEndpointsTests
     {
         var koha = new FakeReservationGateways
         {
-            PatronReservations = ListPatronReservationsGatewayResult.Listed([FakeReservationGateways.Reservation(36)]),
+            PatronReservations = [FakeReservationGateways.Reservation(36)],
         };
         await using var factory = HostWith(koha);
 
@@ -251,7 +251,7 @@ public sealed class ReservationEndpointsTests
     {
         var koha = new FakeReservationGateways
         {
-            PatronReservations = ListPatronReservationsGatewayResult.Listed([FakeReservationGateways.Reservation(36, status: "W", priority: 0)]),
+            PatronReservations = [FakeReservationGateways.Reservation(36, status: "W", priority: 0)],
         };
         await using var factory = HostWith(koha);
 
@@ -300,10 +300,10 @@ public sealed class ReservationEndpointsTests
     [Fact]
     public async Task Rules_023_3_and_4_return_409_for_no_copies_and_for_a_copy_on_the_shelf_without_a_write()
     {
-        var noCopies = new FakeReservationGateways { Copies = ListTitleCopiesGatewayResult.Listed(null, []) };
+        var noCopies = new FakeReservationGateways { Copies = new TitleCopies(null, []) };
         var onShelf = new FakeReservationGateways
         {
-            Copies = ListTitleCopiesGatewayResult.Listed(
+            Copies = new TitleCopies(
                 "The Little Prince",
                 [new TitleCopy(Minioasis.Application.Items.Models.ItemId.TryCreate(1010, out var item) ? item : throw new InvalidOperationException(), 0, 0, 0, CheckedOut: false)]),
         };
@@ -317,41 +317,6 @@ public sealed class ReservationEndpointsTests
         await ProblemAssert.HasShapeAsync(
             second, HttpStatusCode.Conflict, "reservations.copy_on_shelf", "Copy on the shelf", "A copy of this title is on the shelf. Lend that copy instead.");
         Assert.Equal(0, noCopies.Writes + onShelf.Writes);
-    }
-
-    [Theory]
-    [InlineData(PlaceReservationOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(PlaceReservationOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(PlaceReservationOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Rule_023_9_masks_each_koha_failure_of_the_reservation_and_logs_the_operation(PlaceReservationOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeReservationGateways { Placed = PlaceReservationGatewayResult.Failed(outcome) });
-
-        using var response = await PlaceAsync(factory, "42", """{"titleId":"977"}""");
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("reservations.place", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Rule_023_9_masks_a_koha_failure_of_each_other_route()
-    {
-        var koha = new FakeReservationGateways
-        {
-            PatronReservations = ListPatronReservationsGatewayResult.Failed(ListPatronReservationsOutcome.Unavailable),
-            Ready = ListReadyReservationsGatewayResult.Failed(ListOutcome.Unavailable),
-        };
-        await using var factory = HostWith(koha);
-        var client = factory.CreateStaffClient();
-
-        using var listed = await client.GetAsync("/api/v1/patrons/42/reservations", TestContext.Current.CancellationToken);
-        using var cancelled = await client.DeleteAsync("/api/v1/patrons/42/reservations/36", TestContext.Current.CancellationToken);
-        using var ready = await client.GetAsync("/api/v1/reservations/ready?page=1&pageSize=20", TestContext.Current.CancellationToken);
-
-        foreach (var response in new[] { listed, cancelled, ready })
-        {
-            await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
-        }
     }
 
     [Fact]

@@ -36,9 +36,6 @@ public sealed class DeleteTitleUseCase(IDeleteTitleGateway titles, IImageStorage
             {
                 DeleteTitleOutcome.NotFound => Failure(TitleErrorDefinitions.NotFound, TitleRules.IdentifierMetadata(titleId)),
                 DeleteTitleOutcome.HasCopies => Failure(TitleErrorDefinitions.HasCopies, TitleRules.NoMetadata),
-                DeleteTitleOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata),
-                DeleteTitleOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata),
-                DeleteTitleOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata),
                 _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {deleted}."),
             };
         }

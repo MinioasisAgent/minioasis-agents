@@ -3,7 +3,6 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Patrons.Abstractions;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Results;
@@ -43,13 +42,9 @@ public sealed class UndeferChargeUseCase(
 
         foreach (var deferral in (patron.Deferrals ?? []).Where(deferral => deferral.ChargeId == charge.Id))
         {
-            var removed = await marks.RemoveDeferralAsync(patronId, deferral, cancellationToken);
-            if (removed != PatronMarkOutcome.Done)
-            {
-                return DeferralChargeReader.Answer(removed, patronId, operation);
-            }
+            await marks.RemoveDeferralAsync(patronId, deferral, cancellationToken);
         }
 
-        return DeferralChargeReader.Answer(PatronMarkOutcome.Done, patronId, operation);
+        return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 }

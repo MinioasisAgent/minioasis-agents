@@ -1,24 +1,20 @@
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
-using Minioasis.Application.Loans.Outcomes;
-using Minioasis.Application.Loans.Results;
+using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -67,7 +63,7 @@ public sealed class TerminatePatronUseCaseTests
     public async Task Part_5_a_failed_payment_leaves_the_patron_terminated_and_says_that_the_payment_is_not_confirmed()
     {
         var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(12.5m, 0m) };
-        harness.Accounts.WriteOutcome = FinesGatewayOutcome.Unavailable;
+        harness.Accounts.FailWrites(KohaFailure.Unavailable());
 
         var result = await harness.ExecuteAsync("deposit_withdrawn", 12.5m);
 
@@ -79,11 +75,10 @@ public sealed class TerminatePatronUseCaseTests
     public async Task Part_5_a_failed_attribute_is_the_koha_error_and_no_payment_is_recorded()
     {
         var harness = new Harness { Account = FakePatronAccountGateway.AccountOf(12.5m, 0m) };
-        harness.Marks.AddOutcome = PatronMarkOutcome.Unavailable;
+        harness.Marks.AddFailure = KohaFailure.Unavailable();
 
-        var result = await harness.ExecuteAsync("deposit_withdrawn", 12.5m);
+        await Assert.ThrowsAsync<KohaFailedException>(() => harness.ExecuteAsync("deposit_withdrawn", 12.5m));
 
-        AssertError(result, KohaErrorDefinitions.Unavailable);
         Assert.Equal(["account"], harness.Accounts.Calls);
     }
 
@@ -101,7 +96,7 @@ public sealed class TerminatePatronUseCaseTests
     [Fact]
     public async Task Rule_6_a_patron_with_a_loan_is_refused_before_the_account_is_read()
     {
-        var harness = new Harness { Loans = ListPatronLoansGatewayResult.Listed([LoanRecords.Loan(7, "2026-12-01T10:00:00+08:00", "2026-12-15T23:59:00+08:00")]) };
+        var harness = new Harness { Loans = [LoanRecords.Loan(7, "2026-12-01T10:00:00+08:00", "2026-12-15T23:59:00+08:00")] };
 
         var result = await harness.ExecuteAsync("rules_broken", 5m);
 
@@ -113,7 +108,7 @@ public sealed class TerminatePatronUseCaseTests
     [Fact]
     public async Task Rule_6_a_patron_with_a_reservation_is_refused_without_a_write()
     {
-        var harness = new Harness { Reservations = ListPatronReservationsGatewayResult.Listed([ReservationRecords.Reservation(3)]) };
+        var harness = new Harness { Reservations = [ReservationRecords.Reservation(3)] };
 
         var result = await harness.ExecuteAsync("deposit_withdrawn", 5m);
 
@@ -124,11 +119,10 @@ public sealed class TerminatePatronUseCaseTests
     [Fact]
     public async Task A_failed_read_of_the_loans_is_the_koha_error_without_a_write()
     {
-        var harness = new Harness { Loans = ListPatronLoansGatewayResult.Failed(ListPatronLoansOutcome.Unavailable) };
+        var harness = new Harness { LoansFailure = KohaFailure.Unavailable() };
 
-        var result = await harness.ExecuteAsync("deposit_withdrawn", 5m);
+        await Assert.ThrowsAsync<KohaFailedException>(() => harness.ExecuteAsync("deposit_withdrawn", 5m));
 
-        AssertError(result, KohaErrorDefinitions.Unavailable);
         AssertNothingWritten(harness);
     }
 
@@ -218,11 +212,10 @@ public sealed class TerminatePatronUseCaseTests
     public async Task A_failed_read_of_the_account_is_the_koha_error_without_a_write()
     {
         var harness = new Harness();
-        harness.Accounts.Account = FinesGatewayResult<PatronAccount>.Failed(FinesGatewayOutcome.Unavailable);
+        harness.Accounts.Failures["account"] = KohaFailure.Unavailable();
 
-        var result = await harness.ExecuteAsync("rules_broken", 0m);
+        await Assert.ThrowsAsync<KohaFailedException>(() => harness.ExecuteAsync("rules_broken", 0m));
 
-        AssertError(result, KohaErrorDefinitions.Unavailable);
         AssertNothingWritten(harness);
     }
 
@@ -253,9 +246,14 @@ public sealed class TerminatePatronUseCaseTests
 
         public string Category { get; init; } = "M3";
 
-        public ListPatronLoansGatewayResult Loans { get; init; } = ListPatronLoansGatewayResult.Listed([]);
+        public IReadOnlyList<CurrentLoan>? Loans { get; init; } = [];
 
-        public ListPatronReservationsGatewayResult Reservations { get; init; } = ListPatronReservationsGatewayResult.Listed([]);
+        public KohaFailedException? LoansFailure
+        {
+            get; init;
+        }
+
+        public IReadOnlyList<StoredReservation>? Reservations { get; init; } = [];
 
         public FakePatronAccountGateway Accounts { get; } = new();
 
@@ -267,15 +265,15 @@ public sealed class TerminatePatronUseCaseTests
         {
             if (Account is not null)
             {
-                Accounts.Account = FinesGatewayResult<PatronAccount>.Read(Account);
+                Accounts.Account = Account;
             }
 
-            Patron = new FakeGetPatronGateway(GetPatronGatewayResult.Found(new GetPatronResponse(
+            Patron = new FakeGetPatronGateway(new GetPatronResponse(
                 "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", Category, PatronGender.Female,
-                null, null, null, null, null, null, null, null, null, null, Expired: false, Termination: Termination)));
+                null, null, null, null, null, null, null, null, null, null, Expired: false, Termination: Termination));
             var useCase = new TerminatePatronUseCase(
                 new FinesPatronReader(Patron, FinesPatrons.Categories()),
-                new FakeListPatronLoansGateway(Loans),
+                new FakeListPatronLoansGateway(Loans) { Failure = LoansFailure },
                 new FakeListPatronReservationsGateway(Reservations),
                 Accounts,
                 Marks,

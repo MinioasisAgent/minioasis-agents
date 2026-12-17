@@ -1,6 +1,6 @@
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Koha.Tests.Loans.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -23,8 +23,8 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
 
-        Assert.Equal((5m, 0.5m, 4.5m), (result.Value!.Owed, result.Value.UnappliedCredit, result.Value.Balance));
-        Assert.Empty(result.Value.OwedCharges);
+        Assert.Equal((5m, 0.5m, 4.5m), (result.Owed, result.UnappliedCredit, result.Balance));
+        Assert.Empty(result.OwedCharges);
         Assert.Equal(new Uri("https://koha.test/api/v1/patrons/42/account"), Assert.Single(host.Api.Requests).Uri);
     }
 
@@ -42,7 +42,7 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
 
-        Assert.Equal([new OwedCharge(153, 4.5m, "UNRETURNED", 71), new OwedCharge(154, 1.5m, null, null)], result.Value!.OwedCharges);
+        Assert.Equal([new OwedCharge(153, 4.5m, "UNRETURNED", 71), new OwedCharge(154, 1.5m, null, null)], result.OwedCharges);
     }
 
     [Theory]
@@ -53,9 +53,9 @@ public sealed class KohaPatronAccountAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token));
 
-        Assert.Equal(FinesGatewayOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Fact]
@@ -71,13 +71,12 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(2, 4), Token);
 
-        Assert.Equal(FinesGatewayOutcome.Done, result.Outcome);
-        Assert.Equal(31, result.Value!.Total);
-        Assert.Equal([166, 167, 168, 169], result.Value.Entries.Select(charge => charge.Id));
-        var first = result.Value.Entries[0];
+        Assert.Equal(31, result.Total);
+        Assert.Equal([166, 167, 168, 169], result.Entries.Select(charge => charge.Id));
+        var first = result.Entries[0];
         Assert.Equal(("OVERDUE", 232, "The Little Prince", "MO-0001", 1.5m, 1.5m), (first.DebitType, first.ItemId, first.Title, first.Barcode, first.Amount, first.Owed));
         Assert.Equal(TimeSpan.FromHours(8), first.Date.Offset);
-        Assert.Equal((300, (string?)null, (string?)null), (result.Value.Entries[1].ItemId, result.Value.Entries[1].Title, result.Value.Entries[1].Barcode));
+        Assert.Equal((300, (string?)null, (string?)null), (result.Entries[1].ItemId, result.Entries[1].Title, result.Entries[1].Barcode));
 
         Assert.Equal(2, host.Api.Requests.Count);
         Assert.Equal(
@@ -100,7 +99,7 @@ public sealed class KohaPatronAccountAdapterTests
 
         Assert.Equal(
             [(166, 4m, "UNRETURNED", 71), (167, 2m, (string?)null, (int?)null)],
-            result.Value!.Select(charge => (charge.Id, charge.Owed, charge.Status, charge.CheckoutId)));
+            result.Select(charge => (charge.Id, charge.Owed, charge.Status, charge.CheckoutId)));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/patrons/42/account/debits", request.Uri.AbsolutePath);
         Assert.Equal("""{"amount_outstanding":{">":0}}""", System.Web.HttpUtility.ParseQueryString(request.Uri.Query)["q"]);
@@ -115,7 +114,7 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ListUnreturnedFinesAsync(KohaLoans.Patron(42), Token);
 
-        var fine = Assert.Single(result.Value!);
+        var fine = Assert.Single(result);
         Assert.Equal((4m, 71), (fine.Amount, fine.CheckoutId));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/patrons/42/account/debits", request.Uri.AbsolutePath);
@@ -130,9 +129,9 @@ public sealed class KohaPatronAccountAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await Gateway(host).ListOwedChargesAsync(KohaLoans.Patron(42), Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).ListOwedChargesAsync(KohaLoans.Patron(42), Token));
 
-        Assert.Equal(FinesGatewayOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Fact]
@@ -140,9 +139,9 @@ public sealed class KohaPatronAccountAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, "{}")));
 
-        var result = await Gateway(host).ListUnreturnedFinesAsync(KohaLoans.Patron(42), Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).ListUnreturnedFinesAsync(KohaLoans.Patron(42), Token));
 
-        Assert.Equal(FinesGatewayOutcome.Unavailable, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
     }
 
     [Fact]
@@ -152,7 +151,7 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token);
 
-        Assert.Empty(result.Value!.Entries);
+        Assert.Empty(result.Entries);
         Assert.Single(host.Api.Requests);
     }
 
@@ -165,7 +164,7 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ListCreditsAsync(KohaLoans.Patron(42), Page(1, 20), Token);
 
-        var credit = Assert.Single(result.Value!.Entries);
+        var credit = Assert.Single(result.Entries);
         Assert.Equal((170, "WRITEOFF", 1.25m), (credit.Id, credit.CreditType, credit.Amount));
         Assert.Equal(
             "https://koha.test/api/v1/patrons/42/account/credits?_page=1&_per_page=20&_order_by=-date,-account_line_id",
@@ -190,9 +189,9 @@ public sealed class KohaPatronAccountAdapterTests
             return total is { } count ? WithTotal(response, count) : response;
         }));
 
-        var result = await Gateway(host).ListCreditsAsync(KohaLoans.Patron(42), Page(1, 20), Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).ListCreditsAsync(KohaLoans.Patron(42), Page(1, 20), Token));
 
-        Assert.True(result.Outcome == FinesGatewayOutcome.InvalidResponse, name);
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, name);
     }
 
     [Fact]
@@ -203,7 +202,7 @@ public sealed class KohaPatronAccountAdapterTests
 
         var result = await Gateway(host).ReadChargeAsync(KohaLoans.Patron(42), Charge(153), Token);
 
-        Assert.Equal(FinesGatewayOutcome.ChargeNotFound, result.Outcome);
+        Assert.Null(result);
         Assert.Equal(new Uri("https://koha.test/api/v1/patrons/42/account/debits/153"), Assert.Single(host.Api.Requests).Uri);
     }
 
@@ -212,9 +211,8 @@ public sealed class KohaPatronAccountAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
 
-        var outcome = await Gateway(host).PayAsync(KohaLoans.Patron(42), 5.5m, Token);
+        await Gateway(host).PayAsync(KohaLoans.Patron(42), 5.5m, Token);
 
-        Assert.Equal(FinesGatewayOutcome.Done, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Post, "https://koha.test/api/v1/patrons/42/account/credits"), (request.Method, request.Uri.AbsoluteUri));
         Assert.True(
@@ -227,9 +225,8 @@ public sealed class KohaPatronAccountAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
 
-        var outcome = await Gateway(host).PayChargesAsync(KohaLoans.Patron(42), 5.5m, [153, 154], Token);
+        await Gateway(host).PayChargesAsync(KohaLoans.Patron(42), 5.5m, [153, 154], Token);
 
-        Assert.Equal(FinesGatewayOutcome.Done, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Post, "https://koha.test/api/v1/patrons/42/account/credits"), (request.Method, request.Uri.AbsoluteUri));
         Assert.True(
@@ -244,9 +241,8 @@ public sealed class KohaPatronAccountAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
 
-        var outcome = await Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1.25m, Token);
+        await Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1.25m, Token);
 
-        Assert.Equal(FinesGatewayOutcome.Done, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.True(
             JsonNode.DeepEquals(
@@ -256,29 +252,27 @@ public sealed class KohaPatronAccountAdapterTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, FinesGatewayOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.BadRequest, FinesGatewayOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.Forbidden, FinesGatewayOutcome.AuthenticationFailed)]
-    public async Task A_failed_write_is_translated_and_is_not_sent_again(HttpStatusCode status, FinesGatewayOutcome expected)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task A_failed_write_is_translated_and_is_not_sent_again(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var outcome = await Gateway(host).PayAsync(KohaLoans.Patron(42), 5m, Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).PayAsync(KohaLoans.Patron(42), 5m, Token));
 
-        Assert.Equal(expected, outcome);
+        Assert.Equal(code, failure.Failure.Code);
         Assert.Single(host.Api.Requests);
     }
 
     [Fact]
-    public async Task Koha_that_cannot_be_reached_is_unavailable_for_a_read_and_a_write()
+    public async Task Koha_that_cannot_be_reached_is_unavailable_and_the_write_is_not_sent_again()
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        var read = await Gateway(host).ReadAccountAsync(KohaLoans.Patron(42), Token);
-        var write = await Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1m, Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).WaiveAsync(KohaLoans.Patron(42), Charge(153), 1m, Token));
 
-        Assert.Equal(FinesGatewayOutcome.Unavailable, read.Outcome);
-        Assert.Equal(FinesGatewayOutcome.Unavailable, write);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
+        Assert.Single(host.Api.Requests);
     }
 
     [Fact]
@@ -294,7 +288,7 @@ public sealed class KohaPatronAccountAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(FinesGatewayOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, Token));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, Token))).Failure);
         Assert.Single(host.Api.Requests);
     }
 

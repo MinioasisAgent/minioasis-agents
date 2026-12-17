@@ -1,4 +1,5 @@
-using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 
 namespace Minioasis.Application.Reservations.Abstractions;
@@ -10,8 +11,8 @@ public interface IListReadyReservationsGateway
 {
     /// <summary>
     /// Returns the books ready for pickup of <paramref name="page"/>, earliest last day first, in the library system's
-    /// order, and the number of all of them, or the outcome that prevented it (brief 023, part 2, step 7; EX-014).
-    /// Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// order, and the number of all of them (brief 023, part 2, step 7; EX-014). A failure of Koha is thrown as
+    /// <see cref="KohaFailedException"/>, and cancellation by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListReadyReservationsGatewayResult> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken);
+    Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken);
 }

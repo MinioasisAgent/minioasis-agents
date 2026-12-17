@@ -1,6 +1,6 @@
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Patrons.Abstractions;
 
@@ -11,15 +11,17 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IUpdatePatronGateway
 {
     /// <summary>
-    /// Returns what the edit needs of the patron's stored record, or the outcome that prevented it. Cancellation by the
-    /// caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns what the edit needs of the patron's stored record, or <c>null</c> when the library system holds no such
+    /// patron. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<StoredPatronGatewayResult> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken);
+    Task<StoredPatron?> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Replaces the patron's record with <paramref name="details"/>, and sends the library, the category, both dates,
     /// the group, and every attribute other than the IC back as <paramref name="stored"/> holds them (brief 028, rule
-    /// 4). Returns the outcome. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// 4). Returns the outcome. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by
+    /// the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<UpdatePatronOutcome> UpdatePatronAsync(
         PatronId patronId,

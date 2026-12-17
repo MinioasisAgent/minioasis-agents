@@ -6,9 +6,7 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.History.Abstractions;
 using Minioasis.Application.History.Models;
-using Minioasis.Application.History.Results;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Models;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -29,7 +27,7 @@ public sealed class HistoryEndpointsTests
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(
+            Log = new ListedPage<LoggedEvent>(
                 9,
                 [
                     new LoggedEvent(At("2026-12-13T15:02:11+08:00"), HistoryEventKind.Returned, CopyNumber: 7, PatronNumber: 51),
@@ -42,9 +40,9 @@ public sealed class HistoryEndpointsTests
                     new LoggedEvent(At("2026-12-13T14:55:00+08:00"), HistoryEventKind.CopyRemoved, CopyNumber: 8, TitleNumber: 43, RemovedBarcode: "B8"),
                     new LoggedEvent(At("2026-12-13T14:40:00+08:00"), HistoryEventKind.TitleRemoved, RemovedTitle: "Old Atlas"),
                 ]),
-            Copies = ListGatewayResult<HistoryCopy>.Listed([new HistoryCopy(7, "B000123", 42)]),
-            Titles = ListGatewayResult<HistoryTitle>.Listed([new HistoryTitle(42, "The Little Prince")]),
-            Patrons = ListGatewayResult<HistoryPerson>.Listed([new HistoryPerson(51, "123", "Mei Ling", "Tan")]),
+            Copies = [new HistoryCopy(7, "B000123", 42)],
+            Titles = [new HistoryTitle(42, "The Little Prince")],
+            Patrons = [new HistoryPerson(51, "123", "Mei Ling", "Tan")],
         };
         await using var factory = HostWith(koha);
 
@@ -193,37 +191,13 @@ public sealed class HistoryEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_koha_failure_of_the_log_or_of_a_record_read_and_logs_the_operation(ListOutcome outcome, HttpStatusCode status)
-    {
-        var logFails = new FakeHistoryGateway { Log = HistoryLogGatewayResult.Failed(outcome) };
-        var patronsFail = new FakeHistoryGateway
-        {
-            Log = HistoryLogGatewayResult.Listed(1, [new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.Returned, PatronNumber: 51)]),
-            Patrons = ListGatewayResult<HistoryPerson>.Failed(outcome),
-        };
-        await using var log = HostWith(logFails);
-        await using var patrons = HostWith(patronsFail);
-
-        foreach (var factory in new[] { log, patrons })
-        {
-            using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""");
-
-            await ProblemAssert.IsMaskedAsync(response, status);
-            Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("history.search", StringComparison.Ordinal));
-        }
-    }
-
     [Fact]
     public async Task Part_034_3_logs_no_patron_name_or_card_number()
     {
         var koha = new FakeHistoryGateway
         {
-            Log = HistoryLogGatewayResult.Listed(1, [new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.Returned, PatronNumber: 51)]),
-            Patrons = ListGatewayResult<HistoryPerson>.Listed([new HistoryPerson(51, "9871", "Zhi Hao", "Wang")]),
+            Log = new ListedPage<LoggedEvent>(1, [new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.Returned, PatronNumber: 51)]),
+            Patrons = [new HistoryPerson(51, "9871", "Zhi Hao", "Wang")],
         };
         await using var factory = HostWith(koha);
 

@@ -6,10 +6,7 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -58,14 +55,14 @@ public sealed class PatronTypeEndpointsTests
     {
         var koha = new FakePatronTypeGateways
         {
-            Categories = ListGatewayResult<PatronCategory>.Listed(
+            Categories =
             [
                 new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
                 new PatronCategory("FREE", "Free patron", 0m, IsStaff: false),
                 new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
-            ]),
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+            ],
+            Rules =
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))],
         };
         await using var factory = HostWith(koha);
 
@@ -81,35 +78,6 @@ public sealed class PatronTypeEndpointsTests
             """,
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(["categories", "rules"], koha.Calls);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_004_03_masks_each_failure_of_the_rules_and_returns_no_list(ListOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakePatronTypeGateways { Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(outcome) });
-
-        using var response = await factory.CreateStaffClient().GetAsync(PatronTypesRoute, Cancellation);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        AssertLoggedFailureOf(factory, "patrons.list_types");
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_004_03_masks_a_failure_of_the_categories_and_does_not_read_the_rules(ListOutcome outcome, HttpStatusCode status)
-    {
-        var koha = new FakePatronTypeGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-        await using var factory = HostWith(koha);
-
-        using var response = await factory.CreateStaffClient().GetAsync(PatronTypesRoute, Cancellation);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Equal(["categories"], koha.Calls);
     }
 
     // ---- Add ----
@@ -490,51 +458,6 @@ public sealed class PatronTypeEndpointsTests
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
-    [Theory]
-    [InlineData("read", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("read", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("read", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("create", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("create", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("create", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("rules", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("rules", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("rules", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    public async Task Behavior_004_10_masks_each_koha_failure_of_an_add_and_logs_the_operation(
-        string step,
-        HttpStatusCode status,
-        PatronTypeWriteOutcome outcome)
-    {
-        var koha = new FakePatronTypeGateways();
-        switch (step)
-        {
-            case "read":
-                koha.Categories = ListGatewayResult<PatronCategory>.Failed(ListOutcomeOf(outcome));
-                break;
-            case "create":
-                koha.Created = outcome;
-                break;
-            default:
-                koha.Set = outcome;
-                break;
-        }
-
-        await using var factory = HostWith(koha);
-
-        using var response = await PostAsync(factory, ValidAddBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        AssertLoggedFailureOf(factory, "patron_types.add");
-        Assert.Equal(
-            step switch
-            {
-                "read" => ["categories"],
-                "create" => ["categories", "create 3BOOKPATRO"],
-                _ => ["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"],
-            },
-            koha.Calls);
-    }
-
     // ---- Change ----
 
     [Fact]
@@ -717,58 +640,14 @@ public sealed class PatronTypeEndpointsTests
         Assert.Empty(koha.Calls);
     }
 
-    [Theory]
-    [InlineData("read", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("read", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("read", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("read rules", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("read rules", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("read rules", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("write", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("write", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("write", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    public async Task Behavior_004_15_masks_each_koha_failure_of_a_change_and_logs_the_operation(
-        string step,
-        HttpStatusCode status,
-        PatronTypeWriteOutcome outcome)
-    {
-        var koha = new FakePatronTypeGateways();
-        switch (step)
-        {
-            case "read":
-                koha.Categories = ListGatewayResult<PatronCategory>.Failed(ListOutcomeOf(outcome));
-                break;
-            case "read rules":
-                koha.Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(ListOutcomeOf(outcome));
-                break;
-            default:
-                koha.Set = outcome;
-                break;
-        }
-
-        await using var factory = HostWith(koha);
-
-        using var response = await PutAsync(factory, GoldLimitsRoute, ValidLimitsBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        AssertLoggedFailureOf(factory, "patron_types.set_limits");
-        string[] expected = step switch
-        {
-            "read" => ["categories"],
-            "read rules" => ["categories", "rules"],
-            _ => ["categories", "rules", "set GOLD"],
-        };
-        Assert.Equal(expected, koha.Calls);
-    }
-
     /// <summary>Rule 6 of brief 028: Koha holds 0.50 for GOLD, so a fine of 1.25 is refused and nothing is written.</summary>
     [Fact]
     public async Task Rule_028_6_returns_409_fine_fixed_for_a_different_fine_and_writes_nothing()
     {
         var koha = new FakePatronTypeGateways
         {
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+            Rules =
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))],
         };
         await using var factory = HostWith(koha);
         var body = ValidLimitsBody();
@@ -791,8 +670,8 @@ public sealed class PatronTypeEndpointsTests
     {
         var koha = new FakePatronTypeGateways
         {
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+            Rules =
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))],
         };
         await using var factory = HostWith(koha);
         var body = ValidLimitsBody();
@@ -856,18 +735,6 @@ public sealed class PatronTypeEndpointsTests
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     private static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
-
-    private static ListOutcome ListOutcomeOf(PatronTypeWriteOutcome outcome) => outcome switch
-    {
-        PatronTypeWriteOutcome.AuthenticationFailed => ListOutcome.AuthenticationFailed,
-        PatronTypeWriteOutcome.InvalidResponse => ListOutcome.InvalidResponse,
-        _ => ListOutcome.Unavailable,
-    };
-
-    private static void AssertLoggedFailureOf(ApiTestHostFactory factory, string operation) =>
-        Assert.Contains(
-            factory.Logs.Entries,
-            entry => entry.Level == LogLevel.Error && Equals(operation, entry.Values.GetValueOrDefault("Operation")));
 
     private static string TitleOf(string code) => code switch
     {

@@ -1,4 +1,3 @@
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Models;
@@ -96,21 +95,6 @@ public sealed class AddCopyUseCaseTests
     }
 
     [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_032_3_a_failed_read_of_the_source_is_reported_without_a_write(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
-
-        var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", sourceId: "8"));
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.add_copy", result.Error?.Operation);
-        Assert.DoesNotContain("addCopy", koha.Calls);
-    }
-
-    [Theory]
     [InlineData("0")]
     [InlineData("042")]
     [InlineData("x")]
@@ -161,21 +145,6 @@ public sealed class AddCopyUseCaseTests
 
         Assert.Equal("titles.not_found", result.Error?.Definition.Code);
         Assert.Equal(new Dictionary<string, string> { ["id"] = "42" }, result.Error?.Metadata);
-    }
-
-    [Theory]
-    [InlineData(AddCopyOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(AddCopyOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(AddCopyOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rules_013_9_and_10_a_failed_write_is_reported_and_never_sent_again(AddCopyOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { AddCopyResult = AddCopyGatewayResult.Failed(outcome) };
-
-        var result = await AddAsync(koha, TitleRequests.Copy("42", "B1"));
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.add_copy", result.Error?.Operation);
-        Assert.Equal(["addCopy"], koha.Calls);
     }
 
     private static Task<ApplicationResult<CopyCreatedResponse>> AddAsync(FakeTitleKoha koha, AddCopyRequest request) =>

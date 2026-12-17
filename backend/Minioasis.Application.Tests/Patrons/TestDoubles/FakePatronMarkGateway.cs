@@ -1,7 +1,7 @@
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Tests.Patrons.TestDoubles;
 
@@ -10,28 +10,36 @@ internal sealed class FakePatronMarkGateway : IPatronMarkGateway
 {
     private readonly List<string> writes = [];
 
-    public PatronMarkOutcome AddOutcome { get; set; } = PatronMarkOutcome.Done;
+    /// <summary>When set, each write that adds a mark throws this failure after it is stored as text.</summary>
+    public KohaFailedException? AddFailure
+    {
+        get; set;
+    }
 
-    public PatronMarkOutcome RemoveOutcome { get; set; } = PatronMarkOutcome.Done;
+    /// <summary>When set, each write that removes a deferral throws this failure after it is stored as text.</summary>
+    public KohaFailedException? RemoveFailure
+    {
+        get; set;
+    }
 
     /// <summary>Each write: <c>defer 153</c>, <c>undefer 7</c> (the attribute number), or <c>terminate 2027-02-01 RulesBroken</c>.</summary>
     public IReadOnlyList<string> Writes => writes;
 
-    public Task<PatronMarkOutcome> AddDeferralAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken)
+    public Task AddDeferralAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken)
     {
         writes.Add($"defer {chargeId}");
-        return Task.FromResult(AddOutcome);
+        return AddFailure is null ? Task.CompletedTask : Task.FromException(AddFailure);
     }
 
-    public Task<PatronMarkOutcome> RemoveDeferralAsync(PatronId patronId, PatronDeferral deferral, CancellationToken cancellationToken)
+    public Task RemoveDeferralAsync(PatronId patronId, PatronDeferral deferral, CancellationToken cancellationToken)
     {
         writes.Add($"undefer {deferral.AttributeId}");
-        return Task.FromResult(RemoveOutcome);
+        return RemoveFailure is null ? Task.CompletedTask : Task.FromException(RemoveFailure);
     }
 
-    public Task<PatronMarkOutcome> AddTerminationAsync(PatronId patronId, DateOnly on, TerminationReason reason, CancellationToken cancellationToken)
+    public Task AddTerminationAsync(PatronId patronId, DateOnly on, TerminationReason reason, CancellationToken cancellationToken)
     {
         writes.Add($"terminate {on:yyyy-MM-dd} {reason}");
-        return Task.FromResult(AddOutcome);
+        return AddFailure is null ? Task.CompletedTask : Task.FromException(AddFailure);
     }
 }

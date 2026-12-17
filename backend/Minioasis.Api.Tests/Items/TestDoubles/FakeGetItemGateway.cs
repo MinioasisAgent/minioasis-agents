@@ -1,14 +1,14 @@
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Models;
-using Minioasis.Application.Items.Results;
+using Minioasis.Application.Items.Responses;
 
 namespace Minioasis.Api.Tests.Items.TestDoubles;
 
-internal sealed class FakeGetItemGateway(Func<ItemId, CancellationToken, Task<GetItemGatewayResult>> answer)
+internal sealed class FakeGetItemGateway(Func<ItemId, CancellationToken, Task<GetItemResponse?>> answer)
     : IGetItemGateway
 {
-    public FakeGetItemGateway(GetItemGatewayResult result)
-        : this((_, _) => Task.FromResult(result))
+    public FakeGetItemGateway(GetItemResponse? item)
+        : this((_, _) => Task.FromResult(item))
     {
     }
 
@@ -21,7 +21,7 @@ internal sealed class FakeGetItemGateway(Func<ItemId, CancellationToken, Task<Ge
 
     private int calls;
 
-    public Task<GetItemGatewayResult> GetItemAsync(ItemId itemId, CancellationToken cancellationToken)
+    public Task<GetItemResponse?> GetItemAsync(ItemId itemId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastItemId = itemId;

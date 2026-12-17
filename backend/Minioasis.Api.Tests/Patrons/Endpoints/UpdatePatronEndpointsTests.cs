@@ -7,10 +7,8 @@ using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -40,7 +38,7 @@ public sealed class UpdatePatronEndpointsTests
     public async Task Rule_009_5_returns_204_without_a_body_and_the_route_value_and_the_body_reach_the_gateway()
     {
         var stored = new StoredPatron("M3", "BRANCH2", "2026-12-04", "2027-12-03", null, []);
-        var koha = new FakePatronGateways { Stored = StoredPatronGatewayResult.Found(stored) };
+        var koha = new FakePatronGateways { Stored = stored };
         await using var factory = HostWith(koha);
 
         using var response = await PutAsync(factory, "42", ValidBody());
@@ -140,7 +138,7 @@ public sealed class UpdatePatronEndpointsTests
     public async Task Rule_028_4_ignores_a_patron_type_dates_and_a_group_in_the_body_and_sends_the_stored_record()
     {
         var stored = new StoredPatron("M3", "MAIN", "2019-01-01", "2020-12-30", "Family", [new PatronAttribute("NEXT_TYPE", "FEE")]);
-        var koha = new FakePatronGateways { Stored = StoredPatronGatewayResult.Found(stored) };
+        var koha = new FakePatronGateways { Stored = stored };
         await using var factory = HostWith(koha);
         var body = ValidBody();
         body["patronTypeId"] = "NOPE";
@@ -154,18 +152,18 @@ public sealed class UpdatePatronEndpointsTests
         Assert.Same(stored, koha.LastUpdate!.Value.Stored);
     }
 
-    public static TheoryData<string, StoredPatronGatewayResult, UpdatePatronOutcome> NotFoundCases => new()
+    public static TheoryData<string, StoredPatron?, UpdatePatronOutcome> NotFoundCases => new()
     {
-        { "no such patron", StoredPatronGatewayResult.Failed(GetPatronOutcome.NotFound), UpdatePatronOutcome.Updated },
-        { "staff patron", StoredPatronGatewayResult.Found(new StoredPatron("STAFF", "MAIN", null, null, null, [])), UpdatePatronOutcome.Updated },
-        { "deleted before the change", StoredPatronGatewayResult.Found(new StoredPatron("M3", "MAIN", null, null, null, [])), UpdatePatronOutcome.NotFound },
+        { "no such patron", null, UpdatePatronOutcome.Updated },
+        { "staff patron", new StoredPatron("STAFF", "MAIN", null, null, null, []), UpdatePatronOutcome.Updated },
+        { "deleted before the change", new StoredPatron("M3", "MAIN", null, null, null, []), UpdatePatronOutcome.NotFound },
     };
 
     [Theory]
     [MemberData(nameof(NotFoundCases))]
     public async Task Rule_009_4_returns_404_with_the_number_in_the_detail(
         string name,
-        StoredPatronGatewayResult stored,
+        StoredPatron? stored,
         UpdatePatronOutcome updated)
     {
         var koha = new FakePatronGateways { Stored = stored, Updated = updated };
@@ -198,53 +196,6 @@ public sealed class UpdatePatronEndpointsTests
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
-    [Theory]
-    [InlineData(UpdatePatronOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(UpdatePatronOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(UpdatePatronOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Rule_009_7_masks_each_koha_failure_of_the_change_and_logs_the_operation(
-        UpdatePatronOutcome outcome,
-        HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakePatronGateways { Updated = outcome });
-
-        using var response = await PutAsync(factory, "42", ValidBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("patrons.update", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(GetPatronOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(GetPatronOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_koha_failure_of_the_read_and_sends_no_change(GetPatronOutcome outcome, HttpStatusCode status)
-    {
-        var koha = new FakePatronGateways { Stored = StoredPatronGatewayResult.Failed(outcome) };
-        await using var factory = HostWith(koha);
-
-        using var response = await PutAsync(factory, "42", ValidBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Null(koha.LastUpdate);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("patrons.update", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_a_failure_of_the_patron_types_list_and_sends_no_change(ListOutcome outcome, HttpStatusCode status)
-    {
-        var koha = new FakePatronGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-        await using var factory = HostWith(koha);
-
-        using var response = await PutAsync(factory, "42", ValidBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Null(koha.LastUpdate);
-    }
-
     [Fact]
     public async Task The_unmodified_host_resolves_the_koha_gateway_and_the_use_case()
     {
@@ -267,8 +218,8 @@ public sealed class UpdatePatronEndpointsTests
         {
             new FakePatronGateways(),
             new FakePatronGateways { Updated = UpdatePatronOutcome.IcAlreadyRegistered },
-            new FakePatronGateways { Updated = UpdatePatronOutcome.InvalidResponse },
-            new FakePatronGateways { Stored = StoredPatronGatewayResult.Failed(GetPatronOutcome.NotFound) },
+            new FakePatronGateways { UpdateFailure = new KohaFailedException(KohaErrorDefinitions.InvalidResponse, "Koha updatePatron answered with status 200, but the answer cannot be used.") },
+            new FakePatronGateways { Stored = null },
         };
         var text = new StringBuilder();
         var statuses = new List<HttpStatusCode>();

@@ -59,9 +59,6 @@ public sealed class DeleteTitleUseCaseTests
     [Theory]
     [InlineData(DeleteTitleOutcome.HasCopies, "titles.has_copies")]
     [InlineData(DeleteTitleOutcome.NotFound, "titles.not_found")]
-    [InlineData(DeleteTitleOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(DeleteTitleOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(DeleteTitleOutcome.Unavailable, "koha.unavailable")]
     public async Task Rules_7_and_8_a_refused_or_failed_deletion_is_returned_and_the_cover_is_kept(DeleteTitleOutcome outcome, string code)
     {
         var koha = new FakeTitleKoha { DeleteTitleResult = outcome };

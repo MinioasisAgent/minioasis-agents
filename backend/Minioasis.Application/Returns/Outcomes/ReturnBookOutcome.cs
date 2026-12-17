@@ -9,7 +9,4 @@ public enum ReturnBookOutcome
     BookNotFound,
     NotOnLoan,
     Refused,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

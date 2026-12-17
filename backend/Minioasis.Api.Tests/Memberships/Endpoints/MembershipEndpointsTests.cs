@@ -6,7 +6,6 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.UseCases;
@@ -84,7 +83,7 @@ public sealed class MembershipEndpointsTests
     [Fact]
     public async Task Upgrade_that_stops_after_the_charge_answers_200_with_the_step()
     {
-        var koha = new FakeMembershipGateways { UpdateOutcome = MembershipGatewayOutcome.Unavailable };
+        var koha = new FakeMembershipGateways { UpdateFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
@@ -97,7 +96,7 @@ public sealed class MembershipEndpointsTests
     [Fact]
     public async Task Upgrade_that_stops_at_the_payment_answers_200_with_the_step()
     {
-        var koha = new FakeMembershipGateways { PayOutcome = MembershipGatewayOutcome.Unavailable };
+        var koha = new FakeMembershipGateways { PayFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, "upgrade", """{"patronTypeId":"PLAT","amount":27.40,"expiryDate":"2027-06-29"}""");
@@ -150,7 +149,7 @@ public sealed class MembershipEndpointsTests
         Assert.Contains("remove 990", koha.Calls);
         Assert.Null(JsonNode.Parse(await rejoined.Content.ReadAsStringAsync(Token))!["stoppedAt"]);
 
-        koha.RemoveOutcome = MembershipGatewayOutcome.Unavailable;
+        koha.RemoveFailure = KohaFailure.Unavailable();
         using var stopped = await PostAsync(factory, "renewal", request);
 
         var body = JsonNode.Parse(await stopped.Content.ReadAsStringAsync(Token))!;
@@ -277,7 +276,7 @@ public sealed class MembershipEndpointsTests
     [Fact]
     public async Task Renewal_that_stops_at_the_booking_answers_200_with_the_step_next_type()
     {
-        var koha = new FakeMembershipGateways { BookOutcome = MembershipGatewayOutcome.Unavailable };
+        var koha = new FakeMembershipGateways { BookFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"PLAT","amount":150,"expiryDate":"2027-06-29"}""");
@@ -290,7 +289,7 @@ public sealed class MembershipEndpointsTests
     [Fact]
     public async Task Renewal_that_stops_at_the_expiration_date_answers_200_with_the_step_membership()
     {
-        var koha = new FakeMembershipGateways { UpdateOutcome = MembershipGatewayOutcome.Unavailable };
+        var koha = new FakeMembershipGateways { UpdateFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""");
@@ -303,7 +302,7 @@ public sealed class MembershipEndpointsTests
     [Fact]
     public async Task Renewal_that_stops_at_the_payment_answers_200_with_the_step_payment()
     {
-        var koha = new FakeMembershipGateways { PayOutcome = MembershipGatewayOutcome.Unavailable };
+        var koha = new FakeMembershipGateways { PayFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, "renewal", """{"patronTypeId":"GOLD","amount":100,"expiryDate":"2027-06-29"}""");

@@ -6,11 +6,9 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Reservations.Abstractions;
 using System.Net;
@@ -57,7 +55,7 @@ public sealed class TerminationEndpointsTests
     [Fact]
     public async Task A_failed_payment_answers_200_and_names_the_step()
     {
-        var koha = new FakeFinesGateways { PayOutcome = FinesGatewayOutcome.Unavailable };
+        var koha = new FakeFinesGateways { PayFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await TerminateAsync(factory, """{"reason":"deposit_withdrawn","owed":5}""");
@@ -69,7 +67,7 @@ public sealed class TerminationEndpointsTests
     [Fact]
     public async Task A_failed_attribute_is_masked_and_nothing_is_paid()
     {
-        var koha = new FakeFinesGateways { MarkOutcome = PatronMarkOutcome.Unavailable };
+        var koha = new FakeFinesGateways { MarkFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await TerminateAsync(factory, """{"reason":"deposit_withdrawn","owed":5}""");

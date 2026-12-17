@@ -5,10 +5,7 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
-using Minioasis.Application.CatalogueLists.Results;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Models;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -31,7 +28,7 @@ public sealed class CatalogueListEndpointsTests
     {
         var koha = new FakeCatalogueListGateways
         {
-            SearchResult = SearchCatalogueListGatewayResult.Listed(42, [new(12, "Sunrise Press"), new(7, "聯經")]),
+            SearchResult = new ListedPage<CatalogueEntry>(42, [new(12, "Sunrise Press"), new(7, "聯經")]),
         };
         await using var factory = HostWith(koha);
 
@@ -80,7 +77,7 @@ public sealed class CatalogueListEndpointsTests
     [InlineData("tags", "Tags")]
     public async Task An_add_answers_201_with_the_new_entry_and_the_trimmed_name_reaches_koha(string path, string list)
     {
-        var koha = new FakeCatalogueListGateways { AddResult = AddCatalogueEntryGatewayResult.Added(12) };
+        var koha = new FakeCatalogueListGateways { AddedId = 12 };
         await using var factory = HostWith(koha);
 
         using var response = await SendAsync(factory, HttpMethod.Post, $"/api/v1/{path}", """{"name":" 誠品書店 ","other":1}""");
@@ -124,7 +121,7 @@ public sealed class CatalogueListEndpointsTests
     {
         var koha = new FakeCatalogueListGateways
         {
-            FindResult = ListGatewayResult<CatalogueEntry>.Listed([new(12, "Sunrise Press")]),
+            FindResult = [new(12, "Sunrise Press")],
         };
         await using var factory = HostWith(koha);
 
@@ -146,7 +143,7 @@ public sealed class CatalogueListEndpointsTests
     [InlineData("tags", CatalogueList.Tags)]
     public async Task A_removal_answers_204_without_a_body_and_the_route_value_reaches_koha(string path, CatalogueList list)
     {
-        var koha = new FakeCatalogueListGateways { ReadResult = ReadCatalogueEntryGatewayResult.Found(list, "Sunrise Press") };
+        var koha = new FakeCatalogueListGateways { ReadResult = new CatalogueEntryOfList(12, "Sunrise Press", list) };
         await using var factory = HostWith(koha);
 
         using var response = await SendAsync(factory, HttpMethod.Delete, $"/api/v1/{path}/12");
@@ -165,8 +162,8 @@ public sealed class CatalogueListEndpointsTests
     {
         var koha = new FakeCatalogueListGateways
         {
-            ReadResult = ReadCatalogueEntryGatewayResult.Found(list, "現代詩叢"),
-            UseResult = CatalogueEntryUseOutcome.Used,
+            ReadResult = new CatalogueEntryOfList(12, "現代詩叢", list),
+            Used = true,
         };
         await using var factory = HostWith(koha);
 
@@ -188,7 +185,7 @@ public sealed class CatalogueListEndpointsTests
     [InlineData("tags", CatalogueList.Tags)]
     public async Task Brief_033_a_rename_answers_200_with_the_entry_and_the_route_value_and_trimmed_name_reach_koha(string path, CatalogueList list)
     {
-        var koha = new FakeCatalogueListGateways { ReadResult = ReadCatalogueEntryGatewayResult.Found(list, "Old Name") };
+        var koha = new FakeCatalogueListGateways { ReadResult = new CatalogueEntryOfList(12, "Old Name", list) };
         await using var factory = HostWith(koha);
 
         using var response = await SendAsync(factory, HttpMethod.Put, $"/api/v1/{path}/12", """{"name":" 誠品書店 ","other":1}""");
@@ -220,8 +217,8 @@ public sealed class CatalogueListEndpointsTests
     {
         var koha = new FakeCatalogueListGateways
         {
-            ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Tags, "Poetry"),
-            FindResult = ListGatewayResult<CatalogueEntry>.Listed([new(13, "拼音")]),
+            ReadResult = new CatalogueEntryOfList(12, "Poetry", CatalogueList.Tags),
+            FindResult = [new(13, "拼音")],
         };
         await using var factory = HostWith(koha);
 
@@ -239,7 +236,7 @@ public sealed class CatalogueListEndpointsTests
     [Fact]
     public async Task Brief_033_renaming_an_entry_that_is_gone_answers_404()
     {
-        var koha = new FakeCatalogueListGateways { ReadResult = ReadCatalogueEntryGatewayResult.Failed(ReadCatalogueEntryOutcome.NotFound) };
+        var koha = new FakeCatalogueListGateways { ReadResult = null };
         await using var factory = HostWith(koha);
 
         using var response = await SendAsync(factory, HttpMethod.Put, "/api/v1/publishers/12", """{"name":"A"}""");
@@ -277,82 +274,13 @@ public sealed class CatalogueListEndpointsTests
     [Fact]
     public async Task Rule_4_removing_a_publisher_through_the_source_route_answers_404_and_deletes_nothing()
     {
-        var koha = new FakeCatalogueListGateways { ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Publishers, "Sunrise Press") };
+        var koha = new FakeCatalogueListGateways { ReadResult = new CatalogueEntryOfList(12, "Sunrise Press", CatalogueList.Publishers) };
         await using var factory = HostWith(koha);
 
         using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/sources/12");
 
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.NotFound, "catalogue_lists.not_found", "Entry not found", "This entry was already removed.");
         Assert.Equal(["read 12"], koha.Calls);
-    }
-
-    [Fact]
-    public async Task A_koha_failure_is_masked_on_every_route()
-    {
-        var koha = new FakeCatalogueListGateways
-        {
-            SearchResult = SearchCatalogueListGatewayResult.Failed(ListOutcome.Unavailable),
-            AddResult = AddCatalogueEntryGatewayResult.Failed(AddCatalogueEntryOutcome.InvalidResponse),
-            ReadResult = ReadCatalogueEntryGatewayResult.Failed(ReadCatalogueEntryOutcome.AuthenticationFailed),
-        };
-        await using var factory = HostWith(koha);
-
-        using var search = await SendAsync(factory, HttpMethod.Post, "/api/v1/publishers/search", """{"text":"","page":1,"pageSize":20}""");
-        using var add = await SendAsync(factory, HttpMethod.Post, "/api/v1/publishers", """{"name":"A"}""");
-        using var remove = await SendAsync(factory, HttpMethod.Delete, "/api/v1/publishers/12");
-        using var series = await SendAsync(factory, HttpMethod.Post, "/api/v1/series/search", """{"text":"","page":1,"pageSize":20}""");
-        using var tag = await SendAsync(factory, HttpMethod.Post, "/api/v1/tags", """{"name":"A"}""");
-        using var rename = await SendAsync(factory, HttpMethod.Put, "/api/v1/series/12", """{"name":"A"}""");
-
-        await ProblemAssert.IsMaskedAsync(search, HttpStatusCode.ServiceUnavailable);
-        await ProblemAssert.IsMaskedAsync(add, HttpStatusCode.BadGateway);
-        await ProblemAssert.IsMaskedAsync(remove, HttpStatusCode.InternalServerError);
-        await ProblemAssert.IsMaskedAsync(series, HttpStatusCode.ServiceUnavailable);
-        await ProblemAssert.IsMaskedAsync(tag, HttpStatusCode.BadGateway);
-        await ProblemAssert.IsMaskedAsync(rename, HttpStatusCode.InternalServerError);
-    }
-
-    public static TheoryData<string, HttpMethod, string?, string, HttpStatusCode> WriteFailures => new()
-    {
-        { "use check unavailable", HttpMethod.Delete, null, "use", HttpStatusCode.ServiceUnavailable },
-        { "use check invalid", HttpMethod.Delete, null, "use invalid", HttpStatusCode.BadGateway },
-        { "delete unavailable", HttpMethod.Delete, null, "delete", HttpStatusCode.ServiceUnavailable },
-        { "rename unavailable", HttpMethod.Put, """{"name":"A"}""", "rename", HttpStatusCode.ServiceUnavailable },
-        { "rename invalid", HttpMethod.Put, """{"name":"A"}""", "rename invalid", HttpStatusCode.BadGateway },
-    };
-
-    [Theory]
-    [MemberData(nameof(WriteFailures))]
-    public async Task Brief_033_a_koha_failure_of_the_use_check_or_the_write_is_masked(
-        string name,
-        HttpMethod method,
-        string? body,
-        string failing,
-        HttpStatusCode status)
-    {
-        var koha = new FakeCatalogueListGateways
-        {
-            ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Series, "現代詩叢"),
-            UseResult = failing switch
-            {
-                "use" => CatalogueEntryUseOutcome.Unavailable,
-                "use invalid" => CatalogueEntryUseOutcome.InvalidResponse,
-                _ => CatalogueEntryUseOutcome.Unused,
-            },
-            DeleteResult = failing == "delete" ? DeleteCatalogueEntryOutcome.Unavailable : DeleteCatalogueEntryOutcome.Deleted,
-            RenameResult = failing switch
-            {
-                "rename" => RenameCatalogueEntryOutcome.Unavailable,
-                "rename invalid" => RenameCatalogueEntryOutcome.InvalidResponse,
-                _ => RenameCatalogueEntryOutcome.Renamed,
-            },
-        };
-        await using var factory = HostWith(koha);
-
-        using var response = await SendAsync(factory, method, "/api/v1/series/12", body);
-
-        Assert.True(response.StatusCode == status, $"{name}: {response.StatusCode}");
-        await ProblemAssert.IsMaskedAsync(response, status);
     }
 
     [Fact]

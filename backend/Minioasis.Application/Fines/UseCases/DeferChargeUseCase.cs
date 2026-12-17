@@ -38,6 +38,7 @@ public sealed class DeferChargeUseCase(
             return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.AlreadyDeferred, operation);
         }
 
-        return DeferralChargeReader.Answer(await marks.AddDeferralAsync(patronId, chargeId, cancellationToken), patronId, operation);
+        await marks.AddDeferralAsync(patronId, chargeId, cancellationToken);
+        return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 }

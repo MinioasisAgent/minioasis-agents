@@ -1,5 +1,6 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Reservations.Abstractions;
 
@@ -9,8 +10,9 @@ namespace Minioasis.Application.Reservations.Abstractions;
 public interface IListPatronReservationsGateway
 {
     /// <summary>
-    /// Returns every current reservation of the patron, with its title and the barcode of its copy, in any order, or the
-    /// outcome that prevented it. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns every current reservation of the patron, with its title and the barcode of its copy, in any order, or
+    /// <c>null</c> when the library system holds no such patron. A failure of Koha is thrown as
+    /// <see cref="KohaFailedException"/>, and cancellation by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListPatronReservationsGatewayResult> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<StoredReservation>?> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken);
 }

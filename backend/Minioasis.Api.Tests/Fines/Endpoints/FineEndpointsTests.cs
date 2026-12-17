@@ -5,10 +5,10 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Models;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -49,7 +49,7 @@ public sealed class FineEndpointsTests
     {
         var koha = new FakeFinesGateways
         {
-            Charges = new AccountPage<AccountCharge>(31, [new AccountCharge(
+            Charges = new ListedPage<AccountCharge>(31, [new AccountCharge(
                 153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", 232, "The Little Prince", "MO-0001", 1.5m, 1.5m, "UNRETURNED", 5232)]),
         };
         await using var factory = HostWith(koha);
@@ -132,7 +132,7 @@ public sealed class FineEndpointsTests
     [Fact]
     public async Task Waive_charge_of_the_fine_of_a_book_still_on_loan_answers_409_book_not_returned()
     {
-        var koha = new FakeFinesGateways { Charge = FinesGatewayResult<AccountCharge>.Read(FakeFinesGateways.ChargeOf(153, 2m, checkoutId: 5232)) };
+        var koha = new FakeFinesGateways { Charge = FakeFinesGateways.ChargeOf(153, 2m, checkoutId: 5232) };
         await using var factory = HostWith(koha);
 
         using var response = await factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/fines/charges/153/waiver", content: null, Token);
@@ -161,8 +161,8 @@ public sealed class FineEndpointsTests
     {
         var koha = new FakeFinesGateways
         {
-            Charge = FinesGatewayResult<AccountCharge>.Read(new AccountCharge(
-                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, 1.5m, 1.5m, null, null)),
+            Charge = new AccountCharge(
+                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, 1.5m, 1.5m, null, null),
         };
         await using var factory = HostWith(koha);
 
@@ -226,7 +226,7 @@ public sealed class FineEndpointsTests
         var koha = new FakeFinesGateways
         {
             Account = new PatronAccount(6.5m, 0m, 6.5m, [new OwedCharge(153, 1.5m, null, null), new OwedCharge(154, 5m, null, null)]),
-            Charges = new AccountPage<AccountCharge>(1, [OwedCharge().Value!]),
+            Charges = new ListedPage<AccountCharge>(1, [OwedCharge()]),
             Deferrals = [new PatronDeferral(7, 153)],
         };
         await using var factory = HostWith(koha);
@@ -238,9 +238,8 @@ public sealed class FineEndpointsTests
         Assert.True(JsonNode.Parse(await charges.Content.ReadAsStringAsync(Token))!["charges"]![0]!["deferred"]!.GetValue<bool>());
     }
 
-    private static FinesGatewayResult<AccountCharge> OwedCharge() =>
-        FinesGatewayResult<AccountCharge>.Read(new AccountCharge(
-            153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, 1.5m, 1.5m, null, null));
+    private static AccountCharge OwedCharge() =>
+        new(153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, 1.5m, 1.5m, null, null);
 
     private static ApiTestHostFactory HostWith(FakeFinesGateways koha) =>
         new(services =>

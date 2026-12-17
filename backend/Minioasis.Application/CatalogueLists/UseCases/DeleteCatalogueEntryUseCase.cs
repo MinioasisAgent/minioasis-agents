@@ -1,7 +1,6 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Errors;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
 using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
 using Minioasis.Application.Shared.Errors;
@@ -33,42 +32,22 @@ public sealed class DeleteCatalogueEntryUseCase(
         }
 
         var read = await reader.ReadCatalogueEntryAsync(entryId, cancellationToken);
-        if (CatalogueListRules.ErrorOf(read, request.List) is { } readError)
+        if (!CatalogueListRules.IsIn(read, request.List))
         {
-            return Failure(request.List, readError);
+            return Failure(request.List, CatalogueListErrorDefinitions.NotFound);
         }
 
-        var use = await useFinder.FindCatalogueEntryUseAsync(request.List, entryId, cancellationToken);
-        switch (use)
+        if (await useFinder.FindCatalogueEntryUseAsync(request.List, entryId, cancellationToken))
         {
-            case CatalogueEntryUseOutcome.Unused:
-                break;
-            case CatalogueEntryUseOutcome.Used:
-                return Failure(
-                    request.List,
-                    CatalogueListErrorDefinitions.InUse,
-                    new Dictionary<string, string> { ["name"] = read.Name! });
-            case CatalogueEntryUseOutcome.AuthenticationFailed:
-                return Failure(request.List, KohaErrorDefinitions.AuthenticationFailed);
-            case CatalogueEntryUseOutcome.InvalidResponse:
-                return Failure(request.List, KohaErrorDefinitions.InvalidResponse);
-            case CatalogueEntryUseOutcome.Unavailable:
-                return Failure(request.List, KohaErrorDefinitions.Unavailable);
-            default:
-                throw new InvalidOperationException($"The gateway returned the unknown outcome {use}.");
+            return Failure(
+                request.List,
+                CatalogueListErrorDefinitions.InUse,
+                new Dictionary<string, string> { ["name"] = read.Name });
         }
 
-        var deleted = await deleter.DeleteCatalogueEntryAsync(entryId, cancellationToken);
-        return deleted switch
-        {
-            DeleteCatalogueEntryOutcome.Deleted => ApplicationResult<CatalogueEntryDeletedResponse>.Success(
-                new CatalogueEntryDeletedResponse(entryId.ToString())),
-            DeleteCatalogueEntryOutcome.NotFound => Failure(request.List, CatalogueListErrorDefinitions.NotFound),
-            DeleteCatalogueEntryOutcome.AuthenticationFailed => Failure(request.List, KohaErrorDefinitions.AuthenticationFailed),
-            DeleteCatalogueEntryOutcome.InvalidResponse => Failure(request.List, KohaErrorDefinitions.InvalidResponse),
-            DeleteCatalogueEntryOutcome.Unavailable => Failure(request.List, KohaErrorDefinitions.Unavailable),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {deleted}."),
-        };
+        return await deleter.DeleteCatalogueEntryAsync(entryId, cancellationToken)
+            ? ApplicationResult<CatalogueEntryDeletedResponse>.Success(new CatalogueEntryDeletedResponse(entryId.ToString()))
+            : Failure(request.List, CatalogueListErrorDefinitions.NotFound);
     }
 
     private static ApplicationResult<CatalogueEntryDeletedResponse> Failure(

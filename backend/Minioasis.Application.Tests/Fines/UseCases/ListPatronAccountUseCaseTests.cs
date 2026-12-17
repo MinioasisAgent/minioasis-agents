@@ -1,12 +1,10 @@
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
-using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using System.Globalization;
@@ -32,9 +30,9 @@ public sealed class ListPatronAccountUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charges = FinesGatewayResult<AccountPage<AccountCharge>>.Read(new AccountPage<AccountCharge>(
+            Charges = new ListedPage<AccountCharge>(
                 31,
-                [FakePatronAccountGateway.ChargeOf(debitType, 1.505m, 0.004m, itemId: 232) with { Title = "The Little Prince", Barcode = "MO-0001" }])),
+                [FakePatronAccountGateway.ChargeOf(debitType, 1.505m, 0.004m, itemId: 232) with { Title = "The Little Prince", Barcode = "MO-0001" }]),
         };
 
         var result = await ListChargesAsync(account, "2", "10");
@@ -60,9 +58,9 @@ public sealed class ListPatronAccountUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charges = FinesGatewayResult<AccountPage<AccountCharge>>.Read(new AccountPage<AccountCharge>(
+            Charges = new ListedPage<AccountCharge>(
                 1,
-                [FakePatronAccountGateway.ChargeOf("OVERDUE", 4m, 4m, status: status, checkoutId: checkoutId)])),
+                [FakePatronAccountGateway.ChargeOf("OVERDUE", 4m, 4m, status: status, checkoutId: checkoutId)]),
         };
 
         var result = await ListChargesAsync(account, "1", "20");
@@ -79,9 +77,9 @@ public sealed class ListPatronAccountUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Credits = FinesGatewayResult<AccountPage<AccountCredit>>.Read(new AccountPage<AccountCredit>(
+            Credits = new ListedPage<AccountCredit>(
                 1,
-                [new AccountCredit(160, DateTimeOffset.Parse("2026-12-11T10:09:30+08:00", CultureInfo.InvariantCulture), creditType, 4.5m)])),
+                [new AccountCredit(160, DateTimeOffset.Parse("2026-12-11T10:09:30+08:00", CultureInfo.InvariantCulture), creditType, 4.5m)]),
         };
 
         var result = await new ListPatronCreditsUseCase(Patrons(), account)
@@ -138,31 +136,17 @@ public sealed class ListPatronAccountUseCaseTests
     }
 
     [Fact]
-    public async Task Koha_unavailable_is_a_koha_failure()
-    {
-        var account = new FakePatronAccountGateway
-        {
-            Charges = FinesGatewayResult<AccountPage<AccountCharge>>.Failed(FinesGatewayOutcome.Unavailable),
-        };
-
-        var result = await ListChargesAsync(account, "1", "20");
-
-        Assert.Equal(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
-        Assert.Equal(FineOperationNames.ListCharges, result.Error.Operation);
-    }
-
-    [Fact]
     public async Task Rule_030_5_a_charge_is_deferred_when_a_deferral_names_it_and_it_still_owes_something()
     {
         var account = new FakePatronAccountGateway
         {
-            Charges = FinesGatewayResult<AccountPage<AccountCharge>>.Read(new AccountPage<AccountCharge>(
+            Charges = new ListedPage<AccountCharge>(
                 3,
                 [
                     FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 2m, id: 153),
                     FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 2m, id: 154),
                     FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 0m, id: 155),
-                ])),
+                ]),
         };
         var reader = new FinesPatronReader(FinesPatrons.Patron(deferrals: [new(7, 153), new(8, 155)]), FinesPatrons.Categories());
 

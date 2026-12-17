@@ -1,9 +1,6 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
-using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Results;
 using System.Collections.Concurrent;
 
 namespace Minioasis.Api.Tests.CatalogueLists.TestDoubles;
@@ -22,30 +19,24 @@ internal sealed class FakeCatalogueListGateways :
 {
     private readonly ConcurrentQueue<string> calls = new();
 
-    public SearchCatalogueListGatewayResult SearchResult
+    public ListedPage<CatalogueEntry> SearchResult { get; set; } = new(0, []);
+
+    public IReadOnlyList<CatalogueEntry> FindResult { get; set; } = [];
+
+    public int AddedId { get; set; } = 12;
+
+    /// <summary>The entry that the read returns; <c>null</c> is an entry that Koha does not have.</summary>
+    public CatalogueEntryOfList? ReadResult { get; set; } = new(12, "Sunrise Press", CatalogueList.Publishers);
+
+    public bool Used
     {
         get; set;
-    } = SearchCatalogueListGatewayResult.Listed(0, []);
-
-    public ListGatewayResult<CatalogueEntry> FindResult { get; set; } = ListGatewayResult<CatalogueEntry>.Listed([]);
-
-    public AddCatalogueEntryGatewayResult AddResult { get; set; } = AddCatalogueEntryGatewayResult.Added(12);
-
-    public ReadCatalogueEntryGatewayResult ReadResult
-    {
-        get; set;
-    } = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Publishers, "Sunrise Press");
-
-    public RenameCatalogueEntryOutcome RenameResult { get; set; } = RenameCatalogueEntryOutcome.Renamed;
-
-    public CatalogueEntryUseOutcome UseResult { get; set; } = CatalogueEntryUseOutcome.Unused;
-
-    public DeleteCatalogueEntryOutcome DeleteResult { get; set; } = DeleteCatalogueEntryOutcome.Deleted;
+    }
 
     /// <summary>Every call with the list, the words, the page, the name, or the number that it was given, in order.</summary>
     public IReadOnlyList<string> Calls => [.. calls];
 
-    public Task<SearchCatalogueListGatewayResult> SearchCatalogueListAsync(
+    public Task<ListedPage<CatalogueEntry>> SearchCatalogueListAsync(
         CatalogueList list,
         CatalogueSearch search,
         ListPage page,
@@ -55,7 +46,7 @@ internal sealed class FakeCatalogueListGateways :
         return Task.FromResult(SearchResult);
     }
 
-    public Task<ListGatewayResult<CatalogueEntry>> FindCatalogueEntriesAsync(
+    public Task<IReadOnlyList<CatalogueEntry>> FindCatalogueEntriesAsync(
         CatalogueList list,
         string name,
         CancellationToken cancellationToken)
@@ -64,16 +55,16 @@ internal sealed class FakeCatalogueListGateways :
         return Task.FromResult(FindResult);
     }
 
-    public Task<AddCatalogueEntryGatewayResult> AddCatalogueEntryAsync(
+    public Task<int> AddCatalogueEntryAsync(
         CatalogueList list,
         string name,
         CancellationToken cancellationToken)
     {
         calls.Enqueue($"add {list} {name}");
-        return Task.FromResult(AddResult);
+        return Task.FromResult(AddedId);
     }
 
-    public Task<ReadCatalogueEntryGatewayResult> ReadCatalogueEntryAsync(
+    public Task<CatalogueEntryOfList?> ReadCatalogueEntryAsync(
         CatalogueEntryId entryId,
         CancellationToken cancellationToken)
     {
@@ -81,29 +72,29 @@ internal sealed class FakeCatalogueListGateways :
         return Task.FromResult(ReadResult);
     }
 
-    public Task<RenameCatalogueEntryOutcome> RenameCatalogueEntryAsync(
+    public Task<bool> RenameCatalogueEntryAsync(
         CatalogueEntryId entryId,
         string name,
         CancellationToken cancellationToken)
     {
         calls.Enqueue($"rename {entryId} {name}");
-        return Task.FromResult(RenameResult);
+        return Task.FromResult(true);
     }
 
-    public Task<CatalogueEntryUseOutcome> FindCatalogueEntryUseAsync(
+    public Task<bool> FindCatalogueEntryUseAsync(
         CatalogueList list,
         CatalogueEntryId entryId,
         CancellationToken cancellationToken)
     {
         calls.Enqueue($"use {list} {entryId}");
-        return Task.FromResult(UseResult);
+        return Task.FromResult(Used);
     }
 
-    public Task<DeleteCatalogueEntryOutcome> DeleteCatalogueEntryAsync(
+    public Task<bool> DeleteCatalogueEntryAsync(
         CatalogueEntryId entryId,
         CancellationToken cancellationToken)
     {
         calls.Enqueue($"delete {entryId}");
-        return Task.FromResult(DeleteResult);
+        return Task.FromResult(true);
     }
 }

@@ -1,8 +1,7 @@
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using System.Globalization;
 
@@ -13,37 +12,31 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
 {
     private readonly List<string> calls = [];
 
-    public FinesGatewayResult<PatronAccount> Account { get; set; } = FinesGatewayResult<PatronAccount>.Read(AccountOf(5m, 0m));
+    public PatronAccount Account { get; set; } = AccountOf(5m, 0m);
 
-    public FinesGatewayResult<AccountPage<AccountCharge>> Charges
-    {
-        get; set;
-    } =
-        FinesGatewayResult<AccountPage<AccountCharge>>.Read(new AccountPage<AccountCharge>(0, []));
+    public ListedPage<AccountCharge> Charges { get; set; } = new(0, []);
 
-    public FinesGatewayResult<AccountPage<AccountCredit>> Credits
-    {
-        get; set;
-    } =
-        FinesGatewayResult<AccountPage<AccountCredit>>.Read(new AccountPage<AccountCredit>(0, []));
+    public ListedPage<AccountCredit> Credits { get; set; } = new(0, []);
 
-    public FinesGatewayResult<AccountCharge> Charge { get; set; } = FinesGatewayResult<AccountCharge>.Read(ChargeOf("OVERDUE", 1.5m, 1.5m));
+    /// <summary>The charge that the read finds, or <see langword="null"/> when the patron has no such charge.</summary>
+    public AccountCharge? Charge { get; set; } = ChargeOf("OVERDUE", 1.5m, 1.5m);
 
     /// <summary>The answer of the read of every owed charge (brief 037, rule 5); one charge of 5.00 unless the test sets it.</summary>
-    public FinesGatewayResult<IReadOnlyList<AccountCharge>> OwedCharges
-    {
-        get; set;
-    } =
-        FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read([ChargeOf("MANUAL", 5m, 5m)]);
+    public IReadOnlyList<AccountCharge> OwedCharges { get; set; } = [ChargeOf("MANUAL", 5m, 5m)];
 
     /// <summary>The answer of the read of every unreturned fine (brief 037, rule 4); none unless the test sets it.</summary>
-    public FinesGatewayResult<IReadOnlyList<AccountCharge>> UnreturnedFines
-    {
-        get; set;
-    } =
-        FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read([]);
+    public IReadOnlyList<AccountCharge> UnreturnedFines { get; set; } = [];
 
-    public FinesGatewayOutcome WriteOutcome { get; set; } = FinesGatewayOutcome.Done;
+    /// <summary>The calls, by their names in <see cref="Calls"/>, that throw the failure given.</summary>
+    public Dictionary<string, KohaFailedException> Failures { get; } = [];
+
+    /// <summary>Makes every write (pay, pay charges, and waive) throw the failure given.</summary>
+    public void FailWrites(KohaFailedException failure)
+    {
+        Failures["pay"] = failure;
+        Failures["pay charges"] = failure;
+        Failures["waive"] = failure;
+    }
 
     /// <summary>The calls in order: account, charges, credits, charge, owed, unreturned, pay, pay charges, and waive.</summary>
     public IReadOnlyList<string> Calls => calls;
@@ -98,43 +91,43 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
     public static AccountCharge GrowingFineOf(decimal amount, decimal owed, int id, int checkoutId) =>
         ChargeOf("OVERDUE", amount, owed, id, status: "UNRETURNED", checkoutId: checkoutId);
 
-    public Task<FinesGatewayResult<PatronAccount>> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<PatronAccount> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record("account", patronId, Account);
 
-    public Task<FinesGatewayResult<AccountPage<AccountCharge>>> ListChargesAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken)
+    public Task<ListedPage<AccountCharge>> ListChargesAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken)
     {
         LastPage = page;
         return Record("charges", patronId, Charges);
     }
 
-    public Task<FinesGatewayResult<AccountPage<AccountCredit>>> ListCreditsAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken)
+    public Task<ListedPage<AccountCredit>> ListCreditsAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken)
     {
         LastPage = page;
         return Record("credits", patronId, Credits);
     }
 
-    public Task<FinesGatewayResult<AccountCharge>> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken)
+    public Task<AccountCharge?> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken)
     {
         LastChargeId = chargeId;
         return Record("charge", patronId, Charge);
     }
 
-    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         Record("owed", patronId, OwedCharges);
 
-    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         UnreturnedFinesPatrons.Add(patronId);
         return Record("unreturned", patronId, UnreturnedFines);
     }
 
-    public Task<FinesGatewayOutcome> PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
+    public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
     {
         WrittenAmount = amount;
-        return Record("pay", patronId, WriteOutcome);
+        return Record("pay", patronId, true);
     }
 
-    public Task<FinesGatewayOutcome> PayChargesAsync(
+    public Task PayChargesAsync(
         PatronId patronId,
         decimal amount,
         IReadOnlyList<int> chargeIds,
@@ -142,20 +135,20 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
     {
         WrittenAmount = amount;
         PaidChargeIds = chargeIds;
-        return Record("pay charges", patronId, WriteOutcome);
+        return Record("pay charges", patronId, true);
     }
 
-    public Task<FinesGatewayOutcome> WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)
+    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)
     {
         LastChargeId = chargeId;
         WrittenAmount = amount;
-        return Record("waive", patronId, WriteOutcome);
+        return Record("waive", patronId, true);
     }
 
     private Task<T> Record<T>(string call, PatronId patronId, T answer)
     {
         calls.Add(call);
         LastPatronId = patronId;
-        return Task.FromResult(answer);
+        return Failures.TryGetValue(call, out var failure) ? Task.FromException<T>(failure) : Task.FromResult(answer);
     }
 }

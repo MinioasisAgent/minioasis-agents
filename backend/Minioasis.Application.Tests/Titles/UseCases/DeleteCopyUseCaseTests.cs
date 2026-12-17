@@ -1,6 +1,4 @@
-using Minioasis.Application.Items.Outcomes;
 using Minioasis.Application.Items.Responses;
-using Minioasis.Application.Items.Results;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Outcomes;
@@ -43,7 +41,7 @@ public sealed class DeleteCopyUseCaseTests
     [Fact]
     public async Task Rule_6_a_copy_that_koha_does_not_have_is_not_found_and_nothing_is_deleted()
     {
-        var koha = new FakeTitleKoha { GetItemResult = GetItemGatewayResult.Failed(GetItemOutcome.NotFound) };
+        var koha = new FakeTitleKoha { GetItemResult = null };
 
         var result = await DeleteAsync(koha, "42", "17");
 
@@ -55,7 +53,7 @@ public sealed class DeleteCopyUseCaseTests
     [Fact]
     public async Task Rule_6_a_copy_of_another_title_is_not_found_and_nothing_is_deleted()
     {
-        var koha = new FakeTitleKoha { GetItemResult = GetItemGatewayResult.Found(new GetItemResponse("17", "43", "B1", null)) };
+        var koha = new FakeTitleKoha { GetItemResult = new GetItemResponse("17", "43", "B1", null) };
 
         var result = await DeleteAsync(koha, "42", "17");
 
@@ -64,26 +62,9 @@ public sealed class DeleteCopyUseCaseTests
     }
 
     [Theory]
-    [InlineData(GetItemOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetItemOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetItemOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failed_read_of_the_copy_stops_before_the_deletion(GetItemOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { GetItemResult = GetItemGatewayResult.Failed(outcome) };
-
-        var result = await DeleteAsync(koha, "42", "17");
-
-        AssertError(result, code);
-        Assert.Equal(["getItem"], koha.Calls);
-    }
-
-    [Theory]
     [InlineData(DeleteCopyOutcome.OnLoan, "titles.copy_on_loan")]
     [InlineData(DeleteCopyOutcome.Reserved, "titles.copy_reserved")]
     [InlineData(DeleteCopyOutcome.Refused, "titles.copy_not_removed")]
-    [InlineData(DeleteCopyOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(DeleteCopyOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(DeleteCopyOutcome.Unavailable, "koha.unavailable")]
     public async Task Rules_6_and_8_a_refused_or_failed_deletion_is_returned_and_never_sent_again(DeleteCopyOutcome outcome, string code)
     {
         var koha = new FakeTitleKoha { DeleteCopyResult = outcome };

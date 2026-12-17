@@ -3,9 +3,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
-using Minioasis.Application.Reservations.Results;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -17,7 +15,7 @@ namespace Minioasis.Koha.Reservations.Adapters;
 
 /// <summary>
 /// Reads one page of the books ready for pickup from Koha with one <c>listHolds</c> request of the holds with status
-/// <c>W</c>, earliest last day first, with Koha's count of all of them, and translates Koha's answer into an outcome
+/// <c>W</c>, earliest last day first, with Koha's count of all of them, and translates Koha's answer
 /// (brief 023, part 2, step 7; part 3; EX-014; ER-010).
 /// </summary>
 /// <remarks>
@@ -25,12 +23,14 @@ namespace Minioasis.Koha.Reservations.Adapters;
 /// <c>x-koha-embed</c> and does not return the header <c>X-Total-Count</c>. The path, the parameters, and the header
 /// come from <c>listHolds</c> in <c>contracts/holds.openapi.json</c> (EX-001). No log line holds patron data.
 /// </remarks>
-internal sealed partial class KohaListReadyReservationsAdapter(
+internal sealed class KohaListReadyReservationsAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaListReadyReservationsAdapter> logger) : IListReadyReservationsGateway
 {
-    public async Task<ListReadyReservationsGatewayResult> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
+    private const string Operation = "listHolds in reservations.list_ready";
+
+    public async Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
 
@@ -41,34 +41,19 @@ internal sealed partial class KohaListReadyReservationsAdapter(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaHoldJson.EmbedHeader, "biblio,item,patron");
 
-        try
+        using var response = await client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 200)
         {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            if (status != 200)
-            {
-                return Failed(KohaStatusFailureMapper.ToFailure(status), status);
-            }
+            throw KohaFailures.Status(logger, Operation, status);
+        }
 
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return ReadReservations(answer) is { } reservations
-                && KohaPaging.TotalCount(response) is { } total
-                && total >= reservations.Count
-                    ? ListReadyReservationsGatewayResult.Listed(total, reservations)
-                    : Failed(KohaFailure.InvalidResponse, status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return ReadReservations(answer) is { } reservations
+            && KohaPaging.TotalCount(response) is { } total
+            && total >= reservations.Count
+                ? new ListedPage<ReadyReservation>(total, reservations)
+                : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
 
     /// <summary>
@@ -122,13 +107,4 @@ internal sealed partial class KohaListReadyReservationsAdapter(
                 KohaHoldJson.TextOrNull(patron, "surname"),
                 KohaHoldJson.TextOrNull(patron, "phone"))
             : null;
-
-    private ListReadyReservationsGatewayResult Failed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return ListReadyReservationsGatewayResult.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listHolds failed in reservations.list_ready: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string errorCode, int? kohaStatus);
 }

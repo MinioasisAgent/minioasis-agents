@@ -1,9 +1,10 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Results;
 
 namespace Minioasis.Api.Tests.Patrons.TestDoubles;
 
@@ -19,15 +20,15 @@ internal sealed class FakePatronGateways
     private int calls;
     private int ruleReads;
 
-    public ListGatewayResult<PatronCategory> Categories
+    public IReadOnlyList<PatronCategory> Categories
     {
         get; set;
-    } = ListGatewayResult<PatronCategory>.Listed(
+    } =
     [
         new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12),
         new PatronCategory("FEE", "Paying patron", 30m, IsStaff: false, MembershipMonths: 12),
         new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
-    ]);
+    ];
 
     public AddPatronGatewayResult Added
     {
@@ -35,24 +36,46 @@ internal sealed class FakePatronGateways
     } = AddPatronGatewayResult.Added(
         new AddedPatron(Id(42), "1043", "Mei Ling", "Tan"));
 
-    public EnrolmentFeePayment Payment { get; set; } = EnrolmentFeePayment.Recorded;
-
-    public GetPatronGatewayResult Patron { get; set; } = GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound);
-
-    /// <summary>The rules of the patron types, none by default (brief 004).</summary>
-    public ListGatewayResult<PatronTypeRuleEntry> Rules { get; set; } = ListGatewayResult<PatronTypeRuleEntry>.Listed([]);
-
-    /// <summary>The answer to a search (brief 006), no patron by default.</summary>
-    public SearchPatronsGatewayResult Search { get; set; } = SearchPatronsGatewayResult.Listed(0, []);
-
-    /// <summary>The patron that the read before an edit finds (brief 009), a patron of the type M3 by default.</summary>
-    public StoredPatronGatewayResult Stored
+    /// <summary>The failure that the add throws instead of answering; <c>null</c> by default.</summary>
+    public KohaFailedException? AddFailure
     {
         get; set;
-    } = StoredPatronGatewayResult.Found(new StoredPatron("M3", "MAIN", "2026-12-04", "2027-12-03", null, []));
+    }
+
+    public EnrolmentFeePayment Payment { get; set; } = EnrolmentFeePayment.Recorded;
+
+    /// <summary>The patron that the read returns; <c>null</c> by default, a patron that Koha does not have.</summary>
+    public GetPatronResponse? Patron
+    {
+        get; set;
+    }
+
+    /// <summary>The rules of the patron types, none by default (brief 004).</summary>
+    public IReadOnlyList<PatronTypeRuleEntry> Rules { get; set; } = [];
+
+    /// <summary>The answer to a search (brief 006), no patron by default.</summary>
+    public ListedPage<FoundPatron> Search { get; set; } = new ListedPage<FoundPatron>(0, []);
+
+    /// <summary>The failure that a search throws instead of answering; <c>null</c> by default.</summary>
+    public KohaFailedException? SearchFailure
+    {
+        get; set;
+    }
+
+    /// <summary>The patron that the read before an edit finds (brief 009), a patron of the type M3 by default.</summary>
+    public StoredPatron? Stored
+    {
+        get; set;
+    } = new StoredPatron("M3", "MAIN", "2026-12-04", "2027-12-03", null, []);
 
     /// <summary>The outcome of the change of a patron (brief 009).</summary>
     public UpdatePatronOutcome Updated { get; set; } = UpdatePatronOutcome.Updated;
+
+    /// <summary>The failure that the change throws instead of answering; <c>null</c> by default.</summary>
+    public KohaFailedException? UpdateFailure
+    {
+        get; set;
+    }
 
     /// <summary>The number, the fields, and the stored record of the last change.</summary>
     public (PatronId Id, PatronDetails Details, StoredPatron Stored)? LastUpdate
@@ -112,7 +135,7 @@ internal sealed class FakePatronGateways
         get; private set;
     }
 
-    public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         return Task.FromResult(Categories);
@@ -126,7 +149,7 @@ internal sealed class FakePatronGateways
         Interlocked.Increment(ref calls);
         LastNewPatron = patron;
         LastMembership = membership;
-        return Task.FromResult(Added);
+        return AddFailure is null ? Task.FromResult(Added) : Task.FromException<AddPatronGatewayResult>(AddFailure);
     }
 
     public Task<EnrolmentFeePayment> RecordEnrolmentFeePaymentAsync(
@@ -139,21 +162,21 @@ internal sealed class FakePatronGateways
         return Task.FromResult(Payment);
     }
 
-    public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronId = patronId;
         return Task.FromResult(Patron);
     }
 
-    public Task<ListGatewayResult<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         Interlocked.Increment(ref ruleReads);
         return Task.FromResult(Rules);
     }
 
-    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+    public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,
@@ -165,10 +188,10 @@ internal sealed class FakePatronGateways
         LastExcludedCategoryCodes = excludedCategoryCodes;
         LastOrder = order;
         LastPage = page;
-        return Task.FromResult(Search);
+        return SearchFailure is null ? Task.FromResult(Search) : Task.FromException<ListedPage<FoundPatron>>(SearchFailure);
     }
 
-    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+    public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronAdvancedSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,
@@ -180,10 +203,10 @@ internal sealed class FakePatronGateways
         LastExcludedCategoryCodes = excludedCategoryCodes;
         LastOrder = order;
         LastPage = page;
-        return Task.FromResult(Search);
+        return SearchFailure is null ? Task.FromResult(Search) : Task.FromException<ListedPage<FoundPatron>>(SearchFailure);
     }
 
-    public Task<StoredPatronGatewayResult> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<StoredPatron?> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronId = patronId;
@@ -198,7 +221,7 @@ internal sealed class FakePatronGateways
     {
         Interlocked.Increment(ref calls);
         LastUpdate = (patronId, details, stored);
-        return Task.FromResult(Updated);
+        return UpdateFailure is null ? Task.FromResult(Updated) : Task.FromException<UpdatePatronOutcome>(UpdateFailure);
     }
 
     public static PatronId Id(int value) =>

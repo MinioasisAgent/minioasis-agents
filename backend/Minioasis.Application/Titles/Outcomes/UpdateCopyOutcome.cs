@@ -8,7 +8,4 @@ public enum UpdateCopyOutcome
     Updated = 1,
     CopyNotFound,
     BarcodeInUse,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

@@ -69,12 +69,7 @@ public sealed class SearchPatronsUseCase(
         }
 
         var categories = await categoriesGateway.ListPatronCategoriesAsync(cancellationToken);
-        if (!categories.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categories.Outcome));
-        }
-
-        var staffCodes = categories.Entries.Where(category => category.IsStaff).Select(category => category.Code).ToList();
+        var staffCodes = categories.Where(category => category.IsStaff).Select(category => category.Code).ToList();
         var result = advanced is { IsEmpty: false }
             ? await searchGateway.SearchPatronsAsync(advanced, staffCodes, PatronOrder.ByName, page, cancellationToken)
             : await searchGateway.SearchPatronsAsync(
@@ -83,19 +78,14 @@ public sealed class SearchPatronsUseCase(
                 search.MatchesEveryPatron ? PatronOrder.NewestFirst : PatronOrder.ByName,
                 page,
                 cancellationToken);
-        if (!result.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(result.Outcome));
-        }
-
         var types = new Dictionary<string, PatronCategory>(StringComparer.Ordinal);
-        foreach (var category in categories.Entries)
+        foreach (var category in categories)
         {
             types.TryAdd(category.Code, category);
         }
 
         return ApplicationResult<PatronSearchResponse>.Success(
-            new PatronSearchResponse(result.Total, [.. result.Patrons.Select(patron => ToResponse(patron, types))]));
+            new PatronSearchResponse(result.Total, [.. result.Entries.Select(patron => ToResponse(patron, types))]));
     }
 
     /// <summary>The status comes from the same answer and the same category list (brief 030, rule 2, and decision 8).</summary>
