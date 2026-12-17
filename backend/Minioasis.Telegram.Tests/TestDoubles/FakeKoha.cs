@@ -1,3 +1,6 @@
+using Minioasis.Application.CatalogueLists.Abstractions;
+using Minioasis.Application.CatalogueLists.Models;
+using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Outcomes;
@@ -15,18 +18,24 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Renewals.Abstractions;
+using Minioasis.Application.Renewals.Models;
+using Minioasis.Application.Renewals.Results;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Results;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Telegram.Tests.TestDoubles;
 
 /// <summary>
 /// The Koha gateways that the bot's tested use cases need, answered from lists that a test fills. A search by card
-/// number matches the card number exactly, as Koha does; a search by expiry date matches the date exactly.
+/// number matches the card number exactly, as Koha does; a search by expiry date matches the date exactly. A renewal, a
+/// reservation, and a title search answer as a test sets them, and record what they were asked.
 /// </summary>
 internal sealed class FakeKoha :
     IListPatronCategoriesGateway,
@@ -36,7 +45,13 @@ internal sealed class FakeKoha :
     IListPatronLoansGateway,
     IPatronAccountGateway,
     IListReadyReservationsGateway,
-    IMembershipGateway
+    IMembershipGateway,
+    IFindItemByBarcodeGateway,
+    IRenewLoanGateway,
+    IPlaceReservationGateway,
+    IListMaterialTypesGateway,
+    ISearchCatalogueListGateway,
+    ISearchTitlesGateway
 {
     public List<FoundPatron> Patrons { get; } = [];
 
@@ -44,8 +59,32 @@ internal sealed class FakeKoha :
 
     public List<ReadyReservation> Ready { get; } = [];
 
+    /// <summary>The titles that every title search finds.</summary>
+    public List<FoundTitle> Titles { get; } = [];
+
+    /// <summary>The answer to the renewal of each loan, by loan id; a loan not named here is renewed for 14 more days.</summary>
+    public Dictionary<int, RenewLoanGatewayResult> Renewals { get; } = [];
+
+    /// <summary>The loans whose renewal was asked for, in order.</summary>
+    public List<int> RenewalsAsked { get; } = [];
+
+    /// <summary>The answer to a reservation; <c>null</c> places it.</summary>
+    public PlaceReservationGatewayResult? Placement
+    {
+        get; set;
+    }
+
+    /// <summary>The reservations that were asked for, in order.</summary>
+    public List<(int PatronId, int TitleId)> PlacementsAsked { get; } = [];
+
     /// <summary>When true, every read answers that Koha cannot be reached.</summary>
     public bool Unavailable
+    {
+        get; set;
+    }
+
+    /// <summary>When set, the read of a patron throws it, as an unexpected failure would.</summary>
+    public Exception? Throws
     {
         get; set;
     }
@@ -88,11 +127,20 @@ internal sealed class FakeKoha :
             [.. found.Skip((page.Number - 1) * page.Size).Take(page.Size)]));
     }
 
-    public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken) =>
-        Task.FromResult(Unavailable
+    /// <summary>Any patron is found, with the card number and expiry date of <see cref="Patrons"/> when it lists the patron.</summary>
+    public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    {
+        if (Throws is not null)
+        {
+            throw Throws;
+        }
+
+        var listed = Patrons.FirstOrDefault(patron => patron.Id == patronId.ToString());
+        return Task.FromResult(Unavailable
             ? GetPatronGatewayResult.Failed(GetPatronOutcome.Unavailable)
             : GetPatronGatewayResult.Found(new GetPatronResponse(
-                patronId.ToString(), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, false)));
+                patronId.ToString(), listed?.CardNumber, null, null, null, null, listed?.ExpiryDate, null, null, null, null, null, null, null, null, null, null, null, null, false)));
+    }
 
     public Task<GetRenewalsAllowedGatewayResult> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken) =>
         Task.FromResult(GetRenewalsAllowedGatewayResult.Read(null));
@@ -106,6 +154,54 @@ internal sealed class FakeKoha :
         Task.FromResult(Unavailable
             ? ListReadyReservationsGatewayResult.Failed(ListOutcome.Unavailable)
             : ListReadyReservationsGatewayResult.Listed(Ready.Count, [.. Ready.Skip((page.Number - 1) * page.Size).Take(page.Size)]));
+
+    public Task<RenewLoanGatewayResult> RenewLoanAsync(LoanId loanId, CancellationToken cancellationToken)
+    {
+        RenewalsAsked.Add(loanId.Value);
+        var loan = Loans.Values.SelectMany(loans => loans).First(loan => loan.LoanId == loanId);
+        return Task.FromResult(Renewals.GetValueOrDefault(loanId.Value)
+            ?? RenewLoanGatewayResult.Renewed(new RenewedLoan(loan.DueAt.AddDays(14), loan.Renewals + 1)));
+    }
+
+    /// <summary>Every title has one copy, which is checked out, so that it can be reserved.</summary>
+    public Task<ListTitleCopiesGatewayResult> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
+    {
+        Application.Items.Models.ItemId.TryCreate(1, out var itemId);
+        return Task.FromResult(ListTitleCopiesGatewayResult.Listed("Title", [new TitleCopy(itemId!, 0, 0, 0, true)]));
+    }
+
+    public Task<ListGatewayResult<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken) =>
+        Task.FromResult(ListGatewayResult<StoredReservation>.Listed([]));
+
+    public Task<PlaceReservationGatewayResult> PlaceReservationAsync(PatronId patronId, TitleId titleId, CancellationToken cancellationToken)
+    {
+        PlacementsAsked.Add((patronId.Value, titleId.Value));
+        ReservationId.TryCreate(1, out var reservationId);
+        return Task.FromResult(Placement ?? PlaceReservationGatewayResult.Placed(
+            new StoredReservation(reservationId!, patronId, titleId.Value, "Title", new DateOnly(2026, 12, 17), null, 1, null, null, null)));
+    }
+
+    public Task<ListGatewayResult<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Unavailable ? ListGatewayResult<CatalogueValue>.Failed(ListOutcome.Unavailable) : ListGatewayResult<CatalogueValue>.Listed([]));
+
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken) =>
+        Task.FromResult(ListGatewayResult<FoundTitle>.Listed([.. Titles.Skip((page.Number - 1) * page.Size).Take(page.Size)]));
+
+    // The tests search by title or author only, and renew by item, so no publisher or catalogue list is searched and no
+    // barcode is read.
+
+    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<SearchCatalogueListGatewayResult> SearchCatalogueListAsync(
+        CatalogueList list,
+        CatalogueSearch search,
+        ListPage page,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<FindItemByBarcodeGatewayResult> FindItemByBarcodeAsync(Barcode barcode, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
     /// <summary>Every patron's account is empty, for the patron's status that getPatron adds.</summary>
     public Task<FinesGatewayResult<PatronAccount>> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken) =>

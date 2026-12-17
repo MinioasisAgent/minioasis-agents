@@ -1,14 +1,23 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Minioasis.Application;
+using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Renewals.Abstractions;
+using Minioasis.Application.Renewals.Outcomes;
+using Minioasis.Application.Renewals.Results;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Reservations.Outcomes;
+using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Titles.Abstractions;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Telegram.Tests.TestDoubles;
 using Telegram.Bot;
@@ -49,6 +58,12 @@ public sealed class MinioasisBotTests : IDisposable
         services.AddSingleton<IPatronAccountGateway>(koha);
         services.AddSingleton<IListReadyReservationsGateway>(koha);
         services.AddSingleton<IMembershipGateway>(koha);
+        services.AddSingleton<IFindItemByBarcodeGateway>(koha);
+        services.AddSingleton<IRenewLoanGateway>(koha);
+        services.AddSingleton<IPlaceReservationGateway>(koha);
+        services.AddSingleton<IListMaterialTypesGateway>(koha);
+        services.AddSingleton<ISearchCatalogueListGateway>(koha);
+        services.AddSingleton<ISearchTitlesGateway>(koha);
         var provider = services.BuildServiceProvider();
         bot = new MinioasisBot(
             new TelegramBotClient(new TelegramBotClientOptions("123:test"), new HttpClient(telegram)),
@@ -285,10 +300,182 @@ public sealed class MinioasisBotTests : IDisposable
             bot.NextReminderAt(new DateTimeOffset(2026, 12, 17, 21, 0, 0, TimeSpan.FromHours(8))));
     }
 
+    [Fact]
+    public async Task Registration_whose_link_cannot_be_saved_says_so_and_registers_nothing()
+    {
+        koha.Patrons.Add(FakeKoha.Patron(77, "415", "0124444333"));
+        await using (var connection = new SqliteConnection($"Data Source={Path.Combine(folder, "telegram.db")};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TRIGGER refuse BEFORE INSERT ON telegram_chat BEGIN SELECT RAISE(FAIL, 'disk full'); END";
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        await SendAsync(10, "reg#0415#0124444333");
+
+        Assert.Equal([MinioasisBot.RegistrationNotSaved], telegram.TextsTo(10));
+        Assert.Null(await chats.FindAsync(10, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Due_lists_the_loans_of_the_linked_patron_escaped_with_the_overdue_mark()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Patrons.Add(FakeKoha.Patron(77, "415", null, "2027-06-30"));
+        koha.Loans[77] = [FakeKoha.Loan(1, "Fish <&> Chips", At(Today.AddDays(5))), FakeKoha.Loan(2, "Late", At(Today.AddDays(-2)))];
+        koha.Loans[78] = [FakeKoha.Loan(3, "Not mine", At(Today.AddDays(1)))];
+
+        await SendAsync(10, "/due");
+
+        Assert.Equal(
+            [
+                "1. <b>Fish &lt;&amp;&gt; Chips</b>\n    Due: 2026-12-22, renewals: 0\n"
+                + "2. <b>Late</b>\n    Due: 2026-12-15, renewals: 0 (overdue)\n"
+                + "\nCard: 0415\nMembership expires: 2027-06-30\nToday: 2026-12-17",
+            ],
+            telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Renew_renews_each_loan_of_the_linked_patron_and_stops_when_Koha_is_unavailable()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        // The loans are renewed in the order of the list, the latest checkout first.
+        koha.Loans[77] =
+        [
+            FakeKoha.Loan(4, "Not tried", At(Today.AddDays(2))),
+            FakeKoha.Loan(3, "Koha down", At(Today.AddDays(3))),
+            FakeKoha.Loan(2, "Renewed & due", At(Today.AddDays(4))),
+            FakeKoha.Loan(1, "Refused <1>", At(Today.AddDays(5))),
+        ];
+        koha.Loans[78] = [FakeKoha.Loan(5, "Not mine", At(Today.AddDays(2)))];
+        koha.Renewals[1] = RenewLoanGatewayResult.Failed(RenewLoanOutcome.LimitReached);
+        koha.Renewals[3] = RenewLoanGatewayResult.Failed(RenewLoanOutcome.Unavailable);
+
+        await SendAsync(10, "/renew");
+
+        Assert.Equal(
+            [
+                "<b>Refused &lt;1&gt;</b>: not renewed: No renewals left.\n"
+                + "<b>Renewed &amp; due</b>: renewed, due 2027-01-04\n"
+                + MinioasisBot.Unavailable + "\n"
+                + MinioasisBot.CheckLoans,
+            ],
+            telegram.TextsTo(10));
+        Assert.Equal([1, 2, 3], koha.RenewalsAsked);
+    }
+
+    [Theory]
+    [InlineData("/due")]
+    [InlineData("/renew")]
+    public async Task A_patron_command_while_Koha_is_unavailable_says_so(string command)
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Unavailable = true;
+
+        await SendAsync(10, command);
+
+        Assert.Equal([MinioasisBot.Unavailable], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task An_unexpected_failure_answers_that_the_library_system_is_not_available()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Throws = new InvalidOperationException("An unknown outcome.");
+
+        await SendAsync(10, "/due");
+
+        Assert.Equal([MinioasisBot.Unavailable], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Reserve_this_book_reserves_for_the_linked_patron()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+
+        await PressAsync(10, 3, "reserve:5");
+
+        Assert.Equal([MinioasisBot.Reserved], telegram.TextsTo(10));
+        Assert.Equal([(77, 5)], koha.PlacementsAsked);
+    }
+
+    [Theory]
+    [InlineData(PlaceReservationOutcome.LimitReached, "Reservation failed: You have reached your reservation limit.")]
+    [InlineData(PlaceReservationOutcome.Unavailable, MinioasisBot.Unavailable)]
+    public async Task Reserve_this_book_answers_a_refusal_or_an_outage(PlaceReservationOutcome outcome, string text)
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Placement = PlaceReservationGatewayResult.Failed(outcome);
+
+        await PressAsync(10, 3, "reserve:5");
+
+        Assert.Equal([text], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Search_lists_the_titles_escaped_and_only_the_last_search_turns_its_page()
+    {
+        koha.Titles.Add(Title(1, "<i>Fish</i> & Chips", "A_<b>"));
+        for (var id = 2; id <= 6; id++)
+        {
+            koha.Titles.Add(Title(id, $"Book {id}", null));
+        }
+
+        await SendAsync(10, "/search fish");
+        await PressAsync(10, 99, "page:2");
+        await PressAsync(10, 1, "page:2");
+
+        Assert.Equal(
+            [
+                "1. <b>&lt;i&gt;Fish&lt;/i&gt; &amp; Chips</b>, A_&lt;b&gt;\n2. <b>Book 2</b>\n3. <b>Book 3</b>\n4. <b>Book 4</b>\n5. <b>Book 5</b>",
+                MinioasisBot.SearchAgain,
+            ],
+            telegram.TextsTo(10));
+        var edit = Assert.Single(telegram.Calls, call => call.Method == "editMessageText");
+        Assert.Equal(1, edit.Body.GetProperty("message_id").GetInt32());
+        Assert.Equal("6. <b>Book 6</b>", edit.Body.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task A_reminder_that_Telegram_refuses_does_not_stop_the_others()
+    {
+        await chats.AddAsync(11, 1, Now, CancellationToken.None);
+        await chats.AddAsync(21, 2, Now, CancellationToken.None);
+        koha.Loans[1] = [FakeKoha.Loan(101, "Blocked", At(Today.AddDays(1)))];
+        koha.Loans[2] = [FakeKoha.Loan(201, "Delivered", At(Today.AddDays(1)))];
+        telegram.Refused.Add(11);
+
+        await bot.SendRemindersAsync(Today, CancellationToken.None);
+
+        Assert.Equal(["1. <b>Delivered</b>\n    Due: 2026-12-18\n\n" + MinioasisBot.LoanReminderNote], telegram.TextsTo(21));
+    }
+
     private Task SendAsync(long chatId, string text) =>
         bot.HandleUpdateAsync(
             new Update { Id = 1, Message = new Message { Id = 1, Chat = new Chat { Id = chatId }, Text = text } },
             CancellationToken.None);
+
+    private Task PressAsync(long chatId, int messageId, string data) =>
+        bot.HandleUpdateAsync(
+            new Update
+            {
+                Id = 1,
+                CallbackQuery = new CallbackQuery
+                {
+                    Id = "q1",
+                    Data = data,
+                    Message = new Message { Id = messageId, Chat = new Chat { Id = chatId } },
+                },
+            },
+            CancellationToken.None);
+
+    private static FoundTitle Title(int id, string title, string? author)
+    {
+        TitleId.TryCreate(id, out var titleId);
+        return new FoundTitle(titleId!, title, author, null, null, [], null);
+    }
 
     /// <summary>The end of <paramref name="date"/> in the library's time zone, as Koha gives a due time.</summary>
     private static DateTimeOffset At(DateOnly date) => new(date.ToDateTime(new TimeOnly(23, 59)), TimeSpan.FromHours(8));

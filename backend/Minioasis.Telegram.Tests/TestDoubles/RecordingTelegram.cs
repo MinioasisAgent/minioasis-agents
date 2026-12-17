@@ -7,12 +7,15 @@ namespace Minioasis.Telegram.Tests.TestDoubles;
 
 /// <summary>
 /// Telegram's server as a handler double: it records each call's method and JSON body, and answers as Telegram does, with
-/// a new message id for each message sent.
+/// a new message id, from 1, for each message sent. It refuses every message to a chat in <see cref="Refused"/>, as
+/// Telegram does when the patron has blocked the bot.
 /// </summary>
 internal sealed class RecordingTelegram : HttpMessageHandler
 {
     private readonly ConcurrentQueue<(string Method, JsonElement Body)> calls = new();
     private int messageId;
+
+    public HashSet<long> Refused { get; } = [];
 
     public IReadOnlyList<(string Method, JsonElement Body)> Calls => [.. calls];
 
@@ -34,6 +37,17 @@ internal sealed class RecordingTelegram : HttpMessageHandler
             ? default
             : JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken)).RootElement.Clone();
         calls.Enqueue((method, body));
+        if (method == "sendMessage" && Refused.Contains(body.GetProperty("chat_id").GetInt64()))
+        {
+            return new HttpResponseMessage(HttpStatusCode.Forbidden)
+            {
+                Content = new StringContent(
+                    """{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}""",
+                    Encoding.UTF8,
+                    "application/json"),
+            };
+        }
+
         var result = method switch
         {
             "answerCallbackQuery" => "true",
