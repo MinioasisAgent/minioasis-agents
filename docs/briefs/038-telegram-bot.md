@@ -1,0 +1,100 @@
+- **Access:** Level 1
+- **Last Updated:** 2026-12-17
+
+# 038 — Telegram bot for patrons
+
+- **Status:** draft
+- **Size:** normal. The bot renews loans and places reservations in Koha, so it is not small. It is not risky, because each of those writes is one existing use case that either succeeds or changes nothing, and the patron can simply send the command again.
+- **Changes data in Koha:** yes, through the existing use cases `RenewLoanUseCase` and `PlaceReservationUseCase` only. The bot stores nothing in Koha.
+
+## 1. Goal
+
+Patrons can use a Telegram bot to see their loans, renew them, see and place reservations, search the catalogue, and receive daily reminders, so that the old system's bot can be retired. The bot is a temporary stand-in for a public website, so it is kept as simple as possible.
+
+## 2. What patrons do and see
+
+The bot behaves like the old system's bot (`MinioasisBot.java`, the hotfixed version that tundx provided). Each command below is a Telegram message that the patron sends. A command from a chat that is not registered, other than `/start`, `/help`, `/register`, `/search`, and `/publisher`, receives "Member not found. Send /register first."
+
+1. `/start` and `/help` answer with the list of commands.
+2. `/register` answers with the instructions to send `reg#<card number>#<mobile>`, for example `reg#0415#0124444333`. A chat that is already registered receives "Already registered."
+3. `reg#<card number>#<mobile>` (also `Reg#`) registers the chat. A chat that is already registered receives "Already registered.", and its link does not change (rule 2). Otherwise the backend finds the patron by card number and compares the mobile (rule 1). On a match it saves the link and answers "Registration successful." Otherwise it answers "Registration failed: no member found with this card number and mobile."
+4. `/due` lists the patron's loans with title, due date, number of renewals, and an "(overdue)" mark, followed by the card number, the membership expiry date, and today's date.
+5. `/renew` renews every loan of the patron, one at a time, through `RenewLoanUseCase`. The patron receives one line for each loan: "renewed, due <date>", or "not renewed:" followed by the patron text for the refusal code (table in part 3). The last line is "Check your loans: /due".
+6. `/reservation` lists the patron's reservations with title and reservation date, or "You have no reservation."
+7. `/search <words>` searches titles by title and author; `/publisher <words>` searches by publisher. The answer shows five titles per page, numbered, with buttons for the numbers and for the previous and next pages. A page button edits the same message. Telegram limits a button's data to 64 bytes, so the bot keeps each chat's last search words in memory, and a page button carries only the page number. A page button of an earlier search, or one pressed after the backend restarted, answers "Please search again."
+8. A number button shows the title: title, author, publisher, and one status line for each copy. The bot sends the cover thumbnail with this text when the title has a cover; otherwise, or if the cover cannot be read, it sends the text alone. When no copy is on the shelf and the title has at least one copy, the answer has a "Reserve this book" button.
+9. "Reserve this book" places a reservation through `PlaceReservationUseCase` for the registered patron, and answers "Reserved. /reservation", or "Reservation failed:" followed by the patron text for the refusal code (table in part 3). An unregistered chat receives "Member not found. Send /register first."
+10. `/settings` shows the reminder setting and the commands `/reminder_on` and `/reminder_off`, which switch the daily loan reminder on or off and answer "Reminder ON" or "Reminder OFF".
+11. Every day the bot sends three reminders, at the library's local time (`MINIOASIS_TIME_ZONE`):
+    - At 10:00, to each registered patron with the reminder switched on, the loans that are overdue or due within `MINIOASIS_TELEGRAM_REMINDER_DAYS` days (3 if unset), with "Reminder: books not yet due can be renewed with /renew. Overdue books cannot be renewed; please return them to the library."
+    - At 10:15, to each registered patron with a reservation ready for collection, "Your reservation <title> is ready for collection." This is sent every day while the reservation stays ready.
+    - At 10:30, to each registered patron whose membership expires in exactly 14 or exactly 7 days, "Your membership <card number> expires on <date>."
+12. When Koha cannot be reached, a command receives "The library system is not available. Please try again later." A failed reminder run is logged and tried again the next day.
+
+## 3. The API and the rules
+
+The bot adds no HTTP route, and `contracts/minioasis.openapi.json` does not change. The bot calls `Minioasis.Application` only. It never calls the HTTP API, and it never calls Koha directly.
+
+**Koha operations**, all through Application:
+- Read: find a patron by card number, get a patron, list a patron's loans, list a patron's reservations, list ready reservations, search titles, get a title with its copies, search patrons by expiry date (`SearchPatronsUseCase`, `ExpiryDateFrom` and `ExpiryDateTo`), and list the loans of all patrons that are due on or before a date (new use case and Koha gateway). On the test Koha on 2026-12-17, `GET /checkouts` accepted `q={"due_date":{"<=":"2026-12-20T23:59:59+08:00"}}` and refused a date without a time (`bad_parameter`). The test Koha held no loan that day, so the build must prove the filter with a test loan.
+- Write: renew a loan (existing), place a reservation (existing).
+
+**Logging.** The bot logs the command name and the outcome. It never logs a chat id, a card number, a mobile, a name, or the text of a message.
+
+**Rules the backend enforces:**
+
+1. Registration is an Application use case, which is the only user of the chat-link port. It succeeds only when a patron has exactly the given card number and the digits of the given mobile equal the digits of that patron's mobile. Card numbers are compared as numbers, so `0415` matches card number `415`. A Koha mobile that holds two numbers or a country code does not match; staff correct the patron's mobile.
+2. One chat is linked to one patron, and a registered chat cannot register again. A patron may be linked from more than one chat.
+3. Every command except `/start`, `/help`, `/register`, `reg#`, `/search`, `/publisher`, and a number or page button acts only for the patron linked to the chat that sent it.
+4. Renewal and reservation follow exactly the rules of the staff screens, because the bot uses the same use cases.
+5. Chat ids are 64-bit integers (`long`) everywhere.
+6. Text that comes from Koha, such as a title, is escaped before it is sent, so that a title with `*`, `_`, or `<` cannot break a message.
+
+**Patron texts for refusal codes.** The bot holds these texts itself, because the texts of `errors.en.json` address staff. Any other code gives "Please contact the library."
+
+| Code | Patron text |
+| --- | --- |
+| `renewals.limit_reached` | No renewals left. |
+| `renewals.reserved` | Another patron has reserved this book. |
+| `renewals.overdue` | The book is overdue. Please return it to the library. |
+| `renewals.too_soon` | It is too early to renew this book. |
+| `renewals.patron_expired`, `reservations.patron_expired` | Your membership has expired. |
+| `renewals.patron_owes`, `reservations.patron_owes` | You owe the library money. Please pay at the library. |
+| `renewals.patron_blocked`, `reservations.patron_blocked` | Please contact the library. |
+| `reservations.already_reserved` | You have already reserved this book. |
+| `reservations.copy_on_shelf` | A copy is on the shelf. Please borrow it at the library. |
+| `reservations.limit_reached` | You have reached your reservation limit. |
+| `reservations.no_copies` | This book has no copies. |
+
+## 4. Decisions
+
+| Decision | Who and why |
+| --- | --- |
+| The bot runs inside the backend's process, as a hosted service that the backend starts only when `MINIOASIS_TELEGRAM_BOT_TOKEN` is set. | tundx, 2026-12-17. This is the simplest deployment, and the bot reuses the existing use cases. |
+| The bot and its storage are a new project, `Minioasis.Telegram`, which owns everything about Telegram. The bot is one file, `MinioasisBot.cs`. `Minioasis.Application` defines a port for the chat links, and `Minioasis.Telegram` implements it. | tundx, 2026-12-17: all traffic passes through `Minioasis.Application` (hexagonal architecture), with one bot file and few helper classes. |
+| The chat links are kept in one SQLite file, not in Koha. | tundx, 2026-12-17: "Do not touch my Koha"; SQLite chosen over PostgreSQL because one small table does not justify a database server. |
+| The table is `telegram_chat`: `chat_id` (integer, primary key), `patron_id` (the Koha patron number, integer), `reminder` (0 or 1, default 1), `registered_at` (ISO 8601 text, in UTC). The bot creates it when the file is new. | Coordinator. The patron number does not change when a card number is reissued. tundx copies the old `telegram_user` rows into this table before the test week, mapping each card key to its patron number. |
+| New packages: `Telegram.Bot` 22.x and `Microsoft.Data.Sqlite`. No Entity Framework. | tundx chose `Telegram.Bot` on 2026-12-17. Plain SQL needs no ORM for one table. |
+| The Telegram server address is a setting, `MINIOASIS_TELEGRAM_API_URL`. When it is unset, the bot uses Telegram's own server. | tundx's proxy emulates Telegram during the test week of 6 to 12 January 2027. `Telegram.Bot` keeps only the scheme, host, and port of this address, so the proxy must answer at `/bot<token>/<method>` (`TelegramBotClientOptions` in the package source). |
+| The bot fetches messages with `getUpdates` (long polling). It also calls `sendMessage`, `editMessageText`, `sendPhoto` (multipart upload), and `answerCallbackQuery`. | Long polling needs no public address, which suits a backend that listens on localhost only. tundx's proxy must answer these five methods. `sendPhoto` names the file `attach://0` in the field `photo` and sends it as the part `0`. The proxy should hold `getUpdates` open for the request's `timeout`, or the bot asks again without pause. The token must have the form `<digits>:<text>`, or `Telegram.Bot` refuses it. |
+| New settings: `MINIOASIS_TELEGRAM_BOT_TOKEN`, `MINIOASIS_TELEGRAM_API_URL`, `MINIOASIS_TELEGRAM_DB_PATH` (required when the token is set), and `MINIOASIS_TELEGRAM_REMINDER_DAYS`. `docs/deploying.md` gains a volume for the SQLite file. | Coordinator. They follow the existing `MINIOASIS_` names. |
+| Messages use Telegram's HTML formatting with escaping (rule 6), not the old bot's Markdown. | Coordinator. A title that contains `_` made the old bot's message fail. |
+| Cover thumbnails are WebP and are sent as they are. | Telegram's acceptance of WebP through `sendPhoto` is not proven. Step 8 falls back to text if the upload fails. |
+
+**Known risk, accepted with this brief.** Anyone on Telegram can message the bot, and `reg#` attempts are not limited. Someone who knows a patron's mobile could try card numbers until one matches, and then see that patron's loans and reservations. The old bot has the same risk. `CLAUDE.md`, section 2, names the bot as the one exception to "no anonymous users".
+
+**Left out.** These are recorded in `docs/ROADMAP.md`:
+- Announcements (`/sendall`), dropped by tundx on 2026-12-17.
+- The settings for announcements, events, new releases, articles, and promotions, which no feature of the old bot used.
+- "Renew all" in one step.
+- A staff page that lists, searches, and deletes Telegram links. Until it exists, tundx edits the SQLite file directly.
+
+## 5. Failure and retry
+
+- **Renew.** Each loan is renewed by its own call. If Koha fails half-way, some loans are renewed and the rest are not. The patron sees which loans were renewed and may send `/renew` again. A loan renewed twice is refused by the renewal rules when no renewal is left, as on the staff screens.
+- **Reserve.** One call places the reservation or does nothing. A second press of the button receives the refusal of `PlaceReservationUseCase` if a reservation already exists.
+- **Register.** The link is saved only after the match succeeds. If the save fails, the patron receives "Registration failed. Please try again later." and may register again.
+- **Telegram fails.** If a message cannot be sent, the bot logs the failure and continues with the next message. A reminder that could not be sent is not repeated that day.
+
+## Acceptance
+
