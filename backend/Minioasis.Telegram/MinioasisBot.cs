@@ -174,7 +174,10 @@ internal sealed class MinioasisBot(
         }
     }
 
-    /// <summary>Handles one message or button press. A failure is logged, and the bot goes on with the next update.</summary>
+    /// <summary>
+    /// Handles one message or button press. An unexpected failure is logged, the patron receives the text of step 12,
+    /// and the bot goes on with the next update.
+    /// </summary>
     internal async Task HandleUpdateAsync(Update update, CancellationToken cancellationToken)
     {
         try
@@ -192,6 +195,10 @@ internal sealed class MinioasisBot(
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(exception, "The Telegram bot failed to handle update {UpdateId}.", update.Id);
+            if ((update.Message?.Chat ?? update.CallbackQuery?.Message?.Chat) is { } chat)
+            {
+                await SendAsync(chat.Id, Unavailable, null, cancellationToken);
+            }
         }
     }
 
@@ -884,7 +891,7 @@ internal sealed class MinioasisBot(
         {
             return await bot.SendMessage(chatId, html, ParseMode.Html, replyMarkup: buttons, cancellationToken: cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Telegram did not accept a message for chat {ChatId}.", chatId);
             return null;
