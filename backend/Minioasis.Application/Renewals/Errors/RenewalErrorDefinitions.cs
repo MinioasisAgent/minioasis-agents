@@ -10,9 +10,6 @@ public static class RenewalErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("renewals.invalid_identifier", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("renewals.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidBarcode =
         new("renewals.invalid_barcode", ApplicationErrorCategory.Validation);
 

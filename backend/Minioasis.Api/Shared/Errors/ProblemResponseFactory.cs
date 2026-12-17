@@ -16,6 +16,8 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
 
     private static readonly IReadOnlyDictionary<string, string> NoValues = new Dictionary<string, string>();
 
+    private static readonly ApplicationError InvalidRequest = new(RequestErrorDefinitions.InvalidRequest, NoValues);
+
     /// <summary>The status of each category: the table of ER-004.</summary>
     public static int StatusFor(ApplicationErrorCategory category) => category switch
     {
@@ -56,6 +58,12 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
             error.Definition.Code,
             TraceIdOf(context)));
     }
+
+    /// <summary>
+    /// The response to a JSON body that ASP.NET could not bind, or that was sent with another content type: the same
+    /// <c>invalid_request</c> that Application gives for a body without a required field.
+    /// </summary>
+    public IResult CreateInvalidRequest(HttpContext context) => Create(InvalidRequest, context);
 
     /// <summary>The response for an error of HTTP itself: its own status, title, and detail.</summary>
     public IResult Create(HttpErrorDefinition error, HttpContext context)

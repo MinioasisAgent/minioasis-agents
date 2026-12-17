@@ -44,7 +44,7 @@ public sealed class TerminatePatronUseCase(
             || request.Owed is not (>= 0m and var shownOwed)
             || FinesRules.Round(shownOwed) != shownOwed)
         {
-            return Failure(PatronErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);

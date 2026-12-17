@@ -54,7 +54,7 @@ public sealed class NewCopy
     }
 
     /// <summary>
-    /// Checks the body, then the fields in the order of the contract's <c>NewCopy</c>, and stops at the first that is
+    /// Checks the fields in the order of the contract's <c>NewCopy</c>, and stops at the first that is
     /// not valid. The title's number is not checked here. A source that is missing, null, or empty after trimming is
     /// none, as for a shelf mark (brief 032, rule 3). A price that is missing or null is none (brief 031, rule 1).
     /// </summary>
@@ -65,13 +65,6 @@ public sealed class NewCopy
     {
         ArgumentNullException.ThrowIfNull(request);
         copy = null;
-
-        if (request.IsMalformed || request.Barcode.IsWrongType || request.ShelfMark.IsWrongType || request.SourceId.IsWrongType
-            || request.Price.IsWrongType)
-        {
-            error = TitleErrorDefinitions.InvalidRequest;
-            return false;
-        }
 
         if (!TextFields.TryRequired(request.Barcode, MaximumBarcodeLength, out var barcode))
         {
@@ -86,8 +79,8 @@ public sealed class NewCopy
             return false;
         }
 
-        var price = request.Price.Value;
-        if (request.Price.IsOutOfRange || (price is { } value && !IsValidPrice(value)))
+        var price = request.Price;
+        if (price is { } value && !IsValidPrice(value))
         {
             error = TitleErrorDefinitions.InvalidPrice;
             return false;

@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -304,7 +305,18 @@ public sealed class KohaAddPatronCategoryAdapterTests
     private static NewPatronType PatronType(string name = "Gold", string enrolmentFee = "30", string membershipMonths = "12", string deposit = "50")
     {
         Assert.True(NewPatronType.TryCreate(
-            new AddPatronTypeRequest(name, "3", enrolmentFee, membershipMonths, "21", "2", "14", "0.5", "5", "3", deposit),
+            new AddPatronTypeRequest(
+                name,
+                3,
+                decimal.Parse(enrolmentFee, CultureInfo.InvariantCulture),
+                decimal.Parse(membershipMonths, CultureInfo.InvariantCulture),
+                21,
+                2,
+                14,
+                0.5m,
+                5,
+                3,
+                decimal.Parse(deposit, CultureInfo.InvariantCulture)),
             out var patronType,
             out _));
         return patronType;

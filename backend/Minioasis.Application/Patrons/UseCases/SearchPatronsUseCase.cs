@@ -34,9 +34,9 @@ public sealed class SearchPatronsUseCase(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.Text is null)
+        if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
         {
-            return Failure(PatronErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         PatronAdvancedSearch? advanced = null;
@@ -44,7 +44,7 @@ public sealed class SearchPatronsUseCase(
         {
             if (request.Text.Trim().Length > 0)
             {
-                return Failure(PatronErrorDefinitions.InvalidRequest);
+                return Failure(RequestErrorDefinitions.InvalidRequest);
             }
 
             if (PatronAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
@@ -58,7 +58,7 @@ public sealed class SearchPatronsUseCase(
             return Failure(PatronErrorDefinitions.InvalidSearch);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
             return Failure(PatronErrorDefinitions.InvalidPage);
         }

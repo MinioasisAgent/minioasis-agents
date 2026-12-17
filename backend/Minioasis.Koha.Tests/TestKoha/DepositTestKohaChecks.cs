@@ -14,7 +14,6 @@ using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -223,7 +222,7 @@ public sealed class DepositTestKohaChecks
         }
 
         Assert.True(NewPatronType.TryCreate(
-            new AddPatronTypeRequest("Deposit check (brief 030)", "3", "0", "12", "21", "2", "14", "0.5", "5", "3", Deposit.ToString(CultureInfo.InvariantCulture)),
+            new AddPatronTypeRequest("Deposit check (brief 030)", 3, 0, 12, 21, 2, 14, 0.5m, 5, 3, Deposit),
             out var patronType,
             out _));
         await host.Resolve<IAddPatronCategoryGateway>()
@@ -283,12 +282,12 @@ public sealed class DepositTestKohaChecks
     /// <summary>An edit of brief 009 that keeps the type and changes the first name.</summary>
     private static AddPatronRequest Edit(string surname) => new()
     {
-        FirstName = SubmittedField.Of("Edited"),
-        LastName = SubmittedField.Of(surname),
-        PatronTypeId = SubmittedField.Of(DepositType),
-        Gender = SubmittedField.Of("female"),
-        Ic = SubmittedField.Of($"E{surname}"),
-        Mobile = SubmittedField.Of("012-345 6789"),
+        FirstName = "Edited",
+        LastName = surname,
+        PatronTypeId = DepositType,
+        Gender = "female",
+        Ic = $"E{surname}",
+        Mobile = "012-345 6789",
     };
 
     private static List<string?> AttributeValues(JsonElement patron, string type) =>

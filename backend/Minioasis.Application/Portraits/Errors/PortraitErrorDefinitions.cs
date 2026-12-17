@@ -11,9 +11,6 @@ public static class PortraitErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("portraits.invalid_identifier", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("portraits.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidPhoto =
         new("portraits.invalid_photo", ApplicationErrorCategory.Validation);
 

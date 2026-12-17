@@ -172,7 +172,7 @@ public sealed class UpgradeMembershipUseCaseTests
 
         var result = await UseCase(gateway, All).ExecuteAsync(request, TestContext.Current.CancellationToken);
 
-        Assert.Same(MembershipErrorDefinitions.InvalidRequest, result.Error!.Definition);
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, result.Error!.Definition);
         Assert.Empty(gateway.Calls);
     }
 

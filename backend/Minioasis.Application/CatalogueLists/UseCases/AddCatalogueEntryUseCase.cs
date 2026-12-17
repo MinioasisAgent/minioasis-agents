@@ -27,7 +27,7 @@ public sealed class AddCatalogueEntryUseCase(
 
         if (request.Name is null)
         {
-            return Failure(CatalogueListErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!CatalogueEntryName.TryCreate(request.Name, out var name))

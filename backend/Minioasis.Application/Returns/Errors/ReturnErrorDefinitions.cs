@@ -7,9 +7,6 @@ namespace Minioasis.Application.Returns.Errors;
 /// </summary>
 public static class ReturnErrorDefinitions
 {
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("returns.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("returns.invalid_page", ApplicationErrorCategory.Validation);
 

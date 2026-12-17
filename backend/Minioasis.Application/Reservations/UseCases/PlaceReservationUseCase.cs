@@ -41,7 +41,7 @@ public sealed class PlaceReservationUseCase(
 
         if (request.TitleId is null)
         {
-            return Failure(ReservationErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!TitleId.TryCreate(request.TitleId, out var titleId))

@@ -183,7 +183,7 @@ public sealed class RenewalUseCaseTests
 
         Assert.Same(PatronErrorDefinitions.InvalidPatronType, unknown.Error!.Definition);
         Assert.Same(PatronErrorDefinitions.UnusableMembershipLength, unusable.Error!.Definition);
-        Assert.Same(MembershipErrorDefinitions.InvalidRequest, invalid.Error!.Definition);
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, invalid.Error!.Definition);
         Assert.Equal(0, gateway.Writes);
     }
 

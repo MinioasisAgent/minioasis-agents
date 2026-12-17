@@ -131,7 +131,7 @@ public sealed class PayFinesUseCaseTests
 
         var result = await ExecuteAsync(account, "42", amount, patron);
 
-        AssertError(result, FineErrorDefinitions.InvalidRequest);
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
         Assert.Empty(account.Calls);
         Assert.Equal(0, patron.Calls);
     }

@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Patrons.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -203,7 +204,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
     [Theory]
     [InlineData("1", "1", "0", "1", "0", 1, 1, 0, 1, "0")]
     [InlineData("99", "365", "99", "365", "999.99", 99, 365, 99, 365, "999.99")]
-    [InlineData("3e0", "2.1e1", "2.0", "14", "10.500", 3, 21, 2, 14, "10.5")]
+    [InlineData("3.0", "21", "2.0", "14", "10.500", 3, 21, 2, 14, "10.5")]
     public async Task Sends_each_limit_as_its_exact_value(
         string bookLimit,
         string loanDays,
@@ -435,9 +436,19 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         string pickupDays = "3")
     {
         Assert.True(PatronTypeLimits.TryCreate(
-            bookLimit, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, out var limits, out _));
+            Number(bookLimit),
+            Number(loanDays),
+            Number(renewals),
+            Number(renewalDays),
+            Number(finePerDay),
+            Number(reservationsAllowed),
+            Number(pickupDays),
+            out var limits,
+            out _));
         return limits;
     }
+
+    private static decimal Number(string literal) => decimal.Parse(literal, CultureInfo.InvariantCulture);
 
     private static void AssertNumber(JsonElement root, string rule, decimal expected)
     {

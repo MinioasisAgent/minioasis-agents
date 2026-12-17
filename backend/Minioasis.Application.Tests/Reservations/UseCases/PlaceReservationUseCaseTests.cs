@@ -88,7 +88,7 @@ public sealed class PlaceReservationUseCaseTests
 
         var result = await ExecuteAsync(patrons, gateway, "42", null);
 
-        Assert.Equal("reservations.invalid_request", result.Error!.Definition.Code);
+        Assert.Equal("invalid_request", result.Error!.Definition.Code);
         AssertNoCall(patrons, gateway);
     }
 

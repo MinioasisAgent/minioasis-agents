@@ -12,18 +12,10 @@ public sealed class PatronTypeLimitsTests
     private static readonly string?[] Valid = ["3", "21", "2", "14", "0.5", "5", "3"];
 
     [Fact]
-    public void Refuses_a_malformed_request_as_the_body_before_any_limit()
-    {
-        Assert.False(PatronTypeLimits.TryCreate(SetPatronTypeLimitsRequest.Malformed("GOLD"), out var limits, out var invalidField));
-        Assert.Null(limits);
-        Assert.Equal(PatronTypeField.Body, invalidField);
-    }
-
-    [Fact]
     public void Reads_the_seven_limits_of_a_request_to_set_them()
     {
         Assert.True(PatronTypeLimits.TryCreate(
-            new SetPatronTypeLimitsRequest("GOLD", "3", "21", "2", "14", "0.5", "5", "3"),
+            new SetPatronTypeLimitsRequest("GOLD", 3, 21, 2, 14, 0.5m, 5, 3),
             out var limits,
             out _));
         Assert.Equal((3, 21, 2, 14, 0.5m), (limits.BookLimit, limits.LoanDays, limits.Renewals, limits.RenewalDays, limits.FinePerDay));
@@ -34,7 +26,7 @@ public sealed class PatronTypeLimitsTests
     public void Names_the_first_invalid_limit_of_a_request_to_set_them()
     {
         Assert.False(PatronTypeLimits.TryCreate(
-            new SetPatronTypeLimitsRequest("GOLD", "0", "0", "2", "14", "0.5", "5", "3"),
+            new SetPatronTypeLimitsRequest("GOLD", 0, 0, 2, 14, 0.5m, 5, 3),
             out _,
             out var invalidField));
         Assert.Equal(PatronTypeField.BookLimit, invalidField);
@@ -68,9 +60,9 @@ public sealed class PatronTypeLimitsTests
     }
 
     [Fact]
-    public void Accepts_whole_numbers_and_amounts_by_their_exact_value_however_they_are_written()
+    public void Accepts_whole_numbers_and_amounts_written_with_trailing_zeros()
     {
-        Assert.True(TryCreate(["3.0", "3e0", "2.00", "1.4E1", "10.500", "5.0", "3e0"], out var limits, out _));
+        Assert.True(TryCreate(["3.0", "3", "2.00", "14.0", "10.500", "5.0", "3"], out var limits, out _));
 
         Assert.Equal((3, 3, 2, 14, 10.5m), (limits.BookLimit, limits.LoanDays, limits.Renewals, limits.RenewalDays, limits.FinePerDay));
     }
@@ -139,7 +131,16 @@ public sealed class PatronTypeLimitsTests
 
     private static bool TryCreate(string?[] values, out PatronTypeLimits limits, out PatronTypeField invalidField)
     {
-        var created = PatronTypeLimits.TryCreate(values[0], values[1], values[2], values[3], values[4], values[5], values[6], out var result, out invalidField);
+        var created = PatronTypeLimits.TryCreate(
+            Numbers.Read(values[0]),
+            Numbers.Read(values[1]),
+            Numbers.Read(values[2]),
+            Numbers.Read(values[3]),
+            Numbers.Read(values[4]),
+            Numbers.Read(values[5]),
+            Numbers.Read(values[6]),
+            out var result,
+            out invalidField);
         limits = result!;
         return created;
     }

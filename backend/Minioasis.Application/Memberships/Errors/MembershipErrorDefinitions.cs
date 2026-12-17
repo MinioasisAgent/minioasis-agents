@@ -26,9 +26,6 @@ public static class MembershipErrorDefinitions
     public static readonly ApplicationErrorDefinition Changed =
         new("membership.changed", ApplicationErrorCategory.Conflict);
 
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("membership.invalid_request", ApplicationErrorCategory.Validation);
-
     /// <summary>From 1 month to 1 year, the credit is larger than the new type's fee.</summary>
     public static readonly ApplicationErrorDefinition CreditExceedsFee =
         new("membership.credit_exceeds_fee", ApplicationErrorCategory.Conflict);

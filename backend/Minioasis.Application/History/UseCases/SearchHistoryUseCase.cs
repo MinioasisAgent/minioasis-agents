@@ -49,16 +49,19 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.IsMalformed
+        if (request.Events is null
+            || request.Order is null
+            || request.Page is not { } pageNumber
+            || request.PageSize is not { } pageSize
             || !TryReadEvents(request.Events, out var events)
             || !Orders.TryGetValue(request.Order, out var order)
             || !TryReadDate(request.From, out var from)
             || !TryReadDate(request.To, out var to))
         {
-            return Failure(HistoryErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
             return Failure(HistoryErrorDefinitions.InvalidPage);
         }
@@ -98,7 +101,7 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
     /// values of <c>events</c>. The chosen events are each taken once (rule 1), in the order of
     /// <see cref="HistoryEventFilter"/>; none chooses every event.
     /// </summary>
-    private static bool TryReadEvents(IReadOnlyList<string> texts, out IReadOnlyList<HistoryEventFilter> events)
+    private static bool TryReadEvents(IReadOnlyList<string?> texts, out IReadOnlyList<HistoryEventFilter> events)
     {
         events = [];
         if (texts.Count > MaximumEvents)
@@ -110,7 +113,7 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
 
         foreach (var text in texts)
         {
-            if (!Filters.TryGetValue(text, out var filter))
+            if (text is null || !Filters.TryGetValue(text, out var filter))
             {
                 return false;
             }

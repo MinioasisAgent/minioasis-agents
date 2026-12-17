@@ -63,7 +63,7 @@ public sealed class SearchCatalogueListUseCaseTests
     }
 
     [Theory]
-    [InlineData(null, 1, 20, "catalogue_lists.invalid_request")]
+    [InlineData(null, 1, 20, "invalid_request")]
     [InlineData("", 1, 20, "catalogue_lists.invalid_search", 101)]
     [InlineData("", 0, 20, "catalogue_lists.invalid_page")]
     [InlineData("", 1, 0, "catalogue_lists.invalid_page")]

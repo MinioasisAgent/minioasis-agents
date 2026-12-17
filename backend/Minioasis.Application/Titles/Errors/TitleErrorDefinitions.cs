@@ -8,9 +8,6 @@ namespace Minioasis.Application.Titles.Errors;
 /// </summary>
 public static class TitleErrorDefinitions
 {
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("titles.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidSearch =
         new("titles.invalid_search", ApplicationErrorCategory.Validation);
 

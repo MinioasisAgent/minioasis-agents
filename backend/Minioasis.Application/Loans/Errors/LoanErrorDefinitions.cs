@@ -7,9 +7,6 @@ namespace Minioasis.Application.Loans.Errors;
 /// </summary>
 public static class LoanErrorDefinitions
 {
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("loans.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidBarcode =
         new("loans.invalid_barcode", ApplicationErrorCategory.Validation);
 

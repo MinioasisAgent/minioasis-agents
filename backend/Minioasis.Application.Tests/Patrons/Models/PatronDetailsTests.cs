@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
 
@@ -14,18 +13,11 @@ namespace Minioasis.Application.Tests.Patrons.Models;
 public sealed class PatronDetailsTests
 {
     [Theory]
-    [InlineData("absent")]
-    [InlineData("wrong type")]
-    [InlineData("an id of 11 characters")]
-    public void Ignores_the_patron_type_whatever_it_holds(string patronType)
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("AAAAAAAAAAA")]
+    public void Ignores_the_patron_type_whatever_it_holds(string? value)
     {
-        var value = patronType switch
-        {
-            "absent" => SubmittedField.Absent,
-            "wrong type" => SubmittedField.WrongType,
-            _ => SubmittedField.Of(new string('A', 11)),
-        };
-
         Assert.True(PatronDetails.TryCreate(
             PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), value),
             out var details,
@@ -39,18 +31,11 @@ public sealed class PatronDetailsTests
     {
         var request = PatronRequests.Valid() with
         {
-            PatronTypeId = SubmittedField.WrongType,
-            Gender = SubmittedField.Of("x"),
+            PatronTypeId = new string('A', 11),
+            Gender = "x",
         };
 
         Assert.False(PatronDetails.TryCreate(request, out _, out var error));
         Assert.Same(PatronErrorDefinitions.InvalidGender, error);
-    }
-
-    [Fact]
-    public void Refuses_a_malformed_body_as_an_invalid_request()
-    {
-        Assert.False(PatronDetails.TryCreate(AddPatronRequest.Malformed, out _, out var error));
-        Assert.Same(PatronErrorDefinitions.InvalidRequest, error);
     }
 }

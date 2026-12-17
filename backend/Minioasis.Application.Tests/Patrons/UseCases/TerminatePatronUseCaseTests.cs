@@ -180,7 +180,7 @@ public sealed class TerminatePatronUseCaseTests
 
         var result = await harness.ExecuteAsync(reason, (decimal?)owed);
 
-        AssertError(result, PatronErrorDefinitions.InvalidRequest);
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
         Assert.Equal(0, harness.Patron.Calls);
         Assert.Empty(harness.Accounts.Calls);
     }

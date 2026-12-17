@@ -64,17 +64,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         Assert.Equal("patron_types.invalid_book_limit", result.Error!.Definition.Code);
     }
 
-    [Fact]
-    public async Task Behavior_004_13_answers_a_malformed_body_with_invalid_request_and_does_not_call_koha()
-    {
-        var koha = Koha();
-
-        var result = await ExecuteAsync(koha, SetPatronTypeLimitsRequest.Malformed("GOLD"));
-
-        Assert.Equal("patron_types.invalid_request", result.Error!.Definition.Code);
-        Assert.Empty(koha.Calls);
-    }
-
     [Theory]
     [InlineData("UNKNOWN")]
     [InlineData("STAFF")]
@@ -182,5 +171,13 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         string? finePerDay,
         string? reservationsAllowed = "5",
         string? pickupDays = "3") =>
-        new(id, bookLimit, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays);
+        new(
+            id,
+            Numbers.Read(bookLimit),
+            Numbers.Read(loanDays),
+            Numbers.Read(renewals),
+            Numbers.Read(renewalDays),
+            Numbers.Read(finePerDay),
+            Numbers.Read(reservationsAllowed),
+            Numbers.Read(pickupDays));
 }

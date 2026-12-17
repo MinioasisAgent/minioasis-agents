@@ -11,9 +11,6 @@ public static class CoverErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("covers.invalid_identifier", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("covers.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidPhoto =
         new("covers.invalid_photo", ApplicationErrorCategory.Validation);
 

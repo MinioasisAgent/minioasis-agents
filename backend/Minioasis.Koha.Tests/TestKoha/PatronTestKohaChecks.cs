@@ -2,7 +2,6 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using System.Globalization;
 using System.Net;
@@ -96,8 +95,8 @@ public sealed partial class PatronTestKohaChecks
 
         var second = FullRequest(freeType, unique) with
         {
-            LastName = SubmittedField.Of($"MOSECOND{unique}"),
-            Ic = SubmittedField.Of($"mo-{unique.ToLowerInvariant()}"),
+            LastName = $"MOSECOND{unique}",
+            Ic = $"mo-{unique.ToLowerInvariant()}",
         };
         var result = await AddAsync(host, patrons, second);
 
@@ -122,8 +121,8 @@ public sealed partial class PatronTestKohaChecks
         {
             var request = RequiredRequest(freeType, unique + suffix) with
             {
-                FirstName = SubmittedField.Of(firstName),
-                LastName = SubmittedField.Of(lastName),
+                FirstName = firstName,
+                LastName = lastName,
             };
             results.Add(await AddAsync(host, patrons, request));
         }
@@ -427,7 +426,7 @@ public sealed partial class PatronTestKohaChecks
             firstPatron.Value.Id,
             EditedRequest(freeType, first) with
             {
-                Ic = SubmittedField.Of(NormalizedIc(second))
+                Ic = NormalizedIc(second)
             });
 
         Assert.False(result.IsSuccess, "Koha accepted a second patron with the same IC.");
@@ -524,7 +523,7 @@ public sealed partial class PatronTestKohaChecks
         {
             // Koha can have created the patron although the add failed, for example with a 201 that has no card
             // number. Every last name of these checks is unique, so the patron is found by it.
-            foreach (var patronId in await patrons.FindBySurnameAsync(request.LastName.Text!.Trim()))
+            foreach (var patronId in await patrons.FindBySurnameAsync(request.LastName!.Trim()))
             {
                 patrons.Created(patronId);
             }
@@ -564,12 +563,12 @@ public sealed partial class PatronTestKohaChecks
     /// </summary>
     private static AddPatronRequest EditedRequest(string patronType, string unique) => new()
     {
-        FirstName = SubmittedField.Of("Zhi Hao"),
-        LastName = SubmittedField.Of($"MOEDIT{unique}"),
-        PatronTypeId = SubmittedField.Of(patronType),
-        Gender = SubmittedField.Of("male"),
-        Ic = SubmittedField.Of($"moe-{unique.ToLowerInvariant()}"),
-        Mobile = SubmittedField.Of("013-999 0000"),
+        FirstName = "Zhi Hao",
+        LastName = $"MOEDIT{unique}",
+        PatronTypeId = patronType,
+        Gender = "male",
+        Ic = $"moe-{unique.ToLowerInvariant()}",
+        Mobile = "013-999 0000",
     };
 
     /// <summary>
@@ -636,27 +635,27 @@ public sealed partial class PatronTestKohaChecks
     private static AddPatronRequest FullRequest(string patronType, string unique) =>
         RequiredRequest(patronType, unique) with
         {
-            LastName = SubmittedField.Of($"MOCHECK{unique}"),
-            ChineseName = SubmittedField.Of("陈美玲"),
-            Ic = SubmittedField.Of($"mo-{unique.ToLowerInvariant()}"),
-            Email = SubmittedField.Of("meiling@example.com"),
-            AddressLine1 = SubmittedField.Of("12 Jalan Example"),
-            AddressLine2 = SubmittedField.Of("Taman Example"),
-            City = SubmittedField.Of("Kuala Lumpur"),
-            State = SubmittedField.Of("Wilayah Persekutuan"),
-            Postcode = SubmittedField.Of("50000"),
-            Country = SubmittedField.Of("Malaysia"),
-            Note = SubmittedField.Of("Prefers a phone call."),
+            LastName = $"MOCHECK{unique}",
+            ChineseName = "陈美玲",
+            Ic = $"mo-{unique.ToLowerInvariant()}",
+            Email = "meiling@example.com",
+            AddressLine1 = "12 Jalan Example",
+            AddressLine2 = "Taman Example",
+            City = "Kuala Lumpur",
+            State = "Wilayah Persekutuan",
+            Postcode = "50000",
+            Country = "Malaysia",
+            Note = "Prefers a phone call.",
         };
 
     private static AddPatronRequest RequiredRequest(string patronType, string unique) => new()
     {
-        FirstName = SubmittedField.Of("Mei Ling"),
-        LastName = SubmittedField.Of($"MOCHECK{unique}"),
-        PatronTypeId = SubmittedField.Of(patronType),
-        Gender = SubmittedField.Of("female"),
-        Ic = SubmittedField.Of($"MO{unique}"),
-        Mobile = SubmittedField.Of("012-345 6789"),
+        FirstName = "Mei Ling",
+        LastName = $"MOCHECK{unique}",
+        PatronTypeId = patronType,
+        Gender = "female",
+        Ic = $"MO{unique}",
+        Mobile = "012-345 6789",
     };
 
     [GeneratedRegex("^mo-[0-9a-f]{32}$")]

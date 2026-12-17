@@ -47,7 +47,7 @@ public sealed class AddCatalogueEntryUseCaseTests
     }
 
     [Theory]
-    [InlineData(null, "catalogue_lists.invalid_request")]
+    [InlineData(null, "invalid_request")]
     [InlineData("", "catalogue_lists.invalid_name")]
     [InlineData(" \t　", "catalogue_lists.invalid_name")]
     [InlineData("256", "catalogue_lists.invalid_name")]

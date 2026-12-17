@@ -5,7 +5,6 @@ using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -62,7 +61,7 @@ public sealed class UpdatePatronUseCaseTests
     {
         var result = await ExecuteAsync(
             "42",
-            PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), patronType is null ? SubmittedField.Absent : SubmittedField.Of(patronType)));
+            PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), patronType is null ? null : patronType));
 
         Assert.True(result.IsSuccess);
         Assert.Equal("M3", patrons.UpdatedStored!.CategoryCode);
@@ -85,24 +84,15 @@ public sealed class UpdatePatronUseCaseTests
     [Fact]
     public async Task Rule_009_1_checks_the_identifier_before_the_body()
     {
-        var result = await ExecuteAsync("abc", AddPatronRequest.Malformed);
+        var result = await ExecuteAsync("abc", new AddPatronRequest());
 
         AssertFailure(result, PatronErrorDefinitions.InvalidIdentifier);
     }
 
     [Fact]
-    public async Task Rule_009_2_refuses_a_malformed_body_without_calling_koha()
-    {
-        var result = await ExecuteAsync("42", AddPatronRequest.Malformed);
-
-        AssertFailure(result, PatronErrorDefinitions.InvalidRequest);
-        AssertNoKohaCall();
-    }
-
-    [Fact]
     public async Task Rule_009_2_validates_the_body_as_an_add_request_without_calling_koha()
     {
-        var result = await ExecuteAsync("42", PatronRequests.With(nameof(AddPatronRequest.Ic), SubmittedField.Absent));
+        var result = await ExecuteAsync("42", PatronRequests.With(nameof(AddPatronRequest.Ic), null));
 
         AssertFailure(result, PatronErrorDefinitions.InvalidIc);
         AssertNoKohaCall();

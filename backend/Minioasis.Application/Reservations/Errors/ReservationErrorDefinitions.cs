@@ -10,9 +10,6 @@ public static class ReservationErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("reservations.invalid_identifier", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("reservations.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("reservations.invalid_page", ApplicationErrorCategory.Validation);
 

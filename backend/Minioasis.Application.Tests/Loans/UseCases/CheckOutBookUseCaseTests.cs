@@ -71,7 +71,7 @@ public sealed class CheckOutBookUseCaseTests
 
         var result = await ExecuteAsync(patrons, checkOut, new CheckOutBookRequest("42", Barcode: null));
 
-        Assert.Same(LoanErrorDefinitions.InvalidRequest, result.Error!.Definition);
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, result.Error!.Definition);
         Assert.Equal((0, 0), (patrons.Calls, checkOut.Calls));
     }
 

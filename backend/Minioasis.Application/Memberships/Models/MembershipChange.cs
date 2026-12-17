@@ -15,7 +15,7 @@ public sealed record MembershipChange(string PatronTypeId, decimal Amount, DateO
 
     /// <summary>
     /// Accepts a patron type of 1 to 10 characters, an amount of 0 or more with at most two decimal places, and an
-    /// expiration date written as <c>YYYY-MM-DD</c>. Anything else is <c>membership.invalid_request</c>.
+    /// expiration date written as <c>YYYY-MM-DD</c>. Anything else is <c>invalid_request</c>.
     /// </summary>
     public static bool TryCreate(ChangeMembershipRequest request, [NotNullWhen(true)] out MembershipChange? change)
     {

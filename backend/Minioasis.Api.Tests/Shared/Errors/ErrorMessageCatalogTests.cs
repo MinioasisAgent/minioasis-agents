@@ -47,12 +47,14 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal(
             new ErrorMessage("Request refused", "This request did not come from Minioasis."),
             catalog.Get("request_refused"));
+        Assert.Equal(
+            new ErrorMessage("Invalid request", "The request is not in the form that Minioasis expects."),
+            catalog.Get("invalid_request"));
     }
 
     /// <summary>The titles and details of brief 003, part 3, as brief 028, part 3, changes them, word for word.</summary>
     public static TheoryData<string, string, string> PatronMessages => new()
     {
-        { "patrons.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "patrons.invalid_first_name", "Invalid first name", "The first name must have from 1 to 255 characters." },
         { "patrons.invalid_last_name", "Invalid last name", "The last name must have from 1 to 255 characters." },
         { "patrons.invalid_chinese_name", "Invalid Chinese name", "The Chinese name must have at most 255 characters." },
@@ -81,7 +83,6 @@ public sealed class ErrorMessageCatalogTests
     /// <summary>The titles and details of brief 004, part 3, as brief 028, part 3, changes them, word for word.</summary>
     public static TheoryData<string, string, string> PatronTypeMessages => new()
     {
-        { "patron_types.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "patron_types.invalid_name", "Invalid name", "The name must have from 1 to 50 characters." },
         { "patron_types.invalid_book_limit", "Invalid book limit", "The book limit must be a whole number from 1 to 99." },
         { "patron_types.invalid_enrolment_fee", "Invalid enrolment fee", "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." },
@@ -108,7 +109,6 @@ public sealed class ErrorMessageCatalogTests
     /// <summary>The titles and details of brief 007, part 3, word for word.</summary>
     public static TheoryData<string, string, string> LoanMessages => new()
     {
-        { "loans.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "loans.invalid_barcode", "Invalid barcode", "Scan or type a barcode of 1 to 32 characters." },
         { "loans.item_not_found", "Book not found", "No book has the barcode {barcode}." },
         { "loans.already_on_loan", "Already on loan", "This book is already on loan to this patron." },
@@ -143,7 +143,6 @@ public sealed class ErrorMessageCatalogTests
     /// <summary>The titles and details of brief 008, part 3, word for word.</summary>
     public static TheoryData<string, string, string> ReturnMessages => new()
     {
-        { "returns.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "returns.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { "returns.book_not_found", "Book not found", "No book has the barcode {barcode}." },
         { "returns.not_on_loan", "Not on loan", "The book with barcode {barcode} is not on loan." },
@@ -163,7 +162,6 @@ public sealed class ErrorMessageCatalogTests
     /// <summary>The titles and details of brief 026, part 3, word for word.</summary>
     public static TheoryData<string, string, string> CatalogueListMessages => new()
     {
-        { "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "catalogue_lists.invalid_search", "Invalid search", "Type at most 100 characters." },
         { "catalogue_lists.invalid_page", "Invalid page", "The page must be at least 1, and the page size from 1 to 100." },
         { "catalogue_lists.invalid_name", "Invalid name", "The name must have from 1 to 255 characters." },
@@ -187,7 +185,6 @@ public sealed class ErrorMessageCatalogTests
     /// </summary>
     public static TheoryData<string, string, string> TitleMessages => new()
     {
-        { "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
         { "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters." },
         { "titles.invalid_material_type", "Invalid material type", "Choose a material type from the list." },
         { "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X." },

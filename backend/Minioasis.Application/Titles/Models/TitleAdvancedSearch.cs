@@ -97,7 +97,7 @@ public sealed class TitleAdvancedSearch
         if (!TryCopyStatus(request.CopyStatus, out var copyStatus)
             || !AdvancedSearchInput.TryDateRange(request.DateAddedFrom, request.DateAddedTo, out var dateAdded))
         {
-            return TitleErrorDefinitions.InvalidRequest;
+            return RequestErrorDefinitions.InvalidRequest;
         }
 
         var texts = new (TitleTextField Field, string? Text)[]

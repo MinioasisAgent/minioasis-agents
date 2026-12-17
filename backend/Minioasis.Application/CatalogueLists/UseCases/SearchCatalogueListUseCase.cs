@@ -24,9 +24,9 @@ public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gatew
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.Text is null)
+        if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
         {
-            return Failure(CatalogueListErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!CatalogueSearch.TryCreate(request.Text, out var search))
@@ -34,7 +34,7 @@ public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gatew
             return Failure(CatalogueListErrorDefinitions.InvalidSearch);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
             return Failure(CatalogueListErrorDefinitions.InvalidPage);
         }

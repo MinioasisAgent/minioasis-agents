@@ -3,7 +3,6 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Koha.Tests.Patrons.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -211,7 +210,7 @@ public sealed class KohaUpdatePatronAdapterTests
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Status(HttpStatusCode.OK)));
         var request = KohaPatrons.RequiredOnly() with
         {
-            Gender = SubmittedField.Of("male"),
+            Gender = "male",
         };
 
         var stored = new StoredPatron("M3", Library, null, null, null, []);

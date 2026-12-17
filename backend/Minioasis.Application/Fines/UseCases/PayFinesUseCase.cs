@@ -36,7 +36,7 @@ public sealed class PayFinesUseCase(
 
         if (request.Amount is not (> 0m and var amount) || FinesRules.Round(amount) != amount)
         {
-            return Failure(FineErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);

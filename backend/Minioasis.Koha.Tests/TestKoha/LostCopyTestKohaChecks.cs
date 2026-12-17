@@ -1,6 +1,5 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -111,14 +110,14 @@ public sealed class LostCopyTestKohaChecks
         var titleId = await AddTitleAsync(host, titles);
         var barcode = TestKohaTitles.UniqueBarcode();
         var added = await host.Resolve<AddCopyUseCase>()
-            .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode), Price = SubmittedNumber.Of(45.90m) }, Cancellation)
+            .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = barcode, Price = 45.90m }, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(added.IsSuccess, $"Expected a copy, got {added.Error?.Definition.Code}.");
         Assert.Equal(45.9m, added.Value.Price);
         Assert.Equal(45.9m, (await CopyAsync(host, titleId)).Price);
 
         var saved = await host.Resolve<UpdateCopyUseCase>()
-            .ExecuteAsync(new UpdateCopyRequest(added.Value.Id, new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode) }), Cancellation)
+            .ExecuteAsync(new UpdateCopyRequest(added.Value.Id, new AddCopyRequest(titleId) { Barcode = barcode }), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(saved.IsSuccess, $"Expected the copy saved, got {saved.Error?.Definition.Code}.");
         Assert.Null((await CopyAsync(host, titleId)).Price);
@@ -140,8 +139,8 @@ public sealed class LostCopyTestKohaChecks
             .ExecuteAsync(
                 new AddTitleRequest
                 {
-                    Title = SubmittedField.Of($"Minioasis test Koha check of brief 031, {TestKohaTitles.UniqueBarcode()}"),
-                    MaterialTypeId = SubmittedField.Of(MaterialType),
+                    Title = $"Minioasis test Koha check of brief 031, {TestKohaTitles.UniqueBarcode()}",
+                    MaterialTypeId = MaterialType,
                     NoIsbn = true,
                 },
                 Cancellation)
@@ -158,8 +157,8 @@ public sealed class LostCopyTestKohaChecks
             .ExecuteAsync(
                 new AddCopyRequest(titleId)
                 {
-                    Barcode = SubmittedField.Of(TestKohaTitles.UniqueBarcode()),
-                    Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
+                    Barcode = TestKohaTitles.UniqueBarcode(),
+                    Price = price is { } value ? value : null,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

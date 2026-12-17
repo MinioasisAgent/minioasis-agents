@@ -1,5 +1,4 @@
 using Minioasis.Api.Returns.Bodies;
-using Minioasis.Api.Returns.Requests;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application.Returns.Errors;
 using Minioasis.Application.Returns.Requests;
@@ -36,13 +35,13 @@ internal static partial class ReturnEndpoints
     /// trace identifier, and the log holds Koha's cause under the same identifier (brief 008, part 3, rule 4; ER-007).
     /// </summary>
     private static async Task<IResult> ReturnBookAsync(
+        ReturnBookRequest request,
         ReturnBookUseCase useCase,
         ApplicationResultHttpMapper mapper,
         ILoggerFactory loggerFactory,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = await JsonReturnBookRequestMapper.ReadAsync(context.Request, cancellationToken);
         var result = await useCase.ExecuteAsync(request, cancellationToken);
         var traceId = ProblemResponseFactory.TraceIdOf(context);
         if (result.IsSuccess && result.Value.Reservation is { SetAside: false } reservation)

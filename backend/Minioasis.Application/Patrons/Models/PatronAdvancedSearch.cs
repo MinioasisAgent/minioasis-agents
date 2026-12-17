@@ -104,7 +104,7 @@ public sealed class PatronAdvancedSearch
             || !AdvancedSearchInput.TryDateRange(request.DateEnrolledFrom, request.DateEnrolledTo, out var dateEnrolled)
             || !AdvancedSearchInput.TryDateRange(request.ExpiryDateFrom, request.ExpiryDateTo, out var expiryDate))
         {
-            return PatronErrorDefinitions.InvalidRequest;
+            return RequestErrorDefinitions.InvalidRequest;
         }
 
         var cardNumber = AdvancedSearchInput.Filled(request.CardNumber);

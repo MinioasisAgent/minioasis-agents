@@ -38,7 +38,7 @@ public sealed class RenewMembershipUseCase(
 
         if (!MembershipChange.TryCreate(request, out var change))
         {
-            return Failure(MembershipErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         var (context, error) = await reader.ReadAsync(patronId, cancellationToken);

@@ -26,18 +26,16 @@ internal static class ReservationEndpoints
 
     private static async Task<IResult> PlaceReservationAsync(
         string id,
+        PlaceReservationRequestBody body,
         PlaceReservationUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonPlaceReservationRequestMapper.ReadAsync(id, context.Request, cancellationToken);
-        return mapper.Map(
-            await useCase.ExecuteAsync(request, cancellationToken),
+        CancellationToken cancellationToken) =>
+        mapper.Map(
+            await useCase.ExecuteAsync(new PlaceReservationRequest(id, body.TitleId), cancellationToken),
             context,
             reservation => reservation,
             StatusCodes.Status201Created);
-    }
 
     private static async Task<IResult> CancelReservationAsync(
         string id,

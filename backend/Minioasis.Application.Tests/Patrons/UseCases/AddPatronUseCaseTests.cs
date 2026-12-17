@@ -6,7 +6,6 @@ using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -112,7 +111,7 @@ public sealed class AddPatronUseCaseTests
     [Fact]
     public async Task Behavior_04_refuses_an_invalid_field_without_calling_koha()
     {
-        var result = await ExecuteAsync(PatronRequests.With(nameof(AddPatronRequest.Mobile), SubmittedField.Absent));
+        var result = await ExecuteAsync(PatronRequests.With(nameof(AddPatronRequest.Mobile), null));
 
         AssertFailure(result, PatronErrorDefinitions.InvalidMobile);
         AssertNoKohaCall();
@@ -123,7 +122,7 @@ public sealed class AddPatronUseCaseTests
     {
         var request = WithPatronType("NOPE") with
         {
-            Gender = SubmittedField.Of("x")
+            Gender = "x"
         };
 
         var result = await ExecuteAsync(request);
@@ -211,7 +210,7 @@ public sealed class AddPatronUseCaseTests
     }
 
     private static AddPatronRequest WithPatronType(string code) =>
-        PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), SubmittedField.Of(code));
+        PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), code);
 
     private static AddPatronGatewayResult Added(int id, string cardNumber, string firstName, string lastName)
     {

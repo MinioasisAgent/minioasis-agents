@@ -2,6 +2,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Errors;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Renewals.TestDoubles;
@@ -50,7 +51,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("42", null);
 
-        AssertError(result, RenewalErrorDefinitions.InvalidRequest);
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
         Assert.Equal(0, koha.Calls);
     }
 

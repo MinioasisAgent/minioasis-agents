@@ -7,9 +7,6 @@ namespace Minioasis.Application.Patrons.Errors;
 /// </summary>
 public static class PatronErrorDefinitions
 {
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("patrons.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidFirstName =
         new("patrons.invalid_first_name", ApplicationErrorCategory.Validation);
 

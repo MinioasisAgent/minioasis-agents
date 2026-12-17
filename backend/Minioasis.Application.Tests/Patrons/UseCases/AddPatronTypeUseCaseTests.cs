@@ -62,17 +62,6 @@ public sealed class AddPatronTypeUseCaseTests
     }
 
     [Fact]
-    public async Task Behavior_004_05_answers_a_malformed_body_with_invalid_request_and_does_not_call_koha()
-    {
-        var koha = new FakePatronTypeKoha();
-
-        var result = await ExecuteAsync(koha, AddPatronTypeRequest.Malformed);
-
-        Assert.Equal("patron_types.invalid_request", result.Error!.Definition.Code);
-        Assert.Empty(koha.Calls);
-    }
-
-    [Fact]
     public async Task Behavior_004_06_names_the_earlier_field_when_two_are_not_valid()
     {
         var koha = new FakePatronTypeKoha();
@@ -200,7 +189,18 @@ public sealed class AddPatronTypeUseCaseTests
         string? reservationsAllowed = "5",
         string? pickupDays = "3",
         string? deposit = "50") =>
-        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, deposit);
+        new(
+            name,
+            Numbers.Read(bookLimit),
+            Numbers.Read(enrolmentFee),
+            Numbers.Read(membershipMonths),
+            Numbers.Read(loanDays),
+            Numbers.Read(renewals),
+            Numbers.Read(renewalDays),
+            Numbers.Read(finePerDay),
+            Numbers.Read(reservationsAllowed),
+            Numbers.Read(pickupDays),
+            Numbers.Read(deposit));
 
     private static AddPatronTypeRequest RequestWithout(PatronTypeField field) => field switch
     {

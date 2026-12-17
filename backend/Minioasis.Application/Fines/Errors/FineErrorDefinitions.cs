@@ -13,9 +13,6 @@ public static class FineErrorDefinitions
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("fines.invalid_page", ApplicationErrorCategory.Validation);
 
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("fines.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition ChargeNotFound =
         new("fines.charge_not_found", ApplicationErrorCategory.NotFound);
 

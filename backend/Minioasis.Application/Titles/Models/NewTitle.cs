@@ -1,5 +1,4 @@
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Requests;
 using System.Diagnostics.CodeAnalysis;
@@ -84,8 +83,8 @@ public sealed class NewTitle
     }
 
     /// <summary>
-    /// Checks the body, then the fields in the order of the contract's <c>NewTitle</c>, and stops at the first that is
-    /// not valid. Every text is trimmed first (rule 2).
+    /// Checks that <c>noIsbn</c> is given, then the fields in the order of the contract's <c>NewTitle</c>, and stops at
+    /// the first that is not valid. Every text is trimmed first (rule 2).
     /// </summary>
     public static bool TryCreate(
         AddTitleRequest request,
@@ -113,18 +112,9 @@ public sealed class NewTitle
     private static ApplicationErrorDefinition? Check(AddTitleRequest request, string? keptBinding, out NewTitle? title)
     {
         title = null;
-        SubmittedField[] fields =
-        [
-            request.Title, request.MaterialTypeId, request.Isbn, request.ClassMark, request.Author,
-            request.PublisherId, request.SeriesId, request.Subject, request.Binding,
-        ];
-        if (request.IsMalformed
-            || request.NoIsbn is not { } noIsbn
-            || fields.Any(field => field.IsWrongType)
-            || request.LanguageIds.IsWrongType
-            || request.TagIds.IsWrongType)
+        if (request.NoIsbn is not { } noIsbn)
         {
-            return TitleErrorDefinitions.InvalidRequest;
+            return RequestErrorDefinitions.InvalidRequest;
         }
 
         if (!TextFields.TryRequired(request.Title, MaximumTextLength, out var titleText))
@@ -208,15 +198,15 @@ public sealed class NewTitle
     /// The trimmed texts of a list that is absent (none) or holds at most <paramref name="maximum"/> texts, none of
     /// them empty after trimming and none twice, compared exactly (brief 032, rules 2 and 3).
     /// </summary>
-    private static bool TryDistinct(SubmittedTextList list, int maximum, out IReadOnlyList<string> values)
+    private static bool TryDistinct(IReadOnlyList<string?>? texts, int maximum, out IReadOnlyList<string> values)
     {
         values = [];
-        if (list.Texts is not { } texts)
+        if (texts is null)
         {
             return true;
         }
 
-        string[] trimmed = [.. texts.Select(text => text.Trim())];
+        string?[] trimmed = [.. texts.Select(text => text?.Trim())];
         if (trimmed.Length > maximum
             || trimmed.Any(string.IsNullOrEmpty)
             || trimmed.Distinct(StringComparer.Ordinal).Count() != trimmed.Length)
@@ -224,13 +214,13 @@ public sealed class NewTitle
             return false;
         }
 
-        values = trimmed;
+        values = [.. trimmed.OfType<string>()];
         return true;
     }
 
-    private static bool TryOptionalText(SubmittedField field, out string? value)
+    private static bool TryOptionalText(string? text, out string? value)
     {
-        value = TextFields.Optional(field);
+        value = TextFields.Optional(text);
         return value is null || value.Length <= MaximumTextLength;
     }
 

@@ -125,12 +125,7 @@ public sealed class CoverEndpointsTests
 
         using var response = await factory.CreateStaffClient().PutAsync("/api/v1/titles/42/cover", body(), Token);
 
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "covers.invalid_request",
-            "Invalid request",
-            "The request must hold the parts standard and thumbnail.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(gateway.Calls.Count == 0, name);
     }
 

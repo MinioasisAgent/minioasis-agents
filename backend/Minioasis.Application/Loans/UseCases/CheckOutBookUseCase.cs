@@ -44,7 +44,7 @@ public sealed class CheckOutBookUseCase(
 
         if (request.Barcode is null)
         {
-            return Failure(LoanErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!Barcode.TryCreate(request.Barcode, out var barcode))

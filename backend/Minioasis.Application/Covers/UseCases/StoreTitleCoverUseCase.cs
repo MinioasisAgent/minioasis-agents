@@ -34,7 +34,7 @@ public sealed class StoreTitleCoverUseCase(IImageStorageGateway<TitleId> gateway
 
         if (request.Standard is null || request.Thumbnail is null)
         {
-            return Failure(CoverErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!CoverImage.TryCreate(ImageSize.Standard, request.Standard, out var standard)

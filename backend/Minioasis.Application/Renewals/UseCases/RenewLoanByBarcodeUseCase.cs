@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Renewals.Errors;
 using Minioasis.Application.Renewals.Requests;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
 
@@ -29,7 +30,7 @@ public sealed class RenewLoanByBarcodeUseCase(LoanRenewal renewal) : IUseCase<Re
 
         if (request.Barcode is null)
         {
-            return Task.FromResult(LoanRenewal.Failure(RenewalErrorDefinitions.InvalidRequest));
+            return Task.FromResult(LoanRenewal.Failure(RequestErrorDefinitions.InvalidRequest));
         }
 
         if (!Barcode.TryCreate(request.Barcode, out var barcode))
