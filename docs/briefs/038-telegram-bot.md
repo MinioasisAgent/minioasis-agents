@@ -3,7 +3,7 @@
 
 # 038 — Telegram bot for patrons
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The bot renews loans and places reservations in Koha, so it is not small. It is not risky, because each of those writes is one existing use case that either succeeds or changes nothing, and the patron can simply send the command again.
 - **Changes data in Koha:** yes, through the existing use cases `RenewLoanUseCase` and `PlaceReservationUseCase` only. The bot stores nothing in Koha.
 
