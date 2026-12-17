@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-17
 
 # Architecture and naming
 
@@ -10,7 +10,7 @@ Read the "When to use it" column, and open only the rule files that apply to you
 | ID | Rule summary | When to use it |
 | --- | --- | --- |
 | [`AR-001`](AR-001.md) | Give each project one responsibility | When you decide which backend project a new class, file, or piece of logic belongs in. |
-| [`AR-002`](AR-002.md) | Point dependencies inward: Api, Koha, and Files depend on Application, Application depends on none of them | When you add or change a project reference or a `using` that crosses Application, Api, Koha, and Files. |
+| [`AR-002`](AR-002.md) | Point dependencies inward: Api, Koha, Files, and Telegram depend on Application, Application depends on none of them | When you add or change a project reference or a `using` that crosses Application, Api, Koha, Files, and Telegram. |
 | [`AR-003`](AR-003.md) | Keep HTTP, provider, and generated types out of Application | When you write a use case, request, response, or interface in `Minioasis.Application`. |
 | [`AR-004`](AR-004.md) | Keep endpoints thin | When you add or change an endpoint in `Minioasis.Api`. |
 | [`AR-005`](AR-005.md) | Wire the application together in Api only | When you register a service, or a class needs a dependency it does not have yet. |
