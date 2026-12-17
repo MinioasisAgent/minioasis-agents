@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   emptyForm,
   formListsState,
@@ -86,12 +85,7 @@ export function AddPatronContent({
   return (
     <>
       {lists?.kind === "failed" && (
-        <div className="flex flex-col items-start gap-4">
-          <FailureAlert failure={lists.failure} />
-          <Button variant="outline" onClick={onTryAgain}>
-            Try again
-          </Button>
-        </div>
+        <LoadFailure failure={lists.failure} onTryAgain={onTryAgain} />
       )}
       <AddPatronForm patronTypes={ready?.patronTypes ?? []} />
     </>

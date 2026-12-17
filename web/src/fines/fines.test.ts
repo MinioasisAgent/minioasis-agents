@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
+import { notLoaded } from "@/lib/load";
 import { dash } from "@/patrons/display";
 import type { Charge, PatronFines } from "./answers";
 import {
@@ -10,8 +11,6 @@ import {
   finesAnswerView,
   finesSummary,
   finesTabLabel,
-  loadingFines,
-  nextFines,
   noticeAmountOfCharges,
   noticeAmountOfFines,
   notReturnedPart,
@@ -34,10 +33,13 @@ const fines: PatronFines = {
 
 const loaded = (data: Partial<PatronFines> = {}): FinesState => ({
   state: "loaded",
-  fines: { ...fines, ...data },
+  data: { ...fines, ...data },
 });
 
 const failed: FinesState = { state: "failed", failure: noAnswer };
+
+/** The amounts load again after a load that brought `fines`. */
+const reloading: FinesState = { state: "loading", data: fines };
 
 const charge: Charge = {
   deferred: false,
@@ -62,11 +64,11 @@ const problem = (status: number, code: string): Failure => ({
 
 describe("the summary card and the tab label (steps 1 and 2)", () => {
   test("are empty until the amounts arrive", () => {
-    expect(finesSummary(loadingFines)).toEqual({
+    expect(finesSummary(notLoaded)).toEqual({
       owes: "",
       owing: false,
     });
-    expect(finesTabLabel(loadingFines)).toBe("Fines");
+    expect(finesTabLabel(notLoaded)).toBe("Fines");
   });
 
   test("show the amount owed in red", () => {
@@ -96,9 +98,7 @@ describe("the summary card and the tab label (steps 1 and 2)", () => {
   });
 
   test("keep the last amounts while they load again, so that the card does not flicker", () => {
-    const loading = nextFines(loaded(), { kind: "load-started" });
-
-    expect(finesSummary(loading).owes).toBe("5.00");
+    expect(finesSummary(reloading).owes).toBe("5.00");
   });
 });
 
@@ -130,11 +130,9 @@ describe("Pay and Waive", () => {
   });
 
   test("Pay is hidden while the amount owed is not known or loads again (step 12)", () => {
-    expect(payableAmount(loadingFines, false)).toBeUndefined();
+    expect(payableAmount(notLoaded, false)).toBeUndefined();
     expect(payableAmount(failed, false)).toBeUndefined();
-    expect(
-      payableAmount(nextFines(loaded(), { kind: "load-started" }), false),
-    ).toBeUndefined();
+    expect(payableAmount(reloading, false)).toBeUndefined();
   });
 
   test("Pay and Waive are hidden for the minute after a failure (step 7)", () => {

@@ -1,5 +1,3 @@
-import type { Failure } from "@/api/failure";
-import type { Outcome } from "@/api/settle";
 import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
 import { dash, formatCardNumber } from "@/patrons/display";
@@ -9,7 +7,6 @@ import type {
   HistoryEvent,
   HistoryKind,
   HistoryOrder,
-  HistoryPage,
   HistoryPatron,
   HistorySearch,
 } from "./answers";
@@ -125,71 +122,6 @@ export function historySearch(
 /** "Total: 1,284 events" above the table (step 2). */
 export function historyTotalLine(total: number): string {
   return `Total: ${formatCount(total)} ${total === 1 ? "event" : "events"}`;
-}
-
-/** One page of the history, as the backend answered it. */
-export interface HistoryShown {
-  page: number;
-  pageSize: number;
-  total: number;
-  events: HistoryEvent[];
-}
-
-/**
- * The state of the table. While a load runs, the table keeps the page that
- * was loaded last; `shown` is undefined before the first page arrives, and
- * after a refusal or a failure.
- * - `invalid`: a 400 answer, such as the refusal of a "From" date after the
- *   "To" date (part 3, rule 2), shown under the filters (step 4).
- * - `failed`: any other failure, shown with "Try again" (step 5).
- */
-export type HistoryList =
-  | { state: "loading"; shown: HistoryShown | undefined }
-  | { state: "loaded"; shown: HistoryShown }
-  | { state: "invalid"; failure: Failure & { kind: "problem" } }
-  | { state: "failed"; failure: Failure };
-
-export type HistoryListEvent =
-  | { kind: "load-started" }
-  | {
-      kind: "load-ended";
-      query: { page: number; pageSize: number };
-      outcome: Outcome<HistoryPage>;
-    };
-
-export const loadingHistory: HistoryList = {
-  state: "loading",
-  shown: undefined,
-};
-
-export function nextHistory(
-  list: HistoryList,
-  event: HistoryListEvent,
-): HistoryList {
-  if (event.kind === "load-started") {
-    return {
-      state: "loading",
-      shown:
-        list.state === "loading" || list.state === "loaded"
-          ? list.shown
-          : undefined,
-    };
-  }
-  const { outcome, query } = event;
-  if (outcome.ok) {
-    return {
-      state: "loaded",
-      shown: {
-        ...query,
-        total: outcome.data.total,
-        events: outcome.data.events,
-      },
-    };
-  }
-  const { failure } = outcome;
-  return failure.kind === "problem" && failure.status === 400
-    ? { state: "invalid", failure }
-    : { state: "failed", failure };
 }
 
 /** A cell that links to a page when the record is known, and shows a dash for a value that is not known. */

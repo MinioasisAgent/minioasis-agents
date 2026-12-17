@@ -7,15 +7,12 @@ import {
   createReturnSender,
   formatDate,
   formatDateTime,
-  loadingReturns,
-  nextReturns,
   personText,
   reloadsReturns,
   reservationLine,
   returnedPanel,
   returnRows,
   returnView,
-  type ReturnsList,
 } from "./returns";
 
 const bookReturn: BookReturn = {
@@ -311,53 +308,5 @@ describe("Recent returns", () => {
 
     expect(after[1]?.key).toBe(earlier[0]?.key);
     expect(after[0]?.key).not.toBe(earlier[0]?.key);
-  });
-
-  const query = { page: 2, pageSize: 20 };
-
-  test("a loaded page keeps its page number and size, for the # column and the paging line", () => {
-    expect(
-      nextReturns(loadingReturns, {
-        kind: "load-ended",
-        query,
-        outcome: { ok: true, data: { total: 57, returns: [recent] } },
-      }),
-    ).toEqual({
-      state: "loaded",
-      shown: { page: 2, pageSize: 20, total: 57, returns: [recent] },
-    });
-  });
-
-  test("a reload keeps the page shown until the new page arrives", () => {
-    const shown = { page: 2, pageSize: 20, total: 57, returns: [recent] };
-    const loaded: ReturnsList = { state: "loaded", shown };
-
-    expect(nextReturns(loaded, { kind: "load-started" })).toEqual({
-      state: "loading",
-      shown,
-    });
-    expect(
-      nextReturns(loaded, {
-        kind: "load-ended",
-        query: { page: 1, pageSize: 20 },
-        outcome: { ok: true, data: { total: 0, returns: [] } },
-      }),
-    ).toEqual({
-      state: "loaded",
-      shown: { page: 1, pageSize: 20, total: 0, returns: [] },
-    });
-  });
-
-  test("a failed load shows the failure, and Try again starts from an empty table", () => {
-    const failed = nextReturns(loadingReturns, {
-      kind: "load-ended",
-      query,
-      outcome: { ok: false, failure: noAnswer },
-    });
-
-    expect(failed).toEqual({ state: "failed", failure: noAnswer });
-    expect(nextReturns(failed, { kind: "load-started" })).toEqual(
-      loadingReturns,
-    );
   });
 });

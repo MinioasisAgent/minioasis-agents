@@ -2,6 +2,7 @@ import { useId, useRef, useState, type SyntheticEvent } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -160,14 +161,7 @@ export function TitleCopies({
 
   let list;
   if (reloadFailure !== undefined) {
-    list = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={reloadFailure} />
-        <Button variant="outline" onClick={onCopiesChanged}>
-          Try again
-        </Button>
-      </div>
-    );
+    list = <LoadFailure failure={reloadFailure} onTryAgain={onCopiesChanged} />;
   } else if (copies !== undefined && copies.length === 0) {
     list = <p className="text-body">{noCopiesText}</p>;
   } else {

@@ -1,5 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { shownData, type Loaded } from "@/lib/load";
 import { dateTimeText } from "@/lib/dateTime";
 import { dash } from "@/patrons/display";
 import type { Loan, PatronLoans } from "./answers";
@@ -69,52 +70,16 @@ export function reloadsLoans(view: CheckOutView): boolean {
 /**
  * The state of "Books on loan". While a load runs, the table keeps the loans
  * of the last list that was loaded, so that it does not flicker after each
- * loan; `loans` is undefined before the first list arrives, and after a
- * failure.
+ * loan.
  */
-export type LoansList =
-  | {
-      state: "loading";
-      loans: Loan[] | undefined;
-      renewalsAllowed: number | null;
-    }
-  | { state: "loaded"; loans: Loan[]; renewalsAllowed: number | null }
-  | { state: "failed"; failure: Failure };
-
-export type LoansEvent =
-  | { kind: "load-started" }
-  | { kind: "load-ended"; outcome: Outcome<PatronLoans> };
-
-export const loadingLoans: LoansList = {
-  state: "loading",
-  loans: undefined,
-  renewalsAllowed: null,
-};
-
-export function nextLoans(list: LoansList, event: LoansEvent): LoansList {
-  if (event.kind === "load-started") {
-    return list.state === "failed"
-      ? loadingLoans
-      : {
-          state: "loading",
-          loans: list.loans,
-          renewalsAllowed: list.renewalsAllowed,
-        };
-  }
-  return event.outcome.ok
-    ? {
-        state: "loaded",
-        loans: event.outcome.data.loans,
-        renewalsAllowed: event.outcome.data.renewalsAllowed,
-      }
-    : { state: "failed", failure: event.outcome.failure };
-}
+export type LoansList = Loaded<PatronLoans>;
 
 /** "Books on loan (N)" once a list has been loaded; "Books on loan" before that, and after a failure. */
 export function loansHeading(list: LoansList): string {
-  return list.state === "failed" || list.loans === undefined
+  const loans = shownData(list)?.loans;
+  return loans === undefined
     ? "Books on loan"
-    : `Books on loan (${String(list.loans.length)})`;
+    : `Books on loan (${String(loans.length)})`;
 }
 
 /** One row of the table, with every value as staff see it. */
