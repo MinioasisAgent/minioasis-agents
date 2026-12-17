@@ -78,10 +78,6 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     private static IResult Write(ProblemResponse body) =>
         Results.Json(body, options: null, contentType: ContentType, statusCode: body.Status);
 
-    /// <summary>The names of the placeholders of a detail, such as <c>id</c> for <c>{id}</c>.</summary>
-    public static IReadOnlySet<string> PlaceholderNames(string detail) =>
-        Placeholder().Matches(detail).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
-
     /// <summary>
     /// Fills each placeholder with the error's value, or else with the message's default (ER-011).
     /// </summary>

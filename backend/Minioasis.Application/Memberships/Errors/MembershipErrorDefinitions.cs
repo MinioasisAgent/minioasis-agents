@@ -5,7 +5,6 @@ namespace Minioasis.Application.Memberships.Errors;
 /// <summary>
 /// The errors of the membership capability that a client can act on (brief 029, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class MembershipErrorDefinitions
 {
     /// <summary>The chosen type is not an upgrade for this patron (rule 1).</summary>

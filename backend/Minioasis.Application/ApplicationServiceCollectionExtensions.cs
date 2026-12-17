@@ -20,14 +20,12 @@ namespace Minioasis.Application;
 public static class ApplicationServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the use cases, each as its concrete class, the steps that use cases share, the clock, and the error
-    /// registry (AR-005).
+    /// Registers the use cases, each as its concrete class, the steps that use cases share, and the clock (AR-005).
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.TryAddSingleton(ApplicationErrorRegistry.Default);
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<GetItemUseCase>();
         services.AddScoped<AddPatronUseCase>();

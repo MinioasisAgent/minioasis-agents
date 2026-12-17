@@ -5,7 +5,6 @@ namespace Minioasis.Application.Renewals.Errors;
 /// <summary>
 /// The errors of the renewal capability that a client can act on (brief 021, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class RenewalErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidIdentifier =

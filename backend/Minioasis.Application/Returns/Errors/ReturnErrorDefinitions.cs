@@ -5,7 +5,6 @@ namespace Minioasis.Application.Returns.Errors;
 /// <summary>
 /// The errors of the return capability (brief 008, part 3; brief 016, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class ReturnErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidRequest =

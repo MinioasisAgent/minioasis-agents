@@ -6,7 +6,6 @@ namespace Minioasis.Application.Covers.Errors;
 /// The errors of the cover photo routes (brief 012, part 3). The two storage failures are logged only, never shown to
 /// a client: Api masks them (ER-006).
 /// </summary>
-[ErrorDefinitions]
 public static class CoverErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
