@@ -33,8 +33,6 @@ public sealed class TerminatePatronUseCase(
         TerminatePatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);

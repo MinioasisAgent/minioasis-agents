@@ -25,8 +25,6 @@ internal sealed class KohaAddCatalogueEntryAdapter(
         string name,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(name);
-
         var client = new GeneratedKohaVendorClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,

@@ -19,8 +19,8 @@ namespace Minioasis.Koha.Returns.Adapters;
 /// part 3, rule 6; brief 016, part 3, rules 6 and 7; ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, because the generated method cannot send
-/// <c>x-koha-embed</c>, and the generated <c>Checkout</c> type converts Koha's date-times to the server's time zone,
+/// The request is built here and not by a generated client, because a generated method could not send
+/// <c>x-koha-embed</c>, and a generated <c>Checkout</c> type would convert Koha's date-times to the server's time zone,
 /// against rule 7. The path, the parameters, and the header come from <c>listCheckouts</c> in
 /// <c>contracts/checkouts.openapi.json</c> (EX-001).
 /// </remarks>
@@ -33,8 +33,6 @@ internal sealed class KohaListRecentReturnsAdapter(
 
     public async Task<ListedPage<ReturnedLoan>> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(page);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

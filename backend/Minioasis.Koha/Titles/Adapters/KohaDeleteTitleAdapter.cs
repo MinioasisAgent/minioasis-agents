@@ -28,8 +28,6 @@ internal sealed class KohaDeleteTitleAdapter(
 {
     public async Task<DeleteTitleOutcome> DeleteTitleAsync(TitleId titleId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-
         using var request = new HttpRequestMessage(
             HttpMethod.Delete,
             new Uri(options.Value.ApiBaseAddress, "biblios/" + titleId.Value.ToString(CultureInfo.InvariantCulture)));

@@ -19,8 +19,6 @@ public sealed class GetTitleCoverUseCase(IImageStorageGateway<TitleId> gateway) 
         GetTitleCoverRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(CoverErrorDefinitions.InvalidIdentifier, CoverFailures.NoMetadata);

@@ -40,9 +40,6 @@ internal sealed class KohaCopyLostAdapter(
         ItemId copyId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        ArgumentNullException.ThrowIfNull(copyId);
-
         var path = string.Create(CultureInfo.InvariantCulture, $"biblios/{titleId.Value}/items?_per_page=-1");
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, path));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(Json));
@@ -70,9 +67,6 @@ internal sealed class KohaCopyLostAdapter(
         bool lost,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        ArgumentNullException.ThrowIfNull(copyId);
-
         var body = new JsonObject { ["lost_status"] = lost ? 1 : 0 };
         var path = string.Create(CultureInfo.InvariantCulture, $"biblios/{titleId.Value}/items/{copyId.Value}");
         using var content = new StringContent(body.ToJsonString(), new MediaTypeHeaderValue(Json));

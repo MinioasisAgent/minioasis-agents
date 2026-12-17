@@ -29,8 +29,6 @@ public sealed class GetPatronUseCase(
         GetPatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier, NoMetadata);

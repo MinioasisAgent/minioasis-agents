@@ -37,7 +37,6 @@ internal sealed record PatronRecordBody(
 {
     public static PatronRecordBody From(GetPatronResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new PatronRecordBody(
             response.Id,
             response.CardNumber,

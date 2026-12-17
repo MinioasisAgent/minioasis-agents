@@ -39,9 +39,6 @@ internal sealed partial class KohaAddPatronAdapter(
         PatronMembership membership,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patron);
-        ArgumentNullException.ThrowIfNull(membership);
-
         try
         {
             var answer = await CreateClient().AddPatronAsync(ConfirmedNotDuplicate, ToPatron(patron, membership), cancellationToken);
@@ -62,8 +59,6 @@ internal sealed partial class KohaAddPatronAdapter(
         decimal amount,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         try
         {
             cancellationToken.ThrowIfCancellationRequested();

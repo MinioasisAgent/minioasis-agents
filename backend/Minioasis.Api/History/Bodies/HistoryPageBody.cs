@@ -9,7 +9,6 @@ internal sealed record HistoryPageBody(int Total, IReadOnlyList<HistoryEventBody
 {
     public static HistoryPageBody From(HistoryPageResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new HistoryPageBody(response.Total, [.. response.Events.Select(HistoryEventBody.From)]);
     }
 }

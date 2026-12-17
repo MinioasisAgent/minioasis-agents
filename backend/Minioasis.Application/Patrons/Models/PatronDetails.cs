@@ -92,7 +92,6 @@ public sealed class PatronDetails
         [NotNullWhen(true)] out PatronDetails? details,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
-        ArgumentNullException.ThrowIfNull(request);
         error = Check(request, withPatronType: false, out details, out _);
         return error is null;
     }

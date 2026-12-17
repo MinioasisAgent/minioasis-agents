@@ -16,7 +16,6 @@ internal sealed record UpgradeOptionsBody(
 {
     public static UpgradeOptionsBody From(UpgradeOptionsResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new UpgradeOptionsBody(
             response.UnavailableBecause switch
             {

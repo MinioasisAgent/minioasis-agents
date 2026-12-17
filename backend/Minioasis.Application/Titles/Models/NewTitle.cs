@@ -104,7 +104,6 @@ public sealed class NewTitle
         [NotNullWhen(true)] out NewTitle? title,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
-        ArgumentNullException.ThrowIfNull(request);
         error = Check(request, keptBinding, out title);
         return error is null;
     }

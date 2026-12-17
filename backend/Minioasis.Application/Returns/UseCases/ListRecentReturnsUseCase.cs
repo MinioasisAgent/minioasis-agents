@@ -20,8 +20,6 @@ public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) 
         ListRecentReturnsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!ListPage.TryParse(request.Page, request.PageSize, out var page))
         {
             return Failure(ReturnErrorDefinitions.InvalidPage);

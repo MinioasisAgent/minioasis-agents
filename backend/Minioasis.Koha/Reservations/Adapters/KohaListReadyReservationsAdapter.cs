@@ -19,8 +19,8 @@ namespace Minioasis.Koha.Reservations.Adapters;
 /// (brief 023, part 2, step 7; part 3; EX-014; ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, because the generated method cannot send
-/// <c>x-koha-embed</c> and does not return the header <c>X-Total-Count</c>. The path, the parameters, and the header
+/// The request is built here and not by a generated client, because a generated method could not send
+/// <c>x-koha-embed</c> and would not return the header <c>X-Total-Count</c>. The path, the parameters, and the header
 /// come from <c>listHolds</c> in <c>contracts/holds.openapi.json</c> (EX-001). No log line holds patron data.
 /// </remarks>
 internal sealed class KohaListReadyReservationsAdapter(
@@ -32,8 +32,6 @@ internal sealed class KohaListReadyReservationsAdapter(
 
     public async Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(page);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

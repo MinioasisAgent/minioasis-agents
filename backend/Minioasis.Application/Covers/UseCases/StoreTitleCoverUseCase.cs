@@ -25,8 +25,6 @@ public sealed class StoreTitleCoverUseCase(IImageStorageGateway<TitleId> gateway
         StoreTitleCoverRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(CoverErrorDefinitions.InvalidIdentifier);

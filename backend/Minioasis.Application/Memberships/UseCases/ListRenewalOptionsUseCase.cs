@@ -19,8 +19,6 @@ public sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCa
         MembershipOptionsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return MembershipFailure.Of<RenewalOptionsResponse>(PatronErrorDefinitions.InvalidIdentifier);

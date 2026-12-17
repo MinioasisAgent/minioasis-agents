@@ -23,8 +23,6 @@ public sealed class AddCatalogueEntryUseCase(
         AddCatalogueEntryRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (request.Name is null)
         {
             return Failure(RequestErrorDefinitions.InvalidRequest);

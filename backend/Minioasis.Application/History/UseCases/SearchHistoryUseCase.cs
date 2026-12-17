@@ -47,8 +47,6 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         SearchHistoryRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (request.Events is null
             || request.Order is null
             || request.Page is not { } pageNumber

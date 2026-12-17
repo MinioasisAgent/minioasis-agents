@@ -14,8 +14,6 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
 
     public ValidateOptionsResult Validate(string? name, KohaOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         var failures = new List<string>();
         if (string.IsNullOrWhiteSpace(options.BaseUrl))
         {

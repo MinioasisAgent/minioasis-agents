@@ -24,8 +24,6 @@ public sealed class DeleteCatalogueEntryUseCase(
         DeleteCatalogueEntryRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!CatalogueEntryId.TryCreate(request.Id, out var entryId))
         {
             return Failure(CatalogueListErrorDefinitions.InvalidIdentifier);

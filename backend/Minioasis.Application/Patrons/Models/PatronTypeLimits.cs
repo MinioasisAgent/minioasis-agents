@@ -73,8 +73,6 @@ public sealed record PatronTypeLimits
         [NotNullWhen(true)] out PatronTypeLimits? limits,
         out PatronTypeField invalidField)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         return TryCreate(
             request.BookLimit,
             request.LoanDays,

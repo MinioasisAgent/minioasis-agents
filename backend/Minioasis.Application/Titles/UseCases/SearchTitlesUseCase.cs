@@ -36,8 +36,6 @@ public sealed class SearchTitlesUseCase(
         SearchTitlesRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
         {
             return Failure(RequestErrorDefinitions.InvalidRequest);

@@ -29,8 +29,6 @@ public sealed class CatalogueSearch
     /// </summary>
     public static bool TryCreate(string text, [NotNullWhen(true)] out CatalogueSearch? search)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
         var trimmed = text.Trim();
         search = trimmed.Length <= MaximumLength ? new CatalogueSearch(trimmed) : null;
         return search is not null;

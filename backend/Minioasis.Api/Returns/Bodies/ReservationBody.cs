@@ -10,7 +10,6 @@ internal sealed record ReservationBody(bool SetAside, string? ErrorCode, string?
 {
     public static ReservationBody From(ReservationResponse response, string traceId)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new ReservationBody(response.SetAside, response.ErrorCode, response.SetAside ? null : traceId, response.Reader);
     }
 }

@@ -14,7 +14,6 @@ public sealed class MarkCopyFoundUseCase(CopyLostStatusChange change) : IUseCase
 {
     public Task<ApplicationResult<CopyChangedResponse>> ExecuteAsync(MarkCopyFoundRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
         return change.ChangeAsync(request.Id, request.CopyId, lost: false, cancellationToken);
     }
 }

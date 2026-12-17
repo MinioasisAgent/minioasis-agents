@@ -32,10 +32,6 @@ internal static class KohaItemByBarcode
         string operation,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(apiBaseAddress);
-        ArgumentNullException.ThrowIfNull(barcode);
-
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
             new Uri(apiBaseAddress, $"items?external_id={Uri.EscapeDataString(barcode.Value)}&_match=exact"));

@@ -25,8 +25,6 @@ internal sealed class KohaDeleteCatalogueEntryAdapter(
         CatalogueEntryId entryId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(entryId);
-
         try
         {
             var vendor = await CreateClient().GetVendorAsync(entryId.Value, cancellationToken);
@@ -49,8 +47,6 @@ internal sealed class KohaDeleteCatalogueEntryAdapter(
         CatalogueEntryId entryId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(entryId);
-
         try
         {
             await CreateClient().DeleteVendorAsync(entryId.Value, cancellationToken);

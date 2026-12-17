@@ -25,8 +25,6 @@ public sealed class AddTitleUseCase(
         AddTitleRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!NewTitle.TryCreate(request, out var title, out var invalid))
         {
             return Failure(invalid);

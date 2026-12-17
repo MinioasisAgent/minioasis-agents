@@ -22,8 +22,6 @@ public sealed class DeferralChargeReader(FinesPatronReader patrons, IPatronAccou
         ChargeDeferralRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return (null, FinesFailure.Of<FinesRecordedResponse>(PatronErrorDefinitions.InvalidIdentifier));

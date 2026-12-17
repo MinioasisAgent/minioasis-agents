@@ -38,9 +38,6 @@ internal sealed class KohaUpdateCopyAdapter(
         ItemId copyId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        ArgumentNullException.ThrowIfNull(copyId);
-
         var client = new GeneratedKohaItemClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,
@@ -73,10 +70,6 @@ internal sealed class KohaUpdateCopyAdapter(
         NewCopy copy,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        ArgumentNullException.ThrowIfNull(copyId);
-        ArgumentNullException.ThrowIfNull(copy);
-
         var body = new JsonObject
         {
             ["external_id"] = copy.Barcode,

@@ -41,9 +41,6 @@ internal sealed class KohaSearchTitlesAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(page);
-
         return ReadAsync(search.MatchesEveryTitle ? null : Query(search), page, cancellationToken);
     }
 
@@ -57,9 +54,6 @@ internal sealed class KohaSearchTitlesAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(page);
-
         var found = await ReadAsync(new JsonObject { ["-and"] = Conditions(search) }, page, cancellationToken);
         if (!search.HasCopyConditions || found.Count == 0)
         {

@@ -19,8 +19,6 @@ public sealed record MembershipChange(string PatronTypeId, decimal Amount, DateO
     /// </summary>
     public static bool TryCreate(ChangeMembershipRequest request, [NotNullWhen(true)] out MembershipChange? change)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         change = request.PatronTypeId is { Length: > 0 and <= MaxPatronTypeLength } patronTypeId
             && request.Amount is >= 0m and var amount
             && decimal.Round(amount, 2) == amount

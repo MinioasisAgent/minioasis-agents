@@ -49,9 +49,6 @@ internal sealed class KohaHistoryAdapter(
 
     public Task<ListedPage<LoggedEvent>> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(query);
-        ArgumentNullException.ThrowIfNull(page);
-
         var path = $"action_logs?q={Uri.EscapeDataString(Query(query).ToJsonString())}"
             + $"&_order_by={Uri.EscapeDataString(OrderBy(query.Order))}&{KohaPaging.Query(page)}";
         return ReadAsync(path, "listActionLogs", ReadLog, cancellationToken);
@@ -173,8 +170,6 @@ internal sealed class KohaHistoryAdapter(
         CancellationToken cancellationToken)
         where TRecord : class
     {
-        ArgumentNullException.ThrowIfNull(numbers);
-
         var query = new JsonObject { [key] = new JsonArray([.. numbers.Select(number => (JsonNode)number)]) };
         var path = $"{resource}?q={Uri.EscapeDataString(query.ToJsonString())}"
             + string.Create(CultureInfo.InvariantCulture, $"&_page=1&_per_page={numbers.Count}");

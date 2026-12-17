@@ -24,8 +24,6 @@ public sealed class DeletePatronPortraitUseCase(IImageStorageGateway<PatronId> g
         DeletePatronPortraitRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PortraitErrorDefinitions.InvalidIdentifier);

@@ -23,8 +23,6 @@ public sealed class DeleteCopyUseCase(IGetItemGateway items, IDeleteCopyGateway 
         DeleteCopyRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);

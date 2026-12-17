@@ -97,7 +97,6 @@ public sealed class PatronAdvancedSearch
     /// </summary>
     public static ApplicationErrorDefinition? TryCreate(PatronAdvancedSearchRequest request, out PatronAdvancedSearch? search)
     {
-        ArgumentNullException.ThrowIfNull(request);
         search = null;
 
         if (!TryGender(request.Gender, out var gender)

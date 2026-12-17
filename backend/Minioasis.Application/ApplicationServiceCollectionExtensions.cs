@@ -24,8 +24,6 @@ public static class ApplicationServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<GetItemUseCase>();
         services.AddScoped<AddPatronUseCase>();

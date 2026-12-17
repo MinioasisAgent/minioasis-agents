@@ -23,9 +23,6 @@ public static class PatronTypeCodePolicy
     /// <param name="existingCodes">The codes of every category in Koha, of any category type.</param>
     public static string Derive(string name, IEnumerable<string> existingCodes)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(existingCodes);
-
         var taken = existingCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var first = FirstResult(name);
         if (!taken.Contains(first))

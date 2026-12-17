@@ -47,10 +47,6 @@ internal sealed class KohaSearchPatronsAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(excludedCategoryCodes);
-        ArgumentNullException.ThrowIfNull(page);
-
         var query = new JsonObject();
         if (!search.MatchesEveryPatron)
         {
@@ -67,10 +63,6 @@ internal sealed class KohaSearchPatronsAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(excludedCategoryCodes);
-        ArgumentNullException.ThrowIfNull(page);
-
         return ReadAsync(new JsonObject { ["-and"] = Conditions(search) }, excludedCategoryCodes, order, page, cancellationToken);
     }
 

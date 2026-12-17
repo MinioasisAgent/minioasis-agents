@@ -37,8 +37,6 @@ internal static class KohaCirculationRuleLimitsMapper
         byte[] json,
         [NotNullWhen(true)] out IReadOnlyDictionary<string, StoredPatronTypeLimits>? limitsByCode)
     {
-        ArgumentNullException.ThrowIfNull(json);
-
         limitsByCode = null;
         JsonDocument document;
         try

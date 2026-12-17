@@ -28,8 +28,6 @@ public sealed class UpdateTitleUseCase(
         UpdateTitleRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier);

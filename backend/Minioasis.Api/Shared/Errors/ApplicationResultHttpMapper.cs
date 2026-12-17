@@ -27,9 +27,6 @@ internal sealed partial class ApplicationResultHttpMapper(
         int successStatus = StatusCodes.Status200OK)
         where TResponse : class
     {
-        ArgumentNullException.ThrowIfNull(result);
-        ArgumentNullException.ThrowIfNull(toBody);
-
         return result.IsSuccess
             ? Results.Json(toBody(result.Value), statusCode: successStatus)
             : MapFailure(result.Error, context);
@@ -42,8 +39,6 @@ internal sealed partial class ApplicationResultHttpMapper(
     public IResult MapNoContent<TResponse>(ApplicationResult<TResponse> result, HttpContext context)
         where TResponse : class
     {
-        ArgumentNullException.ThrowIfNull(result);
-
         return result.IsSuccess ? Results.NoContent() : MapFailure(result.Error, context);
     }
 
@@ -57,9 +52,6 @@ internal sealed partial class ApplicationResultHttpMapper(
         Func<TResponse, IResult> toResult)
         where TResponse : class
     {
-        ArgumentNullException.ThrowIfNull(result);
-        ArgumentNullException.ThrowIfNull(toResult);
-
         return result.IsSuccess ? toResult(result.Value) : MapFailure(result.Error, context);
     }
 

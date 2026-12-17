@@ -26,8 +26,6 @@ public sealed class AddPatronUseCase(
         AddPatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!NewPatron.TryCreate(request, out var patron, out var invalid))
         {
             return Failure(invalid);

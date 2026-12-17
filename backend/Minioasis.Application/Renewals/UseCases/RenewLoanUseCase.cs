@@ -20,8 +20,6 @@ public sealed class RenewLoanUseCase(LoanRenewal renewal) : IUseCase<RenewLoanRe
 {
     public Task<ApplicationResult<LoanResponse>> ExecuteAsync(RenewLoanRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Task.FromResult(LoanRenewal.Failure(PatronErrorDefinitions.InvalidIdentifier));

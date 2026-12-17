@@ -25,8 +25,6 @@ public sealed class PatronStanding(IListPatronCategoriesGateway categories, IPat
         GetPatronResponse patron,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patron);
-
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
         var account = await accounts.ReadAccountAsync(patronId, cancellationToken);
         var deposit = categoryList
@@ -46,8 +44,6 @@ public sealed class PatronStanding(IListPatronCategoriesGateway categories, IPat
         GetPatronResponse patron,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patron);
-
         if (patron.Termination is not null)
         {
             return (PatronErrorDefinitions.Terminated, NoMetadata);

@@ -26,8 +26,6 @@ public sealed class StorePatronPortraitUseCase(IImageStorageGateway<PatronId> ga
         StorePatronPortraitRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PortraitErrorDefinitions.InvalidIdentifier);

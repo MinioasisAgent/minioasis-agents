@@ -21,8 +21,6 @@ public sealed class GetItemUseCase(IGetItemGateway gateway) : IUseCase<GetItemRe
         GetItemRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!ItemId.TryCreate(request.Id, out var itemId))
         {
             return Failure(ItemErrorDefinitions.InvalidIdentifier, NoMetadata);

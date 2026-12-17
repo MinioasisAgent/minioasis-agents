@@ -17,7 +17,6 @@ internal sealed record RenewalResultBody(
 {
     public static RenewalResultBody From(RenewalResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new RenewalResultBody(
             response.ExpiryDate,
             response.NextPatronTypeId,

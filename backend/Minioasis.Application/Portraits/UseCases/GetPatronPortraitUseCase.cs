@@ -19,8 +19,6 @@ public sealed class GetPatronPortraitUseCase(IImageStorageGateway<PatronId> gate
         GetPatronPortraitRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PortraitErrorDefinitions.InvalidIdentifier, PortraitFailures.NoMetadata);

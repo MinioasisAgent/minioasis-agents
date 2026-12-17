@@ -16,8 +16,6 @@ internal static class KohaQuery
     /// </summary>
     public static JsonObject Contains(string text)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
         var escaped = text
             .Replace(@"\", @"\\", StringComparison.Ordinal)
             .Replace("%", @"\%", StringComparison.Ordinal)
@@ -32,8 +30,6 @@ internal static class KohaQuery
     /// </summary>
     public static JsonObject HoldsTag(IEnumerable<int> numbers)
     {
-        ArgumentNullException.ThrowIfNull(numbers);
-
         var alternatives = string.Join('|', numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)));
         return new JsonObject { ["-regexp"] = $"(^| [|] )({alternatives})( [|] |$)" };
     }
@@ -46,8 +42,6 @@ internal static class KohaQuery
     /// </summary>
     public static JsonObject Between(SearchDateRange range)
     {
-        ArgumentNullException.ThrowIfNull(range);
-
         var condition = new JsonObject();
         if (range.From is { } from)
         {

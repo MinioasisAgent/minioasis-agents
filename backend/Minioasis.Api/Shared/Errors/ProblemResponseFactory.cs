@@ -42,8 +42,6 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     /// </summary>
     public IResult Create(ApplicationError error, HttpContext context)
     {
-        ArgumentNullException.ThrowIfNull(error);
-
         var status = StatusFor(error.Definition.Category);
         if (!error.Definition.IsClientVisible)
         {
@@ -68,8 +66,6 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     /// <summary>The response for an error of HTTP itself: its own status, title, and detail.</summary>
     public IResult Create(HttpErrorDefinition error, HttpContext context)
     {
-        ArgumentNullException.ThrowIfNull(error);
-
         var message = messages.Get(error.Code);
         return Write(new ProblemResponse(
             error.Status,

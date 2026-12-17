@@ -17,8 +17,8 @@ namespace Minioasis.Koha.Loans.Adapters;
 /// (brief 007, part 3, rules 9 and 10; ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, because the generated method cannot send
-/// <c>x-koha-embed</c>, and the generated <c>Checkout</c> type converts Koha's date-times to the server's time zone,
+/// The request is built here and not by a generated client, because a generated method could not send
+/// <c>x-koha-embed</c>, and a generated <c>Checkout</c> type would convert Koha's date-times to the server's time zone,
 /// against rule 7. The path, the parameter, and the header come from <c>getPatronCheckouts</c> in
 /// <c>contracts/checkouts.openapi.json</c> (EX-001). <c>_per_page=-1</c> turns off Koha's paging, so that every
 /// current loan is returned (Koha 26.11, <c>Koha/REST/Plugin/Objects.pm</c>).
@@ -32,8 +32,6 @@ internal sealed class KohaListPatronLoansAdapter(
 
     public async Task<IReadOnlyList<CurrentLoan>?> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

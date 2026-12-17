@@ -71,9 +71,6 @@ internal sealed class KohaPatronTypeLimitsAdapter(
         PatronTypeLimits limits,
         CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(patronTypeCode);
-        ArgumentNullException.ThrowIfNull(limits);
-
         var client = new GeneratedKohaCirculationRuleClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,

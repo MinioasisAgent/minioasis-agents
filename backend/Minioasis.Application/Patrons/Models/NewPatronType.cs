@@ -59,8 +59,6 @@ public sealed record NewPatronType
         [NotNullWhen(true)] out NewPatronType? patronType,
         out PatronTypeField invalidField)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         patronType = null;
         var name = request.Name?.Trim();
         if (name is not { Length: >= 1 and <= 50 })

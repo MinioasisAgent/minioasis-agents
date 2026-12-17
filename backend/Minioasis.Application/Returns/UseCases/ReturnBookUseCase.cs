@@ -25,8 +25,6 @@ public sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IUseCase<Ret
 
     public async Task<ApplicationResult<BookReturnResponse>> ExecuteAsync(ReturnBookRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (request.Barcode is null)
         {
             return Failure(RequestErrorDefinitions.InvalidRequest, NoMetadata);

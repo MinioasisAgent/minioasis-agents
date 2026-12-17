@@ -39,8 +39,6 @@ internal sealed class KohaCatalogueEntryUseAdapter(
         CatalogueEntryId entryId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(entryId);
-
         var (path, query) = Query(list, entryId);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

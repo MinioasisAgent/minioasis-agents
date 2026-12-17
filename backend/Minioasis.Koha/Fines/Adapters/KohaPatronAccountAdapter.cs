@@ -48,7 +48,6 @@ internal sealed class KohaPatronAccountAdapter(
 
     public Task<PatronAccount> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
         return ReadAsync(
             "getPatronAccount",
             $"patrons/{patronId}/account",
@@ -61,9 +60,6 @@ internal sealed class KohaPatronAccountAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(page);
-
         var debits = await ReadAsync(
             "listPatronDebits",
             $"patrons/{patronId}/account/debits?{KohaPaging.Query(page)}&_order_by={ChargeOrder}",
@@ -97,8 +93,6 @@ internal sealed class KohaPatronAccountAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(page);
         return ReadAsync(
             "listPatronCredits",
             $"patrons/{patronId}/account/credits?{KohaPaging.Query(page)}&_order_by={CreditOrder}",
@@ -111,9 +105,6 @@ internal sealed class KohaPatronAccountAdapter(
         ChargeId chargeId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(chargeId);
-
         using var request = Get($"patrons/{patronId}/account/debits/{chargeId}", embed: null);
         using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
@@ -134,7 +125,6 @@ internal sealed class KohaPatronAccountAdapter(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
         return ListAllDebitsAsync(patronId, OwedFilter, cancellationToken);
     }
 
@@ -142,13 +132,11 @@ internal sealed class KohaPatronAccountAdapter(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
         return ListAllDebitsAsync(patronId, UnreturnedFineFilter, cancellationToken);
     }
 
     public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
         return AddCreditAsync(
             patronId,
             chargeId: null,
@@ -167,8 +155,6 @@ internal sealed class KohaPatronAccountAdapter(
         IReadOnlyList<int> chargeIds,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(chargeIds);
         return AddCreditAsync(
             patronId,
             chargeId: null,
@@ -188,8 +174,6 @@ internal sealed class KohaPatronAccountAdapter(
         decimal amount,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(chargeId);
         return AddCreditAsync(
             patronId,
             chargeId,

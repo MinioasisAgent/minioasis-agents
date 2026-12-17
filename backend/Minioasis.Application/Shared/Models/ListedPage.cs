@@ -8,7 +8,6 @@ public sealed record ListedPage<TEntry>
 {
     public ListedPage(int total, IReadOnlyList<TEntry> entries)
     {
-        ArgumentNullException.ThrowIfNull(entries);
         ArgumentOutOfRangeException.ThrowIfLessThan(total, entries.Count);
         Total = total;
         Entries = entries;

@@ -63,7 +63,6 @@ public sealed class NewCopy
         [NotNullWhen(true)] out NewCopy? copy,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
-        ArgumentNullException.ThrowIfNull(request);
         copy = null;
 
         if (!TextFields.TryRequired(request.Barcode, MaximumBarcodeLength, out var barcode))

@@ -20,8 +20,6 @@ public sealed class ListPatronReservationsUseCase(IListPatronReservationsGateway
         ListPatronReservationsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier, ReservationRules.NoMetadata);

@@ -26,8 +26,6 @@ internal sealed partial class KohaDeleteCopyAdapter(
 {
     public async Task<DeleteCopyOutcome> DeleteCopyAsync(ItemId copyId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(copyId);
-
         var client = new GeneratedKohaItemClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,

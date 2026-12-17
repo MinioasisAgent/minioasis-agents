@@ -28,7 +28,7 @@ namespace Minioasis.Koha.Reservations.Adapters;
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by the generated clients, for two reasons. The generated methods cannot send
-/// <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes. And the generated <c>addHold</c> throws for Koha's 403,
+/// <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes. And a generated <c>addHold</c> would throw for Koha's 403,
 /// whose error text holds the reason of a refusal (rule 6). The paths, methods, parameters, and fields come from
 /// <c>getBiblioItems</c> in <c>contracts/biblios.openapi.json</c> and from <c>listHolds</c> and <c>addHold</c> in
 /// <c>contracts/holds.openapi.json</c> (EX-001). No log line holds patron data.
@@ -65,8 +65,6 @@ internal sealed partial class KohaPlaceReservationAdapter(
     /// </summary>
     public async Task<TitleCopies?> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-
         using var request = Get($"biblios/{titleId}/items?_per_page=-1");
         request.Headers.Add(KohaHoldJson.EmbedHeader, "biblio.title");
         using var response = await Client.SendAsync(request, cancellationToken);
@@ -85,8 +83,6 @@ internal sealed partial class KohaPlaceReservationAdapter(
     /// <summary><c>GET /holds?biblio_id={id}</c> with Koha's paging turned off: every current hold of the title (rule 4).</summary>
     public async Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-
         using var request = Get($"holds?biblio_id={titleId}&_per_page=-1");
         using var response = await Client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
@@ -106,9 +102,6 @@ internal sealed partial class KohaPlaceReservationAdapter(
     /// </summary>
     public async Task<PlaceReservationGatewayResult> PlaceReservationAsync(PatronId patronId, TitleId titleId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(titleId);
-
         var body = new JsonObject
         {
             ["patron_id"] = patronId.Value,

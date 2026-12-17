@@ -65,8 +65,6 @@ public sealed class PatronSearch
     /// </summary>
     public static bool TryCreate(string text, [NotNullWhen(true)] out PatronSearch? search)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
         var trimmed = text.Trim();
         search = trimmed.Length <= MaximumLength ? new PatronSearch(trimmed) : null;
         return search is not null;

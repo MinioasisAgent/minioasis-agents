@@ -31,9 +31,6 @@ internal sealed class KohaAddCopyAdapter(
 {
     public async Task<AddCopyGatewayResult> AddCopyAsync(TitleId titleId, NewCopy copy, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        ArgumentNullException.ThrowIfNull(copy);
-
         var client = new GeneratedKohaBiblioClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,

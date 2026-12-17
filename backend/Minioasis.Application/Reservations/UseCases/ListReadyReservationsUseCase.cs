@@ -19,8 +19,6 @@ public sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway g
         ListReadyReservationsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!ListPage.TryParse(request.Page, request.PageSize, out var page))
         {
             return Failure(ReservationErrorDefinitions.InvalidPage);
