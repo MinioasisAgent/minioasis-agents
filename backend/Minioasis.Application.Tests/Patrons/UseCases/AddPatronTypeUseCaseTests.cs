@@ -2,8 +2,10 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -163,6 +165,26 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: "Gold"));
 
         Assert.Equal("GOLD2", result.Value!.Id);
+    }
+
+    [Fact]
+    public async Task Behavior_004_10_a_failure_of_the_create_reaches_the_caller_and_the_rules_are_not_sent()
+    {
+        var koha = new FakePatronTypeKoha { CreateFailure = KohaFailure.Unavailable() };
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, Request(name: "Gold")));
+
+        Assert.Equal(["categories", "create GOLD"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Behavior_004_10_a_failure_of_the_rules_after_the_create_reaches_the_caller()
+    {
+        var koha = new FakePatronTypeKoha { SetFailure = KohaFailure.Unavailable() };
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, Request(name: "Gold")));
+
+        Assert.Equal(["categories", "create GOLD", "set GOLD"], koha.Calls);
     }
 
     private static Task<ApplicationResult<PatronTypeResponse>> ExecuteAsync(FakePatronTypeKoha koha, AddPatronTypeRequest request) =>

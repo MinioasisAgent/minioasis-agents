@@ -1,5 +1,6 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Tests.Patrons.TestDoubles;
 
@@ -22,6 +23,18 @@ internal sealed class FakePatronTypeKoha
     }
 
     public IReadOnlyList<PatronTypeRuleEntry> Rules { get; set; } = [];
+
+    /// <summary>When set, the create of a patron category throws this failure after it is recorded.</summary>
+    public KohaFailedException? CreateFailure
+    {
+        get; set;
+    }
+
+    /// <summary>When set, the write of the rules throws this failure after it is recorded.</summary>
+    public KohaFailedException? SetFailure
+    {
+        get; set;
+    }
 
     /// <summary>The calls in order: <c>categories</c>, <c>rules</c>, <c>create CODE</c>, and <c>set CODE</c>.</summary>
     public IReadOnlyList<string> Calls => calls;
@@ -55,7 +68,7 @@ internal sealed class FakePatronTypeKoha
     {
         calls.Add($"create {code}");
         CreatedType = patronType;
-        return Task.CompletedTask;
+        return CreateFailure is null ? Task.CompletedTask : Task.FromException(CreateFailure);
     }
 
     public Task SetPatronTypeLimitsAsync(
@@ -65,6 +78,6 @@ internal sealed class FakePatronTypeKoha
     {
         calls.Add($"set {patronTypeCode}");
         SetLimits = limits;
-        return Task.CompletedTask;
+        return SetFailure is null ? Task.CompletedTask : Task.FromException(SetFailure);
     }
 }

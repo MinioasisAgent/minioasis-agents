@@ -213,6 +213,20 @@ public sealed class PayFinesUseCaseTests
         Assert.Equal(1, account.Writes);
     }
 
+    [Fact]
+    public async Task Part_022_5_a_failed_payment_reaches_the_caller_and_deletes_no_deferral()
+    {
+        var account = new FakePatronAccountGateway { OwedCharges = Owed(Charge(153, 5m)) };
+        account.FailWrites(KohaFailure.Unavailable());
+        var marks = new FakePatronMarkGateway();
+
+        await Assert.ThrowsAsync<KohaFailedException>(
+            () => ExecuteAsync(account, "42", 5m, FinesPatrons.Patron(deferrals: [new(7, 153)]), marks));
+
+        Assert.Equal(["account", "owed", "pay charges"], account.Calls);
+        Assert.Empty(marks.Writes);
+    }
+
     private static AccountCharge Charge(int id, decimal owed) => FakePatronAccountGateway.ChargeOf("MANUAL", owed, owed, id);
 
     private static IReadOnlyList<AccountCharge> Owed(params AccountCharge[] charges) =>

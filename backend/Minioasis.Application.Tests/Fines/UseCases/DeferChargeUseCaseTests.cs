@@ -2,8 +2,10 @@ using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 using static Minioasis.Application.Tests.Fines.TestDoubles.ChargeDeferralCalls;
 
@@ -23,6 +25,16 @@ public sealed class DeferChargeUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(["charge"], account.Calls);
         Assert.Equal(42, account.LastPatronId!.Value);
+        Assert.Equal(["defer 153"], marks.Writes);
+    }
+
+    [Fact]
+    public async Task Part_030_5_a_failed_deferral_reaches_the_caller()
+    {
+        var marks = new FakePatronMarkGateway { AddFailure = KohaFailure.Unavailable() };
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => DeferAsync(new FakePatronAccountGateway(), marks, "42", "153"));
+
         Assert.Equal(["defer 153"], marks.Writes);
     }
 

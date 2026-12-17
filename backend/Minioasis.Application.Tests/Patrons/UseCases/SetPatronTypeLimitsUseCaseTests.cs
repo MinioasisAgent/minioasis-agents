@@ -5,6 +5,7 @@ using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -147,6 +148,17 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.75"));
 
         Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Behavior_004_15_a_failure_of_the_write_of_the_limits_reaches_the_caller()
+    {
+        var koha = Koha();
+        koha.SetFailure = KohaFailure.Unavailable();
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5")));
+
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
     }
 
     private static PatronTypeRuleEntry Fine(string stored) =>
