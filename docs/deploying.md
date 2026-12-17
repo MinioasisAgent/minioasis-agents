@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-17
 
 # Deploying Minioasis
 
@@ -22,12 +22,14 @@ Koha runs on the same machine, outside Docker. Cloudflare Tunnel, which already 
 
 - What is decided: neither container gets a network of its own. Each one shares the machine's network, so `127.0.0.1` inside a container is the machine's `127.0.0.1`.
 - Why: brief 001 accepts plain `http` to Koha only for `localhost`, `127.0.0.1`, and `[::1]`, and `FE-004` requires nginx and the backend to listen on localhost only. On Docker's own network, `127.0.0.1` inside a container is the container itself, so neither requirement could be met without a change to brief 001.
-- What follows for the connections: the backend reaches Koha at `http://127.0.0.1:<Koha's port>` with no change to its code, nginx calls the backend at `127.0.0.1:5000`, and Cloudflare Tunnel reaches nginx at `127.0.0.1:8090`. No port is published, because each service binds its own listening address on `127.0.0.1`. `docker-compose.yml` sets the backend's address, `ASPNETCORE_URLS`, under `environment`, and passes the backend only ten `MINIOASIS_*` names from `.env`, each named on its own line, and the storage's address, `MINIOASIS_STORAGE_URL`, which it fixes at `http://127.0.0.1:5100/s3`. Any other name in `.env` does not reach the backend's container. So a name in `.env` that ASP.NET Core would read as a listening address, such as `URLS`, `DOTNET_URLS`, `ASPNETCORE_URLS`, or `Kestrel__Endpoints__Http__Url`, leaves the backend on `127.0.0.1:5000`; this was tested with all four names set to addresses on `0.0.0.0`. Docker Compose also reads its own variables from `.env`, such as `COMPOSE_FILE`, which can add another Compose file and so change any setting; `.env` must hold only the thirteen settings of section 6. The ports 5000, 5100, and 8090 must be free on the machine. Koha's packages put both of an instance's sites, the OPAC and the staff interface, on port 80 by default and tell them apart by name, and 8080 is a port that many installations choose for the staff interface; 8090 avoids both.
+- What follows for the connections: the backend reaches Koha at `http://127.0.0.1:<Koha's port>` with no change to its code, nginx calls the backend at `127.0.0.1:5000`, and Cloudflare Tunnel reaches nginx at `127.0.0.1:8090`. No port is published, because each service binds its own listening address on `127.0.0.1`. `docker-compose.yml` sets the backend's address, `ASPNETCORE_URLS`, under `environment`, and passes the backend only ten required and three optional `MINIOASIS_*` names from `.env`, each named on its own line, the storage's address, `MINIOASIS_STORAGE_URL`, which it fixes at `http://127.0.0.1:5100/s3`, and the path of the Telegram bot's SQLite file, `MINIOASIS_TELEGRAM_DB_PATH`, which it fixes in the volume `telegram-data`. Any other name in `.env` does not reach the backend's container. So a name in `.env` that ASP.NET Core would read as a listening address, such as `URLS`, `DOTNET_URLS`, `ASPNETCORE_URLS`, or `Kestrel__Endpoints__Http__Url`, leaves the backend on `127.0.0.1:5000`; this was tested with all four names set to addresses on `0.0.0.0`. Docker Compose also reads its own variables from `.env`, such as `COMPOSE_FILE`, which can add another Compose file and so change any setting; `.env` must hold only the settings of section 6. The ports 5000, 5100, and 8090 must be free on the machine. Koha's packages put both of an instance's sites, the OPAC and the staff interface, on port 80 by default and tell them apart by name, and 8080 is a port that many installations choose for the staff interface; 8090 avoids both.
 - What follows for isolation: the containers are less isolated from the machine than on Docker's own network. A process in either container can reach every service that listens on the machine, including Koha's database and memcached, which Koha's packages run on the machine's `127.0.0.1`. This is accepted because the two containers run only two small services, built from code that the maintainer reviews before it reaches production, on a machine that the maintainer controls. The backend needs no access to the database or memcached, and holds no credentials for the database.
 
 **The storage and its database have their own Docker network, `storage` (brief 012, decision 4).** The storage publishes one port, on the machine's `127.0.0.1:5100`, because the backend already uses port 5000, the storage's own port; the backend reaches the storage there. The database publishes no port, so only the storage reaches it. Nothing outside the machine reaches either. The backend accepts plain `http` to the storage only on `127.0.0.1`, as it does for Koha (brief 001).
 
-**There is no backup of the cover photos and portraits yet** (brief 012, decision 10). The files in `storage-files` have generated names, and only the database in `storage-db-data` maps them to their keys, so a future backup must copy both volumes together. `docker compose down -v` deletes both volumes, and with them every cover photo and portrait; never run it on a server.
+**The backend keeps the patrons' Telegram links in the volume `telegram-data`** (brief 038), in one SQLite file, `/var/lib/minioasis-telegram/telegram.db` inside the container. The volume exists even when no bot runs. Until a staff page for the links exists, the maintainer reads and edits the file directly, for example with `sqlite3` on a copy that `docker compose cp backend:/var/lib/minioasis-telegram/telegram.db .` makes; copy it back only while the backend is stopped.
+
+**There is no backup of the cover photos and portraits yet** (brief 012, decision 10). The files in `storage-files` have generated names, and only the database in `storage-db-data` maps them to their keys, so a future backup must copy both volumes together. `docker compose down -v` deletes these volumes, and with them every cover photo, portrait, and Telegram link; never run it on a server.
 
 ## 2. Install Docker
 
@@ -113,7 +115,7 @@ unset KOHA_ID KOHA_SECRET
 
 ## 6. Create `.env` and start
 
-`.env` holds the image owner, the backend's seven settings, and the four secrets of the file storage; two of the backend's settings are secrets too. Create it from the example, readable only by its owner:
+`.env` holds the image owner, the backend's seven settings, the four secrets of the file storage, and, when the patrons' Telegram bot runs, its settings; two of the backend's settings, and the bot's token, are secrets too. Create it from the example, readable only by its owner:
 
 ```bash
 cp .env.example .env
@@ -135,6 +137,9 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | `MINIOASIS_STORAGE_JWT_SECRET` | A secret that the storage needs to start. Minioasis does not use it otherwise. |
 | `MINIOASIS_STORAGE_DB_PASSWORD` | The password of the storage's database, which the storage and its database both read. Never change it after the first start: the database keeps the password that it was created with. |
 | `MINIOASIS_TIME_ZONE` | The library's time zone, as an IANA name: `Asia/Kuala_Lumpur` for a library in Malaysia |
+| `MINIOASIS_TELEGRAM_BOT_TOKEN` | Optional, and a secret: the token of the patrons' Telegram bot. Without it, no bot runs. |
+| `MINIOASIS_TELEGRAM_API_URL` | Optional: the address of a server that answers in Telegram's place, such as a proxy during a test week. Unset, the bot calls Telegram. |
+| `MINIOASIS_TELEGRAM_REMINDER_DAYS` | Optional: how many days ahead the daily loan reminder looks; 3 when unset |
 
 Generate each of the four storage values as a random string of at least 32 characters, once for each deployment, and paste it into `.env`. This command prints one such string of 64 characters, which is safe in `.env` and in the database's address:
 
@@ -142,7 +147,7 @@ Generate each of the four storage values as a random string of at least 32 chara
 openssl rand -hex 32
 ```
 
-Put a value in single quotes if it holds a `$` sign, a `#` sign, or a space, for example `MINIOASIS_KOHA_CLIENT_SECRET='a$b#c'`. In an unquoted value, Docker Compose reads `$` as the start of a variable, and cuts the value at a space that is followed by `#`, because it reads the rest as a comment. Write any other value without quotes. `.env` holds only these thirteen settings: `docker-compose.yml` uses `MINIOASIS_IMAGE_OWNER` only in the images' names, passes the backend the seven settings of Koha and Cloudflare Access, the storage's key pair, and the time zone (section 1), passes the storage the key pair, the JWT secret, and the database password, and passes the database only its password. If a setting is missing or empty, every `docker compose` command, `ps`, `logs`, and `down` included, stops with an error that names it, so a broken `.env` must be repaired before Compose can show or stop the containers. A variable of the same name that is exported in the shell overrides the value in `.env`, so the shell that runs `docker compose` must export none of the thirteen settings; `docs/running.md` tells a developer to export them, which is right on a development machine and wrong here. `.env` is never committed: `.gitignore` ignores it. The command `docker compose config` prints the values, secrets included, so do not paste its output anywhere.
+Put a value in single quotes if it holds a `$` sign, a `#` sign, or a space, for example `MINIOASIS_KOHA_CLIENT_SECRET='a$b#c'`. In an unquoted value, Docker Compose reads `$` as the start of a variable, and cuts the value at a space that is followed by `#`, because it reads the rest as a comment. Write any other value without quotes. `.env` holds only these thirteen required and three optional settings: `docker-compose.yml` uses `MINIOASIS_IMAGE_OWNER` only in the images' names, passes the backend the seven settings of Koha and Cloudflare Access, the storage's key pair, the time zone, and the three settings of the Telegram bot (section 1), passes the storage the key pair, the JWT secret, and the database password, and passes the database only its password. If a required setting is missing or empty, every `docker compose` command, `ps`, `logs`, and `down` included, stops with an error that names it, so a broken `.env` must be repaired before Compose can show or stop the containers. A variable of the same name that is exported in the shell overrides the value in `.env`, so the shell that runs `docker compose` must export none of these settings; `docs/running.md` tells a developer to export them, which is right on a development machine and wrong here. `.env` is never committed: `.gitignore` ignores it. The command `docker compose config` prints the values, secrets included, so do not paste its output anywhere.
 
 Then pull the images and start the containers:
 
@@ -225,7 +230,7 @@ docker compose logs -f
 
 **Change a setting.** Edit `.env`, then run `docker compose up -d`. Compose recreates each container whose settings changed.
 
-**Stop.** `docker compose down` stops and removes the four containers and keeps the volumes, so the cover photos and portraits are kept. The containers otherwise restart by themselves after a failure and after a reboot (`restart: unless-stopped`).
+**Stop.** `docker compose down` stops and removes the four containers and keeps the volumes, so the cover photos, portraits, and Telegram links are kept. The containers otherwise restart by themselves after a failure and after a reboot (`restart: unless-stopped`).
 
 ## 9. The testing copy and production
 
