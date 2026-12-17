@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { dash } from "@/patrons/display";
-import { isLoan, isPatronLoans, type Loan } from "./answers";
+import type { Loan } from "./answers";
 import {
   isEmptyBarcode,
   keepsBarcode,
@@ -207,24 +207,5 @@ describe("Books on loan", () => {
       2,
     );
     expect(row?.state).toBe("On loan");
-  });
-});
-
-describe("the answers of the contract", () => {
-  test("a list of loans and a new loan are usable answers", () => {
-    expect(
-      isPatronLoans({
-        loans: [loan, { ...loan, title: null }],
-        renewalsAllowed: 2,
-      }),
-    ).toBe(true);
-    expect(isPatronLoans({ loans: [], renewalsAllowed: null })).toBe(true);
-    expect(isLoan({ ...loan, bibliographicRecordId: null })).toBe(true);
-  });
-
-  test("a list without the patron type's renewal limit, or a loan without its renewals, is no usable answer", () => {
-    expect(isPatronLoans({ loans: [loan] })).toBe(false);
-    expect(isLoan({ ...loan, renewals: undefined })).toBe(false);
-    expect(isLoan({ ...loan, lost: undefined })).toBe(false);
   });
 });

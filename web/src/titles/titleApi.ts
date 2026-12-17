@@ -1,13 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
-  isAddedCopy,
-  isLanguageList,
-  isMaterialTypeList,
-  isTitleCreated,
-  isTitleRecord,
-  isTitleSearchResult,
   type AddedCopy,
   type Language,
   type MaterialType,
@@ -26,7 +19,7 @@ export function loadTitleLists(
 ): Promise<[Outcome<MaterialType[]>, Outcome<Language[]>]> {
   return Promise.all([
     loadMaterialTypes(signal),
-    settle(() => api.GET("/api/v1/languages", { signal }), isLanguageList),
+    settle(() => api.GET("/api/v1/languages", { signal })),
   ]);
 }
 
@@ -34,10 +27,7 @@ export function loadTitleLists(
 export function loadMaterialTypes(
   signal: AbortSignal,
 ): Promise<Outcome<MaterialType[]>> {
-  return settle(
-    () => api.GET("/api/v1/material-types", { signal }),
-    isMaterialTypeList,
-  );
+  return settle(() => api.GET("/api/v1/material-types", { signal }));
 }
 
 /** Reads one page of the titles that match the text or the advanced search, newest first (briefs 010 and 025). */
@@ -45,9 +35,8 @@ export function searchTitles(
   search: TitleSearch,
   signal: AbortSignal,
 ): Promise<Outcome<TitleSearchResult>> {
-  return settle(
-    () => api.POST("/api/v1/titles/search", { body: search, signal }),
-    isTitleSearchResult,
+  return settle(() =>
+    api.POST("/api/v1/titles/search", { body: search, signal }),
   );
 }
 
@@ -55,9 +44,8 @@ export function loadTitle(
   id: string,
   signal: AbortSignal,
 ): Promise<Outcome<TitleRecord>> {
-  return settle(
-    () => api.GET("/api/v1/titles/{id}", { params: { path: { id } }, signal }),
-    isTitleRecord,
+  return settle(() =>
+    api.GET("/api/v1/titles/{id}", { params: { path: { id } }, signal }),
   );
 }
 
@@ -67,10 +55,7 @@ export function loadTitle(
  * its end, even when staff leave the page.
  */
 export function addTitle(title: NewTitle): Promise<Outcome<TitleCreated>> {
-  return settle(
-    () => api.POST("/api/v1/titles", { body: title }),
-    isTitleCreated,
-  );
+  return settle(() => api.POST("/api/v1/titles", { body: title }));
 }
 
 /** Sends one copy of the title `titleId`. Like `addTitle`, it takes no abort signal. */
@@ -78,13 +63,11 @@ export function addCopy(
   titleId: string,
   copy: NewCopy,
 ): Promise<Outcome<AddedCopy>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/titles/{id}/copies", {
-        params: { path: { id: titleId } },
-        body: copy,
-      }),
-    isAddedCopy,
+  return settle(() =>
+    api.POST("/api/v1/titles/{id}/copies", {
+      params: { path: { id: titleId } },
+      body: copy,
+    }),
   );
 }
 
@@ -96,21 +79,18 @@ export function updateTitle(
   id: string,
   title: NewTitle,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.PUT("/api/v1/titles/{id}", {
-        params: { path: { id } },
-        body: title,
-      }),
-    isNoContent,
+  return settle(() =>
+    api.PUT("/api/v1/titles/{id}", {
+      params: { path: { id } },
+      body: title,
+    }),
   );
 }
 
 /** Removes the title `id`, which must have no copies (brief 014, part 2, step 6). */
 export function deleteTitle(id: string): Promise<Outcome<undefined>> {
-  return settle(
-    () => api.DELETE("/api/v1/titles/{id}", { params: { path: { id } } }),
-    isNoContent,
+  return settle(() =>
+    api.DELETE("/api/v1/titles/{id}", { params: { path: { id } } }),
   );
 }
 
@@ -120,13 +100,11 @@ export function updateCopy(
   copyId: string,
   copy: NewCopy,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.PUT("/api/v1/titles/{id}/copies/{copyId}", {
-        params: { path: { id: titleId, copyId } },
-        body: copy,
-      }),
-    isNoContent,
+  return settle(() =>
+    api.PUT("/api/v1/titles/{id}/copies/{copyId}", {
+      params: { path: { id: titleId, copyId } },
+      body: copy,
+    }),
   );
 }
 
@@ -135,12 +113,10 @@ export function deleteCopy(
   titleId: string,
   copyId: string,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.DELETE("/api/v1/titles/{id}/copies/{copyId}", {
-        params: { path: { id: titleId, copyId } },
-      }),
-    isNoContent,
+  return settle(() =>
+    api.DELETE("/api/v1/titles/{id}/copies/{copyId}", {
+      params: { path: { id: titleId, copyId } },
+    }),
   );
 }
 
@@ -149,12 +125,10 @@ export function markCopyLost(
   titleId: string,
   copyId: string,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/titles/{id}/copies/{copyId}/lost", {
-        params: { path: { id: titleId, copyId } },
-      }),
-    isNoContent,
+  return settle(() =>
+    api.POST("/api/v1/titles/{id}/copies/{copyId}/lost", {
+      params: { path: { id: titleId, copyId } },
+    }),
   );
 }
 
@@ -163,11 +137,9 @@ export function markCopyFound(
   titleId: string,
   copyId: string,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.DELETE("/api/v1/titles/{id}/copies/{copyId}/lost", {
-        params: { path: { id: titleId, copyId } },
-      }),
-    isNoContent,
+  return settle(() =>
+    api.DELETE("/api/v1/titles/{id}/copies/{copyId}/lost", {
+      params: { path: { id: titleId, copyId } },
+    }),
   );
 }

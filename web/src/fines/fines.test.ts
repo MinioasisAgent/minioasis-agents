@@ -1,13 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { dash } from "@/patrons/display";
-import {
-  isChargePage,
-  isCreditPage,
-  isPatronFines,
-  type Charge,
-  type PatronFines,
-} from "./answers";
+import type { Charge, PatronFines } from "./answers";
 import {
   chargeRows,
   deferredPart,
@@ -337,30 +331,6 @@ describe("the tables (steps 8 and 9)", () => {
   });
 });
 
-describe("the answers are usable", () => {
-  test("the amounts, a page of charges, and a page of credits", () => {
-    expect(isPatronFines(fines)).toBe(true);
-    expect(isChargePage({ total: 1, charges: [charge] })).toBe(true);
-    expect(
-      isCreditPage({
-        total: 1,
-        credits: [
-          {
-            id: "80",
-            date: "2026-12-11T10:20:00+08:00",
-            kind: "payment",
-            amount: 5,
-          },
-        ],
-      }),
-    ).toBe(true);
-  });
-
-  test("an answer without the amount owed is no usable answer", () => {
-    expect(isPatronFines({ ...fines, owed: undefined })).toBe(false);
-  });
-});
-
 describe("deferred charges (brief 030, part 2, step 7)", () => {
   test("a row says whether its charge is deferred", () => {
     expect(chargeRows([{ ...charge, deferred: true }])[0]?.deferred).toBe(true);
@@ -380,15 +350,6 @@ describe("deferred charges (brief 030, part 2, step 7)", () => {
     );
     expect(owesNotice(0)).toBeUndefined();
     expect(owesNotice(undefined)).toBeUndefined();
-  });
-
-  test("an answer without deferredOwed, or a charge without deferred, is no usable answer", () => {
-    const withoutDeferredOwed: Partial<PatronFines> = { ...fines };
-    delete withoutDeferredOwed.deferredOwed;
-    expect(isPatronFines(withoutDeferredOwed)).toBe(false);
-    const withoutDeferred: Partial<Charge> = { ...charge };
-    delete withoutDeferred.deferred;
-    expect(isChargePage({ total: 1, charges: [withoutDeferred] })).toBe(false);
   });
 });
 
@@ -421,16 +382,5 @@ describe("fines of books not yet returned (brief 037, part 2)", () => {
         { ...charge, owed: 16, stillOnLoan: true, deferred: true },
       ]),
     ).toBe(3.3);
-  });
-
-  test("an answer without payable, or a charge without stillOnLoan, is no usable answer", () => {
-    const withoutPayable: Partial<PatronFines> = { ...fines };
-    delete withoutPayable.payable;
-    expect(isPatronFines(withoutPayable)).toBe(false);
-    const withoutStillOnLoan: Partial<Charge> = { ...charge };
-    delete withoutStillOnLoan.stillOnLoan;
-    expect(isChargePage({ total: 1, charges: [withoutStillOnLoan] })).toBe(
-      false,
-    );
   });
 });

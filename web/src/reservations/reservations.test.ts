@@ -2,13 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import type { TitleSearchResult } from "@/titles/answers";
-import {
-  isPatronReservation,
-  isPatronReservations,
-  isReadyReservationPage,
-  type PatronReservation,
-  type ReadyReservation,
-} from "./answers";
+import type { PatronReservation, ReadyReservation } from "./answers";
 import {
   actionView,
   cancelledLine,
@@ -437,44 +431,5 @@ describe("Ready for pickup (steps 7 to 9)", () => {
     });
     expect(failed.state).toBe("failed");
     expect(nextReady(failed, { kind: "load-started" })).toEqual(loadingReady);
-  });
-});
-
-describe("the shape of the answers", () => {
-  test("the contract's examples are usable", () => {
-    expect(isPatronReservations({ reservations: [queued, ready] })).toBe(true);
-    expect(isPatronReservation(settingAside)).toBe(true);
-    expect(
-      isReadyReservationPage({ total: 1, reservations: [readyBook] }),
-    ).toBe(true);
-    expect(
-      isReadyReservationPage({
-        total: 0,
-        reservations: [{ ...readyBook, patron: null }],
-      }),
-    ).toBe(true);
-  });
-
-  test.each([
-    ["an unknown state", { ...queued, state: "suspended" }],
-    ["a place that is not whole", { ...queued, queuePosition: 1.5 }],
-    ["no date", { ...queued, reservedOn: null }],
-  ])("a reservation with %s is no usable answer", (_, data) => {
-    expect(isPatronReservation(data)).toBe(false);
-  });
-
-  test.each([
-    ["no total", { reservations: [] }],
-    [
-      "a patron without a name",
-      {
-        total: 1,
-        reservations: [
-          { ...readyBook, patron: { id: "1", cardNumber: null, mobile: null } },
-        ],
-      },
-    ],
-  ])("a page with %s is no usable answer", (_, data) => {
-    expect(isReadyReservationPage(data)).toBe(false);
   });
 });

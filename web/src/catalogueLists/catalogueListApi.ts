@@ -1,9 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
-  isCatalogueEntry,
-  isCatalogueListPage,
   type CatalogueEntry,
   type CatalogueList,
   type CatalogueListPage,
@@ -30,7 +27,7 @@ export function searchCatalogueList(
       case "tags":
         return api.POST("/api/v1/tags/search", options);
     }
-  }, isCatalogueListPage);
+  });
 }
 
 /**
@@ -54,7 +51,7 @@ export function addCatalogueEntry(
       case "tags":
         return api.POST("/api/v1/tags", options);
     }
-  }, isCatalogueEntry);
+  });
 }
 
 /**
@@ -78,7 +75,7 @@ export function renameCatalogueEntry(
       case "tags":
         return api.PUT("/api/v1/tags/{id}", options);
     }
-  }, isCatalogueEntry);
+  });
 }
 
 /** Removes the entry `id`. Like `addCatalogueEntry`, it takes no abort signal. */
@@ -98,5 +95,5 @@ export function deleteCatalogueEntry(
       case "tags":
         return api.DELETE("/api/v1/tags/{id}", options);
     }
-  }, isNoContent);
+  });
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { isAddedCopy, isTitleRecord, type TitleRecord } from "./answers";
+import type { TitleRecord } from "./answers";
 import {
   addCopyView,
   loadingTitlePage,
@@ -118,35 +118,6 @@ test("a value that is not in its list is marked, and no series, no tags, and no 
     "Donation",
   );
   expect(sourceCell(null)).toBe("—");
-});
-
-test("a title's answer holds the status and the checkouts of each copy (brief 027)", () => {
-  expect(isTitleRecord(record)).toBe(true);
-  expect(
-    isTitleRecord({ ...record, lastModified: null, lastCheckout: null }),
-  ).toBe(true);
-  // A copy as the answer to addCopy sends it, without its status.
-  const addedCopy = {
-    id: "18",
-    barcode: "B000124",
-    shelfMark: null,
-    source: null,
-    price: null,
-  };
-  expect(isAddedCopy(addedCopy)).toBe(true);
-  expect(isTitleRecord({ ...record, copies: [addedCopy] })).toBe(false);
-  expect(isAddedCopy({ ...addedCopy, id: undefined })).toBe(false);
-  expect(isTitleRecord({ ...record, checkoutCount: undefined })).toBe(false);
-  // Brief 032: a list's value is a ListValue, and the languages a list.
-  expect(isTitleRecord({ ...record, publisher: "Linking" })).toBe(false);
-  expect(isTitleRecord({ ...record, languages: null })).toBe(false);
-  expect(
-    isAddedCopy({
-      ...addedCopy,
-      source: { id: "4", name: "Donation", inList: true },
-    }),
-  ).toBe(true);
-  expect(isAddedCopy({ ...addedCopy, source: "Donation" })).toBe(false);
 });
 
 test("a title that Koha does not have shows Title not found; any other failure offers Try again (step 11)", () => {

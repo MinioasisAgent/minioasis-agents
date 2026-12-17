@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { dash } from "@/patrons/display";
-import { isHistoryPage, type HistoryEvent, type HistoryPage } from "./answers";
+import type { HistoryEvent, HistoryPage } from "./answers";
 import {
   chosenEvents,
   eventChoices,
@@ -245,25 +245,5 @@ describe("the state of the table (steps 4 and 5)", () => {
     expect(nextHistory(failed, { kind: "load-started" })).toEqual(
       loadingHistory,
     );
-  });
-});
-
-describe("the answer's shape", () => {
-  test("the answer of the contract is usable", () => {
-    expect(isHistoryPage(page)).toBe(true);
-    expect(isHistoryPage({ total: 0, events: [] })).toBe(true);
-  });
-
-  test("an answer of another shape is not", () => {
-    expect(isHistoryPage({ events: [] })).toBe(false);
-    expect(
-      isHistoryPage({ total: 1, events: [{ ...returned, kind: "paid" }] }),
-    ).toBe(false);
-    expect(
-      isHistoryPage({
-        total: 1,
-        events: [{ ...returned, patron: { id: "51" } }],
-      }),
-    ).toBe(false);
   });
 });

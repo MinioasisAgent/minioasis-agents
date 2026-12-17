@@ -2,12 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { dash } from "@/patrons/display";
-import {
-  isBookReturn,
-  isRecentReturnPage,
-  type BookReturn,
-  type RecentReturn,
-} from "./answers";
+import type { BookReturn, RecentReturn } from "./answers";
 import {
   createReturnSender,
   formatDate,
@@ -364,42 +359,5 @@ describe("Recent returns", () => {
     expect(nextReturns(failed, { kind: "load-started" })).toEqual(
       loadingReturns,
     );
-  });
-});
-
-describe("the shape of the answers", () => {
-  test("a return and a list of the contract's shape are usable", () => {
-    expect(
-      isBookReturn({
-        ...bookReturn,
-        reservation: {
-          setAside: true,
-          errorCode: null,
-          traceId: null,
-          reader: { id: "57", cardNumber: null, name: "Wang" },
-        },
-      }),
-    ).toBe(true);
-    expect(
-      isRecentReturnPage({
-        total: 2,
-        returns: [recent, { ...recent, patron: null }],
-      }),
-    ).toBe(true);
-    expect(isRecentReturnPage({ total: 0, returns: [] })).toBe(true);
-  });
-
-  test("an answer of another shape is not usable", () => {
-    expect(isBookReturn({ ...bookReturn, reservation: undefined })).toBe(false);
-    expect(isBookReturn({ ...bookReturn, barcode: null })).toBe(false);
-    expect(isRecentReturnPage([recent])).toBe(false);
-    expect(isRecentReturnPage({ returns: [] })).toBe(false);
-    expect(isRecentReturnPage({ total: "1", returns: [recent] })).toBe(false);
-    expect(
-      isRecentReturnPage({
-        total: 1,
-        returns: [{ ...recent, returnedAt: null }],
-      }),
-    ).toBe(false);
   });
 });

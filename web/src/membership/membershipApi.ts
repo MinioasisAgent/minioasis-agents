@@ -4,11 +4,6 @@ import { loadPatronFines } from "@/fines/fineApi";
 import { loadPatronLoans } from "@/loans/loanApi";
 import { loadPatronReservations } from "@/reservations/reservationApi";
 import {
-  isRenewalOptions,
-  isRenewalResult,
-  isTerminationResult,
-  isUpgradeOptions,
-  isUpgradeResult,
   type MembershipChange,
   type RenewalOptions,
   type RenewalResult,
@@ -25,13 +20,11 @@ export function loadUpgradeOptions(
   id: string,
   signal: AbortSignal,
 ): Promise<Outcome<UpgradeOptions>> {
-  return settle(
-    () =>
-      api.GET("/api/v1/patrons/{id}/membership/upgrade-options", {
-        params: { path: { id } },
-        signal,
-      }),
-    isUpgradeOptions,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}/membership/upgrade-options", {
+      params: { path: { id } },
+      signal,
+    }),
   );
 }
 
@@ -39,13 +32,11 @@ export function loadRenewalOptions(
   id: string,
   signal: AbortSignal,
 ): Promise<Outcome<RenewalOptions>> {
-  return settle(
-    () =>
-      api.GET("/api/v1/patrons/{id}/membership/renewal-options", {
-        params: { path: { id } },
-        signal,
-      }),
-    isRenewalOptions,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}/membership/renewal-options", {
+      params: { path: { id } },
+      signal,
+    }),
   );
 }
 
@@ -59,13 +50,11 @@ export function upgradeMembership(
   id: string,
   change: MembershipChange,
 ): Promise<Outcome<UpgradeResult>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/membership/upgrade", {
-        params: { path: { id } },
-        body: change,
-      }),
-    isUpgradeResult,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/membership/upgrade", {
+      params: { path: { id } },
+      body: change,
+    }),
   );
 }
 
@@ -74,13 +63,11 @@ export function renewMembership(
   id: string,
   change: MembershipChange,
 ): Promise<Outcome<RenewalResult>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/membership/renewal", {
-        params: { path: { id } },
-        body: change,
-      }),
-    isRenewalResult,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/membership/renewal", {
+      params: { path: { id } },
+      body: change,
+    }),
   );
 }
 
@@ -125,12 +112,10 @@ export function terminatePatron(
   id: string,
   termination: Termination,
 ): Promise<Outcome<TerminationResult>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/termination", {
-        params: { path: { id } },
-        body: termination,
-      }),
-    isTerminationResult,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/termination", {
+      params: { path: { id } },
+      body: termination,
+    }),
   );
 }
