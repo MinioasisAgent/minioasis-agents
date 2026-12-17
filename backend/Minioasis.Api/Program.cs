@@ -17,6 +17,7 @@ using Minioasis.Api.Titles.Endpoints;
 using Minioasis.Application;
 using Minioasis.Files;
 using Minioasis.Koha;
+using Minioasis.Telegram;
 
 // First, because the library reads the switch once (brief 002, part 7).
 AppContext.SetSwitch(StaffAccessExtensions.BlockingRefreshSwitch, true);
@@ -29,6 +30,7 @@ builder.Services.AddKohaIntegration(builder.Configuration);
 builder.Services.AddFileStorage(builder.Configuration);
 builder.Services.AddApiErrorContract();
 builder.Services.AddStaffAccess(builder.Configuration);
+builder.Services.AddTelegramBot(builder.Configuration);
 
 var app = builder.Build();
 
