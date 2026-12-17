@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   editTitlePageState,
   loadingEditTitlePage,
@@ -74,14 +74,7 @@ export function EditTitleContent({
     case "not-found":
       return <FailureAlert failure={state.failure} />;
     case "failed":
-      return (
-        <div className="flex flex-col items-start gap-4">
-          <FailureAlert failure={state.failure} />
-          <Button variant="outline" onClick={onTryAgain}>
-            Try again
-          </Button>
-        </div>
-      );
+      return <LoadFailure failure={state.failure} onTryAgain={onTryAgain} />;
     case "empty":
       return (
         <Alert>

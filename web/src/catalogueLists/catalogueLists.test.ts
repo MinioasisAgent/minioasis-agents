@@ -3,7 +3,6 @@ import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { correctFieldsReason, noChangesReason } from "@/lib/saveButton";
 import { requiredMessage } from "@/patrons/addPatronForm";
-import { isCatalogueListPage } from "./answers";
 import {
   addCatalogueEntry,
   deleteCatalogueEntry,
@@ -121,25 +120,6 @@ test("each list renames and removes through its own routes (brief 033, part 3)",
       `/api/v1/${list}/{id}`,
       { params: { path: { id: "8" } } },
     ]),
-  );
-});
-
-test("a rename's success without an entry counts as no usable answer (brief 033, part 5)", async () => {
-  client.PUT.mockResolvedValue(answer(200, { id: "7" }));
-  expect(await renameCatalogueEntry("series", "7", "Discworld")).toEqual(
-    failed(noAnswer),
-  );
-});
-
-test("a page of a list is usable only with a total and entries that each have an id and a name", () => {
-  expect(
-    isCatalogueListPage({ total: 1, entries: [{ id: "7", name: "Penguin" }] }),
-  ).toBe(true);
-  expect(isCatalogueListPage({ total: 0, entries: [] })).toBe(true);
-  expect(isCatalogueListPage({ entries: [] })).toBe(false);
-  expect(isCatalogueListPage({ total: 1, entries: [{ id: "7" }] })).toBe(false);
-  expect(isCatalogueListPage({ total: 1, entries: [{ name: "P" }] })).toBe(
-    false,
   );
 });
 

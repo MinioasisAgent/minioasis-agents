@@ -1,5 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { shownData, type Loaded } from "@/lib/load";
 import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
 import { dash, sumOfAmounts } from "@/patrons/display";
@@ -20,34 +21,9 @@ export function formatAmount(amount: number): string {
 /**
  * The state of the patron's amounts (getPatronFines). While a load runs, the
  * page keeps the amounts of the last load, so that the summary card does not
- * flicker; `fines` is undefined before the first answer.
+ * flicker.
  */
-export type FinesState =
-  | { state: "loading"; fines: PatronFines | undefined }
-  | { state: "loaded"; fines: PatronFines }
-  | { state: "failed"; failure: Failure };
-
-export type FinesEvent =
-  | { kind: "load-started" }
-  | { kind: "load-ended"; outcome: Outcome<PatronFines> };
-
-export const loadingFines: FinesState = { state: "loading", fines: undefined };
-
-export function nextFines(state: FinesState, event: FinesEvent): FinesState {
-  if (event.kind === "load-started") {
-    return {
-      state: "loading",
-      fines: state.state === "failed" ? undefined : state.fines,
-    };
-  }
-  return event.outcome.ok
-    ? { state: "loaded", fines: event.outcome.data }
-    : { state: "failed", failure: event.outcome.failure };
-}
-
-function knownFines(state: FinesState): PatronFines | undefined {
-  return state.state === "failed" ? undefined : state.fines;
-}
+export type FinesState = Loaded<PatronFines>;
 
 export const notAvailable = "Not available";
 
@@ -63,7 +39,7 @@ export function finesSummary(state: FinesState): {
   if (state.state === "failed") {
     return { owes: notAvailable, owing: false };
   }
-  const fines = state.fines;
+  const fines = state.data;
   if (fines === undefined) {
     return { owes: "", owing: false };
   }
@@ -79,7 +55,7 @@ export function finesSummary(state: FinesState): {
  * part 2, step 7).
  */
 export function deferredPart(state: FinesState): string {
-  const deferred = knownFines(state)?.deferredOwed ?? 0;
+  const deferred = shownData(state)?.deferredOwed ?? 0;
   return deferred > 0 ? `, of which deferred: ${formatAmount(deferred)}` : "";
 }
 
@@ -90,7 +66,7 @@ export function deferredPart(state: FinesState): string {
  * patron owes beyond what can be paid now.
  */
 export function notReturnedPart(state: FinesState): string {
-  const fines = knownFines(state);
+  const fines = shownData(state);
   const notReturned =
     fines === undefined ? 0 : sumOfAmounts(fines.owed, -fines.payable);
   return notReturned > 0
@@ -130,7 +106,7 @@ export function owesNotice(amount: number | undefined): string | undefined {
 
 /** "Fines", or "Fines (5.00)" when the patron owes money (step 2). */
 export function finesTabLabel(state: FinesState): string {
-  const owed = knownFines(state)?.owed ?? 0;
+  const owed = shownData(state)?.owed ?? 0;
   return owed > 0 ? `Fines (${formatAmount(owed)})` : "Fines";
 }
 
@@ -147,7 +123,7 @@ export function payableAmount(
   if (state.state !== "loaded" || held) {
     return undefined;
   }
-  const { payable, unappliedCredit } = state.fines;
+  const { payable, unappliedCredit } = state.data;
   return payable > 0 && unappliedCredit === 0 ? payable : undefined;
 }
 
@@ -156,7 +132,7 @@ export function payableAmount(
  * on loan (brief 037, part 2, step 3), or undefined otherwise.
  */
 export function paidAfterReturnLine(state: FinesState): string | undefined {
-  const fines = knownFines(state);
+  const fines = shownData(state);
   return fines !== undefined && fines.owed > 0 && fines.payable === 0
     ? "Fines of books not yet returned are paid after the return."
     : undefined;
@@ -168,12 +144,12 @@ export function paidAfterReturnLine(state: FinesState): string | undefined {
  * still on loan never shows it (`ChargeRow.stillOnLoan`).
  */
 export function waiverOffered(state: FinesState, held: boolean): boolean {
-  return !held && (knownFines(state)?.unappliedCredit ?? 0) === 0;
+  return !held && (shownData(state)?.unappliedCredit ?? 0) === 0;
 }
 
 /** The warning of step 13, or undefined when Koha has applied every credit. */
 export function unappliedCreditWarning(state: FinesState): string | undefined {
-  const credit = knownFines(state)?.unappliedCredit ?? 0;
+  const credit = shownData(state)?.unappliedCredit ?? 0;
   return credit > 0
     ? `This patron has ${formatAmount(credit)} of credit that has not been set against the charges. Tell the maintainer.`
     : undefined;

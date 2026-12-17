@@ -108,6 +108,8 @@ The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasi
 
 NSwag 14.7.1 (pinned in `backend/dotnet-tools.json`) generates each client from its focused contract in `contracts/` into `backend/Minioasis.Koha/Generated/<Feature>/` (`EX-002`, `EX-003`). Regenerate only the client whose contract changed, read the generated diff, and commit the contract and the generated files together.
 
+Five focused contracts have no generated client: `checkins`, `checkouts`, `holds`, `libraries`, and `sysprefs`. The hand-written adapters in `backend/Minioasis.Koha/` build the requests for the operations of `checkins`, `checkouts`, and `holds` themselves and cite those three contracts as the source of each path and field (`EX-001`). No code calls the operations of `libraries` or `sysprefs` today. A change to any of these five contracts needs no regeneration.
+
 ```bash
 dotnet tool restore
 dotnet nswag run nswag.json /variables:Contract=oauth,Feature=OAuth,FeatureSingular=OAuth,SerializerOptionsMethod=
@@ -116,12 +118,8 @@ dotnet nswag run nswag.json /variables:Contract=patrons,Feature=Patrons,FeatureS
 dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory,SerializerOptionsMethod=Minioasis.Koha.Patrons.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull
 dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=AuthorisedValues,FeatureSingular=AuthorisedValue,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=circulation_rules,Feature=CirculationRules,FeatureSingular=CirculationRule,SerializerOptionsMethod=
-dotnet nswag run nswag.json /variables:Contract=checkouts,Feature=Checkouts,FeatureSingular=Checkout,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=item_types,Feature=ItemTypes,FeatureSingular=ItemType,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=biblios,Feature=Biblios,FeatureSingular=Biblio,SerializerOptionsMethod=Minioasis.Koha.Titles.Adapters.KohaCopySerializerSettings.LeaveOutDefaultValues
-dotnet nswag run nswag.json /variables:Contract=sysprefs,Feature=Sysprefs,FeatureSingular=Syspref,SerializerOptionsMethod=
-dotnet nswag run nswag.json /variables:Contract=libraries,Feature=Libraries,FeatureSingular=Library,SerializerOptionsMethod=
-dotnet nswag run nswag.json /variables:Contract=holds,Feature=Holds,FeatureSingular=Hold,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=vendors,Feature=Vendors,FeatureSingular=Vendor,SerializerOptionsMethod=Minioasis.Koha.CatalogueLists.Adapters.KohaVendorSerializerSettings.LeaveOutDefaultValues
 ```
 

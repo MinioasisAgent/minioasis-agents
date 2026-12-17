@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { isAddedCopy, isTitleRecord, type TitleRecord } from "./answers";
+import { notLoaded } from "@/lib/load";
+import type { TitleRecord } from "./answers";
 import {
   addCopyView,
-  loadingTitlePage,
-  nextTitlePage,
+  titlePageView,
   reloadsCopies,
   sourceCell,
   titleLabels,
@@ -120,75 +120,35 @@ test("a value that is not in its list is marked, and no series, no tags, and no 
   expect(sourceCell(null)).toBe("—");
 });
 
-test("a title's answer holds the status and the checkouts of each copy (brief 027)", () => {
-  expect(isTitleRecord(record)).toBe(true);
-  expect(
-    isTitleRecord({ ...record, lastModified: null, lastCheckout: null }),
-  ).toBe(true);
-  // A copy as the answer to addCopy sends it, without its status.
-  const addedCopy = {
-    id: "18",
-    barcode: "B000124",
-    shelfMark: null,
-    source: null,
-    price: null,
-  };
-  expect(isAddedCopy(addedCopy)).toBe(true);
-  expect(isTitleRecord({ ...record, copies: [addedCopy] })).toBe(false);
-  expect(isAddedCopy({ ...addedCopy, id: undefined })).toBe(false);
-  expect(isTitleRecord({ ...record, checkoutCount: undefined })).toBe(false);
-  // Brief 032: a list's value is a ListValue, and the languages a list.
-  expect(isTitleRecord({ ...record, publisher: "Linking" })).toBe(false);
-  expect(isTitleRecord({ ...record, languages: null })).toBe(false);
-  expect(
-    isAddedCopy({
-      ...addedCopy,
-      source: { id: "4", name: "Donation", inList: true },
-    }),
-  ).toBe(true);
-  expect(isAddedCopy({ ...addedCopy, source: "Donation" })).toBe(false);
-});
-
 test("a title that Koha does not have shows Title not found; any other failure offers Try again (step 11)", () => {
   expect(
-    nextTitlePage(loadingTitlePage, {
-      kind: "load-ended",
-      outcome: { ok: false, failure: notFound },
-    }),
+    titlePageView({ state: "failed", failure: notFound }, undefined),
   ).toEqual({ kind: "not-found", failure: notFound });
-
-  const failed = nextTitlePage(loadingTitlePage, {
-    kind: "load-ended",
-    outcome: { ok: false, failure: noAnswer },
+  expect(
+    titlePageView({ state: "failed", failure: noAnswer }, undefined),
+  ).toEqual({ kind: "failed", failure: noAnswer });
+  // Try again shows the labels with no value while the title loads.
+  expect(titlePageView(notLoaded, undefined)).toEqual({
+    kind: "shown",
+    title: undefined,
+    loading: true,
   });
-  expect(failed).toEqual({ kind: "failed", failure: noAnswer });
-  expect(nextTitlePage(failed, { kind: "load-started" })).toEqual(
-    loadingTitlePage,
-  );
 });
 
 test("a reload after Add copy keeps the title on screen, and a failed reload keeps it too (step 10)", () => {
-  const loaded = nextTitlePage(loadingTitlePage, {
-    kind: "load-ended",
-    outcome: { ok: true, data: record },
-  });
-  const reloading = nextTitlePage(loaded, { kind: "load-started" });
-  expect(reloading).toEqual({
-    kind: "loaded",
+  expect(titlePageView({ state: "loading", data: record }, record)).toEqual({
+    kind: "shown",
     title: record,
-    reloading: true,
+    loading: true,
   });
-
-  expect(
-    nextTitlePage(reloading, {
-      kind: "load-ended",
-      outcome: { ok: false, failure: noAnswer },
-    }),
-  ).toEqual({
-    kind: "loaded",
+  expect(titlePageView({ state: "failed", failure: noAnswer }, record)).toEqual(
+    { kind: "shown", title: record, loading: false, reloadFailure: noAnswer },
+  );
+  // Try again after a failed reload keeps the title while it loads.
+  expect(titlePageView(notLoaded, record)).toEqual({
+    kind: "shown",
     title: record,
-    reloading: false,
-    reloadFailure: noAnswer,
+    loading: true,
   });
 });
 

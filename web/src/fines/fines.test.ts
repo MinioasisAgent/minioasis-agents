@@ -1,13 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
+import { notLoaded } from "@/lib/load";
 import { dash } from "@/patrons/display";
-import {
-  isChargePage,
-  isCreditPage,
-  isPatronFines,
-  type Charge,
-  type PatronFines,
-} from "./answers";
+import type { Charge, PatronFines } from "./answers";
 import {
   chargeRows,
   deferredPart,
@@ -16,8 +11,6 @@ import {
   finesAnswerView,
   finesSummary,
   finesTabLabel,
-  loadingFines,
-  nextFines,
   noticeAmountOfCharges,
   noticeAmountOfFines,
   notReturnedPart,
@@ -40,10 +33,13 @@ const fines: PatronFines = {
 
 const loaded = (data: Partial<PatronFines> = {}): FinesState => ({
   state: "loaded",
-  fines: { ...fines, ...data },
+  data: { ...fines, ...data },
 });
 
 const failed: FinesState = { state: "failed", failure: noAnswer };
+
+/** The amounts load again after a load that brought `fines`. */
+const reloading: FinesState = { state: "loading", data: fines };
 
 const charge: Charge = {
   deferred: false,
@@ -68,11 +64,11 @@ const problem = (status: number, code: string): Failure => ({
 
 describe("the summary card and the tab label (steps 1 and 2)", () => {
   test("are empty until the amounts arrive", () => {
-    expect(finesSummary(loadingFines)).toEqual({
+    expect(finesSummary(notLoaded)).toEqual({
       owes: "",
       owing: false,
     });
-    expect(finesTabLabel(loadingFines)).toBe("Fines");
+    expect(finesTabLabel(notLoaded)).toBe("Fines");
   });
 
   test("show the amount owed in red", () => {
@@ -102,9 +98,7 @@ describe("the summary card and the tab label (steps 1 and 2)", () => {
   });
 
   test("keep the last amounts while they load again, so that the card does not flicker", () => {
-    const loading = nextFines(loaded(), { kind: "load-started" });
-
-    expect(finesSummary(loading).owes).toBe("5.00");
+    expect(finesSummary(reloading).owes).toBe("5.00");
   });
 });
 
@@ -136,11 +130,9 @@ describe("Pay and Waive", () => {
   });
 
   test("Pay is hidden while the amount owed is not known or loads again (step 12)", () => {
-    expect(payableAmount(loadingFines, false)).toBeUndefined();
+    expect(payableAmount(notLoaded, false)).toBeUndefined();
     expect(payableAmount(failed, false)).toBeUndefined();
-    expect(
-      payableAmount(nextFines(loaded(), { kind: "load-started" }), false),
-    ).toBeUndefined();
+    expect(payableAmount(reloading, false)).toBeUndefined();
   });
 
   test("Pay and Waive are hidden for the minute after a failure (step 7)", () => {
@@ -337,30 +329,6 @@ describe("the tables (steps 8 and 9)", () => {
   });
 });
 
-describe("the answers are usable", () => {
-  test("the amounts, a page of charges, and a page of credits", () => {
-    expect(isPatronFines(fines)).toBe(true);
-    expect(isChargePage({ total: 1, charges: [charge] })).toBe(true);
-    expect(
-      isCreditPage({
-        total: 1,
-        credits: [
-          {
-            id: "80",
-            date: "2026-12-11T10:20:00+08:00",
-            kind: "payment",
-            amount: 5,
-          },
-        ],
-      }),
-    ).toBe(true);
-  });
-
-  test("an answer without the amount owed is no usable answer", () => {
-    expect(isPatronFines({ ...fines, owed: undefined })).toBe(false);
-  });
-});
-
 describe("deferred charges (brief 030, part 2, step 7)", () => {
   test("a row says whether its charge is deferred", () => {
     expect(chargeRows([{ ...charge, deferred: true }])[0]?.deferred).toBe(true);
@@ -380,15 +348,6 @@ describe("deferred charges (brief 030, part 2, step 7)", () => {
     );
     expect(owesNotice(0)).toBeUndefined();
     expect(owesNotice(undefined)).toBeUndefined();
-  });
-
-  test("an answer without deferredOwed, or a charge without deferred, is no usable answer", () => {
-    const withoutDeferredOwed: Partial<PatronFines> = { ...fines };
-    delete withoutDeferredOwed.deferredOwed;
-    expect(isPatronFines(withoutDeferredOwed)).toBe(false);
-    const withoutDeferred: Partial<Charge> = { ...charge };
-    delete withoutDeferred.deferred;
-    expect(isChargePage({ total: 1, charges: [withoutDeferred] })).toBe(false);
   });
 });
 
@@ -421,16 +380,5 @@ describe("fines of books not yet returned (brief 037, part 2)", () => {
         { ...charge, owed: 16, stillOnLoan: true, deferred: true },
       ]),
     ).toBe(3.3);
-  });
-
-  test("an answer without payable, or a charge without stillOnLoan, is no usable answer", () => {
-    const withoutPayable: Partial<PatronFines> = { ...fines };
-    delete withoutPayable.payable;
-    expect(isPatronFines(withoutPayable)).toBe(false);
-    const withoutStillOnLoan: Partial<Charge> = { ...charge };
-    delete withoutStillOnLoan.stillOnLoan;
-    expect(isChargePage({ total: 1, charges: [withoutStillOnLoan] })).toBe(
-      false,
-    );
   });
 });

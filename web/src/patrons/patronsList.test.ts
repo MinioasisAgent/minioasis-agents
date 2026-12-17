@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { settle } from "@/api/settle";
-import { isPatronSearchResult, type PatronSummary } from "./answers";
+import type { PatronSummary } from "./answers";
 import { dash } from "./display";
 import { orderLine, patronRow, patronsView, totalText } from "./patronsList";
 
@@ -152,36 +151,6 @@ describe("what the list area shows after an answer", () => {
     expect(patronsView(search, { ok: false, failure })).toEqual({
       kind: "failed",
       failure,
-    });
-  });
-
-  test("a success that is not a page of patrons counts as no answer", async () => {
-    const outcome = await settle(
-      () =>
-        Promise.resolve({
-          data: { total: 1, patrons: [{ ...patron, gender: "M" }] },
-          response: new Response(null, { status: 200 }),
-        }),
-      isPatronSearchResult,
-    );
-    expect(patronsView(search, outcome)).toEqual({
-      kind: "failed",
-      failure: noAnswer,
-    });
-  });
-
-  test("a patron without a known state counts as no answer (brief 030)", async () => {
-    const outcome = await settle(
-      () =>
-        Promise.resolve({
-          data: { total: 1, patrons: [{ ...patron, state: "expired" }] },
-          response: new Response(null, { status: 200 }),
-        }),
-      isPatronSearchResult,
-    );
-    expect(patronsView(search, outcome)).toEqual({
-      kind: "failed",
-      failure: noAnswer,
     });
   });
 });

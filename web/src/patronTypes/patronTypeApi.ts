@@ -1,6 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isPatronTypeList, type PatronType } from "@/patrons/answers";
+import type { PatronType } from "@/patrons/answers";
 import type { PatronTypeLimits, NewPatronType } from "./patronTypes";
 
 /** The three calls of brief 004, through the one API client (FE-005). */
@@ -8,10 +8,7 @@ import type { PatronTypeLimits, NewPatronType } from "./patronTypes";
 export function loadPatronTypes(
   signal: AbortSignal,
 ): Promise<Outcome<PatronType[]>> {
-  return settle(
-    () => api.GET("/api/v1/patron-types", { signal }),
-    isPatronTypeListWithValues,
-  );
+  return settle(() => api.GET("/api/v1/patron-types", { signal }));
 }
 
 /**
@@ -21,10 +18,7 @@ export function loadPatronTypes(
 export function addPatronType(
   patronType: NewPatronType,
 ): Promise<Outcome<PatronType>> {
-  return settle(
-    () => api.POST("/api/v1/patron-types", { body: patronType }),
-    isPatronType,
-  );
+  return settle(() => api.POST("/api/v1/patron-types", { body: patronType }));
 }
 
 /** Sends the change of the seven limits. The answer, a 204, has no body. */
@@ -32,56 +26,10 @@ export function setPatronTypeLimits(
   id: string,
   limits: PatronTypeLimits,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.PUT("/api/v1/patron-types/{id}/limits", {
-        params: { path: { id } },
-        body: limits,
-      }),
-    isNoContent,
+  return settle(() =>
+    api.PUT("/api/v1/patron-types/{id}/limits", {
+      params: { path: { id } },
+      body: limits,
+    }),
   );
-}
-
-/**
- * The six values of brief 004 and the two of brief 023 that brief 003's check
- * of the list does not look at.
- */
-const limitValues = [
-  "membershipMonths",
-  "bookLimit",
-  "loanDays",
-  "renewals",
-  "renewalDays",
-  "finePerDay",
-  "reservationsAllowed",
-  "pickupDays",
-] as const;
-
-/**
- * The list as the patron types page needs it: brief 003's check, and each of
- * the eight values of briefs 004 and 023 is a number or null. Another value would stop
- * the page from rendering, so such an answer counts as no usable answer.
- */
-export function isPatronTypeListWithValues(
-  data: unknown,
-): data is PatronType[] {
-  return (
-    isPatronTypeList(data) &&
-    data.every((entry) =>
-      limitValues.every((key) => {
-        const value: unknown = entry[key];
-        return value === null || typeof value === "number";
-      }),
-    )
-  );
-}
-
-/** The answer of an add is one patron type, as an entry of the list. */
-export function isPatronType(data: unknown): data is PatronType {
-  return isPatronTypeListWithValues([data]);
-}
-
-/** The answer of a change is a 204, which has no body, so openapi-fetch reads no data. */
-export function isNoContent(data: unknown): data is undefined {
-  return data === undefined;
 }

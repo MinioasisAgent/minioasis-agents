@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import type { Failure } from "@/api/failure";
-import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,12 +26,6 @@ export type AdvancedBox =
   | { kind: "text"; box: string; label: string }
   | { kind: "list"; box: string; label: string; choices: readonly BoxChoice[] }
   | { kind: "dates"; from: string; to: string; label: string };
-
-/** The lists of the form's list boxes, which load when the form opens. */
-export type BoxLists<Lists> =
-  | { kind: "loading" }
-  | { kind: "loaded"; lists: Lists }
-  | { kind: "failed"; failure: Failure };
 
 /**
  * The advanced search that replaces a list's simple field (brief 025, part 2,
@@ -80,12 +74,7 @@ export function AdvancedSearchForm({
       }}
     >
       {listsFailure !== undefined && (
-        <div className="flex flex-col items-start gap-4">
-          <FailureAlert failure={listsFailure} />
-          <Button type="button" variant="outline" onClick={onListsTryAgain}>
-            Try again
-          </Button>
-        </div>
+        <LoadFailure failure={listsFailure} onTryAgain={onListsTryAgain} />
       )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-x-6 gap-y-2.5">
         {boxes.map((box, index) => {

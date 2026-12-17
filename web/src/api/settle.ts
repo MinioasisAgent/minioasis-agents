@@ -5,8 +5,8 @@ export type Outcome<T> =
   { ok: true; data: T } | { ok: false; failure: Failure };
 
 /** The shape of every openapi-fetch result. */
-interface Answer {
-  data?: unknown;
+interface Answer<T> {
+  data?: T;
   error?: unknown;
   response: Response;
 }
@@ -14,14 +14,14 @@ interface Answer {
 /**
  * Runs one API call and turns its result into an outcome. A call that throws,
  * because the network failed, the answer was cut off, or a success's body is
- * not JSON, has no answer. A success whose data `usable` rejects has no usable
- * answer either. The caller ignores the outcome of a call it aborted.
+ * not JSON, has no answer. The data of a success has the type that the
+ * contract gives it (FE-005), and the page uses it as it is. The caller
+ * ignores the outcome of a call it aborted.
  */
 export async function settle<T>(
-  call: () => Promise<Answer>,
-  usable: (data: unknown) => data is T,
+  call: () => Promise<Answer<T>>,
 ): Promise<Outcome<T>> {
-  let answer: Answer;
+  let answer: Answer<T>;
   try {
     answer = await call();
   } catch {
@@ -29,9 +29,7 @@ export async function settle<T>(
   }
 
   if (answer.response.ok) {
-    return usable(answer.data)
-      ? { ok: true, data: answer.data }
-      : { ok: false, failure: noAnswer };
+    return { ok: true, data: answer.data as T };
   }
   return {
     ok: false,

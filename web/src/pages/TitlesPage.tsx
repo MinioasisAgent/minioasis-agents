@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Link, useLocation } from "react-router";
 import { BookPlusIcon } from "lucide-react";
-import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,14 +85,7 @@ function TitlesList({ entry }: { entry: string }) {
 
   let content;
   if (view.kind === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={view.failure} />
-        <Button variant="outline" onClick={tryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
+    content = <LoadFailure failure={view.failure} onTryAgain={tryAgain} />;
   } else if (view.kind === "waiting") {
     // Before the first page arrives, the table shows its headings and no row.
     content = <TitlesTable list={undefined} busy />;

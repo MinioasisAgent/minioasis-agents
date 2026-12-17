@@ -5,7 +5,6 @@ import { dash, formatCardNumber } from "@/patrons/display";
 import type {
   BookReturn,
   RecentReturn,
-  RecentReturnPage,
   Reservation,
   ReturnPerson,
 } from "./answers";
@@ -208,60 +207,6 @@ export function createReturnSender(
     });
     return { kind: "sent", answer };
   };
-}
-
-/** One page of Recent returns, as the backend answered it (brief 016, part 2, step 10). */
-export interface ReturnsPage {
-  page: number;
-  pageSize: number;
-  total: number;
-  returns: RecentReturn[];
-}
-
-/**
- * The state of Recent returns. While a load runs, the table keeps the page
- * that was loaded last, so that it does not flicker after each return;
- * `shown` is undefined before the first page arrives, and after a failure.
- */
-export type ReturnsList =
-  | { state: "loading"; shown: ReturnsPage | undefined }
-  | { state: "loaded"; shown: ReturnsPage }
-  | { state: "failed"; failure: Failure };
-
-export type ReturnsEvent =
-  | { kind: "load-started" }
-  | {
-      kind: "load-ended";
-      query: { page: number; pageSize: number };
-      outcome: Outcome<RecentReturnPage>;
-    };
-
-export const loadingReturns: ReturnsList = {
-  state: "loading",
-  shown: undefined,
-};
-
-export function nextReturns(
-  list: ReturnsList,
-  event: ReturnsEvent,
-): ReturnsList {
-  if (event.kind === "load-started") {
-    return {
-      state: "loading",
-      shown: list.state === "failed" ? undefined : list.shown,
-    };
-  }
-  const { outcome, query } = event;
-  return outcome.ok
-    ? {
-        state: "loaded",
-        shown: {
-          ...query,
-          total: outcome.data.total,
-          returns: outcome.data.returns,
-        },
-      }
-    : { state: "failed", failure: outcome.failure };
 }
 
 /** One row of Recent returns, with every value as staff see it (step 2). */
