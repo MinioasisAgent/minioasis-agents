@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-import { isAddedPatron } from "./answers";
 import {
   patronAddedState,
   readPatronAdded,
@@ -79,21 +78,4 @@ test.each([
   ],
 ])("the page was not reached from an add when there is %s", (_, state) => {
   expect(readPatronAdded(state)).toBeUndefined();
-});
-
-test.each([
-  ["an answer without an id", { ...added, id: undefined }],
-  ["an answer with an empty id", { ...added, id: "" }],
-  ["an answer without a fee", { ...added, enrolmentFee: null }],
-  [
-    "an answer with an unknown payment",
-    { ...added, enrolmentFeePayment: "paid" },
-  ],
-  ["an answer that is not an object", "Created"],
-])("%s is no usable answer of an add", (_, answer) => {
-  expect(isAddedPatron(answer)).toBe(false);
-});
-
-test("an answer of an add with every value is usable", () => {
-  expect(isAddedPatron(added)).toBe(true);
 });

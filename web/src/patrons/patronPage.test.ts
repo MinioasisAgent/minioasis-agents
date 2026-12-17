@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { emptyForm, type PatronDetailsValues } from "./addPatronForm";
-import { isPatronRecord, type PatronRecord, type PatronType } from "./answers";
+import type { PatronRecord, PatronType } from "./answers";
 import {
   canSave,
   closeEditAnswer,
@@ -139,24 +139,6 @@ describe("the summary card (step 1)", () => {
 
   test("a patron type that is not in its list is shown by its code", () => {
     expect(patronSummary(record, []).patronType).toBe("ADULT");
-  });
-
-  test("a record without Koha's expired value is no usable answer", () => {
-    expect(isPatronRecord(record)).toBe(true);
-    expect(isPatronRecord({ ...record, expired: true })).toBe(true);
-    const withoutExpired: Partial<PatronRecord> = { ...record };
-    delete withoutExpired.expired;
-    expect(isPatronRecord(withoutExpired)).toBe(false);
-    expect(isPatronRecord({ ...record, expired: "false" })).toBe(false);
-  });
-
-  test("a record without a usable status is no usable answer (brief 030)", () => {
-    const withoutStatus: Partial<PatronRecord> = { ...record };
-    delete withoutStatus.status;
-    expect(isPatronRecord(withoutStatus)).toBe(false);
-    expect(
-      isPatronRecord({ ...record, status: { ...record.status, state: "x" } }),
-    ).toBe(false);
   });
 });
 

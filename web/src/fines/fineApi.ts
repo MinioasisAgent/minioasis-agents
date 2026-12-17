@@ -1,10 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
-  isChargePage,
-  isCreditPage,
-  isPatronFines,
   type Charge,
   type ChargePage,
   type CreditPage,
@@ -17,13 +13,11 @@ export function loadPatronFines(
   id: string,
   signal: AbortSignal,
 ): Promise<Outcome<PatronFines>> {
-  return settle(
-    () =>
-      api.GET("/api/v1/patrons/{id}/fines", {
-        params: { path: { id } },
-        signal,
-      }),
-    isPatronFines,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}/fines", {
+      params: { path: { id } },
+      signal,
+    }),
   );
 }
 
@@ -33,13 +27,11 @@ export function loadCharges(
   pageSize: number,
   signal: AbortSignal,
 ): Promise<Outcome<ChargePage>> {
-  return settle(
-    () =>
-      api.GET("/api/v1/patrons/{id}/fines/charges", {
-        params: { path: { id }, query: { page, pageSize } },
-        signal,
-      }),
-    isChargePage,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}/fines/charges", {
+      params: { path: { id }, query: { page, pageSize } },
+      signal,
+    }),
   );
 }
 
@@ -81,13 +73,11 @@ export function loadCredits(
   pageSize: number,
   signal: AbortSignal,
 ): Promise<Outcome<CreditPage>> {
-  return settle(
-    () =>
-      api.GET("/api/v1/patrons/{id}/fines/credits", {
-        params: { path: { id }, query: { page, pageSize } },
-        signal,
-      }),
-    isCreditPage,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}/fines/credits", {
+      params: { path: { id }, query: { page, pageSize } },
+      signal,
+    }),
   );
 }
 
@@ -101,13 +91,11 @@ export function payFines(
   id: string,
   amount: number,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/fines/payment", {
-        params: { path: { id } },
-        body: { amount },
-      }),
-    isNoContent,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/fines/payment", {
+      params: { path: { id } },
+      body: { amount },
+    }),
   );
 }
 
@@ -116,12 +104,10 @@ export function waiveCharge(
   id: string,
   chargeId: string,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver", {
-        params: { path: { id, chargeId } },
-      }),
-    isNoContent,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/waiver", {
+      params: { path: { id, chargeId } },
+    }),
   );
 }
 
@@ -135,15 +121,13 @@ export function setChargeDeferral(
   deferred: boolean,
 ): Promise<Outcome<undefined>> {
   const params = { path: { id, chargeId } };
-  return settle(
-    () =>
-      deferred
-        ? api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", {
-            params,
-          })
-        : api.DELETE("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", {
-            params,
-          }),
-    isNoContent,
+  return settle(() =>
+    deferred
+      ? api.POST("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", {
+          params,
+        })
+      : api.DELETE("/api/v1/patrons/{id}/fines/charges/{chargeId}/deferral", {
+          params,
+        }),
   );
 }

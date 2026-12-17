@@ -1,10 +1,9 @@
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
-import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { ChoicesBox } from "@/components/ChoicesBox";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,8 +19,6 @@ import {
   historyRows,
   historySearch,
   historyTotalLine,
-  loadingHistory,
-  nextHistory,
   noEventsMessage,
   noEventMatchText,
   noFilters,
@@ -29,11 +26,13 @@ import {
   orderChoices,
   sameFilters,
   type HistoryFilters,
-  type HistoryShown,
   type LinkCell,
 } from "@/history/history";
+import type { HistoryPage as HistoryAnswer } from "@/history/answers";
+import { isRefusal, shownData } from "@/lib/load";
 import { rowNumber } from "@/lib/paging";
 import { typingDelayMs } from "@/lib/searchList";
+import { usePagedLoad, type Paged } from "@/lib/useLoad";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
 
 /**
@@ -62,17 +61,19 @@ const linkClassName =
  * "From", and "To".
  */
 export function HistoryPage() {
-  const [list, dispatch] = useReducer(nextHistory, loadingHistory);
   // What the filters show, and what the table was last asked for. A change of
   // "Event" or "Order" applies at once; a change of a date applies once staff
   // stop typing, so that a date that is only half typed is not sent.
   const [filters, setFilters] = useState<HistoryFilters>(noFilters);
   const [applied, setApplied] = useState<HistoryFilters>(noFilters);
-  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>();
-  // Each "Try again" has its own number, which loads the page again.
-  const [load, setLoad] = useState(0);
   const listArea = useRef<HTMLDivElement>(null);
+  const load = useCallback(
+    (page: number, size: number, signal: AbortSignal) =>
+      searchHistory(historySearch(applied, page, size), signal),
+    [applied],
+  );
+  const { state: list, setPage, reload } = usePagedLoad(load, pageSize);
   const formId = useId();
   const refusalId = `${formId}-refusal`;
 
@@ -105,52 +106,18 @@ export function HistoryPage() {
     };
   }, [filters, applied]);
 
-  useEffect(() => {
-    if (pageSize === undefined) {
-      return undefined;
-    }
-    // A new load, and leaving the page, abort the load that runs, so that
-    // only the answer of the latest load is shown.
-    const query = { page, pageSize };
-    const controller = new AbortController();
-    dispatch({ kind: "load-started" });
-    void searchHistory(
-      historySearch(applied, page, pageSize),
-      controller.signal,
-    ).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({ kind: "load-ended", query, outcome });
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [applied, page, pageSize, load]);
-
-  const shown =
-    list.state === "loading" || list.state === "loaded"
-      ? list.shown
+  const shown = shownData(list);
+  const refusal =
+    list.state === "failed" && isRefusal(list.failure)
+      ? list.failure
       : undefined;
-  const refusal = list.state === "invalid" ? list.failure : undefined;
 
   let content;
-  if (list.state === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={list.failure} />
-        <Button
-          variant="outline"
-          onClick={() => {
-            setLoad((count) => count + 1);
-          }}
-        >
-          Try again
-        </Button>
-      </div>
-    );
-  } else if (list.state === "invalid") {
+  if (refusal !== undefined) {
     // The refusal shows under the filters, and the table shows nothing.
     content = undefined;
+  } else if (list.state === "failed") {
+    content = <LoadFailure failure={list.failure} onTryAgain={reload} />;
   } else if (shown === undefined) {
     // Before the first page arrives, the table shows its headings and no row.
     content = <HistoryTable shown={undefined} busy />;
@@ -273,7 +240,7 @@ function HistoryTable({
   shown,
   busy,
 }: {
-  shown: HistoryShown | undefined;
+  shown: Paged<HistoryAnswer> | undefined;
   busy: boolean;
 }) {
   return (

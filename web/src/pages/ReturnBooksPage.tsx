@@ -1,7 +1,5 @@
 import {
-  useEffect,
   useId,
-  useReducer,
   useRef,
   useState,
   type RefObject,
@@ -9,6 +7,7 @@ import {
 } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -19,22 +18,20 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import { thumbnailRowHeight } from "@/photos/thumbnailSize";
 import { formatCount, rowNumber } from "@/lib/paging";
+import { shownData, type Loaded } from "@/lib/load";
+import { usePagedLoad, type Paged } from "@/lib/useLoad";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
 import { emptyBarcodeMessage, isEmptyBarcode } from "@/loans/loans";
-import type { BookReturn } from "@/returns/answers";
+import type { BookReturn, RecentReturnPage } from "@/returns/answers";
 import { loadRecentReturns, returnBook } from "@/returns/returnApi";
 import {
   createReturnSender,
-  loadingReturns,
   mayHaveBeenReturnedSentence,
-  nextReturns,
   noReturnsMessage,
   reloadsReturns,
   returnedPanel,
   returnRows,
   type ReturnView,
-  type ReturnsList,
-  type ReturnsPage,
 } from "@/returns/returns";
 
 /** Every row holds a cover thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
@@ -51,14 +48,15 @@ const returnColumns: TableColumn[] = [
   { key: "dueDate", header: "Due date" },
 ];
 
+function loadReturnsPage(page: number, pageSize: number, signal: AbortSignal) {
+  return loadRecentReturns({ page, pageSize }, signal);
+}
+
 /** The return page, `/returns` (brief 008, part 2, and brief 016, part 2, step 10). */
 export function ReturnBooksPage() {
-  const [list, dispatch] = useReducer(nextReturns, loadingReturns);
-  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>();
-  // Each load of Recent returns has its own number; a new number loads again.
-  const [load, setLoad] = useState(0);
   const listArea = useRef<HTMLDivElement>(null);
+  const { state, setPage, reload } = usePagedLoad(loadReturnsPage, pageSize);
 
   // The page size fits the window; a changed size starts again at page 1 (FE-008).
   useWindowPageSize(listArea, rowHeight, (size) => {
@@ -68,25 +66,6 @@ export function ReturnBooksPage() {
     }
   });
 
-  useEffect(() => {
-    if (pageSize === undefined) {
-      return undefined;
-    }
-    // A new load, and leaving the page, abort the load that runs, so that
-    // only the answer of the latest load is shown.
-    const query = { page, pageSize };
-    const controller = new AbortController();
-    dispatch({ kind: "load-started" });
-    void loadRecentReturns(query, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({ kind: "load-ended", query, outcome });
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [page, pageSize, load]);
-
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-page-title">Return books</h1>
@@ -94,16 +73,14 @@ export function ReturnBooksPage() {
         onReturnsChanged={() => {
           // After a return, the list loads again at page 1 (step 10).
           setPage(1);
-          setLoad((count) => count + 1);
+          reload();
         }}
       />
       <RecentReturns
-        list={list}
+        list={state}
         listArea={listArea}
         onPage={setPage}
-        onTryAgain={() => {
-          setLoad((count) => count + 1);
-        }}
+        onTryAgain={reload}
       />
     </div>
   );
@@ -244,24 +221,17 @@ function RecentReturns({
   onPage,
   onTryAgain,
 }: {
-  list: ReturnsList;
+  list: Loaded<Paged<RecentReturnPage>>;
   listArea: RefObject<HTMLDivElement | null>;
   onPage: (page: number) => void;
   onTryAgain: () => void;
 }) {
   const headingId = useId();
-  const shown = list.state === "failed" ? undefined : list.shown;
+  const shown = shownData(list);
 
   let content;
   if (list.state === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={list.failure} />
-        <Button variant="outline" onClick={onTryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
+    content = <LoadFailure failure={list.failure} onTryAgain={onTryAgain} />;
   } else if (shown === undefined) {
     // Before the first page arrives, the table shows its headings and no row.
     content = <ReturnsTable shown={undefined} busy />;
@@ -300,7 +270,7 @@ function ReturnsTable({
   shown,
   busy,
 }: {
-  shown: ReturnsPage | undefined;
+  shown: Paged<RecentReturnPage> | undefined;
   busy: boolean;
 }) {
   return (

@@ -1,13 +1,13 @@
 import {
-  useEffect,
+  useCallback,
   useId,
-  useReducer,
   useRef,
   useState,
   type SyntheticEvent,
 } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,8 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import type { FinesState } from "@/fines/fines";
 import { useOwesNotice } from "@/fines/PatronFines";
+import { shownData } from "@/lib/load";
+import { useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
 import { RenewalMessagesView, type Renewals } from "./Renewals";
 import { renewAllButtonText, rowButtonText } from "./renewals";
@@ -26,11 +28,9 @@ import {
   isEmptyBarcode,
   keepsBarcode,
   checkOutView,
-  loadingLoans,
   loanRows,
   loansHeading,
   mayHaveBeenCheckedOutSentence,
-  nextLoans,
   noLoansMessage,
   reloadsLoans,
   type CheckOutView,
@@ -48,30 +48,12 @@ export function usePatronLoans(patronId: string): {
   list: LoansList;
   reload: () => void;
 } {
-  const [list, dispatch] = useReducer(nextLoans, loadingLoans);
-  // Each load of "Books on loan" has its own number; a new number loads again.
-  const [load, setLoad] = useState(0);
-
-  useEffect(() => {
-    // A new load, and leaving the page, abort the load that runs, so that
-    // only the answer of the latest load is shown.
-    const controller = new AbortController();
-    void loadPatronLoans(patronId, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({ kind: "load-ended", outcome });
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [patronId, load]);
-
-  function reload() {
-    dispatch({ kind: "load-started" });
-    setLoad((count) => count + 1);
-  }
-
-  return { list, reload };
+  const load = useCallback(
+    (signal: AbortSignal) => loadPatronLoans(patronId, signal),
+    [patronId],
+  );
+  const { state, reload } = useLoad(load);
+  return { list: state, reload };
 }
 
 /**
@@ -215,25 +197,19 @@ export function BooksOnLoan({
   renewals: Renewals;
 }) {
   const headingId = useId();
-  const loans = list.state === "failed" ? undefined : list.loans;
+  const shown = shownData(list);
+  const loans = shown?.loans;
 
   let content;
   if (list.state === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={list.failure} />
-        <Button variant="outline" onClick={onTryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
-  } else if (list.loans !== undefined && list.loans.length === 0) {
+    content = <LoadFailure failure={list.failure} onTryAgain={onTryAgain} />;
+  } else if (loans !== undefined && loans.length === 0) {
     content = <p className="text-body">{noLoansMessage}</p>;
   } else {
     // Before the first list arrives, the table shows its headings and no row.
     content = (
       <LoansTable
-        rows={loanRows(list.loans ?? [], list.renewalsAllowed)}
+        rows={loanRows(loans ?? [], shown?.renewalsAllowed ?? null)}
         busy={list.state === "loading"}
         renewals={renewals}
       />

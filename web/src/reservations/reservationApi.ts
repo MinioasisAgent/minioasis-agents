@@ -1,10 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
-  isPatronReservation,
-  isPatronReservations,
-  isReadyReservationPage,
   type PatronReservation,
   type PatronReservations,
   type ReadyReservationPage,
@@ -17,13 +13,11 @@ export function loadPatronReservations(
   id: string,
   signal: AbortSignal,
 ): Promise<Outcome<PatronReservations>> {
-  return settle(
-    () =>
-      api.GET("/api/v1/patrons/{id}/reservations", {
-        params: { path: { id } },
-        signal,
-      }),
-    isPatronReservations,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}/reservations", {
+      params: { path: { id } },
+      signal,
+    }),
   );
 }
 
@@ -36,13 +30,11 @@ export function placeReservation(
   id: string,
   titleId: string,
 ): Promise<Outcome<PatronReservation>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/reservations", {
-        params: { path: { id } },
-        body: { titleId },
-      }),
-    isPatronReservation,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/reservations", {
+      params: { path: { id } },
+      body: { titleId },
+    }),
   );
 }
 
@@ -51,12 +43,10 @@ export function cancelReservation(
   id: string,
   reservationId: string,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.DELETE("/api/v1/patrons/{id}/reservations/{reservationId}", {
-        params: { path: { id, reservationId } },
-      }),
-    isNoContent,
+  return settle(() =>
+    api.DELETE("/api/v1/patrons/{id}/reservations/{reservationId}", {
+      params: { path: { id, reservationId } },
+    }),
   );
 }
 
@@ -65,8 +55,7 @@ export function loadReadyReservations(
   query: { page: number; pageSize: number },
   signal: AbortSignal,
 ): Promise<Outcome<ReadyReservationPage>> {
-  return settle(
-    () => api.GET("/api/v1/reservations/ready", { params: { query }, signal }),
-    isReadyReservationPage,
+  return settle(() =>
+    api.GET("/api/v1/reservations/ready", { params: { query }, signal }),
   );
 }

@@ -1,20 +1,19 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
-import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
-import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { shownData } from "@/lib/load";
+import { usePagedLoad } from "@/lib/useLoad";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
+import type { ReadyReservationPage } from "@/reservations/answers";
 import { loadReadyReservations } from "@/reservations/reservationApi";
 import {
-  loadingReady,
-  nextReady,
   noReadyMessage,
   readyIntro,
   readyRows,
   readyTotalLine,
-  type ReadyPage,
 } from "@/reservations/reservations";
 
 /**
@@ -33,18 +32,19 @@ const readyColumns: TableColumn[] = [
   { key: "lastDay", header: "Last day" },
 ];
 
+function loadReadyPage(page: number, pageSize: number, signal: AbortSignal) {
+  return loadReadyReservations({ page, pageSize }, signal);
+}
+
 /**
  * The page "Ready for pickup", `/ready-for-pickup` (brief 023, part 2,
  * steps 7 to 9): one page of the books that Koha has set aside, earliest
  * last day first, sized to the window (FE-008).
  */
 export function ReadyForPickupPage() {
-  const [list, dispatch] = useReducer(nextReady, loadingReady);
-  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>();
-  // Each "Try again" has its own number, which loads the page again.
-  const [load, setLoad] = useState(0);
   const listArea = useRef<HTMLDivElement>(null);
+  const { state, setPage, reload } = usePagedLoad(loadReadyPage, pageSize);
 
   // The page size fits the window; a changed size starts again at page 1 (FE-008).
   useWindowPageSize(listArea, rowHeight, (size) => {
@@ -54,42 +54,11 @@ export function ReadyForPickupPage() {
     }
   });
 
-  useEffect(() => {
-    if (pageSize === undefined) {
-      return undefined;
-    }
-    // A new load, and leaving the page, abort the load that runs, so that
-    // only the answer of the latest load is shown.
-    const query = { page, pageSize };
-    const controller = new AbortController();
-    dispatch({ kind: "load-started" });
-    void loadReadyReservations(query, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({ kind: "load-ended", query, outcome });
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [page, pageSize, load]);
-
-  const shown = list.state === "failed" ? undefined : list.shown;
+  const shown = shownData(state);
 
   let content;
-  if (list.state === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={list.failure} />
-        <Button
-          variant="outline"
-          onClick={() => {
-            setLoad((count) => count + 1);
-          }}
-        >
-          Try again
-        </Button>
-      </div>
-    );
+  if (state.state === "failed") {
+    content = <LoadFailure failure={state.failure} onTryAgain={reload} />;
   } else if (shown === undefined) {
     // Before the first page arrives, the table shows its headings and no row.
     content = <ReadyTable shown={undefined} busy />;
@@ -98,7 +67,7 @@ export function ReadyForPickupPage() {
   } else {
     content = (
       <div className="flex flex-col gap-3">
-        <ReadyTable shown={shown} busy={list.state === "loading"} />
+        <ReadyTable shown={shown} busy={state.state === "loading"} />
         <PagingLine
           list={{ ...shown, rowCount: shown.reservations.length }}
           onPage={setPage}
@@ -127,7 +96,7 @@ function ReadyTable({
   shown,
   busy,
 }: {
-  shown: ReadyPage | undefined;
+  shown: ReadyReservationPage | undefined;
   busy: boolean;
 }) {
   return (

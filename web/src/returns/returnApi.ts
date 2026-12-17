@@ -1,11 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import {
-  isBookReturn,
-  isRecentReturnPage,
-  type BookReturn,
-  type RecentReturnPage,
-} from "./answers";
+import type { BookReturn, RecentReturnPage } from "./answers";
 
 /** The two calls of brief 008, through the one API client (FE-005). */
 
@@ -14,9 +9,8 @@ export function loadRecentReturns(
   query: { page: number; pageSize: number },
   signal: AbortSignal,
 ): Promise<Outcome<RecentReturnPage>> {
-  return settle(
-    () => api.GET("/api/v1/returns", { params: { query }, signal }),
-    isRecentReturnPage,
+  return settle(() =>
+    api.GET("/api/v1/returns", { params: { query }, signal }),
   );
 }
 
@@ -28,8 +22,5 @@ export function loadRecentReturns(
  * part 5).
  */
 export function returnBook(barcode: string): Promise<Outcome<BookReturn>> {
-  return settle(
-    () => api.POST("/api/v1/returns", { body: { barcode } }),
-    isBookReturn,
-  );
+  return settle(() => api.POST("/api/v1/returns", { body: { barcode } }));
 }

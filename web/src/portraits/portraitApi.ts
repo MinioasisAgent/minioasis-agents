@@ -1,7 +1,6 @@
 import { api } from "@/api/api";
 import type { ApiClient } from "@/api/client";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/patronTypes/patronTypeApi";
 import type { PreparedPhoto } from "@/photos/preparePhoto";
 import {
   loadStoredImage,
@@ -55,17 +54,15 @@ export function putPortrait(
   photo: PreparedPhoto,
   client: ApiClient = api,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      client.PUT("/api/v1/patrons/{id}/portrait", {
-        params: { path: { id: patronId } },
-        // The contract types the binary parts as strings; the serializer
-        // sends the images as the parts of one multipart body, and the
-        // browser sets its content type with the boundary.
-        body: { standard: "", thumbnail: "" },
-        bodySerializer: () => photoForm(photo),
-      }),
-    isNoContent,
+  return settle(() =>
+    client.PUT("/api/v1/patrons/{id}/portrait", {
+      params: { path: { id: patronId } },
+      // The contract types the binary parts as strings; the serializer
+      // sends the images as the parts of one multipart body, and the
+      // browser sets its content type with the boundary.
+      body: { standard: "", thumbnail: "" },
+      bodySerializer: () => photoForm(photo),
+    }),
   );
 }
 
@@ -74,12 +71,10 @@ export function deletePortrait(
   patronId: string,
   client: ApiClient = api,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      client.DELETE("/api/v1/patrons/{id}/portrait", {
-        params: { path: { id: patronId } },
-      }),
-    isNoContent,
+  return settle(() =>
+    client.DELETE("/api/v1/patrons/{id}/portrait", {
+      params: { path: { id: patronId } },
+    }),
   );
 }
 

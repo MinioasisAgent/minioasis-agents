@@ -1,21 +1,17 @@
 import { describe, expect, test } from "vitest";
-import { noAnswer, type Failure } from "@/api/failure";
 import { dash } from "@/patrons/display";
-import { isHistoryPage, type HistoryEvent, type HistoryPage } from "./answers";
+import type { HistoryEvent } from "./answers";
 import {
   chosenEvents,
   eventChoices,
   historyRows,
   historySearch,
   historyTotalLine,
-  loadingHistory,
-  nextHistory,
   noFilters,
   orderChoice,
   orderChoices,
   sameFilters,
   patronCell,
-  type HistoryList,
 } from "./history";
 
 /** Brief 034, part 2, steps 2 to 5. */
@@ -37,16 +33,6 @@ const titleRemoved: HistoryEvent = {
   barcode: null,
   patron: null,
 };
-
-const page: HistoryPage = { total: 2, events: [returned, titleRemoved] };
-
-const problem = (status: number, code: string): Failure => ({
-  kind: "problem",
-  status,
-  title: "Invalid dates",
-  detail: 'The "from" date must not be after the "to" date.',
-  code,
-});
 
 describe("the rows (steps 2 and 3)", () => {
   test("show the time in Koha's offset, the event's words, and links to the title and the patron", () => {
@@ -192,78 +178,4 @@ test("the total says how many events match (step 2)", () => {
   expect(historyTotalLine(1284)).toBe("Total: 1,284 events");
   expect(historyTotalLine(1)).toBe("Total: 1 event");
   expect(historyTotalLine(0)).toBe("Total: 0 events");
-});
-
-describe("the state of the table (steps 4 and 5)", () => {
-  const query = { page: 2, pageSize: 20 };
-  const loaded = nextHistory(loadingHistory, {
-    kind: "load-ended",
-    query,
-    outcome: { ok: true, data: page },
-  });
-
-  test("a page that arrives is shown with its place in the list", () => {
-    expect(loaded).toEqual({
-      state: "loaded",
-      shown: { page: 2, pageSize: 20, total: 2, events: page.events },
-    });
-  });
-
-  test("while the next page loads, the last page stays on screen", () => {
-    expect(nextHistory(loaded, { kind: "load-started" })).toEqual({
-      state: "loading",
-      shown: loaded.state === "loaded" ? loaded.shown : undefined,
-    });
-  });
-
-  test("the refusal of a From date after the To date is shown under the filters, not with Try again", () => {
-    const failure = problem(400, "history.invalid_date_range");
-    const invalid = nextHistory(loaded, {
-      kind: "load-ended",
-      query,
-      outcome: { ok: false, failure },
-    });
-
-    expect(invalid).toEqual({ state: "invalid", failure });
-    expect(nextHistory(invalid, { kind: "load-started" })).toEqual(
-      loadingHistory,
-    );
-  });
-
-  test.each<Failure>([
-    { kind: "internal", status: 502, traceId: "t-1" },
-    { kind: "internal", status: 503 },
-    noAnswer,
-  ])("a failure to load is shown with Try again", (failure) => {
-    const failed: HistoryList = nextHistory(loaded, {
-      kind: "load-ended",
-      query,
-      outcome: { ok: false, failure },
-    });
-
-    expect(failed).toEqual({ state: "failed", failure });
-    expect(nextHistory(failed, { kind: "load-started" })).toEqual(
-      loadingHistory,
-    );
-  });
-});
-
-describe("the answer's shape", () => {
-  test("the answer of the contract is usable", () => {
-    expect(isHistoryPage(page)).toBe(true);
-    expect(isHistoryPage({ total: 0, events: [] })).toBe(true);
-  });
-
-  test("an answer of another shape is not", () => {
-    expect(isHistoryPage({ events: [] })).toBe(false);
-    expect(
-      isHistoryPage({ total: 1, events: [{ ...returned, kind: "paid" }] }),
-    ).toBe(false);
-    expect(
-      isHistoryPage({
-        total: 1,
-        events: [{ ...returned, patron: { id: "51" } }],
-      }),
-    ).toBe(false);
-  });
 });

@@ -1,8 +1,4 @@
-import {
-  isEnrolmentFeePayment,
-  type AddedPatron,
-  type EnrolmentFeePayment,
-} from "./answers";
+import type { AddedPatron, EnrolmentFeePayment } from "./answers";
 
 /**
  * What the add page passes to the patron's page through the router's
@@ -34,6 +30,16 @@ export function patronAddedState(
       portraitNotSaved,
     },
   };
+}
+
+const payments: readonly unknown[] = [
+  "none",
+  "recorded",
+  "not_confirmed",
+] satisfies EnrolmentFeePayment[];
+
+function isEnrolmentFeePayment(value: unknown): value is EnrolmentFeePayment {
+  return payments.includes(value);
 }
 
 /** The add that led to the patron's page, or `undefined` when the page was reached another way. */
