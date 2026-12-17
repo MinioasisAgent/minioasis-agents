@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-07
+- **Last Updated:** 2026-12-17
 
 # Errors
 
@@ -20,5 +20,5 @@ Read the "When to use it" column, and open only the rule files that apply to you
 | [`ER-007`](ER-007.md) | Log the real cause with the same trace identifier | When you log a server failure. |
 | [`ER-008`](ER-008.md) | Never put a secret or a token in a log or a response | When you log anything, or return patron data, near a credential, a token, or personal data. |
 | [`ER-009`](ER-009.md) | Treat caller cancellation as cancellation, not as a failure | When code receives a `CancellationToken` or catches `OperationCanceledException`. |
-| [`ER-010`](ER-010.md) | Translate provider failures once, at the gateway boundary | When an adapter turns a Koha failure into an Application outcome. |
+| [`ER-010`](ER-010.md) | Translate provider failures once, at the gateway boundary | When an adapter turns a Koha answer or a Koha failure into something Application understands. |
 | [`ER-011`](ER-011.md) | Keep client-visible messages in the resource file, and check them at startup | When you add or change text that clients see in an error, or an entry in `errors.en.json`. |
