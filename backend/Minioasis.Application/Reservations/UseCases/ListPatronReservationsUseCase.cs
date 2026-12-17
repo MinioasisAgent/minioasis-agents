@@ -37,5 +37,5 @@ public sealed class ListPatronReservationsUseCase(IListPatronReservationsGateway
     private static ApplicationResult<PatronReservationsResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronReservationsResponse>.Failure(new ApplicationError(definition, ReservationOperationNames.List, metadata));
+        ApplicationResult<PatronReservationsResponse>.Failure(new ApplicationError(definition, metadata));
 }

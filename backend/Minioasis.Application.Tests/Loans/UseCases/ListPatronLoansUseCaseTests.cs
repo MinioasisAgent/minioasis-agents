@@ -96,7 +96,6 @@ public sealed class ListPatronLoansUseCaseTests
         var result = await ExecuteAsync(gateway, id, patrons);
 
         Assert.Same(PatronErrorDefinitions.InvalidIdentifier, result.Error!.Definition);
-        Assert.Equal("loans.list", result.Error.Operation);
         Assert.Equal(0, gateway.Calls);
         Assert.Equal(0, patrons.Calls);
     }

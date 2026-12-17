@@ -83,5 +83,5 @@ public sealed class PayFinesUseCase(
         ApplicationErrorDefinition definition,
         PatronId? patronId = null,
         string? amount = null) =>
-        FinesFailure.Of<FinesRecordedResponse>(definition, FineOperationNames.Pay, patronId, amount);
+        FinesFailure.Of<FinesRecordedResponse>(definition, patronId, amount);
 }

@@ -47,7 +47,6 @@ public sealed class GetItemUseCaseTests
 
         Assert.False(result.IsSuccess);
         Assert.Same(ItemErrorDefinitions.InvalidIdentifier, result.Error.Definition);
-        Assert.Equal(GetItemUseCase.Operation, result.Error.Operation);
         Assert.Equal(0, gateway.Calls);
     }
 
@@ -63,7 +62,6 @@ public sealed class GetItemUseCaseTests
         Assert.False(result.IsSuccess);
         Assert.Same(ItemErrorDefinitions.NotFound, result.Error.Definition);
         Assert.Equal("2147483647", result.Error.Metadata["id"]);
-        Assert.Equal("items.get", result.Error.Operation);
     }
 
     [Fact]

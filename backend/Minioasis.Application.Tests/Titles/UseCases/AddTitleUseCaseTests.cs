@@ -100,7 +100,6 @@ public sealed class AddTitleUseCaseTests
         var result = await AddAsync(koha, request);
 
         Assert.True(result.Error?.Definition == expected, name);
-        Assert.Equal("titles.add", result.Error!.Operation);
         Assert.DoesNotContain("addTitle", koha.Calls);
         Assert.Single(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
     }
@@ -169,6 +168,5 @@ public sealed class AddTitleUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error.Definition);
-        Assert.Equal("titles.add", result.Error.Operation);
     }
 }

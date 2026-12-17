@@ -25,8 +25,6 @@ public sealed class RenewMembershipUseCase(
     IMembershipGateway memberships,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, RenewalResponse>
 {
-    private const string Operation = MembershipOperationNames.Renew;
-
     public async Task<ApplicationResult<RenewalResponse>> ExecuteAsync(
         ChangeMembershipRequest request,
         CancellationToken cancellationToken)
@@ -66,7 +64,7 @@ public sealed class RenewMembershipUseCase(
         if (membership.Booking is { } booking && !string.Equals(booking.PatronTypeId, newType.Code, StringComparison.Ordinal))
         {
             var bookedName = context.TypeOf(booking.PatronTypeId) is { } bookedType ? MembershipRules.Name(bookedType) : booking.PatronTypeId;
-            return MembershipFailure.TypeBooked<RenewalResponse>(bookedName, booking.From, Operation);
+            return MembershipFailure.TypeBooked<RenewalResponse>(bookedName, booking.From);
         }
 
         var fee = MembershipRules.Round(newType.EnrolmentFee);
@@ -167,7 +165,7 @@ public sealed class RenewMembershipUseCase(
             stoppedAt));
 
     private static ApplicationResult<RenewalResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        MembershipFailure.Of<RenewalResponse>(definition, Operation, patronId);
+        MembershipFailure.Of<RenewalResponse>(definition, patronId);
 
     /// <summary>
     /// What a renewal writes: the fee, the booking when one is needed, and the change of the record; and the type that

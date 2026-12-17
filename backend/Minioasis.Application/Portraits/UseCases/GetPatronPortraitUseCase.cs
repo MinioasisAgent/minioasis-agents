@@ -15,9 +15,6 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// </summary>
 public sealed class GetPatronPortraitUseCase(IImageStorageGateway<PatronId> gateway) : IUseCase<GetPatronPortraitRequest, PatronPortraitImageResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "portraits.get";
-
     public async Task<ApplicationResult<PatronPortraitImageResponse>> ExecuteAsync(
         GetPatronPortraitRequest request,
         CancellationToken cancellationToken)
@@ -47,5 +44,5 @@ public sealed class GetPatronPortraitUseCase(IImageStorageGateway<PatronId> gate
     private static ApplicationResult<PatronPortraitImageResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronPortraitImageResponse>.Failure(new ApplicationError(definition, Operation, metadata));
+        ApplicationResult<PatronPortraitImageResponse>.Failure(new ApplicationError(definition, metadata));
 }

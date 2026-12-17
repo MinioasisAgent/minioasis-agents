@@ -65,7 +65,6 @@ public sealed class AddCopyUseCaseTests
         });
 
         Assert.Equal("titles.invalid_price", result.Error!.Definition.Code);
-        Assert.Equal("titles.add_copy", result.Error.Operation);
         Assert.Empty(koha.Calls);
     }
 

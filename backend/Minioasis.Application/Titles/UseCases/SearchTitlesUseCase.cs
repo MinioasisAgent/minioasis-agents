@@ -171,5 +171,5 @@ public sealed class SearchTitlesUseCase(
 
     private static ApplicationResult<TitleSearchResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleSearchResponse>.Failure(
-            new ApplicationError(definition, TitleOperationNames.Search, TitleRules.NoMetadata));
+            new ApplicationError(definition, TitleRules.NoMetadata));
 }

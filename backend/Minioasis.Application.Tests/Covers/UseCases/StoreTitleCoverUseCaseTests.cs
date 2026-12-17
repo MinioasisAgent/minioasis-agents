@@ -136,7 +136,6 @@ public sealed class StoreTitleCoverUseCaseTests
     {
         Assert.NotNull(error);
         Assert.Same(expected, error.Definition);
-        Assert.Equal(StoreTitleCoverUseCase.Operation, error.Operation);
         Assert.Empty(error.Metadata);
     }
 }

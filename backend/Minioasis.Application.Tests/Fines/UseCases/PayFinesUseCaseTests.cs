@@ -239,7 +239,6 @@ public sealed class PayFinesUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(expected, result.Error!.Definition);
-        Assert.Equal(FineOperationNames.Pay, result.Error.Operation);
     }
 
     private static Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(

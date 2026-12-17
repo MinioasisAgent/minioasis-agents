@@ -22,9 +22,9 @@ public sealed class AddCatalogueEntryUseCaseTests
     }
 
     [Theory]
-    [InlineData(CatalogueList.Series, "catalogue_lists.add_series")]
-    [InlineData(CatalogueList.Tags, "catalogue_lists.add_tag")]
-    public async Task Brief_032_a_series_or_a_tag_is_added_to_its_own_list_with_its_own_operation_name(CatalogueList list, string operation)
+    [InlineData(CatalogueList.Series)]
+    [InlineData(CatalogueList.Tags)]
+    public async Task Brief_032_a_series_or_a_tag_is_added_to_its_own_list(CatalogueList list)
     {
         var koha = new FakeCatalogueListKoha { FindResult = [new(3, "拼音")] };
 
@@ -32,7 +32,7 @@ public sealed class AddCatalogueEntryUseCaseTests
         var refused = await AddAsync(koha, new AddCatalogueEntryRequest(list, "拼音"));
 
         Assert.Equal(new CatalogueEntryResponse("12", "拼音"), added.Value);
-        Assert.Equal(("catalogue_lists.name_in_use", operation), (refused.Error?.Definition.Code, refused.Error?.Operation));
+        Assert.Equal("catalogue_lists.name_in_use", refused.Error?.Definition.Code);
         Assert.Equal([$"find {list} 拼音"], koha.Calls);
     }
 
@@ -60,7 +60,6 @@ public sealed class AddCatalogueEntryUseCaseTests
             new AddCatalogueEntryRequest(CatalogueList.Publishers, name == "256" ? new string('n', 256) : name));
 
         Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("catalogue_lists.add_publisher", result.Error?.Operation);
         Assert.Empty(koha.Calls);
     }
 

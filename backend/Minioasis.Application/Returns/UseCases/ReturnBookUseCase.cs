@@ -78,5 +78,5 @@ public sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IUseCase<Ret
     private static ApplicationResult<BookReturnResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<BookReturnResponse>.Failure(new ApplicationError(definition, ReturnOperationNames.Return, metadata));
+        ApplicationResult<BookReturnResponse>.Failure(new ApplicationError(definition, metadata));
 }

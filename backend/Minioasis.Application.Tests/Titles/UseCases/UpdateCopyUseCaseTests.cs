@@ -211,6 +211,5 @@ public sealed class UpdateCopyUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal("titles.update_copy", result.Error.Operation);
     }
 }

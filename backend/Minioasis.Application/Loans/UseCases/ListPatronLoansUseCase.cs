@@ -74,5 +74,5 @@ public sealed class ListPatronLoansUseCase(
     private static ApplicationResult<PatronLoansResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronLoansResponse>.Failure(new ApplicationError(definition, LoanOperationNames.List, metadata));
+        ApplicationResult<PatronLoansResponse>.Failure(new ApplicationError(definition, metadata));
 }

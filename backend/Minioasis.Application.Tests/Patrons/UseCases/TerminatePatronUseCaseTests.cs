@@ -223,7 +223,6 @@ public sealed class TerminatePatronUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error!.Definition);
-        Assert.Equal(PatronOperationNames.Terminate, result.Error.Operation);
     }
 
     private static void AssertNothingWritten(Harness harness)

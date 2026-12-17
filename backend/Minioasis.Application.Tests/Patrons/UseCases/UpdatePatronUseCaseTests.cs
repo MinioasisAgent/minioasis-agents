@@ -153,7 +153,6 @@ public sealed class UpdatePatronUseCaseTests
         var result = await ExecuteAsync("42", PatronRequests.Valid());
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.update", result.Error.Operation);
         Assert.Equal(["read", "update"], patrons.Calls);
     }
 
@@ -181,7 +180,6 @@ public sealed class UpdatePatronUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(definition, result.Error.Definition);
-        Assert.Equal("patrons.update", result.Error.Operation);
     }
 
     private static StoredPatron Stored(string categoryCode, string libraryCode) =>

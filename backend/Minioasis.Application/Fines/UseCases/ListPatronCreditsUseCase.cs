@@ -55,5 +55,5 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
     }
 
     private static ApplicationResult<CreditPageResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        FinesFailure.Of<CreditPageResponse>(definition, FineOperationNames.ListCredits, patronId);
+        FinesFailure.Of<CreditPageResponse>(definition, patronId);
 }

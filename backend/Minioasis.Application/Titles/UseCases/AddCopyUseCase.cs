@@ -67,5 +67,5 @@ public sealed class AddCopyUseCase(
     private static ApplicationResult<CopyCreatedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.AddCopy, metadata));
+        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, metadata));
 }

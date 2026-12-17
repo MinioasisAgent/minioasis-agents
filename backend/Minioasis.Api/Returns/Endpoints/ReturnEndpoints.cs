@@ -50,7 +50,7 @@ internal static partial class ReturnEndpoints
             LogReservationNotSetAside(
                 loggerFactory.CreateLogger(typeof(ReturnEndpoints)),
                 ReturnErrorDefinitions.ReservationNotSetAside.Code,
-                ReturnOperationNames.Return,
+                ProblemResponseFactory.RouteOf(context.GetEndpoint()),
                 result.Value.Barcode,
                 reservation.Cause,
                 traceId);
@@ -61,12 +61,12 @@ internal static partial class ReturnEndpoints
 
     [LoggerMessage(
         Level = LogLevel.Error,
-        Message = "Application failure {ErrorCode} in {Operation}: the book with barcode {Barcode} is returned, and " +
+        Message = "Application failure {ErrorCode} in {Route}: the book with barcode {Barcode} is returned, and " +
             "Koha did not set it aside for its reservation ({KohaCause}). TraceId: {TraceId}")]
     private static partial void LogReservationNotSetAside(
         ILogger logger,
         string errorCode,
-        string operation,
+        string route,
         string barcode,
         string? kohaCause,
         string traceId);

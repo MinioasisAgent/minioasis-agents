@@ -114,5 +114,5 @@ public sealed class PlaceReservationUseCase(
     private static ApplicationResult<PatronReservationResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronReservationResponse>.Failure(new ApplicationError(definition, ReservationOperationNames.Place, metadata));
+        ApplicationResult<PatronReservationResponse>.Failure(new ApplicationError(definition, metadata));
 }

@@ -24,8 +24,6 @@ public sealed class UpgradeMembershipUseCase(
     IMembershipGateway memberships,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, UpgradeResponse>
 {
-    private const string Operation = MembershipOperationNames.Upgrade;
-
     public async Task<ApplicationResult<UpgradeResponse>> ExecuteAsync(
         ChangeMembershipRequest request,
         CancellationToken cancellationToken)
@@ -74,7 +72,7 @@ public sealed class UpgradeMembershipUseCase(
         if (membership.Booking is { } booking)
         {
             var bookedName = context.TypeOf(booking.PatronTypeId) is { } bookedType ? MembershipRules.Name(bookedType) : booking.PatronTypeId;
-            return MembershipFailure.TypeBooked<UpgradeResponse>(bookedName, booking.From, Operation);
+            return MembershipFailure.TypeBooked<UpgradeResponse>(bookedName, booking.From);
         }
 
         if (!MembershipRules.IsUpgrade(context.CurrentType, newType))
@@ -143,5 +141,5 @@ public sealed class UpgradeMembershipUseCase(
             new UpgradeResponse(quote.PatronTypeId, quote.ExpiryDate, quote.Amount, payment, stoppedAt));
 
     private static ApplicationResult<UpgradeResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        MembershipFailure.Of<UpgradeResponse>(definition, Operation, patronId);
+        MembershipFailure.Of<UpgradeResponse>(definition, patronId);
 }

@@ -45,7 +45,7 @@ public sealed class DeferChargeUseCaseTests
 
         var result = await DeferAsync(new FakePatronAccountGateway(), marks, "42", "153", [new(7, 153)]);
 
-        AssertError(result, FineErrorDefinitions.AlreadyDeferred, FineOperationNames.Defer);
+        AssertError(result, FineErrorDefinitions.AlreadyDeferred);
         Assert.Empty(marks.Writes);
     }
 
@@ -57,7 +57,7 @@ public sealed class DeferChargeUseCaseTests
 
         var result = await DeferAsync(account, marks, "42", "153", [new(7, 153)]);
 
-        AssertError(result, FineErrorDefinitions.AlreadySettled, FineOperationNames.Defer);
+        AssertError(result, FineErrorDefinitions.AlreadySettled);
         Assert.Empty(marks.Writes);
     }
 

@@ -78,5 +78,5 @@ public sealed class WaiveChargeUseCase(
         ApplicationErrorDefinition definition,
         PatronId? patronId = null,
         string? amount = null) =>
-        FinesFailure.Of<FinesRecordedResponse>(definition, FineOperationNames.Waive, patronId, amount);
+        FinesFailure.Of<FinesRecordedResponse>(definition, patronId, amount);
 }

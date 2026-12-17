@@ -140,5 +140,5 @@ public sealed class GetTitleUseCase(
     private static ApplicationResult<TitleResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<TitleResponse>.Failure(new ApplicationError(definition, TitleOperationNames.Get, metadata));
+        ApplicationResult<TitleResponse>.Failure(new ApplicationError(definition, metadata));
 }

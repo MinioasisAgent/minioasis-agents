@@ -107,5 +107,5 @@ public sealed class UpdateTitleUseCase(
     private static ApplicationResult<TitleChangedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<TitleChangedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.Update, metadata));
+        ApplicationResult<TitleChangedResponse>.Failure(new ApplicationError(definition, metadata));
 }

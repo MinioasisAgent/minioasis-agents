@@ -20,9 +20,6 @@ namespace Minioasis.Application.Covers.UseCases;
 /// </remarks>
 public sealed class DeleteTitleCoverUseCase(IImageStorageGateway<TitleId> gateway) : IUseCase<DeleteTitleCoverRequest, TitleCoverChangedResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "covers.delete";
-
     public async Task<ApplicationResult<TitleCoverChangedResponse>> ExecuteAsync(
         DeleteTitleCoverRequest request,
         CancellationToken cancellationToken)
@@ -48,5 +45,5 @@ public sealed class DeleteTitleCoverUseCase(IImageStorageGateway<TitleId> gatewa
 
     private static ApplicationResult<TitleCoverChangedResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleCoverChangedResponse>.Failure(
-            new ApplicationError(definition, Operation, CoverFailures.NoMetadata));
+            new ApplicationError(definition, CoverFailures.NoMetadata));
 }

@@ -213,7 +213,6 @@ public sealed class WaiveChargeUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(expected, result.Error!.Definition);
-        Assert.Equal(FineOperationNames.Waive, result.Error.Operation);
     }
 
     private static Task<ApplicationResult<FinesRecordedResponse>> ExecuteAsync(

@@ -32,7 +32,6 @@ public sealed class CancelReservationUseCaseTests
         var result = await ExecuteAsync(Listed(ReservationRecords.Reservation(36)), cancellations, "42", "38");
 
         Assert.Equal("reservations.not_found", result.Error!.Definition.Code);
-        Assert.Equal("reservations.cancel", result.Error.Operation);
         Assert.Equal(0, cancellations.Calls);
     }
 

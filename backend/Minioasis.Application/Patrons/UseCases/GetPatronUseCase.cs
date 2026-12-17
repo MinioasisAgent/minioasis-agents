@@ -75,5 +75,5 @@ public sealed class GetPatronUseCase(
     private static ApplicationResult<GetPatronResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<GetPatronResponse>.Failure(new ApplicationError(definition, PatronOperationNames.Get, metadata));
+        ApplicationResult<GetPatronResponse>.Failure(new ApplicationError(definition, metadata));
 }

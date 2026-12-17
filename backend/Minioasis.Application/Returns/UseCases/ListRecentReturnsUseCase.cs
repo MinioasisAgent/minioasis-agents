@@ -43,5 +43,5 @@ public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) 
 
     private static ApplicationResult<RecentReturnsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<RecentReturnsResponse>.Failure(
-            new ApplicationError(definition, ReturnOperationNames.List, new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

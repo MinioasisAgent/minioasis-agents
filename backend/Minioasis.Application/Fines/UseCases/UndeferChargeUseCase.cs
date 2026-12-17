@@ -27,8 +27,7 @@ public sealed class UndeferChargeUseCase(
         ChargeDeferralRequest request,
         CancellationToken cancellationToken)
     {
-        const string operation = FineOperationNames.Undefer;
-        var (target, error) = await reader.ReadAsync(request, operation, cancellationToken);
+        var (target, error) = await reader.ReadAsync(request, cancellationToken);
         if (error is not null)
         {
             return error;
@@ -37,7 +36,7 @@ public sealed class UndeferChargeUseCase(
         var (patronId, _, patron, charge) = target!;
         if (!FinesRules.IsDeferred(patron, charge.Id, charge.Owed))
         {
-            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.NotDeferred, operation);
+            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.NotDeferred);
         }
 
         foreach (var deferral in (patron.Deferrals ?? []).Where(deferral => deferral.ChargeId == charge.Id))

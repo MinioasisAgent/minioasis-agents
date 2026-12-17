@@ -53,7 +53,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(koha, Request("GOLD", values[0], values[1], values[2], values[3], values[4], values[5], values[6]));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Empty(koha.Calls);
     }
 
@@ -90,7 +89,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(koha, Request(id, "3", "21", "2", "14", "0.5"));
 
         Assert.Equal("patron_types.not_found", result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Equal(["categories"], koha.Calls);
     }
 
@@ -123,7 +121,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
 
         Assert.Equal("patron_types.fine_fixed", result.Error!.Definition.Code);
         Assert.Equal(ApplicationErrorCategory.Conflict, result.Error.Definition.Category);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Equal(["categories", "rules"], koha.Calls);
     }
 

@@ -26,17 +26,17 @@ public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gatew
 
         if (request.Text is null)
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidRequest);
+            return Failure(CatalogueListErrorDefinitions.InvalidRequest);
         }
 
         if (!CatalogueSearch.TryCreate(request.Text, out var search))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidSearch);
+            return Failure(CatalogueListErrorDefinitions.InvalidSearch);
         }
 
         if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidPage);
+            return Failure(CatalogueListErrorDefinitions.InvalidPage);
         }
 
         var found = await gateway.SearchCatalogueListAsync(request.List, search, page, cancellationToken);
@@ -48,8 +48,7 @@ public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gatew
     }
 
     private static ApplicationResult<CatalogueListPageResponse> Failure(
-        CatalogueList list,
         ApplicationErrorDefinition definition) =>
         ApplicationResult<CatalogueListPageResponse>.Failure(
-            new ApplicationError(definition, CatalogueListOperationNames.Search(list), new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

@@ -422,7 +422,6 @@ public sealed class SearchHistoryUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error!.Definition);
-        Assert.Equal("history.search", result.Error.Operation);
     }
 
     private static Task<ApplicationResult<HistoryPageResponse>> ExecuteAsync(FakeHistoryGateway koha, SearchHistoryRequest? request = null) =>

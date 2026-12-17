@@ -101,5 +101,5 @@ public sealed class CheckOutBookUseCase(
     private static ApplicationResult<LoanResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, LoanOperationNames.CheckOut, metadata));
+        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, metadata));
 }

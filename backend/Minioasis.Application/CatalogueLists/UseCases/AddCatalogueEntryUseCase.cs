@@ -27,19 +27,18 @@ public sealed class AddCatalogueEntryUseCase(
 
         if (request.Name is null)
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidRequest);
+            return Failure(CatalogueListErrorDefinitions.InvalidRequest);
         }
 
         if (!CatalogueEntryName.TryCreate(request.Name, out var name))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidName);
+            return Failure(CatalogueListErrorDefinitions.InvalidName);
         }
 
         var sameName = await finder.FindCatalogueEntriesAsync(request.List, name, cancellationToken);
         if (CatalogueListRules.Named(sameName, name) is not null)
         {
             return Failure(
-                request.List,
                 CatalogueListErrorDefinitions.NameInUse,
                 new Dictionary<string, string> { ["name"] = name });
         }
@@ -50,11 +49,9 @@ public sealed class AddCatalogueEntryUseCase(
     }
 
     private static ApplicationResult<CatalogueEntryResponse> Failure(
-        CatalogueList list,
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string>? metadata = null) =>
         ApplicationResult<CatalogueEntryResponse>.Failure(new ApplicationError(
             definition,
-            CatalogueListOperationNames.Add(list),
             metadata ?? new Dictionary<string, string>()));
 }

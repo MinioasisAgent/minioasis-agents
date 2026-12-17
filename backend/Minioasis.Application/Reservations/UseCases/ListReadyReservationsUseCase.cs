@@ -33,5 +33,5 @@ public sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway g
 
     private static ApplicationResult<ReadyReservationsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<ReadyReservationsResponse>.Failure(
-            new ApplicationError(definition, ReservationOperationNames.ListReady, new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

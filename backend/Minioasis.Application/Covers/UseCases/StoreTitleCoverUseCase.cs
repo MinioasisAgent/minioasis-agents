@@ -21,9 +21,6 @@ namespace Minioasis.Application.Covers.UseCases;
 /// </remarks>
 public sealed class StoreTitleCoverUseCase(IImageStorageGateway<TitleId> gateway) : IUseCase<StoreTitleCoverRequest, TitleCoverChangedResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "covers.store";
-
     public async Task<ApplicationResult<TitleCoverChangedResponse>> ExecuteAsync(
         StoreTitleCoverRequest request,
         CancellationToken cancellationToken)
@@ -60,5 +57,5 @@ public sealed class StoreTitleCoverUseCase(IImageStorageGateway<TitleId> gateway
 
     private static ApplicationResult<TitleCoverChangedResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleCoverChangedResponse>.Failure(
-            new ApplicationError(definition, Operation, CoverFailures.NoMetadata));
+            new ApplicationError(definition, CoverFailures.NoMetadata));
 }

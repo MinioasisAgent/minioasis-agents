@@ -59,5 +59,5 @@ public sealed class SetPatronTypeLimitsUseCase(
 
     private static ApplicationResult<SetPatronTypeLimitsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<SetPatronTypeLimitsResponse>.Failure(
-            new ApplicationError(definition, PatronTypeOperationNames.SetLimits, NoMetadata));
+            new ApplicationError(definition, NoMetadata));
 }

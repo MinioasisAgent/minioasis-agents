@@ -256,7 +256,7 @@ public sealed class CoverEndpointsTests
         var traceId = body.GetProperty("traceId").GetString();
         Assert.Contains(factory.Logs.Entries, entry =>
             Equals(entry.Values.GetValueOrDefault("ErrorCode"), "covers.storage_unavailable")
-            && Equals(entry.Values.GetValueOrDefault("Operation"), "covers.delete")
+            && Equals(entry.Values.GetValueOrDefault("Route"), "/api/v1/titles/{id}/cover")
             && Equals(entry.Values.GetValueOrDefault("TraceId"), traceId));
     }
 

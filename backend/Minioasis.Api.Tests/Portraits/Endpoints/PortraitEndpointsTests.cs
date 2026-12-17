@@ -253,7 +253,7 @@ public sealed class PortraitEndpointsTests
         var traceId = body.GetProperty("traceId").GetString();
         Assert.Contains(factory.Logs.Entries, entry =>
             Equals(entry.Values.GetValueOrDefault("ErrorCode"), "portraits.storage_unavailable")
-            && Equals(entry.Values.GetValueOrDefault("Operation"), "portraits.delete")
+            && Equals(entry.Values.GetValueOrDefault("Route"), "/api/v1/patrons/{id}/portrait")
             && Equals(entry.Values.GetValueOrDefault("TraceId"), traceId));
     }
 

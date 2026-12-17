@@ -128,7 +128,6 @@ public sealed class GetPatronUseCaseTests
         var result = await UseCase(gateway).ExecuteAsync(new GetPatronRequest(id), TestContext.Current.CancellationToken);
 
         Assert.Same(PatronErrorDefinitions.InvalidIdentifier, result.Error!.Definition);
-        Assert.Equal("patrons.get", result.Error.Operation);
         Assert.Equal(0, gateway.Calls);
     }
 

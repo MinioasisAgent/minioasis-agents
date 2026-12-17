@@ -58,7 +58,6 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, RequestWithout(field));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
         Assert.Empty(koha.Calls);
     }
 
@@ -97,7 +96,6 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: name));
 
         Assert.Equal("patron_types.name_taken", result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
         Assert.Equal(["categories"], koha.Calls);
     }
 

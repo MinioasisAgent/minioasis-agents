@@ -76,7 +76,6 @@ public sealed class UpgradeMembershipUseCaseTests
         var result = await ExecuteAsync(gateway, "PLAT", decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), expiryDate);
 
         Assert.Same(MembershipErrorDefinitions.Changed, result.Error!.Definition);
-        Assert.Equal("membership.upgrade", result.Error.Operation);
         Assert.Equal(0, gateway.Writes);
     }
 

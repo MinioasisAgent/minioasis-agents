@@ -159,7 +159,6 @@ public sealed class ReturnBookUseCaseTests
         };
         AssertError(result, expected);
         Assert.Equal("30001", result.Error!.Metadata["barcode"]);
-        Assert.Equal(ReturnOperationNames.Return, result.Error.Operation);
     }
 
     private static void AssertError(ApplicationResult<BookReturnResponse> result, ApplicationErrorDefinition expected) =>

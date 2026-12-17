@@ -55,5 +55,5 @@ public sealed class DeleteCopyUseCase(IGetItemGateway items, IDeleteCopyGateway 
     private static ApplicationResult<CopyChangedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<CopyChangedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.DeleteCopy, metadata));
+        ApplicationResult<CopyChangedResponse>.Failure(new ApplicationError(definition, metadata));
 }

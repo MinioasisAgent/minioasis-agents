@@ -59,5 +59,5 @@ public sealed class AddTitleUseCase(
 
     private static ApplicationResult<TitleCreatedResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleCreatedResponse>.Failure(
-            new ApplicationError(definition, TitleOperationNames.Add, TitleRules.NoMetadata));
+            new ApplicationError(definition, TitleRules.NoMetadata));
 }

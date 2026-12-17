@@ -60,7 +60,6 @@ public sealed class CheckOutBookUseCaseTests
         var result = await ExecuteAsync(patrons, checkOut, new CheckOutBookRequest("42", barcode));
 
         Assert.Same(LoanErrorDefinitions.InvalidBarcode, result.Error!.Definition);
-        Assert.Equal("loans.check_out", result.Error.Operation);
         Assert.Equal((0, 0), (patrons.Calls, checkOut.Calls));
     }
 
@@ -135,7 +134,6 @@ public sealed class CheckOutBookUseCaseTests
             new CheckOutBookRequest("42", "MO-0001"));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("loans.check_out", result.Error.Operation);
         Assert.Empty(result.Error.Metadata);
     }
 

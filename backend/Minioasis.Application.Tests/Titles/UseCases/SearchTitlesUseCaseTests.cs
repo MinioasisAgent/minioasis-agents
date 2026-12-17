@@ -146,7 +146,7 @@ public sealed class SearchTitlesUseCaseTests
 
         var result = await ExecuteAsync(koha, text, page, pageSize);
 
-        Assert.Equal((code, TitleOperationNames.Search), (result.Error?.Definition.Code, result.Error?.Operation));
+        Assert.Equal(code, result.Error?.Definition.Code);
         Assert.Empty(koha.Calls);
     }
 
@@ -216,7 +216,6 @@ public sealed class SearchTitlesUseCaseTests
             TestContext.Current.CancellationToken);
 
         Assert.True(code == result.Error?.Definition.Code, name);
-        Assert.Equal("titles.search", result.Error!.Operation);
         Assert.Empty(koha.Calls);
     }
 

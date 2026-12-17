@@ -22,17 +22,16 @@ public sealed class RenewLoanUseCase(LoanRenewal renewal) : IUseCase<RenewLoanRe
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        const string operation = RenewalOperationNames.Renew;
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
-            return Task.FromResult(LoanRenewal.Failure(PatronErrorDefinitions.InvalidIdentifier, operation));
+            return Task.FromResult(LoanRenewal.Failure(PatronErrorDefinitions.InvalidIdentifier));
         }
 
         if (!ItemId.TryCreate(request.ItemId, out var itemId))
         {
-            return Task.FromResult(LoanRenewal.Failure(RenewalErrorDefinitions.InvalidIdentifier, operation));
+            return Task.FromResult(LoanRenewal.Failure(RenewalErrorDefinitions.InvalidIdentifier));
         }
 
-        return renewal.RenewAsync(patronId, itemId, null, operation, cancellationToken);
+        return renewal.RenewAsync(patronId, itemId, null, cancellationToken);
     }
 }

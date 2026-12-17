@@ -45,11 +45,10 @@ internal sealed class RenewalKoha
     /// <summary>The number of calls to any of the gateways, which is 0 when Koha was not called.</summary>
     public int Calls => Patrons.Calls + Items.Calls + Loans.Calls + Renewal.Calls;
 
-    public static void AssertError(ApplicationResult<LoanResponse> result, ApplicationErrorDefinition expected, string operation)
+    public static void AssertError(ApplicationResult<LoanResponse> result, ApplicationErrorDefinition expected)
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error.Definition);
-        Assert.Equal(operation, result.Error.Operation);
     }
 
     public Task<ApplicationResult<LoanResponse>> RenewAsync(string patronId, string itemId) =>

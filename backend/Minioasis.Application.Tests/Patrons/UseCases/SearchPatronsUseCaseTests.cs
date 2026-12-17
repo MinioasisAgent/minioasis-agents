@@ -133,7 +133,6 @@ public sealed class SearchPatronsUseCaseTests
         var result = await ExecuteAsync(categories, search, "tan", page, pageSize);
 
         Assert.Same(PatronErrorDefinitions.InvalidPage, result.Error!.Definition);
-        Assert.Equal("patrons.search", result.Error.Operation);
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 
@@ -171,7 +170,6 @@ public sealed class SearchPatronsUseCaseTests
         var result = await ExecuteAsync(categories, search, text);
 
         Assert.Same(PatronErrorDefinitions.InvalidSearch, result.Error!.Definition);
-        Assert.Equal("patrons.search", result.Error.Operation);
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 
@@ -263,7 +261,6 @@ public sealed class SearchPatronsUseCaseTests
             TestContext.Current.CancellationToken);
 
         Assert.True(code == result.Error?.Definition.Code, name);
-        Assert.Equal("patrons.search", result.Error!.Operation);
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 

@@ -169,7 +169,6 @@ public sealed class StorePatronPortraitUseCaseTests
     {
         Assert.NotNull(error);
         Assert.Same(expected, error.Definition);
-        Assert.Equal(StorePatronPortraitUseCase.Operation, error.Operation);
         Assert.Empty(error.Metadata);
     }
 }

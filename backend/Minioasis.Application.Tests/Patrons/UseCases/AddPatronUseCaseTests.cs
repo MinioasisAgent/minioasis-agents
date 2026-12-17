@@ -180,7 +180,6 @@ public sealed class AddPatronUseCaseTests
         var result = await ExecuteAsync(WithPatronType("M5"));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.add", result.Error.Operation);
         Assert.Empty(result.Error.Metadata);
         Assert.Equal(["add"], patrons.Calls);
     }
@@ -209,7 +208,6 @@ public sealed class AddPatronUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(definition, result.Error.Definition);
-        Assert.Equal("patrons.add", result.Error.Operation);
     }
 
     private static AddPatronRequest WithPatronType(string code) =>

@@ -321,6 +321,5 @@ public sealed class UpdateTitleUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal("titles.update", result.Error.Operation);
     }
 }

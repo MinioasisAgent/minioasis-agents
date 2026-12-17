@@ -46,5 +46,5 @@ public sealed class GetPatronFinesUseCase(
     }
 
     private static ApplicationResult<PatronFinesResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        FinesFailure.Of<PatronFinesResponse>(definition, FineOperationNames.Get, patronId);
+        FinesFailure.Of<PatronFinesResponse>(definition, patronId);
 }

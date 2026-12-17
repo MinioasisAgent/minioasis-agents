@@ -20,8 +20,7 @@ internal sealed partial class UnhandledExceptionHandler(ILogger<UnhandledExcepti
         int status;
         if (exception is KohaFailedException kohaFailure)
         {
-            var route = (feature?.Endpoint as RouteEndpoint)?.RoutePattern.RawText ?? "no route";
-            LogKohaFailure(kohaFailure, kohaFailure.Failure.Code, route, traceId);
+            LogKohaFailure(kohaFailure, kohaFailure.Failure.Code, ProblemResponseFactory.RouteOf(feature?.Endpoint), traceId);
             status = ProblemResponseFactory.StatusFor(kohaFailure.Failure.Category);
         }
         else
@@ -33,8 +32,8 @@ internal sealed partial class UnhandledExceptionHandler(ILogger<UnhandledExcepti
         await ProblemResponseFactory.CreateMasked(status, context).ExecuteAsync(context);
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Application failure {ErrorCode} in {Operation}. TraceId: {TraceId}")]
-    private partial void LogKohaFailure(Exception exception, string errorCode, string operation, string traceId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Application failure {ErrorCode} in {Route}. TraceId: {TraceId}")]
+    private partial void LogKohaFailure(Exception exception, string errorCode, string route, string traceId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled failure {ErrorCode}. TraceId: {TraceId}")]
     private partial void LogUnhandled(Exception? exception, string errorCode, string traceId);

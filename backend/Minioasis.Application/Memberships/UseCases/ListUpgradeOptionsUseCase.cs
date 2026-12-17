@@ -24,13 +24,13 @@ public sealed class ListUpgradeOptionsUseCase(MembershipReader reader, LibraryCa
 
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
-            return MembershipFailure.Of<UpgradeOptionsResponse>(PatronErrorDefinitions.InvalidIdentifier, MembershipOperationNames.ListUpgradeOptions);
+            return MembershipFailure.Of<UpgradeOptionsResponse>(PatronErrorDefinitions.InvalidIdentifier);
         }
 
         var (context, error) = await reader.ReadAsync(patronId, cancellationToken);
         if (error is not null)
         {
-            return MembershipFailure.Of<UpgradeOptionsResponse>(error, MembershipOperationNames.ListUpgradeOptions, patronId);
+            return MembershipFailure.Of<UpgradeOptionsResponse>(error, patronId);
         }
 
         var membership = context!.Membership;

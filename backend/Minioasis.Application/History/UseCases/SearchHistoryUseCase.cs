@@ -230,5 +230,5 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
 
     private static ApplicationResult<HistoryPageResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<HistoryPageResponse>.Failure(
-            new ApplicationError(definition, HistoryOperationNames.Search, new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

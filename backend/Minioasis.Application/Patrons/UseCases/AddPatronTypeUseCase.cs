@@ -67,5 +67,5 @@ public sealed class AddPatronTypeUseCase(
     }
 
     private static ApplicationResult<PatronTypeResponse> Failure(ApplicationErrorDefinition definition) =>
-        ApplicationResult<PatronTypeResponse>.Failure(new ApplicationError(definition, PatronTypeOperationNames.Add, NoMetadata));
+        ApplicationResult<PatronTypeResponse>.Failure(new ApplicationError(definition, NoMetadata));
 }

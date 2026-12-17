@@ -66,14 +66,13 @@ public sealed class UpdatePatronUseCase(
     };
 
     private static ApplicationResult<UpdatePatronResponse> Failure(ApplicationErrorDefinition definition) =>
-        ApplicationResult<UpdatePatronResponse>.Failure(new ApplicationError(definition, PatronOperationNames.Update, NoMetadata));
+        ApplicationResult<UpdatePatronResponse>.Failure(new ApplicationError(definition, NoMetadata));
 
     /// <summary>"Not found" names the number in its detail (brief 003, part 3); the other errors carry no metadata.</summary>
     private static ApplicationResult<UpdatePatronResponse> Failure(ApplicationErrorDefinition definition, PatronId patronId) =>
         definition == PatronErrorDefinitions.NotFound
             ? ApplicationResult<UpdatePatronResponse>.Failure(new ApplicationError(
                 definition,
-                PatronOperationNames.Update,
                 new Dictionary<string, string> { ["id"] = patronId.ToString() }))
             : Failure(definition);
 }

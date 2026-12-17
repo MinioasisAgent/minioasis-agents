@@ -39,7 +39,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("42", barcode);
 
-        AssertError(result, RenewalErrorDefinitions.InvalidBarcode, "renewals.renew_by_barcode");
+        AssertError(result, RenewalErrorDefinitions.InvalidBarcode);
         Assert.Equal(0, koha.Calls);
     }
 
@@ -50,7 +50,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("42", null);
 
-        AssertError(result, RenewalErrorDefinitions.InvalidRequest, "renewals.renew_by_barcode");
+        AssertError(result, RenewalErrorDefinitions.InvalidRequest);
         Assert.Equal(0, koha.Calls);
     }
 
@@ -61,7 +61,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("77", "MO-0001");
 
-        AssertError(result, PatronErrorDefinitions.NotFound, "renewals.renew_by_barcode");
+        AssertError(result, PatronErrorDefinitions.NotFound);
         Assert.Equal("77", result.Error!.Metadata["id"]);
         Assert.Equal(1, koha.Calls);
     }
@@ -73,7 +73,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("42", " MO-9999 ");
 
-        AssertError(result, RenewalErrorDefinitions.BookNotFound, "renewals.renew_by_barcode");
+        AssertError(result, RenewalErrorDefinitions.BookNotFound);
         Assert.Equal("MO-9999", result.Error!.Metadata["barcode"]);
         Assert.Equal(0, koha.Loans.Calls);
         Assert.Equal(0, koha.Renewal.Calls);

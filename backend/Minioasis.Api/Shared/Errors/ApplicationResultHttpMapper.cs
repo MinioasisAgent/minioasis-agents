@@ -5,7 +5,7 @@ namespace Minioasis.Api.Shared.Errors;
 
 /// <summary>
 /// The one mapper from a use case's result to HTTP (AR-004). A server failure is logged with its internal code,
-/// its operation, and the trace identifier of the response (ER-007).
+/// the route, and the trace identifier of the response (ER-007).
 /// </summary>
 internal sealed partial class ApplicationResultHttpMapper(
     ProblemResponseFactory problems,
@@ -67,12 +67,15 @@ internal sealed partial class ApplicationResultHttpMapper(
     {
         if (!error.Definition.IsClientVisible)
         {
-            LogServerFailure(error.Definition.Code, error.Operation, ProblemResponseFactory.TraceIdOf(context));
+            LogServerFailure(
+                error.Definition.Code,
+                ProblemResponseFactory.RouteOf(context.GetEndpoint()),
+                ProblemResponseFactory.TraceIdOf(context));
         }
 
         return problems.Create(error, context);
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Application failure {ErrorCode} in {Operation}. TraceId: {TraceId}")]
-    private partial void LogServerFailure(string errorCode, string operation, string traceId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Application failure {ErrorCode} in {Route}. TraceId: {TraceId}")]
+    private partial void LogServerFailure(string errorCode, string route, string traceId);
 }

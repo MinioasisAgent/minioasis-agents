@@ -23,10 +23,9 @@ internal static class CopyLostCalls
         new MarkCopyFoundUseCase(new CopyLostStatusChange(koha))
             .ExecuteAsync(new MarkCopyFoundRequest(id, copyId), TestContext.Current.CancellationToken);
 
-    public static void AssertError(ApplicationResult<CopyChangedResponse> result, string code, string operation)
+    public static void AssertError(ApplicationResult<CopyChangedResponse> result, string code)
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal(operation, result.Error.Operation);
     }
 }

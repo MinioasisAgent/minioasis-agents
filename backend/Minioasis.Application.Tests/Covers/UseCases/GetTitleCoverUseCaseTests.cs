@@ -56,7 +56,6 @@ public sealed class GetTitleCoverUseCaseTests
 
         Assert.False(result.IsSuccess);
         Assert.Same(CoverErrorDefinitions.NotFound, result.Error.Definition);
-        Assert.Equal(GetTitleCoverUseCase.Operation, result.Error.Operation);
         Assert.Equal("42", result.Error.Metadata["id"]);
     }
 

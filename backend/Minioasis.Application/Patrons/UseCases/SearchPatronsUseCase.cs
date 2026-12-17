@@ -115,5 +115,5 @@ public sealed class SearchPatronsUseCase(
 
     private static ApplicationResult<PatronSearchResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<PatronSearchResponse>.Failure(
-            new ApplicationError(definition, PatronOperationNames.Search, NoMetadata));
+            new ApplicationError(definition, NoMetadata));
 }
