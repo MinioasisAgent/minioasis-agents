@@ -47,50 +47,37 @@ internal sealed class KohaListRecentReturnsAdapter(
             throw KohaFailures.Status(logger, Operation, status);
         }
 
+        // Each checkout needs a checkin_date and a due_date in Koha's format; anything else is an invalid response. An
+        // item that Koha no longer holds is embedded as null, and so is a deleted patron (test Koha, 26.11, 2026-12-04):
+        // the loan is kept, without the book or the patron (rule 6).
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return ReadLoans(answer) is { } loans && KohaPaging.TotalCount(response) is { } total && total >= loans.Count
-            ? new ListedPage<ReturnedLoan>(total, loans)
-            : throw KohaFailures.InvalidAnswer(logger, Operation, status);
-    }
-
-    /// <summary>
-    /// A JSON array of checkouts, each an object with a <c>checkin_date</c> and a <c>due_date</c> in Koha's format, in
-    /// Koha's order. An item that Koha no longer holds is embedded as <c>null</c>, and so is a deleted patron (test
-    /// Koha, 26.11, 2026-12-04): the loan is kept, without the book or the patron (rule 6). Anything else is an invalid
-    /// response (<c>null</c>).
-    /// </summary>
-    private static List<ReturnedLoan>? ReadLoans(JsonDocument? answer)
-    {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } checkouts)
         {
-            return null;
+            throw KohaFailures.InvalidAnswer(logger, Operation, status);
         }
 
         var loans = new List<ReturnedLoan>();
         foreach (var checkout in checkouts.EnumerateArray())
         {
-            if (checkout.ValueKind != JsonValueKind.Object)
+            if (checkout.ValueKind != JsonValueKind.Object
+                || KohaLoanJson.DateTime(checkout, "checkin_date") is not { } returnedAt
+                || KohaLoanJson.DateTime(checkout, "due_date") is not { } dueAt)
             {
-                return null;
+                throw KohaFailures.InvalidAnswer(logger, Operation, status);
             }
 
-            var properties = ReadableJson.Properties(checkout);
-            if (KohaLoanJson.DateTime(properties, "checkin_date") is not { } returnedAt
-                || KohaLoanJson.DateTime(properties, "due_date") is not { } dueAt)
-            {
-                return null;
-            }
-
-            var item = properties.TryGetValue("item", out var embedded) ? KohaLoanJson.ReadItem(embedded) : null;
+            var item = checkout.TryGetProperty("item", out var embedded) ? KohaLoanJson.ReadItem(embedded) : null;
             loans.Add(new ReturnedLoan(
                 item?.BibliographicRecordId,
                 item?.Barcode,
                 item?.Title,
                 returnedAt,
                 dueAt,
-                KohaReturnJson.ReadPatron(properties, "patron")));
+                KohaReturnJson.ReadPatron(checkout, "patron")));
         }
 
-        return loans;
+        return KohaPaging.TotalCount(response) is { } total && total >= loans.Count
+            ? new ListedPage<ReturnedLoan>(total, loans)
+            : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
 }

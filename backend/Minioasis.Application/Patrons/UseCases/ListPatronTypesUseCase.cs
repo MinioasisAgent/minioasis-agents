@@ -30,27 +30,25 @@ public sealed class ListPatronTypesUseCase(
 
         var today = calendar.Today();
         var patronTypes = PatronListRules.PatronTypes(result)
-            .Select(category => ToResponse(
-                category,
-                limitsByCode.GetValueOrDefault(category.Code, StoredPatronTypeLimits.NotSet),
-                today));
+            .Select(category =>
+            {
+                var limits = limitsByCode.GetValueOrDefault(category.Code, StoredPatronTypeLimits.NotSet);
+                return new PatronTypeResponse(
+                    category.Code,
+                    ListRules.NameOrCode(category.Name, category.Code),
+                    category.EnrolmentFee,
+                    category.MembershipMonths,
+                    limits.BookLimit,
+                    limits.LoanDays,
+                    limits.Renewals,
+                    limits.RenewalDays,
+                    limits.FinePerDay,
+                    limits.ReservationsAllowed,
+                    limits.PickupDays,
+                    PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate,
+                    category.Deposit);
+            });
         return ApplicationResult<IReadOnlyList<PatronTypeResponse>>.Success(
             ListRules.Ordered(patronTypes, type => type.Name, type => type.Id));
     }
-
-    private static PatronTypeResponse ToResponse(PatronCategory category, StoredPatronTypeLimits limits, DateOnly today) =>
-        new(
-            category.Code,
-            ListRules.NameOrCode(category.Name, category.Code),
-            category.EnrolmentFee,
-            category.MembershipMonths,
-            limits.BookLimit,
-            limits.LoanDays,
-            limits.Renewals,
-            limits.RenewalDays,
-            limits.FinePerDay,
-            limits.ReservationsAllowed,
-            limits.PickupDays,
-            PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate,
-            category.Deposit);
 }

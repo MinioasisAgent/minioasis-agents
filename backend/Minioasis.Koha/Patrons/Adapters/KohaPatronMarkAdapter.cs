@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -56,7 +57,7 @@ internal sealed class KohaPatronMarkAdapter(
             cancellationToken);
         using (answer)
         {
-            if (status != 204 && !(status == 404 && IsNotFound(answer)))
+            if (status != 204 && !(status == 404 && KohaLoanJson.IsNotFound(answer)))
             {
                 throw KohaFailures.Status(logger, Operation("deletePatronAttribute", patronId), status);
             }
@@ -91,10 +92,6 @@ internal sealed class KohaPatronMarkAdapter(
         using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
         return ((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken));
     }
-
-    private static bool IsNotFound(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && ReadableJson.Text(ReadableJson.Properties(root), "error_code") == "not_found";
 
     private static string Operation(string kohaOperation, PatronId patronId) =>
         $"{kohaOperation} for a mark of patron {patronId}";

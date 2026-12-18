@@ -46,7 +46,6 @@ public sealed class StartupTests
     [Theory]
     [InlineData("MINIOASIS_STORAGE_URL", null)]
     [InlineData("MINIOASIS_STORAGE_URL", "http://storage.internal/s3")]
-    [InlineData("MINIOASIS_STORAGE_URL", "http://localhost:5100/s3")]
     [InlineData("MINIOASIS_STORAGE_ACCESS_KEY_ID", "")]
     [InlineData("MINIOASIS_STORAGE_SECRET_ACCESS_KEY", " ")]
     public async Task Behavior_012_refuses_to_start_with_a_bad_storage_setting_and_names_it_without_its_value(

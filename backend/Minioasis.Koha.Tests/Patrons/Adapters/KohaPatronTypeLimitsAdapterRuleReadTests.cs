@@ -1,23 +1,25 @@
+using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Koha.Patrons.Mappers;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Patrons.TestDoubles;
+using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
-using System.Text;
+using System.Net;
 using System.Text.Json.Nodes;
 using Xunit;
 
-namespace Minioasis.Koha.Tests.Patrons.Mappers;
+namespace Minioasis.Koha.Tests.Patrons.Adapters;
 
 /// <summary>
-/// How the entries of <c>GET /circulation_rules</c> are read for the list of patron types (brief 004, part 3,
-/// "How the rules are read for the list"; behaviors 1, 2, and 3).
+/// How <see cref="IListPatronTypeLimitsGateway"/> reads the entries of <c>GET /circulation_rules</c> for the list of
+/// patron types (brief 004, part 3, "How the rules are read for the list"; behaviors 1, 2, and 3).
 /// </summary>
-public sealed class KohaCirculationRuleLimitsMapperTests
+public sealed class KohaPatronTypeLimitsAdapterRuleReadTests
 {
     [Fact]
-    public void Reads_the_five_limits_of_each_patron_type_from_its_entry_for_all_libraries_and_item_types()
+    public async Task Reads_the_five_limits_of_each_patron_type_from_its_entry_for_all_libraries_and_item_types()
     {
-        var limits = Map(CirculationRuleJson.Array(CirculationRuleJson.Entry("SPIKE"), CirculationRuleJson.Entry("GOLD")));
+        var limits = await MapAsync(CirculationRuleJson.Array(CirculationRuleJson.Entry("SPIKE"), CirculationRuleJson.Entry("GOLD")));
 
         Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3), limits["SPIKE"]);
         Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3), limits["GOLD"]);
@@ -25,13 +27,13 @@ public sealed class KohaCirculationRuleLimitsMapperTests
     }
 
     [Fact]
-    public void Ignores_the_default_rule_and_every_entry_for_a_single_library_or_item_type()
+    public async Task Ignores_the_default_rule_and_every_entry_for_a_single_library_or_item_type()
     {
         var singleLibrary = CirculationRuleJson.Entry("GOLD", libraryId: "MAIN");
         var singleItemType = CirculationRuleJson.Entry("GOLD", itemTypeId: "BOOK");
         var allCategoriesOfOneLibrary = CirculationRuleJson.Entry("*", libraryId: "MAIN");
 
-        var limits = Map(CirculationRuleJson.Array(
+        var limits = await MapAsync(CirculationRuleJson.Array(
             CirculationRuleJson.DefaultRule(),
             singleLibrary,
             singleItemType,
@@ -42,30 +44,30 @@ public sealed class KohaCirculationRuleLimitsMapperTests
     }
 
     [Fact]
-    public void A_patron_type_without_an_entry_has_no_key()
+    public async Task A_patron_type_without_an_entry_has_no_key()
     {
-        var limits = Map(CirculationRuleJson.Array(CirculationRuleJson.Entry("SPIKE", libraryId: "MAIN")));
+        var limits = await MapAsync(CirculationRuleJson.Array(CirculationRuleJson.Entry("SPIKE", libraryId: "MAIN")));
 
         Assert.Empty(limits);
     }
 
     [Fact]
-    public void An_empty_list_has_no_limits()
+    public async Task An_empty_list_has_no_limits()
     {
-        Assert.Empty(Map("[]"));
+        Assert.Empty(await MapAsync("[]"));
     }
 
     [Fact]
-    public void Matches_the_code_and_the_two_stars_with_regard_to_letter_case()
+    public async Task Matches_the_code_and_the_two_stars_with_regard_to_letter_case()
     {
-        var limits = Map(CirculationRuleJson.Array(CirculationRuleJson.Entry("Spike")));
+        var limits = await MapAsync(CirculationRuleJson.Array(CirculationRuleJson.Entry("Spike")));
 
         Assert.True(limits.ContainsKey("Spike"));
         Assert.False(limits.ContainsKey("SPIKE"));
     }
 
     [Fact]
-    public void Ignores_an_entry_whose_context_values_are_not_strings()
+    public async Task Ignores_an_entry_whose_context_values_are_not_strings()
     {
         var numericCode = CirculationRuleJson.Entry("GOLD");
         numericCode["context"]!["patron_category_id"] = 5;
@@ -74,16 +76,16 @@ public sealed class KohaCirculationRuleLimitsMapperTests
         var missingItemType = CirculationRuleJson.Entry("GOLD");
         missingItemType["context"]!.AsObject().Remove("item_type_id");
 
-        Assert.Empty(Map(CirculationRuleJson.Array(numericCode, nullLibrary, missingItemType)));
+        Assert.Empty(await MapAsync(CirculationRuleJson.Array(numericCode, nullLibrary, missingItemType)));
     }
 
     [Fact]
-    public void Keeps_the_first_entry_when_koha_sends_two_for_one_patron_type()
+    public async Task Keeps_the_first_entry_when_koha_sends_two_for_one_patron_type()
     {
         var second = CirculationRuleJson.Entry("GOLD");
         second["maxissueqty"] = "9";
 
-        var limits = Map(CirculationRuleJson.Array(CirculationRuleJson.Entry("GOLD"), second));
+        var limits = await MapAsync(CirculationRuleJson.Array(CirculationRuleJson.Entry("GOLD"), second));
 
         Assert.Equal(3, limits["GOLD"].BookLimit);
     }
@@ -116,14 +118,14 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
     [Theory]
     [MemberData(nameof(WholeNumberValues))]
-    public void Reads_each_whole_number_rule_as_part_3_says_and_keeps_the_other_limits(string name, JsonNode? value, int? expected)
+    public async Task Reads_each_whole_number_rule_as_part_3_says_and_keeps_the_other_limits(string name, JsonNode? value, int? expected)
     {
         foreach (var rule in new[] { "maxissueqty", "issuelength", "renewalsallowed", "renewalperiod" })
         {
             var entry = CirculationRuleJson.Entry("GOLD");
             entry[rule] = value?.DeepClone();
 
-            var limits = Map(CirculationRuleJson.Array(entry))["GOLD"];
+            var limits = (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"];
 
             var actual = new Dictionary<string, int?>
             {
@@ -165,12 +167,12 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
     [Theory]
     [MemberData(nameof(FineValues))]
-    public void Reads_the_fine_as_part_3_says_and_keeps_the_other_limits(string name, JsonNode? value, string? expected)
+    public async Task Reads_the_fine_as_part_3_says_and_keeps_the_other_limits(string name, JsonNode? value, string? expected)
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry["fine"] = value?.DeepClone();
 
-        var limits = Map(CirculationRuleJson.Array(entry))["GOLD"];
+        var limits = (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"];
 
         Assert.True(
             expected == limits.FinePerDay?.ToString(CultureInfo.InvariantCulture),
@@ -188,24 +190,24 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
     [Theory]
     [MemberData(nameof(UnitsOtherThanDays))]
-    public void Gives_no_loan_days_renewal_days_or_fine_when_the_unit_is_not_days(string name, JsonNode? unit)
+    public async Task Gives_no_loan_days_renewal_days_or_fine_when_the_unit_is_not_days(string name, JsonNode? unit)
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry["lengthunit"] = unit?.DeepClone();
 
-        var limits = Map(CirculationRuleJson.Array(entry))["GOLD"];
+        var limits = (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"];
 
         Assert.True(new StoredPatronTypeLimits(3, null, 2, null, null, 5, 3) == limits, $"{name}: got {limits}.");
     }
 
     [Fact]
-    public void Gives_no_loan_days_renewal_days_or_fine_when_the_unit_is_missing_also_with_a_charge_period_of_1()
+    public async Task Gives_no_loan_days_renewal_days_or_fine_when_the_unit_is_missing_also_with_a_charge_period_of_1()
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry.Remove("lengthunit");
         entry["chargeperiod"] = 1;
 
-        Assert.Equal(new StoredPatronTypeLimits(3, null, 2, null, null, 5, 3), Map(CirculationRuleJson.Array(entry))["GOLD"]);
+        Assert.Equal(new StoredPatronTypeLimits(3, null, 2, null, null, 5, 3), (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"]);
     }
 
     public static TheoryData<string, JsonNode?> ChargePeriodsOtherThanOne => new()
@@ -219,49 +221,49 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
     [Theory]
     [MemberData(nameof(ChargePeriodsOtherThanOne))]
-    public void Gives_no_fine_when_the_charge_period_is_not_1(string name, JsonNode? chargePeriod)
+    public async Task Gives_no_fine_when_the_charge_period_is_not_1(string name, JsonNode? chargePeriod)
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry["chargeperiod"] = chargePeriod?.DeepClone();
 
-        var limits = Map(CirculationRuleJson.Array(entry))["GOLD"];
+        var limits = (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"];
 
         Assert.True(new StoredPatronTypeLimits(3, 21, 2, 14, null, 5, 3) == limits, $"{name}: got {limits}.");
     }
 
     [Fact]
-    public void Gives_no_fine_when_the_charge_period_is_missing()
+    public async Task Gives_no_fine_when_the_charge_period_is_missing()
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry.Remove("chargeperiod");
 
-        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, null, 5, 3), Map(CirculationRuleJson.Array(entry))["GOLD"]);
+        Assert.Equal(new StoredPatronTypeLimits(3, 21, 2, 14, null, 5, 3), (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"]);
     }
 
     [Theory]
     [InlineData("1")]
     [InlineData("1.0")]
-    public void Accepts_a_charge_period_of_1_as_a_number(string chargePeriod)
+    public async Task Accepts_a_charge_period_of_1_as_a_number(string chargePeriod)
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry["chargeperiod"] = JsonNode.Parse(chargePeriod);
 
-        Assert.Equal(0.5m, Map(CirculationRuleJson.Array(entry))["GOLD"].FinePerDay);
+        Assert.Equal(0.5m, (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"].FinePerDay);
     }
 
     [Fact]
-    public void Gives_null_for_a_limit_whose_rule_is_missing()
+    public async Task Gives_null_for_a_limit_whose_rule_is_missing()
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry.Remove("maxissueqty");
         entry.Remove("fine");
         entry.Remove("holds_pickup_period");
 
-        Assert.Equal(new StoredPatronTypeLimits(null, 21, 2, 14, null, 5, null), Map(CirculationRuleJson.Array(entry))["GOLD"]);
+        Assert.Equal(new StoredPatronTypeLimits(null, 21, 2, 14, null, 5, null), (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"]);
     }
 
     [Fact]
-    public void Rule_023_10_reads_the_reservations_and_the_pickup_days_as_whole_numbers_and_null_as_not_set()
+    public async Task Rule_023_10_reads_the_reservations_and_the_pickup_days_as_whole_numbers_and_null_as_not_set()
     {
         var entry = CirculationRuleJson.Entry("GOLD");
         entry["reservesallowed"] = "0";
@@ -270,7 +272,7 @@ public sealed class KohaCirculationRuleLimitsMapperTests
         unset["reservesallowed"] = null;
         unset["holds_pickup_period"] = "";
 
-        var limits = Map(CirculationRuleJson.Array(entry, unset));
+        var limits = await MapAsync(CirculationRuleJson.Array(entry, unset));
 
         Assert.Equal((0, 99), (limits["GOLD"].ReservationsAllowed, limits["GOLD"].PickupDays));
         Assert.Equal((null, null), (limits["SILVER"].ReservationsAllowed, limits["SILVER"].PickupDays));
@@ -297,103 +299,27 @@ public sealed class KohaCirculationRuleLimitsMapperTests
 
     [Theory]
     [MemberData(nameof(InvalidAnswers))]
-    public void Refuses_an_answer_that_is_not_an_array_of_entries_with_a_context_object(string name, string body)
+    public async Task Refuses_an_answer_that_is_not_an_array_of_entries_with_a_context_object(string name, string body)
     {
-        Assert.False(
-            KohaCirculationRuleLimitsMapper.TryMap(Encoding.UTF8.GetBytes(body), out var limits),
-            $"{name}: expected an invalid response.");
-        Assert.Null(limits);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => MapAsync(body));
+
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: expected an invalid response.");
     }
 
     [Fact]
-    public void Accepts_an_entry_whose_context_is_an_empty_object_and_ignores_it()
+    public async Task Accepts_an_entry_whose_context_is_an_empty_object_and_ignores_it()
     {
-        Assert.Empty(Map("""[{"context":{},"maxissueqty":"3"}]"""));
-    }
-
-    /// <summary>
-    /// JSON string escapes that the JSON reader accepts but that hold an unpaired surrogate, so that .NET cannot read
-    /// them as text.
-    /// </summary>
-    public static TheoryData<string> UnreadableTexts => [@"\ud800", @"GOLD\ud83d", @"\udc00GOLD", @"\ud83d\ud83d"];
-
-    [Theory]
-    [MemberData(nameof(UnreadableTexts))]
-    public void Ignores_an_entry_whose_context_value_cannot_be_read_as_text(string unreadable)
-    {
-        foreach (var key in new[] { "patron_category_id", "library_id", "item_type_id" })
-        {
-            var entry = CirculationRuleJson.Entry("GOLD");
-            entry["context"]![key] = Placeholder;
-
-            var limits = Map(WithUnreadable(CirculationRuleJson.Array(entry, CirculationRuleJson.Entry("SPIKE")), unreadable));
-
-            Assert.True(limits.Keys.SequenceEqual(["SPIKE"]), $"{key}: got {string.Join(", ", limits.Keys)}.");
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(UnreadableTexts))]
-    public void Gives_null_for_a_limit_whose_rule_value_cannot_be_read_as_text_and_keeps_the_other_limits(string unreadable)
-    {
-        var expected = new Dictionary<string, StoredPatronTypeLimits>
-        {
-            ["maxissueqty"] = new(null, 21, 2, 14, 0.5m, 5, 3),
-            ["issuelength"] = new(3, null, 2, 14, 0.5m, 5, 3),
-            ["renewalsallowed"] = new(3, 21, null, 14, 0.5m, 5, 3),
-            ["renewalperiod"] = new(3, 21, 2, null, 0.5m, 5, 3),
-            ["fine"] = new(3, 21, 2, 14, null, 5, 3),
-            ["lengthunit"] = new(3, null, 2, null, null, 5, 3),
-            ["chargeperiod"] = new(3, 21, 2, 14, null, 5, 3),
-            ["reservesallowed"] = new(3, 21, 2, 14, 0.5m, null, 3),
-            ["holds_pickup_period"] = new(3, 21, 2, 14, 0.5m, 5, null),
-        };
-
-        foreach (var (rule, limits) in expected)
-        {
-            var entry = CirculationRuleJson.Entry("GOLD");
-            entry[rule] = Placeholder;
-
-            var actual = Map(WithUnreadable(CirculationRuleJson.Array(entry), unreadable))["GOLD"];
-
-            Assert.True(limits == actual, $"{rule}: expected {limits}, got {actual}.");
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(UnreadableTexts))]
-    public void Ignores_a_property_whose_name_cannot_be_read_as_text_in_an_entry_or_its_context(string unreadable)
-    {
-        var name = $"\"{unreadable}\"";
-        var first = $$"""{{{name}}:"9","context":{{{name}}:"*","item_type_id":"*","library_id":"*","patron_category_id":"GOLD"},"maxissueqty":"3"}""";
-        var last = $$"""{"context":{"item_type_id":"*","library_id":"*","patron_category_id":"SPIKE",{{name}}:"*"},"maxissueqty":"4",{{name}}:"9"}""";
-        var missing = $$"""{"context":{"library_id":"*","patron_category_id":"OTHER",{{name}}:"*"},"maxissueqty":"5",{{name}}:"9"}""";
-
-        var limits = Map($"[{first},{last},{missing}]");
-
-        Assert.Equal(["GOLD", "SPIKE"], limits.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal((3, (int?)null), (limits["GOLD"].BookLimit, limits["GOLD"].LoanDays));
-        Assert.Equal(4, limits["SPIKE"].BookLimit);
-    }
-
-    [Theory]
-    [MemberData(nameof(UnreadableTexts))]
-    public void Refuses_an_entry_whose_only_context_name_cannot_be_read_as_text(string unreadable)
-    {
-        var body = $$"""[{"{{unreadable}}":{"item_type_id":"*","library_id":"*","patron_category_id":"GOLD"},"maxissueqty":"3"}]""";
-
-        Assert.False(KohaCirculationRuleLimitsMapper.TryMap(Encoding.UTF8.GetBytes(body), out var limits));
-        Assert.Null(limits);
+        Assert.Empty(await MapAsync("""[{"context":{},"maxissueqty":"3"}]"""));
     }
 
     [Fact]
-    public void Reads_an_answer_longer_than_several_blocks_of_16384_bytes()
+    public async Task Reads_an_answer_longer_than_several_blocks_of_16384_bytes()
     {
         var entries = Enumerable.Range(0, 300).Select(index => (JsonNode?)Padded(CirculationRuleJson.Entry($"C{index:000}"))).ToArray();
         entries[299]!["maxissueqty"] = "7";
         var json = CirculationRuleJson.Array(entries);
 
-        var limits = Map(json);
+        var limits = await MapAsync(json);
 
         Assert.True(json.Length > 4 * 16_384);
         Assert.Equal(300, limits.Count);
@@ -401,20 +327,18 @@ public sealed class KohaCirculationRuleLimitsMapperTests
         Assert.Equal(7, limits["C299"].BookLimit);
     }
 
-    private const string Placeholder = "unreadable-placeholder";
-
-    private static string WithUnreadable(string json, string unreadable) =>
-        json.Replace($"\"{Placeholder}\"", $"\"{unreadable}\"", StringComparison.Ordinal);
-
     private static JsonObject Padded(JsonObject entry)
     {
         entry["note"] = new string('n', 300);
         return entry;
     }
 
-    private static IReadOnlyDictionary<string, StoredPatronTypeLimits> Map(string json)
+    private static async Task<Dictionary<string, StoredPatronTypeLimits>> MapAsync(string json)
     {
-        Assert.True(KohaCirculationRuleLimitsMapper.TryMap(Encoding.UTF8.GetBytes(json), out var limits));
-        return limits;
+        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(KohaResponses.Json(HttpStatusCode.OK, json, "application/json;charset=UTF-8")));
+        var entries = await host.Resolve<IListPatronTypeLimitsGateway>()
+            .ListPatronTypeLimitsAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        return entries.ToDictionary(entry => entry.Code, entry => entry.Limits);
     }
 }

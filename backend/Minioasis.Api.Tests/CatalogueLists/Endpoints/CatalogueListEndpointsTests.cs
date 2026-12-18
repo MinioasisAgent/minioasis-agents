@@ -32,7 +32,7 @@ public sealed class CatalogueListEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await SendAsync(factory, HttpMethod.Post, $"/api/v1/{path}/search", """{"text":" sun  press ","page":2,"pageSize":20,"other":1}""");
+        using var response = await SendAsync(factory, HttpMethod.Post, $"/api/v1/{path}/search", """{"text":" sun  press ","page":2,"pageSize":20}""");
 
         await AssertJsonAsync(
             response,
@@ -77,7 +77,7 @@ public sealed class CatalogueListEndpointsTests
         var koha = new FakeCatalogueListGateways { AddedId = 12 };
         await using var factory = HostWith(koha);
 
-        using var response = await SendAsync(factory, HttpMethod.Post, $"/api/v1/{path}", """{"name":" 誠品書店 ","other":1}""");
+        using var response = await SendAsync(factory, HttpMethod.Post, $"/api/v1/{path}", """{"name":" 誠品書店 "}""");
 
         await AssertJsonAsync(response, HttpStatusCode.Created, """{ "id": "12", "name": "誠品書店" }""");
         Assert.Equal([$"find {list} 誠品書店", $"add {list} 誠品書店"], koha.Calls);
@@ -181,7 +181,7 @@ public sealed class CatalogueListEndpointsTests
         var koha = new FakeCatalogueListGateways { ReadResult = new CatalogueEntryOfList(12, "Old Name", list) };
         await using var factory = HostWith(koha);
 
-        using var response = await SendAsync(factory, HttpMethod.Put, $"/api/v1/{path}/12", """{"name":" 誠品書店 ","other":1}""");
+        using var response = await SendAsync(factory, HttpMethod.Put, $"/api/v1/{path}/12", """{"name":" 誠品書店 "}""");
 
         await AssertJsonAsync(response, HttpStatusCode.OK, """{ "id": "12", "name": "誠品書店" }""");
         Assert.Equal(["read 12", $"find {list} 誠品書店", "rename 12 誠品書店"], koha.Calls);

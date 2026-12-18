@@ -79,7 +79,8 @@ public sealed class NewCopy
         }
 
         var price = request.Price;
-        if (price is { } value && !IsValidPrice(value))
+        // From 0.01 to 999999.99, with at most two decimals, which Koha's column holds exactly.
+        if (price is { } value && !(value is >= MinimumPrice and <= MaximumPrice && decimal.Round(value, 2) == value))
         {
             error = TitleErrorDefinitions.InvalidPrice;
             return false;
@@ -89,8 +90,4 @@ public sealed class NewCopy
         copy = new NewCopy(barcode, shelfMark, TextFields.Optional(request.SourceId), price);
         return true;
     }
-
-    /// <summary>From 0.01 to 999999.99, with at most two decimals, which Koha's column holds exactly.</summary>
-    private static bool IsValidPrice(decimal price) =>
-        price is >= MinimumPrice and <= MaximumPrice && decimal.Round(price, 2) == price;
 }

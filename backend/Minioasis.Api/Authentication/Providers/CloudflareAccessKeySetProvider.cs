@@ -18,7 +18,7 @@ namespace Minioasis.Api.Authentication.Providers;
 /// a body that is not a key set with at least one RS256 key; every failure is logged with
 /// <c>access.keys_unavailable</c> and its cause, and then thrown to the configuration manager.
 /// </remarks>
-internal sealed partial class CloudflareAccessKeySetProvider(
+internal sealed class CloudflareAccessKeySetProvider(
     IHttpClientFactory httpClientFactory,
     TimeProvider timeProvider,
     ILogger<CloudflareAccessKeySetProvider> logger)
@@ -41,11 +41,30 @@ internal sealed partial class CloudflareAccessKeySetProvider(
     {
         try
         {
-            return ReadKeySet(await retriever.GetDocumentAsync(address, cancel));
+            // The RS256 keys are those with the key type RSA and the algorithm RS256 that the library can use. A body that
+            // is not a key set throws ArgumentException.
+            var published = new JsonWebKeySet(await retriever.GetDocumentAsync(address, cancel));
+            var rs256 = new JsonWebKeySet();
+            foreach (var key in published.Keys.Where(key =>
+                key.Kty == JsonWebAlgorithmsKeyTypes.RSA && key.Alg == SecurityAlgorithms.RsaSha256))
+            {
+                rs256.Keys.Add(key);
+            }
+
+            var configuration = new OpenIdConnectConfiguration { JsonWebKeySet = rs256 };
+            foreach (var signingKey in rs256.GetSigningKeys())
+            {
+                configuration.SigningKeys.Add(signingKey);
+            }
+
+            return configuration.SigningKeys.Count > 0
+                ? configuration
+                : throw new InvalidDataException("The key set holds no RS256 key.");
         }
         catch (Exception exception)
         {
-            LogFetchFailed(
+            logger.LogError(
+                "{ErrorCode}: the Cloudflare Access signing keys could not be fetched: {FailureType} ({HttpRequestError}), status {StatusCode}.",
                 AccessErrorDefinitions.KeysUnavailable.Code,
                 exception.GetType().Name,
                 (exception as HttpRequestException)?.HttpRequestError,
@@ -75,35 +94,4 @@ internal sealed partial class CloudflareAccessKeySetProvider(
 
         return await response.Content.ReadAsStringAsync(deadline.Token);
     }
-
-    /// <summary>
-    /// The RS256 keys of the key set: those with the key type RSA and the algorithm RS256 that the library can use.
-    /// </summary>
-    /// <exception cref="ArgumentException">The body is not a key set.</exception>
-    /// <exception cref="InvalidDataException">The key set holds no RS256 key.</exception>
-    private static OpenIdConnectConfiguration ReadKeySet(string document)
-    {
-        var published = new JsonWebKeySet(document);
-        var rs256 = new JsonWebKeySet();
-        foreach (var key in published.Keys.Where(key =>
-            key.Kty == JsonWebAlgorithmsKeyTypes.RSA && key.Alg == SecurityAlgorithms.RsaSha256))
-        {
-            rs256.Keys.Add(key);
-        }
-
-        var configuration = new OpenIdConnectConfiguration { JsonWebKeySet = rs256 };
-        foreach (var signingKey in rs256.GetSigningKeys())
-        {
-            configuration.SigningKeys.Add(signingKey);
-        }
-
-        return configuration.SigningKeys.Count > 0
-            ? configuration
-            : throw new InvalidDataException("The key set holds no RS256 key.");
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Error,
-        Message = "{ErrorCode}: the Cloudflare Access signing keys could not be fetched: {FailureType} ({HttpRequestError}), status {StatusCode}.")]
-    private partial void LogFetchFailed(string errorCode, string failureType, HttpRequestError? httpRequestError, int? statusCode);
 }

@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-18
 
 # 004 — Manage member types
 
@@ -41,7 +41,7 @@ The requests, the response fields, and their types are written only in the contr
 - **`POST /api/v1/member-types`** takes the eight values of the form and answers with the new member type, in the shape of an entry of the list. The `id` of the answer is the code that Minioasis derived. The name is the name of the request without the white space around it. The seven other values are the values of the request. No value of the answer is taken from Koha's answers.
 - **`PUT /api/v1/member-types/{id}/limits`** takes the code of a member type in the address and the five limits in the body, and answers without a body. It sets all five each time.
 
-**What makes a field valid.** Minioasis first removes the white space around the name, as brief 003, part 3, defines white space and a character. A number is a JSON number. A string that holds a number, such as `"3"`, is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction: `3`, `3.0`, and `3e0` are valid, and `3.5` is not. An amount is a JSON number whose value is a whole multiple of 0.01: `10.5`, `10.50`, `10.500`, and `1e2` are valid, and `1.005` is not. Minioasis checks the fields in the order of the table, without a call to Koha, and answers with the first failure. A field with the wrong JSON type, and a field that is missing or `null`, is not valid. A property of the body that the contract does not name is ignored.
+**What makes a field valid.** Minioasis first removes the white space around the name, as brief 003, part 3, defines white space and a character. A number is a JSON number. A string that holds a number, such as `"3"`, is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction: `3`, `3.0`, and `3e0` are valid, and `3.5` is not. An amount is a JSON number whose value is a whole multiple of 0.01: `10.5`, `10.50`, `10.500`, and `1e2` are valid, and `1.005` is not. Minioasis checks the fields in the order of the table, without a call to Koha, and answers with the first failure. A field with the wrong JSON type, and a field that is missing or `null`, is not valid. A property of the body that the contract does not name makes the request invalid: the backend answers 400 `invalid_request`.
 
 | Field | Valid when | Public code when not | In `addMemberType` | In `setMemberTypeLimits` |
 | --- | --- | --- | --- | --- |
@@ -212,7 +212,7 @@ None.
 **Add**
 
 4. A valid request returns 201 with the new member type: the derived code, the name without the white space around it, and the seven other values of the request, also when Koha's answer to the create holds another name or fee. Koha receives `POST /patron_categories` with exactly the five fields of part 3, and then `PUT /circulation_rules` with the context and exactly the seven rules of part 3. The test names `lengthunit` `days`, `chargeperiod` `1`, and `category_type` `A`.
-5. Each invalid field returns 400 with the code of its row, and Koha is not called. The test names, for every field: missing, `null`, and a value of the wrong JSON type. For the name: an empty string, three spaces, and 51 characters. For each whole number: `1.5`, the string `"3"`, one below the minimum, and one above the maximum; `3.0` and `3e0` are valid. For each amount: `-0.01`, `1.005`, and one cent above the maximum; `0`, `10`, `10.50`, `10.500`, and `1e2` are valid. For the body: no body, `[]`, text that is not JSON, and the content type `text/plain`. An unknown property `foo` in a valid body is ignored.
+5. Each invalid field returns 400 with the code of its row, and Koha is not called. The test names, for every field: missing, `null`, and a value of the wrong JSON type. For the name: an empty string, three spaces, and 51 characters. For each whole number: `1.5`, the string `"3"`, one below the minimum, and one above the maximum; `3.0` and `3e0` are valid. For each amount: `-0.01`, `1.005`, and one cent above the maximum; `0`, `10`, `10.50`, `10.500`, and `1e2` are valid. For the body: no body, `[]`, text that is not JSON, and the content type `text/plain`. An unknown property `foo` in a valid body returns 400 `invalid_request`.
 6. When two fields are not valid, the answer names the one that is earlier in the table of part 3: a book limit of 0 together with loan days of 0 returns `member_types.invalid_book_limit`.
 7. White space around the name is removed before it is checked and sent: `"  3-book member  "` is sent to Koha as `3-book member`.
 8. A name that a member type already has returns 409 `member_types.name_taken`, and nothing is sent to Koha after the read. The test names: the same name, the same name in another letter case, and the same name with spaces around it. A category of the type "Staff" with the same name does not count. A category without a name in Koha and with the code `GOLD` makes the name `gold` taken.
@@ -223,7 +223,7 @@ None.
 **Change**
 
 12. A valid request for an existing member type returns 204, and Koha receives `PUT /circulation_rules` with the context and exactly the seven rules. Koha then holds the seven values for the category, and a second identical request leaves them unchanged. `[K]`
-13. Each invalid field returns 400 with the code of its row, in the order of the table, and Koha is not called. The cases of behavior 5 apply to the five fields. A body that also holds `name` or `enrolmentFee` is valid, and those properties are ignored.
+13. Each invalid field returns 400 with the code of its row, in the order of the table, and Koha is not called. The cases of behavior 5 apply to the five fields. A body that also holds `name` or `enrolmentFee` returns 400 `invalid_request`, because the contract does not name them in this request.
 14. An id that no member type has returns 404 `member_types.not_found`, and the rules are not sent. The test names: an unknown code, the code of a category of the type "Staff", and a code that differs from an existing one only in letter case.
 15. Each failure answer of Koha gives the status of its row, as in behavior 10, for the read of the categories and for the rules.
 

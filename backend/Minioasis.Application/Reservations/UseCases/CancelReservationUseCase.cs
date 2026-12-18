@@ -50,7 +50,8 @@ public sealed class CancelReservationUseCase(
             return Failure(ReservationErrorDefinitions.NotFound);
         }
 
-        if (!ReservationRules.IsQueued(reservation))
+        // Rule 7: a reservation still waits in the queue when the library system gives it no status.
+        if (reservation.Status is not null)
         {
             return Failure(ReservationErrorDefinitions.ReadyForPickup);
         }

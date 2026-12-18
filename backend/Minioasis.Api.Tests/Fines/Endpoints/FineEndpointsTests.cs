@@ -74,12 +74,24 @@ public sealed class FineEndpointsTests
         var koha = new FakeFinesGateways { OwedCharges = [FakeFinesGateways.ChargeOf(153, 5m), FakeFinesGateways.ChargeOf(154, 2m, checkoutId: 5232)] };
         await using var factory = HostWith(koha);
 
-        using var response = await PayAsync(factory, """{"amount":5.00,"other":1}""");
+        using var response = await PayAsync(factory, """{"amount":5.00}""");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(5m, koha.PaidAmount);
         Assert.Equal([153], koha.PaidChargeIds);
         Assert.Equal(42, koha.LastPatronId!.Value);
+    }
+
+    [Fact]
+    public async Task Pay_fines_refuses_a_body_with_a_property_that_the_contract_does_not_name_without_calling_koha()
+    {
+        var koha = new FakeFinesGateways { OwedCharges = [FakeFinesGateways.ChargeOf(153, 5m)] };
+        await using var factory = HostWith(koha);
+
+        using var response = await PayAsync(factory, """{"amount":5.00,"other":1}""");
+
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Equal(0, koha.Calls);
     }
 
     [Theory]

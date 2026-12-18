@@ -76,7 +76,11 @@ public sealed class PlaceReservationUseCase(
         }
 
         var titleReservations = await reservations.ListTitleReservationsAsync(titleId, cancellationToken);
-        if (copies.Copies.Any(copy => ReservationRules.IsOnShelf(copy, titleReservations)))
+        // Rule 4: a copy is on the shelf when it can be lent, is not checked out, and no current reservation of the
+        // title names it.
+        if (copies.Copies.Any(copy => ReservationRules.CanBeLent(copy)
+            && !copy.CheckedOut
+            && !titleReservations.Any(reservation => reservation.ItemId == copy.ItemId.Value)))
         {
             return Failure(ReservationErrorDefinitions.CopyOnShelf);
         }
