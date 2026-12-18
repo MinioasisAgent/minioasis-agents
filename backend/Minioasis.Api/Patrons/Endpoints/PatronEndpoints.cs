@@ -54,12 +54,31 @@ internal static class PatronEndpoints
 
     private static async Task<IResult> UpdatePatronAsync(
         string id,
-        AddPatronRequest fields,
+        PatronUpdateRequestBody body,
         UpdatePatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken) =>
-        mapper.MapNoContent(await useCase.ExecuteAsync(new UpdatePatronRequest(id, fields), cancellationToken), context);
+        CancellationToken cancellationToken)
+    {
+        var fields = new AddPatronRequest
+        {
+            FirstName = body.FirstName,
+            LastName = body.LastName,
+            ChineseName = body.ChineseName,
+            Gender = body.Gender,
+            Ic = body.Ic,
+            Mobile = body.Mobile,
+            Email = body.Email,
+            AddressLine1 = body.AddressLine1,
+            AddressLine2 = body.AddressLine2,
+            City = body.City,
+            State = body.State,
+            Postcode = body.Postcode,
+            Country = body.Country,
+            Note = body.Note,
+        };
+        return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdatePatronRequest(id, fields), cancellationToken), context);
+    }
 
     private static async Task<IResult> TerminatePatronAsync(
         string id,
