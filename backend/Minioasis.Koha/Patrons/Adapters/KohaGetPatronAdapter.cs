@@ -38,9 +38,7 @@ internal sealed class KohaGetPatronAdapter(
     /// A 200 that is a JSON object whose <c>patron_id</c> is the requested number and whose <c>expired</c> is a boolean
     /// is the patron. <c>expired</c> is passed on as Koha reports it and never computed from the expiry date (brief 017,
     /// rule 1); without it the answer is an invalid response, as in the search of brief 006, because the page cannot
-    /// show the status. A 404 is "not found" only when its <c>error_code</c> is <c>not_found</c>. When a property name
-    /// or a string value that this read meets cannot be read, the answer is an invalid response, and not a field that
-    /// is <c>null</c>: <c>null</c> would show staff a dash for text that Koha holds.
+    /// show the status. A 404 is "not found" only when its <c>error_code</c> is <c>not_found</c>.
     /// </summary>
     public async Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
@@ -59,34 +57,25 @@ internal sealed class KohaGetPatronAdapter(
         }
 
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        try
+        if (status == 200
+            && answer?.RootElement is { ValueKind: JsonValueKind.Object } patron
+            && patron.TryGetProperty("patron_id", out var idProperty)
+            && idProperty.ValueKind == JsonValueKind.Number
+            && idProperty.TryGetInt32(out var number)
+            && number == patronId.Value
+            && patron.TryGetProperty("expired", out var expired)
+            && expired.ValueKind is (JsonValueKind.True or JsonValueKind.False))
         {
-            if (status == 200
-                && answer?.RootElement is { ValueKind: JsonValueKind.Object } patron
-                && patron.TryGetProperty("patron_id", out var idProperty)
-                && idProperty.ValueKind == JsonValueKind.Number
-                && idProperty.TryGetInt32(out var number)
-                && number == patronId.Value
-                && patron.TryGetProperty("expired", out var expired)
-                && expired.ValueKind is (JsonValueKind.True or JsonValueKind.False))
-            {
-                return ToPatron(patron, patronId, expired.GetBoolean());
-            }
-
-            if (status == 404
-                && answer?.RootElement is { ValueKind: JsonValueKind.Object } error
-                && error.TryGetProperty("error_code", out var code)
-                && code.ValueKind == JsonValueKind.String
-                && code.ValueEquals("not_found"))
-            {
-                return null;
-            }
+            return ToPatron(patron, patronId, expired.GetBoolean());
         }
-        catch (InvalidOperationException)
+
+        if (status == 404
+            && answer?.RootElement is { ValueKind: JsonValueKind.Object } error
+            && error.TryGetProperty("error_code", out var code)
+            && code.ValueKind == JsonValueKind.String
+            && code.ValueEquals("not_found"))
         {
-            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
-            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. The catch covers only the
-            // reads of the parsed answer.
+            return null;
         }
 
         throw status == 200

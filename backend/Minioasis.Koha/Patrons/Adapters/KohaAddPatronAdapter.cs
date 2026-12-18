@@ -38,8 +38,8 @@ internal sealed class KohaAddPatronAdapter(
     /// Sends the fields of the mapping of brief 003, part 3, and no other: a property left <c>null</c> is not sent. The
     /// dates come from <paramref name="membership"/>, and no <c>statistics_1</c> is sent (brief 028, rules 1 and 3).
     /// A JSON object with a positive <c>patron_id</c>, a <c>cardnumber</c> that is not empty, and <c>firstname</c>
-    /// and <c>surname</c> as strings is the new patron. Only these fields are read. Any other answer, including one
-    /// whose property name or string value cannot be read, is an invalid response (brief 003, parts 3 and 8).
+    /// and <c>surname</c> as strings is the new patron. Only these fields are read. Any other answer is an invalid
+    /// response (brief 003, parts 3 and 8).
     /// </summary>
     public async Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
@@ -83,25 +83,16 @@ internal sealed class KohaAddPatronAdapter(
             throw KohaFailures.Status(logger, AddPatron, exception.StatusCode, ErrorCodeOf(exception));
         }
 
-        try
+        if (answer is JsonElement { ValueKind: JsonValueKind.Object } created
+            && created.TryGetProperty("patron_id", out var idProperty)
+            && idProperty.ValueKind == JsonValueKind.Number
+            && idProperty.TryGetInt32(out var number)
+            && PatronId.TryCreate(number, out var patronId)
+            && String(created, "cardnumber") is { Length: > 0 } cardNumber
+            && String(created, "firstname") is { } firstName
+            && String(created, "surname") is { } lastName)
         {
-            if (answer is JsonElement { ValueKind: JsonValueKind.Object } created
-                && created.TryGetProperty("patron_id", out var idProperty)
-                && idProperty.ValueKind == JsonValueKind.Number
-                && idProperty.TryGetInt32(out var number)
-                && PatronId.TryCreate(number, out var patronId)
-                && String(created, "cardnumber") is { Length: > 0 } cardNumber
-                && String(created, "firstname") is { } firstName
-                && String(created, "surname") is { } lastName)
-            {
-                return AddPatronGatewayResult.Added(new AddedPatron(patronId, cardNumber, firstName, lastName));
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
-            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. Koha's answer then cannot
-            // be used. The catch covers only the reads of the parsed answer.
+            return AddPatronGatewayResult.Added(new AddedPatron(patronId, cardNumber, firstName, lastName));
         }
 
         throw KohaFailures.InvalidAnswer(logger, AddPatron, 201);

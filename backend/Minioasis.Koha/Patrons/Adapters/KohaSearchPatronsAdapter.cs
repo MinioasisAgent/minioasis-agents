@@ -206,7 +206,7 @@ internal sealed class KohaSearchPatronsAdapter(
     /// <summary>
     /// A JSON array of patrons, each with a <c>patron_id</c> above 0, a <c>category_id</c> that is a string that is not
     /// empty, a boolean <c>expired</c>, and an <c>account_balance</c> that is a number or <c>null</c>, which is 0. The gender is read as <see cref="KohaPatronJson.Gender"/> does. Every
-    /// other field is passed on when it is a string that is not empty and as <c>null</c> otherwise. Anything else, or a string that cannot be read, is an invalid response (<c>null</c>).
+    /// other field is passed on when it is a string that is not empty and as <c>null</c> otherwise. Anything else is an invalid response (<c>null</c>).
     /// </summary>
     private static List<FoundPatron>? ReadPatrons(JsonDocument? document)
     {
@@ -215,51 +215,42 @@ internal sealed class KohaSearchPatronsAdapter(
             return null;
         }
 
-        try
+        var patrons = new List<FoundPatron>();
+        foreach (var patron in array.EnumerateArray())
         {
-            var patrons = new List<FoundPatron>();
-            foreach (var patron in array.EnumerateArray())
+            if (patron.ValueKind != JsonValueKind.Object
+                || !patron.TryGetProperty("patron_id", out var patronId)
+                || patronId.ValueKind != JsonValueKind.Number
+                || !patronId.TryGetInt32(out var number)
+                || number <= 0
+                || KohaPatronJson.Text(patron, "category_id") is not { } categoryCode
+                || !patron.TryGetProperty("expired", out var expired)
+                || expired.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                || !patron.TryGetProperty(AccountBalance, out var balance)
+                || balance.ValueKind is not (JsonValueKind.Null or JsonValueKind.Number)
+                || (balance.ValueKind == JsonValueKind.Number && !balance.TryGetDecimal(out _)))
             {
-                if (patron.ValueKind != JsonValueKind.Object
-                    || !patron.TryGetProperty("patron_id", out var patronId)
-                    || patronId.ValueKind != JsonValueKind.Number
-                    || !patronId.TryGetInt32(out var number)
-                    || number <= 0
-                    || KohaPatronJson.Text(patron, "category_id") is not { } categoryCode
-                    || !patron.TryGetProperty("expired", out var expired)
-                    || expired.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
-                    || !patron.TryGetProperty(AccountBalance, out var balance)
-                    || balance.ValueKind is not (JsonValueKind.Null or JsonValueKind.Number)
-                    || (balance.ValueKind == JsonValueKind.Number && !balance.TryGetDecimal(out _)))
-                {
-                    return null;
-                }
-
-                patrons.Add(new FoundPatron(
-                    number.ToString(CultureInfo.InvariantCulture),
-                    CardNumber: KohaPatronJson.Text(patron, "cardnumber"),
-                    FirstName: KohaPatronJson.Text(patron, "firstname"),
-                    LastName: KohaPatronJson.Text(patron, "surname"),
-                    ChineseName: KohaPatronJson.Text(patron, "other_name"),
-                    Ic: KohaPatronJson.Ic(patron),
-                    Mobile: KohaPatronJson.Text(patron, "phone"),
-                    CategoryCode: categoryCode,
-                    Gender: KohaPatronJson.Gender(patron),
-                    DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
-                    ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
-                    Expired: expired.GetBoolean(),
-                    Note: KohaPatronJson.Text(patron, "staff_notes"),
-                    Terminated: KohaPatronJson.Termination(patron) is not null,
-                    Balance: balance.ValueKind == JsonValueKind.Number ? balance.GetDecimal() : 0m));
+                return null;
             }
 
-            return patrons;
+            patrons.Add(new FoundPatron(
+                number.ToString(CultureInfo.InvariantCulture),
+                CardNumber: KohaPatronJson.Text(patron, "cardnumber"),
+                FirstName: KohaPatronJson.Text(patron, "firstname"),
+                LastName: KohaPatronJson.Text(patron, "surname"),
+                ChineseName: KohaPatronJson.Text(patron, "other_name"),
+                Ic: KohaPatronJson.Ic(patron),
+                Mobile: KohaPatronJson.Text(patron, "phone"),
+                CategoryCode: categoryCode,
+                Gender: KohaPatronJson.Gender(patron),
+                DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
+                ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
+                Expired: expired.GetBoolean(),
+                Note: KohaPatronJson.Text(patron, "staff_notes"),
+                Terminated: KohaPatronJson.Termination(patron) is not null,
+                Balance: balance.ValueKind == JsonValueKind.Number ? balance.GetDecimal() : 0m));
         }
-        catch (InvalidOperationException)
-        {
-            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
-            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8.
-            return null;
-        }
+
+        return patrons;
     }
 }
