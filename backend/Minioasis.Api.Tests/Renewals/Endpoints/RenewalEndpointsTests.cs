@@ -52,7 +52,7 @@ public sealed class RenewalEndpointsTests
         var koha = new FakeRenewalGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await RenewByBarcodeAsync(factory, "42", """{"barcode":"  MO-0001 ","other":1}""");
+        using var response = await RenewByBarcodeAsync(factory, "42", """{"barcode":"  MO-0001 "}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));

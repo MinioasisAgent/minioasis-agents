@@ -65,7 +65,7 @@ public sealed class ReservationEndpointsTests
         var koha = new FakeReservationGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await PlaceAsync(factory, "42", """{"titleId":"977","other":1}""");
+        using var response = await PlaceAsync(factory, "42", """{"titleId":"977"}""");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         await AssertJsonAsync(

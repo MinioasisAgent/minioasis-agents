@@ -50,7 +50,7 @@ internal static class ReturnEndpoints
                 "Application failure {ErrorCode} in {Route}: the book with barcode {Barcode} is returned, and " +
                     "Koha did not set it aside for its reservation ({KohaCause}). TraceId: {TraceId}",
                 ReturnErrorDefinitions.ReservationNotSetAside.Code,
-                ProblemResponseFactory.RouteOf(context.GetEndpoint()),
+                context.GetEndpoint()?.DisplayName,
                 result.Value.Barcode,
                 reservation.Cause,
                 traceId);

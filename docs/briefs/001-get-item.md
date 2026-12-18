@@ -61,7 +61,7 @@ Every error is Problem Details (`ER-005`): content type `application/problem+jso
 
 | Name | Value |
 | --- | --- |
-| `MINIOASIS_KOHA_BASE_URL` | The address of Koha: an absolute `https` URL without a path, query, or fragment, for example `https://koha.example.org`. `http` is accepted only when the host is exactly `localhost`, `127.0.0.1`, or `[::1]`. A user name or password in the URL is refused. A trailing `/` is accepted. Minioasis adds `/api/v1` itself. |
+| `MINIOASIS_KOHA_BASE_URL` | The address of Koha: an absolute `https` URL without a path, query, or fragment, for example `https://koha.example.org`. `http` is accepted only when the host is a loopback host, such as `localhost`, `127.0.0.1`, or `[::1]`. A user name or password in the URL is refused. A trailing `/` is accepted. Minioasis adds `/api/v1` itself. |
 | `MINIOASIS_KOHA_CLIENT_ID` | The client identifier of the Koha service account. |
 | `MINIOASIS_KOHA_CLIENT_SECRET` | Its secret. |
 

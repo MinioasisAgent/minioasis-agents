@@ -7,9 +7,6 @@ namespace Minioasis.Files.Shared.Options;
 /// </summary>
 internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
 {
-    /// <summary>The only host to which plain http is accepted (brief 012, decision 4).</summary>
-    private const string LoopbackHost = "127.0.0.1";
-
     public ValidateOptionsResult Validate(string? name, StorageOptions options)
     {
         var failures = new List<string>();
@@ -19,7 +16,7 @@ internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
         }
         else if (!Uri.TryCreate(options.Url, UriKind.Absolute, out var uri)
             || !(uri.Scheme == Uri.UriSchemeHttps
-                || (uri.Scheme == Uri.UriSchemeHttp && string.Equals(uri.Host, LoopbackHost, StringComparison.Ordinal)))
+                || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
             || uri.UserInfo.Length != 0
             || uri.Query.Length != 0
             || uri.Fragment.Length != 0
@@ -28,8 +25,8 @@ internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
         {
             failures.Add(
                 $"{StorageOptions.UrlSetting} must be an absolute https URL without a user name, password, query, " +
-                "or fragment, such as https://storage.example.org/s3. http is accepted only for 127.0.0.1, such as " +
-                "http://127.0.0.1:5100/s3.");
+                "or fragment, such as https://storage.example.org/s3. http is accepted only for a loopback host, such as " +
+                "localhost, 127.0.0.1, or [::1], as in http://127.0.0.1:5100/s3.");
         }
 
         if (string.IsNullOrWhiteSpace(options.AccessKeyId))

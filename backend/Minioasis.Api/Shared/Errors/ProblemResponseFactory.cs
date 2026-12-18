@@ -34,9 +34,6 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     /// <summary>The trace identifier that the response carries and the log repeats (ER-007).</summary>
     public static string TraceIdOf(HttpContext context) => Activity.Current?.Id ?? context.TraceIdentifier;
 
-    /// <summary>The route pattern of the endpoint, such as <c>/api/v1/items/{id}</c>, that the log names (ER-007).</summary>
-    public static string RouteOf(Endpoint? endpoint) => (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? "no route";
-
     /// <summary>
     /// The response for an error: its own text when the client can act on it, otherwise the masked response.
     /// </summary>
@@ -70,7 +67,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
         return Write(new ProblemResponse(
             error.Status,
             message.Title,
-            FillPlaceholders(message, NoValues),
+            FillPlaceholders(message, new Dictionary<string, string>()),
             error.Code,
             TraceIdOf(context)));
     }
@@ -87,7 +84,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     /// </summary>
     private static string FillPlaceholders(ErrorMessage message, IReadOnlyDictionary<string, string> values) =>
         Placeholder().Replace(message.Detail, match =>
-            values.TryGetValue(match.Groups[1].Value, out var value) || message.Defaults.TryGetValue(match.Groups[1].Value, out value)
+            values.TryGetValue(match.Groups[1].Value, out var value) || message.Placeholders.TryGetValue(match.Groups[1].Value, out value)
                 ? value
                 : throw new InvalidOperationException($"No value was supplied for the placeholder {match.Value}."));
 

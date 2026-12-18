@@ -35,21 +35,21 @@ public sealed class ErrorMessageCatalogTests
         var catalog = ErrorMessageCatalog.LoadEmbedded();
 
         Assert.Equal(
-            new ErrorMessage("Invalid item identifier", "The item identifier must be a valid positive identifier."),
-            catalog.Get("items.invalid_identifier"));
-        Assert.Equal(new ErrorMessage("Item not found", "No item was found with identifier {id}."), catalog.Get("items.not_found"));
-        Assert.Equal(new ErrorMessage("Not found", "The requested resource does not exist."), catalog.Get("not_found"));
+            ("Invalid item identifier", "The item identifier must be a valid positive identifier."),
+            TextOf(catalog.Get("items.invalid_identifier")));
+        Assert.Equal(("Item not found", "No item was found with identifier {id}."), TextOf(catalog.Get("items.not_found")));
+        Assert.Equal(("Not found", "The requested resource does not exist."), TextOf(catalog.Get("not_found")));
         Assert.Equal(
-            new ErrorMessage("Method not allowed", "This resource does not support the request method."),
-            catalog.Get("method_not_allowed"));
-        Assert.Equal(new ErrorMessage("Sign-in required", "Your sign-in could not be confirmed."), catalog.Get("unauthenticated"));
-        Assert.Equal(new ErrorMessage("Access denied", "This account may not use Minioasis."), catalog.Get("access_denied"));
+            ("Method not allowed", "This resource does not support the request method."),
+            TextOf(catalog.Get("method_not_allowed")));
+        Assert.Equal(("Sign-in required", "Your sign-in could not be confirmed."), TextOf(catalog.Get("unauthenticated")));
+        Assert.Equal(("Access denied", "This account may not use Minioasis."), TextOf(catalog.Get("access_denied")));
         Assert.Equal(
-            new ErrorMessage("Request refused", "This request did not come from Minioasis."),
-            catalog.Get("request_refused"));
+            ("Request refused", "This request did not come from Minioasis."),
+            TextOf(catalog.Get("request_refused")));
         Assert.Equal(
-            new ErrorMessage("Invalid request", "The request is not in the form that Minioasis expects."),
-            catalog.Get("invalid_request"));
+            ("Invalid request", "The request is not in the form that Minioasis expects."),
+            TextOf(catalog.Get("invalid_request")));
     }
 
     /// <summary>The titles and details of brief 003, part 3, as brief 028, part 3, changes them, word for word.</summary>
@@ -77,7 +77,7 @@ public sealed class ErrorMessageCatalogTests
     {
         var catalog = ErrorMessageCatalog.LoadEmbedded();
 
-        Assert.Equal(new ErrorMessage(title, detail), catalog.Get(code));
+        Assert.Equal((title, detail), TextOf(catalog.Get(code)));
     }
 
     /// <summary>The titles and details of brief 004, part 3, as brief 028, part 3, changes them, word for word.</summary>
@@ -102,7 +102,7 @@ public sealed class ErrorMessageCatalogTests
     {
         var catalog = ErrorMessageCatalog.LoadEmbedded();
 
-        Assert.Equal(new ErrorMessage(title, detail), catalog.Get(code));
+        Assert.Equal((title, detail), TextOf(catalog.Get(code)));
     }
 
 
@@ -137,7 +137,7 @@ public sealed class ErrorMessageCatalogTests
     {
         var catalog = ErrorMessageCatalog.LoadEmbedded();
 
-        Assert.Equal(new Dictionary<string, string> { ["reasons"] = "no reason given" }, catalog.Get("loans.refused").Defaults);
+        Assert.Equal(new Dictionary<string, string> { ["reasons"] = "no reason given" }, catalog.Get("loans.refused").Placeholders);
     }
 
     /// <summary>The titles and details of brief 008, part 3, word for word.</summary>
@@ -267,8 +267,10 @@ public sealed class ErrorMessageCatalogTests
     {
         var catalog = ErrorMessageCatalog.LoadEmbedded();
 
-        Assert.Equal(new ErrorMessage("Invalid search", "The first date must not be after the second."), catalog.Get(code));
+        Assert.Equal(("Invalid search", "The first date must not be after the second."), TextOf(catalog.Get(code)));
     }
+
+    private static (string Title, string Detail) TextOf(ErrorMessage message) => (message.Title, message.Detail);
 
     private static List<T> DeclaredIn<T>(IEnumerable<Type> types) =>
         types.SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))

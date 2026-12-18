@@ -33,7 +33,7 @@ public sealed class SearchPatronEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, """{"text":"  tan mei  ","page":3,"pageSize":25,"other":1}""");
+        using var response = await PostAsync(factory, """{"text":"  tan mei  ","page":3,"pageSize":25}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);

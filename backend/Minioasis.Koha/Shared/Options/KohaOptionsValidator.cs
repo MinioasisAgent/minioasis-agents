@@ -10,8 +10,6 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
     /// <summary>The length of Koha's <c>branches.branchcode</c> column (brief 003, part 3).</summary>
     private const int MaximumLibraryIdLength = 10;
 
-    private static readonly string[] LoopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
-
     public ValidateOptionsResult Validate(string? name, KohaOptions options)
     {
         var failures = new List<string>();
@@ -21,7 +19,7 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
         }
         else if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var uri)
             || !(uri.Scheme == Uri.UriSchemeHttps
-                || (uri.Scheme == Uri.UriSchemeHttp && LoopbackHosts.Contains(uri.Host, StringComparer.Ordinal)))
+                || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
             || uri.UserInfo.Length != 0
             || uri.AbsolutePath != "/"
             || uri.Query.Length != 0
@@ -31,8 +29,8 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
         {
             failures.Add(
                 $"{KohaOptions.BaseUrlSetting} must be an absolute https URL without a user name, password, path, " +
-                "query, or fragment, such as https://koha.example.org. http is accepted only for localhost, " +
-                "127.0.0.1, and [::1].");
+                "query, or fragment, such as https://koha.example.org. http is accepted only for a loopback host, " +
+                "such as localhost, 127.0.0.1, or [::1].");
         }
 
         if (string.IsNullOrWhiteSpace(options.ClientId))
