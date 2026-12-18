@@ -47,7 +47,7 @@ public sealed class AddCopyUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123") with
         {
-            Price = SubmittedNumber.Of(45.90m)
+            Price = 45.90m
         });
 
         Assert.Equal(45.90m, koha.SentCopy!.Price);
@@ -61,11 +61,10 @@ public sealed class AddCopyUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Copy("42", "B000123", sourceId: "8") with
         {
-            Price = SubmittedNumber.Of(1000000m)
+            Price = 1000000m
         });
 
         Assert.Equal("titles.invalid_price", result.Error!.Definition.Code);
-        Assert.Equal("titles.add_copy", result.Error.Operation);
         Assert.Empty(koha.Calls);
     }
 
@@ -102,26 +101,22 @@ public sealed class AddCopyUseCaseTests
     {
         var koha = new FakeTitleKoha();
 
-        var result = await AddAsync(koha, new AddCopyRequest(id) { IsMalformed = true });
+        var result = await AddAsync(koha, new AddCopyRequest(id));
 
         Assert.Equal("titles.invalid_identifier", result.Error?.Definition.Code);
         Assert.Empty(koha.Calls);
     }
 
     [Theory]
-    [InlineData(true, "B1", "titles.invalid_request")]
-    [InlineData(false, "", "titles.invalid_barcode")]
-    [InlineData(false, "123456789012345678901234567890123", "titles.invalid_barcode")]
-    public async Task Rule_013_6_an_invalid_body_is_refused_without_calling_koha(bool malformed, string barcode, string code)
+    [InlineData("")]
+    [InlineData("123456789012345678901234567890123")]
+    public async Task Rule_013_6_an_invalid_body_is_refused_without_calling_koha(string barcode)
     {
         var koha = new FakeTitleKoha();
 
-        var result = await AddAsync(koha, TitleRequests.Copy("42", barcode) with
-        {
-            IsMalformed = malformed
-        });
+        var result = await AddAsync(koha, TitleRequests.Copy("42", barcode));
 
-        Assert.Equal(code, result.Error?.Definition.Code);
+        Assert.Equal("titles.invalid_barcode", result.Error?.Definition.Code);
         Assert.Empty(koha.Calls);
     }
 

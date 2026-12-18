@@ -25,8 +25,6 @@ public sealed class AddTitleUseCase(
         AddTitleRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!NewTitle.TryCreate(request, out var title, out var invalid))
         {
             return Failure(invalid);
@@ -59,5 +57,5 @@ public sealed class AddTitleUseCase(
 
     private static ApplicationResult<TitleCreatedResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleCreatedResponse>.Failure(
-            new ApplicationError(definition, TitleOperationNames.Add, TitleRules.NoMetadata));
+            new ApplicationError(definition, TitleRules.NoMetadata));
 }

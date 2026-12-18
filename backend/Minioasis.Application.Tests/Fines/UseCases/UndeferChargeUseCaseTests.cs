@@ -29,7 +29,7 @@ public sealed class UndeferChargeUseCaseTests
 
         var result = await UndeferAsync(new FakePatronAccountGateway(), marks, "42", "153", [new(8, 154)]);
 
-        AssertError(result, FineErrorDefinitions.NotDeferred, FineOperationNames.Undefer);
+        AssertError(result, FineErrorDefinitions.NotDeferred);
         Assert.Empty(marks.Writes);
     }
 
@@ -41,7 +41,7 @@ public sealed class UndeferChargeUseCaseTests
 
         var result = await UndeferAsync(account, marks, "42", "153", [new(7, 153)]);
 
-        AssertError(result, FineErrorDefinitions.NotDeferred, FineOperationNames.Undefer);
+        AssertError(result, FineErrorDefinitions.NotDeferred);
         Assert.Empty(marks.Writes);
     }
 

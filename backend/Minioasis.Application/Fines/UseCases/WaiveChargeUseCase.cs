@@ -27,8 +27,6 @@ public sealed class WaiveChargeUseCase(
         WaiveChargeRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -78,5 +76,5 @@ public sealed class WaiveChargeUseCase(
         ApplicationErrorDefinition definition,
         PatronId? patronId = null,
         string? amount = null) =>
-        FinesFailure.Of<FinesRecordedResponse>(definition, FineOperationNames.Waive, patronId, amount);
+        FinesFailure.Of<FinesRecordedResponse>(definition, patronId, amount);
 }

@@ -45,8 +45,6 @@ internal sealed class KohaGetTitleAdapter(
 
     public async Task<TitleWithCopies?> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-
         var biblio = "biblios/" + titleId.Value.ToString(CultureInfo.InvariantCulture);
         StoredTitle title;
         var (status, answer) = await GetAsync(biblio, KohaMarcTitleRecord.MediaType, embed: null, cancellationToken);

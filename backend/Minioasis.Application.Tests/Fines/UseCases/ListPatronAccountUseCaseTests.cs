@@ -131,7 +131,6 @@ public sealed class ListPatronAccountUseCaseTests
             .ExecuteAsync(new ListPatronCreditsRequest("42", "1", "20"), TestContext.Current.CancellationToken);
 
         Assert.Equal(PatronErrorDefinitions.NotFound, result.Error!.Definition);
-        Assert.Equal(FineOperationNames.ListCredits, result.Error.Operation);
         Assert.Empty(account.Calls);
     }
 

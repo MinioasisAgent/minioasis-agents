@@ -2,6 +2,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Errors;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Renewals.TestDoubles;
@@ -39,7 +40,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("42", barcode);
 
-        AssertError(result, RenewalErrorDefinitions.InvalidBarcode, "renewals.renew_by_barcode");
+        AssertError(result, RenewalErrorDefinitions.InvalidBarcode);
         Assert.Equal(0, koha.Calls);
     }
 
@@ -50,7 +51,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("42", null);
 
-        AssertError(result, RenewalErrorDefinitions.InvalidRequest, "renewals.renew_by_barcode");
+        AssertError(result, RequestErrorDefinitions.InvalidRequest);
         Assert.Equal(0, koha.Calls);
     }
 
@@ -61,7 +62,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("77", "MO-0001");
 
-        AssertError(result, PatronErrorDefinitions.NotFound, "renewals.renew_by_barcode");
+        AssertError(result, PatronErrorDefinitions.NotFound);
         Assert.Equal("77", result.Error!.Metadata["id"]);
         Assert.Equal(1, koha.Calls);
     }
@@ -73,7 +74,7 @@ public sealed class RenewLoanByBarcodeUseCaseTests
 
         var result = await koha.RenewByBarcodeAsync("42", " MO-9999 ");
 
-        AssertError(result, RenewalErrorDefinitions.BookNotFound, "renewals.renew_by_barcode");
+        AssertError(result, RenewalErrorDefinitions.BookNotFound);
         Assert.Equal("MO-9999", result.Error!.Metadata["barcode"]);
         Assert.Equal(0, koha.Loans.Calls);
         Assert.Equal(0, koha.Renewal.Calls);

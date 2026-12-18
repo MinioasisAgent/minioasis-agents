@@ -25,11 +25,9 @@ public sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IUseCase<Ret
 
     public async Task<ApplicationResult<BookReturnResponse>> ExecuteAsync(ReturnBookRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (request.Barcode is null)
         {
-            return Failure(ReturnErrorDefinitions.InvalidRequest, NoMetadata);
+            return Failure(RequestErrorDefinitions.InvalidRequest, NoMetadata);
         }
 
         if (!Barcode.TryCreate(request.Barcode, out var barcode))
@@ -78,5 +76,5 @@ public sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IUseCase<Ret
     private static ApplicationResult<BookReturnResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<BookReturnResponse>.Failure(new ApplicationError(definition, ReturnOperationNames.Return, metadata));
+        ApplicationResult<BookReturnResponse>.Failure(new ApplicationError(definition, metadata));
 }

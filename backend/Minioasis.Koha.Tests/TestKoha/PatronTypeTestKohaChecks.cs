@@ -31,7 +31,7 @@ public sealed class PatronTypeTestKohaChecks
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(60);
 
     /// <summary>The rules of <c>SPIKE</c> that <c>koha-config.md</c> records.</summary>
-    private static readonly SetPatronTypeLimitsRequest Recorded = new(Category, "3", "21", "2", "14", "0.5", "5", "3");
+    private static readonly SetPatronTypeLimitsRequest Recorded = new(Category, 3, 21, 2, 14, 0.5m, 5, 3);
 
     private readonly TestKohaSettings? settings = TestKohaSettings.FromEnvironment();
 
@@ -41,7 +41,7 @@ public sealed class PatronTypeTestKohaChecks
         using var host = new TestKohaHost(Settings());
         using var client = host.CreateApiClient();
         // Brief 028, rule 6: the fine per day stays as koha-config.md records it.
-        var changed = new SetPatronTypeLimitsRequest(Category, "4", "7", "1", "5", "0.5", "2", "4");
+        var changed = new SetPatronTypeLimitsRequest(Category, 4, 7, 1, 5, 0.5m, 2, 4);
 
         try
         {
@@ -85,7 +85,7 @@ public sealed class PatronTypeTestKohaChecks
         var before = await StoredRuleAsync(client);
         Assert.Equal("0.5", Normalized(Text(before, "fine")));
 
-        var refused = await RecordAsync(host, () => SetAsync(host, Recorded with { FinePerDay = "1.25" }));
+        var refused = await RecordAsync(host, () => SetAsync(host, Recorded with { FinePerDay = 1.25m }));
 
         Assert.Equal("patron_types.fine_fixed", refused.Result.Error?.Definition.Code);
         Assert.Equal(["GET", "GET"], refused.Exchanges.Select(exchange => exchange.Method.Method));

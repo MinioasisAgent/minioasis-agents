@@ -20,15 +20,10 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// </remarks>
 public sealed class DeletePatronPortraitUseCase(IImageStorageGateway<PatronId> gateway) : IUseCase<DeletePatronPortraitRequest, PatronPortraitChangedResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "portraits.delete";
-
     public async Task<ApplicationResult<PatronPortraitChangedResponse>> ExecuteAsync(
         DeletePatronPortraitRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PortraitErrorDefinitions.InvalidIdentifier);
@@ -49,5 +44,5 @@ public sealed class DeletePatronPortraitUseCase(IImageStorageGateway<PatronId> g
 
     private static ApplicationResult<PatronPortraitChangedResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<PatronPortraitChangedResponse>.Failure(
-            new ApplicationError(definition, Operation, PortraitFailures.NoMetadata));
+            new ApplicationError(definition, PortraitFailures.NoMetadata));
 }

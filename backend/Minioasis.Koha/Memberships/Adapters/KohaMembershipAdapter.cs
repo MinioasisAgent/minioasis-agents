@@ -43,8 +43,6 @@ internal sealed class KohaMembershipAdapter(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         using var exchange = await SendAsync(HttpMethod.Get, $"patrons/{patronId}", body: null, cancellationToken, embedAttributes: true);
         switch (exchange.Status)
         {
@@ -64,8 +62,6 @@ internal sealed class KohaMembershipAdapter(
         decimal amount,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         var body = new JsonObject
         {
             ["amount"] = amount,
@@ -94,9 +90,6 @@ internal sealed class KohaMembershipAdapter(
         DateOnly from,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentException.ThrowIfNullOrEmpty(patronTypeId);
-
         var body = new JsonObject
         {
             ["type"] = KohaPatronAttributeTypes.NextType,
@@ -115,10 +108,6 @@ internal sealed class KohaMembershipAdapter(
         MembershipUpdate update,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(stored);
-        ArgumentNullException.ThrowIfNull(update);
-
         var body = new JsonObject
         {
             ["surname"] = stored.Surname,
@@ -146,8 +135,6 @@ internal sealed class KohaMembershipAdapter(
 
     public async Task RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         using var exchange = await SendAsync(
             HttpMethod.Delete,
             $"patrons/{patronId}/extended_attributes/{attributeId.ToString(CultureInfo.InvariantCulture)}",
@@ -167,9 +154,6 @@ internal sealed class KohaMembershipAdapter(
         decimal amount,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(chargeId);
-
         var body = new JsonObject
         {
             ["credit_type"] = "PAYMENT",

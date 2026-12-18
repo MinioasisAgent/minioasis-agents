@@ -20,8 +20,6 @@ public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) 
         ListRecentReturnsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!ListPage.TryParse(request.Page, request.PageSize, out var page))
         {
             return Failure(ReturnErrorDefinitions.InvalidPage);
@@ -43,5 +41,5 @@ public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) 
 
     private static ApplicationResult<RecentReturnsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<RecentReturnsResponse>.Failure(
-            new ApplicationError(definition, ReturnOperationNames.List, new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

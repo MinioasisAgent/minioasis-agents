@@ -81,7 +81,7 @@ public sealed class ErrorResponseTests
         Assert.Equal(LogLevel.Error, entry.Level);
         Assert.Same(failure, entry.Exception);
         Assert.Equal(code, entry.Values["ErrorCode"]);
-        Assert.Equal("/api/v1/items/{id}", entry.Values["Operation"]);
+        Assert.Equal("/api/v1/items/{id}", entry.Values["Route"]);
         Assert.Equal(traceId, entry.Values["TraceId"]);
     }
 

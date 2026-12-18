@@ -15,7 +15,6 @@ public sealed class KohaFailedException : Exception
     public KohaFailedException(ApplicationErrorDefinition failure, string message, Exception? innerException = null)
         : base(message, innerException)
     {
-        ArgumentNullException.ThrowIfNull(failure);
         if (failure != KohaErrorDefinitions.AuthenticationFailed
             && failure != KohaErrorDefinitions.InvalidResponse
             && failure != KohaErrorDefinitions.Unavailable)

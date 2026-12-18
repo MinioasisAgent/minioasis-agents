@@ -23,8 +23,6 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
         ListPatronCreditsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -55,5 +53,5 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
     }
 
     private static ApplicationResult<CreditPageResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        FinesFailure.Of<CreditPageResponse>(definition, FineOperationNames.ListCredits, patronId);
+        FinesFailure.Of<CreditPageResponse>(definition, patronId);
 }

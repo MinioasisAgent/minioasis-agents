@@ -45,9 +45,6 @@ internal sealed class KohaAddPatronCategoryAdapter(
         NewPatronType patronType,
         CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(code);
-        ArgumentNullException.ThrowIfNull(patronType);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, CategoriesPath))
         {

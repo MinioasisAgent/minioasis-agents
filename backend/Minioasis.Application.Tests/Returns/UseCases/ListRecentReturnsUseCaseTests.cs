@@ -51,7 +51,6 @@ public sealed class ListRecentReturnsUseCaseTests
         var result = await ExecuteAsync(gateway, page, pageSize);
 
         Assert.Same(ReturnErrorDefinitions.InvalidPage, result.Error!.Definition);
-        Assert.Equal("returns.list", result.Error.Operation);
         Assert.Equal(0, gateway.Calls);
     }
 

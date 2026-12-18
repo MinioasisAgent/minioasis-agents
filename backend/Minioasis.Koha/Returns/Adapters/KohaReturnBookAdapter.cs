@@ -24,9 +24,9 @@ namespace Minioasis.Koha.Returns.Adapters;
 /// EX-010), and translates Koha's answer in <see cref="Translate"/> (rule 3; ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, for three reasons. The generated <c>addCheckin</c>
-/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes. The generated <c>Checkin</c> types the
-/// embedded objects as untyped. And the generated body would send every property with its default value, where rule 2
+/// The request is built here and not by a generated client, for three reasons. A generated <c>addCheckin</c>
+/// could not send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes. A generated <c>Checkin</c> would type
+/// the embedded objects as untyped. And a generated body would send every property with its default value, where rule 2
 /// allows only <c>external_id</c>. The path, the method, the header, and the fields come from <c>addCheckin</c> in
 /// <c>contracts/checkins.openapi.json</c> (EX-001). A log line may hold the barcode, and never a patron's name or card
 /// number (part 3, "Patron data").
@@ -45,8 +45,6 @@ internal sealed partial class KohaReturnBookAdapter(
 
     public async Task<ReturnBookGatewayResult> ReturnBookAsync(Barcode barcode, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(barcode);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         var body = new JsonObject { ["external_id"] = barcode.Value };
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, "checkins"))

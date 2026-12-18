@@ -74,7 +74,6 @@ public sealed class ListReadyReservationsUseCaseTests
         var result = await ExecuteAsync(gateway, page, pageSize);
 
         Assert.Equal("reservations.invalid_page", result.Error!.Definition.Code);
-        Assert.Equal("reservations.list_ready", result.Error.Operation);
         Assert.Equal(0, gateway.Calls);
     }
 

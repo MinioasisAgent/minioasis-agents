@@ -32,8 +32,6 @@ public sealed class PlaceReservationUseCase(
         PlaceReservationRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -41,7 +39,7 @@ public sealed class PlaceReservationUseCase(
 
         if (request.TitleId is null)
         {
-            return Failure(ReservationErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!TitleId.TryCreate(request.TitleId, out var titleId))
@@ -114,5 +112,5 @@ public sealed class PlaceReservationUseCase(
     private static ApplicationResult<PatronReservationResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronReservationResponse>.Failure(new ApplicationError(definition, ReservationOperationNames.Place, metadata));
+        ApplicationResult<PatronReservationResponse>.Failure(new ApplicationError(definition, metadata));
 }

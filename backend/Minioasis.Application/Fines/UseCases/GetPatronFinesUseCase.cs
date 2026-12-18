@@ -23,8 +23,6 @@ public sealed class GetPatronFinesUseCase(
         GetPatronFinesRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -46,5 +44,5 @@ public sealed class GetPatronFinesUseCase(
     }
 
     private static ApplicationResult<PatronFinesResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        FinesFailure.Of<PatronFinesResponse>(definition, FineOperationNames.Get, patronId);
+        FinesFailure.Of<PatronFinesResponse>(definition, patronId);
 }

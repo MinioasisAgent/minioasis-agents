@@ -5,7 +5,6 @@ using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Tests.Patrons.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -140,9 +139,9 @@ public sealed partial class KohaAddPatronAdapterTests
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Created()));
         var request = KohaPatrons.Valid() with
         {
-            FirstName = SubmittedField.Of("  Mei Ling  "),
-            Ic = SubmittedField.Of("s 1234567 a"),
-            Gender = SubmittedField.Of("male"),
+            FirstName = "  Mei Ling  ",
+            Ic = "s 1234567 a",
+            Gender = "male",
         };
 
         await AddAsync(host, KohaPatrons.NewPatron(request));

@@ -27,8 +27,6 @@ public sealed class UpdateCopyUseCase(
         UpdateCopyRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Fields.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
@@ -77,5 +75,5 @@ public sealed class UpdateCopyUseCase(
     private static ApplicationResult<CopyChangedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<CopyChangedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.UpdateCopy, metadata));
+        ApplicationResult<CopyChangedResponse>.Failure(new ApplicationError(definition, metadata));
 }

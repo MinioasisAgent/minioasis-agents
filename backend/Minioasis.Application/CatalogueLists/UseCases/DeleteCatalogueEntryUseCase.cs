@@ -24,38 +24,33 @@ public sealed class DeleteCatalogueEntryUseCase(
         DeleteCatalogueEntryRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!CatalogueEntryId.TryCreate(request.Id, out var entryId))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidIdentifier);
+            return Failure(CatalogueListErrorDefinitions.InvalidIdentifier);
         }
 
         var read = await reader.ReadCatalogueEntryAsync(entryId, cancellationToken);
         if (!CatalogueListRules.IsIn(read, request.List))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.NotFound);
+            return Failure(CatalogueListErrorDefinitions.NotFound);
         }
 
         if (await useFinder.FindCatalogueEntryUseAsync(request.List, entryId, cancellationToken))
         {
             return Failure(
-                request.List,
                 CatalogueListErrorDefinitions.InUse,
                 new Dictionary<string, string> { ["name"] = read.Name });
         }
 
         return await deleter.DeleteCatalogueEntryAsync(entryId, cancellationToken)
             ? ApplicationResult<CatalogueEntryDeletedResponse>.Success(new CatalogueEntryDeletedResponse(entryId.ToString()))
-            : Failure(request.List, CatalogueListErrorDefinitions.NotFound);
+            : Failure(CatalogueListErrorDefinitions.NotFound);
     }
 
     private static ApplicationResult<CatalogueEntryDeletedResponse> Failure(
-        CatalogueList list,
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string>? metadata = null) =>
         ApplicationResult<CatalogueEntryDeletedResponse>.Failure(new ApplicationError(
             definition,
-            CatalogueListOperationNames.Delete(list),
             metadata ?? new Dictionary<string, string>()));
 }

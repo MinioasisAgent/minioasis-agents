@@ -20,31 +20,28 @@ public sealed class DeferralChargeReader(FinesPatronReader patrons, IPatronAccou
     /// <summary>The checks without a call to Koha (400), then the patron and the charge (404).</summary>
     internal async Task<(Target? Target, ApplicationResult<FinesRecordedResponse>? Error)> ReadAsync(
         ChargeDeferralRequest request,
-        string operation,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
-            return (null, FinesFailure.Of<FinesRecordedResponse>(PatronErrorDefinitions.InvalidIdentifier, operation));
+            return (null, FinesFailure.Of<FinesRecordedResponse>(PatronErrorDefinitions.InvalidIdentifier));
         }
 
         if (!ChargeId.TryCreate(request.ChargeId, out var chargeId))
         {
-            return (null, FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.InvalidIdentifier, operation));
+            return (null, FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.InvalidIdentifier));
         }
 
         var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
         if (patronError is not null)
         {
-            return (null, FinesFailure.Of<FinesRecordedResponse>(patronError, operation, patronId));
+            return (null, FinesFailure.Of<FinesRecordedResponse>(patronError, patronId));
         }
 
         var charge = await accounts.ReadChargeAsync(patronId, chargeId, cancellationToken);
         if (charge is null)
         {
-            return (null, FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.ChargeNotFound, operation));
+            return (null, FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.ChargeNotFound));
         }
 
         return (new Target(patronId, chargeId, patron!, charge), null);

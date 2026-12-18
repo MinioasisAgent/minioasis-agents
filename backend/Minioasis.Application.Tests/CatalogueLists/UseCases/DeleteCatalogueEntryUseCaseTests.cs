@@ -26,13 +26,12 @@ public sealed class DeleteCatalogueEntryUseCaseTests
     }
 
     [Theory]
-    [InlineData(CatalogueList.Publishers, "catalogue_lists.delete_publisher")]
-    [InlineData(CatalogueList.Sources, "catalogue_lists.delete_source")]
-    [InlineData(CatalogueList.Series, "catalogue_lists.delete_series")]
-    [InlineData(CatalogueList.Tags, "catalogue_lists.delete_tag")]
+    [InlineData(CatalogueList.Publishers)]
+    [InlineData(CatalogueList.Sources)]
+    [InlineData(CatalogueList.Series)]
+    [InlineData(CatalogueList.Tags)]
     public async Task Brief_033_rule_3_an_entry_in_use_is_refused_with_its_name_in_koha_and_nothing_is_deleted(
-        CatalogueList list,
-        string operation)
+        CatalogueList list)
     {
         var koha = new FakeCatalogueListKoha
         {
@@ -43,7 +42,6 @@ public sealed class DeleteCatalogueEntryUseCaseTests
         var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(list, "12"));
 
         Assert.Equal("catalogue_lists.in_use", result.Error?.Definition.Code);
-        Assert.Equal(operation, result.Error?.Operation);
         Assert.Equal("現代詩叢", result.Error?.Metadata["name"]);
         Assert.Equal(["read 12", $"use {list} 12"], koha.Calls);
     }
@@ -62,7 +60,6 @@ public sealed class DeleteCatalogueEntryUseCaseTests
         var result = await DeleteAsync(koha, new DeleteCatalogueEntryRequest(CatalogueList.Publishers, id));
 
         Assert.Equal("catalogue_lists.invalid_identifier", result.Error?.Definition.Code);
-        Assert.Equal("catalogue_lists.delete_publisher", result.Error?.Operation);
         Assert.Empty(koha.Calls);
     }
 

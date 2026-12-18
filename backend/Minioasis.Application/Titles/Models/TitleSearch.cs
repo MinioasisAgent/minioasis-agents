@@ -35,8 +35,6 @@ public sealed class TitleSearch
     /// </summary>
     public static bool TryCreate(string text, [NotNullWhen(true)] out TitleSearch? search)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
         var trimmed = text.Trim();
         search = trimmed.Length <= MaximumLength ? new TitleSearch(trimmed) : null;
         return search is not null;

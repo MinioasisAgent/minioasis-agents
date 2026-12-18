@@ -35,8 +35,6 @@ public sealed class CheckOutBookUseCase(
 
     public async Task<ApplicationResult<LoanResponse>> ExecuteAsync(CheckOutBookRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -44,7 +42,7 @@ public sealed class CheckOutBookUseCase(
 
         if (request.Barcode is null)
         {
-            return Failure(LoanErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!Barcode.TryCreate(request.Barcode, out var barcode))
@@ -101,5 +99,5 @@ public sealed class CheckOutBookUseCase(
     private static ApplicationResult<LoanResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, LoanOperationNames.CheckOut, metadata));
+        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, metadata));
 }

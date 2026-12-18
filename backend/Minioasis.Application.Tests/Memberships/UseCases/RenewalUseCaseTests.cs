@@ -152,7 +152,6 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "GOLD", decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), expiryDate);
 
         Assert.Same(MembershipErrorDefinitions.Changed, result.Error!.Definition);
-        Assert.Equal("membership.renew", result.Error.Operation);
         Assert.Equal(0, gateway.Writes);
     }
 
@@ -184,7 +183,7 @@ public sealed class RenewalUseCaseTests
 
         Assert.Same(PatronErrorDefinitions.InvalidPatronType, unknown.Error!.Definition);
         Assert.Same(PatronErrorDefinitions.UnusableMembershipLength, unusable.Error!.Definition);
-        Assert.Same(MembershipErrorDefinitions.InvalidRequest, invalid.Error!.Definition);
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, invalid.Error!.Definition);
         Assert.Equal(0, gateway.Writes);
     }
 

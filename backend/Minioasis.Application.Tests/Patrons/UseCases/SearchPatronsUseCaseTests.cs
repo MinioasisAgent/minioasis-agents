@@ -3,6 +3,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
@@ -133,7 +134,6 @@ public sealed class SearchPatronsUseCaseTests
         var result = await ExecuteAsync(categories, search, "tan", page, pageSize);
 
         Assert.Same(PatronErrorDefinitions.InvalidPage, result.Error!.Definition);
-        Assert.Equal("patrons.search", result.Error.Operation);
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 
@@ -171,20 +171,19 @@ public sealed class SearchPatronsUseCaseTests
         var result = await ExecuteAsync(categories, search, text);
 
         Assert.Same(PatronErrorDefinitions.InvalidSearch, result.Error!.Definition);
-        Assert.Equal("patrons.search", result.Error.Operation);
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 
     [Fact]
-    public async Task Refuses_a_malformed_request_without_calling_koha()
+    public async Task Refuses_a_request_without_a_page_without_calling_koha()
     {
         var categories = new FakeListPatronCategoriesGateway(Categories);
         var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await new SearchPatronsUseCase(categories, search)
-            .ExecuteAsync(SearchPatronsRequest.Malformed, TestContext.Current.CancellationToken);
+            .ExecuteAsync(new SearchPatronsRequest("", 1, null), TestContext.Current.CancellationToken);
 
-        Assert.Same(PatronErrorDefinitions.InvalidRequest, result.Error!.Definition);
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, result.Error!.Definition);
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 
@@ -242,10 +241,10 @@ public sealed class SearchPatronsUseCaseTests
 
     public static TheoryData<string, string, PatronAdvancedSearchRequest, string> RefusedAdvancedSearches => new()
     {
-        { "advanced with a text", "tan", new PatronAdvancedSearchRequest { LastName = "Tan" }, "patrons.invalid_request" },
-        { "advanced, even empty, with a text", " tan ", new PatronAdvancedSearchRequest(), "patrons.invalid_request" },
-        { "a gender outside the contract", "", new PatronAdvancedSearchRequest { Gender = "other" }, "patrons.invalid_request" },
-        { "a date that is not YYYY-MM-DD", "", new PatronAdvancedSearchRequest { ExpiryDateTo = "2026-12-1" }, "patrons.invalid_request" },
+        { "advanced with a text", "tan", new PatronAdvancedSearchRequest { LastName = "Tan" }, "invalid_request" },
+        { "advanced, even empty, with a text", " tan ", new PatronAdvancedSearchRequest(), "invalid_request" },
+        { "a gender outside the contract", "", new PatronAdvancedSearchRequest { Gender = "other" }, "invalid_request" },
+        { "a date that is not YYYY-MM-DD", "", new PatronAdvancedSearchRequest { ExpiryDateTo = "2026-12-1" }, "invalid_request" },
         { "a text of 101 characters", "", new PatronAdvancedSearchRequest { Email = new string('a', 101) }, "patrons.invalid_search" },
         { "dates reversed", "", new PatronAdvancedSearchRequest { DateEnrolledFrom = "2026-12-02", DateEnrolledTo = "2026-12-01" }, "patrons.invalid_date_range" },
     };
@@ -263,7 +262,6 @@ public sealed class SearchPatronsUseCaseTests
             TestContext.Current.CancellationToken);
 
         Assert.True(code == result.Error?.Definition.Code, name);
-        Assert.Equal("patrons.search", result.Error!.Operation);
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 

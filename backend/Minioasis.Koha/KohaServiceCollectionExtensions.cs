@@ -42,9 +42,6 @@ public static class KohaServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddKohaIntegration(this IServiceCollection services, IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
-
         services.AddOptions<KohaOptions>()
             .Configure(options =>
             {

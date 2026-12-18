@@ -35,8 +35,6 @@ public sealed class ListPatronLoansUseCase(
         ListPatronLoansRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier, NoMetadata);
@@ -74,5 +72,5 @@ public sealed class ListPatronLoansUseCase(
     private static ApplicationResult<PatronLoansResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronLoansResponse>.Failure(new ApplicationError(definition, LoanOperationNames.List, metadata));
+        ApplicationResult<PatronLoansResponse>.Failure(new ApplicationError(definition, metadata));
 }

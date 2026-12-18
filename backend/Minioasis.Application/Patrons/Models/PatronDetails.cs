@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Minioasis.Application.Patrons.Models;
@@ -93,7 +92,6 @@ public sealed class PatronDetails
         [NotNullWhen(true)] out PatronDetails? details,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
-        ArgumentNullException.ThrowIfNull(request);
         error = Check(request, withPatronType: false, out details, out _);
         return error is null;
     }
@@ -111,11 +109,6 @@ public sealed class PatronDetails
     {
         details = null;
         patronTypeId = string.Empty;
-        if (request.IsMalformed)
-        {
-            return PatronErrorDefinitions.InvalidRequest;
-        }
-
         if (!TryRequiredText(request.FirstName, MaximumNameLength, out var firstName))
         {
             return PatronErrorDefinitions.InvalidFirstName;
@@ -192,26 +185,26 @@ public sealed class PatronDetails
     }
 
     /// <summary>A text of 1 to <paramref name="maximum"/> characters after the white space around it is removed.</summary>
-    private static bool TryRequiredText(SubmittedField field, int maximum, out string value)
+    private static bool TryRequiredText(string? text, int maximum, out string value)
     {
-        value = field.Text?.Trim() ?? string.Empty;
+        value = text?.Trim() ?? string.Empty;
         return value.Length >= 1 && value.Length <= maximum;
     }
 
     /// <summary>
     /// Absent (missing, null, or empty after the white space around it is removed), or a text of at most
-    /// <paramref name="maximum"/> characters. A value of the wrong type is never valid.
+    /// <paramref name="maximum"/> characters.
     /// </summary>
-    private static bool TryOptionalText(SubmittedField field, int maximum, out string? value)
+    private static bool TryOptionalText(string? text, int maximum, out string? value)
     {
-        var trimmed = field.Text?.Trim();
+        var trimmed = text?.Trim();
         value = string.IsNullOrEmpty(trimmed) ? null : trimmed;
-        return !field.IsWrongType && (value is null || value.Length <= maximum);
+        return value is null || value.Length <= maximum;
     }
 
-    private static bool TryGender(SubmittedField field, out PatronGender value)
+    private static bool TryGender(string? text, out PatronGender value)
     {
-        value = field.Text switch
+        value = text switch
         {
             "male" => PatronGender.Male,
             "female" => PatronGender.Female,
@@ -225,9 +218,9 @@ public sealed class PatronDetails
     /// The result must have 1 to 32 characters, each an ASCII letter or digit. Only ASCII letters are made upper case,
     /// so that no other character can become an ASCII letter, as the dotless i would.
     /// </summary>
-    private static bool TryIc(SubmittedField field, out string value)
+    private static bool TryIc(string? text, out string value)
     {
-        value = string.Concat((field.Text?.Trim() ?? string.Empty)
+        value = string.Concat((text?.Trim() ?? string.Empty)
             .Where(character => character is not (' ' or '-'))
             .Select(character => char.IsAsciiLetterLower(character) ? char.ToUpperInvariant(character) : character));
         return value.Length >= 1 && value.Length <= MaximumIcLength && value.All(char.IsAsciiLetterOrDigit);
@@ -237,9 +230,9 @@ public sealed class PatronDetails
     /// Absent, or at most 254 characters with no white space and exactly one @, which is neither the first nor the
     /// last character.
     /// </summary>
-    private static bool TryEmail(SubmittedField field, out string? value)
+    private static bool TryEmail(string? text, out string? value)
     {
-        if (!TryOptionalText(field, MaximumEmailLength, out value))
+        if (!TryOptionalText(text, MaximumEmailLength, out value))
         {
             return false;
         }

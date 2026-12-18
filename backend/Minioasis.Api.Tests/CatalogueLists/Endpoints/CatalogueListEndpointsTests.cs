@@ -43,10 +43,7 @@ public sealed class CatalogueListEndpointsTests
 
     public static TheoryData<string?, string?, string, string, string> InvalidSearches => new()
     {
-        { null, null, "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"text":"","page":1,"pageSize":20}""", "text/plain", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"page":1,"pageSize":20}""", "application/json", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"text":"","page":"1","pageSize":20}""", "application/json", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { """{"page":1,"pageSize":20}""", "application/json", "invalid_request", "Invalid request", "The request is not in the form that Minioasis expects." },
         { $$"""{"text":"{{new string('a', 101)}}","page":1,"pageSize":20}""", "application/json", "catalogue_lists.invalid_search", "Invalid search", "Type at most 100 characters." },
         { """{"text":"","page":0,"pageSize":20}""", "application/json", "catalogue_lists.invalid_page", "Invalid page", "The page must be at least 1, and the page size from 1 to 100." },
         { """{"text":"","page":1,"pageSize":101}""", "application/json", "catalogue_lists.invalid_page", "Invalid page", "The page must be at least 1, and the page size from 1 to 100." },
@@ -88,12 +85,8 @@ public sealed class CatalogueListEndpointsTests
 
     public static TheoryData<string?, string?, string, string, string> InvalidEntries => new()
     {
-        { null, null, "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"name":"A"}""", "text/plain", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """["A"]""", "application/json", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { "{}", "application/json", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"name":null}""", "application/json", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"name":5}""", "application/json", "catalogue_lists.invalid_request", "Invalid request", "The request must be a JSON object." },
+        { "{}", "application/json", "invalid_request", "Invalid request", "The request is not in the form that Minioasis expects." },
+        { """{"name":null}""", "application/json", "invalid_request", "Invalid request", "The request is not in the form that Minioasis expects." },
         { """{"name":"  "}""", "application/json", "catalogue_lists.invalid_name", "Invalid name", "The name must have from 1 to 255 characters." },
         { $$"""{"name":"{{new string('n', 256)}}"}""", "application/json", "catalogue_lists.invalid_name", "Invalid name", "The name must have from 1 to 255 characters." },
     };

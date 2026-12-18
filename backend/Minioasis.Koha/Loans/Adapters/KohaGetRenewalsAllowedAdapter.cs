@@ -31,8 +31,6 @@ internal sealed class KohaGetRenewalsAllowedAdapter(
 
     public async Task<int?> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(patronTypeCode);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

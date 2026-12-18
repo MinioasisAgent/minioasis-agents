@@ -129,7 +129,7 @@ public sealed class SearchTitlesUseCaseTests
 
     public static TheoryData<string?, int, int, string> InvalidRequests => new()
     {
-        { null, 1, 20, "titles.invalid_request" },
+        { null, 1, 20, "invalid_request" },
         { new string('a', 101), 1, 20, "titles.invalid_search" },
         { new string('a', 101), 0, 0, "titles.invalid_search" },
         { "tan", 0, 20, "titles.invalid_page" },
@@ -146,7 +146,7 @@ public sealed class SearchTitlesUseCaseTests
 
         var result = await ExecuteAsync(koha, text, page, pageSize);
 
-        Assert.Equal((code, TitleOperationNames.Search), (result.Error?.Definition.Code, result.Error?.Operation));
+        Assert.Equal(code, result.Error?.Definition.Code);
         Assert.Empty(koha.Calls);
     }
 
@@ -196,9 +196,9 @@ public sealed class SearchTitlesUseCaseTests
 
     public static TheoryData<string, string, TitleAdvancedSearchRequest, string> RefusedAdvancedSearches => new()
     {
-        { "advanced with a text", "prince", new TitleAdvancedSearchRequest { Title = "Prince" }, "titles.invalid_request" },
-        { "a copy status outside the contract", "", new TitleAdvancedSearchRequest { CopyStatus = "reserved" }, "titles.invalid_request" },
-        { "a date that is not YYYY-MM-DD", "", new TitleAdvancedSearchRequest { DateAddedFrom = "20261201" }, "titles.invalid_request" },
+        { "advanced with a text", "prince", new TitleAdvancedSearchRequest { Title = "Prince" }, "invalid_request" },
+        { "a copy status outside the contract", "", new TitleAdvancedSearchRequest { CopyStatus = "reserved" }, "invalid_request" },
+        { "a date that is not YYYY-MM-DD", "", new TitleAdvancedSearchRequest { DateAddedFrom = "20261201" }, "invalid_request" },
         { "a text of 101 characters", "", new TitleAdvancedSearchRequest { Publisher = new string('a', 101) }, "titles.invalid_search" },
         { "a tag of 101 characters", "", new TitleAdvancedSearchRequest { Tag = new string('a', 101) }, "titles.invalid_search" },
         { "dates reversed", "", new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-02", DateAddedTo = "2026-12-01" }, "titles.invalid_date_range" },
@@ -216,7 +216,6 @@ public sealed class SearchTitlesUseCaseTests
             TestContext.Current.CancellationToken);
 
         Assert.True(code == result.Error?.Definition.Code, name);
-        Assert.Equal("titles.search", result.Error!.Operation);
         Assert.Empty(koha.Calls);
     }
 

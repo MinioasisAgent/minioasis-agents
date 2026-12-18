@@ -27,8 +27,6 @@ public sealed class CancelReservationUseCase(
         CancelReservationRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -68,5 +66,5 @@ public sealed class CancelReservationUseCase(
     private static ApplicationResult<ReservationCancelledResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<ReservationCancelledResponse>.Failure(new ApplicationError(definition, ReservationOperationNames.Cancel, metadata));
+        ApplicationResult<ReservationCancelledResponse>.Failure(new ApplicationError(definition, metadata));
 }

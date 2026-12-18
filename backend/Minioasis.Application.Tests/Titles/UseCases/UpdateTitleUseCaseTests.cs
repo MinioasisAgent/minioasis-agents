@@ -1,5 +1,4 @@
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Shared.TestDoubles;
 using Minioasis.Application.Tests.Titles.TestDoubles;
@@ -87,26 +86,23 @@ public sealed class UpdateTitleUseCaseTests
     {
         var koha = new FakeTitleKoha();
 
-        var result = await UpdateAsync(koha, id, AddTitleRequest.Malformed);
+        var result = await UpdateAsync(koha, id, new AddTitleRequest());
 
         AssertError(result, "titles.invalid_identifier");
         Assert.Empty(koha.Calls);
     }
 
-    [Theory]
-    [InlineData(true, " ", "titles.invalid_request")]
-    [InlineData(false, " ", "titles.invalid_title")]
-    public async Task Rule_2_an_invalid_body_is_refused_without_calling_koha(bool malformed, string title, string code)
+    [Fact]
+    public async Task Rule_2_an_invalid_body_is_refused_without_calling_koha()
     {
         var koha = new FakeTitleKoha();
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Complete with
         {
-            IsMalformed = malformed,
-            Title = SubmittedField.Of(title)
+            Title = " "
         });
 
-        AssertError(result, code);
+        AssertError(result, "titles.invalid_title");
         Assert.Empty(koha.Calls);
     }
 
@@ -118,11 +114,11 @@ public sealed class UpdateTitleUseCaseTests
 
         var accepted = await UpdateAsync(kept, "42", TitleRequests.Minimal with
         {
-            MaterialTypeId = SubmittedField.Of("OLD")
+            MaterialTypeId = "OLD"
         });
         var refused = await UpdateAsync(other, "42", TitleRequests.Minimal with
         {
-            MaterialTypeId = SubmittedField.Of("NEW")
+            MaterialTypeId = "NEW"
         });
 
         Assert.True(accepted.IsSuccess, accepted.Error?.Definition.Code);
@@ -140,11 +136,11 @@ public sealed class UpdateTitleUseCaseTests
 
         var accepted = await UpdateAsync(kept, "42", TitleRequests.Minimal with
         {
-            LanguageIds = SubmittedTextList.Of(["san", "eng", "tib"])
+            LanguageIds = ["san", "eng", "tib"]
         });
         var refused = await UpdateAsync(other, "42", TitleRequests.Minimal with
         {
-            LanguageIds = SubmittedTextList.Of(["tib", "TIB"])
+            LanguageIds = ["tib", "TIB"]
         });
 
         Assert.True(accepted.IsSuccess, accepted.Error?.Definition.Code);
@@ -161,11 +157,11 @@ public sealed class UpdateTitleUseCaseTests
 
         var accepted = await UpdateAsync(kept, "42", TitleRequests.Minimal with
         {
-            Binding = SubmittedField.Of(" softcover ")
+            Binding = " softcover "
         });
         var refused = await UpdateAsync(other, "42", TitleRequests.Minimal with
         {
-            Binding = SubmittedField.Of("leather")
+            Binding = "leather"
         });
 
         Assert.True(accepted.IsSuccess, accepted.Error?.Definition.Code);
@@ -181,7 +177,7 @@ public sealed class UpdateTitleUseCaseTests
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            MaterialTypeId = SubmittedField.Of("OLD")
+            MaterialTypeId = "OLD"
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -195,7 +191,7 @@ public sealed class UpdateTitleUseCaseTests
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            LanguageIds = SubmittedTextList.Of(["tib"])
+            LanguageIds = ["tib"]
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -209,7 +205,7 @@ public sealed class UpdateTitleUseCaseTests
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            Binding = SubmittedField.Of("leather")
+            Binding = "leather"
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -244,9 +240,9 @@ public sealed class UpdateTitleUseCaseTests
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            PublisherId = SubmittedField.Of(" Old Press "),
-            SeriesId = SubmittedField.Of("Old Series"),
-            TagIds = SubmittedTextList.Of(["77", "Poetry"]),
+            PublisherId = " Old Press ",
+            SeriesId = "Old Series",
+            TagIds = ["77", "Poetry"],
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -265,9 +261,9 @@ public sealed class UpdateTitleUseCaseTests
 
         var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
         {
-            PublisherId = SubmittedField.Of("6"),
-            SeriesId = SubmittedField.Of("32"),
-            TagIds = SubmittedTextList.Of(["Poetry", "40"]),
+            PublisherId = "6",
+            SeriesId = "32",
+            TagIds = ["Poetry", "40"],
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -276,11 +272,11 @@ public sealed class UpdateTitleUseCaseTests
 
     public static TheoryData<string, AddTitleRequest, string> RefusedEntries => new()
     {
-        { "publisher neither an entry nor held", TitleRequests.Minimal with { PublisherId = SubmittedField.Of("New Press") }, "titles.invalid_publisher" },
-        { "held publisher in another letter case", TitleRequests.Minimal with { PublisherId = SubmittedField.Of("old press") }, "titles.invalid_publisher" },
-        { "series of another list", TitleRequests.Minimal with { SeriesId = SubmittedField.Of("5") }, "titles.invalid_series" },
-        { "tag neither an entry nor held", TitleRequests.Minimal with { TagIds = SubmittedTextList.Of(["Poetry", "Novels"]) }, "titles.invalid_tag" },
-        { "the publisher of the series place", TitleRequests.Minimal with { SeriesId = SubmittedField.Of("Old Press") }, "titles.invalid_series" },
+        { "publisher neither an entry nor held", TitleRequests.Minimal with { PublisherId = "New Press" }, "titles.invalid_publisher" },
+        { "held publisher in another letter case", TitleRequests.Minimal with { PublisherId = "old press" }, "titles.invalid_publisher" },
+        { "series of another list", TitleRequests.Minimal with { SeriesId = "5" }, "titles.invalid_series" },
+        { "tag neither an entry nor held", TitleRequests.Minimal with { TagIds = ["Poetry", "Novels"] }, "titles.invalid_tag" },
+        { "the publisher of the series place", TitleRequests.Minimal with { SeriesId = "Old Press" }, "titles.invalid_series" },
     };
 
     [Theory]
@@ -321,6 +317,5 @@ public sealed class UpdateTitleUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal("titles.update", result.Error.Operation);
     }
 }

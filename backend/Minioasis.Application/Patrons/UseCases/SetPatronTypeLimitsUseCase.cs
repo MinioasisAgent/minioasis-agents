@@ -26,8 +26,6 @@ public sealed class SetPatronTypeLimitsUseCase(
         SetPatronTypeLimitsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronTypeLimits.TryCreate(request, out var patronTypeLimits, out var invalidField))
         {
             return Failure(PatronTypeRules.ErrorOf(invalidField));
@@ -59,5 +57,5 @@ public sealed class SetPatronTypeLimitsUseCase(
 
     private static ApplicationResult<SetPatronTypeLimitsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<SetPatronTypeLimitsResponse>.Failure(
-            new ApplicationError(definition, PatronTypeOperationNames.SetLimits, NoMetadata));
+            new ApplicationError(definition, NoMetadata));
 }

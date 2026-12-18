@@ -30,7 +30,6 @@ public sealed class AddCopyGatewayResult
 
     public static AddCopyGatewayResult Added(StoredCopy copy)
     {
-        ArgumentNullException.ThrowIfNull(copy);
         return new AddCopyGatewayResult(AddCopyOutcome.Added, copy);
     }
 

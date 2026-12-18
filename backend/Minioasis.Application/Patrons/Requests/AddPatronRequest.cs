@@ -1,49 +1,84 @@
-using Minioasis.Application.Shared.Requests;
-
 namespace Minioasis.Application.Patrons.Requests;
 
 /// <summary>
-/// The input to add patron: the fields of the form as the client sent them, not yet validated. A request whose body
-/// could not be read as a JSON object is <see cref="Malformed"/>. An edit reads its body into the same fields and
-/// ignores <see cref="PatronTypeId"/> (brief 028, part 3).
+/// The input to add patron: the fields of the form as the client sent them, not yet validated. A field is
+/// <c>null</c> when it is missing or null. An edit reads its body into the same fields and ignores
+/// <see cref="PatronTypeId"/> (brief 028, part 3).
 /// </summary>
 public sealed record AddPatronRequest
 {
-    /// <summary>The body is not a JSON object, or its content type is not JSON.</summary>
-    public static AddPatronRequest Malformed { get; } = new() { IsMalformed = true };
-
-    public bool IsMalformed
+    public string? FirstName
     {
         get; init;
     }
 
-    public SubmittedField FirstName { get; init; } = SubmittedField.Absent;
+    public string? LastName
+    {
+        get; init;
+    }
 
-    public SubmittedField LastName { get; init; } = SubmittedField.Absent;
+    public string? ChineseName
+    {
+        get; init;
+    }
 
-    public SubmittedField ChineseName { get; init; } = SubmittedField.Absent;
+    public string? PatronTypeId
+    {
+        get; init;
+    }
 
-    public SubmittedField PatronTypeId { get; init; } = SubmittedField.Absent;
+    public string? Gender
+    {
+        get; init;
+    }
 
-    public SubmittedField Gender { get; init; } = SubmittedField.Absent;
+    public string? Ic
+    {
+        get; init;
+    }
 
-    public SubmittedField Ic { get; init; } = SubmittedField.Absent;
+    public string? Mobile
+    {
+        get; init;
+    }
 
-    public SubmittedField Mobile { get; init; } = SubmittedField.Absent;
+    public string? Email
+    {
+        get; init;
+    }
 
-    public SubmittedField Email { get; init; } = SubmittedField.Absent;
+    public string? AddressLine1
+    {
+        get; init;
+    }
 
-    public SubmittedField AddressLine1 { get; init; } = SubmittedField.Absent;
+    public string? AddressLine2
+    {
+        get; init;
+    }
 
-    public SubmittedField AddressLine2 { get; init; } = SubmittedField.Absent;
+    public string? City
+    {
+        get; init;
+    }
 
-    public SubmittedField City { get; init; } = SubmittedField.Absent;
+    public string? State
+    {
+        get; init;
+    }
 
-    public SubmittedField State { get; init; } = SubmittedField.Absent;
+    public string? Postcode
+    {
+        get; init;
+    }
 
-    public SubmittedField Postcode { get; init; } = SubmittedField.Absent;
+    public string? Country
+    {
+        get; init;
+    }
 
-    public SubmittedField Country { get; init; } = SubmittedField.Absent;
-
-    public SubmittedField Note { get; init; } = SubmittedField.Absent;
+    public string? Note
+    {
+        get; init;
+    }
 }

@@ -22,9 +22,6 @@ public sealed class LostLoanReader(IPatronAccountGateway accounts)
         IReadOnlyCollection<(int LoanId, decimal? Price)> loans,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(loans);
-
         if (loans.Count == 0)
         {
             return new HashSet<int>();

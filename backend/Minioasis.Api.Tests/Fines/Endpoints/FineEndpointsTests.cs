@@ -83,19 +83,16 @@ public sealed class FineEndpointsTests
     }
 
     [Theory]
-    [InlineData("""{"amount":"5.00"}""", "application/json")]
-    [InlineData("""[5]""", "application/json")]
-    [InlineData("""{"amount":5}""", "text/plain")]
-    [InlineData("""{"amount":1e400}""", "application/json")]
-    public async Task Pay_fines_refuses_a_body_without_a_number_amount_without_calling_koha(string body, string contentType)
+    [InlineData("""{}""", "application/json")]
+    [InlineData("""{"amount":null}""", "application/json")]
+    public async Task Pay_fines_refuses_a_body_without_an_amount_without_calling_koha(string body, string contentType)
     {
         var koha = new FakeFinesGateways();
         await using var factory = HostWith(koha);
 
         using var response = await PayAsync(factory, body, contentType);
 
-        await ProblemAssert.HasShapeAsync(
-            response, HttpStatusCode.BadRequest, "fines.invalid_request", "Invalid request", "The request must be a JSON object with the amount to pay.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.Equal(0, koha.Calls);
     }
 

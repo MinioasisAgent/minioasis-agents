@@ -41,14 +41,12 @@ public sealed class CheckOutBookGatewayResult
 
     public static CheckOutBookGatewayResult CheckedOut(CurrentLoan loan)
     {
-        ArgumentNullException.ThrowIfNull(loan);
         return new CheckOutBookGatewayResult(CheckOutBookOutcome.CheckedOut, loan, []);
     }
 
     /// <summary>A refusal for a reason that no other outcome names, with the reasons; they may be empty.</summary>
     public static CheckOutBookGatewayResult Refused(IReadOnlyList<string> reasons)
     {
-        ArgumentNullException.ThrowIfNull(reasons);
         return new CheckOutBookGatewayResult(CheckOutBookOutcome.Refused, null, reasons);
     }
 

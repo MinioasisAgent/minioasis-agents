@@ -203,7 +203,7 @@ public sealed class UpdateCopyUseCaseTests
                 copyId,
                 TitleRequests.Copy(id, barcode, shelfMark, source) with
                 {
-                    Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
+                    Price = price is { } value ? value : null,
                 }),
             TestContext.Current.CancellationToken);
 
@@ -211,6 +211,5 @@ public sealed class UpdateCopyUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal("titles.update_copy", result.Error.Operation);
     }
 }

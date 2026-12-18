@@ -26,13 +26,12 @@ public sealed class RenameCatalogueEntryUseCaseTests
     }
 
     [Theory]
-    [InlineData(CatalogueList.Publishers, "catalogue_lists.rename_publisher")]
-    [InlineData(CatalogueList.Sources, "catalogue_lists.rename_source")]
-    [InlineData(CatalogueList.Series, "catalogue_lists.rename_series")]
-    [InlineData(CatalogueList.Tags, "catalogue_lists.rename_tag")]
+    [InlineData(CatalogueList.Publishers)]
+    [InlineData(CatalogueList.Sources)]
+    [InlineData(CatalogueList.Series)]
+    [InlineData(CatalogueList.Tags)]
     public async Task Rule_2_a_name_that_another_entry_of_the_list_holds_in_any_letter_case_is_refused_and_nothing_is_written(
-        CatalogueList list,
-        string operation)
+        CatalogueList list)
     {
         var koha = new FakeCatalogueListKoha
         {
@@ -43,7 +42,6 @@ public sealed class RenameCatalogueEntryUseCaseTests
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(list, "12", " SUNRISE press "));
 
         Assert.Equal("catalogue_lists.name_in_use", result.Error?.Definition.Code);
-        Assert.Equal(operation, result.Error?.Operation);
         Assert.Equal("SUNRISE press", result.Error?.Metadata["name"]);
         Assert.Equal(["read 12", $"find {list} SUNRISE press"], koha.Calls);
     }
@@ -87,7 +85,7 @@ public sealed class RenameCatalogueEntryUseCaseTests
     }
 
     [Theory]
-    [InlineData("12", null, "catalogue_lists.invalid_request")]
+    [InlineData("12", null, "invalid_request")]
     [InlineData("12", "", "catalogue_lists.invalid_name")]
     [InlineData("12", " \t　", "catalogue_lists.invalid_name")]
     [InlineData("12", "256", "catalogue_lists.invalid_name")]
@@ -104,7 +102,6 @@ public sealed class RenameCatalogueEntryUseCaseTests
             new RenameCatalogueEntryRequest(CatalogueList.Series, id, name == "256" ? new string('n', 256) : name));
 
         Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("catalogue_lists.rename_series", result.Error?.Operation);
         Assert.Empty(koha.Calls);
     }
 

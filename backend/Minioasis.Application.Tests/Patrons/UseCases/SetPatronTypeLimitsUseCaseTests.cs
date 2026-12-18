@@ -53,7 +53,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(koha, Request("GOLD", values[0], values[1], values[2], values[3], values[4], values[5], values[6]));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Empty(koha.Calls);
     }
 
@@ -63,17 +62,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(Koha(), Request("GOLD", "0", "0", "2", "14", "0.5"));
 
         Assert.Equal("patron_types.invalid_book_limit", result.Error!.Definition.Code);
-    }
-
-    [Fact]
-    public async Task Behavior_004_13_answers_a_malformed_body_with_invalid_request_and_does_not_call_koha()
-    {
-        var koha = Koha();
-
-        var result = await ExecuteAsync(koha, SetPatronTypeLimitsRequest.Malformed("GOLD"));
-
-        Assert.Equal("patron_types.invalid_request", result.Error!.Definition.Code);
-        Assert.Empty(koha.Calls);
     }
 
     [Theory]
@@ -90,7 +78,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(koha, Request(id, "3", "21", "2", "14", "0.5"));
 
         Assert.Equal("patron_types.not_found", result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Equal(["categories"], koha.Calls);
     }
 
@@ -123,7 +110,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
 
         Assert.Equal("patron_types.fine_fixed", result.Error!.Definition.Code);
         Assert.Equal(ApplicationErrorCategory.Conflict, result.Error.Definition.Category);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Equal(["categories", "rules"], koha.Calls);
     }
 
@@ -185,5 +171,13 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         string? finePerDay,
         string? reservationsAllowed = "5",
         string? pickupDays = "3") =>
-        new(id, bookLimit, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays);
+        new(
+            id,
+            Numbers.Read(bookLimit),
+            Numbers.Read(loanDays),
+            Numbers.Read(renewals),
+            Numbers.Read(renewalDays),
+            Numbers.Read(finePerDay),
+            Numbers.Read(reservationsAllowed),
+            Numbers.Read(pickupDays));
 }

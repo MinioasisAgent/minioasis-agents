@@ -14,8 +14,6 @@ internal static class KohaJsonBody
     /// </summary>
     public static async Task<JsonDocument?> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(response);
-
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         try
         {

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Errors;
 using Xunit;
 
 namespace Minioasis.Api.Tests;
@@ -167,59 +166,5 @@ public sealed class StartupTests
             settings: new Dictionary<string, string?> { ["MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN"] = teamDomain });
 
         Assert.NotNull(factory.Server);
-    }
-
-    [Fact]
-    public async Task Refuses_to_start_when_the_error_registry_and_the_message_file_disagree()
-    {
-        await using var factory = new ApiTestHostFactory(services =>
-        {
-            services.RemoveAll<ApplicationErrorRegistry>();
-            services.AddSingleton(new ApplicationErrorRegistry(
-            [
-                .. ApplicationErrorRegistry.Default.Definitions,
-                new ApplicationErrorDefinition("things.not_found", ApplicationErrorCategory.NotFound),
-            ]));
-        });
-
-        var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
-
-        Assert.Contains("things.not_found", exception.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Behavior_003_17_refuses_to_start_when_a_conflict_definition_has_no_message()
-    {
-        await using var factory = new ApiTestHostFactory(services =>
-        {
-            services.RemoveAll<ApplicationErrorRegistry>();
-            services.AddSingleton(new ApplicationErrorRegistry(
-            [
-                .. ApplicationErrorRegistry.Default.Definitions,
-                new ApplicationErrorDefinition("things.taken", ApplicationErrorCategory.Conflict),
-            ]));
-        });
-
-        var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
-
-        Assert.Contains("things.taken", exception.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Refuses_to_start_when_application_defines_a_code_that_api_defines_as_an_error_of_http()
-    {
-        await using var factory = new ApiTestHostFactory(services =>
-        {
-            services.RemoveAll<ApplicationErrorRegistry>();
-            services.AddSingleton(new ApplicationErrorRegistry(
-            [
-                .. ApplicationErrorRegistry.Default.Definitions,
-                new ApplicationErrorDefinition("method_not_allowed", ApplicationErrorCategory.Validation),
-            ]));
-        });
-
-        var exception = Assert.ThrowsAny<Exception>(() => factory.Server);
-
-        Assert.Contains("method_not_allowed", exception.ToString(), StringComparison.Ordinal);
     }
 }

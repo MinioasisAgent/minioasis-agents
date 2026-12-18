@@ -25,28 +25,27 @@ public sealed class CopyLostStatusChange(ICopyLostGateway copies)
         string? id,
         string? copyIdText,
         bool lost,
-        string operation,
         CancellationToken cancellationToken)
     {
         if (!TitleId.TryCreate(id, out var titleId))
         {
-            return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata, operation);
+            return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
         }
 
         if (!ItemId.TryCreate(copyIdText, out var copyId))
         {
-            return Failure(TitleErrorDefinitions.InvalidCopyIdentifier, TitleRules.NoMetadata, operation);
+            return Failure(TitleErrorDefinitions.InvalidCopyIdentifier, TitleRules.NoMetadata);
         }
 
         var status = await copies.ReadCopyStatusAsync(titleId, copyId, cancellationToken);
         if (status is null)
         {
-            return Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId), operation);
+            return Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId));
         }
 
         if (status.Contains(CheckedOutStatus, StringComparer.Ordinal))
         {
-            return Failure(TitleErrorDefinitions.CopyOnLoan, TitleRules.NoMetadata, operation);
+            return Failure(TitleErrorDefinitions.CopyOnLoan, TitleRules.NoMetadata);
         }
 
         if (status.Contains(LostStatus, StringComparer.Ordinal) == lost)
@@ -56,7 +55,7 @@ public sealed class CopyLostStatusChange(ICopyLostGateway copies)
 
         return await copies.SetCopyLostAsync(titleId, copyId, lost, cancellationToken)
             ? Changed(copyId)
-            : Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId), operation);
+            : Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId));
     }
 
     private static ApplicationResult<CopyChangedResponse> Changed(ItemId copyId) =>
@@ -64,7 +63,6 @@ public sealed class CopyLostStatusChange(ICopyLostGateway copies)
 
     private static ApplicationResult<CopyChangedResponse> Failure(
         ApplicationErrorDefinition definition,
-        IReadOnlyDictionary<string, string> metadata,
-        string operation) =>
-        ApplicationResult<CopyChangedResponse>.Failure(new ApplicationError(definition, operation, metadata));
+        IReadOnlyDictionary<string, string> metadata) =>
+        ApplicationResult<CopyChangedResponse>.Failure(new ApplicationError(definition, metadata));
 }

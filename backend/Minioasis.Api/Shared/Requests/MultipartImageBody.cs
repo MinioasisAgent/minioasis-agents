@@ -25,8 +25,6 @@ internal static class MultipartImageBody
         HttpRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
             || !string.Equals(mediaType.MediaType.Value, MultipartFormData, StringComparison.OrdinalIgnoreCase))
         {

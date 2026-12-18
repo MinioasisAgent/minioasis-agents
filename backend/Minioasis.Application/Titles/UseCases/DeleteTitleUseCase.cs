@@ -22,8 +22,6 @@ public sealed class DeleteTitleUseCase(IDeleteTitleGateway titles, IImageStorage
         DeleteTitleRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
@@ -57,5 +55,5 @@ public sealed class DeleteTitleUseCase(IDeleteTitleGateway titles, IImageStorage
     private static ApplicationResult<TitleChangedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<TitleChangedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.Delete, metadata));
+        ApplicationResult<TitleChangedResponse>.Failure(new ApplicationError(definition, metadata));
 }

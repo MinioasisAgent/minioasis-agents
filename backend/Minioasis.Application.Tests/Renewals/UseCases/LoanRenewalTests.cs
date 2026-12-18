@@ -21,8 +21,8 @@ public sealed class LoanRenewalTests
     {
         var koha = new RenewalKoha();
 
-        AssertError(await koha.RenewAsync("0", "abc"), PatronErrorDefinitions.InvalidIdentifier, "renewals.renew");
-        AssertError(await koha.RenewByBarcodeAsync("x", null), PatronErrorDefinitions.InvalidIdentifier, "renewals.renew_by_barcode");
+        AssertError(await koha.RenewAsync("0", "abc"), PatronErrorDefinitions.InvalidIdentifier);
+        AssertError(await koha.RenewByBarcodeAsync("x", null), PatronErrorDefinitions.InvalidIdentifier);
         Assert.Equal(0, koha.Calls);
     }
 
@@ -31,8 +31,8 @@ public sealed class LoanRenewalTests
     {
         var koha = new RenewalKoha { Patrons = new FakeGetPatronGateway(LoanRecords.Patron(expired: true)) };
 
-        AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.PatronExpired, "renewals.renew");
-        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), RenewalErrorDefinitions.PatronExpired, "renewals.renew_by_barcode");
+        AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.PatronExpired);
+        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), RenewalErrorDefinitions.PatronExpired);
         Assert.Equal(0, koha.Renewal.Calls);
         Assert.Equal(0, koha.Items.Calls);
         Assert.Equal(0, koha.Loans.Calls);
@@ -43,8 +43,8 @@ public sealed class LoanRenewalTests
     {
         var koha = new RenewalKoha { Items = new FakeFindItemByBarcodeGateway(LoanRecords.Item(999)) };
 
-        AssertError(await koha.RenewAsync("42", "233"), RenewalErrorDefinitions.NotOnLoan, "renewals.renew");
-        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0999"), RenewalErrorDefinitions.NotOnLoan, "renewals.renew_by_barcode");
+        AssertError(await koha.RenewAsync("42", "233"), RenewalErrorDefinitions.NotOnLoan);
+        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0999"), RenewalErrorDefinitions.NotOnLoan);
         Assert.Equal(0, koha.Renewal.Calls);
     }
 
@@ -57,8 +57,8 @@ public sealed class LoanRenewalTests
         };
         var koha = new RenewalKoha { Patrons = new FakeGetPatronGateway(terminated) };
 
-        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.Terminated, "renewals.renew");
-        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.Terminated, "renewals.renew_by_barcode");
+        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.Terminated);
+        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.Terminated);
         Assert.Equal(0, koha.Renewal.Calls);
     }
 
@@ -67,8 +67,8 @@ public sealed class LoanRenewalTests
     {
         var koha = new RenewalKoha { Standing = PatronStandings.Of(50m, 50) };
 
-        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.OwesDeposit, "renewals.renew");
-        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.OwesDeposit, "renewals.renew_by_barcode");
+        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.OwesDeposit);
+        AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.OwesDeposit);
         Assert.Equal(0, koha.Renewal.Calls);
     }
 }

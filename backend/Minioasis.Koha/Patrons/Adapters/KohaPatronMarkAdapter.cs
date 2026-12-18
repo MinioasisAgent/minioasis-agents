@@ -32,8 +32,6 @@ internal sealed class KohaPatronMarkAdapter(
 {
     public Task AddDeferralAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(chargeId);
         return AddAsync(patronId, KohaPatronAttributeTypes.Deferred, chargeId.ToString(), cancellationToken);
     }
 
@@ -43,7 +41,6 @@ internal sealed class KohaPatronMarkAdapter(
         TerminationReason reason,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
         return AddAsync(patronId, KohaPatronAttributeTypes.Terminated, KohaTerminatedValue.Format(on, reason), cancellationToken);
     }
 
@@ -52,9 +49,6 @@ internal sealed class KohaPatronMarkAdapter(
         PatronDeferral deferral,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(deferral);
-
         var (status, answer) = await SendAsync(
             HttpMethod.Delete,
             $"patrons/{patronId}/extended_attributes/{deferral.AttributeId.ToString(CultureInfo.InvariantCulture)}",

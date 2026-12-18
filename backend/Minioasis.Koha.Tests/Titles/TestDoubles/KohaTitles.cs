@@ -1,5 +1,4 @@
 using Minioasis.Application.Items.Models;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -38,8 +37,8 @@ internal static class KohaTitles
     {
         var request = new AddTitleRequest
         {
-            Title = SubmittedField.Of(title),
-            MaterialTypeId = SubmittedField.Of(materialTypeId),
+            Title = title,
+            MaterialTypeId = materialTypeId,
             Isbn = Field(isbn),
             NoIsbn = isbn is null,
             ClassMark = Field(classMark),
@@ -47,8 +46,8 @@ internal static class KohaTitles
             PublisherId = Field(publisherId),
             SeriesId = Field(seriesId),
             Subject = Field(subject),
-            LanguageIds = languageIds is null ? SubmittedTextList.Absent : SubmittedTextList.Of(languageIds),
-            TagIds = tagIds is null ? SubmittedTextList.Absent : SubmittedTextList.Of(tagIds),
+            LanguageIds = languageIds is null ? null : languageIds,
+            TagIds = tagIds is null ? null : tagIds,
             Binding = Field(binding),
         };
         return NewTitle.TryCreate(request, out var created, out var error)
@@ -60,10 +59,10 @@ internal static class KohaTitles
         NewCopy.TryCreate(
             new AddCopyRequest("1")
             {
-                Barcode = SubmittedField.Of(barcode),
+                Barcode = barcode,
                 ShelfMark = Field(shelfMark),
                 SourceId = Field(sourceId),
-                Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
+                Price = price is { } value ? value : null,
             },
             out var copy,
             out var error)
@@ -140,5 +139,5 @@ internal static class KohaTitles
 
     private static string JsonText(string? text) => text is null ? "null" : JsonSerializer.Serialize(text);
 
-    private static SubmittedField Field(string? text) => text is null ? SubmittedField.Absent : SubmittedField.Of(text);
+    private static string? Field(string? text) => text is null ? null : text;
 }

@@ -11,7 +11,6 @@ internal sealed record TerminationResultBody(string Payment, string? StoppedAt)
 {
     public static TerminationResultBody From(TerminationResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new TerminationResultBody(
             response.Payment switch
             {

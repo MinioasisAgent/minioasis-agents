@@ -105,16 +105,10 @@ public sealed class HistoryEndpointsTests
         Assert.Equal(HistoryOrder.OldestFirst, koha.LastQuery.Order);
     }
 
-    public static TheoryData<string, string?, string?> MalformedBodies => new()
+    public static TheoryData<string, string?, string?> RefusedBodies => new()
     {
-        { "no body", null, null },
-        { "array", "[]", "application/json" },
-        { "not JSON", "{", "application/json" },
-        { "text/plain", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "text/plain" },
         { "events missing", """{"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         { "events null", """{"events":null,"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "events a string", """{"events":"returned","order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "events holds a number", """{"events":["returned",1],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         { "events holds null", """{"events":[null],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         { "events holds a value not in the enum", """{"events":["returned","markedLost"],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         {
@@ -126,17 +120,13 @@ public sealed class HistoryEndpointsTests
         { "order missing", """{"events":[],"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         { "order null", """{"events":[],"order":null,"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         { "order not in the enum", """{"events":[],"order":"newest","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "order a number", """{"events":[],"order":1,"from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "from missing", """{"events":[],"order":"newestFirst","to":null,"page":1,"pageSize":20}""", "application/json" },
-        { "to missing", """{"events":[],"order":"newestFirst","from":null,"page":1,"pageSize":20}""", "application/json" },
         { "from not a date", """{"events":[],"order":"newestFirst","from":"2026-12-1","to":null,"page":1,"pageSize":20}""", "application/json" },
         { "to a date-time", """{"events":[],"order":"newestFirst","from":null,"to":"2026-12-13T00:00:00+08:00","page":1,"pageSize":20}""", "application/json" },
-        { "page a string", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":"1","pageSize":20}""", "application/json" },
         { "pageSize missing", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1}""", "application/json" },
     };
 
     [Theory]
-    [MemberData(nameof(MalformedBodies))]
+    [MemberData(nameof(RefusedBodies))]
     public async Task Returns_400_invalid_request_without_calling_koha(string name, string? body, string? contentType)
     {
         var koha = new FakeHistoryGateway();
@@ -150,7 +140,7 @@ public sealed class HistoryEndpointsTests
         using var request = new HttpRequestMessage(HttpMethod.Post, SearchRoute) { Content = content };
         using var response = await factory.CreateStaffClient().SendAsync(request, TestContext.Current.CancellationToken);
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "history.invalid_request", "Invalid request", "The request must be a JSON object.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(koha.Calls == 0, name);
     }
 

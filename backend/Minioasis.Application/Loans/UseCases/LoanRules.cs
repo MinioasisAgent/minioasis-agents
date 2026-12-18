@@ -17,8 +17,6 @@ internal static class LoanRules
     /// </summary>
     public static LoanResponse ToResponse(CurrentLoan loan, DateTimeOffset now, bool lost)
     {
-        ArgumentNullException.ThrowIfNull(loan);
-
         return new LoanResponse(
             loan.ItemId.ToString(),
             loan.BibliographicRecordId?.ToString(CultureInfo.InvariantCulture),
@@ -34,7 +32,6 @@ internal static class LoanRules
     /// <summary>Whether the loan's due date-time is earlier than <paramref name="now"/> (brief 007, rule 8).</summary>
     public static bool IsOverdue(CurrentLoan loan, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(loan);
         return loan.DueAt < now;
     }
 

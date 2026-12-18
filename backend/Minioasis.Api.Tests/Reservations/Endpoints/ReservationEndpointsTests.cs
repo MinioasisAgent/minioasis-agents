@@ -132,19 +132,15 @@ public sealed class ReservationEndpointsTests
         Assert.Equal((2, 20), (koha.LastPage!.Number, koha.LastPage.Size));
     }
 
-    public static TheoryData<string, string?, string?> MalformedBodies => new()
+    public static TheoryData<string, string?, string?> RefusedBodies => new()
     {
-        { "no body", null, null },
-        { "array", """["977"]""", "application/json" },
-        { "not JSON", "titleId=977", "application/json" },
         { "titleId missing", """{"title":"977"}""", "application/json" },
-        { "titleId number", """{"titleId":977}""", "application/json" },
         { "titleId null", """{"titleId":null}""", "application/json" },
     };
 
     [Theory]
-    [MemberData(nameof(MalformedBodies))]
-    public async Task Returns_400_invalid_request_for_a_malformed_body_without_calling_koha(string name, string? body, string? contentType)
+    [MemberData(nameof(RefusedBodies))]
+    public async Task Returns_400_invalid_request_for_a_refused_body_without_calling_koha(string name, string? body, string? contentType)
     {
         var koha = new FakeReservationGateways();
         await using var factory = HostWith(koha);
@@ -157,7 +153,7 @@ public sealed class ReservationEndpointsTests
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/patrons/42/reservations") { Content = content };
         using var response = await factory.CreateStaffClient().SendAsync(request, TestContext.Current.CancellationToken);
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "reservations.invalid_request", "Invalid request", "The request must be a JSON object.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(koha.Calls == 0, name);
     }
 

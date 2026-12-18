@@ -58,18 +58,6 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, RequestWithout(field));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
-        Assert.Empty(koha.Calls);
-    }
-
-    [Fact]
-    public async Task Behavior_004_05_answers_a_malformed_body_with_invalid_request_and_does_not_call_koha()
-    {
-        var koha = new FakePatronTypeKoha();
-
-        var result = await ExecuteAsync(koha, AddPatronTypeRequest.Malformed);
-
-        Assert.Equal("patron_types.invalid_request", result.Error!.Definition.Code);
         Assert.Empty(koha.Calls);
     }
 
@@ -97,7 +85,6 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: name));
 
         Assert.Equal("patron_types.name_taken", result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
         Assert.Equal(["categories"], koha.Calls);
     }
 
@@ -202,7 +189,18 @@ public sealed class AddPatronTypeUseCaseTests
         string? reservationsAllowed = "5",
         string? pickupDays = "3",
         string? deposit = "50") =>
-        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, deposit);
+        new(
+            name,
+            Numbers.Read(bookLimit),
+            Numbers.Read(enrolmentFee),
+            Numbers.Read(membershipMonths),
+            Numbers.Read(loanDays),
+            Numbers.Read(renewals),
+            Numbers.Read(renewalDays),
+            Numbers.Read(finePerDay),
+            Numbers.Read(reservationsAllowed),
+            Numbers.Read(pickupDays),
+            Numbers.Read(deposit));
 
     private static AddPatronTypeRequest RequestWithout(PatronTypeField field) => field switch
     {

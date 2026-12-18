@@ -29,8 +29,6 @@ public sealed class GetPatronUseCase(
         GetPatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier, NoMetadata);
@@ -75,5 +73,5 @@ public sealed class GetPatronUseCase(
     private static ApplicationResult<GetPatronResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<GetPatronResponse>.Failure(new ApplicationError(definition, PatronOperationNames.Get, metadata));
+        ApplicationResult<GetPatronResponse>.Failure(new ApplicationError(definition, metadata));
 }

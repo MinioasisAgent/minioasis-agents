@@ -23,7 +23,6 @@ internal static class KohaPatronCategorySerializerSettings
     /// </summary>
     public static JsonSerializerOptions ReadUnusableEnrolmentPeriodAsNull(JsonSerializerOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
         options.TypeInfoResolver = new DefaultJsonTypeInfoResolver
         {
             Modifiers = { ReadEnrolmentPeriodAsAnyValue },

@@ -36,8 +36,6 @@ internal sealed class KohaGetPatronAdapter(
 
     public async Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

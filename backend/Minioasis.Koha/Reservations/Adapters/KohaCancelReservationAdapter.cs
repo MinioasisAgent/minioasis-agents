@@ -16,7 +16,7 @@ namespace Minioasis.Koha.Reservations.Adapters;
 /// 3, rule 7; EX-010), and translates Koha's answer (ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, which would send a request body that Koha does not
+/// The request is built here and not by a generated client, which would send a request body that Koha does not
 /// need. The path and the method come from <c>deleteHold</c> in <c>contracts/holds.openapi.json</c> (EX-001).
 /// </remarks>
 internal sealed class KohaCancelReservationAdapter(
@@ -26,8 +26,6 @@ internal sealed class KohaCancelReservationAdapter(
 {
     public async Task<bool> CancelReservationAsync(ReservationId reservationId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(reservationId);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(options.Value.ApiBaseAddress, $"holds/{reservationId}"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

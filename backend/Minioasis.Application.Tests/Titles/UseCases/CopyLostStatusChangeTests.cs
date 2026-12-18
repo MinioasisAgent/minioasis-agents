@@ -21,8 +21,8 @@ public sealed class CopyLostStatusChangeTests
         var lost = await LostAsync(lostKoha, "42", "17");
         var found = await FoundAsync(foundKoha, "42", "17");
 
-        AssertError(lost, "titles.copy_on_loan", "titles.mark_copy_lost");
-        AssertError(found, "titles.copy_on_loan", "titles.mark_copy_found");
+        AssertError(lost, "titles.copy_on_loan");
+        AssertError(found, "titles.copy_on_loan");
         Assert.Equal(["read 42/17"], lostKoha.Calls);
         Assert.Equal(["read 42/17"], foundKoha.Calls);
     }
@@ -40,8 +40,8 @@ public sealed class CopyLostStatusChangeTests
         var lost = await LostAsync(koha, id, copyId);
         var found = await FoundAsync(koha, id, copyId);
 
-        AssertError(lost, code, "titles.mark_copy_lost");
-        AssertError(found, code, "titles.mark_copy_found");
+        AssertError(lost, code);
+        AssertError(found, code);
         Assert.Empty(koha.Calls);
     }
 
@@ -53,8 +53,8 @@ public sealed class CopyLostStatusChangeTests
         var lost = await LostAsync(koha, "42", "17");
         var found = await FoundAsync(koha, "42", "17");
 
-        AssertError(lost, "titles.copy_not_found", "titles.mark_copy_lost");
-        AssertError(found, "titles.copy_not_found", "titles.mark_copy_found");
+        AssertError(lost, "titles.copy_not_found");
+        AssertError(found, "titles.copy_not_found");
         Assert.Equal(new Dictionary<string, string> { ["copyId"] = "17" }, lost.Error!.Metadata);
         Assert.Equal(["read 42/17", "read 42/17"], koha.Calls);
     }
@@ -72,8 +72,8 @@ public sealed class CopyLostStatusChangeTests
         var lost = await LostAsync(lostKoha, "42", "17");
         var found = await FoundAsync(foundKoha, "42", "17");
 
-        AssertError(lost, "titles.copy_not_found", "titles.mark_copy_lost");
-        AssertError(found, "titles.copy_not_found", "titles.mark_copy_found");
+        AssertError(lost, "titles.copy_not_found");
+        AssertError(found, "titles.copy_not_found");
         Assert.Equal(new Dictionary<string, string> { ["copyId"] = "17" }, found.Error!.Metadata);
     }
 }

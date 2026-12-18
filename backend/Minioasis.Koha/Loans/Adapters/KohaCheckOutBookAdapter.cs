@@ -27,8 +27,8 @@ namespace Minioasis.Koha.Loans.Adapters;
 /// </summary>
 /// <remarks>
 /// The requests are built by hand and not by the generated clients, for three reasons. The generated <c>listItems</c>
-/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes, so <see cref="KohaItemByBarcode"/> sends it. The generated <c>Checkout</c> type reads
-/// Koha's date-times as <see cref="DateTime"/>, which converts them to the server's time zone, against rule 7. And the
+/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes, so <see cref="KohaItemByBarcode"/> sends it. A generated <c>Checkout</c> type would read
+/// Koha's date-times as <see cref="DateTime"/>, which converts them to the server's time zone, against rule 7. And a
 /// generated <c>addCheckout</c> would send every property of <c>Checkout</c>, with default values, where Koha needs only
 /// the item and the patron. The paths, methods, parameters, and fields come from <c>listItems</c> in
 /// <c>contracts/items.openapi.json</c> and from <c>availabilityCheckouts</c> and <c>addCheckout</c> in
@@ -62,9 +62,6 @@ internal sealed partial class KohaCheckOutBookAdapter(
 
     public async Task<CheckOutBookGatewayResult> CheckOutBookAsync(PatronId patronId, Barcode barcode, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(barcode);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         var item = await KohaItemByBarcode.FindAsync(
             client,

@@ -27,8 +27,6 @@ public sealed class PayFinesUseCase(
         PayFinesRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -36,7 +34,7 @@ public sealed class PayFinesUseCase(
 
         if (request.Amount is not (> 0m and var amount) || FinesRules.Round(amount) != amount)
         {
-            return Failure(FineErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
@@ -83,5 +81,5 @@ public sealed class PayFinesUseCase(
         ApplicationErrorDefinition definition,
         PatronId? patronId = null,
         string? amount = null) =>
-        FinesFailure.Of<FinesRecordedResponse>(definition, FineOperationNames.Pay, patronId, amount);
+        FinesFailure.Of<FinesRecordedResponse>(definition, patronId, amount);
 }

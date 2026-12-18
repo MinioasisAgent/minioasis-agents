@@ -19,9 +19,4 @@ public sealed class ProblemResponseFactoryTests
         Assert.Equal(status, ProblemResponseFactory.StatusFor(category));
     }
 
-    [Fact]
-    public void An_unknown_category_has_no_status()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ProblemResponseFactory.StatusFor((ApplicationErrorCategory)99));
-    }
 }

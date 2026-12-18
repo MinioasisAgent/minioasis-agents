@@ -17,8 +17,6 @@ public static class CatalogueEntryName
     /// </summary>
     public static bool TryCreate(string text, [NotNullWhen(true)] out string? name)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
         var trimmed = text.Trim();
         name = trimmed.Length is >= 1 and <= MaximumLength ? trimmed : null;
         return name is not null;

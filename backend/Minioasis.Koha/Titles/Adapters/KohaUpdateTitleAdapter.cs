@@ -36,8 +36,6 @@ internal sealed class KohaUpdateTitleAdapter(
 
     public async Task<TitleRecord?> ReadTitleRecordAsync(TitleId titleId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-
         using var request = new HttpRequestMessage(HttpMethod.Get, BiblioUri(titleId));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(KohaMarcTitleRecord.MediaType));
 
@@ -65,10 +63,6 @@ internal sealed class KohaUpdateTitleAdapter(
         NewTitle title,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        ArgumentNullException.ThrowIfNull(current);
-        ArgumentNullException.ThrowIfNull(title);
-
         using var content = new ByteArrayContent(KohaMarcTitleRecord.Update(current.Source, title));
         content.Headers.ContentType = new MediaTypeHeaderValue(KohaMarcTitleRecord.MediaType);
         using var request = new HttpRequestMessage(HttpMethod.Put, BiblioUri(titleId)) { Content = content };
@@ -86,8 +80,6 @@ internal sealed class KohaUpdateTitleAdapter(
         TitleId titleId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-
         try
         {
             var items = await CreateClient().GetBiblioItemsAsync(
@@ -132,9 +124,6 @@ internal sealed class KohaUpdateTitleAdapter(
         string materialTypeId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        ArgumentException.ThrowIfNullOrEmpty(materialTypeId);
-
         try
         {
             await CreateClient().UpdateBiblioItemAsync(

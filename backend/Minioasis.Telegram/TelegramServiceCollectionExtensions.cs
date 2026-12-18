@@ -24,9 +24,6 @@ public static class TelegramServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddTelegramBot(this IServiceCollection services, IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
-
         var token = configuration[TokenSetting];
         if (string.IsNullOrWhiteSpace(token))
         {

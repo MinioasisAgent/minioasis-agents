@@ -30,8 +30,6 @@ public sealed class AddPatronTypeUseCase(
         AddPatronTypeRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!NewPatronType.TryCreate(request, out var patronType, out var invalidField))
         {
             return Failure(PatronTypeRules.ErrorOf(invalidField));
@@ -67,5 +65,5 @@ public sealed class AddPatronTypeUseCase(
     }
 
     private static ApplicationResult<PatronTypeResponse> Failure(ApplicationErrorDefinition definition) =>
-        ApplicationResult<PatronTypeResponse>.Failure(new ApplicationError(definition, PatronTypeOperationNames.Add, NoMetadata));
+        ApplicationResult<PatronTypeResponse>.Failure(new ApplicationError(definition, NoMetadata));
 }

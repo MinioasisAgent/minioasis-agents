@@ -94,24 +94,6 @@ public sealed class UpdatePatronEndpointsTests
     }
 
     [Fact]
-    public async Task Rule_009_2_returns_400_invalid_request_for_a_body_that_is_not_json_without_calling_koha()
-    {
-        var koha = new FakePatronGateways();
-        await using var factory = HostWith(koha);
-        var content = new StringContent(ValidBody().ToJsonString(), Encoding.UTF8, "text/plain");
-
-        using var response = await factory.CreateStaffClient().PutAsync($"{PatronsRoute}/42", content, TestContext.Current.CancellationToken);
-
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "patrons.invalid_request",
-            "Invalid request",
-            "The request must be a JSON object.");
-        Assert.Equal(0, koha.Calls);
-    }
-
-    [Fact]
     public async Task Rule_009_2_returns_400_for_a_missing_required_field_without_calling_koha()
     {
         var koha = new FakePatronGateways();

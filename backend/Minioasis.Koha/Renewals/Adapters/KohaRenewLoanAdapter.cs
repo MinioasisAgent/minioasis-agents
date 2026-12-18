@@ -21,8 +21,8 @@ namespace Minioasis.Koha.Renewals.Adapters;
 /// ER-010). The write is sent one time and is never repeated, not even after a 401 (rule 11; EX-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, because the generated <c>RenewCheckoutAsync</c> always
-/// sends a JSON body, and rule 7 sends none. The path and the method come from <c>renewCheckout</c> in
+/// The request is built here and not by a generated client, because a generated <c>RenewCheckoutAsync</c> would always
+/// send a JSON body, and rule 7 sends none. The path and the method come from <c>renewCheckout</c> in
 /// <c>contracts/checkouts.openapi.json</c> (EX-001). The request has no body, no <c>seen</c> parameter, and no
 /// <c>x-koha-override</c> header, so Koha calculates the new due date from its circulation rules (rule 7). No log line
 /// holds Koha's answer.
@@ -50,8 +50,6 @@ internal sealed partial class KohaRenewLoanAdapter(
 
     public async Task<RenewLoanGatewayResult> RenewLoanAsync(LoanId loanId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(loanId);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, $"checkouts/{loanId}/renewal"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

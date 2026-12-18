@@ -5,7 +5,6 @@ namespace Minioasis.Application.Fines.Errors;
 /// <summary>
 /// The errors of the fines capability that a client can act on (briefs 022, 030, and 037, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class FineErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
@@ -13,9 +12,6 @@ public static class FineErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("fines.invalid_page", ApplicationErrorCategory.Validation);
-
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("fines.invalid_request", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition ChargeNotFound =
         new("fines.charge_not_found", ApplicationErrorCategory.NotFound);

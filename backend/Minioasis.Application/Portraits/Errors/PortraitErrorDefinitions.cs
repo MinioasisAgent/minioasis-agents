@@ -6,14 +6,10 @@ namespace Minioasis.Application.Portraits.Errors;
 /// The errors of the portrait routes (brief 018, part 3). The two storage failures are logged only, never shown to a
 /// client: Api masks them (ER-006).
 /// </summary>
-[ErrorDefinitions]
 public static class PortraitErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("portraits.invalid_identifier", ApplicationErrorCategory.Validation);
-
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("portraits.invalid_request", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidPhoto =
         new("portraits.invalid_photo", ApplicationErrorCategory.Validation);

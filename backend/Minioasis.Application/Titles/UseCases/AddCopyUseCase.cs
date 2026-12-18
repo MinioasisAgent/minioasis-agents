@@ -24,8 +24,6 @@ public sealed class AddCopyUseCase(
 {
     public async Task<ApplicationResult<CopyCreatedResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
@@ -67,5 +65,5 @@ public sealed class AddCopyUseCase(
     private static ApplicationResult<CopyCreatedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.AddCopy, metadata));
+        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, metadata));
 }

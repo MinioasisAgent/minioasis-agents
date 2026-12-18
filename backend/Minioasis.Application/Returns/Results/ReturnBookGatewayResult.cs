@@ -30,7 +30,6 @@ public sealed class ReturnBookGatewayResult
 
     public static ReturnBookGatewayResult Returned(ReturnedBook book)
     {
-        ArgumentNullException.ThrowIfNull(book);
         return new ReturnBookGatewayResult(ReturnBookOutcome.Returned, book);
     }
 

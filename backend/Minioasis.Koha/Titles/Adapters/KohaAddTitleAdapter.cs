@@ -38,8 +38,6 @@ internal sealed class KohaAddTitleAdapter(
 
     public async Task<TitleId> AddTitleAsync(NewTitle title, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(title);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var content = new ByteArrayContent(KohaMarcTitleRecord.Write(title));
         content.Headers.ContentType = new MediaTypeHeaderValue(KohaMarcTitleRecord.MediaType);

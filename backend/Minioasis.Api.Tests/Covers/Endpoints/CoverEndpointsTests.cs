@@ -125,12 +125,7 @@ public sealed class CoverEndpointsTests
 
         using var response = await factory.CreateStaffClient().PutAsync("/api/v1/titles/42/cover", body(), Token);
 
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "covers.invalid_request",
-            "Invalid request",
-            "The request must hold the parts standard and thumbnail.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(gateway.Calls.Count == 0, name);
     }
 
@@ -256,7 +251,7 @@ public sealed class CoverEndpointsTests
         var traceId = body.GetProperty("traceId").GetString();
         Assert.Contains(factory.Logs.Entries, entry =>
             Equals(entry.Values.GetValueOrDefault("ErrorCode"), "covers.storage_unavailable")
-            && Equals(entry.Values.GetValueOrDefault("Operation"), "covers.delete")
+            && Equals(entry.Values.GetValueOrDefault("Route"), "/api/v1/titles/{id}/cover")
             && Equals(entry.Values.GetValueOrDefault("TraceId"), traceId));
     }
 

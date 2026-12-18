@@ -10,8 +10,6 @@ internal sealed class LibraryTimeZoneOptionsValidator : IValidateOptions<Library
 {
     public ValidateOptionsResult Validate(string? name, LibraryTimeZoneOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         if (string.IsNullOrWhiteSpace(options.TimeZone))
         {
             return ValidateOptionsResult.Fail($"{LibraryTimeZoneOptions.TimeZoneSetting} is missing or blank.");

@@ -82,6 +82,5 @@ public sealed class DeleteCopyUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal("titles.delete_copy", result.Error.Operation);
     }
 }

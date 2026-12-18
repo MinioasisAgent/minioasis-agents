@@ -24,8 +24,6 @@ internal sealed class KohaGetItemAdapter(
 
     public async Task<GetItemResponse?> GetItemAsync(ItemId itemId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(itemId);
-
         var client = new GeneratedKohaItemClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,

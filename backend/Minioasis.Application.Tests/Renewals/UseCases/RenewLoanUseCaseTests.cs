@@ -47,7 +47,7 @@ public sealed class RenewLoanUseCaseTests
 
         var result = await koha.RenewAsync("42", itemId);
 
-        AssertError(result, RenewalErrorDefinitions.InvalidIdentifier, "renewals.renew");
+        AssertError(result, RenewalErrorDefinitions.InvalidIdentifier);
         Assert.Equal(0, koha.Calls);
     }
 
@@ -56,7 +56,7 @@ public sealed class RenewLoanUseCaseTests
     {
         var koha = new RenewalKoha { Renewal = new FakeRenewLoanGateway(RenewLoanGatewayResult.Failed(RenewLoanOutcome.NotOnLoan)) };
 
-        AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.NotOnLoan, "renewals.renew");
+        AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.NotOnLoan);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class RenewLoanUseCaseTests
     {
         var koha = new RenewalKoha { Loans = new FakeListPatronLoansGateway(null) };
 
-        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.NotFound, "renewals.renew");
+        AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.NotFound);
         Assert.Equal(0, koha.Renewal.Calls);
     }
 
@@ -83,7 +83,7 @@ public sealed class RenewLoanUseCaseTests
 
         if (overdue)
         {
-            AssertError(result, RenewalErrorDefinitions.Overdue, "renewals.renew");
+            AssertError(result, RenewalErrorDefinitions.Overdue);
             Assert.Equal(0, koha.Renewal.Calls);
         }
         else
@@ -107,7 +107,6 @@ public sealed class RenewLoanUseCaseTests
         var result = await koha.RenewAsync("42", "232");
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("renewals.renew", result.Error.Operation);
         Assert.Equal(1, koha.Renewal.Calls);
     }
 
@@ -118,7 +117,7 @@ public sealed class RenewLoanUseCaseTests
 
         var result = await koha.RenewAsync("42", "232");
 
-        AssertError(result, RenewalErrorDefinitions.Refused, "renewals.renew");
+        AssertError(result, RenewalErrorDefinitions.Refused);
         Assert.Equal("item_denied_renewal", result.Error!.Metadata["reason"]);
     }
 
@@ -131,7 +130,7 @@ public sealed class RenewLoanUseCaseTests
             Standing = PatronStandings.Of(80m, 50),
         };
 
-        AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.PatronExpired, "renewals.renew");
+        AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.PatronExpired);
     }
 
     [Fact]

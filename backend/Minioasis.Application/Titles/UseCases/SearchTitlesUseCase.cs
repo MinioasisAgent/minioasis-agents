@@ -36,11 +36,9 @@ public sealed class SearchTitlesUseCase(
         SearchTitlesRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (request.Text is null)
+        if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
         {
-            return Failure(TitleErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         TitleAdvancedSearch? advanced = null;
@@ -48,7 +46,7 @@ public sealed class SearchTitlesUseCase(
         {
             if (request.Text.Trim().Length > 0)
             {
-                return Failure(TitleErrorDefinitions.InvalidRequest);
+                return Failure(RequestErrorDefinitions.InvalidRequest);
             }
 
             if (TitleAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
@@ -62,7 +60,7 @@ public sealed class SearchTitlesUseCase(
             return Failure(TitleErrorDefinitions.InvalidSearch);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
             return Failure(TitleErrorDefinitions.InvalidPage);
         }
@@ -171,5 +169,5 @@ public sealed class SearchTitlesUseCase(
 
     private static ApplicationResult<TitleSearchResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleSearchResponse>.Failure(
-            new ApplicationError(definition, TitleOperationNames.Search, TitleRules.NoMetadata));
+            new ApplicationError(definition, TitleRules.NoMetadata));
 }

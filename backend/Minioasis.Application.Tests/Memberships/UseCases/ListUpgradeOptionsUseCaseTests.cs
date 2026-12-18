@@ -202,7 +202,6 @@ public sealed class ListUpgradeOptionsUseCaseTests
         var result = await ExecuteAsync(gateway, All);
 
         Assert.Equal("patrons.not_found", result.Error!.Definition.Code);
-        Assert.Equal("membership.list_upgrade_options", result.Error.Operation);
     }
 
     [Fact]

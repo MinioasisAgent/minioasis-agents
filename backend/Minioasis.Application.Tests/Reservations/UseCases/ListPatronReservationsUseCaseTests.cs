@@ -62,7 +62,6 @@ public sealed class ListPatronReservationsUseCaseTests
         var result = await ExecuteAsync(gateway, "01");
 
         Assert.Equal("patrons.invalid_identifier", result.Error!.Definition.Code);
-        Assert.Equal("reservations.list", result.Error.Operation);
         Assert.Equal(0, gateway.Calls);
     }
 

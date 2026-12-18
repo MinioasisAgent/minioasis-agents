@@ -18,7 +18,7 @@ namespace Minioasis.Koha.Reservations.Adapters;
 /// embedded, and translates Koha's answer (brief 023, part 3; ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, because the generated method cannot send
+/// The request is built here and not by a generated client, because a generated method could not send
 /// <c>x-koha-embed</c>. The path, the parameter, and the header come from <c>getPatronHolds</c> in
 /// <c>contracts/holds.openapi.json</c> (EX-001). <c>_per_page=-1</c> turns off Koha's paging: the patron type's
 /// reservation limit bounds the list (EX-014).
@@ -32,8 +32,6 @@ internal sealed class KohaListPatronReservationsAdapter(
 
     public async Task<IReadOnlyList<StoredReservation>?> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

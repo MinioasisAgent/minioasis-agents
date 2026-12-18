@@ -42,24 +42,23 @@ public sealed class LoanRenewal(
         PatronId patronId,
         ItemId? itemId,
         Barcode? barcode,
-        string operation,
         CancellationToken cancellationToken)
     {
         var patron = await patronGateway.GetPatronAsync(patronId, cancellationToken);
         if (patron is null)
         {
-            return PatronNotFound(patronId, operation);
+            return PatronNotFound(patronId);
         }
 
         var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron, cancellationToken);
         if (refusal is not null)
         {
-            return Failure(refusal, operation, refusalMetadata);
+            return Failure(refusal, refusalMetadata);
         }
 
         if (patron.Expired)
         {
-            return Failure(RenewalErrorDefinitions.PatronExpired, operation);
+            return Failure(RenewalErrorDefinitions.PatronExpired);
         }
 
         if (barcode is not null)
@@ -69,7 +68,6 @@ public sealed class LoanRenewal(
             {
                 return Failure(
                     RenewalErrorDefinitions.BookNotFound,
-                    operation,
                     new Dictionary<string, string> { ["barcode"] = barcode.Value });
             }
         }
@@ -77,18 +75,18 @@ public sealed class LoanRenewal(
         var loans = await loansGateway.ListPatronLoansAsync(patronId, cancellationToken);
         if (loans is null)
         {
-            return PatronNotFound(patronId, operation);
+            return PatronNotFound(patronId);
         }
 
         var loan = loans.FirstOrDefault(current => current.ItemId == itemId);
         if (loan is null)
         {
-            return Failure(RenewalErrorDefinitions.NotOnLoan, operation);
+            return Failure(RenewalErrorDefinitions.NotOnLoan);
         }
 
         if (LoanRules.IsOverdue(loan, timeProvider.GetUtcNow()))
         {
-            return Failure(RenewalErrorDefinitions.Overdue, operation);
+            return Failure(RenewalErrorDefinitions.Overdue);
         }
 
         var result = await renewalGateway.RenewLoanAsync(loan.LoanId, cancellationToken);
@@ -106,31 +104,29 @@ public sealed class LoanRenewal(
 
         return result.Outcome switch
         {
-            RenewLoanOutcome.NotOnLoan => Failure(RenewalErrorDefinitions.NotOnLoan, operation),
-            RenewLoanOutcome.LimitReached => Failure(RenewalErrorDefinitions.LimitReached, operation),
-            RenewLoanOutcome.Reserved => Failure(RenewalErrorDefinitions.Reserved, operation),
-            RenewLoanOutcome.Overdue => Failure(RenewalErrorDefinitions.Overdue, operation),
-            RenewLoanOutcome.PatronBlocked => Failure(RenewalErrorDefinitions.PatronBlocked, operation),
-            RenewLoanOutcome.PatronOwes => Failure(RenewalErrorDefinitions.PatronOwes, operation),
-            RenewLoanOutcome.TooSoon => Failure(RenewalErrorDefinitions.TooSoon, operation),
+            RenewLoanOutcome.NotOnLoan => Failure(RenewalErrorDefinitions.NotOnLoan),
+            RenewLoanOutcome.LimitReached => Failure(RenewalErrorDefinitions.LimitReached),
+            RenewLoanOutcome.Reserved => Failure(RenewalErrorDefinitions.Reserved),
+            RenewLoanOutcome.Overdue => Failure(RenewalErrorDefinitions.Overdue),
+            RenewLoanOutcome.PatronBlocked => Failure(RenewalErrorDefinitions.PatronBlocked),
+            RenewLoanOutcome.PatronOwes => Failure(RenewalErrorDefinitions.PatronOwes),
+            RenewLoanOutcome.TooSoon => Failure(RenewalErrorDefinitions.TooSoon),
             RenewLoanOutcome.Refused => Failure(
                 RenewalErrorDefinitions.Refused,
-                operation,
                 new Dictionary<string, string> { ["reason"] = result.Reason! }),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
         };
     }
 
-    private static ApplicationResult<LoanResponse> PatronNotFound(PatronId patronId, string operation) =>
-        Failure(PatronErrorDefinitions.NotFound, operation, new Dictionary<string, string> { ["id"] = patronId.ToString() });
+    private static ApplicationResult<LoanResponse> PatronNotFound(PatronId patronId) =>
+        Failure(PatronErrorDefinitions.NotFound, new Dictionary<string, string> { ["id"] = patronId.ToString() });
 
-    /// <summary>The failure of <paramref name="operation"/>, without metadata.</summary>
-    internal static ApplicationResult<LoanResponse> Failure(ApplicationErrorDefinition definition, string operation) =>
-        Failure(definition, operation, NoMetadata);
+    /// <summary>The failure, without metadata.</summary>
+    internal static ApplicationResult<LoanResponse> Failure(ApplicationErrorDefinition definition) =>
+        Failure(definition, NoMetadata);
 
     private static ApplicationResult<LoanResponse> Failure(
         ApplicationErrorDefinition definition,
-        string operation,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, operation, metadata));
+        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, metadata));
 }

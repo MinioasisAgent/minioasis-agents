@@ -1,6 +1,5 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -44,8 +43,8 @@ public sealed class CopyStatusTestKohaChecks
             .ExecuteAsync(
                 new AddTitleRequest
                 {
-                    Title = SubmittedField.Of($"Minioasis test Koha check of brief 027, {unique}"),
-                    MaterialTypeId = SubmittedField.Of(MaterialType),
+                    Title = $"Minioasis test Koha check of brief 027, {unique}",
+                    MaterialTypeId = MaterialType,
                     NoIsbn = true,
                 },
                 Cancellation)
@@ -56,7 +55,7 @@ public sealed class CopyStatusTestKohaChecks
 
         var barcode = TestKohaTitles.UniqueBarcode();
         var copy = await host.Resolve<AddCopyUseCase>()
-            .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode) }, Cancellation)
+            .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = barcode }, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, $"Expected a copy, got {copy.Error?.Definition.Code}.");
         var copyId = int.Parse(copy.Value.Id, CultureInfo.InvariantCulture);

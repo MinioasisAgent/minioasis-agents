@@ -29,14 +29,10 @@ public sealed class TerminatePatronUseCase(
     IPatronMarkGateway marks,
     LibraryCalendar calendar) : IUseCase<TerminatePatronRequest, TerminationResponse>
 {
-    private const string Operation = PatronOperationNames.Terminate;
-
     public async Task<ApplicationResult<TerminationResponse>> ExecuteAsync(
         TerminatePatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -46,7 +42,7 @@ public sealed class TerminatePatronUseCase(
             || request.Owed is not (>= 0m and var shownOwed)
             || FinesRules.Round(shownOwed) != shownOwed)
         {
-            return Failure(PatronErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         var (patron, patronError) = await patrons.ReadAsync(patronId, cancellationToken);
@@ -71,7 +67,6 @@ public sealed class TerminatePatronUseCase(
         {
             return ApplicationResult<TerminationResponse>.Failure(new ApplicationError(
                 FineErrorDefinitions.UnappliedCredit,
-                Operation,
                 new Dictionary<string, string> { ["amount"] = FinesRules.Format(unappliedCredit) }));
         }
 
@@ -142,6 +137,6 @@ public sealed class TerminatePatronUseCase(
             metadata["id"] = patronId.ToString();
         }
 
-        return ApplicationResult<TerminationResponse>.Failure(new ApplicationError(definition, Operation, metadata));
+        return ApplicationResult<TerminationResponse>.Failure(new ApplicationError(definition, metadata));
     }
 }

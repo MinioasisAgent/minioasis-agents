@@ -17,7 +17,6 @@ internal sealed record HistoryEventBody(
 {
     public static HistoryEventBody From(HistoryEventResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new HistoryEventBody(response.At, KindOf(response.Kind), response.TitleId, response.Title, response.Barcode, response.Patron);
     }
 

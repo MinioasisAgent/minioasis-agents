@@ -60,7 +60,6 @@ public sealed class PlaceReservationUseCaseTests
         var result = await ExecuteAsync(patrons, gateway, id, "977");
 
         Assert.Equal("patrons.invalid_identifier", result.Error!.Definition.Code);
-        Assert.Equal("reservations.place", result.Error.Operation);
         AssertNoCall(patrons, gateway);
     }
 
@@ -89,7 +88,7 @@ public sealed class PlaceReservationUseCaseTests
 
         var result = await ExecuteAsync(patrons, gateway, "42", null);
 
-        Assert.Equal("reservations.invalid_request", result.Error!.Definition.Code);
+        Assert.Equal("invalid_request", result.Error!.Definition.Code);
         AssertNoCall(patrons, gateway);
     }
 
@@ -234,7 +233,6 @@ public sealed class PlaceReservationUseCaseTests
         var result = await ExecuteAsync(gateway, "977");
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("reservations.place", result.Error.Operation);
         Assert.Equal(1, gateway.Writes);
     }
 

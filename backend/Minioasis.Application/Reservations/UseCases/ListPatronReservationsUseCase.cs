@@ -20,8 +20,6 @@ public sealed class ListPatronReservationsUseCase(IListPatronReservationsGateway
         ListPatronReservationsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier, ReservationRules.NoMetadata);
@@ -37,5 +35,5 @@ public sealed class ListPatronReservationsUseCase(IListPatronReservationsGateway
     private static ApplicationResult<PatronReservationsResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronReservationsResponse>.Failure(new ApplicationError(definition, ReservationOperationNames.List, metadata));
+        ApplicationResult<PatronReservationsResponse>.Failure(new ApplicationError(definition, metadata));
 }

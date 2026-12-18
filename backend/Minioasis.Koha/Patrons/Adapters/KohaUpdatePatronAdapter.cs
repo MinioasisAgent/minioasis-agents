@@ -40,8 +40,6 @@ internal sealed class KohaUpdatePatronAdapter(
 
     public async Task<StoredPatron?> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         using var request = new HttpRequestMessage(HttpMethod.Get, PatronUri(patronId));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaPatronJson.EmbedHeader, KohaPatronJson.ExtendedAttributes);
@@ -66,10 +64,6 @@ internal sealed class KohaUpdatePatronAdapter(
         StoredPatron stored,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(details);
-        ArgumentNullException.ThrowIfNull(stored);
-
         using var request = new HttpRequestMessage(HttpMethod.Put, PatronUri(patronId))
         {
             Content = new StringContent(ToPatron(details, stored).ToJsonString(), Encoding.UTF8, "application/json"),

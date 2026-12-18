@@ -21,8 +21,8 @@ public sealed class DeferralChargeReaderTests
         var defer = await DeferAsync(account, marks, "42", "153");
         var undefer = await UndeferAsync(account, marks, "42", "153", [new(7, 153)]);
 
-        AssertError(defer, FineErrorDefinitions.ChargeNotFound, FineOperationNames.Defer);
-        AssertError(undefer, FineErrorDefinitions.ChargeNotFound, FineOperationNames.Undefer);
+        AssertError(defer, FineErrorDefinitions.ChargeNotFound);
+        AssertError(undefer, FineErrorDefinitions.ChargeNotFound);
         Assert.Empty(marks.Writes);
     }
 

@@ -23,8 +23,6 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
         ListPatronChargesRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -61,5 +59,5 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
     }
 
     private static ApplicationResult<ChargePageResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        FinesFailure.Of<ChargePageResponse>(definition, FineOperationNames.ListCharges, patronId);
+        FinesFailure.Of<ChargePageResponse>(definition, patronId);
 }

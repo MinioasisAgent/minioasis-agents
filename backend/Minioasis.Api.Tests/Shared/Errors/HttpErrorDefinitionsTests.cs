@@ -17,19 +17,8 @@ public sealed class HttpErrorDefinitionsTests
                 new HttpErrorDefinition("access_denied", 403),
                 new HttpErrorDefinition("request_refused", 403),
             ],
-            HttpErrorDefinitions.All);
-    }
-
-    [Fact]
-    public void The_list_holds_every_declared_error_of_http_exactly_once()
-    {
-        var declared = typeof(HttpErrorDefinitions)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(field => field.FieldType == typeof(HttpErrorDefinition))
-            .Select(field => (HttpErrorDefinition)field.GetValue(null)!);
-
-        Assert.Equal(
-            declared.Select(error => error.Code).Order(StringComparer.Ordinal),
-            HttpErrorDefinitions.All.Select(error => error.Code).Order(StringComparer.Ordinal));
+            typeof(HttpErrorDefinitions)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Select(field => (HttpErrorDefinition)field.GetValue(null)!));
     }
 }

@@ -50,9 +50,6 @@ internal sealed class KohaListVendorsAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(page);
-
         var conditions = new JsonArray { TypeCondition(list) };
         foreach (var word in search.Words)
         {
@@ -74,8 +71,6 @@ internal sealed class KohaListVendorsAdapter(
         string name,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(name);
-
         var conditions = new JsonArray { TypeCondition(list), new JsonObject { ["name"] = name } };
         var (entries, _) = await ListAsync(conditions, $"_per_page={SameNamePageSize}", "find", cancellationToken);
         return Plain(entries);
@@ -89,12 +84,6 @@ internal sealed class KohaListVendorsAdapter(
         IReadOnlyCollection<CatalogueEntryId> entryIds,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(entryIds);
-        if (entryIds.Count == 0)
-        {
-            throw new ArgumentException("At least one number is needed.", nameof(entryIds));
-        }
-
         var numbers = new JsonArray([.. entryIds.Select(entryId => JsonValue.Create(entryId.Value))]);
         var conditions = new JsonArray { new JsonObject { ["id"] = new JsonObject { ["-in"] = numbers } } };
         var (entries, _) = await ListAsync(

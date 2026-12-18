@@ -1,5 +1,4 @@
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Errors;
@@ -49,7 +48,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Complete with
         {
-            Isbn = SubmittedField.Absent
+            Isbn = null
         });
 
         AssertError(result, TitleErrorDefinitions.IsbnRequired);
@@ -63,9 +62,9 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            PublisherId = SubmittedField.Of("  "),
-            SeriesId = SubmittedField.Of(""),
-            TagIds = SubmittedTextList.Of([]),
+            PublisherId = "  ",
+            SeriesId = "",
+            TagIds = [],
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -75,17 +74,17 @@ public sealed class AddTitleUseCaseTests
 
     public static TheoryData<string, AddTitleRequest, ApplicationErrorDefinition> RefusedEntries => new()
     {
-        { "publisher unknown", TitleRequests.Complete with { PublisherId = SubmittedField.Of("99") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher of another list", TitleRequests.Complete with { PublisherId = SubmittedField.Of("8") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher of no list", TitleRequests.Complete with { PublisherId = SubmittedField.Of("50") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher by name", TitleRequests.Complete with { PublisherId = SubmittedField.Of("聯經") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher with a leading zero", TitleRequests.Complete with { PublisherId = SubmittedField.Of("06") }, TitleErrorDefinitions.InvalidPublisher },
-        { "series unknown", TitleRequests.Complete with { SeriesId = SubmittedField.Of("99") }, TitleErrorDefinitions.InvalidSeries },
-        { "series of another list", TitleRequests.Complete with { SeriesId = SubmittedField.Of("40") }, TitleErrorDefinitions.InvalidSeries },
-        { "tag unknown", TitleRequests.Complete with { TagIds = SubmittedTextList.Of(["40", "99"]) }, TitleErrorDefinitions.InvalidTag },
-        { "tag of another list", TitleRequests.Complete with { TagIds = SubmittedTextList.Of(["31"]) }, TitleErrorDefinitions.InvalidTag },
-        { "publisher before series and tag", TitleRequests.Complete with { PublisherId = SubmittedField.Of("99"), SeriesId = SubmittedField.Of("99"), TagIds = SubmittedTextList.Of(["99"]) }, TitleErrorDefinitions.InvalidPublisher },
-        { "series before tag", TitleRequests.Complete with { SeriesId = SubmittedField.Of("99"), TagIds = SubmittedTextList.Of(["99"]) }, TitleErrorDefinitions.InvalidSeries },
+        { "publisher unknown", TitleRequests.Complete with { PublisherId = "99" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher of another list", TitleRequests.Complete with { PublisherId = "8" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher of no list", TitleRequests.Complete with { PublisherId = "50" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher by name", TitleRequests.Complete with { PublisherId = "聯經" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher with a leading zero", TitleRequests.Complete with { PublisherId = "06" }, TitleErrorDefinitions.InvalidPublisher },
+        { "series unknown", TitleRequests.Complete with { SeriesId = "99" }, TitleErrorDefinitions.InvalidSeries },
+        { "series of another list", TitleRequests.Complete with { SeriesId = "40" }, TitleErrorDefinitions.InvalidSeries },
+        { "tag unknown", TitleRequests.Complete with { TagIds = ["40", "99"] }, TitleErrorDefinitions.InvalidTag },
+        { "tag of another list", TitleRequests.Complete with { TagIds = ["31"] }, TitleErrorDefinitions.InvalidTag },
+        { "publisher before series and tag", TitleRequests.Complete with { PublisherId = "99", SeriesId = "99", TagIds = ["99"] }, TitleErrorDefinitions.InvalidPublisher },
+        { "series before tag", TitleRequests.Complete with { SeriesId = "99", TagIds = ["99"] }, TitleErrorDefinitions.InvalidSeries },
     };
 
     [Theory]
@@ -100,7 +99,6 @@ public sealed class AddTitleUseCaseTests
         var result = await AddAsync(koha, request);
 
         Assert.True(result.Error?.Definition == expected, name);
-        Assert.Equal("titles.add", result.Error!.Operation);
         Assert.DoesNotContain("addTitle", koha.Calls);
         Assert.Single(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
     }
@@ -112,7 +110,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            Title = SubmittedField.Of(" ")
+            Title = " "
         });
 
         AssertError(result, TitleErrorDefinitions.InvalidTitle);
@@ -128,7 +126,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            MaterialTypeId = SubmittedField.Of(materialTypeId)
+            MaterialTypeId = materialTypeId
         });
 
         AssertError(result, TitleErrorDefinitions.InvalidMaterialType);
@@ -144,7 +142,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            LanguageIds = SubmittedTextList.Of(["chi", languageId])
+            LanguageIds = ["chi", languageId]
         });
 
         AssertError(result, TitleErrorDefinitions.InvalidLanguage);
@@ -169,6 +167,5 @@ public sealed class AddTitleUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error.Definition);
-        Assert.Equal("titles.add", result.Error.Operation);
     }
 }

@@ -221,7 +221,6 @@ public sealed class SearchHistoryUseCaseTests
 
     public static TheoryData<string, SearchHistoryRequest> InvalidRequests => new()
     {
-        { "malformed body", SearchHistoryRequest.Malformed },
         { "unknown event", new SearchHistoryRequest(["markedLost"], "newestFirst", null, null, 1, 20) },
         { "event in another case", new SearchHistoryRequest(["CheckedOut"], "newestFirst", null, null, 1, 20) },
         { "empty event", new SearchHistoryRequest([string.Empty], "newestFirst", null, null, 1, 20) },
@@ -245,7 +244,7 @@ public sealed class SearchHistoryUseCaseTests
 
         var result = await ExecuteAsync(koha, request);
 
-        Assert.True(result.Error?.Definition == HistoryErrorDefinitions.InvalidRequest, name);
+        Assert.True(result.Error?.Definition == RequestErrorDefinitions.InvalidRequest, name);
         Assert.Empty(koha.Calls);
     }
 
@@ -422,7 +421,6 @@ public sealed class SearchHistoryUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error!.Definition);
-        Assert.Equal("history.search", result.Error.Operation);
     }
 
     private static Task<ApplicationResult<HistoryPageResponse>> ExecuteAsync(FakeHistoryGateway koha, SearchHistoryRequest? request = null) =>

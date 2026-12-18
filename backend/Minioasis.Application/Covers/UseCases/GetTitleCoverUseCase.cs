@@ -15,15 +15,10 @@ namespace Minioasis.Application.Covers.UseCases;
 /// </summary>
 public sealed class GetTitleCoverUseCase(IImageStorageGateway<TitleId> gateway) : IUseCase<GetTitleCoverRequest, TitleCoverImageResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "covers.get";
-
     public async Task<ApplicationResult<TitleCoverImageResponse>> ExecuteAsync(
         GetTitleCoverRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(CoverErrorDefinitions.InvalidIdentifier, CoverFailures.NoMetadata);
@@ -46,5 +41,5 @@ public sealed class GetTitleCoverUseCase(IImageStorageGateway<TitleId> gateway) 
     private static ApplicationResult<TitleCoverImageResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<TitleCoverImageResponse>.Failure(new ApplicationError(definition, Operation, metadata));
+        ApplicationResult<TitleCoverImageResponse>.Failure(new ApplicationError(definition, metadata));
 }

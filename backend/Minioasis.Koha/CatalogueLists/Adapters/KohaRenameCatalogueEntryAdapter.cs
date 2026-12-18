@@ -31,9 +31,6 @@ internal sealed class KohaRenameCatalogueEntryAdapter(
         string name,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(entryId);
-        ArgumentNullException.ThrowIfNull(name);
-
         var path = string.Create(CultureInfo.InvariantCulture, $"acquisitions/vendors/{entryId.Value}");
         using var content = new StringContent(
             new JsonObject { ["name"] = name }.ToJsonString(),

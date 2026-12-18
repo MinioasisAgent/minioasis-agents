@@ -20,8 +20,6 @@ internal sealed class KohaFindItemByBarcodeAdapter(
 {
     public async Task<ItemId?> FindItemByBarcodeAsync(Barcode barcode, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(barcode);
-
         var item = await KohaItemByBarcode.FindAsync(
             httpClientFactory.CreateClient(KohaClientNames.Api),
             options.Value.ApiBaseAddress,

@@ -83,38 +83,22 @@ public sealed class TitleEndpointsTests
         Assert.Empty(koha.SentTitle.LanguageIds);
     }
 
-    public static TheoryData<string, string?, string?> MalformedTitles => new()
+    public static TheoryData<string, string?, string?> TitlesWithoutTheNoIsbnMark => new()
     {
-        { "no body", null, null },
-        { "array", """["光之書"]""", "application/json" },
-        { "not JSON", "title=x", "application/json" },
-        { "text/plain", """{"title":"x","materialTypeId":"BK"}""", "text/plain" },
-        { "title a number", """{"title":5,"materialTypeId":"BK","noIsbn":true}""", "application/json" },
-        { "binding a number", """{"title":"x","materialTypeId":"BK","noIsbn":true,"binding":1}""", "application/json" },
-        { "languages an object", """{"title":"x","materialTypeId":"BK","noIsbn":true,"languageIds":{}}""", "application/json" },
-        { "languages a string", """{"title":"x","materialTypeId":"BK","noIsbn":true,"languageIds":"chi"}""", "application/json" },
-        { "a language a number", """{"title":"x","materialTypeId":"BK","noIsbn":true,"languageIds":["chi",1]}""", "application/json" },
-        { "a tag null", """{"title":"x","materialTypeId":"BK","noIsbn":true,"tagIds":[null]}""", "application/json" },
-        { "a tag a number", """{"title":"x","materialTypeId":"BK","noIsbn":true,"tagIds":[40]}""", "application/json" },
-        { "a tag an unpaired surrogate", """{"title":"x","materialTypeId":"BK","noIsbn":true,"tagIds":["\ud800"]}""", "application/json" },
-        { "publisher a number", """{"title":"x","materialTypeId":"BK","noIsbn":true,"publisherId":5}""", "application/json" },
-        { "series a number", """{"title":"x","materialTypeId":"BK","noIsbn":true,"seriesId":31}""", "application/json" },
         { "no-ISBN mark missing", """{"title":"x","materialTypeId":"BK","isbn":"9789570812345"}""", "application/json" },
         { "no-ISBN mark null", """{"title":"x","materialTypeId":"BK","noIsbn":null}""", "application/json" },
-        { "no-ISBN mark a string", """{"title":"x","materialTypeId":"BK","noIsbn":"true"}""", "application/json" },
-        { "isbn an unpaired surrogate", """{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":"\ud800"}""", "application/json" },
     };
 
     [Theory]
-    [MemberData(nameof(MalformedTitles))]
-    public async Task A_body_that_is_not_a_json_object_of_strings_is_refused_without_calling_koha(string name, string? body, string? contentType)
+    [MemberData(nameof(TitlesWithoutTheNoIsbnMark))]
+    public async Task A_body_without_the_no_isbn_mark_is_refused_without_calling_koha(string name, string? body, string? contentType)
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
 
         using var response = await SendAsync(factory, HttpMethod.Post, "/api/v1/titles", body, contentType);
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_request", "Invalid request", "The request must be a JSON object.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(koha.Calls.Count == 0, name);
     }
 
@@ -284,7 +268,7 @@ public sealed class TitleEndpointsTests
         await using var factory = HostWith(koha);
 
         using var read = await GetAsync(factory, $"/api/v1/titles/{id}");
-        using var copy = await PostAsync(factory, $"/api/v1/titles/{id}/copies", "not JSON");
+        using var copy = await PostAsync(factory, $"/api/v1/titles/{id}/copies", """{"barcode":"B1"}""");
 
         const string detail = "The title identifier must be a valid positive identifier.";
         await ProblemAssert.HasShapeAsync(read, HttpStatusCode.BadRequest, "titles.invalid_identifier", "Invalid title identifier", detail);
@@ -354,14 +338,9 @@ public sealed class TitleEndpointsTests
 
     public static TheoryData<string?, string?, string, string, string> InvalidCopies => new()
     {
-        { null, null, "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"barcode":"B1"}""", "text/plain", "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"barcode":12}""", "application/json", "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
-        { """{"barcode":"B1","shelfMark":5}""", "application/json", "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
         { """{"shelfMark":"S"}""", "application/json", "titles.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { """{"barcode":"123456789012345678901234567890123"}""", "application/json", "titles.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { $$"""{"barcode":"B1","shelfMark":"{{new string('s', 256)}}"}""", "application/json", "titles.invalid_shelf_mark", "Invalid shelf mark", "The shelf mark must have at most 255 characters." },
-        { """{"barcode":"B1","sourceId":7}""", "application/json", "titles.invalid_request", "Invalid request", "The request must be a JSON object." },
     };
 
     [Theory]

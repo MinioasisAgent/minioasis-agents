@@ -30,8 +30,6 @@ public sealed record CheckoutSummary
     /// </summary>
     public static CheckoutSummary OfTitle(IEnumerable<CheckoutSummary> copies)
     {
-        ArgumentNullException.ThrowIfNull(copies);
-
         var count = 0;
         DateOnly? lastDate = null;
         foreach (var copy in copies)

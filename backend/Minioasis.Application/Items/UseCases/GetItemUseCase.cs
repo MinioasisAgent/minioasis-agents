@@ -15,17 +15,12 @@ namespace Minioasis.Application.Items.UseCases;
 /// </summary>
 public sealed class GetItemUseCase(IGetItemGateway gateway) : IUseCase<GetItemRequest, GetItemResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "items.get";
-
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
     public async Task<ApplicationResult<GetItemResponse>> ExecuteAsync(
         GetItemRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!ItemId.TryCreate(request.Id, out var itemId))
         {
             return Failure(ItemErrorDefinitions.InvalidIdentifier, NoMetadata);
@@ -46,5 +41,5 @@ public sealed class GetItemUseCase(IGetItemGateway gateway) : IUseCase<GetItemRe
     private static ApplicationResult<GetItemResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<GetItemResponse>.Failure(new ApplicationError(definition, Operation, metadata));
+        ApplicationResult<GetItemResponse>.Failure(new ApplicationError(definition, metadata));
 }

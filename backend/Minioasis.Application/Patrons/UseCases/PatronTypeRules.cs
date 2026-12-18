@@ -12,7 +12,6 @@ internal static class PatronTypeRules
 {
     public static ApplicationErrorDefinition ErrorOf(PatronTypeField field) => field switch
     {
-        PatronTypeField.Body => PatronTypeErrorDefinitions.InvalidRequest,
         PatronTypeField.Name => PatronTypeErrorDefinitions.InvalidName,
         PatronTypeField.BookLimit => PatronTypeErrorDefinitions.InvalidBookLimit,
         PatronTypeField.EnrolmentFee => PatronTypeErrorDefinitions.InvalidEnrolmentFee,

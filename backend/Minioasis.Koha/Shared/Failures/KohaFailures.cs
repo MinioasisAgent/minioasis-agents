@@ -31,7 +31,6 @@ internal static partial class KohaFailures
     /// <summary>Logs <paramref name="failure"/> as a warning, with its internal code, and returns it.</summary>
     public static KohaFailedException Logged(ILogger logger, KohaFailedException failure)
     {
-        ArgumentNullException.ThrowIfNull(failure);
         LogFailure(logger, failure.Failure.Code, failure.Message);
         return failure;
     }

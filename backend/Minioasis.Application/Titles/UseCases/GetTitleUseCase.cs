@@ -34,8 +34,6 @@ public sealed class GetTitleUseCase(
 
     public async Task<ApplicationResult<TitleResponse>> ExecuteAsync(GetTitleRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
@@ -140,5 +138,5 @@ public sealed class GetTitleUseCase(
     private static ApplicationResult<TitleResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<TitleResponse>.Failure(new ApplicationError(definition, TitleOperationNames.Get, metadata));
+        ApplicationResult<TitleResponse>.Failure(new ApplicationError(definition, metadata));
 }

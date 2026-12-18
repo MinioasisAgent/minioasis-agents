@@ -51,7 +51,6 @@ internal static class KohaMarcTitleRecord
     /// </summary>
     public static byte[] Write(NewTitle title)
     {
-        ArgumentNullException.ThrowIfNull(title);
         var subfields = Subfields(title);
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -122,9 +121,6 @@ internal static class KohaMarcTitleRecord
     /// </summary>
     public static byte[] Update(string source, NewTitle title)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(title);
-
         var record = JsonNode.Parse(source)!.AsObject();
         var fields = record["fields"]!.AsArray();
         var values = Subfields(title);

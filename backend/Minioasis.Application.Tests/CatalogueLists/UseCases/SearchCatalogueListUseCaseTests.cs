@@ -29,16 +29,16 @@ public sealed class SearchCatalogueListUseCaseTests
     }
 
     [Theory]
-    [InlineData(CatalogueList.Series, "catalogue_lists.search_series")]
-    [InlineData(CatalogueList.Tags, "catalogue_lists.search_tags")]
-    public async Task Brief_032_a_series_or_a_tag_search_reads_its_own_list_with_its_own_operation_name(CatalogueList list, string operation)
+    [InlineData(CatalogueList.Series)]
+    [InlineData(CatalogueList.Tags)]
+    public async Task Brief_032_a_series_or_a_tag_search_reads_its_own_list(CatalogueList list)
     {
         var koha = new FakeCatalogueListKoha();
 
         var refused = await SearchAsync(koha, new SearchCatalogueListRequest(list, "", 0, 20));
         await SearchAsync(koha, new SearchCatalogueListRequest(list, "poets", 1, 20));
 
-        Assert.Equal(operation, refused.Error?.Operation);
+        Assert.False(refused.IsSuccess);
         Assert.Equal([$"search {list}"], koha.Calls);
     }
 
@@ -63,7 +63,7 @@ public sealed class SearchCatalogueListUseCaseTests
     }
 
     [Theory]
-    [InlineData(null, 1, 20, "catalogue_lists.invalid_request")]
+    [InlineData(null, 1, 20, "invalid_request")]
     [InlineData("", 1, 20, "catalogue_lists.invalid_search", 101)]
     [InlineData("", 0, 20, "catalogue_lists.invalid_page")]
     [InlineData("", 1, 0, "catalogue_lists.invalid_page")]
@@ -82,7 +82,6 @@ public sealed class SearchCatalogueListUseCaseTests
             new SearchCatalogueListRequest(CatalogueList.Sources, length > 0 ? new string('a', length) : text, page, pageSize));
 
         Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("catalogue_lists.search_sources", result.Error?.Operation);
         Assert.Empty(koha.Calls);
     }
 

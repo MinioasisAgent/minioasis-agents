@@ -13,6 +13,7 @@ using Minioasis.Api.Reservations.Endpoints;
 using Minioasis.Api.Returns.Endpoints;
 using Minioasis.Api.Shared.Calendar;
 using Minioasis.Api.Shared.Errors;
+using Minioasis.Api.Shared.Requests;
 using Minioasis.Api.Titles.Endpoints;
 using Minioasis.Application;
 using Minioasis.Files;
@@ -29,6 +30,7 @@ builder.Services.AddLibraryCalendar(builder.Configuration);
 builder.Services.AddKohaIntegration(builder.Configuration);
 builder.Services.AddFileStorage(builder.Configuration);
 builder.Services.AddApiErrorContract();
+builder.Services.AddJsonRequestBodies();
 builder.Services.AddStaffAccess(builder.Configuration);
 builder.Services.AddTelegramBot(builder.Configuration);
 
