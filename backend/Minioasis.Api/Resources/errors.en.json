@@ -214,7 +214,7 @@
   "loans.refused": {
     "title": "Loan refused",
     "detail": "This loan is not allowed ({reasons}). Tell the maintainer.",
-    "defaults": {
+    "placeholders": {
       "reasons": "no reason given"
     }
   },

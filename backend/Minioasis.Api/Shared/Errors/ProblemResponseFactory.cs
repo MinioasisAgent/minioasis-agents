@@ -70,7 +70,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
         return Write(new ProblemResponse(
             error.Status,
             message.Title,
-            FillPlaceholders(message, NoValues),
+            FillPlaceholders(message, new Dictionary<string, string>()),
             error.Code,
             TraceIdOf(context)));
     }
@@ -87,7 +87,7 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     /// </summary>
     private static string FillPlaceholders(ErrorMessage message, IReadOnlyDictionary<string, string> values) =>
         Placeholder().Replace(message.Detail, match =>
-            values.TryGetValue(match.Groups[1].Value, out var value) || message.Defaults.TryGetValue(match.Groups[1].Value, out value)
+            values.TryGetValue(match.Groups[1].Value, out var value) || message.Placeholders.TryGetValue(match.Groups[1].Value, out value)
                 ? value
                 : throw new InvalidOperationException($"No value was supplied for the placeholder {match.Value}."));
 
