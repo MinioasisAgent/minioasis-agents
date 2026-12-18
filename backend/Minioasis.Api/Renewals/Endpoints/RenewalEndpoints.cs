@@ -28,12 +28,10 @@ internal static class RenewalEndpoints
 
     private static async Task<IResult> RenewLoanByBarcodeAsync(
         string id,
+        BarcodeRequestBody body,
         RenewLoanByBarcodeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var barcode = await JsonBarcodeBody.ReadBarcodeAsync(context.Request, cancellationToken);
-        return mapper.Map(await useCase.ExecuteAsync(new RenewLoanByBarcodeRequest(id, barcode), cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(new RenewLoanByBarcodeRequest(id, body.Barcode), cancellationToken), context);
 }

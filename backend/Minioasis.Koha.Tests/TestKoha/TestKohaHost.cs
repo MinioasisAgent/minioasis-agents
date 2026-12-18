@@ -82,6 +82,13 @@ internal sealed class TestKohaHost : IDisposable
     public T Resolve<T>()
         where T : notnull => services.CreateScope().ServiceProvider.GetRequiredService<T>();
 
+    /// <summary>
+    /// Creates a use case from a new scope as <see cref="Resolve{T}"/> does, but with <paramref name="arguments"/> in
+    /// place of the registered services of their types, such as a clock that a check moves forward.
+    /// </summary>
+    public T Create<T>(params object[] arguments)
+        where T : notnull => ActivatorUtilities.CreateInstance<T>(services.CreateScope().ServiceProvider, arguments);
+
     /// <summary>An HTTP client for set-up and clean-up calls, with the application's handlers and the test's.</summary>
     public HttpClient CreateApiClient()
     {

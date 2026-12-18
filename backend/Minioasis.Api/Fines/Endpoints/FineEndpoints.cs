@@ -56,14 +56,12 @@ internal static class FineEndpoints
 
     private static async Task<IResult> PayFinesAsync(
         string id,
+        PayFinesRequestBody body,
         PayFinesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonPayFinesRequestMapper.ReadAsync(id, context.Request, cancellationToken);
-        return mapper.MapNoContent(await useCase.ExecuteAsync(request, cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(await useCase.ExecuteAsync(new PayFinesRequest(id, body.Amount), cancellationToken), context);
 
     private static async Task<IResult> WaiveChargeAsync(
         string id,

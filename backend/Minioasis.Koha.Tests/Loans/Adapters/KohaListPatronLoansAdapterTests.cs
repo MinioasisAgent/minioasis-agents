@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Loans.Abstractions;
-using Minioasis.Application.Loans.Outcomes;
-using Minioasis.Application.Loans.Results;
+using Minioasis.Application.Loans.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Loans.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
@@ -36,14 +36,13 @@ public sealed class KohaListPatronLoansAdapterTests
 
         var result = await ListAsync(host, 42);
 
-        Assert.True(result.IsListed);
-        Assert.Equal(2, result.Loans.Count);
-        var first = result.Loans[0];
+        Assert.Equal(2, result!.Count);
+        var first = result![0];
         Assert.Equal((232, 233, "MO-0001", "The Little Prince"), (first.ItemId.Value, first.BibliographicRecordId, first.Barcode, first.Title));
         Assert.Equal(DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), first.CheckedOutAt);
         Assert.Equal(TimeSpan.FromHours(8), first.CheckedOutAt.Offset);
         Assert.Equal(DateTimeOffset.Parse("2026-12-23T23:59:00+08:00", CultureInfo.InvariantCulture), first.DueAt);
-        var second = result.Loans[1];
+        var second = result![1];
         Assert.Equal((300, 301, (string?)null, (string?)null), (second.ItemId.Value, second.BibliographicRecordId, second.Barcode, second.Title));
     }
 
@@ -57,7 +56,7 @@ public sealed class KohaListPatronLoansAdapterTests
 
         var result = await ListAsync(host, 42);
 
-        var loan = Assert.Single(result.Loans!);
+        var loan = Assert.Single(result!);
         Assert.Equal(215, loan.LoanId.Value);
         Assert.Equal(3, loan.Renewals);
     }
@@ -80,7 +79,7 @@ public sealed class KohaListPatronLoansAdapterTests
 
         var result = await ListAsync(host, 42);
 
-        Assert.Equal([45.9m, null, null, null], result.Loans!.Select(loan => loan.Price));
+        Assert.Equal([45.9m, null, null, null], result!.Select(loan => loan.Price));
     }
 
     [Fact]
@@ -92,7 +91,7 @@ public sealed class KohaListPatronLoansAdapterTests
 
         var result = await ListAsync(host, 42);
 
-        var loan = Assert.Single(result.Loans!);
+        var loan = Assert.Single(result!);
         Assert.Null(loan.BibliographicRecordId);
         Assert.Null(loan.Title);
         Assert.Equal("MO-0001", loan.Barcode);
@@ -105,8 +104,7 @@ public sealed class KohaListPatronLoansAdapterTests
 
         var result = await ListAsync(host, 42);
 
-        Assert.True(result.IsListed);
-        Assert.Empty(result.Loans);
+        Assert.Empty(result!);
     }
 
     [Fact]
@@ -115,9 +113,7 @@ public sealed class KohaListPatronLoansAdapterTests
         using var host = new KohaTestHost(api: Answer(() =>
             KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Patron not found","error_code":"not_found"}""")));
 
-        var result = await ListAsync(host, 42);
-
-        Assert.Equal(ListPatronLoansOutcome.PatronNotFound, result.Outcome);
+        Assert.Null(await ListAsync(host, 42));
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
@@ -140,76 +136,29 @@ public sealed class KohaListPatronLoansAdapterTests
 
     [Theory]
     [MemberData(nameof(UnusableAnswers))]
-    public async Task Rule_007_10_an_answer_that_cannot_be_used_is_an_invalid_response_with_no_loans(string name, string json)
+    public async Task Rule_007_10_an_answer_that_cannot_be_used_is_an_invalid_response(string name, string json)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await ListAsync(host, 42);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, 42));
 
-        Assert.True(result.Outcome == ListPatronLoansOutcome.InvalidResponse, $"{name}: {result.Outcome}");
-        Assert.Null(result.Loans);
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListPatronLoansOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, ListPatronLoansOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListPatronLoansOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListPatronLoansOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.NotFound, ListPatronLoansOutcome.InvalidResponse)]
-    public async Task Rule_007_10_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, ListPatronLoansOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    [InlineData(HttpStatusCode.NotFound, "koha.invalid_response")]
+    public async Task Rule_007_10_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var result = await ListAsync(host, 42);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, 42));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
-    }
-
-    [Fact]
-    public async Task Rule_007_10_a_connection_failure_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        var result = await ListAsync(host, 42);
-
-        Assert.Equal(ListPatronLoansOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Rule_007_10_the_deadline_expiring_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return Checkouts();
-        });
-
-        var pending = host.Resolve<IListPatronLoansGateway>().ListPatronLoansAsync(KohaLoans.Patron(42), CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListPatronLoansOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return Checkouts();
-        });
-        using var caller = new CancellationTokenSource();
-
-        var pending = host.Resolve<IListPatronLoansGateway>().ListPatronLoansAsync(KohaLoans.Patron(42), caller.Token);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        await caller.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
     }
 
     /// <summary>A list with one checkout, changed by <paramref name="change"/>.</summary>
@@ -236,7 +185,7 @@ public sealed class KohaListPatronLoansAdapterTests
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<ListPatronLoansGatewayResult> ListAsync(KohaTestHost host, int patronId) =>
+    private static Task<IReadOnlyList<CurrentLoan>?> ListAsync(KohaTestHost host, int patronId) =>
         host.Resolve<IListPatronLoansGateway>()
             .ListPatronLoansAsync(KohaLoans.Patron(patronId), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

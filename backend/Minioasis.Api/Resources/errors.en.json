@@ -1,4 +1,8 @@
 {
+  "invalid_request": {
+    "title": "Invalid request",
+    "detail": "The request is not in the form that Minioasis expects."
+  },
   "items.invalid_identifier": {
     "title": "Invalid item identifier",
     "detail": "The item identifier must be a valid positive identifier."
@@ -6,10 +10,6 @@
   "items.not_found": {
     "title": "Item not found",
     "detail": "No item was found with identifier {id}."
-  },
-  "patrons.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
   },
   "patrons.invalid_first_name": {
     "title": "Invalid first name",
@@ -111,17 +111,9 @@
     "title": "The membership has changed",
     "detail": "The membership has changed. Check the new calculation."
   },
-  "membership.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must hold a patron type, an amount, and an expiration date."
-  },
   "membership.credit_exceeds_fee": {
     "title": "Upgrade not possible",
     "detail": "The credit is larger than the fee of the new type."
-  },
-  "patron_types.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
   },
   "patron_types.invalid_name": {
     "title": "Invalid name",
@@ -179,10 +171,6 @@
     "title": "Fine per day cannot be changed",
     "detail": "The fine per day of a patron type cannot be changed once it is set."
   },
-  "loans.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
-  },
   "loans.invalid_barcode": {
     "title": "Invalid barcode",
     "detail": "Scan or type a barcode of 1 to 32 characters."
@@ -234,10 +222,6 @@
     "title": "Invalid item identifier",
     "detail": "The item identifier must be a valid positive identifier."
   },
-  "renewals.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
-  },
   "renewals.invalid_barcode": {
     "title": "Invalid barcode",
     "detail": "Scan or type a barcode of 1 to 32 characters."
@@ -286,10 +270,6 @@
     "title": "Invalid title identifier",
     "detail": "The title identifier must be a valid positive identifier."
   },
-  "covers.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must hold the parts standard and thumbnail."
-  },
   "covers.invalid_photo": {
     "title": "Invalid photo",
     "detail": "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail."
@@ -302,10 +282,6 @@
     "title": "Invalid patron identifier",
     "detail": "The patron identifier must be a valid positive identifier."
   },
-  "portraits.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must hold the parts standard and thumbnail."
-  },
   "portraits.invalid_photo": {
     "title": "Invalid photo",
     "detail": "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail."
@@ -313,10 +289,6 @@
   "portraits.not_found": {
     "title": "No portrait",
     "detail": "Patron {id} has no portrait."
-  },
-  "returns.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
   },
   "returns.invalid_page": {
     "title": "Invalid page",
@@ -337,10 +309,6 @@
   "returns.refused": {
     "title": "Return refused",
     "detail": "The book with barcode {barcode} was not returned. Tell the maintainer."
-  },
-  "history.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
   },
   "history.invalid_page": {
     "title": "Invalid page",
@@ -369,10 +337,6 @@
   "request_refused": {
     "title": "Request refused",
     "detail": "This request did not come from Minioasis."
-  },
-  "titles.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
   },
   "titles.invalid_search": {
     "title": "Invalid search",
@@ -494,25 +458,25 @@
     "title": "Invalid page",
     "detail": "The page must be at least 1, and the page size from 1 to 100."
   },
-  "fines.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object with the amount to pay."
-  },
   "fines.charge_not_found": {
     "title": "Charge not found",
     "detail": "This patron has no such charge."
   },
   "fines.nothing_owed": {
     "title": "Nothing owed",
-    "detail": "This patron owes nothing."
+    "detail": "This patron has nothing to pay now. Fines of books not yet returned are paid after the return."
   },
   "fines.amount_changed": {
     "title": "Amount changed",
-    "detail": "This patron now owes {amount}. Check the charges and pay again."
+    "detail": "The amount to pay is now {amount}. Check the charges and pay again."
   },
   "fines.already_settled": {
     "title": "Already settled",
     "detail": "This charge has already been paid or waived."
+  },
+  "fines.book_not_returned": {
+    "title": "Book not returned",
+    "detail": "This fine is still growing, because the book has not been returned. Waive it after the return."
   },
   "fines.already_deferred": {
     "title": "Already deferred",
@@ -529,10 +493,6 @@
   "reservations.invalid_identifier": {
     "title": "Invalid identifier",
     "detail": "The identifier must be a valid positive identifier."
-  },
-  "reservations.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
   },
   "reservations.invalid_page": {
     "title": "Invalid page",
@@ -581,10 +541,6 @@
   "reservations.ready_for_pickup": {
     "title": "Ready for pickup",
     "detail": "This book is waiting for the patron. The reservation ends after its last day."
-  },
-  "catalogue_lists.invalid_request": {
-    "title": "Invalid request",
-    "detail": "The request must be a JSON object."
   },
   "catalogue_lists.invalid_search": {
     "title": "Invalid search",

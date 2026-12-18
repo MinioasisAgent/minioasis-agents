@@ -10,7 +10,6 @@ internal sealed record PatronSearchResultBody(int Total, IReadOnlyList<PatronSum
 {
     public static PatronSearchResultBody From(PatronSearchResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new PatronSearchResultBody(response.Total, [.. response.Patrons.Select(PatronSummaryBody.From)]);
     }
 }

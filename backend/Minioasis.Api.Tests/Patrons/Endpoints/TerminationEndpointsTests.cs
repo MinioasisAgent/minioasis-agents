@@ -6,11 +6,9 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Reservations.Abstractions;
 using System.Net;
@@ -57,7 +55,7 @@ public sealed class TerminationEndpointsTests
     [Fact]
     public async Task A_failed_payment_answers_200_and_names_the_step()
     {
-        var koha = new FakeFinesGateways { PayOutcome = FinesGatewayOutcome.Unavailable };
+        var koha = new FakeFinesGateways { PayFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await TerminateAsync(factory, """{"reason":"deposit_withdrawn","owed":5}""");
@@ -69,7 +67,7 @@ public sealed class TerminationEndpointsTests
     [Fact]
     public async Task A_failed_attribute_is_masked_and_nothing_is_paid()
     {
-        var koha = new FakeFinesGateways { MarkOutcome = PatronMarkOutcome.Unavailable };
+        var koha = new FakeFinesGateways { MarkFailure = KohaFailure.Unavailable() };
         await using var factory = HostWith(koha);
 
         using var response = await TerminateAsync(factory, """{"reason":"deposit_withdrawn","owed":5}""");
@@ -81,7 +79,7 @@ public sealed class TerminationEndpointsTests
     [Fact]
     public async Task A_changed_amount_owed_answers_409_owed_changed()
     {
-        var koha = new FakeFinesGateways { Account = new PatronAccount(5.01m, 0m, 5.01m, new Dictionary<int, decimal>()) };
+        var koha = new FakeFinesGateways { Account = new PatronAccount(5.01m, 0m, 5.01m, []) };
         await using var factory = HostWith(koha);
 
         using var response = await TerminateAsync(factory, """{"reason":"deposit_withdrawn","owed":5}""");
@@ -118,10 +116,7 @@ public sealed class TerminationEndpointsTests
 
     [Theory]
     [InlineData("""{"reason":"withdrawn","owed":5}""", "application/json")]
-    [InlineData("""{"reason":"rules_broken","owed":"5"}""", "application/json")]
     [InlineData("""{"reason":"rules_broken"}""", "application/json")]
-    [InlineData("""{"reason":"rules_broken","owed":5}""", "text/plain")]
-    [InlineData("""[]""", "application/json")]
     public async Task An_invalid_body_answers_400_without_calling_koha(string body, string contentType)
     {
         var koha = new FakeFinesGateways();
@@ -130,7 +125,7 @@ public sealed class TerminationEndpointsTests
         using var response = await TerminateAsync(factory, body, contentType);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("patrons.invalid_request", JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!["code"]!.GetValue<string>());
+        Assert.Equal("invalid_request", JsonNode.Parse(await response.Content.ReadAsStringAsync(Token))!["code"]!.GetValue<string>());
         Assert.Equal(0, koha.Calls);
     }
 

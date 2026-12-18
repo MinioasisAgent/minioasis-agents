@@ -84,7 +84,7 @@ public sealed class StorePatronPortraitUseCaseTests
             new StorePatronPortraitRequest("42", null, null),
             TestContext.Current.CancellationToken);
 
-        AssertFailure(result.Error, PortraitErrorDefinitions.InvalidRequest);
+        AssertFailure(result.Error, RequestErrorDefinitions.InvalidRequest);
         Assert.Empty(gateway.Calls);
     }
 
@@ -169,7 +169,6 @@ public sealed class StorePatronPortraitUseCaseTests
     {
         Assert.NotNull(error);
         Assert.Same(expected, error.Definition);
-        Assert.Equal(StorePatronPortraitUseCase.Operation, error.Operation);
         Assert.Empty(error.Metadata);
     }
 }

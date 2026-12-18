@@ -1,6 +1,6 @@
 using Minioasis.Api.History.Bodies;
-using Minioasis.Api.History.Requests;
 using Minioasis.Api.Shared.Errors;
+using Minioasis.Application.History.Requests;
 using Minioasis.Application.History.UseCases;
 
 namespace Minioasis.Api.History.Endpoints;
@@ -17,12 +17,10 @@ internal static class HistoryEndpoints
     }
 
     private static async Task<IResult> SearchHistoryAsync(
+        SearchHistoryRequest request,
         SearchHistoryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonSearchHistoryRequestMapper.ReadAsync(context.Request, cancellationToken);
-        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, HistoryPageBody.From);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, HistoryPageBody.From);
 }

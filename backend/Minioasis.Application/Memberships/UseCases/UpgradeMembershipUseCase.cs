@@ -2,7 +2,6 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
 using Minioasis.Application.Patrons.Errors;
@@ -25,14 +24,10 @@ public sealed class UpgradeMembershipUseCase(
     IMembershipGateway memberships,
     LibraryCalendar calendar) : IUseCase<ChangeMembershipRequest, UpgradeResponse>
 {
-    private const string Operation = MembershipOperationNames.Upgrade;
-
     public async Task<ApplicationResult<UpgradeResponse>> ExecuteAsync(
         ChangeMembershipRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -40,7 +35,7 @@ public sealed class UpgradeMembershipUseCase(
 
         if (!MembershipChange.TryCreate(request, out var change))
         {
-            return Failure(MembershipErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         var (context, error) = await reader.ReadAsync(patronId, cancellationToken);
@@ -75,7 +70,7 @@ public sealed class UpgradeMembershipUseCase(
         if (membership.Booking is { } booking)
         {
             var bookedName = context.TypeOf(booking.PatronTypeId) is { } bookedType ? MembershipRules.Name(bookedType) : booking.PatronTypeId;
-            return MembershipFailure.TypeBooked<UpgradeResponse>(bookedName, booking.From, Operation);
+            return MembershipFailure.TypeBooked<UpgradeResponse>(bookedName, booking.From);
         }
 
         if (!MembershipRules.IsUpgrade(context.CurrentType, newType))
@@ -107,22 +102,19 @@ public sealed class UpgradeMembershipUseCase(
         ChargeId? charge = null;
         if (quote.Amount > 0m)
         {
-            var charged = await memberships.ChargeAsync(patronId, MembershipCharge.Upgrade, quote.Amount, cancellationToken);
-            if (!charged.IsDone)
-            {
-                return Failure(MembershipReader.ErrorOf(charged.Outcome));
-            }
-
-            charge = charged.Value;
+            charge = await memberships.ChargeAsync(patronId, MembershipCharge.Upgrade, quote.Amount, cancellationToken);
         }
 
+        // Part 5: when the first write fails, the failure is the answer; when a later write fails, the answer names the
+        // step at which the upgrade stopped.
         var update = new MembershipUpdate(quote.PatronTypeId, quote.ExpiryChanges ? quote.ExpiryDate : null, DateRenewed: null);
-        var updated = await memberships.UpdateMembershipAsync(patronId, membership, update, cancellationToken);
-        if (updated != MembershipGatewayOutcome.Done)
+        try
         {
-            return charge is null
-                ? Failure(MembershipReader.ErrorOf(updated))
-                : Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.PatronType);
+            await memberships.UpdateMembershipAsync(patronId, membership, update, cancellationToken);
+        }
+        catch (KohaFailedException) when (charge is not null)
+        {
+            return Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.PatronType);
         }
 
         if (charge is null)
@@ -130,10 +122,16 @@ public sealed class UpgradeMembershipUseCase(
             return Answer(quote, MembershipPayment.None, stoppedAt: null);
         }
 
-        var paid = await memberships.RecordPaymentAsync(patronId, charge, quote.Amount, cancellationToken);
-        return paid == MembershipGatewayOutcome.Done
-            ? Answer(quote, MembershipPayment.Recorded, stoppedAt: null)
-            : Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.Payment);
+        try
+        {
+            await memberships.RecordPaymentAsync(patronId, charge, quote.Amount, cancellationToken);
+        }
+        catch (KohaFailedException)
+        {
+            return Answer(quote, MembershipPayment.NotConfirmed, UpgradeStep.Payment);
+        }
+
+        return Answer(quote, MembershipPayment.Recorded, stoppedAt: null);
     }
 
     private static ApplicationResult<UpgradeResponse> Answer(UpgradeOptionResponse quote, MembershipPayment payment, UpgradeStep? stoppedAt) =>
@@ -141,5 +139,5 @@ public sealed class UpgradeMembershipUseCase(
             new UpgradeResponse(quote.PatronTypeId, quote.ExpiryDate, quote.Amount, payment, stoppedAt));
 
     private static ApplicationResult<UpgradeResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        MembershipFailure.Of<UpgradeResponse>(definition, Operation, patronId);
+        MembershipFailure.Of<UpgradeResponse>(definition, patronId);
 }

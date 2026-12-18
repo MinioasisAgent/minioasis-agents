@@ -1,14 +1,9 @@
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Errors;
-using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
-using Minioasis.Application.Titles.Results;
 using Minioasis.Application.Titles.UseCases;
 using Xunit;
 
@@ -53,7 +48,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Complete with
         {
-            Isbn = SubmittedField.Absent
+            Isbn = null
         });
 
         AssertError(result, TitleErrorDefinitions.IsbnRequired);
@@ -67,9 +62,9 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            PublisherId = SubmittedField.Of("  "),
-            SeriesId = SubmittedField.Of(""),
-            TagIds = SubmittedTextList.Of([]),
+            PublisherId = "  ",
+            SeriesId = "",
+            TagIds = [],
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
@@ -79,17 +74,17 @@ public sealed class AddTitleUseCaseTests
 
     public static TheoryData<string, AddTitleRequest, ApplicationErrorDefinition> RefusedEntries => new()
     {
-        { "publisher unknown", TitleRequests.Complete with { PublisherId = SubmittedField.Of("99") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher of another list", TitleRequests.Complete with { PublisherId = SubmittedField.Of("8") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher of no list", TitleRequests.Complete with { PublisherId = SubmittedField.Of("50") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher by name", TitleRequests.Complete with { PublisherId = SubmittedField.Of("聯經") }, TitleErrorDefinitions.InvalidPublisher },
-        { "publisher with a leading zero", TitleRequests.Complete with { PublisherId = SubmittedField.Of("06") }, TitleErrorDefinitions.InvalidPublisher },
-        { "series unknown", TitleRequests.Complete with { SeriesId = SubmittedField.Of("99") }, TitleErrorDefinitions.InvalidSeries },
-        { "series of another list", TitleRequests.Complete with { SeriesId = SubmittedField.Of("40") }, TitleErrorDefinitions.InvalidSeries },
-        { "tag unknown", TitleRequests.Complete with { TagIds = SubmittedTextList.Of(["40", "99"]) }, TitleErrorDefinitions.InvalidTag },
-        { "tag of another list", TitleRequests.Complete with { TagIds = SubmittedTextList.Of(["31"]) }, TitleErrorDefinitions.InvalidTag },
-        { "publisher before series and tag", TitleRequests.Complete with { PublisherId = SubmittedField.Of("99"), SeriesId = SubmittedField.Of("99"), TagIds = SubmittedTextList.Of(["99"]) }, TitleErrorDefinitions.InvalidPublisher },
-        { "series before tag", TitleRequests.Complete with { SeriesId = SubmittedField.Of("99"), TagIds = SubmittedTextList.Of(["99"]) }, TitleErrorDefinitions.InvalidSeries },
+        { "publisher unknown", TitleRequests.Complete with { PublisherId = "99" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher of another list", TitleRequests.Complete with { PublisherId = "8" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher of no list", TitleRequests.Complete with { PublisherId = "50" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher by name", TitleRequests.Complete with { PublisherId = "聯經" }, TitleErrorDefinitions.InvalidPublisher },
+        { "publisher with a leading zero", TitleRequests.Complete with { PublisherId = "06" }, TitleErrorDefinitions.InvalidPublisher },
+        { "series unknown", TitleRequests.Complete with { SeriesId = "99" }, TitleErrorDefinitions.InvalidSeries },
+        { "series of another list", TitleRequests.Complete with { SeriesId = "40" }, TitleErrorDefinitions.InvalidSeries },
+        { "tag unknown", TitleRequests.Complete with { TagIds = ["40", "99"] }, TitleErrorDefinitions.InvalidTag },
+        { "tag of another list", TitleRequests.Complete with { TagIds = ["31"] }, TitleErrorDefinitions.InvalidTag },
+        { "publisher before series and tag", TitleRequests.Complete with { PublisherId = "99", SeriesId = "99", TagIds = ["99"] }, TitleErrorDefinitions.InvalidPublisher },
+        { "series before tag", TitleRequests.Complete with { SeriesId = "99", TagIds = ["99"] }, TitleErrorDefinitions.InvalidSeries },
     };
 
     [Theory]
@@ -104,23 +99,8 @@ public sealed class AddTitleUseCaseTests
         var result = await AddAsync(koha, request);
 
         Assert.True(result.Error?.Definition == expected, name);
-        Assert.Equal("titles.add", result.Error!.Operation);
         Assert.DoesNotContain("addTitle", koha.Calls);
         Assert.Single(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_032_3_a_failed_read_of_the_entries_is_reported_without_a_write(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
-
-        var result = await AddAsync(koha, TitleRequests.Complete);
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.DoesNotContain("addTitle", koha.Calls);
     }
 
     [Fact]
@@ -130,7 +110,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            Title = SubmittedField.Of(" ")
+            Title = " "
         });
 
         AssertError(result, TitleErrorDefinitions.InvalidTitle);
@@ -146,7 +126,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            MaterialTypeId = SubmittedField.Of(materialTypeId)
+            MaterialTypeId = materialTypeId
         });
 
         AssertError(result, TitleErrorDefinitions.InvalidMaterialType);
@@ -162,7 +142,7 @@ public sealed class AddTitleUseCaseTests
 
         var result = await AddAsync(koha, TitleRequests.Minimal with
         {
-            LanguageIds = SubmittedTextList.Of(["chi", languageId])
+            LanguageIds = ["chi", languageId]
         });
 
         AssertError(result, TitleErrorDefinitions.InvalidLanguage);
@@ -172,44 +152,12 @@ public sealed class AddTitleUseCaseTests
     [Fact]
     public async Task Rule_013_5_a_title_without_a_language_needs_no_language_in_the_list()
     {
-        var koha = new FakeTitleKoha { Languages = ListGatewayResult<CatalogueValue>.Listed([]) };
+        var koha = new FakeTitleKoha { Languages = [] };
 
         var result = await AddAsync(koha, TitleRequests.Minimal);
 
         Assert.True(result.IsSuccess);
         Assert.Empty(koha.SentTitle!.LanguageIds);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failed_read_of_either_list_stops_before_the_write(ListOutcome outcome, string code)
-    {
-        var materialTypesDown = new FakeTitleKoha { MaterialTypes = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-        var languagesDown = new FakeTitleKoha { Languages = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-
-        var first = await AddAsync(materialTypesDown, TitleRequests.Complete);
-        var second = await AddAsync(languagesDown, TitleRequests.Complete);
-
-        Assert.Equal((code, code), (first.Error?.Definition.Code, second.Error?.Definition.Code));
-        Assert.Equal(["listMaterialTypes"], materialTypesDown.Calls);
-        Assert.Equal(["listMaterialTypes", "listLanguages"], languagesDown.Calls);
-    }
-
-    [Theory]
-    [InlineData(AddTitleOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(AddTitleOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(AddTitleOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rules_013_9_and_10_a_failed_write_is_reported_and_never_sent_again(AddTitleOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { AddTitleResult = AddTitleGatewayResult.Failed(outcome) };
-
-        var result = await AddAsync(koha, TitleRequests.Complete);
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.add", result.Error?.Operation);
-        Assert.Single(koha.Calls, call => call == "addTitle");
     }
 
     private static Task<ApplicationResult<TitleCreatedResponse>> AddAsync(FakeTitleKoha koha, AddTitleRequest request) =>
@@ -219,6 +167,5 @@ public sealed class AddTitleUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error.Definition);
-        Assert.Equal("titles.add", result.Error.Operation);
     }
 }

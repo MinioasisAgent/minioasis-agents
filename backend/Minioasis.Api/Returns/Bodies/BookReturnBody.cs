@@ -18,7 +18,6 @@ internal sealed record BookReturnBody(
 {
     public static BookReturnBody From(BookReturnResponse response, string traceId)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new BookReturnBody(
             response.BibliographicRecordId,
             response.Barcode,

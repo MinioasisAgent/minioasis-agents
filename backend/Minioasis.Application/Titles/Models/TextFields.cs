@@ -1,5 +1,3 @@
-using Minioasis.Application.Shared.Requests;
-
 namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
@@ -9,9 +7,9 @@ namespace Minioasis.Application.Titles.Models;
 internal static class TextFields
 {
     /// <summary>A text of 1 to <paramref name="maximum"/> characters after trimming.</summary>
-    public static bool TryRequired(SubmittedField field, int maximum, out string value)
+    public static bool TryRequired(string? text, int maximum, out string value)
     {
-        value = field.Text?.Trim() ?? string.Empty;
+        value = text?.Trim() ?? string.Empty;
         return value.Length >= 1 && value.Length <= maximum;
     }
 
@@ -19,9 +17,9 @@ internal static class TextFields
     /// The trimmed text, or null when the field is missing, null, or empty after trimming. Such a field is absent and
     /// is not sent to the library system.
     /// </summary>
-    public static string? Optional(SubmittedField field)
+    public static string? Optional(string? text)
     {
-        var trimmed = field.Text?.Trim();
+        var trimmed = text?.Trim();
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 }

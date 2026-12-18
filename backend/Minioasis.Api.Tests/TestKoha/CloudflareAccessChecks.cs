@@ -6,7 +6,6 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Responses;
-using Minioasis.Application.Items.Results;
 using System.Buffers.Text;
 using System.Net;
 using System.Text.Json;
@@ -33,7 +32,7 @@ public sealed class CloudflareAccessChecks
     {
         var token = await GetCloudflareTokenAsync();
         var (teamDomain, audience) = ReadIssuerAndAudience(token);
-        var gateway = new FakeGetItemGateway(GetItemGatewayResult.Found(new GetItemResponse("12", "7", null, null)));
+        var gateway = new FakeGetItemGateway(new GetItemResponse("12", "7", null, null));
         await using var factory = new ApiTestHostFactory(
             services =>
             {

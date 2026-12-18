@@ -91,13 +91,12 @@ public sealed class TitleAdvancedSearch
     /// </summary>
     public static ApplicationErrorDefinition? TryCreate(TitleAdvancedSearchRequest request, out TitleAdvancedSearch? search)
     {
-        ArgumentNullException.ThrowIfNull(request);
         search = null;
 
         if (!TryCopyStatus(request.CopyStatus, out var copyStatus)
             || !AdvancedSearchInput.TryDateRange(request.DateAddedFrom, request.DateAddedTo, out var dateAdded))
         {
-            return TitleErrorDefinitions.InvalidRequest;
+            return RequestErrorDefinitions.InvalidRequest;
         }
 
         var texts = new (TitleTextField Field, string? Text)[]
@@ -142,7 +141,6 @@ public sealed class TitleAdvancedSearch
     /// </summary>
     public TitleAdvancedSearch WithListEntries(IReadOnlyList<TitleListCondition> listEntries)
     {
-        ArgumentNullException.ThrowIfNull(listEntries);
         return new TitleAdvancedSearch(Texts, ListTexts, listEntries, MaterialTypeId, DateAdded, CopyStatus);
     }
 

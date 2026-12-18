@@ -97,14 +97,13 @@ public sealed class PatronAdvancedSearch
     /// </summary>
     public static ApplicationErrorDefinition? TryCreate(PatronAdvancedSearchRequest request, out PatronAdvancedSearch? search)
     {
-        ArgumentNullException.ThrowIfNull(request);
         search = null;
 
         if (!TryGender(request.Gender, out var gender)
             || !AdvancedSearchInput.TryDateRange(request.DateEnrolledFrom, request.DateEnrolledTo, out var dateEnrolled)
             || !AdvancedSearchInput.TryDateRange(request.ExpiryDateFrom, request.ExpiryDateTo, out var expiryDate))
         {
-            return PatronErrorDefinitions.InvalidRequest;
+            return RequestErrorDefinitions.InvalidRequest;
         }
 
         var cardNumber = AdvancedSearchInput.Filled(request.CardNumber);

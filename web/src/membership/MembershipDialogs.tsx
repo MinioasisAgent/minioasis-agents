@@ -3,6 +3,7 @@ import { TriangleAlertIcon, XIcon } from "lucide-react";
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { LeaveGuard } from "@/components/LeaveGuard";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -348,24 +349,6 @@ export function MembershipDialogFrame({
   );
 }
 
-/** The failure of a read of the choices, with "Try again". */
-export function ChoicesFailed({
-  failure,
-  onTryAgain,
-}: {
-  failure: Failure;
-  onTryAgain: () => void;
-}) {
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <FailureAlert failure={failure} />
-      <Button variant="outline" onClick={onTryAgain}>
-        Try again
-      </Button>
-    </div>
-  );
-}
-
 const calculationColumns: TableColumn[] = [
   { key: "line", header: "Line" },
   { key: "value", header: "Value" },
@@ -414,7 +397,7 @@ export function UpgradeDialog(props: MembershipDialogProps) {
 
   let body: ReactNode = null;
   if (choices.state === "failed") {
-    body = <ChoicesFailed failure={choices.failure} onTryAgain={reload} />;
+    body = <LoadFailure failure={choices.failure} onTryAgain={reload} />;
   } else if (unavailable !== undefined) {
     body = <p className="text-body">{unavailable}</p>;
   } else if (options !== undefined) {
@@ -536,7 +519,7 @@ export function RenewDialog(props: MembershipDialogProps) {
 
   let body: ReactNode = null;
   if (choices.state === "failed") {
-    body = <ChoicesFailed failure={choices.failure} onTryAgain={reload} />;
+    body = <LoadFailure failure={choices.failure} onTryAgain={reload} />;
   } else {
     body = (
       <div className="flex flex-col gap-4">

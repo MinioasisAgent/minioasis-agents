@@ -1,7 +1,4 @@
 using Minioasis.Application.Fines.Errors;
-using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -18,14 +15,14 @@ public sealed class DeferralChargeReaderTests
     [Fact]
     public async Task A_charge_that_the_patron_does_not_have_is_not_found_and_nothing_is_written()
     {
-        var account = new FakePatronAccountGateway { Charge = FinesGatewayResult<AccountCharge>.Failed(FinesGatewayOutcome.ChargeNotFound) };
+        var account = new FakePatronAccountGateway { Charge = null };
         var marks = new FakePatronMarkGateway();
 
         var defer = await DeferAsync(account, marks, "42", "153");
         var undefer = await UndeferAsync(account, marks, "42", "153", [new(7, 153)]);
 
-        AssertError(defer, FineErrorDefinitions.ChargeNotFound, FineOperationNames.Defer);
-        AssertError(undefer, FineErrorDefinitions.ChargeNotFound, FineOperationNames.Undefer);
+        AssertError(defer, FineErrorDefinitions.ChargeNotFound);
+        AssertError(undefer, FineErrorDefinitions.ChargeNotFound);
         Assert.Empty(marks.Writes);
     }
 

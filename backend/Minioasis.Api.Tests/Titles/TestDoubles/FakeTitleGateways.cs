@@ -1,8 +1,6 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Results;
@@ -26,22 +24,20 @@ internal sealed class FakeTitleGateways :
 {
     private readonly ConcurrentQueue<string> calls = new();
 
-    public ListGatewayResult<CatalogueValue> MaterialTypes
+    public IReadOnlyList<CatalogueValue> MaterialTypes
     {
         get; set;
-    } =
-        ListGatewayResult<CatalogueValue>.Listed([new("MAG", "Magazine"), new("BK", "Book")]);
+    } = [new("MAG", "Magazine"), new("BK", "Book")];
 
-    public ListGatewayResult<CatalogueValue> Languages
+    public IReadOnlyList<CatalogueValue> Languages
     {
         get; set;
-    } =
-        ListGatewayResult<CatalogueValue>.Listed([new("eng", "English"), new("chi", "Chinese")]);
+    } = [new("eng", "English"), new("chi", "Chinese")];
 
-    public AddTitleGatewayResult AddTitleResult { get; set; } = AddTitleGatewayResult.Added(Title(42));
+    public TitleId AddedTitleId { get; set; } = Title(42);
 
     /// <summary>The answers to the searches, in order. A search after the last one is answered with no titles.</summary>
-    public ConcurrentQueue<ListGatewayResult<FoundTitle>> SearchResults { get; } = new();
+    public ConcurrentQueue<IReadOnlyList<FoundTitle>> SearchResults { get; } = new();
 
     /// <summary>The search and the page of every search, in order.</summary>
     public ConcurrentQueue<(TitleSearch Search, ListPage Page)> Searches { get; } = new();
@@ -49,7 +45,8 @@ internal sealed class FakeTitleGateways :
     /// <summary>The advanced searches of brief 025.</summary>
     public ConcurrentQueue<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = new();
 
-    public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
+    /// <summary>The title that the read returns; <c>null</c> is a title that Koha does not have.</summary>
+    public TitleWithCopies? StoredTitle { get; set; } = new(new StoredTitle(), LastModified: null, []);
 
     public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null, null));
 
@@ -87,44 +84,44 @@ internal sealed class FakeTitleGateways :
     public static TitleId Title(int id) =>
         TitleId.TryCreate(id, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(id));
 
-    public Task<ListGatewayResult<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken)
     {
         calls.Enqueue("listMaterialTypes");
         return Task.FromResult(MaterialTypes);
     }
 
-    public Task<ListGatewayResult<CatalogueValue>> ListLanguagesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CatalogueValue>> ListLanguagesAsync(CancellationToken cancellationToken)
     {
         calls.Enqueue("listLanguages");
         return Task.FromResult(Languages);
     }
 
-    public Task<AddTitleGatewayResult> AddTitleAsync(NewTitle title, CancellationToken cancellationToken)
+    public Task<TitleId> AddTitleAsync(NewTitle title, CancellationToken cancellationToken)
     {
         calls.Enqueue("addTitle");
         SentTitle = title;
-        return Task.FromResult(AddTitleResult);
+        return Task.FromResult(AddedTitleId);
     }
 
-    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
     {
         calls.Enqueue("searchTitles");
         Searches.Enqueue((search, page));
-        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
     }
 
-    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
     {
         calls.Enqueue("searchTitlesAdvanced");
         AdvancedSearches.Enqueue((search, page));
-        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
     }
 
-    public Task<GetTitleGatewayResult> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
+    public Task<TitleWithCopies?> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         calls.Enqueue("getTitle");
         RequestedTitleId = titleId;
-        return Task.FromResult(GetTitleResult);
+        return Task.FromResult(StoredTitle);
     }
 
     public Task<AddCopyGatewayResult> AddCopyAsync(TitleId titleId, NewCopy copy, CancellationToken cancellationToken)
@@ -135,16 +132,16 @@ internal sealed class FakeTitleGateways :
         return Task.FromResult(AddCopyResult);
     }
 
-    public Task<ListGatewayResult<CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
+    public Task<IReadOnlyList<CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
         IReadOnlyCollection<CatalogueEntryId> entryIds,
         CancellationToken cancellationToken)
     {
         calls.Enqueue($"readEntries {string.Join(',', entryIds.Select(entryId => entryId.Value))}");
-        return Task.FromResult(ListGatewayResult<CatalogueEntryOfList>.Listed(
-            [.. CatalogueEntries.Where(entry => entryIds.Any(entryId => entryId.Value == entry.Id))]));
+        return Task.FromResult<IReadOnlyList<CatalogueEntryOfList>>(
+            [.. CatalogueEntries.Where(entry => entryIds.Any(entryId => entryId.Value == entry.Id))]);
     }
 
-    public Task<SearchCatalogueListGatewayResult> SearchCatalogueListAsync(
+    public Task<ListedPage<CatalogueEntry>> SearchCatalogueListAsync(
         CatalogueList list,
         CatalogueSearch search,
         ListPage page,
@@ -158,6 +155,6 @@ internal sealed class FakeTitleGateways :
                     && search.Words.All(word => entry.Name.Contains(word, StringComparison.OrdinalIgnoreCase)))
                 .Select(entry => new CatalogueEntry(entry.Id, entry.Name)),
         ];
-        return Task.FromResult(SearchCatalogueListGatewayResult.Listed(found.Count, found));
+        return Task.FromResult(new ListedPage<CatalogueEntry>(found.Count, found));
     }
 }

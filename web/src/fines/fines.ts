@@ -1,14 +1,16 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { shownData, type Loaded } from "@/lib/load";
 import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
 import { dash, sumOfAmounts } from "@/patrons/display";
-import type { Charge, Credit, LateBook, PatronFines } from "./answers";
+import type { Charge, Credit, PatronFines } from "./answers";
 
 /**
- * What the patron's page shows about money (brief 022, part 2). This is
- * presentation only: the amounts, the estimate, the order of the lists, and
- * every check of a payment or a waiver are the backend's.
+ * What the patron's page shows about money (briefs 022 and 037, part 2). This
+ * is presentation only: the amounts, the order of the lists, which charges
+ * are still on loan, and every check of a payment or a waiver are the
+ * backend's.
  */
 
 /** An amount with two decimal places and no currency sign. */
@@ -19,34 +21,9 @@ export function formatAmount(amount: number): string {
 /**
  * The state of the patron's amounts (getPatronFines). While a load runs, the
  * page keeps the amounts of the last load, so that the summary card does not
- * flicker; `fines` is undefined before the first answer.
+ * flicker.
  */
-export type FinesState =
-  | { state: "loading"; fines: PatronFines | undefined }
-  | { state: "loaded"; fines: PatronFines }
-  | { state: "failed"; failure: Failure };
-
-export type FinesEvent =
-  | { kind: "load-started" }
-  | { kind: "load-ended"; outcome: Outcome<PatronFines> };
-
-export const loadingFines: FinesState = { state: "loading", fines: undefined };
-
-export function nextFines(state: FinesState, event: FinesEvent): FinesState {
-  if (event.kind === "load-started") {
-    return {
-      state: "loading",
-      fines: state.state === "failed" ? undefined : state.fines,
-    };
-  }
-  return event.outcome.ok
-    ? { state: "loaded", fines: event.outcome.data }
-    : { state: "failed", failure: event.outcome.failure };
-}
-
-function knownFines(state: FinesState): PatronFines | undefined {
-  return state.state === "failed" ? undefined : state.fines;
-}
+export type FinesState = Loaded<PatronFines>;
 
 export const notAvailable = "Not available";
 
@@ -62,7 +39,7 @@ export function finesSummary(state: FinesState): {
   if (state.state === "failed") {
     return { owes: notAvailable, owing: false };
   }
-  const fines = state.fines;
+  const fines = state.data;
   if (fines === undefined) {
     return { owes: "", owing: false };
   }
@@ -78,37 +55,66 @@ export function finesSummary(state: FinesState): {
  * part 2, step 7).
  */
 export function deferredPart(state: FinesState): string {
-  const deferred = knownFines(state)?.deferredOwed ?? 0;
+  const deferred = shownData(state)?.deferredOwed ?? 0;
   return deferred > 0 ? `, of which deferred: ${formatAmount(deferred)}` : "";
 }
 
 /**
- * The notice of the Check out tab, or undefined when the patron owes nothing
- * that is not deferred (brief 030, part 2, step 7). It does not stop the
- * checkout.
+ * What follows the deferred part of "Owes": ", of which for books not yet
+ * returned: {amount}" while some of it is the fine of a book still on loan,
+ * and otherwise nothing (brief 037, part 2, step 1). That amount is what the
+ * patron owes beyond what can be paid now.
  */
-export function owesNotice(state: FinesState): string | undefined {
-  const fines = knownFines(state);
-  if (fines === undefined) {
-    return undefined;
-  }
-  const notDeferred = sumOfAmounts(fines.owed, -fines.deferredOwed);
-  return notDeferred > 0
-    ? `This patron owes ${formatAmount(notDeferred)}. Take payment on the Fines tab, or defer the charges.`
+export function notReturnedPart(state: FinesState): string {
+  const fines = shownData(state);
+  const notReturned =
+    fines === undefined ? 0 : sumOfAmounts(fines.owed, -fines.payable);
+  return notReturned > 0
+    ? `, of which for books not yet returned: ${formatAmount(notReturned)}`
+    : "";
+}
+
+/**
+ * The amount of the Check out notice, the charges that can be paid now and
+ * are not deferred (brief 030, part 2, step 7, and brief 037, part 2, step
+ * 3), when the amounts alone give it: `payable` while nothing is deferred.
+ * Otherwise it is undefined, and the owed charges must be read, because
+ * `deferredOwed` also counts the deferred fines of books still on loan.
+ */
+export function noticeAmountOfFines(fines: PatronFines): number | undefined {
+  return fines.deferredOwed === 0 ? fines.payable : undefined;
+}
+
+/** The amount of the Check out notice, from every owed charge of the patron. */
+export function noticeAmountOfCharges(charges: readonly Charge[]): number {
+  return sumOfAmounts(
+    ...charges
+      .filter((charge) => !charge.stillOnLoan && !charge.deferred)
+      .map((charge) => charge.owed),
+  );
+}
+
+/**
+ * The notice of the Check out tab, or undefined when its amount is not known
+ * or is 0 (brief 030, part 2, step 7). It does not stop the checkout.
+ */
+export function owesNotice(amount: number | undefined): string | undefined {
+  return amount !== undefined && amount > 0
+    ? `This patron owes ${formatAmount(amount)}. Take payment on the Fines tab, or defer the charges.`
     : undefined;
 }
 
 /** "Fines", or "Fines (5.00)" when the patron owes money (step 2). */
 export function finesTabLabel(state: FinesState): string {
-  const owed = knownFines(state)?.owed ?? 0;
+  const owed = shownData(state)?.owed ?? 0;
   return owed > 0 ? `Fines (${formatAmount(owed)})` : "Fines";
 }
 
 /**
- * The amount on "Pay", or undefined when "Pay" is not shown: while the amount
- * owed is not known or is being loaded again (step 12), when the patron owes
- * nothing (step 3), with unapplied credit (step 13), and for one minute after
- * a failure (step 7).
+ * The amount on "Pay", which is `payable` (brief 037, part 2, step 3), or
+ * undefined when "Pay" is not shown: while the amounts are not known or are
+ * being loaded again (step 12), when nothing can be paid now, with unapplied
+ * credit (step 13), and for one minute after a failure (step 7).
  */
 export function payableAmount(
   state: FinesState,
@@ -117,18 +123,33 @@ export function payableAmount(
   if (state.state !== "loaded" || held) {
     return undefined;
   }
-  const { owed, unappliedCredit } = state.fines;
-  return owed > 0 && unappliedCredit === 0 ? owed : undefined;
+  const { payable, unappliedCredit } = state.data;
+  return payable > 0 && unappliedCredit === 0 ? payable : undefined;
 }
 
-/** Whether a charge that is still owed shows "Waive": not with unapplied credit (step 13), nor for one minute after a failure (step 7). */
+/**
+ * The line in place of "Pay" when the patron owes only fines of books still
+ * on loan (brief 037, part 2, step 3), or undefined otherwise.
+ */
+export function paidAfterReturnLine(state: FinesState): string | undefined {
+  const fines = shownData(state);
+  return fines !== undefined && fines.owed > 0 && fines.payable === 0
+    ? "Fines of books not yet returned are paid after the return."
+    : undefined;
+}
+
+/**
+ * Whether the charges that can be waived show "Waive": not with unapplied
+ * credit (step 13), nor for one minute after a failure (step 7). A charge
+ * still on loan never shows it (`ChargeRow.stillOnLoan`).
+ */
 export function waiverOffered(state: FinesState, held: boolean): boolean {
-  return !held && (knownFines(state)?.unappliedCredit ?? 0) === 0;
+  return !held && (shownData(state)?.unappliedCredit ?? 0) === 0;
 }
 
 /** The warning of step 13, or undefined when Koha has applied every credit. */
 export function unappliedCreditWarning(state: FinesState): string | undefined {
-  const credit = knownFines(state)?.unappliedCredit ?? 0;
+  const credit = shownData(state)?.unappliedCredit ?? 0;
   return credit > 0
     ? `This patron has ${formatAmount(credit)} of credit that has not been set against the charges. Tell the maintainer.`
     : undefined;
@@ -145,9 +166,9 @@ export function payerName(
   return name === "" ? "the patron" : name;
 }
 
-/** The text of the dialog "Take payment" (step 3). */
+/** The text of the dialog "Take payment" (brief 037, part 2, step 3). */
 export function paymentQuestion(amount: number, name: string): string {
-  return `Record a payment of ${formatAmount(amount)} from ${name}? This pays every charge below that is owed.`;
+  return `Record a payment of ${formatAmount(amount)} from ${name}? This pays every charge below that is owed, except the fines of books not yet returned.`;
 }
 
 /** The text of the dialog "Waive charge" (step 5). */
@@ -156,7 +177,7 @@ export function waiverQuestion(row: ChargeRow): string {
   return `Waive ${formatAmount(row.owedAmount)} for ${row.charge}${book}? The patron will not have to pay it.`;
 }
 
-/** What staff asked for: a payment of the whole amount, or a waiver of one charge. */
+/** What staff asked for: a payment of every charge that can be paid now, or a waiver of one charge. */
 export type FinesAction =
   | { kind: "payment"; amount: number }
   | { kind: "waiver"; amount: number; chargeId: string };
@@ -244,6 +265,8 @@ export interface ChargeRow {
   owedAmount: number;
   /** Whether the charge is still owed, so that it can have "Waive" and "Defer". */
   owing: boolean;
+  /** Whether the charge is the fine of a book still on loan, which has no "Waive" (brief 037, part 2, step 4). */
+  stillOnLoan: boolean;
   /** Whether staff deferred the charge, which then shows "Deferred" and "Undo" (brief 030, part 2, step 7). */
   deferred: boolean;
 }
@@ -254,13 +277,16 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
     return {
       id: charge.id,
       date: dateTimeText(charge.date),
-      charge: chargeKindLabels[charge.kind],
+      charge: charge.stillOnLoan
+        ? "Overdue fine (book not returned)"
+        : chargeKindLabels[charge.kind],
       book: title === null ? dash : `${title} (${shown(charge.barcode)})`,
       title,
       amount: formatAmount(charge.amount),
       owed: charge.owed > 0 ? formatAmount(charge.owed) : "Settled",
       owedAmount: charge.owed,
       owing: charge.owed > 0,
+      stillOnLoan: charge.stillOnLoan,
       deferred: charge.deferred,
     };
   });
@@ -280,25 +306,6 @@ export function creditRows(credits: readonly Credit[]): CreditRow[] {
     date: dateTimeText(credit.date),
     kind: creditKindLabels[credit.kind],
     amount: formatAmount(credit.amount),
-  }));
-}
-
-/** One row of "Late books not yet returned" (step 10). */
-export interface LateBookRow {
-  key: string;
-  book: string;
-  dueDate: string;
-  daysLate: string;
-  fine: string;
-}
-
-export function lateBookRows(books: readonly LateBook[]): LateBookRow[] {
-  return books.map((book) => ({
-    key: book.itemId,
-    book: `${shown(book.title)} (${shown(book.barcode)})`,
-    dueDate: book.dueDate,
-    daysLate: String(book.daysLate),
-    fine: formatAmount(book.estimatedFine),
   }));
 }
 

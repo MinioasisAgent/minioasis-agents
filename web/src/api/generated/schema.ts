@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * List the books a patron has on loan
-         * @description Briefs 007 and 031. Reads the patron's current loans from Koha in one call. Returned loans are not listed. For each late loan it also reads the item's price and, when the item has a price, the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5).
+         * @description Briefs 007, 031, and 037. Reads the patron's current loans from Koha in one call. Returned loans are not listed. When a loan is late, it also reads the item's price and the patron's UNRETURNED overdue debits, to decide whether the copy counts as lost (brief 037, rule 4).
          */
         get: operations["listPatronLoans"];
         put?: never;
@@ -605,7 +605,7 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each copy on loan whose due date has passed and that has a price, it also reads the patron's category and makes the reads of brief 022, rule 7, to decide whether the copy counts as lost (brief 031, rule 5). No patron data is added to the answer.
+         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed and that has a price, it also reads that patron's UNRETURNED overdue debits once, to decide whether the copy counts as lost (brief 037, rule 4). No patron data is added to the answer.
          */
         get: operations["getTitle"];
         /**
@@ -808,8 +808,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Show what a patron owes, and an estimate for late books
-         * @description Brief 022. Reads the patron, the patron's account, the patron's loans, the effective circulation rules of the patron's category, and the system preference FinesIncludeGracePeriod, and the library's closed dates from Koha; the last three only when a loan is late. For each late loan it also reads the item's price, which limits the estimate (brief 031, rule 6). Writes nothing.
+         * Show what a patron owes
+         * @description Briefs 022 and 037. Reads the patron and the patron's account from Koha. Minioasis calculates no fine (brief 037, rule 1). Writes nothing.
          */
         get: operations["getPatronFines"];
         put?: never;
@@ -870,8 +870,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record payment of the whole amount a patron owes
-         * @description Brief 022, rules 3, 4, and 6. Reads the account, then sends exactly one PAYMENT credit for the whole amount owed, which Koha sets against every owed charge. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
+         * Record payment of every charge that can be paid now
+         * @description Brief 022, rules 3 and 6, and brief 037, rule 5. Reads the patron's owed debits immediately before the write, keeps those that are not still on loan (brief 037, rule 2), and compares their total with the amount sent, in cents. Then sends exactly one PAYMENT credit for that total, whose account_lines_ids list exactly those debits, so that Koha sets it against them only. The fine of a book still on loan stays owed. Repeating the request after a lost answer is safe: the amount no longer matches, so the backend answers 409 and writes nothing.
          */
         post: operations["payFines"];
         delete?: never;
@@ -891,7 +891,7 @@ export interface paths {
         put?: never;
         /**
          * Waive one whole charge
-         * @description Brief 022, rules 3, 5, and 6. Reads the account and the charge, then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
+         * @description Brief 022, rules 3, 5, and 6, and brief 037, rule 3. Reads the account and the charge, refuses the charge when it is still on loan (brief 037, rule 2), then sends exactly one WRITEOFF credit for the charge's owed amount, set against that charge only. Repeating the request after a lost answer is safe: the charge owes nothing, so the backend answers 409 and writes nothing.
          */
         post: operations["waiveCharge"];
         delete?: never;
@@ -1540,7 +1540,7 @@ export interface components {
             overdue: boolean;
             /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
             renewals: number;
-            /** @description True when the copy counts as lost: its due date has passed, it has a price above 0, and its fine estimate, without overduefinescap and without the limit of brief 031, rule 6, is equal to or above that price (brief 031, rule 5). Nothing is written to Koha. */
+            /** @description True when the copy counts as lost: its price is above 0, and the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above that price (brief 037, rule 4). Nothing is written to Koha. */
             lost: boolean;
         };
         /** @description A patron's current loans (brief 007, part 3). */
@@ -1759,7 +1759,7 @@ export interface components {
             source: components["schemas"]["ListValue"] | null;
             /** @description Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1). */
             price: number | null;
-            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 031, rule 5) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
+            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 037, rule 4) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
             status: string[];
             /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
             checkoutCount: number;
@@ -1875,36 +1875,14 @@ export interface components {
             /** @description true when the record holds the number of an entry of the place's own list. */
             inList: boolean;
         };
-        /** @description A book on loan to the patron whose due date has passed, with an estimate of the fine that Koha will charge when it is returned (brief 022, rule 7). */
-        LateBook: {
-            /** @description Koha's item number. */
-            itemId: string;
-            /** @description Koha's biblio number of the title, or null when Koha does not send it. */
-            bibliographicRecordId: string | null;
-            /** @description The title, or null when Koha holds none. */
-            title: string | null;
-            /** @description The barcode, or null when Koha holds none. */
-            barcode: string | null;
-            /**
-             * Format: date
-             * @description The due date, the calendar date of Koha's due date-time in Koha's time zone, as Loan.dueDate (brief 007, rule 7).
-             */
-            dueDate: string;
-            /** @description Calendar days from the due date to today, in the UTC offset of Koha's due date-time, without the days when the library is closed (brief 022, rule 7). */
-            daysLate: number;
-            /** @description The estimated fine of brief 022, rule 7. 0 within the grace period or when the patron type charges no fine. At most the copy's price when the price is above 0 and the effective rule cap_fine_to_replacement_price of the patron's category is on (brief 031, rule 6). Rounded to two decimal places. */
-            estimatedFine: number;
-        };
-        /** @description What a patron owes now, unapplied credit, and the estimate for late books still on loan (brief 022). */
+        /** @description What a patron owes now, what can be paid now, and unapplied credit (briefs 022 and 037). */
         PatronFines: {
-            /** @description What the patron owes now: Koha's outstanding_debits.total. Rounded to two decimal places. */
+            /** @description What the patron owes now: Koha's outstanding_debits.total. It includes the fine so far of each late book still on loan, which Koha's nightly job raises (brief 037, step 1). Rounded to two decimal places. */
             owed: number;
+            /** @description The sum of the owed amounts of the charges that are not still on loan (Charge.stillOnLoan, brief 037, rule 2): the amount that payFines takes. Rounded to two decimal places. */
+            payable: number;
             /** @description Credit that Koha has not set against a charge: Koha's outstanding_credits.total as a positive number. While it is above 0, payFines and waiveCharge are refused. Rounded to two decimal places. */
             unappliedCredit: number;
-            /** @description The patron's overdue loans, the most overdue first. Empty when no loan is overdue. */
-            lateBooks: components["schemas"]["LateBook"][];
-            /** @description The sum of estimatedFine over lateBooks. It is not part of owed and cannot be paid. Rounded to two decimal places. */
-            lateBooksEstimate: number;
             /** @description The sum of the owed amounts of the deferred charges (brief 030, step 7). */
             deferredOwed: number;
         };
@@ -1934,6 +1912,8 @@ export interface components {
             owed: number;
             /** @description Whether staff deferred this charge (brief 030, rule 5). Always false for a settled charge. */
             deferred: boolean;
+            /** @description True when Koha's status of the debit is UNRETURNED and its checkout_id is not null: the fine of a book still on loan, which Koha's nightly job raises (brief 037, rule 2). Such a charge cannot be paid or waived until the book is returned. */
+            stillOnLoan: boolean;
         };
         /** @description One page of a patron's charges (brief 022, step 8). */
         ChargePage: {
@@ -1966,7 +1946,7 @@ export interface components {
         };
         /** @description The amount that staff saw on the Pay button (brief 022, rule 4). */
         FinesPayment: {
-            /** @description The whole amount owed, with at most two decimal places. */
+            /** @description PatronFines.payable as staff saw it, with at most two decimal places. */
             amount: number;
         };
         /** @description A reservation to place (brief 023, part 3). */
@@ -2451,7 +2431,7 @@ export interface operations {
                     "application/json": components["schemas"]["Patron"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Only when every field has passed is Koha asked whether the patron type exists, and the comparison is exact and distinguish letter case. Each title and detail is in brief 003, part 3. patrons.unusable_membership_length: the patron type's enrolment_period in Koha is neither 1 nor 12 (brief 028, rule 2); nothing is written. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatron, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Only when every field has passed is Koha asked whether the patron type exists, and the comparison is exact and distinguish letter case. Each title and detail is in brief 003, part 3. patrons.unusable_membership_length: the patron type's enrolment_period in Koha is neither 1 nor 12 (brief 028, rule 2); nothing is written. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2470,7 +2450,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_patron_type" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note" | "patrons.unusable_membership_length";
+                        code: "invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_patron_type" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note" | "patrons.unusable_membership_length";
                     };
                 };
             };
@@ -2666,7 +2646,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description patrons.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addPatron: in the order of the properties of PatronUpdate, without a call to Koha, and the code names the first one that is not valid; patrons.invalid_request means that the content type is not application/json or the body is not a JSON object. Nothing is written. Each title and detail is in brief 003, part 3. */
+            /** @description patrons.invalid_identifier means that the id is not a valid Koha patron number; it is checked first, without a call to Koha. Otherwise a field is not valid, checked exactly as for addPatron: in the order of the properties of PatronUpdate, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Nothing is written. Each title and detail is in brief 003, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2685,7 +2665,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "patrons.invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
+                        code: "patrons.invalid_identifier" | "invalid_request" | "patrons.invalid_first_name" | "patrons.invalid_last_name" | "patrons.invalid_chinese_name" | "patrons.invalid_gender" | "patrons.invalid_ic" | "patrons.invalid_mobile" | "patrons.invalid_email" | "patrons.invalid_address" | "patrons.invalid_note";
                     };
                 };
             };
@@ -2796,7 +2776,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronSearchResult"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request must be a JSON object." patrons.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." patrons.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request is not in the form that Minioasis expects." patrons.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." patrons.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." patrons.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2814,7 +2794,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_request" | "patrons.invalid_search" | "patrons.invalid_page";
+                        code: "invalid_request" | "patrons.invalid_search" | "patrons.invalid_page";
                     };
                 };
             };
@@ -2970,7 +2950,7 @@ export interface operations {
                     "application/json": components["schemas"]["Loan"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. loans.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. loans.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2989,7 +2969,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "loans.invalid_request" | "loans.invalid_barcode";
+                        code: "patrons.invalid_identifier" | "invalid_request" | "loans.invalid_barcode";
                     };
                 };
             };
@@ -3214,7 +3194,7 @@ export interface operations {
                     "application/json": components["schemas"]["Loan"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. renewals.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. renewals.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string. renewals.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3233,7 +3213,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "renewals.invalid_request" | "renewals.invalid_barcode";
+                        code: "patrons.invalid_identifier" | "invalid_request" | "renewals.invalid_barcode";
                     };
                 };
             };
@@ -3330,7 +3310,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description With portraits.invalid_identifier, the id is not valid. With portraits.invalid_request (title "Invalid request", detail "The request must hold the parts standard and thumbnail."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With portraits.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
+            /** @description With portraits.invalid_identifier, the id is not valid. With invalid_request (title "Invalid request", detail "The request is not in the form that Minioasis expects."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With portraits.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3349,7 +3329,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "portraits.invalid_identifier" | "portraits.invalid_request" | "portraits.invalid_photo";
+                        code: "portraits.invalid_identifier" | "invalid_request" | "portraits.invalid_photo";
                     };
                 };
             };
@@ -3685,7 +3665,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronType"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030). */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3704,7 +3684,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patron_types.invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_deposit";
+                        code: "invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_deposit";
                     };
                 };
             };
@@ -3778,7 +3758,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; patron_types.invalid_request means that the content type is not application/json or the body is not a JSON object. Each title and detail is in brief 004, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3797,7 +3777,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patron_types.invalid_request" | "patron_types.invalid_book_limit" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day";
+                        code: "invalid_request" | "patron_types.invalid_book_limit" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day";
                     };
                 };
             };
@@ -3970,7 +3950,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3989,7 +3969,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -4066,7 +4046,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueListPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4085,7 +4065,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                        code: "invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
                     };
                 };
             };
@@ -4138,7 +4118,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4157,7 +4137,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "catalogue_lists.invalid_identifier" | "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -4351,7 +4331,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4370,7 +4350,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -4447,7 +4427,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueListPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4466,7 +4446,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                        code: "invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
                     };
                 };
             };
@@ -4519,7 +4499,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4538,7 +4518,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "catalogue_lists.invalid_identifier" | "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -4732,7 +4712,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4751,7 +4731,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -4828,7 +4808,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueListPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4847,7 +4827,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                        code: "invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
                     };
                 };
             };
@@ -4900,7 +4880,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4919,7 +4899,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "catalogue_lists.invalid_identifier" | "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -5113,7 +5093,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters; title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5132,7 +5112,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -5209,7 +5189,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueListPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_search: the text, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." catalogue_lists.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5228,7 +5208,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
+                        code: "invalid_request" | "catalogue_lists.invalid_search" | "catalogue_lists.invalid_page";
                     };
                 };
             };
@@ -5281,7 +5261,7 @@ export interface operations {
                     "application/json": components["schemas"]["CatalogueEntry"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." catalogue_lists.invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request must be a JSON object." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
+            /** @description The request is not valid, checked without a call to Koha. catalogue_lists.invalid_identifier: the id is not valid; title "Invalid identifier", detail "The identifier must be a valid positive identifier." invalid_request: the content type is not application/json, the body is not a JSON object, or a field is missing or has the wrong type; title "Invalid request", detail "The request is not in the form that Minioasis expects." catalogue_lists.invalid_name: the name, without the white space around it, does not have from 1 to 255 characters (brief 033, part 3, rule 1); title "Invalid name", detail "The name must have from 1 to 255 characters." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5300,7 +5280,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "catalogue_lists.invalid_identifier" | "catalogue_lists.invalid_request" | "catalogue_lists.invalid_name";
+                        code: "catalogue_lists.invalid_identifier" | "invalid_request" | "catalogue_lists.invalid_name";
                     };
                 };
             };
@@ -5510,7 +5490,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleCreated"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. titles.invalid_request means that the content type is not application/json, the body is not a JSON object, or a property, or an element of languageIds or tagIds, has the wrong JSON type. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title "ISBN required", detail "Type the ISBN, or tick "This book has no ISBN"." (brief 032, rule 1). languageIds with more than 10 ids or an id twice gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type and each language exist; both comparisons are exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026); titles.invalid_series, title "Invalid series", detail "Choose a series from the list."; titles.invalid_tag, title "Invalid tag", detail "Choose each tag from the list, once." (brief 032). */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. invalid_request means that the content type is not application/json, the body is not a JSON object, a property, or an element of languageIds or tagIds, has the wrong JSON type, or noIsbn is missing or null. An element of languageIds or tagIds that is null gives titles.invalid_language or titles.invalid_tag. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title "ISBN required", detail "Type the ISBN, or tick "This book has no ISBN"." (brief 032, rule 1). languageIds with more than 10 ids or an id twice gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type and each language exist; both comparisons are exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026); titles.invalid_series, title "Invalid series", detail "Choose a series from the list."; titles.invalid_tag, title "Invalid tag", detail "Choose each tag from the list, once." (brief 032). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5529,7 +5509,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
+                        code: "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };
@@ -5590,7 +5570,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleSearchResult"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. titles.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request must be a JSON object." titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request is not in the form that Minioasis expects." titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5608,7 +5588,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_request" | "titles.invalid_search" | "titles.invalid_page";
+                        code: "invalid_request" | "titles.invalid_search" | "titles.invalid_page";
                     };
                 };
             };
@@ -5840,7 +5820,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
+                        code: "titles.invalid_identifier" | "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };
@@ -6045,7 +6025,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source" | "titles.invalid_price";
+                        code: "titles.invalid_identifier" | "invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source" | "titles.invalid_price";
                     };
                 };
             };
@@ -6162,7 +6142,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier" | "titles.invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source" | "titles.invalid_price";
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier" | "invalid_request" | "titles.invalid_barcode" | "titles.invalid_shelf_mark" | "titles.invalid_source" | "titles.invalid_price";
                     };
                 };
             };
@@ -6577,7 +6557,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description With covers.invalid_identifier, the id is not valid. With covers.invalid_request (title "Invalid request", detail "The request must hold the parts standard and thumbnail."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With covers.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
+            /** @description With covers.invalid_identifier, the id is not valid. With invalid_request (title "Invalid request", detail "The request is not in the form that Minioasis expects."), the body is not multipart/form-data with exactly the parts standard and thumbnail. With covers.invalid_photo (title "Invalid photo", detail "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail."), a part is empty, lacks the WebP signature, or is too large. The backend stores nothing. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6596,7 +6576,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "covers.invalid_identifier" | "covers.invalid_request" | "covers.invalid_photo";
+                        code: "covers.invalid_identifier" | "invalid_request" | "covers.invalid_photo";
                     };
                 };
             };
@@ -6885,7 +6865,7 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. history.invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request must be a JSON object." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from and to is missing or null, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6903,7 +6883,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "history.invalid_request" | "history.invalid_page" | "history.invalid_date_range";
+                        code: "invalid_request" | "history.invalid_page" | "history.invalid_date_range";
                     };
                 };
             };
@@ -7042,7 +7022,7 @@ export interface operations {
                     "application/json": components["schemas"]["BookReturn"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. returns.invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string; title "Invalid request", detail "The request must be a JSON object.". returns.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, or barcode is missing or not a string; title "Invalid request", detail "The request is not in the form that Minioasis expects.". returns.invalid_barcode: the barcode, without the white space around it, is empty or has more than 32 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7061,7 +7041,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "returns.invalid_request" | "returns.invalid_barcode";
+                        code: "invalid_request" | "returns.invalid_barcode";
                     };
                 };
             };
@@ -7136,7 +7116,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What the patron owes and the estimate for late books. */
+            /** @description What the patron owes, and what can be paid now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7144,20 +7124,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "owed": 5,
+                     *       "owed": 7,
+                     *       "payable": 5,
                      *       "unappliedCredit": 0,
-                     *       "lateBooks": [
-                     *         {
-                     *           "itemId": "232",
-                     *           "bibliographicRecordId": "233",
-                     *           "title": "The Little Prince",
-                     *           "barcode": "MO-0001",
-                     *           "dueDate": "2026-12-07",
-                     *           "daysLate": 4,
-                     *           "estimatedFine": 2
-                     *         }
-                     *       ],
-                     *       "lateBooksEstimate": 2
+                     *       "deferredOwed": 0
                      *     }
                      */
                     "application/json": components["schemas"]["PatronFines"];
@@ -7443,14 +7413,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Koha recorded the payment, and it settled every owed charge. */
+            /** @description Koha recorded the payment, and it settled every owed charge that is not still on loan. */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. fines.invalid_request: the content type is not application/json, the body is not a JSON object, or amount is missing, not a number, not above 0, or has more than two decimal places. */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. invalid_request: the content type is not application/json, the body is not a JSON object, or amount is missing, not a number, not above 0, or has more than two decimal places. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7460,8 +7430,8 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid request",
-                     *       "detail": "The request must be a JSON object with the amount to pay.",
-                     *       "code": "fines.invalid_request",
+                     *       "detail": "The request is not in the form that Minioasis expects.",
+                     *       "code": "invalid_request",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -7469,7 +7439,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "fines.invalid_request";
+                        code: "patrons.invalid_identifier" | "invalid_request";
                     };
                 };
             };
@@ -7498,7 +7468,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.nothing_owed: the patron owes nothing. fines.amount_changed: the amount owed, in cents, is not the amount sent; the detail names the amount owed now. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            /** @description Nothing is recorded. fines.nothing_owed: payable is 0, with the detail "This patron has nothing to pay now. Fines of books not yet returned are paid after the return." fines.amount_changed: payable, in cents, is not the amount sent, with the detail "The amount to pay is now {payable}. Check the charges and pay again." fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7508,7 +7478,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Amount changed",
-                     *       "detail": "This patron now owes 6.50. Check the charges and pay again.",
+                     *       "detail": "The amount to pay is now 6.50. Check the charges and pay again.",
                      *       "code": "fines.amount_changed",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
@@ -7604,7 +7574,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. fines.book_not_returned: the charge is the fine of a book still on loan (brief 037, rule 3), with the title "Book not returned" and the detail "This fine is still growing, because the book has not been returned. Waive it after the return." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7623,7 +7593,7 @@ export interface operations {
                         /** @constant */
                         status: 409;
                         /** @enum {unknown} */
-                        code: "fines.already_settled" | "fines.unapplied_credit";
+                        code: "fines.already_settled" | "fines.unapplied_credit" | "fines.book_not_returned";
                     };
                 };
             };
@@ -7776,7 +7746,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronReservation"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. reservations.invalid_request: the content type is not application/json, the body is not a JSON object, or titleId is missing or not a string; title "Invalid request", detail "The request must be a JSON object." reservations.invalid_identifier: titleId is not a valid Koha number; title "Invalid identifier", detail "The identifier must be a valid positive identifier." */
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. invalid_request: the content type is not application/json, the body is not a JSON object, or titleId is missing or not a string; title "Invalid request", detail "The request is not in the form that Minioasis expects." reservations.invalid_identifier: titleId is not a valid Koha number; title "Invalid identifier", detail "The identifier must be a valid positive identifier." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7786,8 +7756,8 @@ export interface operations {
                      * @example {
                      *       "status": 400,
                      *       "title": "Invalid request",
-                     *       "detail": "The request must be a JSON object.",
-                     *       "code": "reservations.invalid_request",
+                     *       "detail": "The request is not in the form that Minioasis expects.",
+                     *       "code": "invalid_request",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
                      */
@@ -7795,7 +7765,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "reservations.invalid_request" | "reservations.invalid_identifier";
+                        code: "patrons.invalid_identifier" | "invalid_request" | "reservations.invalid_identifier";
                     };
                 };
             };
@@ -8146,7 +8116,7 @@ export interface operations {
                     "application/json": components["schemas"]["UpgradeResult"];
                 };
             };
-            /** @description Nothing is written. membership.invalid_request: the body is not a valid MembershipChange ("Invalid request" / "The request must hold a patron type, an amount, and an expiration date."). patrons.invalid_patron_type: no patron type has this id. patrons.unusable_membership_length: as in brief 028. */
+            /** @description Nothing is written. invalid_request: the body is not a valid MembershipChange ("Invalid request" / "The request is not in the form that Minioasis expects."). patrons.invalid_patron_type: no patron type has this id. patrons.unusable_membership_length: as in brief 028. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8165,7 +8135,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "membership.invalid_request" | "patrons.invalid_patron_type" | "patrons.unusable_membership_length";
+                        code: "patrons.invalid_identifier" | "invalid_request" | "patrons.invalid_patron_type" | "patrons.unusable_membership_length";
                     };
                 };
             };
@@ -8352,7 +8322,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "membership.invalid_request" | "patrons.invalid_patron_type" | "patrons.unusable_membership_length";
+                        code: "patrons.invalid_identifier" | "invalid_request" | "patrons.invalid_patron_type" | "patrons.unusable_membership_length";
                     };
                 };
             };
@@ -8652,7 +8622,7 @@ export interface operations {
                     "application/json": components["schemas"]["TerminationResult"];
                 };
             };
-            /** @description Nothing is written. patrons.invalid_request: the body is not a valid Termination. */
+            /** @description Nothing is written. invalid_request: the body is not a valid Termination. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8671,7 +8641,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "patrons.invalid_identifier" | "patrons.invalid_request";
+                        code: "patrons.invalid_identifier" | "invalid_request";
                     };
                 };
             };

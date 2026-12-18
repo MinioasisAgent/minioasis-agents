@@ -55,7 +55,6 @@ public sealed class DeletePatronPortraitUseCaseTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal(DeletePatronPortraitUseCase.Operation, result.Error.Operation);
         Assert.Equal(["delete standard 42"], gateway.Calls);
     }
 

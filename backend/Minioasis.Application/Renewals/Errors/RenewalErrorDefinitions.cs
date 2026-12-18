@@ -5,14 +5,10 @@ namespace Minioasis.Application.Renewals.Errors;
 /// <summary>
 /// The errors of the renewal capability that a client can act on (brief 021, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class RenewalErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("renewals.invalid_identifier", ApplicationErrorCategory.Validation);
-
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("renewals.invalid_request", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidBarcode =
         new("renewals.invalid_barcode", ApplicationErrorCategory.Validation);

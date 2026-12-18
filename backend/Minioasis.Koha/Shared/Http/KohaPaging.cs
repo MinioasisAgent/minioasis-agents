@@ -15,7 +15,6 @@ internal static class KohaPaging
     /// <summary>The query parameters of the page, without a leading <c>&amp;</c>.</summary>
     public static string Query(ListPage page)
     {
-        ArgumentNullException.ThrowIfNull(page);
         return string.Create(CultureInfo.InvariantCulture, $"_page={page.Number}&_per_page={page.Size}");
     }
 
@@ -25,7 +24,6 @@ internal static class KohaPaging
     /// </summary>
     public static int? TotalCount(HttpResponseMessage response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return response.Headers.TryGetValues(TotalCountHeader, out var values)
             && values.ToList() is [var value]
             && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var total)

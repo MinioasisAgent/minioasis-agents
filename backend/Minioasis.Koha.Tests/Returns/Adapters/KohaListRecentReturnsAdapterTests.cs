@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Returns.Abstractions;
-using Minioasis.Application.Returns.Outcomes;
-using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Returns.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Koha.Tests.Returns.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -38,16 +38,15 @@ public sealed class KohaListRecentReturnsAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
         Assert.Equal(130, result.Total);
-        Assert.Equal(["MO-0001", "MO-0002"], result.Loans.Select(loan => loan.Barcode));
-        var first = result.Loans[0];
+        Assert.Equal(["MO-0001", "MO-0002"], result.Entries.Select(loan => loan.Barcode));
+        var first = result.Entries[0];
         Assert.Equal((233, "The Little Prince"), (first.BibliographicRecordId, first.Title));
         Assert.Equal(DateTimeOffset.Parse("2026-12-09T16:52:11+08:00", CultureInfo.InvariantCulture), first.ReturnedAt);
         Assert.Equal(TimeSpan.FromHours(8), first.ReturnedAt.Offset);
         Assert.Equal(DateTimeOffset.Parse("2026-12-23T23:59:00+08:00", CultureInfo.InvariantCulture), first.DueAt);
         Assert.Equal((42, KohaReturns.PatronCardNumber, KohaReturns.PatronFirstName, "Tan"), (first.Patron!.Id.Value, first.Patron.CardNumber, first.Patron.FirstName, first.Patron.LastName));
-        var second = result.Loans[1].Patron!;
+        var second = result.Entries[1].Patron!;
         Assert.Equal((43, (string?)null, (string?)null, "Lim"), (second.Id.Value, second.CardNumber, second.FirstName, second.LastName));
     }
 
@@ -58,7 +57,7 @@ public sealed class KohaListRecentReturnsAdapterTests
 
         var result = await ListAsync(host);
 
-        var loan = Assert.Single(result.Loans!);
+        var loan = Assert.Single(result.Entries);
         Assert.Null(loan.Barcode);
         Assert.Null(loan.Title);
         Assert.Null(loan.BibliographicRecordId);
@@ -73,9 +72,8 @@ public sealed class KohaListRecentReturnsAdapterTests
 
         var result = await ListAsync(host, Page(5, 20));
 
-        Assert.True(result.IsListed);
         Assert.Equal(12, result.Total);
-        Assert.Empty(result.Loans);
+        Assert.Empty(result.Entries);
     }
 
     public static TheoryData<string, string, string?> UnusableAnswers => new()
@@ -93,57 +91,28 @@ public sealed class KohaListRecentReturnsAdapterTests
 
     [Theory]
     [MemberData(nameof(UnusableAnswers))]
-    public async Task Rule_016_7_an_answer_that_cannot_be_used_is_an_invalid_response_with_no_loans(string name, string json, string? total)
+    public async Task Rule_016_7_an_answer_that_cannot_be_used_is_an_invalid_response(string name, string json, string? total)
     {
         using var host = new KohaTestHost(api: Answer(() => WithTotal(KohaResponses.Json(HttpStatusCode.OK, json), total)));
 
-        var result = await ListAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host));
 
-        Assert.True(result.Outcome == ListRecentReturnsOutcome.InvalidResponse, $"{name}: {result.Outcome}");
-        Assert.Null(result.Loans);
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListRecentReturnsOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, ListRecentReturnsOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListRecentReturnsOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListRecentReturnsOutcome.InvalidResponse)]
-    public async Task Each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, ListRecentReturnsOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var result = await ListAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
-    }
-
-    [Fact]
-    public async Task A_connection_failure_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        var result = await ListAsync(host);
-
-        Assert.Equal(ListRecentReturnsOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task The_deadline_expiring_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return Checkouts();
-        });
-
-        var pending = host.Resolve<IListRecentReturnsGateway>().ListRecentReturnsAsync(Page(1, 20), CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListRecentReturnsOutcome.Unavailable, result.Outcome);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
     }
 
     private static JsonObject Returned(JsonObject? item, JsonObject? patron, string checkinDate = "2026-12-09T16:52:11+08:00")
@@ -172,7 +141,7 @@ public sealed class KohaListRecentReturnsAdapterTests
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<ListRecentReturnsGatewayResult> ListAsync(KohaTestHost host, ListPage? page = null) =>
+    private static Task<ListedPage<ReturnedLoan>> ListAsync(KohaTestHost host, ListPage? page = null) =>
         host.Resolve<IListRecentReturnsGateway>()
             .ListRecentReturnsAsync(page ?? Page(1, 20), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

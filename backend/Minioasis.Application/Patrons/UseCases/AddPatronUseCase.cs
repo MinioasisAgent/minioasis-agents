@@ -26,20 +26,13 @@ public sealed class AddPatronUseCase(
         AddPatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!NewPatron.TryCreate(request, out var patron, out var invalid))
         {
             return Failure(invalid);
         }
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categoryList.Outcome));
-        }
-
-        var patronType = PatronListRules.PatronTypes(categoryList.Entries)
+        var patronType = PatronListRules.PatronTypes(categoryList)
             .FirstOrDefault(category => string.Equals(category.Code, patron.PatronTypeId, StringComparison.Ordinal));
         if (patronType is null)
         {
@@ -75,12 +68,9 @@ public sealed class AddPatronUseCase(
     private static ApplicationErrorDefinition ErrorOf(AddPatronOutcome outcome) => outcome switch
     {
         AddPatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
-        AddPatronOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        AddPatronOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        AddPatronOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
         _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
     };
 
     private static ApplicationResult<AddPatronResponse> Failure(ApplicationErrorDefinition definition) =>
-        ApplicationResult<AddPatronResponse>.Failure(new ApplicationError(definition, PatronOperationNames.Add, NoMetadata));
+        ApplicationResult<AddPatronResponse>.Failure(new ApplicationError(definition, NoMetadata));
 }

@@ -1,15 +1,15 @@
 using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
-using Minioasis.Application.Memberships.Results;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Memberships.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 using static Minioasis.Application.Tests.Memberships.TestDoubles.MembershipTypes;
 
@@ -152,7 +152,6 @@ public sealed class RenewalUseCaseTests
         var result = await RenewAsync(gateway, "GOLD", decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), expiryDate);
 
         Assert.Same(MembershipErrorDefinitions.Changed, result.Error!.Definition);
-        Assert.Equal("membership.renew", result.Error.Operation);
         Assert.Equal(0, gateway.Writes);
     }
 
@@ -184,7 +183,7 @@ public sealed class RenewalUseCaseTests
 
         Assert.Same(PatronErrorDefinitions.InvalidPatronType, unknown.Error!.Definition);
         Assert.Same(PatronErrorDefinitions.UnusableMembershipLength, unusable.Error!.Definition);
-        Assert.Same(MembershipErrorDefinitions.InvalidRequest, invalid.Error!.Definition);
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, invalid.Error!.Definition);
         Assert.Equal(0, gateway.Writes);
     }
 
@@ -192,11 +191,10 @@ public sealed class RenewalUseCaseTests
     public async Task Part_5_when_the_charge_fails_the_answer_is_the_koha_error_and_nothing_else_is_written()
     {
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.ChargeOutcome = MembershipGatewayOutcome.InvalidResponse;
+        gateway.Failures["charge"] = KohaFailure.Unavailable();
 
-        var result = await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
+        await Assert.ThrowsAsync<KohaFailedException>(() => RenewAsync(gateway, "SILVER", 50m, "2027-06-29"));
 
-        Assert.Equal("koha.invalid_response", result.Error!.Definition.Code);
         Assert.Equal(["read", "charge"], gateway.Calls);
     }
 
@@ -204,7 +202,7 @@ public sealed class RenewalUseCaseTests
     public async Task Part_5_when_the_booking_fails_after_the_charge_the_answer_is_200_stopped_at_next_type()
     {
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.BookOutcome = MembershipGatewayOutcome.Unavailable;
+        gateway.Failures["book"] = KohaFailure.Unavailable();
 
         var result = await RenewAsync(gateway, "SILVER", 50m, "2027-06-29");
 
@@ -216,7 +214,7 @@ public sealed class RenewalUseCaseTests
     public async Task Part_5_when_the_new_expiration_date_fails_the_answer_is_200_stopped_at_membership()
     {
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.UpdateOutcome = MembershipGatewayOutcome.Unavailable;
+        gateway.Failures["update"] = KohaFailure.Unavailable();
 
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
@@ -228,7 +226,7 @@ public sealed class RenewalUseCaseTests
     public async Task Part_5_when_the_payment_fails_the_answer_is_200_stopped_at_payment()
     {
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.PayOutcome = MembershipGatewayOutcome.AuthenticationFailed;
+        gateway.Failures["pay"] = KohaFailure.Unavailable();
 
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
@@ -245,11 +243,10 @@ public sealed class RenewalUseCaseTests
             EnrolmentFee = 0m
         };
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.BookOutcome = MembershipGatewayOutcome.Unavailable;
+        gateway.Failures["book"] = KohaFailure.Unavailable();
 
-        var result = await RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]);
+        await Assert.ThrowsAsync<KohaFailedException>(() => RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]));
 
-        Assert.Equal("koha.unavailable", result.Error!.Definition.Code);
         Assert.Equal(["read", "book"], gateway.Calls);
     }
 
@@ -263,11 +260,10 @@ public sealed class RenewalUseCaseTests
             EnrolmentFee = 0m
         };
         var gateway = Gateway(Expiry, "FREE");
-        gateway.UpdateOutcome = MembershipGatewayOutcome.Unavailable;
+        gateway.Failures["update"] = KohaFailure.Unavailable();
 
-        var result = await RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]);
+        await Assert.ThrowsAsync<KohaFailedException>(() => RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]));
 
-        Assert.Equal("koha.unavailable", result.Error!.Definition.Code);
         Assert.Equal(["read", "update"], gateway.Calls);
     }
 
@@ -281,7 +277,7 @@ public sealed class RenewalUseCaseTests
             EnrolmentFee = 0m
         };
         var gateway = Gateway(Expiry, "GOLD");
-        gateway.UpdateOutcome = MembershipGatewayOutcome.Unavailable;
+        gateway.Failures["update"] = KohaFailure.Unavailable();
 
         var result = await RenewAsync(gateway, "FREE", 0m, "2027-06-29", [Gold, free]);
 
@@ -347,7 +343,7 @@ public sealed class RenewalUseCaseTests
     public async Task Part_030_5_when_deleting_the_termination_fails_the_renewal_stops_there_and_records_no_payment()
     {
         var gateway = Terminated(Expiry);
-        gateway.RemoveOutcome = MembershipGatewayOutcome.Unavailable;
+        gateway.Failures["remove"] = KohaFailure.Unavailable();
 
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
@@ -359,7 +355,7 @@ public sealed class RenewalUseCaseTests
     public async Task Part_030_5_when_the_new_term_fails_for_a_terminated_patron_the_termination_stays()
     {
         var gateway = Terminated(Expiry);
-        gateway.UpdateOutcome = MembershipGatewayOutcome.Unavailable;
+        gateway.Failures["update"] = KohaFailure.Unavailable();
 
         var result = await RenewAsync(gateway, "GOLD", 100m, "2027-06-29");
 
@@ -370,13 +366,13 @@ public sealed class RenewalUseCaseTests
     private static FakeMembershipGateway Terminated(DateOnly expiryDate) =>
         new()
         {
-            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(expiryDate, "GOLD", terminationId: 77))
+            Read = FakeMembershipGateway.Membership(expiryDate, "GOLD", terminationId: 77)
         };
 
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null) =>
         new()
         {
-            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(expiryDate, categoryCode, booking))
+            Read = FakeMembershipGateway.Membership(expiryDate, categoryCode, booking)
         };
 
     private static Task<ApplicationResult<RenewalOptionsResponse>> ListAsync(FakeMembershipGateway gateway) =>

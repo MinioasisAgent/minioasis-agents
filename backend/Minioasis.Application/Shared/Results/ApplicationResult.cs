@@ -31,13 +31,11 @@ public sealed class ApplicationResult<TResponse>
 
     public static ApplicationResult<TResponse> Success(TResponse value)
     {
-        ArgumentNullException.ThrowIfNull(value);
         return new ApplicationResult<TResponse>(value, null);
     }
 
     public static ApplicationResult<TResponse> Failure(ApplicationError error)
     {
-        ArgumentNullException.ThrowIfNull(error);
         return new ApplicationResult<TResponse>(null, error);
     }
 }

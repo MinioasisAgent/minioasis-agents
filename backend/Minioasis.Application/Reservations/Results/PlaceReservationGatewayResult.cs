@@ -38,14 +38,12 @@ public sealed class PlaceReservationGatewayResult
 
     public static PlaceReservationGatewayResult Placed(StoredReservation reservation)
     {
-        ArgumentNullException.ThrowIfNull(reservation);
         return new PlaceReservationGatewayResult(PlaceReservationOutcome.Placed, reservation, null);
     }
 
     /// <summary>A refusal for a reason that no other outcome names, with the library system's code or status.</summary>
     public static PlaceReservationGatewayResult Refused(string reason)
     {
-        ArgumentException.ThrowIfNullOrEmpty(reason);
         return new PlaceReservationGatewayResult(PlaceReservationOutcome.Refused, null, reason);
     }
 

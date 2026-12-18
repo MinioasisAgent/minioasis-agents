@@ -13,7 +13,6 @@ internal static class FinesFailure
 {
     public static ApplicationResult<TResponse> Of<TResponse>(
         ApplicationErrorDefinition definition,
-        string operation,
         PatronId? patronId = null,
         string? amount = null)
         where TResponse : class
@@ -29,6 +28,6 @@ internal static class FinesFailure
             metadata["amount"] = amount;
         }
 
-        return ApplicationResult<TResponse>.Failure(new ApplicationError(definition, operation, metadata));
+        return ApplicationResult<TResponse>.Failure(new ApplicationError(definition, metadata));
     }
 }

@@ -11,6 +11,8 @@ namespace Minioasis.Application.Fines.Models;
 /// <param name="Barcode">The barcode of that item, or <c>null</c> as for the title.</param>
 /// <param name="Amount">The amount charged, not rounded.</param>
 /// <param name="Owed">The amount still owed, not rounded.</param>
+/// <param name="Status">Koha's status of the debit, such as <c>UNRETURNED</c>, or <c>null</c> when Koha holds none.</param>
+/// <param name="CheckoutId">Koha's number of the current loan that the charge belongs to, or <c>null</c>.</param>
 public sealed record AccountCharge(
     int Id,
     DateTimeOffset Date,
@@ -19,4 +21,6 @@ public sealed record AccountCharge(
     string? Title,
     string? Barcode,
     decimal Amount,
-    decimal Owed);
+    decimal Owed,
+    string? Status,
+    int? CheckoutId);

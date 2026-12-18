@@ -1,8 +1,7 @@
 using Microsoft.Extensions.Logging;
-using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using Minioasis.Koha.Tests.Titles.TestDoubles;
 using System.Net;
@@ -36,14 +35,13 @@ public sealed class KohaUpdateTitleAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(Saved));
 
-        var outcome = await UpdateAsync(host, MigratedRecord, KohaTitles.Title(
+        await UpdateAsync(host, MigratedRecord, KohaTitles.Title(
             title: "光之書（新版）",
             materialTypeId: "MAG",
             isbn: "957-08-1234-x",
             publisherId: "12",
             languageIds: ["eng"]));
 
-        Assert.Equal(UpdateTitleOutcome.Updated, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42"), request.Uri);
@@ -256,23 +254,21 @@ public sealed class KohaUpdateTitleAdapterTests
             .ReadTitleRecordAsync(KohaTitles.Id(42), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-        Assert.True(result.IsFound);
-        Assert.Equal(("光之書", "BK", "paperback"), (result.Record.Fields.Title, result.Record.Fields.MaterialTypeId, result.Record.Fields.Binding));
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(KohaTitles.CompleteRecord), JsonNode.Parse(result.Record.Source)));
+        Assert.NotNull(result);
+        Assert.Equal(("光之書", "BK", "paperback"), (result.Fields.Title, result.Fields.MaterialTypeId, result.Fields.Binding));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(KohaTitles.CompleteRecord), JsonNode.Parse(result.Source)));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42"), request.Uri);
         Assert.Equal("application/marc-in-json", Assert.Single(request.Headers.Accept).MediaType);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, GetTitleOutcome> ReadAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> ReadAnswers => new()
     {
-        { "404 not_found", () => KohaTitles.BiblioNotFound(), GetTitleOutcome.NotFound },
-        { "404 without the code", () => KohaResponses.Status(HttpStatusCode.NotFound), GetTitleOutcome.InvalidResponse },
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), GetTitleOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), GetTitleOutcome.AuthenticationFailed },
-        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), GetTitleOutcome.Unavailable },
-        { "200 not MARC-in-JSON", () => KohaTitles.Marc("""{"leader":"x"}"""), GetTitleOutcome.InvalidResponse },
-        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), GetTitleOutcome.InvalidResponse },
+        { "404 without the code", () => KohaResponses.Status(HttpStatusCode.NotFound), "koha.invalid_response" },
+        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), "koha.unavailable" },
+        { "200 not MARC-in-JSON", () => KohaTitles.Marc("""{"leader":"x"}"""), "koha.invalid_response" },
+        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), "koha.invalid_response" },
     };
 
     [Theory]
@@ -280,27 +276,35 @@ public sealed class KohaUpdateTitleAdapterTests
     public async Task Rule_8_translates_each_answer_to_the_read_of_the_record(
         string name,
         Func<HttpResponseMessage> answer,
-        GetTitleOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IUpdateTitleGateway>()
+            .ReadTitleRecordAsync(KohaTitles.Id(42), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
+    }
+
+    [Fact]
+    public async Task Rule_8_a_404_with_the_error_code_not_found_is_a_title_that_koha_does_not_have()
+    {
+        using var host = new KohaTestHost(api: Answer(KohaTitles.BiblioNotFound));
 
         var result = await host.Resolve<IUpdateTitleGateway>()
             .ReadTitleRecordAsync(KohaTitles.Id(42), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.Null(result);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, UpdateTitleOutcome> WriteAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> WriteAnswers => new()
     {
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), UpdateTitleOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), UpdateTitleOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), UpdateTitleOutcome.Unavailable },
-        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), UpdateTitleOutcome.Unavailable },
-        { "503", () => KohaResponses.Status(HttpStatusCode.ServiceUnavailable), UpdateTitleOutcome.Unavailable },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Bad record"}"""), UpdateTitleOutcome.InvalidResponse },
-        { "404", () => KohaTitles.BiblioNotFound(), UpdateTitleOutcome.InvalidResponse },
-        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, """{"id":4"""), UpdateTitleOutcome.Unavailable },
+        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), "koha.unavailable" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Bad record"}"""), "koha.invalid_response" },
+        { "404", () => KohaTitles.BiblioNotFound(), "koha.invalid_response" },
     };
 
     [Theory]
@@ -308,13 +312,13 @@ public sealed class KohaUpdateTitleAdapterTests
     public async Task Rule_8_translates_each_answer_to_the_save_and_sends_it_once(
         string name,
         Func<HttpResponseMessage> answer,
-        UpdateTitleOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var outcome = await UpdateAsync(host, KohaTitles.CompleteRecord, KohaTitles.Title());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => UpdateAsync(host, KohaTitles.CompleteRecord, KohaTitles.Title()));
 
-        Assert.True(expected == outcome, $"{name}: expected {expected}, got {outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Api.Requests);
     }
 
@@ -335,21 +339,19 @@ public sealed class KohaUpdateTitleAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(UpdateTitleOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
     [Fact]
-    public async Task Rule_8_a_connection_failure_on_the_save_is_unavailable_and_is_logged_with_the_title()
+    public async Task Rule_8_a_connection_failure_on_the_save_is_unavailable_and_the_save_is_not_sent_again()
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        var outcome = await UpdateAsync(host, KohaTitles.CompleteRecord, KohaTitles.Title());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => UpdateAsync(host, KohaTitles.CompleteRecord, KohaTitles.Title()));
 
-        Assert.Equal(UpdateTitleOutcome.Unavailable, outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
-        var entry = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal(42, entry.Values["TitleId"]);
     }
 
     [Fact]
@@ -363,30 +365,32 @@ public sealed class KohaUpdateTitleAdapterTests
             .ListCopyMaterialTypesAsync(KohaTitles.Id(42), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-        Assert.True(result.IsListed);
-        Assert.Equal([new CopyMaterialType(17, "BK"), new CopyMaterialType(18, null)], result.Entries);
+        Assert.Equal([new CopyMaterialType(17, "BK"), new CopyMaterialType(18, null)], result);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items?_per_page=-1"), Assert.Single(host.Api.Requests).Uri);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> ItemsAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> ItemsAnswers => new()
     {
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), ListOutcome.AuthenticationFailed },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), ListOutcome.Unavailable },
-        { "404", () => KohaTitles.BiblioNotFound(), ListOutcome.InvalidResponse },
-        { "item_id 0", () => KohaTitles.Items("""{"item_id":0,"biblio_id":42}"""), ListOutcome.InvalidResponse },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), "koha.unavailable" },
+        { "404", () => KohaTitles.BiblioNotFound(), "koha.invalid_response" },
+        { "item_id 0", () => KohaTitles.Items("""{"item_id":0,"biblio_id":42}"""), "koha.invalid_response" },
     };
 
     [Theory]
     [MemberData(nameof(ItemsAnswers))]
-    public async Task Rule_8_translates_each_failed_read_of_the_items(string name, Func<HttpResponseMessage> answer, ListOutcome expected)
+    public async Task Rule_8_translates_each_failed_read_of_the_items(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await host.Resolve<IUpdateTitleGateway>()
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IUpdateTitleGateway>()
             .ListCopyMaterialTypesAsync(KohaTitles.Id(42), TestContext.Current.CancellationToken)
-            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
 
-        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
     }
 
     [Fact]
@@ -394,9 +398,8 @@ public sealed class KohaUpdateTitleAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Item(17, 42, "B1", null)));
 
-        var outcome = await SetAsync(host);
+        await SetAsync(host);
 
-        Assert.Equal(UpdateTitleOutcome.Updated, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items/17"), request.Uri);
@@ -404,13 +407,12 @@ public sealed class KohaUpdateTitleAdapterTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"item_type_id":"MAG"}"""), body), body?.ToJsonString());
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, UpdateTitleOutcome> SetAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> SetAnswers => new()
     {
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), UpdateTitleOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), UpdateTitleOutcome.AuthenticationFailed },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), UpdateTitleOutcome.Unavailable },
-        { "404", () => KohaResponses.ItemNotFound(), UpdateTitleOutcome.InvalidResponse },
-        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"x"}"""), UpdateTitleOutcome.InvalidResponse },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), "koha.unavailable" },
+        { "404", () => KohaResponses.ItemNotFound(), "koha.invalid_response" },
+        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"x"}"""), "koha.invalid_response" },
     };
 
     [Theory]
@@ -418,13 +420,13 @@ public sealed class KohaUpdateTitleAdapterTests
     public async Task Rule_8_translates_each_failed_change_of_an_item_and_sends_it_once(
         string name,
         Func<HttpResponseMessage> answer,
-        UpdateTitleOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var outcome = await SetAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SetAsync(host));
 
-        Assert.True(expected == outcome, $"{name}: expected {expected}, got {outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Api.Requests);
     }
 
@@ -433,7 +435,7 @@ public sealed class KohaUpdateTitleAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(UpdateTitleOutcome.Unavailable, await SetAsync(host));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => SetAsync(host))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -451,7 +453,7 @@ public sealed class KohaUpdateTitleAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(UpdateTitleOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -467,12 +469,12 @@ public sealed class KohaUpdateTitleAdapterTests
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<UpdateTitleOutcome> UpdateAsync(KohaTestHost host, string source, NewTitle title) =>
+    private static Task UpdateAsync(KohaTestHost host, string source, NewTitle title) =>
         host.Resolve<IUpdateTitleGateway>()
             .UpdateTitleAsync(KohaTitles.Id(42), new TitleRecord(new StoredTitle(), source), title, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task<UpdateTitleOutcome> SetAsync(KohaTestHost host) =>
+    private static Task SetAsync(KohaTestHost host) =>
         host.Resolve<IUpdateTitleGateway>()
             .SetCopyMaterialTypeAsync(KohaTitles.Id(42), 17, "MAG", TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

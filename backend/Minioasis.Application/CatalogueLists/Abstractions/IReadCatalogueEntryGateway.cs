@@ -1,5 +1,5 @@
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.CatalogueLists.Abstractions;
 
@@ -10,10 +10,11 @@ namespace Minioasis.Application.CatalogueLists.Abstractions;
 public interface IReadCatalogueEntryGateway
 {
     /// <summary>
-    /// Returns the entry's name and the list that it belongs to, or the outcome that prevented it. Cancellation by the
-    /// caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns the entry's name and the list that it belongs to, or <c>null</c> when the library system holds no such
+    /// entry. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ReadCatalogueEntryGatewayResult> ReadCatalogueEntryAsync(
+    Task<CatalogueEntryOfList?> ReadCatalogueEntryAsync(
         CatalogueEntryId entryId,
         CancellationToken cancellationToken);
 }

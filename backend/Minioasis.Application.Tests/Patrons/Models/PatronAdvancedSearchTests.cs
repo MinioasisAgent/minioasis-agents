@@ -1,6 +1,7 @@
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Xunit;
 
@@ -146,7 +147,7 @@ public sealed class PatronAdvancedSearchTests
     [MemberData(nameof(InvalidRequests))]
     public void Refuses_a_value_that_the_contract_does_not_allow_as_an_invalid_request(string name, PatronAdvancedSearchRequest request)
     {
-        Assert.True(PatronAdvancedSearch.TryCreate(request, out _) == PatronErrorDefinitions.InvalidRequest, name);
+        Assert.True(PatronAdvancedSearch.TryCreate(request, out _) == RequestErrorDefinitions.InvalidRequest, name);
     }
 
     [Theory]

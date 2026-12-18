@@ -7,7 +7,7 @@
  * - `problem`: any other Problem Details answer. Staff see its title and its
  *   detail, as the backend wrote them (FE-002).
  * - `no-answer`: no answer at all, or an answer that is not Problem Details,
- *   such as nginx's own 502 or 504, or a success whose body cannot be used.
+ *   such as nginx's own 502 or 504, or a success whose body is not JSON.
  */
 export type Failure =
   | { kind: "internal"; status: number; traceId?: string }

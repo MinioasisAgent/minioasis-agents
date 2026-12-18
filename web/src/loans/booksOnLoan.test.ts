@@ -31,11 +31,13 @@ test("only the row of an overdue loan is light red (brief 024, step 3)", () => {
     createElement(BooksOnLoan, {
       list: {
         state: "loaded",
-        loans: [
-          { ...loan, itemId: "1", overdue: true },
-          { ...loan, itemId: "2", overdue: false },
-        ],
-        renewalsAllowed: 2,
+        data: {
+          loans: [
+            { ...loan, itemId: "1", overdue: true },
+            { ...loan, itemId: "2", overdue: false },
+          ],
+          renewalsAllowed: 2,
+        },
       },
       onTryAgain: () => undefined,
       renewals,
@@ -53,8 +55,10 @@ test("a lost loan's row stays light red, and its State shows Lost in red in plac
     createElement(BooksOnLoan, {
       list: {
         state: "loaded",
-        loans: [{ ...loan, itemId: "1", overdue: true, lost: true }],
-        renewalsAllowed: 2,
+        data: {
+          loans: [{ ...loan, itemId: "1", overdue: true, lost: true }],
+          renewalsAllowed: 2,
+        },
       },
       onTryAgain: () => undefined,
       renewals,

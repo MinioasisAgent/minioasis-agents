@@ -8,7 +8,6 @@ using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Requests;
 using Minioasis.Application.Renewals.UseCases;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -256,7 +255,7 @@ public sealed class HistoryTestKohaChecks
     {
         var added = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(
-                new AddTitleRequest { Title = SubmittedField.Of(name), MaterialTypeId = SubmittedField.Of(MaterialType), NoIsbn = true },
+                new AddTitleRequest { Title = name, MaterialTypeId = MaterialType, NoIsbn = true },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(added.IsSuccess, $"Expected a title, got {added.Error?.Definition.Code}.");
@@ -267,7 +266,7 @@ public sealed class HistoryTestKohaChecks
     private static async Task<string> AddCopyAsync(TestKohaHost host, string titleId, string barcode)
     {
         var copy = await host.Resolve<AddCopyUseCase>()
-            .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = SubmittedField.Of(barcode) }, Cancellation)
+            .ExecuteAsync(new AddCopyRequest(titleId) { Barcode = barcode }, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, $"Expected a copy, got {copy.Error?.Definition.Code}.");
         return copy.Value.Id;

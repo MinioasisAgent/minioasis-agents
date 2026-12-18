@@ -5,12 +5,8 @@ namespace Minioasis.Application.CatalogueLists.Errors;
 /// <summary>
 /// The errors of the catalogue lists that a client can act on (brief 026, part 3; brief 033, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class CatalogueListErrorDefinitions
 {
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("catalogue_lists.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidSearch =
         new("catalogue_lists.invalid_search", ApplicationErrorCategory.Validation);
 
