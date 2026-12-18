@@ -40,11 +40,6 @@ public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gatew
         }
 
         var found = await gateway.SearchCatalogueListAsync(request.List, search, page, cancellationToken);
-        if (!found.IsListed)
-        {
-            return Failure(request.List, ListRules.ErrorOf(found.Outcome));
-        }
-
         return ApplicationResult<CatalogueListPageResponse>.Success(new CatalogueListPageResponse(
             found.Total,
             [.. found.Entries.Select(entry => new CatalogueEntryResponse(

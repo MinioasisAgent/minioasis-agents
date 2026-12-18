@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Reservations.Abstractions;
-using Minioasis.Application.Reservations.Outcomes;
-using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Reservations.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -39,12 +39,12 @@ public sealed class KohaListPatronReservationsAdapterTests
 
         var result = await ListAsync(host, 42);
 
-        Assert.True(result.IsListed);
-        var first = result.Reservations[0];
+        Assert.NotNull(result);
+        var first = result[0];
         Assert.Equal(
             (37, 42, (int?)977, "The Little Prince", new DateOnly(2026, 12, 11), "W", 0, (int?)1010, "MO-0001", (DateOnly?)new DateOnly(2026, 12, 15)),
             (first.Id.Value, first.PatronId.Value, first.TitleId, first.Title, first.ReservedOn, first.Status, first.Priority, first.ItemId, first.Barcode, first.LastDay));
-        var second = result.Reservations[1];
+        var second = result[1];
         Assert.Equal(
             (38, (int?)979, (string?)null, (string?)null, 2, (int?)null, (string?)null, (DateOnly?)null),
             (second.Id.Value, second.TitleId, second.Title, second.Status, second.Priority, second.ItemId, second.Barcode, second.LastDay));
@@ -56,9 +56,7 @@ public sealed class KohaListPatronReservationsAdapterTests
         using var host = new KohaTestHost(api: Answer(() =>
             KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Patron not found","error_code":"not_found"}""")));
 
-        var result = await ListAsync(host, 99999999);
-
-        Assert.Equal(ListPatronReservationsOutcome.PatronNotFound, result.Outcome);
+        Assert.Null(await ListAsync(host, 99999999));
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
@@ -78,55 +76,27 @@ public sealed class KohaListPatronReservationsAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await ListAsync(host, 42);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, 42));
 
-        Assert.True(result.Outcome == ListPatronReservationsOutcome.InvalidResponse, $"{name}: {result.Outcome}");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListPatronReservationsOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListPatronReservationsOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListPatronReservationsOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.NotFound, ListPatronReservationsOutcome.InvalidResponse)]
-    public async Task Rule_023_9_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, ListPatronReservationsOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    [InlineData(HttpStatusCode.NotFound, "koha.invalid_response")]
+    public async Task Rule_023_9_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var result = await ListAsync(host, 42);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, 42));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Rule_023_9_a_connection_failure_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        var result = await ListAsync(host, 42);
-
-        Assert.Equal(ListPatronReservationsOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Rule_023_9_the_deadline_expiring_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return Array();
-        });
-
-        var pending = host.Resolve<IListPatronReservationsGateway>().ListPatronReservationsAsync(Patron(42), CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListPatronReservationsOutcome.Unavailable, result.Outcome);
-    }
-
-    private static Task<ListPatronReservationsGatewayResult> ListAsync(KohaTestHost host, int patronId) =>
+    private static Task<IReadOnlyList<StoredReservation>?> ListAsync(KohaTestHost host, int patronId) =>
         host.Resolve<IListPatronReservationsGateway>()
             .ListPatronReservationsAsync(Patron(patronId), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

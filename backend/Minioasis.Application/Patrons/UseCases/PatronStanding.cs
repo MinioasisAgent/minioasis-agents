@@ -1,11 +1,9 @@
 using Minioasis.Application.Fines.Abstractions;
-using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
@@ -19,10 +17,10 @@ public sealed class PatronStanding(IListPatronCategoriesGateway categories, IPat
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
     /// <summary>
-    /// Returns the patron's status, or the error of a read that failed. Cancellation by the caller is thrown as
-    /// <see cref="OperationCanceledException"/>.
+    /// Returns the patron's status. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation
+    /// by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    internal async Task<(PatronStatus? Status, ApplicationErrorDefinition? Error)> ReadStatusAsync(
+    internal async Task<PatronStatus> ReadStatusAsync(
         PatronId patronId,
         GetPatronResponse patron,
         CancellationToken cancellationToken)
@@ -30,21 +28,11 @@ public sealed class PatronStanding(IListPatronCategoriesGateway categories, IPat
         ArgumentNullException.ThrowIfNull(patron);
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return (null, ListRules.ErrorOf(categoryList.Outcome));
-        }
-
         var account = await accounts.ReadAccountAsync(patronId, cancellationToken);
-        if (!account.IsRead)
-        {
-            return (null, FinesRules.ErrorOf(account.Outcome));
-        }
-
-        var deposit = categoryList.Entries
+        var deposit = categoryList
             .FirstOrDefault(category => string.Equals(category.Code, patron.PatronTypeId, StringComparison.Ordinal))
             ?.DepositOrZero ?? 0;
-        return (PatronStatusRules.Of(patron.Termination, patron.Expired, account.Value.Balance, deposit), null);
+        return PatronStatusRules.Of(patron.Termination, patron.Expired, account.Balance, deposit);
     }
 
     /// <summary>
@@ -70,13 +58,8 @@ public sealed class PatronStanding(IListPatronCategoriesGateway categories, IPat
             return (null, NoMetadata);
         }
 
-        var (status, error) = await ReadStatusAsync(patronId, patron, cancellationToken);
-        if (error is not null)
-        {
-            return (error, NoMetadata);
-        }
-
-        return status!.OwesDeposit
+        var status = await ReadStatusAsync(patronId, patron, cancellationToken);
+        return status.OwesDeposit
             ? (PatronErrorDefinitions.OwesDeposit, PatronStatusRules.OwesDepositMetadata(status))
             : (null, NoMetadata);
     }

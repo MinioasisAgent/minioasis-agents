@@ -3,10 +3,8 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
@@ -48,7 +46,7 @@ public sealed class UpdatePatronUseCaseTests
             "2020-12-31",
             "FAMILY",
             [new PatronAttribute("IC", "OLD1"), new PatronAttribute("NEXT_TYPE", "M5 2021-01-01")]);
-        patrons = Gateway(StoredPatronGatewayResult.Found(stored));
+        patrons = Gateway(stored);
 
         var result = await ExecuteAsync("42", PatronRequests.Valid());
 
@@ -113,7 +111,7 @@ public sealed class UpdatePatronUseCaseTests
     [Fact]
     public async Task Rule_009_4_a_patron_that_koha_does_not_have_is_not_found_and_nothing_is_written()
     {
-        patrons = Gateway(StoredPatronGatewayResult.Failed(GetPatronOutcome.NotFound));
+        patrons = Gateway(null);
 
         var result = await ExecuteAsync("42", PatronRequests.Valid());
 
@@ -145,49 +143,9 @@ public sealed class UpdatePatronUseCaseTests
         Assert.Equal(["read", "update"], patrons.Calls);
     }
 
-    public static TheoryData<ListOutcome, string> ListFailures => new()
-    {
-        { ListOutcome.AuthenticationFailed, "koha.authentication_failed" },
-        { ListOutcome.InvalidResponse, "koha.invalid_response" },
-        { ListOutcome.Unavailable, "koha.unavailable" },
-    };
-
-    [Theory]
-    [MemberData(nameof(ListFailures))]
-    public async Task A_failure_of_the_patron_types_gives_its_error_and_nothing_is_written(ListOutcome outcome, string code)
-    {
-        var failing = new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(outcome));
-
-        var result = await new UpdatePatronUseCase(failing, patrons)
-            .ExecuteAsync(new UpdatePatronRequest("42", PatronRequests.Valid()), TestContext.Current.CancellationToken);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.update", result.Error.Operation);
-        Assert.Empty(patrons.Calls);
-    }
-
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetPatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failure_of_the_read_gives_its_error_and_nothing_is_written(GetPatronOutcome outcome, string code)
-    {
-        patrons = Gateway(StoredPatronGatewayResult.Failed(outcome));
-
-        var result = await ExecuteAsync("42", PatronRequests.Valid());
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.update", result.Error.Operation);
-        Assert.Empty(result.Error.Metadata);
-        Assert.Equal(["read"], patrons.Calls);
-    }
-
     [Theory]
     [InlineData(UpdatePatronOutcome.IcAlreadyRegistered, "patrons.ic_already_registered")]
     [InlineData(UpdatePatronOutcome.NotFound, "patrons.not_found")]
-    [InlineData(UpdatePatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(UpdatePatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(UpdatePatronOutcome.Unavailable, "koha.unavailable")]
     public async Task Rule_009_7_each_outcome_of_the_change_gives_its_error(UpdatePatronOutcome outcome, string code)
     {
         patrons = Gateway(Stored("M3", "BRANCH2"), outcome);
@@ -226,10 +184,10 @@ public sealed class UpdatePatronUseCaseTests
         Assert.Equal("patrons.update", result.Error.Operation);
     }
 
-    private static StoredPatronGatewayResult Stored(string categoryCode, string libraryCode) =>
-        StoredPatronGatewayResult.Found(new StoredPatron(categoryCode, libraryCode, "2026-12-04", "2027-12-03", null, []));
+    private static StoredPatron Stored(string categoryCode, string libraryCode) =>
+        new StoredPatron(categoryCode, libraryCode, "2026-12-04", "2027-12-03", null, []);
 
     private static FakeUpdatePatronGateway Gateway(
-        StoredPatronGatewayResult read,
+        StoredPatron? read,
         UpdatePatronOutcome write = UpdatePatronOutcome.Updated) => new(read, write);
 }

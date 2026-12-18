@@ -1,8 +1,7 @@
 using Microsoft.Extensions.Logging;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
-using Minioasis.Application.Titles.Results;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using Minioasis.Koha.Tests.Titles.TestDoubles;
 using System.Net;
@@ -110,50 +109,40 @@ public sealed class KohaAddTitleAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(Created));
 
-        var result = await AddAsync(host, Complete);
-
-        Assert.True(result.IsAdded);
-        Assert.Equal(42, result.TitleId.Value);
+        Assert.Equal(42, (await AddAsync(host, Complete)).Value);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, AddTitleOutcome> KohaAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> FailedAnswers => new()
     {
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), AddTitleOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), AddTitleOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), AddTitleOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), AddTitleOutcome.Unavailable },
-        { "502", () => KohaResponses.Status(HttpStatusCode.BadGateway), AddTitleOutcome.Unavailable },
-        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), AddTitleOutcome.Unavailable },
-        { "504", () => KohaResponses.Status(HttpStatusCode.GatewayTimeout), AddTitleOutcome.Unavailable },
-        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, """{"id":4"""), AddTitleOutcome.Unavailable },
-        { "201", () => KohaResponses.Json(HttpStatusCode.Created, """{"id":42}"""), AddTitleOutcome.InvalidResponse },
-        { "301", () => KohaResponses.Redirect(), AddTitleOutcome.InvalidResponse },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid record"}"""), AddTitleOutcome.InvalidResponse },
-        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, "<html></html>", "text/html"), AddTitleOutcome.InvalidResponse },
-        { "406", () => KohaResponses.Json(HttpStatusCode.NotAcceptable, """["application/json"]"""), AddTitleOutcome.InvalidResponse },
-        { "200 id 0", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":0}"""), AddTitleOutcome.InvalidResponse },
-        { "200 id negative", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":-4}"""), AddTitleOutcome.InvalidResponse },
-        { "200 id text", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":"42"}"""), AddTitleOutcome.InvalidResponse },
-        { "200 id too large", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":2147483648}"""), AddTitleOutcome.InvalidResponse },
-        { "200 id fraction", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":4.2}"""), AddTitleOutcome.InvalidResponse },
-        { "200 without id", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), AddTitleOutcome.InvalidResponse },
-        { "200 array", () => KohaResponses.Json(HttpStatusCode.OK, "[42]"), AddTitleOutcome.InvalidResponse },
-        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), AddTitleOutcome.InvalidResponse },
-        { "200 empty", () => KohaResponses.Status(HttpStatusCode.OK), AddTitleOutcome.InvalidResponse },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), "koha.unavailable" },
+        { "201", () => KohaResponses.Json(HttpStatusCode.Created, """{"id":42}"""), "koha.invalid_response" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid record"}"""), "koha.invalid_response" },
+        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, "<html></html>", "text/html"), "koha.invalid_response" },
+        { "406", () => KohaResponses.Json(HttpStatusCode.NotAcceptable, """["application/json"]"""), "koha.invalid_response" },
+        { "200 id 0", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":0}"""), "koha.invalid_response" },
+        { "200 id negative", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":-4}"""), "koha.invalid_response" },
+        { "200 id text", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":"42"}"""), "koha.invalid_response" },
+        { "200 id too large", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":2147483648}"""), "koha.invalid_response" },
+        { "200 id fraction", () => KohaResponses.Json(HttpStatusCode.OK, """{"id":4.2}"""), "koha.invalid_response" },
+        { "200 without id", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), "koha.invalid_response" },
+        { "200 array", () => KohaResponses.Json(HttpStatusCode.OK, "[42]"), "koha.invalid_response" },
+        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), "koha.invalid_response" },
+        { "200 empty", () => KohaResponses.Status(HttpStatusCode.OK), "koha.invalid_response" },
     };
 
     [Theory]
-    [MemberData(nameof(KohaAnswers))]
-    public async Task Rules_013_9_and_10_translate_each_answer_of_koha_and_send_the_write_once(
+    [MemberData(nameof(FailedAnswers))]
+    public async Task Rules_013_9_and_10_translate_each_failed_answer_of_koha_and_send_the_write_once(
         string name,
         Func<HttpResponseMessage> answer,
-        AddTitleOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await AddAsync(host, Complete);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, Complete));
 
-        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Api.Requests);
         Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
     }
@@ -163,9 +152,9 @@ public sealed class KohaAddTitleAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        var result = await AddAsync(host, Complete);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, Complete));
 
-        Assert.Equal(AddTitleOutcome.Unavailable, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -182,40 +171,9 @@ public sealed class KohaAddTitleAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(AddTitleOutcome.Unavailable, result.Outcome);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Rule_013_10_no_token_is_an_authentication_failure_and_nothing_is_sent()
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        var result = await AddAsync(host, Complete);
-
-        Assert.Equal(AddTitleOutcome.AuthenticationFailed, result.Outcome);
-        Assert.Empty(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return Created();
-        });
-        using var caller = new CancellationTokenSource();
-
-        var pending = host.Resolve<IAddTitleGateway>().AddTitleAsync(Complete, caller.Token);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        await caller.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     private static HttpResponseMessage Created() => KohaResponses.Json(HttpStatusCode.OK, """{"id":42}""", "application/json;charset=UTF-8");
@@ -231,7 +189,7 @@ public sealed class KohaAddTitleAdapterTests
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<AddTitleGatewayResult> AddAsync(KohaTestHost host, NewTitle title) =>
+    private static Task<TitleId> AddAsync(KohaTestHost host, NewTitle title) =>
         host.Resolve<IAddTitleGateway>()
             .AddTitleAsync(title, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

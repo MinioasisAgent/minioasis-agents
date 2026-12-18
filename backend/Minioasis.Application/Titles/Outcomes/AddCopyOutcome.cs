@@ -8,7 +8,4 @@ public enum AddCopyOutcome
     Added = 1,
     TitleNotFound,
     BarcodeInUse,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

@@ -162,26 +162,6 @@ public sealed class ReturnBookUseCaseTests
         Assert.Equal(ReturnOperationNames.Return, result.Error.Operation);
     }
 
-    [Theory]
-    [InlineData(ReturnBookOutcome.AuthenticationFailed)]
-    [InlineData(ReturnBookOutcome.InvalidResponse)]
-    [InlineData(ReturnBookOutcome.Unavailable)]
-    public async Task Rule_008_3_a_failure_of_koha_is_the_masked_failure_of_brief_001(ReturnBookOutcome outcome)
-    {
-        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Failed(outcome));
-
-        var result = await ExecuteAsync(gateway, "30001");
-
-        AssertError(result, outcome switch
-        {
-            ReturnBookOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-            ReturnBookOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-            _ => KohaErrorDefinitions.Unavailable,
-        });
-        Assert.False(result.Error!.Definition.IsClientVisible);
-        Assert.Equal(1, gateway.Calls);
-    }
-
     private static void AssertError(ApplicationResult<BookReturnResponse> result, ApplicationErrorDefinition expected) =>
         Assert.True(
             !result.IsSuccess && ReferenceEquals(expected, result.Error.Definition),

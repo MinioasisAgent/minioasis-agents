@@ -39,46 +39,29 @@ public sealed class UpdatePatronUseCase(
         }
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categoryList.Outcome));
-        }
-
         var stored = await patrons.ReadPatronAsync(patronId, cancellationToken);
-        if (!stored.IsFound)
-        {
-            return Failure(ErrorOf(stored.Outcome), patronId);
-        }
-
-        // Rule 4: a Koha patron whose category has the type "Staff", such as the service account, is not a library patron.
-        if (categoryList.Entries.Any(category =>
-            category.IsStaff && string.Equals(category.Code, stored.Patron.CategoryCode, StringComparison.Ordinal)))
+        if (stored is null)
         {
             return Failure(PatronErrorDefinitions.NotFound, patronId);
         }
 
-        var updated = await patrons.UpdatePatronAsync(patronId, details, stored.Patron, cancellationToken);
+        // Rule 4: a Koha patron whose category has the type "Staff", such as the service account, is not a library patron.
+        if (categoryList.Any(category =>
+            category.IsStaff && string.Equals(category.Code, stored.CategoryCode, StringComparison.Ordinal)))
+        {
+            return Failure(PatronErrorDefinitions.NotFound, patronId);
+        }
+
+        var updated = await patrons.UpdatePatronAsync(patronId, details, stored, cancellationToken);
         return updated == UpdatePatronOutcome.Updated
             ? ApplicationResult<UpdatePatronResponse>.Success(new UpdatePatronResponse(patronId.ToString()))
             : Failure(ErrorOf(updated), patronId);
     }
 
-    private static ApplicationErrorDefinition ErrorOf(GetPatronOutcome outcome) => outcome switch
-    {
-        GetPatronOutcome.NotFound => PatronErrorDefinitions.NotFound,
-        GetPatronOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        GetPatronOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        GetPatronOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
-        _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
-    };
-
     private static ApplicationErrorDefinition ErrorOf(UpdatePatronOutcome outcome) => outcome switch
     {
         UpdatePatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
         UpdatePatronOutcome.NotFound => PatronErrorDefinitions.NotFound,
-        UpdatePatronOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        UpdatePatronOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        UpdatePatronOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
         _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
     };
 

@@ -1,12 +1,11 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -95,47 +94,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         Assert.Equal(["categories"], koha.Calls);
     }
 
-    public static TheoryData<ListOutcome, string> ReadFailures => new()
-    {
-        { ListOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { ListOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { ListOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
-
-    [Theory]
-    [MemberData(nameof(ReadFailures))]
-    public async Task Behavior_004_15_a_failure_of_the_read_gives_its_error_and_the_rules_are_not_sent(ListOutcome outcome, string code)
-    {
-        var koha = new FakePatronTypeKoha { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-
-        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
-        Assert.Equal(["categories"], koha.Calls);
-    }
-
-    public static TheoryData<PatronTypeWriteOutcome, string> WriteFailures => new()
-    {
-        { PatronTypeWriteOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { PatronTypeWriteOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { PatronTypeWriteOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
-
-    [Theory]
-    [MemberData(nameof(WriteFailures))]
-    public async Task Behavior_004_15_a_failure_of_the_rules_gives_its_error(PatronTypeWriteOutcome outcome, string code)
-    {
-        var koha = Koha();
-        koha.Set = outcome;
-
-        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
-        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
-    }
-
     [Theory]
     [InlineData("0.5", "0.5")]
     [InlineData("0.50", "0.5")]
@@ -192,18 +150,15 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         Assert.True(result.IsSuccess);
     }
 
-    [Theory]
-    [MemberData(nameof(ReadFailures))]
-    public async Task Rule_028_6_a_failure_of_the_read_of_the_rules_gives_its_error_and_nothing_is_written(ListOutcome outcome, string code)
+    [Fact]
+    public async Task Behavior_004_15_a_failure_of_the_write_of_the_limits_reaches_the_caller()
     {
         var koha = Koha();
-        koha.Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(outcome);
+        koha.SetFailure = KohaFailure.Unavailable();
 
-        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5"));
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5")));
 
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
-        Assert.Equal(["categories", "rules"], koha.Calls);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
     }
 
     private static PatronTypeRuleEntry Fine(string stored) =>
@@ -213,7 +168,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         new PatronCategory("GOLD", "Gold", 30m, IsStaff: false),
         new PatronCategory("STAFF", "Staff", 0m, IsStaff: true))
     {
-        Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(rules),
+        Rules = rules,
     };
 
     private static Task<ApplicationResult<SetPatronTypeLimitsResponse>> ExecuteAsync(

@@ -7,7 +7,6 @@ using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using System.Globalization;
@@ -43,40 +42,19 @@ public sealed class GetTitleUseCase(
         }
 
         var found = await titles.GetTitleAsync(titleId, cancellationToken);
-        if (!found.IsFound)
+        if (found is null)
         {
-            return found.Outcome == GetTitleOutcome.NotFound
-                ? Failure(TitleErrorDefinitions.NotFound, TitleRules.IdentifierMetadata(titleId))
-                : Failure(ErrorOf(found.Outcome), TitleRules.NoMetadata);
+            return Failure(TitleErrorDefinitions.NotFound, TitleRules.IdentifierMetadata(titleId));
         }
 
         var materialTypeList = await materialTypes.ListMaterialTypesAsync(cancellationToken);
-        if (!materialTypeList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(materialTypeList.Outcome), TitleRules.NoMetadata);
-        }
-
         var languageList = await languages.ListLanguagesAsync(cancellationToken);
-        if (!languageList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(languageList.Outcome), TitleRules.NoMetadata);
-        }
-
         var title = found.Title;
-        var (entries, entriesError) = await TitleRules.ReadCatalogueEntriesAsync(
+        var entries = await TitleRules.ReadCatalogueEntriesAsync(
             catalogueEntries,
             [title.Publisher, title.Series, .. title.Tags, .. found.Copies.Select(copy => copy.Copy.Source)],
             cancellationToken);
-        if (entries is null)
-        {
-            return Failure(entriesError!, TitleRules.NoMetadata);
-        }
-
-        var (lost, lostError) = await LostCopiesAsync(found.Copies, cancellationToken);
-        if (lostError is not null)
-        {
-            return Failure(lostError, TitleRules.NoMetadata);
-        }
+        var lost = await LostCopiesAsync(found.Copies, cancellationToken);
 
         var checkouts = CheckoutSummary.OfTitle(found.Copies.Select(copy => copy.Checkouts));
         return ApplicationResult<TitleResponse>.Success(new TitleResponse
@@ -84,7 +62,7 @@ public sealed class GetTitleUseCase(
             Id = titleId.ToString(),
             Title = title.Title,
             MaterialType = title.MaterialTypeId is { } materialTypeId
-                ? new MaterialTypeResponse(materialTypeId, NameOf(materialTypeList.Entries, materialTypeId))
+                ? new MaterialTypeResponse(materialTypeId, NameOf(materialTypeList, materialTypeId))
                 : null,
             Isbn = title.Isbn,
             ClassMark = title.ClassMark,
@@ -96,7 +74,7 @@ public sealed class GetTitleUseCase(
             Subject = title.Subject,
             Languages =
             [
-                .. title.LanguageIds.Select(languageId => new LanguageResponse(languageId, NameOf(languageList.Entries, languageId))),
+                .. title.LanguageIds.Select(languageId => new LanguageResponse(languageId, NameOf(languageList, languageId))),
             ],
             Tags = [.. title.Tags.Select(tag => TitleRules.ListValueOf(entries, CatalogueList.Tags, tag))],
             Binding = title.Binding,
@@ -116,7 +94,7 @@ public sealed class GetTitleUseCase(
                             ? TitleRules.ListValueOf(entries, CatalogueList.Sources, source)
                             : null,
                         copy.Copy.Price,
-                        lost!.Contains(copy.Copy.Id) && !copy.Status.Contains(LostStatus) ? [.. copy.Status, LostStatus] : copy.Status,
+                        lost.Contains(copy.Copy.Id) && !copy.Status.Contains(LostStatus) ? [.. copy.Status, LostStatus] : copy.Status,
                         copy.Checkouts.Count,
                         copy.Checkouts.LastDate,
                         copy.DateAdded,
@@ -130,7 +108,7 @@ public sealed class GetTitleUseCase(
     /// count, and only for the patrons who have one are the unreturned fines read, once for each patron. No patron data
     /// leaves this method.
     /// </summary>
-    private async Task<(HashSet<int>? Lost, ApplicationErrorDefinition? Error)> LostCopiesAsync(
+    private async Task<HashSet<int>> LostCopiesAsync(
         IReadOnlyList<CopyWithCirculation> copies,
         CancellationToken cancellationToken)
     {
@@ -140,19 +118,14 @@ public sealed class GetTitleUseCase(
             .Where(copy => copy.Loan is { } loan && copy.Copy.Price > 0 && loan.DueAt < now)
             .GroupBy(copy => copy.Loan!.PatronId))
         {
-            var (lostLoanIds, error) = await lostLoans.ReadAsync(
+            var lostLoanIds = await lostLoans.ReadAsync(
                 patron.Key,
                 [.. patron.Select(copy => (copy.Loan!.LoanId.Value, copy.Copy.Price))],
                 cancellationToken);
-            if (error is not null)
-            {
-                return (null, error);
-            }
-
-            lost.UnionWith(patron.Where(copy => lostLoanIds!.Contains(copy.Loan!.LoanId.Value)).Select(copy => copy.Copy.Id));
+            lost.UnionWith(patron.Where(copy => lostLoanIds.Contains(copy.Loan!.LoanId.Value)).Select(copy => copy.Copy.Id));
         }
 
-        return (lost, null);
+        return lost;
     }
 
     /// <summary>
@@ -163,14 +136,6 @@ public sealed class GetTitleUseCase(
         ListRules.NameOrCode(
             values.FirstOrDefault(value => string.Equals(value.Code, code, StringComparison.Ordinal))?.Description,
             code);
-
-    private static ApplicationErrorDefinition ErrorOf(GetTitleOutcome outcome) => outcome switch
-    {
-        GetTitleOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        GetTitleOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        GetTitleOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
-        _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
-    };
 
     private static ApplicationResult<TitleResponse> Failure(
         ApplicationErrorDefinition definition,

@@ -2,8 +2,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -17,7 +15,7 @@ namespace Minioasis.Koha.CatalogueLists.Adapters;
 
 /// <summary>
 /// Reads whether a title or a copy holds the number of an entry of a catalogue list, with one read of at most one
-/// record, and translates Koha's answer into an outcome (brief 033, part 3, rule 3; ER-010).
+/// record, and translates Koha's answer (brief 033, part 3, rule 3; ER-010).
 /// </summary>
 /// <remarks>
 /// A title holds a publisher's number in <c>publisher</c> and a series' number in <c>series_title</c>, and its tags'
@@ -31,12 +29,12 @@ namespace Minioasis.Koha.CatalogueLists.Adapters;
 /// title or the copy no longer held it (test Koha, 26.11, 2026-12-13, with <c>690 $a</c> mapped to
 /// <c>biblioitems.collectiontitle</c>). Logs hold the entry's number, which brief 033, part 3, allows.
 /// </remarks>
-internal sealed partial class KohaCatalogueEntryUseAdapter(
+internal sealed class KohaCatalogueEntryUseAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaCatalogueEntryUseAdapter> logger) : IFindCatalogueEntryUseGateway
 {
-    public async Task<CatalogueEntryUseOutcome> FindCatalogueEntryUseAsync(
+    public async Task<bool> FindCatalogueEntryUseAsync(
         CatalogueList list,
         CatalogueEntryId entryId,
         CancellationToken cancellationToken)
@@ -49,32 +47,17 @@ internal sealed partial class KohaCatalogueEntryUseAdapter(
             new Uri(options.Value.ApiBaseAddress, $"{path}?q={Uri.EscapeDataString(query.ToJsonString())}&_per_page=1"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        try
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 200)
         {
-            using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            if (status != 200)
-            {
-                return Failed(KohaStatusFailureMapper.ToFailure(status), list, entryId, status);
-            }
+            throw KohaFailures.Status(logger, Operation(list, entryId), status);
+        }
 
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return answer?.RootElement is { ValueKind: JsonValueKind.Array } records
-                ? records.GetArrayLength() == 0 ? CatalogueEntryUseOutcome.Unused : CatalogueEntryUseOutcome.Used
-                : Failed(KohaFailure.InvalidResponse, list, entryId, status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, list, entryId, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, list, entryId, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, list, entryId, statusCode: null);
-        }
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return answer?.RootElement is { ValueKind: JsonValueKind.Array } records
+            ? records.GetArrayLength() > 0
+            : throw KohaFailures.InvalidAnswer(logger, Operation(list, entryId), status);
     }
 
     /// <summary>
@@ -93,20 +76,6 @@ internal sealed partial class KohaCatalogueEntryUseAdapter(
         };
     }
 
-    private CatalogueEntryUseOutcome Failed(KohaFailure failure, CatalogueList list, CatalogueEntryId entryId, int? statusCode)
-    {
-        LogFailure(list, entryId.Value, failure, statusCode);
-        return failure switch
-        {
-            KohaFailure.AuthenticationFailed => CatalogueEntryUseOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => CatalogueEntryUseOutcome.Unavailable,
-            KohaFailure.InvalidResponse => CatalogueEntryUseOutcome.InvalidResponse,
-            _ => throw new ArgumentOutOfRangeException(nameof(failure), failure, "An unknown failure."),
-        };
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha failed the use check of entry {VendorId} of the catalogue list {List}: {Failure}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(CatalogueList list, int vendorId, KohaFailure failure, int? kohaStatus);
+    private static string Operation(CatalogueList list, CatalogueEntryId entryId) =>
+        $"use check of entry {entryId} of the catalogue list {list}";
 }

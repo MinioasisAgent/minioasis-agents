@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Returns.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
@@ -191,28 +192,26 @@ public sealed class KohaReturnBookAdapterTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, """{"error":"Authentication failure."}""", ReturnBookOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.Forbidden, """{"error":"Authorization failure. Missing required permission(s).","required_permissions":{"circulate":"circulate_remaining_permissions"}}""", ReturnBookOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.TooManyRequests, "{}", ReturnBookOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"checkin_failed"}""", ReturnBookOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, "{}", ReturnBookOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.NotFound, """{"error":"Not found"}""", ReturnBookOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.PreconditionFailed, """{"error_code":"confirmation_required","confirms":{}}""", ReturnBookOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.Conflict, """{"error_code":"item_without_barcode"}""", ReturnBookOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.BadRequest, """{"error_code":"missing_item_identifier"}""", ReturnBookOutcome.InvalidResponse)]
+    [InlineData(HttpStatusCode.Forbidden, """{"error":"Authorization failure. Missing required permission(s).","required_permissions":{"circulate":"circulate_remaining_permissions"}}""", "koha.authentication_failed")]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"checkin_failed"}""", "koha.unavailable")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{}", "koha.unavailable")]
+    [InlineData(HttpStatusCode.NotFound, """{"error":"Not found"}""", "koha.invalid_response")]
+    [InlineData(HttpStatusCode.PreconditionFailed, """{"error_code":"confirmation_required","confirms":{}}""", "koha.invalid_response")]
+    [InlineData(HttpStatusCode.Conflict, """{"error_code":"item_without_barcode"}""", "koha.invalid_response")]
+    [InlineData(HttpStatusCode.BadRequest, """{"error_code":"missing_item_identifier"}""", "koha.invalid_response")]
     public async Task Rule_008_3_every_other_answer_is_translated_as_in_brief_001_and_not_sent_again(
         HttpStatusCode status,
         string json,
-        ReturnBookOutcome outcome)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, json)));
 
-        var result = await ReturnAsync(host, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReturnAsync(host, "MO-0001"));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         Assert.Single(host.Api.Requests);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
     }
 
     public static TheoryData<string, string> UnusableReturns => new()
@@ -233,9 +232,9 @@ public sealed class KohaReturnBookAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await ReturnAsync(host, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReturnAsync(host, "MO-0001"));
 
-        Assert.True(result.Outcome == ReturnBookOutcome.InvalidResponse, $"{name}: {result.Outcome}");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
         Assert.Single(host.Api.Requests);
     }
 
@@ -244,9 +243,9 @@ public sealed class KohaReturnBookAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        var result = await ReturnAsync(host, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReturnAsync(host, "MO-0001"));
 
-        Assert.Equal(ReturnBookOutcome.Unavailable, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -263,27 +262,9 @@ public sealed class KohaReturnBookAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ReturnBookOutcome.Unavailable, result.Outcome);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaReturns.Ok(KohaReturns.Checkin());
-        });
-        using var caller = new CancellationTokenSource();
-
-        var pending = host.Resolve<IReturnBookGateway>().ReturnBookAsync(KohaReturns.Barcode("MO-0001"), caller.Token);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        await caller.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     [Fact]
@@ -305,9 +286,9 @@ public sealed class KohaReturnBookAdapterTests
         ]);
         using var host = new KohaTestHost(api: Answer(answers.Dequeue));
 
+        await Assert.ThrowsAsync<KohaFailedException>(() => ReturnAsync(host, "MO-0001"));
         await ReturnAsync(host, "MO-0001");
-        await ReturnAsync(host, "MO-0001");
-        await ReturnAsync(host, "MO-0001");
+        await Assert.ThrowsAsync<KohaFailedException>(() => ReturnAsync(host, "MO-0001"));
 
         Assert.NotEmpty(host.Logs.Entries);
         Assert.All(host.Logs.Entries, entry =>

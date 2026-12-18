@@ -1,18 +1,15 @@
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Fines.UseCases;
@@ -37,7 +34,7 @@ public sealed class WaiveChargeUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.ChargeOf("OVERDUE", 5m, 1.75m)),
+            Charge = FakePatronAccountGateway.ChargeOf("OVERDUE", 5m, 1.75m),
         };
 
         var result = await ExecuteAsync(account, "42", "153");
@@ -51,7 +48,7 @@ public sealed class WaiveChargeUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.GrowingFineOf(4m, 4m, id: 153, checkoutId: 71)),
+            Charge = FakePatronAccountGateway.GrowingFineOf(4m, 4m, id: 153, checkoutId: 71),
         };
 
         var result = await ExecuteAsync(account, "42", "153");
@@ -65,7 +62,7 @@ public sealed class WaiveChargeUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.GrowingFineOf(4m, 4m, id: 153, checkoutId: 71)),
+            Charge = FakePatronAccountGateway.GrowingFineOf(4m, 4m, id: 153, checkoutId: 71),
             Account = Credit(0.5m),
         };
 
@@ -79,7 +76,7 @@ public sealed class WaiveChargeUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.GrowingFineOf(4m, 0m, id: 153, checkoutId: 71)),
+            Charge = FakePatronAccountGateway.GrowingFineOf(4m, 0m, id: 153, checkoutId: 71),
         };
 
         var result = await ExecuteAsync(account, "42", "153");
@@ -95,8 +92,8 @@ public sealed class WaiveChargeUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charge = FinesGatewayResult<AccountCharge>.Read(
-                FakePatronAccountGateway.ChargeOf("OVERDUE", 4m, 4m, status: status, checkoutId: checkoutId)),
+            Charge =
+                FakePatronAccountGateway.ChargeOf("OVERDUE", 4m, 4m, status: status, checkoutId: checkoutId),
         };
 
         var result = await ExecuteAsync(account, "42", "153");
@@ -126,7 +123,7 @@ public sealed class WaiveChargeUseCaseTests
     {
         var account = new FakePatronAccountGateway
         {
-            Charge = FinesGatewayResult<AccountCharge>.Failed(FinesGatewayOutcome.ChargeNotFound),
+            Charge = null,
             Account = Credit(0.5m),
         };
 
@@ -170,18 +167,8 @@ public sealed class WaiveChargeUseCaseTests
         Assert.Empty(account.Calls);
     }
 
-    [Fact]
-    public async Task A_failed_waiver_is_a_koha_failure()
-    {
-        var account = new FakePatronAccountGateway { WriteOutcome = FinesGatewayOutcome.Unavailable };
-
-        var result = await ExecuteAsync(account, "42", "153");
-
-        AssertError(result, KohaErrorDefinitions.Unavailable);
-    }
-
-    private static FinesGatewayResult<AccountCharge> Charge(decimal owed) =>
-        FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.ChargeOf("OVERDUE", 1.25m, owed));
+    private static AccountCharge Charge(decimal owed) =>
+        FakePatronAccountGateway.ChargeOf("OVERDUE", 1.25m, owed);
 
     [Fact]
     public async Task Rule_030_5_after_the_waiver_the_deferrals_of_that_charge_are_deleted_and_others_are_kept()
@@ -199,7 +186,7 @@ public sealed class WaiveChargeUseCaseTests
     public async Task Rule_030_5_a_failed_deletion_after_the_waiver_changes_nothing_in_the_answer()
     {
         var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
-        var marks = new FakePatronMarkGateway { RemoveOutcome = PatronMarkOutcome.Unavailable };
+        var marks = new FakePatronMarkGateway { RemoveFailure = KohaFailure.Unavailable() };
 
         var result = await ExecuteAsync(account, "42", "153", deferrals: [new(7, 153)], marks: marks);
 
@@ -209,16 +196,18 @@ public sealed class WaiveChargeUseCaseTests
     [Fact]
     public async Task Rule_030_5_a_failed_waiver_deletes_no_deferral()
     {
-        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m), WriteOutcome = FinesGatewayOutcome.Unavailable };
+        var account = new FakePatronAccountGateway { Charge = Charge(owed: 1.25m) };
+        account.FailWrites(KohaFailure.Unavailable());
         var marks = new FakePatronMarkGateway();
 
-        await ExecuteAsync(account, "42", "153", deferrals: [new(7, 153)], marks: marks);
+        await Assert.ThrowsAsync<KohaFailedException>(
+            () => ExecuteAsync(account, "42", "153", deferrals: [new(7, 153)], marks: marks));
 
         Assert.Empty(marks.Writes);
     }
 
-    private static FinesGatewayResult<PatronAccount> Credit(decimal credit) =>
-        FinesGatewayResult<PatronAccount>.Read(FakePatronAccountGateway.AccountOf(1.25m, credit));
+    private static PatronAccount Credit(decimal credit) =>
+        FakePatronAccountGateway.AccountOf(1.25m, credit);
 
     private static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected)
     {

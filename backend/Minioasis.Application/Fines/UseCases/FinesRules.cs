@@ -1,14 +1,12 @@
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Shared.Errors;
 using System.Globalization;
 
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
 /// The rules that the fines operations share (brief 022, part 3): rounding, the kinds of rule 8, the deferrals of brief
-/// 030, rule 5, the charges still on loan of brief 037, rule 2, and the error of a failed gateway call.
+/// 030, rule 5, and the charges still on loan of brief 037, rule 2.
 /// </summary>
 internal static class FinesRules
 {
@@ -74,12 +72,4 @@ internal static class FinesRules
         account.OwedCharges
             .Where(charge => charge.Owed > 0m && !IsStillOnLoan(charge.Status, charge.CheckoutId))
             .Sum(charge => charge.Owed);
-
-    public static ApplicationErrorDefinition ErrorOf(FinesGatewayOutcome outcome) => outcome switch
-    {
-        FinesGatewayOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        FinesGatewayOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        FinesGatewayOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
-        _ => throw new InvalidOperationException($"The gateway returned the unexpected outcome {outcome}."),
-    };
 }

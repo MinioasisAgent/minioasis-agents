@@ -49,9 +49,6 @@ public sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IUseCase<Ret
             ReturnBookOutcome.BookNotFound => Failure(ReturnErrorDefinitions.BookNotFound, withBarcode),
             ReturnBookOutcome.NotOnLoan => Failure(ReturnErrorDefinitions.NotOnLoan, withBarcode),
             ReturnBookOutcome.Refused => Failure(ReturnErrorDefinitions.Refused, withBarcode),
-            ReturnBookOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, NoMetadata),
-            ReturnBookOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, NoMetadata),
-            ReturnBookOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, NoMetadata),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
         };
     }

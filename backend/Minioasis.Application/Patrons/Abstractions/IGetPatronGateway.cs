@@ -1,5 +1,6 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Patrons.Responses;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Patrons.Abstractions;
 
@@ -9,8 +10,8 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IGetPatronGateway
 {
     /// <summary>
-    /// Returns the record, or the outcome that prevented it. Cancellation by the caller is thrown as
-    /// <see cref="OperationCanceledException"/>.
+    /// Returns the record, or <c>null</c> when the library system holds no such patron. A failure of Koha is thrown as
+    /// <see cref="KohaFailedException"/>, and cancellation by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken);
+    Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken);
 }

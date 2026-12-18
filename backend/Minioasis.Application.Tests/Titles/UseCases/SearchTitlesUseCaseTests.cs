@@ -1,4 +1,3 @@
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Errors;
@@ -20,7 +19,7 @@ public sealed class SearchTitlesUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            MaterialTypes = ListGatewayResult<CatalogueValue>.Listed([new("BK", "Book"), new("NONAME", null), new("EMPTY", "")]),
+            MaterialTypes = [new("BK", "Book"), new("NONAME", null), new("EMPTY", "")],
         };
         koha.SearchResults.Enqueue(Titles(
             new FoundTitle(FakeTitleKoha.Title(42), "The Little Prince", "Saint-Exupéry", "9780156012195", "BK", Copies(2), Modified),
@@ -161,48 +160,6 @@ public sealed class SearchTitlesUseCaseTests
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failure_to_read_the_material_types_returns_its_error_and_searches_nothing(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { MaterialTypes = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-
-        var result = await ExecuteAsync(koha, "tan", 1, 20);
-
-        Assert.Equal((code, TitleOperationNames.Search), (result.Error?.Definition.Code, result.Error?.Operation));
-        Assert.Empty(koha.Searches);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failure_to_read_the_page_returns_its_error(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha();
-        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(outcome));
-
-        var result = await ExecuteAsync(koha, "tan", 1, 20);
-
-        Assert.Equal((code, TitleOperationNames.Search), (result.Error?.Definition.Code, result.Error?.Operation));
-        Assert.Single(koha.Searches);
-    }
-
-    [Fact]
-    public async Task A_failure_to_read_the_first_title_of_the_next_page_returns_its_error_and_no_titles()
-    {
-        var koha = new FakeTitleKoha();
-        koha.SearchResults.Enqueue(Titles(Title(9)));
-        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(ListOutcome.Unavailable));
-
-        var result = await ExecuteAsync(koha, "tan", 1, 1);
-
-        Assert.Equal(("koha.unavailable", TitleOperationNames.Search), (result.Error?.Definition.Code, result.Error?.Operation));
-        Assert.Equal(2, koha.Searches.Count);
-    }
-
     [Fact]
     public async Task Rule_025_4_an_advanced_search_reads_its_page_and_the_first_title_of_the_next_page_with_the_same_search()
     {
@@ -263,22 +220,6 @@ public sealed class SearchTitlesUseCaseTests
         Assert.Empty(koha.Calls);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failure_to_read_an_advanced_search_returns_its_error(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha();
-        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(outcome));
-
-        var result = await new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(
-            new SearchTitlesRequest("", 1, 20, new TitleAdvancedSearchRequest { Author = "Lat" }),
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-    }
-
     [Fact]
     public async Task Brief_032_each_filled_list_field_searches_its_list_for_100_entries_then_the_titles_by_their_numbers()
     {
@@ -329,20 +270,6 @@ public sealed class SearchTitlesUseCaseTests
         Assert.Equal(["searchList Publishers linking 1/100", "searchList Tags nothing 1/100"], koha.Calls);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Brief_032_a_failed_search_of_a_list_returns_its_error_without_the_title_search(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { CatalogueListFailure = outcome };
-
-        var result = await AdvancedAsync(koha, new TitleAdvancedSearchRequest { Series = "poets" });
-
-        Assert.Equal((code, TitleOperationNames.Search), (result.Error?.Definition.Code, result.Error?.Operation));
-        Assert.Equal(["searchList Series poets 1/100"], koha.Calls);
-    }
-
     private static Task<ApplicationResult<TitleSearchResponse>> AdvancedAsync(FakeTitleKoha koha, TitleAdvancedSearchRequest advanced) =>
         new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(new SearchTitlesRequest("", 1, 20, advanced), TestContext.Current.CancellationToken);
 
@@ -350,7 +277,7 @@ public sealed class SearchTitlesUseCaseTests
 
     private static CheckoutSummary[] Copies(int count) => [.. Enumerable.Repeat(new CheckoutSummary(0, null), count)];
 
-    private static ListGatewayResult<FoundTitle> Titles(params FoundTitle[] titles) => ListGatewayResult<FoundTitle>.Listed(titles);
+    private static IReadOnlyList<FoundTitle> Titles(params FoundTitle[] titles) => titles;
 
     private static Task<ApplicationResult<TitleSearchResponse>> ExecuteAsync(FakeTitleKoha koha, string? text, int page, int pageSize) =>
         new SearchTitlesUseCase(koha, koha, koha).ExecuteAsync(new SearchTitlesRequest(text, page, pageSize), TestContext.Current.CancellationToken);

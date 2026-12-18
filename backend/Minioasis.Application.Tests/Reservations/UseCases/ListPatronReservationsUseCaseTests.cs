@@ -1,7 +1,5 @@
-using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
-using Minioasis.Application.Reservations.Results;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
@@ -14,12 +12,12 @@ public sealed class ListPatronReservationsUseCaseTests
     [Fact]
     public async Task Rule_023_8_gives_each_state_with_its_place_or_its_barcode_and_last_day()
     {
-        var gateway = new FakeListPatronReservationsGateway(ListPatronReservationsGatewayResult.Listed(
+        var gateway = new FakeListPatronReservationsGateway(
         [
             ReservationRecords.Reservation(36, priority: 2, reservedOn: "2026-12-08"),
             ReservationRecords.Reservation(37, status: "W", priority: 0, itemId: 1010, reservedOn: "2026-12-09", barcode: "MO-0001", lastDay: "2026-12-15"),
             ReservationRecords.Reservation(38, status: "T", priority: 0, itemId: 1011, reservedOn: "2026-12-10", barcode: "MO-0002"),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42");
 
@@ -36,12 +34,12 @@ public sealed class ListPatronReservationsUseCaseTests
     [Fact]
     public async Task Orders_the_reservations_oldest_first_then_by_number()
     {
-        var gateway = new FakeListPatronReservationsGateway(ListPatronReservationsGatewayResult.Listed(
+        var gateway = new FakeListPatronReservationsGateway(
         [
             ReservationRecords.Reservation(40, reservedOn: "2026-12-10"),
             ReservationRecords.Reservation(12, reservedOn: "2026-12-11"),
             ReservationRecords.Reservation(39, reservedOn: "2026-12-10"),
-        ]));
+        ]);
 
         var result = await ExecuteAsync(gateway, "42");
 
@@ -51,7 +49,7 @@ public sealed class ListPatronReservationsUseCaseTests
     [Fact]
     public async Task Returns_an_empty_list_for_a_patron_without_reservations()
     {
-        var result = await ExecuteAsync(new FakeListPatronReservationsGateway(ListPatronReservationsGatewayResult.Listed([])), "42");
+        var result = await ExecuteAsync(new FakeListPatronReservationsGateway([]), "42");
 
         Assert.Empty(result.Value!.Reservations);
     }
@@ -59,7 +57,7 @@ public sealed class ListPatronReservationsUseCaseTests
     [Fact]
     public async Task Rule_023_1_refuses_an_invalid_patron_id_without_calling_koha()
     {
-        var gateway = new FakeListPatronReservationsGateway(ListPatronReservationsGatewayResult.Listed([]));
+        var gateway = new FakeListPatronReservationsGateway([]);
 
         var result = await ExecuteAsync(gateway, "01");
 
@@ -68,22 +66,14 @@ public sealed class ListPatronReservationsUseCaseTests
         Assert.Equal(0, gateway.Calls);
     }
 
-    [Theory]
-    [InlineData(ListPatronReservationsOutcome.PatronNotFound, "patrons.not_found")]
-    [InlineData(ListPatronReservationsOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListPatronReservationsOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListPatronReservationsOutcome.Unavailable, "koha.unavailable")]
-    public async Task Each_failure_of_koha_gives_its_error_and_no_reservations(ListPatronReservationsOutcome outcome, string code)
+    [Fact]
+    public async Task A_patron_that_is_not_found_gives_its_error_and_no_reservations()
     {
-        var result = await ExecuteAsync(
-            new FakeListPatronReservationsGateway(ListPatronReservationsGatewayResult.Failed(outcome)), "77");
+        var result = await ExecuteAsync(new FakeListPatronReservationsGateway(null), "77");
 
         Assert.Null(result.Value);
-        Assert.Equal(code, result.Error!.Definition.Code);
-        if (outcome == ListPatronReservationsOutcome.PatronNotFound)
-        {
-            Assert.Equal("77", result.Error.Metadata["id"]);
-        }
+        Assert.Equal("patrons.not_found", result.Error!.Definition.Code);
+        Assert.Equal("77", result.Error.Metadata["id"]);
     }
 
     private static Task<ApplicationResult<PatronReservationsResponse>> ExecuteAsync(FakeListPatronReservationsGateway gateway, string id) =>

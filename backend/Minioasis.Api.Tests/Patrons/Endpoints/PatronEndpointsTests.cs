@@ -10,8 +10,7 @@ using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -133,7 +132,7 @@ public sealed class PatronEndpointsTests
     {
         var koha = new FakePatronGateways
         {
-            Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 6)]),
+            Categories = [new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 6)],
         };
         await using var factory = HostWith(koha);
 
@@ -534,47 +533,16 @@ public sealed class PatronEndpointsTests
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
-    [Theory]
-    [InlineData(AddPatronOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(AddPatronOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(AddPatronOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_koha_failure_of_the_create_with_its_status_and_logs_the_operation(
-        AddPatronOutcome outcome,
-        HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakePatronGateways { Added = AddPatronGatewayResult.Failed(outcome) });
-
-        using var response = await PostAsync(factory, ValidBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("patrons.add", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_003_12_masks_a_failure_of_the_patron_types_during_a_create(ListOutcome outcome, HttpStatusCode status)
-    {
-        var koha = new FakePatronGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-        await using var factory = HostWith(koha);
-
-        using var response = await PostAsync(factory, ValidBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Null(koha.LastNewPatron);
-    }
-
     [Fact]
     public async Task Behavior_003_21_returns_200_with_each_field_of_the_record_and_the_route_value_reaches_the_gateway()
     {
         var koha = new FakePatronGateways
         {
-            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+            Patron = new GetPatronResponse(
                 "42", "1043", "Mei Ling", "Tan", "陈美玲", "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
                 "900101011234", "012-345 6789", "meiling@example.com", "12 Jalan Example", "Taman Example", "Kuala Lumpur",
                 "Wilayah Persekutuan", "50000", "Malaysia", "Prefers a phone call.", Expired: false,
-                LastModified: new DateTimeOffset(2026, 12, 12, 9, 41, 27, TimeSpan.FromHours(8)))),
+                LastModified: new DateTimeOffset(2026, 12, 12, 9, 41, 27, TimeSpan.FromHours(8))),
         };
         await using var factory = HostWith(koha);
 
@@ -605,9 +573,9 @@ public sealed class PatronEndpointsTests
     {
         await using var factory = HostWith(new FakePatronGateways
         {
-            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+            Patron = new GetPatronResponse(
                 "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
-                Expired: false, NextPatronTypeId: "M5", NextPatronTypeFrom: new DateOnly(2027, 6, 30))),
+                Expired: false, NextPatronTypeId: "M5", NextPatronTypeFrom: new DateOnly(2027, 6, 30)),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
@@ -621,9 +589,9 @@ public sealed class PatronEndpointsTests
     {
         await using var factory = HostWith(new FakePatronGateways
         {
-            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+            Patron = new GetPatronResponse(
                 "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
-                Expired: false, Termination: new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.DepositWithdrawn))),
+                Expired: false, Termination: new PatronTermination(new DateOnly(2027, 2, 1), TerminationReason.DepositWithdrawn)),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
@@ -639,10 +607,10 @@ public sealed class PatronEndpointsTests
     {
         var koha = new FakePatronGateways
         {
-            Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50)]),
-            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+            Categories = [new PatronCategory("M3", "Patron 3", 0m, IsStaff: false, MembershipMonths: 12, Deposit: 50)],
+            Patron = new GetPatronResponse(
                 "42", null, null, "Tan", null, null, "2027-06-29", "M3", null, null, null, null, null, null, null, null, null, null, null,
-                Expired: false)),
+                Expired: false),
         };
         await using var factory = HostWith(koha, new FakeStandingGateways { Balance = 60.004m });
 
@@ -661,9 +629,9 @@ public sealed class PatronEndpointsTests
     {
         await using var factory = HostWith(new FakePatronGateways
         {
-            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+            Patron = new GetPatronResponse(
                 "42", null, null, "Tan", null, null, null, null, gender, null, null, null, null, null, null, null, null, null, null,
-                Expired: false)),
+                Expired: false),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
@@ -685,9 +653,9 @@ public sealed class PatronEndpointsTests
     {
         await using var factory = HostWith(new FakePatronGateways
         {
-            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+            Patron = new GetPatronResponse(
                 "42", null, null, "Tan", null, null, expiryDate, null, null, null, null, null, null, null, null, null,
-                null, null, null, Expired: expired)),
+                null, null, null, Expired: expired),
         });
 
         using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
@@ -737,35 +705,19 @@ public sealed class PatronEndpointsTests
             "No patron was found with identifier 2147483647.");
     }
 
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(GetPatronOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(GetPatronOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_003_24_masks_each_koha_failure_of_the_read_and_logs_the_operation(
-        GetPatronOutcome outcome,
-        HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakePatronGateways { Patron = GetPatronGatewayResult.Failed(outcome) });
-
-        using var response = await factory.CreateStaffClient().GetAsync($"{PatronsRoute}/42", TestContext.Current.CancellationToken);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("patrons.get", StringComparison.Ordinal));
-    }
-
     [Fact]
     public async Task Behavior_003_13_returns_the_patron_types_without_staff_ordered_and_with_the_values_of_brief_004_null()
     {
         await using var factory = HostWith(new FakePatronGateways
         {
-            Categories = ListGatewayResult<PatronCategory>.Listed(
+            Categories =
             [
                 new PatronCategory("B", "adult", 12.5m, IsStaff: false),
                 new PatronCategory("C", "Zebra", 0m, IsStaff: false),
                 new PatronCategory("S", "Staff", 0m, IsStaff: true),
                 new PatronCategory("A", "Adult", 30m, IsStaff: false),
                 new PatronCategory("D", null, 0m, IsStaff: false),
-            ]),
+            ],
         });
 
         using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patron-types", TestContext.Current.CancellationToken);
@@ -793,34 +745,13 @@ public sealed class PatronEndpointsTests
     {
         await using var factory = HostWith(new FakePatronGateways
         {
-            Categories = ListGatewayResult<PatronCategory>.Listed([new PatronCategory("S", "Staff", 0m, IsStaff: true)]),
+            Categories = [new PatronCategory("S", "Staff", 0m, IsStaff: true)],
         });
 
         using var response = await factory.CreateStaffClient().GetAsync(route, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("[]", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-    }
-
-    [Theory]
-    [InlineData("/api/v1/patron-types", "patrons.list_types", ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData("/api/v1/patron-types", "patrons.list_types", ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData("/api/v1/patron-types", "patrons.list_types", ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_003_15_masks_each_koha_failure_of_a_list_and_logs_the_operation(
-        string route,
-        string operation,
-        ListOutcome outcome,
-        HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakePatronGateways
-        {
-            Categories = ListGatewayResult<PatronCategory>.Failed(outcome),
-        });
-
-        using var response = await factory.CreateStaffClient().GetAsync(route, TestContext.Current.CancellationToken);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains(operation, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -851,17 +782,17 @@ public sealed class PatronEndpointsTests
     public async Task Behavior_003_18_logs_no_value_of_a_request_field_or_of_a_record_on_success_and_failure_paths()
     {
         const string cardNumber = "80417263950318";
-        var record = GetPatronGatewayResult.Found(new GetPatronResponse(
+        var record = new GetPatronResponse(
             "42", cardNumber, "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "1987-03-29", "2093-11-17", "M3", PatronGender.Female, "ZQX18IC907315", "Zqx18 Mobile 6127", "zqx18.email@zqx18.example",
             "Zqx18 Address One", "Zqx18 Address Two", "Zqx18City", "Zqx18State", "Zqx18Postcode", "Zqx18Country",
-            "Zqx18 Note", Expired: false));
+            "Zqx18 Note", Expired: false);
         var added = AddPatronGatewayResult.Added(
             new AddedPatron(FakePatronGateways.Id(42), cardNumber, "Zqx18FirstName", "Zqx18LastName"));
         var hosts = new[]
         {
             new FakePatronGateways { Patron = record, Added = added },
             new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.IcAlreadyRegistered) },
-            new FakePatronGateways { Added = AddPatronGatewayResult.Failed(AddPatronOutcome.InvalidResponse) },
+            new FakePatronGateways { AddFailure = new KohaFailedException(KohaErrorDefinitions.InvalidResponse, "Koha addPatron answered with status 201, but the answer cannot be used.") },
             new FakePatronGateways { Added = added, Payment = EnrolmentFeePayment.NotConfirmed },
         };
         var text = new StringBuilder();

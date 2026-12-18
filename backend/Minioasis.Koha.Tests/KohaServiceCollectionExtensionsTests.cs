@@ -31,14 +31,14 @@ namespace Minioasis.Koha.Tests;
 public sealed class KohaServiceCollectionExtensionsTests
 {
     [Fact]
-    public void The_api_client_applies_the_deadline_then_the_bearer_token_then_the_charset_correction()
+    public void The_api_client_converts_failures_then_applies_the_deadline_the_bearer_token_and_the_charset_correction()
     {
         using var services = BuildServices();
 
         var chain = HandlerChain(services, KohaClientNames.Api);
 
         Assert.Equal(
-            [typeof(KohaDeadlineHandler), typeof(KohaBearerHandler), typeof(KohaCharsetCorrectionHandler)],
+            [typeof(KohaFailureHandler), typeof(KohaDeadlineHandler), typeof(KohaBearerHandler), typeof(KohaCharsetCorrectionHandler)],
             chain.Where(IsKohaHandler).Select(handler => handler.GetType()));
         var primary = Assert.IsType<SocketsHttpHandler>(chain[^1]);
         Assert.False(primary.AllowAutoRedirect);

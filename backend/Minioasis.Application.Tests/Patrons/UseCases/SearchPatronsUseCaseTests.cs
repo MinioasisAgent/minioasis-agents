@@ -2,10 +2,8 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -30,7 +28,7 @@ public sealed class SearchPatronsUseCaseTests
     [Fact]
     public async Task Returns_the_total_and_each_patron_with_its_patron_type_name_in_the_order_of_the_gateway()
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(
             120,
             [Patron("7", "M3", expired: true), Patron("3", "M3")]));
 
@@ -60,7 +58,7 @@ public sealed class SearchPatronsUseCaseTests
         bool terminated,
         PatronState state)
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(
             1,
             [Patron("7", "D50", expired, terminated, balance)]));
 
@@ -74,7 +72,7 @@ public sealed class SearchPatronsUseCaseTests
     [InlineData("")]
     public async Task Rule_016_4_asks_koha_to_exclude_every_category_of_the_type_staff(string text)
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, text);
 
@@ -87,7 +85,7 @@ public sealed class SearchPatronsUseCaseTests
     [InlineData("  \t　")]
     public async Task Rule_016_1_and_3_an_empty_text_matches_every_patron_newest_first(string text)
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, text);
 
@@ -99,7 +97,7 @@ public sealed class SearchPatronsUseCaseTests
     [Fact]
     public async Task Rule_016_3_a_text_is_ordered_by_name()
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "tan");
 
@@ -113,7 +111,7 @@ public sealed class SearchPatronsUseCaseTests
     [InlineData(int.MaxValue, 100)]
     public async Task Rule_016_2_passes_a_valid_page_to_koha(int page, int pageSize)
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "tan", page, pageSize);
 
@@ -130,7 +128,7 @@ public sealed class SearchPatronsUseCaseTests
     public async Task Rule_016_2_refuses_an_invalid_page_without_calling_koha(int page, int pageSize)
     {
         var categories = new FakeListPatronCategoriesGateway(Categories);
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await ExecuteAsync(categories, search, "tan", page, pageSize);
 
@@ -142,7 +140,7 @@ public sealed class SearchPatronsUseCaseTests
     [Fact]
     public async Task Rule_016_5_a_page_past_the_end_has_no_patrons_and_the_true_total()
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(41, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(41, []));
 
         var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "", 9, 20);
 
@@ -156,7 +154,7 @@ public sealed class SearchPatronsUseCaseTests
     [InlineData("GONE")]
     public async Task Rule_006_6_a_category_without_a_name_gives_its_code(string categoryCode)
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", categoryCode)]));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(1, [Patron("7", categoryCode)]));
 
         var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(Categories), search, "tan");
 
@@ -168,7 +166,7 @@ public sealed class SearchPatronsUseCaseTests
     {
         var text = new string('a', 101);
         var categories = new FakeListPatronCategoriesGateway(Categories);
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await ExecuteAsync(categories, search, text);
 
@@ -181,7 +179,7 @@ public sealed class SearchPatronsUseCaseTests
     public async Task Refuses_a_malformed_request_without_calling_koha()
     {
         var categories = new FakeListPatronCategoriesGateway(Categories);
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await new SearchPatronsUseCase(categories, search)
             .ExecuteAsync(SearchPatronsRequest.Malformed, TestContext.Current.CancellationToken);
@@ -190,43 +188,10 @@ public sealed class SearchPatronsUseCaseTests
         Assert.Equal(0, categories.Calls + search.Calls);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_006_7_a_failed_read_of_the_categories_gives_its_error_without_a_search(ListOutcome outcome, string code)
-    {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
-
-        var result = await ExecuteAsync(
-            new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(outcome)),
-            search,
-            "tan");
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.search", result.Error.Operation);
-        Assert.Equal(0, search.Calls);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_006_7_a_failed_search_gives_its_error(ListOutcome outcome, string code)
-    {
-        var result = await ExecuteAsync(
-            new FakeListPatronCategoriesGateway(Categories),
-            new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Failed(outcome)),
-            "tan");
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.search", result.Error.Operation);
-    }
-
     [Fact]
     public async Task Rule_025_3_an_advanced_search_goes_to_koha_by_name_with_the_staff_categories_excluded()
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "M3")]));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(1, [Patron("7", "M3")]));
 
         var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search).ExecuteAsync(
             new SearchPatronsRequest(" ", 2, 10, new PatronAdvancedSearchRequest { AddressLine1 = "Ampang", DateEnrolledFrom = "2026-12-01" }),
@@ -245,7 +210,7 @@ public sealed class SearchPatronsUseCaseTests
     [Fact]
     public async Task Rule_025_3_an_advanced_search_with_no_field_filled_lists_every_patron_newest_first()
     {
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search).ExecuteAsync(
             new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { FirstName = "  ", Gender = null }),
@@ -263,7 +228,7 @@ public sealed class SearchPatronsUseCaseTests
     public async Task Rule_025_1_a_card_number_box_that_is_not_ascii_digits_gives_an_empty_page_without_calling_koha(string cardNumber)
     {
         var categories = new FakeListPatronCategoriesGateway(Categories);
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(1, [Patron("7", "M3")]));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(1, [Patron("7", "M3")]));
 
         var result = await new SearchPatronsUseCase(categories, search).ExecuteAsync(
             new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { CardNumber = cardNumber, City = "Ipoh" }),
@@ -291,7 +256,7 @@ public sealed class SearchPatronsUseCaseTests
         string name, string text, PatronAdvancedSearchRequest advanced, string code)
     {
         var categories = new FakeListPatronCategoriesGateway(Categories);
-        var search = new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Listed(0, []));
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
 
         var result = await new SearchPatronsUseCase(categories, search).ExecuteAsync(
             new SearchPatronsRequest(text, 1, 20, advanced),
@@ -300,20 +265,6 @@ public sealed class SearchPatronsUseCaseTests
         Assert.True(code == result.Error?.Definition.Code, name);
         Assert.Equal("patrons.search", result.Error!.Operation);
         Assert.Equal(0, categories.Calls + search.Calls);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failed_advanced_search_gives_its_error(ListOutcome outcome, string code)
-    {
-        var result = await new SearchPatronsUseCase(
-                new FakeListPatronCategoriesGateway(Categories),
-                new FakeSearchPatronsGateway(SearchPatronsGatewayResult.Failed(outcome)))
-            .ExecuteAsync(new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { City = "Ipoh" }), TestContext.Current.CancellationToken);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
     }
 
     private static Task<ApplicationResult<PatronSearchResponse>> ExecuteAsync(

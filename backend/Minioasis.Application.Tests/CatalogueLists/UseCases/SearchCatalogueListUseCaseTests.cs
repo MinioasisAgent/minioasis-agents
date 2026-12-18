@@ -1,9 +1,8 @@
 using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
-using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.CatalogueLists.UseCases;
-using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.CatalogueLists.TestDoubles;
 using Xunit;
@@ -17,7 +16,7 @@ public sealed class SearchCatalogueListUseCaseTests
     {
         var koha = new FakeCatalogueListKoha
         {
-            SearchResult = SearchCatalogueListGatewayResult.Listed(42, [new(12, "Sunrise Press"), new(7, "聯經")]),
+            SearchResult = new ListedPage<CatalogueEntry>(42, [new(12, "Sunrise Press"), new(7, "聯經")]),
         };
 
         var result = await SearchAsync(koha, new SearchCatalogueListRequest(CatalogueList.Sources, "", 3, 20));
@@ -85,20 +84,6 @@ public sealed class SearchCatalogueListUseCaseTests
         Assert.Equal(code, result.Error?.Definition.Code);
         Assert.Equal("catalogue_lists.search_sources", result.Error?.Operation);
         Assert.Empty(koha.Calls);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failed_read_is_reported_as_in_brief_001(ListOutcome outcome, string code)
-    {
-        var koha = new FakeCatalogueListKoha { SearchResult = SearchCatalogueListGatewayResult.Failed(outcome) };
-
-        var result = await SearchAsync(koha, new SearchCatalogueListRequest(CatalogueList.Publishers, "sun", 1, 20));
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("catalogue_lists.search_publishers", result.Error?.Operation);
     }
 
     private static Task<ApplicationResult<CatalogueListPageResponse>> SearchAsync(

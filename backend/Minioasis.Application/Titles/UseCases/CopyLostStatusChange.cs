@@ -4,7 +4,6 @@ using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Responses;
 
 namespace Minioasis.Application.Titles.UseCases;
@@ -39,39 +38,25 @@ public sealed class CopyLostStatusChange(ICopyLostGateway copies)
             return Failure(TitleErrorDefinitions.InvalidCopyIdentifier, TitleRules.NoMetadata, operation);
         }
 
-        var held = await copies.ReadCopyStatusAsync(titleId, copyId, cancellationToken);
-        if (!held.IsFound)
+        var status = await copies.ReadCopyStatusAsync(titleId, copyId, cancellationToken);
+        if (status is null)
         {
-            return held.Outcome switch
-            {
-                ReadCopyOutcome.CopyNotFound => Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId), operation),
-                ReadCopyOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata, operation),
-                ReadCopyOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata, operation),
-                ReadCopyOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata, operation),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {held.Outcome}."),
-            };
+            return Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId), operation);
         }
 
-        if (held.Status.Contains(CheckedOutStatus, StringComparer.Ordinal))
+        if (status.Contains(CheckedOutStatus, StringComparer.Ordinal))
         {
             return Failure(TitleErrorDefinitions.CopyOnLoan, TitleRules.NoMetadata, operation);
         }
 
-        if (held.Status.Contains(LostStatus, StringComparer.Ordinal) == lost)
+        if (status.Contains(LostStatus, StringComparer.Ordinal) == lost)
         {
             return Changed(copyId);
         }
 
-        var changed = await copies.SetCopyLostAsync(titleId, copyId, lost, cancellationToken);
-        return changed switch
-        {
-            SetCopyLostOutcome.Changed => Changed(copyId),
-            SetCopyLostOutcome.CopyNotFound => Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId), operation),
-            SetCopyLostOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata, operation),
-            SetCopyLostOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata, operation),
-            SetCopyLostOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata, operation),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {changed}."),
-        };
+        return await copies.SetCopyLostAsync(titleId, copyId, lost, cancellationToken)
+            ? Changed(copyId)
+            : Failure(TitleErrorDefinitions.CopyNotFound, TitleRules.CopyIdentifierMetadata(copyId), operation);
     }
 
     private static ApplicationResult<CopyChangedResponse> Changed(ItemId copyId) =>

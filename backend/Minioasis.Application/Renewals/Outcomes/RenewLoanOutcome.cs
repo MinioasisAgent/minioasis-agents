@@ -16,7 +16,4 @@ public enum RenewLoanOutcome
     PatronOwes,
     TooSoon,
     Refused,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

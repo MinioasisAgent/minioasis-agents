@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
@@ -35,12 +34,7 @@ public sealed class SetPatronTypeLimitsUseCase(
         }
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categoryList.Outcome));
-        }
-
-        var patronType = PatronListRules.PatronTypes(categoryList.Entries)
+        var patronType = PatronListRules.PatronTypes(categoryList)
             .FirstOrDefault(category => string.Equals(category.Code, request.Id, StringComparison.Ordinal));
         if (patronType is null)
         {
@@ -48,12 +42,7 @@ public sealed class SetPatronTypeLimitsUseCase(
         }
 
         var rules = await storedLimits.ListPatronTypeLimitsAsync(cancellationToken);
-        if (!rules.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(rules.Outcome));
-        }
-
-        var storedFine = rules.Entries
+        var storedFine = rules
             .FirstOrDefault(entry => string.Equals(entry.Code, patronType.Code, StringComparison.Ordinal))?
             .Limits.FinePerDay;
         if (storedFine is { } fine && Cents(fine) != Cents(patronTypeLimits.FinePerDay))
@@ -61,10 +50,8 @@ public sealed class SetPatronTypeLimitsUseCase(
             return Failure(PatronTypeErrorDefinitions.FineFixed);
         }
 
-        var set = await limits.SetPatronTypeLimitsAsync(patronType.Code, patronTypeLimits, cancellationToken);
-        return set == PatronTypeWriteOutcome.Written
-            ? ApplicationResult<SetPatronTypeLimitsResponse>.Success(new SetPatronTypeLimitsResponse(patronType.Code))
-            : Failure(PatronTypeRules.ErrorOf(set));
+        await limits.SetPatronTypeLimitsAsync(patronType.Code, patronTypeLimits, cancellationToken);
+        return ApplicationResult<SetPatronTypeLimitsResponse>.Success(new SetPatronTypeLimitsResponse(patronType.Code));
     }
 
     /// <summary>An amount in whole cents, so that 0.5 and 0.50 are the same fine (brief 028, rule 6).</summary>

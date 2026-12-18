@@ -1,9 +1,8 @@
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
-using Minioasis.Application.Memberships.Results;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Tests.Memberships.TestDoubles;
 
@@ -15,21 +14,11 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
 {
     public const int ChargeNumber = 458;
 
-    public MembershipGatewayResult<StoredMembership> Read
-    {
-        get; set;
-    } =
-        MembershipGatewayResult<StoredMembership>.Done(Membership(new DateOnly(2027, 6, 29)));
+    /// <summary>The membership that the read finds, or <see langword="null"/> when Koha has no such patron.</summary>
+    public StoredMembership? Read { get; set; } = Membership(new DateOnly(2027, 6, 29));
 
-    public MembershipGatewayOutcome ChargeOutcome { get; set; } = MembershipGatewayOutcome.Done;
-
-    public MembershipGatewayOutcome BookOutcome { get; set; } = MembershipGatewayOutcome.Done;
-
-    public MembershipGatewayOutcome UpdateOutcome { get; set; } = MembershipGatewayOutcome.Done;
-
-    public MembershipGatewayOutcome RemoveOutcome { get; set; } = MembershipGatewayOutcome.Done;
-
-    public MembershipGatewayOutcome PayOutcome { get; set; } = MembershipGatewayOutcome.Done;
+    /// <summary>The calls, by their names in <see cref="Calls"/>, that throw the failure given.</summary>
+    public Dictionary<string, KohaFailedException> Failures { get; } = [];
 
     public List<string> Calls { get; } = [];
 
@@ -74,13 +63,13 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
         int? terminationId = null) =>
         new("Tan", "MAIN", categoryCode, expiryDate, booking, terminationId);
 
-    public Task<MembershipGatewayResult<StoredMembership>> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<StoredMembership?> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Record("read", patronId);
         return Task.FromResult(Read);
     }
 
-    public Task<MembershipGatewayResult<ChargeId>> ChargeAsync(
+    public Task<ChargeId> ChargeAsync(
         PatronId patronId,
         MembershipCharge kind,
         decimal amount,
@@ -88,12 +77,12 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     {
         Record("charge", patronId);
         Charged = (kind, amount);
-        return Task.FromResult(ChargeOutcome == MembershipGatewayOutcome.Done
-            ? MembershipGatewayResult<ChargeId>.Done(ChargeId.TryCreate(ChargeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), out var id) ? id : throw new InvalidOperationException())
-            : MembershipGatewayResult<ChargeId>.Failed(ChargeOutcome));
+        return Task.FromResult(ChargeId.TryCreate(ChargeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), out var id)
+            ? id
+            : throw new InvalidOperationException());
     }
 
-    public Task<MembershipGatewayOutcome> BookPatronTypeAsync(
+    public Task BookPatronTypeAsync(
         PatronId patronId,
         string patronTypeId,
         DateOnly from,
@@ -101,10 +90,10 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     {
         Record("book", patronId);
         Booked = (patronTypeId, from);
-        return Task.FromResult(BookOutcome);
+        return Task.CompletedTask;
     }
 
-    public Task<MembershipGatewayOutcome> UpdateMembershipAsync(
+    public Task UpdateMembershipAsync(
         PatronId patronId,
         StoredMembership stored,
         MembershipUpdate update,
@@ -112,17 +101,17 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     {
         Record("update", patronId);
         Updated = (stored, update);
-        return Task.FromResult(UpdateOutcome);
+        return Task.CompletedTask;
     }
 
-    public Task<MembershipGatewayOutcome> RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
+    public Task RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
     {
         Record("remove", patronId);
         RemovedBooking = attributeId;
-        return Task.FromResult(RemoveOutcome);
+        return Task.CompletedTask;
     }
 
-    public Task<MembershipGatewayOutcome> RecordPaymentAsync(
+    public Task RecordPaymentAsync(
         PatronId patronId,
         ChargeId chargeId,
         decimal amount,
@@ -130,12 +119,16 @@ internal sealed class FakeMembershipGateway : IMembershipGateway
     {
         Record("pay", patronId);
         Paid = (chargeId, amount);
-        return Task.FromResult(PayOutcome);
+        return Task.CompletedTask;
     }
 
     private void Record(string call, PatronId patronId)
     {
         Calls.Add(call);
         LastPatronId = patronId;
+        if (Failures.TryGetValue(call, out var failure))
+        {
+            throw failure;
+        }
     }
 }

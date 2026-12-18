@@ -1,7 +1,6 @@
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Patrons.Errors;
@@ -47,41 +46,30 @@ public sealed class WaiveChargeUseCase(
         }
 
         var charge = await accounts.ReadChargeAsync(patronId, chargeId, cancellationToken);
-        if (!charge.IsRead)
+        if (charge is null)
         {
-            return Failure(charge.Outcome == FinesGatewayOutcome.ChargeNotFound
-                ? FineErrorDefinitions.ChargeNotFound
-                : FinesRules.ErrorOf(charge.Outcome));
+            return Failure(FineErrorDefinitions.ChargeNotFound);
         }
 
         var account = await accounts.ReadAccountAsync(patronId, cancellationToken);
-        if (!account.IsRead)
-        {
-            return Failure(FinesRules.ErrorOf(account.Outcome));
-        }
 
-        var unappliedCredit = FinesRules.Round(account.Value.UnappliedCredit);
+        var unappliedCredit = FinesRules.Round(account.UnappliedCredit);
         if (unappliedCredit > 0)
         {
             return Failure(FineErrorDefinitions.UnappliedCredit, amount: FinesRules.Format(unappliedCredit));
         }
 
-        if (FinesRules.Round(charge.Value.Owed) <= 0)
+        if (FinesRules.Round(charge.Owed) <= 0)
         {
             return Failure(FineErrorDefinitions.AlreadySettled);
         }
 
-        if (FinesRules.IsStillOnLoan(charge.Value.Status, charge.Value.CheckoutId))
+        if (FinesRules.IsStillOnLoan(charge.Status, charge.CheckoutId))
         {
             return Failure(FineErrorDefinitions.BookNotReturned);
         }
 
-        var outcome = await accounts.WaiveAsync(patronId, chargeId, charge.Value.Owed, cancellationToken);
-        if (outcome != FinesGatewayOutcome.Done)
-        {
-            return Failure(FinesRules.ErrorOf(outcome));
-        }
-
+        await accounts.WaiveAsync(patronId, chargeId, charge.Owed, cancellationToken);
         await deferrals.RemoveAsync(patronId, patron!, [chargeId.Value], cancellationToken);
         return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }

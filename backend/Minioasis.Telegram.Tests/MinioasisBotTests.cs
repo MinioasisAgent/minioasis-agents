@@ -351,7 +351,7 @@ public sealed class MinioasisBotTests : IDisposable
         ];
         koha.Loans[78] = [FakeKoha.Loan(5, "Not mine", At(Today.AddDays(2)))];
         koha.Renewals[1] = RenewLoanGatewayResult.Failed(RenewLoanOutcome.LimitReached);
-        koha.Renewals[3] = RenewLoanGatewayResult.Failed(RenewLoanOutcome.Unavailable);
+        koha.RenewalFailures.Add(3);
 
         await SendAsync(10, "/renew");
 
@@ -366,10 +366,28 @@ public sealed class MinioasisBotTests : IDisposable
         Assert.Equal([1, 2, 3], koha.RenewalsAsked);
     }
 
+    [Fact]
+    public async Task Renew_stops_when_the_caller_cancels_and_sends_nothing()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Loans[77] = [FakeKoha.Loan(2, "Second", At(Today.AddDays(4))), FakeKoha.Loan(1, "First", At(Today.AddDays(5)))];
+        using var cancellation = new CancellationTokenSource();
+        koha.CancelOnRenewal = cancellation;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bot.HandleUpdateAsync(
+            new Update { Id = 1, Message = new Message { Id = 1, Chat = new Chat { Id = 10 }, Text = "/renew" } },
+            cancellation.Token));
+
+        Assert.Equal([1], koha.RenewalsAsked);
+        Assert.Empty(telegram.TextsTo(10));
+    }
+
     [Theory]
     [InlineData("/due")]
     [InlineData("/renew")]
-    public async Task A_patron_command_while_Koha_is_unavailable_says_so(string command)
+    [InlineData("/reservation")]
+    [InlineData("/search fish")]
+    public async Task A_command_while_Koha_is_unavailable_says_so(string command)
     {
         await chats.AddAsync(10, 77, Now, CancellationToken.None);
         koha.Unavailable = true;
@@ -377,6 +395,18 @@ public sealed class MinioasisBotTests : IDisposable
         await SendAsync(10, command);
 
         Assert.Equal([MinioasisBot.Unavailable], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task The_reminder_setting_switches_while_Koha_is_unavailable()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.Unavailable = true;
+
+        await SendAsync(10, "/reminder_off");
+
+        Assert.False((await chats.FindAsync(10, CancellationToken.None))!.Reminder);
+        Assert.Equal([MinioasisBot.ReminderOff], telegram.TextsTo(10));
     }
 
     [Fact]
@@ -401,17 +431,27 @@ public sealed class MinioasisBotTests : IDisposable
         Assert.Equal([(77, 5)], koha.PlacementsAsked);
     }
 
-    [Theory]
-    [InlineData(PlaceReservationOutcome.LimitReached, "Reservation failed: You have reached your reservation limit.")]
-    [InlineData(PlaceReservationOutcome.Unavailable, MinioasisBot.Unavailable)]
-    public async Task Reserve_this_book_answers_a_refusal_or_an_outage(PlaceReservationOutcome outcome, string text)
+    [Fact]
+    public async Task Reserve_this_book_answers_a_refusal()
     {
         await chats.AddAsync(10, 77, Now, CancellationToken.None);
-        koha.Placement = PlaceReservationGatewayResult.Failed(outcome);
+        koha.Placement = PlaceReservationGatewayResult.Failed(PlaceReservationOutcome.LimitReached);
 
         await PressAsync(10, 3, "reserve:5");
 
-        Assert.Equal([text], telegram.TextsTo(10));
+        Assert.Equal(["Reservation failed: You have reached your reservation limit."], telegram.TextsTo(10));
+    }
+
+    [Fact]
+    public async Task Reserve_this_book_while_Koha_is_unavailable_says_so()
+    {
+        await chats.AddAsync(10, 77, Now, CancellationToken.None);
+        koha.PlacementFails = true;
+
+        await PressAsync(10, 3, "reserve:5");
+
+        Assert.Equal([MinioasisBot.Unavailable], telegram.TextsTo(10));
+        Assert.Equal([(77, 5)], koha.PlacementsAsked);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Loans.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
@@ -114,9 +115,9 @@ public sealed class KohaCheckOutBookAdapterTests
     {
         using var host = new KohaTestHost(api: KohaLoans.CheckingOut(items: () => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await CheckOutAsync(host, 42, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => CheckOutAsync(host, 42, "MO-0001"));
 
-        Assert.True(result.Outcome == CheckOutBookOutcome.InvalidResponse, $"{name}: {result.Outcome}");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
         Assert.Single(host.Api.Requests);
     }
 
@@ -255,9 +256,9 @@ public sealed class KohaCheckOutBookAdapterTests
     {
         using var host = new KohaTestHost(api: KohaLoans.CheckingOut(availability: () => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await CheckOutAsync(host, 42, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => CheckOutAsync(host, 42, "MO-0001"));
 
-        Assert.True(result.Outcome == CheckOutBookOutcome.InvalidResponse, $"{name}: {result.Outcome}");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
         Assert.DoesNotContain(host.Api.Requests, request => request.Method == HttpMethod.Post);
     }
 
@@ -297,9 +298,9 @@ public sealed class KohaCheckOutBookAdapterTests
     {
         using var host = new KohaTestHost(api: KohaLoans.CheckingOut(checkout: () => KohaResponses.Json(HttpStatusCode.Forbidden, json)));
 
-        var result = await CheckOutAsync(host, 42, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => CheckOutAsync(host, 42, "MO-0001"));
 
-        Assert.Equal(CheckOutBookOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.AuthenticationFailed, failure.Failure);
     }
 
     public static TheoryData<string, string> UnusableCheckoutAnswers => new()
@@ -318,9 +319,9 @@ public sealed class KohaCheckOutBookAdapterTests
     {
         using var host = new KohaTestHost(api: KohaLoans.CheckingOut(checkout: () => KohaResponses.Json(HttpStatusCode.Created, json)));
 
-        var result = await CheckOutAsync(host, 42, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => CheckOutAsync(host, 42, "MO-0001"));
 
-        Assert.True(result.Outcome == CheckOutBookOutcome.InvalidResponse, $"{name}: {result.Outcome}");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
         Assert.Contains(host.Logs.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.Contains("The book is checked out", StringComparison.Ordinal));
     }
 
@@ -344,50 +345,29 @@ public sealed class KohaCheckOutBookAdapterTests
     }
 
     [Theory]
-    [InlineData(Step.Items, HttpStatusCode.InternalServerError, CheckOutBookOutcome.Unavailable)]
-    [InlineData(Step.Items, HttpStatusCode.BadRequest, CheckOutBookOutcome.InvalidResponse)]
-    [InlineData(Step.Items, HttpStatusCode.Forbidden, CheckOutBookOutcome.AuthenticationFailed)]
-    [InlineData(Step.Availability, HttpStatusCode.InternalServerError, CheckOutBookOutcome.Unavailable)]
-    [InlineData(Step.Availability, HttpStatusCode.ServiceUnavailable, CheckOutBookOutcome.Unavailable)]
-    [InlineData(Step.Availability, HttpStatusCode.NotFound, CheckOutBookOutcome.InvalidResponse)]
-    [InlineData(Step.Availability, HttpStatusCode.Forbidden, CheckOutBookOutcome.AuthenticationFailed)]
-    [InlineData(Step.Checkout, HttpStatusCode.InternalServerError, CheckOutBookOutcome.Unavailable)]
-    [InlineData(Step.Checkout, HttpStatusCode.TooManyRequests, CheckOutBookOutcome.Unavailable)]
-    [InlineData(Step.Checkout, HttpStatusCode.NotFound, CheckOutBookOutcome.InvalidResponse)]
-    [InlineData(Step.Checkout, HttpStatusCode.OK, CheckOutBookOutcome.InvalidResponse)]
-    public async Task Rule_007_10_a_failed_answer_of_any_request_is_translated_as_in_brief_001(Step step, HttpStatusCode status, CheckOutBookOutcome outcome)
+    [InlineData(Step.Items, HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(Step.Items, HttpStatusCode.BadRequest, "koha.invalid_response")]
+    [InlineData(Step.Availability, HttpStatusCode.ServiceUnavailable, "koha.unavailable")]
+    [InlineData(Step.Availability, HttpStatusCode.NotFound, "koha.invalid_response")]
+    [InlineData(Step.Checkout, HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(Step.Checkout, HttpStatusCode.NotFound, "koha.invalid_response")]
+    [InlineData(Step.Checkout, HttpStatusCode.OK, "koha.invalid_response")]
+    public async Task Rule_007_10_a_failed_answer_of_any_request_is_translated_as_in_brief_001(Step step, HttpStatusCode status, string code)
     {
-        Func<HttpResponseMessage> failure = () => KohaResponses.Json(status, """{"error":"Something went wrong","error_code":"internal_server_error"}""");
+        Func<HttpResponseMessage> answer = () => KohaResponses.Json(status, """{"error":"Something went wrong","error_code":"internal_server_error"}""");
         using var host = new KohaTestHost(api: step switch
         {
-            Step.Items => KohaLoans.CheckingOut(items: failure),
-            Step.Availability => KohaLoans.CheckingOut(availability: failure),
-            _ => KohaLoans.CheckingOut(checkout: failure),
+            Step.Items => KohaLoans.CheckingOut(items: answer),
+            Step.Availability => KohaLoans.CheckingOut(availability: answer),
+            _ => KohaLoans.CheckingOut(checkout: answer),
         });
 
-        var result = await CheckOutAsync(host, 42, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => CheckOutAsync(host, 42, "MO-0001"));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         Assert.Equal((int)step + 1, host.Api.Requests.Count);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal(new[] { "listItems", "availabilityCheckouts", "addCheckout" }[(int)step], logged.Values["KohaOperation"]);
-    }
-
-    [Theory]
-    [InlineData(Step.Items)]
-    [InlineData(Step.Availability)]
-    [InlineData(Step.Checkout)]
-    public async Task Rule_007_10_a_connection_failure_of_any_request_is_unavailable(Step step)
-    {
-        var calls = 0;
-        using var host = new KohaTestHost(api: (request, token) =>
-            Interlocked.Increment(ref calls) == (int)step + 1
-                ? KohaResponses.ConnectionFailure()
-                : KohaLoans.CheckingOut()(request, token));
-
-        var result = await CheckOutAsync(host, 42, "MO-0001");
-
-        Assert.Equal(CheckOutBookOutcome.Unavailable, result.Outcome);
+        Assert.Contains(new[] { "listItems", "availabilityCheckouts", "addCheckout" }[(int)step], logged.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Part 5: the write is sent once, and its timeout is reported, never repeated (EX-010).</summary>
@@ -409,8 +389,8 @@ public sealed class KohaCheckOutBookAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 3);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(CheckOutBookOutcome.Unavailable, result.Outcome);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests, request => request.Method == HttpMethod.Post);
     }
 
@@ -419,28 +399,10 @@ public sealed class KohaCheckOutBookAdapterTests
     {
         using var host = new KohaTestHost(api: KohaLoans.CheckingOut(checkout: () => KohaResponses.Status(HttpStatusCode.Unauthorized)));
 
-        var result = await CheckOutAsync(host, 42, "MO-0001");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => CheckOutAsync(host, 42, "MO-0001"));
 
-        Assert.Equal(CheckOutBookOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.AuthenticationFailed, failure.Failure);
         Assert.Single(host.Api.Requests, request => request.Method == HttpMethod.Post);
-    }
-
-    [Fact]
-    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaLoans.Items(KohaLoans.Item());
-        });
-        using var caller = new CancellationTokenSource();
-
-        var pending = host.Resolve<ICheckOutBookGateway>().CheckOutBookAsync(KohaLoans.Patron(42), KohaLoans.Barcode("MO-0001"), caller.Token);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        await caller.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     [Fact]
@@ -450,7 +412,7 @@ public sealed class KohaCheckOutBookAdapterTests
             items: () => KohaLoans.Items(KohaLoans.Item(barcode: "MO-DISTINCT-77", title: "A Distinctive Title")),
             checkout: () => KohaResponses.Status(HttpStatusCode.InternalServerError)));
 
-        await CheckOutAsync(host, 42, "MO-DISTINCT-77");
+        await Assert.ThrowsAsync<KohaFailedException>(() => CheckOutAsync(host, 42, "MO-DISTINCT-77"));
 
         var logs = string.Join('\n', host.Logs.Entries.Select(entry => entry.AllText));
         Assert.DoesNotContain("MO-DISTINCT-77", logs, StringComparison.Ordinal);

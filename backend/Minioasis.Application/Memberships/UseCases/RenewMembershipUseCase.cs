@@ -2,7 +2,6 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Errors;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
 using Minioasis.Application.Patrons.Errors;
@@ -95,38 +94,46 @@ public sealed class RenewMembershipUseCase(
         ChargeId? charge = null;
         if (plan.Fee > 0m)
         {
-            var charged = await memberships.ChargeAsync(patronId, MembershipCharge.Renewal, plan.Fee, cancellationToken);
-            if (!charged.IsDone)
-            {
-                return Failure(MembershipReader.ErrorOf(charged.Outcome));
-            }
-
-            charge = charged.Value;
+            charge = await memberships.ChargeAsync(patronId, MembershipCharge.Renewal, plan.Fee, cancellationToken);
         }
 
+        // Part 5: when the first write fails, the failure is the answer; when a later write fails, the answer names the
+        // step at which the renewal stopped.
         var written = charge is not null;
         if (plan.NewBooking is { } booking)
         {
-            var booked = await memberships.BookPatronTypeAsync(patronId, booking.PatronTypeId, booking.From, cancellationToken);
-            if (booked != MembershipGatewayOutcome.Done)
+            try
             {
-                return written ? Answer(plan, charge, RenewalStep.NextType) : Failure(MembershipReader.ErrorOf(booked));
+                await memberships.BookPatronTypeAsync(patronId, booking.PatronTypeId, booking.From, cancellationToken);
+            }
+            catch (KohaFailedException) when (written)
+            {
+                return Answer(plan, charge, RenewalStep.NextType);
             }
 
             written = true;
         }
 
-        var updated = await memberships.UpdateMembershipAsync(patronId, membership, plan.Update, cancellationToken);
-        if (updated != MembershipGatewayOutcome.Done)
+        try
         {
-            return written ? Answer(plan, charge, RenewalStep.Membership) : Failure(MembershipReader.ErrorOf(updated));
+            await memberships.UpdateMembershipAsync(patronId, membership, plan.Update, cancellationToken);
+        }
+        catch (KohaFailedException) when (written)
+        {
+            return Answer(plan, charge, RenewalStep.Membership);
         }
 
         // Brief 030, rule 8: a terminated patron rejoins once the membership is renewed.
-        if (membership.TerminationId is { } terminationId
-            && await memberships.RemoveAttributeAsync(patronId, terminationId, cancellationToken) != MembershipGatewayOutcome.Done)
+        if (membership.TerminationId is { } terminationId)
         {
-            return Answer(plan, charge, RenewalStep.Termination);
+            try
+            {
+                await memberships.RemoveAttributeAsync(patronId, terminationId, cancellationToken);
+            }
+            catch (KohaFailedException)
+            {
+                return Answer(plan, charge, RenewalStep.Termination);
+            }
         }
 
         if (charge is null)
@@ -134,10 +141,16 @@ public sealed class RenewMembershipUseCase(
             return Answer(plan, charge, stoppedAt: null);
         }
 
-        var paid = await memberships.RecordPaymentAsync(patronId, charge, plan.Fee, cancellationToken);
-        return paid == MembershipGatewayOutcome.Done
-            ? Answer(plan, charge, stoppedAt: null, paymentRecorded: true)
-            : Answer(plan, charge, RenewalStep.Payment);
+        try
+        {
+            await memberships.RecordPaymentAsync(patronId, charge, plan.Fee, cancellationToken);
+        }
+        catch (KohaFailedException)
+        {
+            return Answer(plan, charge, RenewalStep.Payment);
+        }
+
+        return Answer(plan, charge, stoppedAt: null, paymentRecorded: true);
     }
 
     private static ApplicationResult<RenewalResponse> Answer(

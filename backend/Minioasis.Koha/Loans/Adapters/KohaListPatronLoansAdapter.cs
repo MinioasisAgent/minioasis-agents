@@ -2,10 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Loans.Outcomes;
-using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -17,7 +14,7 @@ namespace Minioasis.Koha.Loans.Adapters;
 
 /// <summary>
 /// Reads a patron's current loans from Koha with one <c>getPatronCheckouts</c> request, and translates Koha's answer
-/// into an outcome (brief 007, part 3, rules 9 and 10; ER-010).
+/// (brief 007, part 3, rules 9 and 10; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, because the generated method cannot send
@@ -26,12 +23,14 @@ namespace Minioasis.Koha.Loans.Adapters;
 /// <c>contracts/checkouts.openapi.json</c> (EX-001). <c>_per_page=-1</c> turns off Koha's paging, so that every
 /// current loan is returned (Koha 26.11, <c>Koha/REST/Plugin/Objects.pm</c>).
 /// </remarks>
-internal sealed partial class KohaListPatronLoansAdapter(
+internal sealed class KohaListPatronLoansAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaListPatronLoansAdapter> logger) : IListPatronLoansGateway
 {
-    public async Task<ListPatronLoansGatewayResult> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
+    private const string Operation = "getPatronCheckouts in loans.list";
+
+    public async Task<IReadOnlyList<CurrentLoan>?> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patronId);
 
@@ -42,37 +41,20 @@ internal sealed partial class KohaListPatronLoansAdapter(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaLoanJson.EmbedHeader, "item.biblio");
 
-        try
+        using var response = await client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        if (status == 200)
         {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            if (status == 200)
-            {
-                return ReadLoans(answer) is { } loans
-                    ? ListPatronLoansGatewayResult.Listed(loans)
-                    : Failed(KohaFailure.InvalidResponse, status);
-            }
+            return ReadLoans(answer) ?? throw KohaFailures.InvalidAnswer(logger, Operation, status);
+        }
 
-            if (status == 404 && KohaLoanJson.IsNotFound(answer))
-            {
-                return ListPatronLoansGatewayResult.Failed(ListPatronLoansOutcome.PatronNotFound);
-            }
+        if (status == 404 && KohaLoanJson.IsNotFound(answer))
+        {
+            return null;
+        }
 
-            return Failed(KohaStatusFailureMapper.ToFailure(status), status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
+        throw KohaFailures.Status(logger, Operation, status);
     }
 
     /// <summary>
@@ -107,18 +89,4 @@ internal sealed partial class KohaListPatronLoansAdapter(
 
         return loans;
     }
-
-    private ListPatronLoansGatewayResult Failed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return ListPatronLoansGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => ListPatronLoansOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => ListPatronLoansOutcome.Unavailable,
-            _ => ListPatronLoansOutcome.InvalidResponse,
-        });
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha getPatronCheckouts failed in loans.list: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string errorCode, int? kohaStatus);
 }

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Patrons.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -24,9 +24,8 @@ public sealed class KohaPatronMarkAdapterTests
             """{"extended_attribute_id":991,"type":"DEFERRED","value":"153"}""")));
         Assert.True(ChargeId.TryCreate("153", out var chargeId));
 
-        var outcome = await Gateway(host).AddDeferralAsync(KohaPatrons.Id(51), chargeId, Token);
+        await Gateway(host).AddDeferralAsync(KohaPatrons.Id(51), chargeId, Token);
 
-        Assert.Equal(PatronMarkOutcome.Done, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes")), (request.Method, request.Uri));
         AssertBody("""{"type":"DEFERRED","value":"153"}""", request.Body);
@@ -39,45 +38,52 @@ public sealed class KohaPatronMarkAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
 
-        var outcome = await Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), reason, Token);
+        await Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), reason, Token);
 
-        Assert.Equal(PatronMarkOutcome.Done, outcome);
         AssertBody($$"""{"type":"TERMINATED","value":"{{value}}"}""", Assert.Single(host.Api.Requests).Body);
     }
 
     /// <summary>Koha answers 409 to a second <c>TERMINATED</c>, because the type is not repeatable (test Koha, 26.11).</summary>
     [Theory]
-    [InlineData(HttpStatusCode.Conflict, PatronMarkOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.BadRequest, PatronMarkOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.InternalServerError, PatronMarkOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Unauthorized, PatronMarkOutcome.AuthenticationFailed)]
-    public async Task Part_5_an_error_answer_to_a_store_is_its_outcome_and_is_not_sent_again(HttpStatusCode status, PatronMarkOutcome expected)
+    [InlineData(HttpStatusCode.Conflict, "koha.invalid_response")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    public async Task Part_5_an_error_answer_to_a_store_is_its_failure_and_is_not_sent_again(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
 
-        var outcome = await Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, Token));
 
-        Assert.Equal(expected, outcome);
+        Assert.Equal(code, failure.Failure.Code);
         Assert.Single(host.Api.Requests);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.NoContent, "", PatronMarkOutcome.Done)]
-    [InlineData(HttpStatusCode.NotFound, """{"error":"Attribute not found","error_code":"not_found"}""", PatronMarkOutcome.Done)]
-    [InlineData(HttpStatusCode.NotFound, """{"error":"Patron not found"}""", PatronMarkOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.InternalServerError, """{"error":"x"}""", PatronMarkOutcome.Unavailable)]
-    public async Task Rule_5_undo_deletes_the_attribute_and_one_that_is_already_gone_counts_as_deleted(
-        HttpStatusCode status,
-        string body,
-        PatronMarkOutcome expected)
+    [InlineData(HttpStatusCode.NoContent, "")]
+    [InlineData(HttpStatusCode.NotFound, """{"error":"Attribute not found","error_code":"not_found"}""")]
+    public async Task Rule_5_undo_deletes_the_attribute_and_one_that_is_already_gone_counts_as_deleted(HttpStatusCode status, string body)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, body)));
 
-        var outcome = await Gateway(host).RemoveDeferralAsync(KohaPatrons.Id(51), new PatronDeferral(991, 153), Token);
+        await Gateway(host).RemoveDeferralAsync(KohaPatrons.Id(51), new PatronDeferral(991, 153), Token);
 
-        Assert.Equal(expected, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Delete, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes/991")), (request.Method, request.Uri));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, """{"error":"Patron not found"}""", "koha.invalid_response")]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":"x"}""", "koha.unavailable")]
+    public async Task Rule_5_undo_translates_each_other_answer_into_its_failure(HttpStatusCode status, string body, string code)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, body)));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).RemoveDeferralAsync(KohaPatrons.Id(51), new PatronDeferral(991, 153), Token));
+
+        Assert.Equal(code, failure.Failure.Code);
+        Assert.Single(host.Api.Requests);
     }
 
     [Fact]
@@ -93,23 +99,8 @@ public sealed class KohaPatronMarkAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(PatronMarkOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, Token));
+        await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, Token));
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task A_lost_connection_is_unavailable_and_a_failure_to_get_a_token_is_an_authentication_failure()
-    {
-        using var lost = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-        using var refused = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        var unavailable = await Gateway(lost).RemoveDeferralAsync(KohaPatrons.Id(51), new PatronDeferral(991, 153), Token);
-        var unauthenticated = await Gateway(refused).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, Token);
-
-        Assert.Equal(PatronMarkOutcome.Unavailable, unavailable);
-        Assert.Equal(PatronMarkOutcome.AuthenticationFailed, unauthenticated);
-        Assert.Empty(refused.Api.Requests);
     }
 
     [Fact]
@@ -117,10 +108,11 @@ public sealed class KohaPatronMarkAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Zqx30 value"}""")));
 
-        await Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, Token);
+        await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).AddTerminationAsync(KohaPatrons.Id(51), new DateOnly(2027, 2, 1), TerminationReason.RulesBroken, Token));
 
         var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal(("addPatronAttribute", 51), (failure.Values["KohaOperation"], failure.Values["PatronId"]));
+        Assert.Contains("addPatronAttribute for a mark of patron 51", failure.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.AllText.Contains("Zqx30", StringComparison.Ordinal));
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.AllText.Contains("2027-02-01 rules", StringComparison.Ordinal));
     }

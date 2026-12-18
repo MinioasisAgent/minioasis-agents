@@ -2,11 +2,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
@@ -22,7 +20,7 @@ namespace Minioasis.Koha.Fines.Adapters;
 
 /// <summary>
 /// Reads a patron's account from Koha and records a payment or a waiver in it (brief 022, part 3), and translates
-/// Koha's answers into outcomes (ER-010).
+/// Koha's answers (ER-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by the generated client, so that each body has exactly the properties of
@@ -34,7 +32,7 @@ namespace Minioasis.Koha.Fines.Adapters;
 /// <c>contracts/patrons.openapi.json</c>, and from <c>listItems</c> in <c>contracts/items.openapi.json</c> (EX-001).
 /// A write is sent one time and never repeated (EX-010).
 /// </remarks>
-internal sealed partial class KohaPatronAccountAdapter(
+internal sealed class KohaPatronAccountAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaPatronAccountAdapter> logger) : IPatronAccountGateway
@@ -48,7 +46,7 @@ internal sealed partial class KohaPatronAccountAdapter(
     /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 037, rule 4).</summary>
     private const string UnreturnedFineFilter = """{"type":"OVERDUE","status":"UNRETURNED"}""";
 
-    public Task<FinesGatewayResult<PatronAccount>> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<PatronAccount> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patronId);
         return ReadAsync(
@@ -58,7 +56,7 @@ internal sealed partial class KohaPatronAccountAdapter(
             cancellationToken);
     }
 
-    public async Task<FinesGatewayResult<AccountPage<AccountCharge>>> ListChargesAsync(
+    public async Task<ListedPage<AccountCharge>> ListChargesAsync(
         PatronId patronId,
         ListPage page,
         CancellationToken cancellationToken)
@@ -71,41 +69,30 @@ internal sealed partial class KohaPatronAccountAdapter(
             $"patrons/{patronId}/account/debits?{KohaPaging.Query(page)}&_order_by={ChargeOrder}",
             (response, answer) => ReadPage(response, answer, ReadDebit),
             cancellationToken);
-        if (!debits.IsRead)
-        {
-            return FinesGatewayResult<AccountPage<AccountCharge>>.Failed(debits.Outcome);
-        }
-
-        List<int> itemIds = [.. debits.Value.Entries.Select(debit => debit.ItemId).OfType<int>().Distinct()];
+        List<int> itemIds = [.. debits.Entries.Select(debit => debit.ItemId).OfType<int>().Distinct()];
         var items = new Dictionary<int, KohaLoanItem>();
         if (itemIds.Count > 0)
         {
-            var read = await ReadAsync(
+            items = await ReadAsync(
                 "listItems",
                 $"items?q={Uri.EscapeDataString(new JsonObject { ["item_id"] = new JsonArray([.. itemIds.Select(id => (JsonNode)id)]) }.ToJsonString())}&_per_page={itemIds.Count}",
                 (_, answer) => ReadItems(answer),
                 cancellationToken,
                 embed: "biblio");
-            if (!read.IsRead)
-            {
-                return FinesGatewayResult<AccountPage<AccountCharge>>.Failed(read.Outcome);
-            }
-
-            items = read.Value;
         }
 
-        return FinesGatewayResult<AccountPage<AccountCharge>>.Read(new AccountPage<AccountCharge>(
-            debits.Value.Total,
+        return new ListedPage<AccountCharge>(
+            debits.Total,
             [
-                .. debits.Value.Entries.Select(debit =>
+                .. debits.Entries.Select(debit =>
                 {
                     var item = debit.ItemId is { } id ? items.GetValueOrDefault(id) : null;
                     return debit with { Title = item?.Title, Barcode = item?.Barcode };
                 }),
-            ]));
+            ]);
     }
 
-    public Task<FinesGatewayResult<AccountPage<AccountCredit>>> ListCreditsAsync(
+    public Task<ListedPage<AccountCredit>> ListCreditsAsync(
         PatronId patronId,
         ListPage page,
         CancellationToken cancellationToken)
@@ -119,22 +106,31 @@ internal sealed partial class KohaPatronAccountAdapter(
             cancellationToken);
     }
 
-    public Task<FinesGatewayResult<AccountCharge>> ReadChargeAsync(
+    public async Task<AccountCharge?> ReadChargeAsync(
         PatronId patronId,
         ChargeId chargeId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patronId);
         ArgumentNullException.ThrowIfNull(chargeId);
-        return ReadAsync(
-            "getPatronDebit",
-            $"patrons/{patronId}/account/debits/{chargeId}",
-            (_, answer) => KohaAccountJson.Object(answer?.RootElement) is { } debit ? ReadDebit(debit) : null,
-            cancellationToken,
-            chargeNotFoundOn404: true);
+
+        using var request = Get($"patrons/{patronId}/account/debits/{chargeId}", embed: null);
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+
+        // Rule 5: Koha's 404 not_found is a charge that the patron does not have.
+        return status == 404 && KohaLoanJson.IsNotFound(answer)
+            ? null
+            : Read(
+                "getPatronDebit",
+                status,
+                response,
+                answer,
+                (_, debitAnswer) => KohaAccountJson.Object(debitAnswer?.RootElement) is { } debit ? ReadDebit(debit) : null);
     }
 
-    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListOwedChargesAsync(
+    public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
@@ -142,7 +138,7 @@ internal sealed partial class KohaPatronAccountAdapter(
         return ListAllDebitsAsync(patronId, OwedFilter, cancellationToken);
     }
 
-    public Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListUnreturnedFinesAsync(
+    public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
@@ -150,7 +146,7 @@ internal sealed partial class KohaPatronAccountAdapter(
         return ListAllDebitsAsync(patronId, UnreturnedFineFilter, cancellationToken);
     }
 
-    public Task<FinesGatewayOutcome> PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
+    public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patronId);
         return AddCreditAsync(
@@ -165,7 +161,7 @@ internal sealed partial class KohaPatronAccountAdapter(
             cancellationToken);
     }
 
-    public Task<FinesGatewayOutcome> PayChargesAsync(
+    public Task PayChargesAsync(
         PatronId patronId,
         decimal amount,
         IReadOnlyList<int> chargeIds,
@@ -186,7 +182,7 @@ internal sealed partial class KohaPatronAccountAdapter(
             cancellationToken);
     }
 
-    public Task<FinesGatewayOutcome> WaiveAsync(
+    public Task WaiveAsync(
         PatronId patronId,
         ChargeId chargeId,
         decimal amount,
@@ -208,23 +204,20 @@ internal sealed partial class KohaPatronAccountAdapter(
     }
 
     /// <summary>Reads every debit of the patron that matches <paramref name="filter"/>, in one page of all lines.</summary>
-    private async Task<FinesGatewayResult<IReadOnlyList<AccountCharge>>> ListAllDebitsAsync(
+    private async Task<IReadOnlyList<AccountCharge>> ListAllDebitsAsync(
         PatronId patronId,
         string filter,
         CancellationToken cancellationToken)
     {
-        var debits = await ReadAsync(
+        return await ReadAsync(
             "listPatronDebits",
             $"patrons/{patronId}/account/debits?q={Uri.EscapeDataString(filter)}&_per_page=-1",
             (_, answer) => ReadDebits(answer),
             cancellationToken);
-        return debits.IsRead
-            ? FinesGatewayResult<IReadOnlyList<AccountCharge>>.Read(debits.Value)
-            : FinesGatewayResult<IReadOnlyList<AccountCharge>>.Failed(debits.Outcome);
     }
 
     /// <summary>Sends <c>addPatronCredit</c> one time. Koha answers 201 when it stored the credit.</summary>
-    private async Task<FinesGatewayOutcome> AddCreditAsync(
+    private async Task AddCreditAsync(
         PatronId patronId,
         ChargeId? chargeId,
         JsonObject body,
@@ -236,89 +229,61 @@ internal sealed partial class KohaPatronAccountAdapter(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
 
-        int? status = null;
-        KohaFailure failure;
-        try
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 201)
         {
-            using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-            status = (int)response.StatusCode;
-            if (status == 201)
-            {
-                return FinesGatewayOutcome.Done;
-            }
-
-            failure = KohaStatusFailureMapper.ToFailure(status.Value);
+            throw KohaFailures.Status(
+                logger,
+                chargeId is null
+                    ? $"addPatronCredit in fines for patron {patronId}"
+                    : $"addPatronCredit in fines for patron {patronId}, charge {chargeId}",
+                status);
         }
-        catch (KohaAuthenticationException)
-        {
-            failure = KohaFailure.AuthenticationFailed;
-        }
-        catch (HttpRequestException)
-        {
-            failure = KohaFailure.Unavailable;
-        }
-        catch (TimeoutException)
-        {
-            failure = KohaFailure.Unavailable;
-        }
-
-        LogWriteFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, status, patronId.Value, chargeId?.Value);
-        return OutcomeOf(failure);
     }
 
-    /// <summary>
-    /// Sends one GET and reads a 200 answer with <paramref name="read"/>, whose <c>null</c> is an invalid response.
-    /// With <paramref name="chargeNotFoundOn404"/>, Koha's 404 <c>not_found</c> is a charge that the patron does not
-    /// have (rule 5).
-    /// </summary>
-    private async Task<FinesGatewayResult<T>> ReadAsync<T>(
+    /// <summary>Sends one GET and reads Koha's answer with <paramref name="read"/>, as <see cref="Read"/> does.</summary>
+    private async Task<T> ReadAsync<T>(
         string operation,
         string pathAndQuery,
         Func<HttpResponseMessage, JsonDocument?, T?> read,
         CancellationToken cancellationToken,
-        string? embed = null,
-        bool chargeNotFoundOn404 = false)
+        string? embed = null)
         where T : class
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, pathAndQuery));
+        using var request = Get(pathAndQuery, embed);
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return Read(operation, status, response, answer, read);
+    }
+
+    private HttpRequestMessage Get(string pathAndQuery, string? embed)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, pathAndQuery));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         if (embed is not null)
         {
             request.Headers.Add(KohaLoanJson.EmbedHeader, embed);
         }
 
-        try
-        {
-            using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            if (status == 200)
-            {
-                return read(response, answer) is { } value
-                    ? FinesGatewayResult<T>.Read(value)
-                    : Failed<T>(operation, KohaFailure.InvalidResponse, status);
-            }
-
-            if (status == 404 && chargeNotFoundOn404 && KohaLoanJson.IsNotFound(answer))
-            {
-                return FinesGatewayResult<T>.Failed(FinesGatewayOutcome.ChargeNotFound);
-            }
-
-            return Failed<T>(operation, KohaStatusFailureMapper.ToFailure(status), status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed<T>(operation, KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed<T>(operation, KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed<T>(operation, KohaFailure.Unavailable, statusCode: null);
-        }
+        return request;
     }
+
+    /// <summary>
+    /// Reads a 200 answer with <paramref name="read"/>. Another status, and an answer that <paramref name="read"/> turns
+    /// into <c>null</c>, are a <see cref="KohaFailedException"/>.
+    /// </summary>
+    private T Read<T>(
+        string operation,
+        int status,
+        HttpResponseMessage response,
+        JsonDocument? answer,
+        Func<HttpResponseMessage, JsonDocument?, T?> read)
+        where T : class =>
+        status == 200
+            ? read(response, answer) ?? throw KohaFailures.InvalidAnswer(logger, $"{operation} in fines", status)
+            : throw KohaFailures.Status(logger, $"{operation} in fines", status);
 
     /// <summary>
     /// The two totals, the balance, and the owed amount of each outstanding debit (brief 030, rule 2, and step 7);
@@ -398,7 +363,7 @@ internal sealed partial class KohaPatronAccountAdapter(
     /// A JSON array of account lines, each read by <paramref name="readLine"/>, with Koha's count of all lines.
     /// Anything that cannot be read is an invalid response (<c>null</c>): no line is left out.
     /// </summary>
-    private static AccountPage<TLine>? ReadPage<TLine>(
+    private static ListedPage<TLine>? ReadPage<TLine>(
         HttpResponseMessage response,
         JsonDocument? answer,
         Func<IReadOnlyDictionary<string, JsonElement>, TLine?> readLine)
@@ -420,7 +385,7 @@ internal sealed partial class KohaPatronAccountAdapter(
             entries.Add(entry);
         }
 
-        return total >= entries.Count ? new AccountPage<TLine>(total, entries) : null;
+        return total >= entries.Count ? new ListedPage<TLine>(total, entries) : null;
     }
 
     private static AccountCharge? ReadDebit(IReadOnlyDictionary<string, JsonElement> debit) =>
@@ -473,26 +438,4 @@ internal sealed partial class KohaPatronAccountAdapter(
 
         return items;
     }
-
-    private FinesGatewayResult<T> Failed<T>(string operation, KohaFailure failure, int? statusCode)
-        where T : class
-    {
-        LogReadFailure(operation, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return FinesGatewayResult<T>.Failed(OutcomeOf(failure));
-    }
-
-    private static FinesGatewayOutcome OutcomeOf(KohaFailure failure) => failure switch
-    {
-        KohaFailure.AuthenticationFailed => FinesGatewayOutcome.AuthenticationFailed,
-        KohaFailure.Unavailable => FinesGatewayOutcome.Unavailable,
-        _ => FinesGatewayOutcome.InvalidResponse,
-    };
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha {KohaOperation} failed in fines: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogReadFailure(string kohaOperation, string errorCode, int? kohaStatus);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addPatronCredit failed in fines for patron {PatronId}, charge {ChargeId}: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogWriteFailure(string errorCode, int? kohaStatus, int patronId, int? chargeId);
 }

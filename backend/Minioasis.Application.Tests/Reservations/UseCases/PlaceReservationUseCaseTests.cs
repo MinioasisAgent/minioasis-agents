@@ -1,8 +1,6 @@
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Reservations.Errors;
 using Minioasis.Application.Reservations.Models;
@@ -11,7 +9,6 @@ using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Reservations.Results;
 using Minioasis.Application.Reservations.UseCases;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Reservations.TestDoubles;
@@ -24,8 +21,8 @@ public sealed class PlaceReservationUseCaseTests
     private static readonly GetPatronResponse Patron = PatronRecord(expired: false);
 
     /// <summary>One copy that can be lent and is on loan, so the title can be reserved.</summary>
-    private static readonly ListTitleCopiesGatewayResult OneCopyOnLoan =
-        ListTitleCopiesGatewayResult.Listed("The Little Prince", [ReservationRecords.Copy(1010)]);
+    private static readonly TitleCopies OneCopyOnLoan =
+        new TitleCopies("The Little Prince", [ReservationRecords.Copy(1010)]);
 
     private static readonly PlaceReservationGatewayResult Placed = PlaceReservationGatewayResult.Placed(
         ReservationRecords.Reservation(36, priority: 2) with
@@ -36,7 +33,7 @@ public sealed class PlaceReservationUseCaseTests
     [Fact]
     public async Task Places_the_reservation_and_returns_it_with_the_title_of_the_copies_and_its_place_in_the_queue()
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var gateway = Gateway(reservations: [ReservationRecords.Reservation(30, patronId: 7)]);
 
         var result = await ExecuteAsync(patrons, gateway, "42", "977");
@@ -57,7 +54,7 @@ public sealed class PlaceReservationUseCaseTests
     [InlineData("abc")]
     public async Task Rule_023_1_refuses_an_invalid_patron_id_without_calling_koha(string id)
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var gateway = Gateway();
 
         var result = await ExecuteAsync(patrons, gateway, id, "977");
@@ -75,7 +72,7 @@ public sealed class PlaceReservationUseCaseTests
     [InlineData("")]
     public async Task Rule_023_1_refuses_an_invalid_title_id_without_calling_koha(string titleId)
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var gateway = Gateway();
 
         var result = await ExecuteAsync(patrons, gateway, "42", titleId);
@@ -87,7 +84,7 @@ public sealed class PlaceReservationUseCaseTests
     [Fact]
     public async Task Refuses_a_body_without_a_title_id_without_calling_koha()
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var gateway = Gateway();
 
         var result = await ExecuteAsync(patrons, gateway, "42", null);
@@ -102,7 +99,7 @@ public sealed class PlaceReservationUseCaseTests
         var gateway = Gateway();
 
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound)), gateway, "77", "977");
+            new FakeGetPatronGateway((GetPatronResponse?)null), gateway, "77", "977");
 
         Assert.Equal("patrons.not_found", result.Error!.Definition.Code);
         Assert.Equal("77", result.Error.Metadata["id"]);
@@ -116,7 +113,7 @@ public sealed class PlaceReservationUseCaseTests
         var gateway = Gateway();
 
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(PatronRecord(expired: true))), gateway, "42", "977");
+            new FakeGetPatronGateway(PatronRecord(expired: true)), gateway, "42", "977");
 
         Assert.Equal("reservations.patron_expired", result.Error!.Definition.Code);
         Assert.Equal(0, gateway.CopyReads);
@@ -126,7 +123,7 @@ public sealed class PlaceReservationUseCaseTests
     [Fact]
     public async Task Rule_023_3_a_title_that_koha_does_not_have_is_title_not_found()
     {
-        var gateway = Gateway(copies: ListTitleCopiesGatewayResult.Failed(ListTitleCopiesOutcome.TitleNotFound));
+        var gateway = Gateway(titleFound: false);
 
         var result = await ExecuteAsync(gateway, "977");
 
@@ -137,7 +134,7 @@ public sealed class PlaceReservationUseCaseTests
     [Fact]
     public async Task Rule_023_3_a_title_whose_copies_are_lost_withdrawn_or_not_for_loan_has_no_copies()
     {
-        var gateway = Gateway(copies: ListTitleCopiesGatewayResult.Listed(
+        var gateway = Gateway(copies: new TitleCopies(
             "The Little Prince",
             [
                 ReservationRecords.Copy(1, lost: 1, checkedOut: false),
@@ -155,7 +152,7 @@ public sealed class PlaceReservationUseCaseTests
     [Fact]
     public async Task Rule_023_3_a_title_without_any_copy_has_no_copies()
     {
-        var gateway = Gateway(copies: ListTitleCopiesGatewayResult.Listed(null, []));
+        var gateway = Gateway(copies: new TitleCopies(null, []));
 
         var result = await ExecuteAsync(gateway, "977");
 
@@ -167,7 +164,7 @@ public sealed class PlaceReservationUseCaseTests
     public async Task Rule_023_4_a_copy_on_the_shelf_refuses_the_reservation_and_nothing_is_written()
     {
         // 1010 is on loan and 1011 is lost, so only 1012 decides: it can be lent and is not on loan.
-        var gateway = Gateway(copies: ListTitleCopiesGatewayResult.Listed(
+        var gateway = Gateway(copies: new TitleCopies(
             "The Little Prince",
             [
                 ReservationRecords.Copy(1010),
@@ -186,7 +183,7 @@ public sealed class PlaceReservationUseCaseTests
     {
         // 1012 is not on loan, but it is set aside for patron 7, so the title can be reserved.
         var gateway = Gateway(
-            copies: ListTitleCopiesGatewayResult.Listed(
+            copies: new TitleCopies(
                 "The Little Prince",
                 [ReservationRecords.Copy(1010), ReservationRecords.Copy(1012, checkedOut: false)]),
             reservations: [ReservationRecords.Reservation(30, patronId: 7, status: "W", itemId: 1012)]);
@@ -200,7 +197,7 @@ public sealed class PlaceReservationUseCaseTests
     [Fact]
     public async Task Rule_023_4_a_lost_copy_that_is_not_on_loan_is_not_on_the_shelf()
     {
-        var gateway = Gateway(copies: ListTitleCopiesGatewayResult.Listed(
+        var gateway = Gateway(copies: new TitleCopies(
             "The Little Prince",
             [ReservationRecords.Copy(1010), ReservationRecords.Copy(1011, lost: 2, checkedOut: false)]));
 
@@ -230,9 +227,6 @@ public sealed class PlaceReservationUseCaseTests
     [InlineData(PlaceReservationOutcome.AlreadyReserved, "reservations.already_reserved")]
     [InlineData(PlaceReservationOutcome.PatronOwes, "reservations.patron_owes")]
     [InlineData(PlaceReservationOutcome.PatronBlocked, "reservations.patron_blocked")]
-    [InlineData(PlaceReservationOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(PlaceReservationOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(PlaceReservationOutcome.Unavailable, "koha.unavailable")]
     public async Task Rules_023_6_and_9_each_answer_of_kohas_write_gives_its_error(PlaceReservationOutcome outcome, string code)
     {
         var gateway = Gateway(placed: PlaceReservationGatewayResult.Failed(outcome));
@@ -255,48 +249,6 @@ public sealed class PlaceReservationUseCaseTests
         Assert.Equal("ageRestricted", result.Error.Metadata["reason"]);
     }
 
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetPatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_023_9_a_failed_read_of_the_patron_writes_nothing(GetPatronOutcome outcome, string code)
-    {
-        var gateway = Gateway();
-
-        var result = await ExecuteAsync(new FakeGetPatronGateway(GetPatronGatewayResult.Failed(outcome)), gateway, "42", "977");
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal(0, gateway.Writes);
-    }
-
-    [Theory]
-    [InlineData(ListTitleCopiesOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListTitleCopiesOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListTitleCopiesOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_023_9_a_failed_read_of_the_copies_writes_nothing(ListTitleCopiesOutcome outcome, string code)
-    {
-        var gateway = Gateway(copies: ListTitleCopiesGatewayResult.Failed(outcome));
-
-        var result = await ExecuteAsync(gateway, "977");
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal(0, gateway.Writes);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_023_9_a_failed_read_of_the_titles_reservations_writes_nothing(ListOutcome outcome, string code)
-    {
-        var gateway = new FakePlaceReservationGateway(OneCopyOnLoan, ListGatewayResult<StoredReservation>.Failed(outcome), Placed);
-
-        var result = await ExecuteAsync(gateway, "977");
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal(0, gateway.Writes);
-    }
-
     [Fact]
     public async Task Rule_030_3_refuses_a_terminated_patron_before_any_other_read_or_write()
     {
@@ -306,7 +258,7 @@ public sealed class PlaceReservationUseCaseTests
             Termination = new PatronTermination(null, null)
         };
 
-        var result = await ExecuteAsync(new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated)), gateway, "42", "977");
+        var result = await ExecuteAsync(new FakeGetPatronGateway(terminated), gateway, "42", "977");
 
         Assert.Same(PatronErrorDefinitions.Terminated, result.Error!.Definition);
         Assert.Equal(0, gateway.CopyReads);
@@ -319,7 +271,7 @@ public sealed class PlaceReservationUseCaseTests
         var gateway = Gateway();
 
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(PatronRecord(expired: false))),
+            new FakeGetPatronGateway(PatronRecord(expired: false)),
             gateway,
             "42",
             "977",
@@ -334,7 +286,7 @@ public sealed class PlaceReservationUseCaseTests
     public async Task Rule_030_3_an_expired_membership_keeps_its_own_refusal_when_the_patron_also_owes()
     {
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(PatronRecord(expired: true))),
+            new FakeGetPatronGateway(PatronRecord(expired: true)),
             Gateway(),
             "42",
             "977",
@@ -348,10 +300,11 @@ public sealed class PlaceReservationUseCaseTests
         "900101011234", "012", null, null, null, null, null, null, null, null, Expired: expired);
 
     private static FakePlaceReservationGateway Gateway(
-        ListTitleCopiesGatewayResult? copies = null,
+        TitleCopies? copies = null,
         IReadOnlyList<StoredReservation>? reservations = null,
-        PlaceReservationGatewayResult? placed = null) =>
-        new(copies ?? OneCopyOnLoan, ListGatewayResult<StoredReservation>.Listed(reservations ?? []), placed ?? Placed);
+        PlaceReservationGatewayResult? placed = null,
+        bool titleFound = true) =>
+        new(titleFound ? copies ?? OneCopyOnLoan : null, reservations ?? [], placed ?? Placed);
 
     private static void AssertNoCall(FakeGetPatronGateway patrons, FakePlaceReservationGateway gateway)
     {
@@ -362,7 +315,7 @@ public sealed class PlaceReservationUseCaseTests
     }
 
     private static Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(FakePlaceReservationGateway gateway, string titleId) =>
-        ExecuteAsync(new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)), gateway, "42", titleId);
+        ExecuteAsync(new FakeGetPatronGateway(Patron), gateway, "42", titleId);
 
     private static Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(
         FakeGetPatronGateway patrons,

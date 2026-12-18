@@ -42,15 +42,11 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
         }
 
         var charges = await accounts.ListChargesAsync(patronId, page, cancellationToken);
-        if (!charges.IsRead)
-        {
-            return Failure(FinesRules.ErrorOf(charges.Outcome));
-        }
 
         return ApplicationResult<ChargePageResponse>.Success(new ChargePageResponse(
-            charges.Value.Total,
+            charges.Total,
             [
-                .. charges.Value.Entries.Select(charge => new ChargeResponse(
+                .. charges.Entries.Select(charge => new ChargeResponse(
                     charge.Id.ToString(CultureInfo.InvariantCulture),
                     charge.Date,
                     FinesRules.ChargeKind(charge.DebitType),

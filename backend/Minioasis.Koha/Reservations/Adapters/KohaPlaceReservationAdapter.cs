@@ -6,9 +6,8 @@ using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Results;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
@@ -25,7 +24,7 @@ namespace Minioasis.Koha.Reservations.Adapters;
 /// <summary>
 /// The Koha requests of placing a reservation (brief 023, part 3): <c>getBiblioItems</c> reads the title's copies,
 /// <c>listHolds</c> reads the title's current holds, and <c>addHold</c> makes the one write, which is sent one time
-/// and never repeated (part 5; EX-010). Koha's answers are translated into outcomes here (ER-010).
+/// and never repeated (part 5; EX-010). Koha's answers are translated here (ER-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by the generated clients, for two reasons. The generated methods cannot send
@@ -39,9 +38,9 @@ internal sealed partial class KohaPlaceReservationAdapter(
     IOptions<KohaOptions> options,
     ILogger<KohaPlaceReservationAdapter> logger) : IPlaceReservationGateway
 {
-    private const string GetBiblioItems = "getBiblioItems";
-    private const string ListHolds = "listHolds";
-    private const string AddHold = "addHold";
+    private const string GetBiblioItems = "getBiblioItems in reservations.place";
+    private const string ListHolds = "listHolds in reservations.place";
+    private const string AddHold = "addHold in reservations.place";
 
     /// <summary>The table of rule 6: Koha's code or status, and the outcome. A code of no row is a refusal for another reason.</summary>
     private static readonly IReadOnlyDictionary<string, PlaceReservationOutcome> RefusalTable =
@@ -62,76 +61,42 @@ internal sealed partial class KohaPlaceReservationAdapter(
 
     /// <summary>
     /// <c>GET /biblios/{biblio_id}/items</c> with the title embedded and Koha's paging turned off. A 404 whose
-    /// <c>error_code</c> is <c>not_found</c> is <see cref="ListTitleCopiesOutcome.TitleNotFound"/> (rule 3).
+    /// <c>error_code</c> is <c>not_found</c> is a title that Koha does not have, and gives <c>null</c> (rule 3).
     /// </summary>
-    public async Task<ListTitleCopiesGatewayResult> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
+    public async Task<TitleCopies?> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(titleId);
 
         using var request = Get($"biblios/{titleId}/items?_per_page=-1");
         request.Headers.Add(KohaHoldJson.EmbedHeader, "biblio.title");
-        try
+        using var response = await Client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        if (status == 200)
         {
-            using var response = await Client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            if (status == 200)
-            {
-                return ReadCopies(answer) is { } read
-                    ? ListTitleCopiesGatewayResult.Listed(read.Title, read.Copies)
-                    : CopiesFailed(KohaFailure.InvalidResponse, status);
-            }
+            return ReadCopies(answer) ?? throw KohaFailures.InvalidAnswer(logger, GetBiblioItems, status);
+        }
 
-            return status == 404 && KohaLoanJson.IsNotFound(answer)
-                ? ListTitleCopiesGatewayResult.Failed(ListTitleCopiesOutcome.TitleNotFound)
-                : CopiesFailed(KohaStatusFailureMapper.ToFailure(status), status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return CopiesFailed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return CopiesFailed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return CopiesFailed(KohaFailure.Unavailable, statusCode: null);
-        }
+        return status == 404 && KohaLoanJson.IsNotFound(answer)
+            ? null
+            : throw KohaFailures.Status(logger, GetBiblioItems, status);
     }
 
     /// <summary><c>GET /holds?biblio_id={id}</c> with Koha's paging turned off: every current hold of the title (rule 4).</summary>
-    public async Task<ListGatewayResult<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(titleId);
 
         using var request = Get($"holds?biblio_id={titleId}&_per_page=-1");
-        try
+        using var response = await Client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 200)
         {
-            using var response = await Client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            if (status != 200)
-            {
-                return HoldsFailed(KohaStatusFailureMapper.ToFailure(status), status);
-            }
+            throw KohaFailures.Status(logger, ListHolds, status);
+        }
 
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return ReadHolds(answer) is { } holds
-                ? ListGatewayResult<StoredReservation>.Listed(holds)
-                : HoldsFailed(KohaFailure.InvalidResponse, status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return HoldsFailed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return HoldsFailed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return HoldsFailed(KohaFailure.Unavailable, statusCode: null);
-        }
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return ReadHolds(answer) ?? throw KohaFailures.InvalidAnswer(logger, ListHolds, status);
     }
 
     /// <summary>
@@ -156,36 +121,21 @@ internal sealed partial class KohaPlaceReservationAdapter(
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        try
+        using var response = await Client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        switch (status)
         {
-            using var response = await Client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            switch (status)
-            {
-                case 201:
-                    return answer?.RootElement is { } root && KohaHoldJson.ReadHold(root) is { } reservation
-                        ? PlaceReservationGatewayResult.Placed(reservation)
-                        : PlacedWithoutUsableAnswer(titleId);
-                case 409 when Text(answer, "error_code") is { Length: > 0 } code:
-                    return Refusal(code);
-                case 403 when Text(answer, "error") is { } error && RefusalReason().Match(error) is { Success: true } match:
-                    return Refusal(match.Groups[1].Value);
-                default:
-                    return PlaceFailed(KohaStatusFailureMapper.ToFailure(status), status);
-            }
-        }
-        catch (KohaAuthenticationException)
-        {
-            return PlaceFailed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return PlaceFailed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return PlaceFailed(KohaFailure.Unavailable, statusCode: null);
+            case 201:
+                return answer?.RootElement is { } root && KohaHoldJson.ReadHold(root) is { } reservation
+                    ? PlaceReservationGatewayResult.Placed(reservation)
+                    : throw PlacedWithoutUsableAnswer(titleId);
+            case 409 when Text(answer, "error_code") is { Length: > 0 } code:
+                return Refusal(code);
+            case 403 when Text(answer, "error") is { } error && RefusalReason().Match(error) is { Success: true } match:
+                return Refusal(match.Groups[1].Value);
+            default:
+                throw KohaFailures.Status(logger, AddHold, status);
         }
     }
 
@@ -209,7 +159,7 @@ internal sealed partial class KohaPlaceReservationAdapter(
     /// <c>not_for_loan_status</c> as whole numbers. A copy is checked out when its <c>checked_out_date</c> is a string.
     /// The title is that of the first embedded <c>biblio</c>. Anything else is <c>null</c>: no copy is left out.
     /// </summary>
-    private static (string? Title, List<TitleCopy> Copies)? ReadCopies(JsonDocument? answer)
+    private static TitleCopies? ReadCopies(JsonDocument? answer)
     {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } items)
         {
@@ -239,7 +189,7 @@ internal sealed partial class KohaPlaceReservationAdapter(
             copies.Add(new TitleCopy(itemId, lost, withdrawn, notForLoan, ReadableJson.Text(properties, "checked_out_date") is not null));
         }
 
-        return (title, copies);
+        return new TitleCopies(title, copies);
     }
 
     /// <summary>A JSON array of holds that <see cref="KohaHoldJson.ReadHold"/> can read; anything else is <c>null</c>.</summary>
@@ -272,49 +222,15 @@ internal sealed partial class KohaPlaceReservationAdapter(
     private static string? Text(JsonDocument? answer, string name) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root ? ReadableJson.Text(ReadableJson.Properties(root), name) : null;
 
-    private PlaceReservationGatewayResult PlacedWithoutUsableAnswer(TitleId titleId)
+    private KohaFailedException PlacedWithoutUsableAnswer(TitleId titleId)
     {
         LogPlacedWithoutUsableAnswer(titleId.Value);
-        return PlaceFailed(KohaFailure.InvalidResponse, statusCode: 201);
+        return KohaFailures.InvalidAnswer(logger, AddHold, 201);
     }
-
-    private ListTitleCopiesGatewayResult CopiesFailed(KohaFailure failure, int? statusCode)
-    {
-        Log(GetBiblioItems, failure, statusCode);
-        return ListTitleCopiesGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => ListTitleCopiesOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => ListTitleCopiesOutcome.Unavailable,
-            _ => ListTitleCopiesOutcome.InvalidResponse,
-        });
-    }
-
-    private ListGatewayResult<StoredReservation> HoldsFailed(KohaFailure failure, int? statusCode)
-    {
-        Log(ListHolds, failure, statusCode);
-        return ListGatewayResult<StoredReservation>.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
-    }
-
-    private PlaceReservationGatewayResult PlaceFailed(KohaFailure failure, int? statusCode)
-    {
-        Log(AddHold, failure, statusCode);
-        return PlaceReservationGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => PlaceReservationOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => PlaceReservationOutcome.Unavailable,
-            _ => PlaceReservationOutcome.InvalidResponse,
-        });
-    }
-
-    private void Log(string operation, KohaFailure failure, int? statusCode) =>
-        LogFailure(operation, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
 
     /// <summary>Koha's error text of a refused hold, such as "Hold cannot be placed. Reason: tooManyReserves" (test Koha, 26.11, 2026-12-11).</summary>
     [GeneratedRegex(@"Reason: (\S+)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex RefusalReason();
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha {KohaOperation} failed in reservations.place: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string kohaOperation, string errorCode, int? kohaStatus);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

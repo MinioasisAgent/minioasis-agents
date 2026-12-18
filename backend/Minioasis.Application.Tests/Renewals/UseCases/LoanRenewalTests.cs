@@ -1,9 +1,7 @@
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Errors;
-using Minioasis.Application.Renewals.Results;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Renewals.TestDoubles;
@@ -31,7 +29,7 @@ public sealed class LoanRenewalTests
     [Fact]
     public async Task Rule_021_2_an_expired_membership_renews_nothing()
     {
-        var koha = new RenewalKoha { Patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron(expired: true))) };
+        var koha = new RenewalKoha { Patrons = new FakeGetPatronGateway(LoanRecords.Patron(expired: true)) };
 
         AssertError(await koha.RenewAsync("42", "232"), RenewalErrorDefinitions.PatronExpired, "renewals.renew");
         AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), RenewalErrorDefinitions.PatronExpired, "renewals.renew_by_barcode");
@@ -43,7 +41,7 @@ public sealed class LoanRenewalTests
     [Fact]
     public async Task Rule_021_5_an_item_that_is_not_one_of_the_patrons_current_loans_is_not_on_loan_and_nothing_is_written()
     {
-        var koha = new RenewalKoha { Items = new FakeFindItemByBarcodeGateway(FindItemByBarcodeGatewayResult.Found(LoanRecords.Item(999))) };
+        var koha = new RenewalKoha { Items = new FakeFindItemByBarcodeGateway(LoanRecords.Item(999)) };
 
         AssertError(await koha.RenewAsync("42", "233"), RenewalErrorDefinitions.NotOnLoan, "renewals.renew");
         AssertError(await koha.RenewByBarcodeAsync("42", "MO-0999"), RenewalErrorDefinitions.NotOnLoan, "renewals.renew_by_barcode");
@@ -57,7 +55,7 @@ public sealed class LoanRenewalTests
         {
             Termination = new PatronTermination(null, null)
         };
-        var koha = new RenewalKoha { Patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated)) };
+        var koha = new RenewalKoha { Patrons = new FakeGetPatronGateway(terminated) };
 
         AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.Terminated, "renewals.renew");
         AssertError(await koha.RenewByBarcodeAsync("42", "MO-0001"), PatronErrorDefinitions.Terminated, "renewals.renew_by_barcode");

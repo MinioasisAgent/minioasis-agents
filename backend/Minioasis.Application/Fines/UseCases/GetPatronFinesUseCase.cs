@@ -37,16 +37,12 @@ public sealed class GetPatronFinesUseCase(
         }
 
         var account = await accounts.ReadAccountAsync(patronId, cancellationToken);
-        if (!account.IsRead)
-        {
-            return Failure(FinesRules.ErrorOf(account.Outcome));
-        }
 
         return ApplicationResult<PatronFinesResponse>.Success(new PatronFinesResponse(
-            FinesRules.Round(account.Value.Owed),
-            FinesRules.Round(FinesRules.Payable(account.Value)),
-            FinesRules.Round(account.Value.UnappliedCredit),
-            FinesRules.Round(FinesRules.DeferredOwed(patron!, account.Value))));
+            FinesRules.Round(account.Owed),
+            FinesRules.Round(FinesRules.Payable(account)),
+            FinesRules.Round(account.UnappliedCredit),
+            FinesRules.Round(FinesRules.DeferredOwed(patron!, account))));
     }
 
     private static ApplicationResult<PatronFinesResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>

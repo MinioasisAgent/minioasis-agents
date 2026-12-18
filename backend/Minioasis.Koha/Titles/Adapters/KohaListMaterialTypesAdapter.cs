@@ -1,9 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Generated.ItemTypes;
 using Minioasis.Koha.Generated.ItemTypes.Contracts;
 using Minioasis.Koha.Shared.Failures;
@@ -13,18 +11,19 @@ using Minioasis.Koha.Shared.Options;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads Koha's item types, which are the material types (<c>listItemTypes</c>), and translates Koha's answer into an
-/// outcome (brief 013, part 3; ER-010).
+/// Reads Koha's item types, which are the material types (<c>listItemTypes</c>), and translates Koha's answer (brief 013, part 3; ER-010).
 /// </summary>
-internal sealed partial class KohaListMaterialTypesAdapter(
+internal sealed class KohaListMaterialTypesAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaListMaterialTypesAdapter> logger) : IListMaterialTypesGateway
 {
+    private const string Operation = "listItemTypes";
+
     /// <summary>Koha's page size that returns every entry; Koha otherwise returns 20 (brief 013, part 3).</summary>
     private const int EveryEntry = -1;
 
-    public async Task<ListGatewayResult<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken)
     {
         var client = new GeneratedKohaItemTypeClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
@@ -44,44 +43,23 @@ internal sealed partial class KohaListMaterialTypesAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return Failed(KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
+            throw KohaFailures.Status(logger, Operation, exception.StatusCode);
         }
     }
 
-    private ListGatewayResult<CatalogueValue> ToResult(IEnumerable<Item_type?> itemTypes)
+    private List<CatalogueValue> ToResult(IEnumerable<Item_type?> itemTypes)
     {
         var entries = new List<CatalogueValue>();
         foreach (var itemType in itemTypes)
         {
             if (itemType is null || string.IsNullOrEmpty(itemType.Item_type_id))
             {
-                return Failed(KohaFailure.InvalidResponse, statusCode: 200);
+                throw KohaFailures.InvalidAnswer(logger, Operation, 200);
             }
 
             entries.Add(new CatalogueValue(itemType.Item_type_id, itemType.Description));
         }
 
-        return ListGatewayResult<CatalogueValue>.Listed(entries);
+        return entries;
     }
-
-    private ListGatewayResult<CatalogueValue> Failed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return ListGatewayResult<CatalogueValue>.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listItemTypes failed: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string errorCode, int? kohaStatus);
 }

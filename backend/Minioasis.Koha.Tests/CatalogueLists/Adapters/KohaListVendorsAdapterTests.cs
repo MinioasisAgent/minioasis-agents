@@ -1,10 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -54,7 +52,6 @@ public sealed class KohaListVendorsAdapterTests
 
         var result = await SearchAsync(host, CatalogueList.Publishers, "", 1, 2);
 
-        Assert.True(result.IsListed);
         Assert.Equal(42, result.Total);
         Assert.Equal([new CatalogueEntry(12, "Sunrise Press"), new CatalogueEntry(7, "聯經")], result.Entries);
     }
@@ -77,34 +74,24 @@ public sealed class KohaListVendorsAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await SearchAsync(host, CatalogueList.Publishers, "", 1, 20);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SearchAsync(host, CatalogueList.Publishers, "", 1, 20));
 
-        Assert.True(result.Outcome == ListOutcome.InvalidResponse, $"{name}: got {result.Outcome}.");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: got {failure.Failure.Code}.");
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.TooManyRequests, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListOutcome.InvalidResponse)]
-    public async Task Each_failed_answer_is_translated_as_in_brief_001_and_logged_without_the_url(HttpStatusCode status, ListOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Each_failed_answer_is_translated_as_in_brief_001_and_logged_without_the_url(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var result = await SearchAsync(host, CatalogueList.Publishers, "secret words", 1, 20);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SearchAsync(host, CatalogueList.Publishers, "secret words", 1, 20));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.AllText.Contains("secret", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task A_connection_failure_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        Assert.Equal(ListOutcome.Unavailable, (await SearchAsync(host, CatalogueList.Sources, "", 1, 20)).Outcome);
     }
 
     [Fact]
@@ -114,7 +101,7 @@ public sealed class KohaListVendorsAdapterTests
 
         var result = await FindAsync(host, CatalogueList.Sources, "book fair");
 
-        Assert.Equal([new CatalogueEntry(8, "Book Fair")], result.Entries);
+        Assert.Equal([new CatalogueEntry(8, "Book Fair")], result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/acquisitions/vendors", request.Uri.AbsolutePath);
         var query = System.Web.HttpUtility.ParseQueryString(request.Uri.Query);
@@ -129,21 +116,17 @@ public sealed class KohaListVendorsAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => Page(null)));
 
-        var result = await FindAsync(host, CatalogueList.Publishers, "Sunrise Press");
-
-        Assert.True(result.IsListed);
-        Assert.Empty(result.Entries);
+        Assert.Empty(await FindAsync(host, CatalogueList.Publishers, "Sunrise Press"));
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.ServiceUnavailable, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Unauthorized, ListOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.NotFound, ListOutcome.InvalidResponse)]
-    public async Task The_read_for_a_name_translates_each_failed_answer_as_in_brief_001(HttpStatusCode status, ListOutcome outcome)
+    [InlineData(HttpStatusCode.ServiceUnavailable, "koha.unavailable")]
+    [InlineData(HttpStatusCode.NotFound, "koha.invalid_response")]
+    public async Task The_read_for_a_name_translates_each_failed_answer_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
 
-        Assert.Equal(outcome, (await FindAsync(host, CatalogueList.Publishers, "Sunrise Press")).Outcome);
+        Assert.Equal(code, (await Assert.ThrowsAsync<KohaFailedException>(() => FindAsync(host, CatalogueList.Publishers, "Sunrise Press"))).Failure.Code);
     }
 
     [Theory]
@@ -174,7 +157,6 @@ public sealed class KohaListVendorsAdapterTests
 
         var result = await ReadAsync(host, "12", "31", "41", "8", "50");
 
-        Assert.True(result.IsListed);
         Assert.Equal(
             [
                 new CatalogueEntryOfList(12, "聯經", CatalogueList.Publishers),
@@ -183,7 +165,7 @@ public sealed class KohaListVendorsAdapterTests
                 new CatalogueEntryOfList(8, "Book Fair", CatalogueList.Sources),
                 new CatalogueEntryOfList(50, "A bookseller", null),
             ],
-            result.Entries);
+            result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/acquisitions/vendors", request.Uri.AbsolutePath);
         var query = System.Web.HttpUtility.ParseQueryString(request.Uri.Query);
@@ -194,30 +176,21 @@ public sealed class KohaListVendorsAdapterTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.ServiceUnavailable, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Unauthorized, ListOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListOutcome.InvalidResponse)]
-    public async Task Brief_032_the_read_by_number_translates_each_failed_answer_as_in_brief_001(HttpStatusCode status, ListOutcome outcome)
+    [InlineData(HttpStatusCode.ServiceUnavailable, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Brief_032_the_read_by_number_translates_each_failed_answer_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
 
-        Assert.Equal(outcome, (await ReadAsync(host, "12")).Outcome);
+        Assert.Equal(code, (await Assert.ThrowsAsync<KohaFailedException>(() => ReadAsync(host, "12"))).Failure.Code);
     }
 
-    [Fact]
-    public async Task Brief_032_the_read_by_number_fails_as_unavailable_without_a_connection()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        Assert.Equal(ListOutcome.Unavailable, (await ReadAsync(host, "12")).Outcome);
-    }
-
-    private static Task<ListGatewayResult<CatalogueEntryOfList>> ReadAsync(KohaTestHost host, params string[] numbers) =>
+    private static Task<IReadOnlyList<CatalogueEntryOfList>> ReadAsync(KohaTestHost host, params string[] numbers) =>
         host.Resolve<IReadCatalogueEntriesGateway>()
             .ReadCatalogueEntriesAsync([.. numbers.Select(Id)], TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task<SearchCatalogueListGatewayResult> SearchAsync(
+    private static Task<ListedPage<CatalogueEntry>> SearchAsync(
         KohaTestHost host,
         CatalogueList list,
         string text,
@@ -231,7 +204,7 @@ public sealed class KohaListVendorsAdapterTests
                 TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task<ListGatewayResult<CatalogueEntry>> FindAsync(KohaTestHost host, CatalogueList list, string name) =>
+    private static Task<IReadOnlyList<CatalogueEntry>> FindAsync(KohaTestHost host, CatalogueList list, string name) =>
         host.Resolve<IFindCatalogueEntryGateway>()
             .FindCatalogueEntriesAsync(list, name, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

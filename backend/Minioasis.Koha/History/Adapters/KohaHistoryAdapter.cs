@@ -2,10 +2,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.History.Abstractions;
 using Minioasis.Application.History.Models;
-using Minioasis.Application.History.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Results;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -20,7 +18,7 @@ namespace Minioasis.Koha.History.Adapters;
 /// <summary>
 /// Reads the history from Koha (brief 034, part 3, and brief 035, part 3): one page of Koha's log with <c>listActionLogs</c>, and the items,
 /// the biblios, and the patrons that a page names with <c>listItems</c>, <c>listBiblio</c>, and <c>listPatrons</c>, one
-/// request each. It translates Koha's answers into outcomes (ER-010).
+/// request each. It translates Koha's answers (ER-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by a generated client, because no focused contract has <c>listActionLogs</c>,
@@ -31,7 +29,7 @@ namespace Minioasis.Koha.History.Adapters;
 /// <c>listPatrons</c> in <c>contracts/patrons.openapi.json</c> (EX-001). The answers hold patrons' names and card
 /// numbers, so no log line of this class holds an answer or a URL.
 /// </remarks>
-internal sealed partial class KohaHistoryAdapter(
+internal sealed class KohaHistoryAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaHistoryAdapter> logger) : IHistoryGateway
@@ -49,27 +47,23 @@ internal sealed partial class KohaHistoryAdapter(
     /// </summary>
     private const string MomentFormat = "yyyy-MM-dd'T'HH:mm:sszzz";
 
-    public async Task<HistoryLogGatewayResult> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
+    public Task<ListedPage<LoggedEvent>> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(page);
 
         var path = $"action_logs?q={Uri.EscapeDataString(Query(query).ToJsonString())}"
             + $"&_order_by={Uri.EscapeDataString(OrderBy(query.Order))}&{KohaPaging.Query(page)}";
-        var (failure, status, result) = await ReadAsync(path, "listActionLogs", ReadLog, cancellationToken);
-        return failure is null && result is not null
-            ? result
-            : HistoryLogGatewayResult.Failed(
-                KohaFailureListOutcomeMapper.ToListOutcome(Failed(failure ?? KohaFailure.InvalidResponse, "listActionLogs", status)));
+        return ReadAsync(path, "listActionLogs", ReadLog, cancellationToken);
     }
 
-    public Task<ListGatewayResult<HistoryCopy>> ReadCopiesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<HistoryCopy>> ReadCopiesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
         ReadRecordsAsync("items", "item_id", "listItems", numbers, ReadCopy, cancellationToken);
 
-    public Task<ListGatewayResult<HistoryTitle>> ReadTitlesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<HistoryTitle>> ReadTitlesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
         ReadRecordsAsync("biblios", "biblio_id", "listBiblio", numbers, ReadTitle, cancellationToken);
 
-    public Task<ListGatewayResult<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
         ReadRecordsAsync("patrons", "patron_id", "listPatrons", numbers, ReadPerson, cancellationToken);
 
     private static string OrderBy(HistoryOrder order) => order switch
@@ -148,7 +142,7 @@ internal sealed partial class KohaHistoryAdapter(
     /// of them. A row that is no event means that Koha did not filter as rule 3 asks, so the answer is an invalid
     /// response (<c>null</c>), as is a missing count or one below the rows.
     /// </summary>
-    private static HistoryLogGatewayResult? ReadLog(JsonElement rows, HttpResponseMessage response)
+    private static ListedPage<LoggedEvent>? ReadLog(JsonElement rows, HttpResponseMessage response)
     {
         var events = new List<LoggedEvent>();
         foreach (var row in rows.EnumerateArray())
@@ -162,7 +156,7 @@ internal sealed partial class KohaHistoryAdapter(
         }
 
         return KohaPaging.TotalCount(response) is { } total && total >= events.Count
-            ? HistoryLogGatewayResult.Listed(total, events)
+            ? new ListedPage<LoggedEvent>(total, events)
             : null;
     }
 
@@ -170,7 +164,7 @@ internal sealed partial class KohaHistoryAdapter(
     /// Reads the records whose <paramref name="key"/> is one of <paramref name="numbers"/>, all on one page. A record that
     /// <paramref name="read"/> cannot read makes the answer an invalid response.
     /// </summary>
-    private async Task<ListGatewayResult<TRecord>> ReadRecordsAsync<TRecord>(
+    private async Task<IReadOnlyList<TRecord>> ReadRecordsAsync<TRecord>(
         string resource,
         string key,
         string operation,
@@ -184,7 +178,7 @@ internal sealed partial class KohaHistoryAdapter(
         var query = new JsonObject { [key] = new JsonArray([.. numbers.Select(number => (JsonNode)number)]) };
         var path = $"{resource}?q={Uri.EscapeDataString(query.ToJsonString())}"
             + string.Create(CultureInfo.InvariantCulture, $"&_page=1&_per_page={numbers.Count}");
-        var (failure, status, records) = await ReadAsync(
+        return await ReadAsync<List<TRecord>>(
             path,
             operation,
             (array, _) =>
@@ -203,17 +197,13 @@ internal sealed partial class KohaHistoryAdapter(
                 return found;
             },
             cancellationToken);
-        return failure is null && records is not null
-            ? ListGatewayResult<TRecord>.Listed(records)
-            : ListGatewayResult<TRecord>.Failed(
-                KohaFailureListOutcomeMapper.ToListOutcome(Failed(failure ?? KohaFailure.InvalidResponse, operation, status)));
     }
 
     /// <summary>
-    /// Sends one GET and reads Koha's JSON array with <paramref name="read"/>. Returns the failure and Koha's status when
-    /// Koha did not answer 200, and no result when the answer is not a JSON array or <paramref name="read"/> refuses it.
+    /// Sends one GET and reads Koha's JSON array with <paramref name="read"/>. An answer other than 200, and an answer
+    /// that is not a JSON array or that <paramref name="read"/> refuses, is a <see cref="KohaFailedException"/>.
     /// </summary>
-    private async Task<(KohaFailure? Failure, int? Status, TResult? Result)> ReadAsync<TResult>(
+    private async Task<TResult> ReadAsync<TResult>(
         string path,
         string operation,
         Func<JsonElement, HttpResponseMessage, TResult?> read,
@@ -224,32 +214,17 @@ internal sealed partial class KohaHistoryAdapter(
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, path));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        try
+        using var response = await client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 200)
         {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            if (status != 200)
-            {
-                return (KohaStatusFailureMapper.ToFailure(status), status, null);
-            }
+            throw KohaFailures.Status(logger, Operation(operation), status);
+        }
 
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return answer?.RootElement is { ValueKind: JsonValueKind.Array } array && read(array, response) is { } result
-                ? (null, status, result)
-                : (KohaFailure.InvalidResponse, status, null);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return (KohaFailure.AuthenticationFailed, null, null);
-        }
-        catch (HttpRequestException)
-        {
-            return (KohaFailure.Unavailable, null, null);
-        }
-        catch (TimeoutException)
-        {
-            return (KohaFailure.Unavailable, null, null);
-        }
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return answer?.RootElement is { ValueKind: JsonValueKind.Array } array && read(array, response) is { } result
+            ? result
+            : throw KohaFailures.InvalidAnswer(logger, Operation(operation), status);
     }
 
     /// <summary>An item with a positive <c>item_id</c> and <c>biblio_id</c>; its <c>external_id</c> is the barcode.</summary>
@@ -300,12 +275,5 @@ internal sealed partial class KohaHistoryAdapter(
         return text is not null;
     }
 
-    private KohaFailure Failed(KohaFailure failure, string operation, int? statusCode)
-    {
-        LogFailure(operation, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return failure;
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha {KohaOperation} failed in history.search: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string kohaOperation, string errorCode, int? kohaStatus);
+    private static string Operation(string kohaOperation) => $"{kohaOperation} in history.search";
 }

@@ -8,6 +8,7 @@ using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Shared.Models;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -105,7 +106,7 @@ public sealed class ReturnEndpointsTests
     {
         var koha = new FakeReturnGateways
         {
-            Recent = ListRecentReturnsGatewayResult.Listed(
+            Recent = new ListedPage<ReturnedLoan>(
             47,
             [
                 new(12, "30001", "The Little Prince", FakeReturnGateways.At("2026-12-08T10:15:00+08:00"), FakeReturnGateways.At("2026-12-20T23:59:00+08:00"), FakeReturnGateways.Patron(42, null, null, "Tan")),
@@ -237,34 +238,6 @@ public sealed class ReturnEndpointsTests
         using var response = await ReturnAsync(factory, """{"barcode":" 30001 "}""");
 
         await ProblemAssert.HasShapeAsync(response, status, code, title, detail);
-    }
-
-    [Theory]
-    [InlineData(ReturnBookOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ReturnBookOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ReturnBookOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Part_008_5_masks_each_koha_failure_of_the_return_and_logs_the_operation(ReturnBookOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeReturnGateways { Return = ReturnBookGatewayResult.Failed(outcome) });
-
-        using var response = await ReturnAsync(factory, """{"barcode":"30001"}""");
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("returns.return", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(ListRecentReturnsOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListRecentReturnsOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListRecentReturnsOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_koha_failure_of_the_list_and_logs_the_operation(ListRecentReturnsOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeReturnGateways { Recent = ListRecentReturnsGatewayResult.Failed(outcome) });
-
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns?page=1&pageSize=20", TestContext.Current.CancellationToken);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("returns.list", StringComparison.Ordinal));
     }
 
     [Fact]

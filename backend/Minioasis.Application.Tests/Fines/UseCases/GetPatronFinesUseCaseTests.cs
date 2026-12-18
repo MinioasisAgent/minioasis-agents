@@ -1,13 +1,9 @@
-using Minioasis.Application.Fines.Errors;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Xunit;
@@ -76,17 +72,6 @@ public sealed class GetPatronFinesUseCaseTests
     }
 
     [Fact]
-    public async Task Koha_unavailable_for_the_account_is_a_koha_failure()
-    {
-        var account = new FakePatronAccountGateway { Account = FinesGatewayResult<PatronAccount>.Failed(FinesGatewayOutcome.Unavailable) };
-
-        var result = await ExecuteAsync(account);
-
-        Assert.Equal(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
-        Assert.Equal(FineOperationNames.Get, result.Error.Operation);
-    }
-
-    [Fact]
     public async Task Step_030_7_deferred_owed_sums_what_the_deferred_charges_still_owe_and_ignores_settled_and_foreign_charges()
     {
         var account = new FakePatronAccountGateway
@@ -103,7 +88,7 @@ public sealed class GetPatronFinesUseCaseTests
         Assert.Equal(6.5m, result.Value.Owed);
     }
 
-    private static FinesGatewayResult<PatronAccount> Read(PatronAccount account) => FinesGatewayResult<PatronAccount>.Read(account);
+    private static PatronAccount Read(PatronAccount account) => account;
 
     private static Task<ApplicationResult<PatronFinesResponse>> ExecuteAsync(
         FakePatronAccountGateway account,

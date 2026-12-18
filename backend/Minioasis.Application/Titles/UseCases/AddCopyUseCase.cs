@@ -36,14 +36,7 @@ public sealed class AddCopyUseCase(
             return Failure(invalid, TitleRules.NoMetadata);
         }
 
-        var (entries, entriesError) = await TitleRules.ReadCatalogueEntriesAsync(
-            catalogueEntries,
-            [copy.SourceId],
-            cancellationToken);
-        if (entries is null)
-        {
-            return Failure(entriesError!, TitleRules.NoMetadata);
-        }
+        var entries = await TitleRules.ReadCatalogueEntriesAsync(catalogueEntries, [copy.SourceId], cancellationToken);
 
         if (copy.SourceId is { } sourceId && !TitleRules.IsEntryOf(entries, CatalogueList.Sources, sourceId, out _))
         {
@@ -67,9 +60,6 @@ public sealed class AddCopyUseCase(
             AddCopyOutcome.BarcodeInUse => Failure(
                 TitleErrorDefinitions.BarcodeInUse,
                 new Dictionary<string, string> { ["barcode"] = copy.Barcode }),
-            AddCopyOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata),
-            AddCopyOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata),
-            AddCopyOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {created.Outcome}."),
         };
     }

@@ -6,9 +6,7 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Results;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Models;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -25,7 +23,7 @@ public sealed class SearchPatronEndpointsTests
     {
         var koha = new FakePatronGateways
         {
-            Search = SearchPatronsGatewayResult.Listed(
+            Search = new ListedPage<FoundPatron>(
                 73,
                 [
                     new FoundPatron("42", "1043", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "M3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: false, "Pays in cash"),
@@ -67,7 +65,7 @@ public sealed class SearchPatronEndpointsTests
     [Fact]
     public async Task Rule_016_1_and_3_an_empty_text_lists_every_patron_newest_first()
     {
-        var koha = new FakePatronGateways { Search = SearchPatronsGatewayResult.Listed(240, []) };
+        var koha = new FakePatronGateways { Search = new ListedPage<FoundPatron>(240, []) };
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, """{"text":"  ","page":13,"pageSize":20}""");
@@ -160,24 +158,6 @@ public sealed class SearchPatronEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Rule_006_7_masks_each_koha_failure_of_either_read_and_logs_the_operation(ListOutcome outcome, HttpStatusCode status)
-    {
-        await using var categories = HostWith(new FakePatronGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) });
-        await using var search = HostWith(new FakePatronGateways { Search = SearchPatronsGatewayResult.Failed(outcome) });
-
-        foreach (var factory in new[] { categories, search })
-        {
-            using var response = await PostAsync(factory, """{"text":"tan","page":1,"pageSize":20}""");
-
-            await ProblemAssert.IsMaskedAsync(response, status);
-            Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("patrons.search", StringComparison.Ordinal));
-        }
-    }
-
     [Fact]
     public async Task Refuses_a_request_without_staff_sign_in_without_calling_koha()
     {
@@ -196,10 +176,10 @@ public sealed class SearchPatronEndpointsTests
     {
         var found = new FakePatronGateways
         {
-            Search = SearchPatronsGatewayResult.Listed(1, [new FoundPatron("42", "88123456789012", "FirstZqx06", "LastZqx06", "ChineseZqx06", "ICZqx06", "PhoneZqx06", "M3", PatronGender.Female, "2090-01-02", "2091-03-17", false, "NoteZqx06")]),
+            Search = new ListedPage<FoundPatron>(1, [new FoundPatron("42", "88123456789012", "FirstZqx06", "LastZqx06", "ChineseZqx06", "ICZqx06", "PhoneZqx06", "M3", PatronGender.Female, "2090-01-02", "2091-03-17", false, "NoteZqx06")]),
         };
         await using var success = HostWith(found);
-        await using var failure = HostWith(new FakePatronGateways { Search = SearchPatronsGatewayResult.Failed(ListOutcome.Unavailable) });
+        await using var failure = HostWith(new FakePatronGateways { SearchFailure = KohaFailure.Unavailable() });
 
         using var ok = await PostAsync(success, """{"text":"SearchZqx06","page":1,"pageSize":20}""");
         using var masked = await PostAsync(failure, """{"text":"SearchZqx06","page":1,"pageSize":20}""");
@@ -302,16 +282,6 @@ public sealed class SearchPatronEndpointsTests
 
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "patrons.invalid_date_range", "Invalid search", "The first date must not be after the second.");
         Assert.Equal(0, koha.Calls);
-    }
-
-    [Fact]
-    public async Task Brief_025_masks_a_koha_failure_of_an_advanced_search()
-    {
-        await using var factory = HostWith(new FakePatronGateways { Search = SearchPatronsGatewayResult.Failed(ListOutcome.InvalidResponse) });
-
-        using var response = await PostAsync(factory, """{"text":"","page":1,"pageSize":20,"advanced":{"city":"Ipoh"}}""");
-
-        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.BadGateway);
     }
 
     private static ApiTestHostFactory HostWith(FakePatronGateways koha) =>

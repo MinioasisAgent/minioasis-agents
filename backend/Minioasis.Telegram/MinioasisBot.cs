@@ -12,9 +12,11 @@ using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Requests;
 using Minioasis.Application.Renewals.UseCases;
 using Minioasis.Application.Reservations.Requests;
+using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Images;
+using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -234,14 +236,13 @@ internal sealed class MinioasisBot(
                 }
 
                 // The patron is read for its card number, which the log and /due show (part 3, "Logging").
-                var patron = await services.GetRequiredService<GetPatronUseCase>()
-                    .ExecuteAsync(new GetPatronRequest(Id(chat.PatronId)), cancellationToken);
-                cardNumber = patron.IsSuccess ? CardNumber(patron.Value.CardNumber) : null;
+                var patron = await ReadPatronAsync(services, chat.PatronId, cancellationToken);
+                cardNumber = patron.Found is { } found ? CardNumber(found.CardNumber) : null;
                 outcome = command switch
                 {
-                    "/due" => patron.IsSuccess
-                        ? await DueAsync(services, chatId, chat.PatronId, patron.Value, cancellationToken)
-                        : await ReplyAsync(chatId, FailureText(patron.Error), Code(patron.Error), cancellationToken),
+                    "/due" => patron.Found is not null
+                        ? await DueAsync(services, chatId, chat.PatronId, patron.Found, cancellationToken)
+                        : await ReplyAsync(chatId, patron.FailureText!, patron.FailureCode!, cancellationToken),
                     "/renew" => await RenewAsync(services, chatId, chat.PatronId, cancellationToken),
                     "/reservation" => await ReservationsAsync(services, chatId, chat.PatronId, cancellationToken),
                     "/settings" => await ReplyAsync(chatId, Settings(chat.Reminder), "answered", cancellationToken),
@@ -283,9 +284,8 @@ internal sealed class MinioasisBot(
                     break;
                 }
 
-                var patron = await services.GetRequiredService<GetPatronUseCase>()
-                    .ExecuteAsync(new GetPatronRequest(Id(chat.PatronId)), cancellationToken);
-                cardNumber = patron.IsSuccess ? CardNumber(patron.Value.CardNumber) : null;
+                var patron = await ReadPatronAsync(services, chat.PatronId, cancellationToken);
+                cardNumber = patron.Found is { } found ? CardNumber(found.CardNumber) : null;
                 outcome = await ReserveAsync(services, chatId, chat.PatronId, value, cancellationToken);
                 break;
             default:
@@ -323,12 +323,21 @@ internal sealed class MinioasisBot(
             return (await ReplyAsync(chatId, RegistrationFailed, "registration_failed", cancellationToken), null);
         }
 
-        var search = await services.GetRequiredService<SearchPatronsUseCase>().ExecuteAsync(
-            new SearchPatronsRequest(string.Empty, 1, 10, new PatronAdvancedSearchRequest { CardNumber = cardNumber }),
-            cancellationToken);
+        ApplicationResult<PatronSearchResponse> search;
+        try
+        {
+            search = await services.GetRequiredService<SearchPatronsUseCase>().ExecuteAsync(
+                new SearchPatronsRequest(string.Empty, 1, 10, new PatronAdvancedSearchRequest { CardNumber = cardNumber }),
+                cancellationToken);
+        }
+        catch (KohaFailedException exception)
+        {
+            return (await ReplyAsync(chatId, Unavailable, exception.Failure.Code, cancellationToken), null);
+        }
+
         if (!search.IsSuccess)
         {
-            return (await ReplyAsync(chatId, IsKohaFailure(search.Error) ? Unavailable : RegistrationFailed, Code(search.Error), cancellationToken), null);
+            return (await ReplyAsync(chatId, RegistrationFailed, Code(search.Error), cancellationToken), null);
         }
 
         var shown = CardNumber(cardNumber);
@@ -361,6 +370,29 @@ internal sealed class MinioasisBot(
             && Digits(patron.Mobile ?? string.Empty) == digits;
     }
 
+    /// <summary>
+    /// Reads the patron linked to a chat. When the read fails, Koha's own failure included, it returns the text and the
+    /// outcome that /due answers; the other commands go on without the patron.
+    /// </summary>
+    private static async Task<(GetPatronResponse? Found, string? FailureText, string? FailureCode)> ReadPatronAsync(
+        IServiceProvider services,
+        int patronId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var patron = await services.GetRequiredService<GetPatronUseCase>()
+                .ExecuteAsync(new GetPatronRequest(Id(patronId)), cancellationToken);
+            return patron.IsSuccess
+                ? (patron.Value, null, null)
+                : (null, PatronText(Code(patron.Error)), Code(patron.Error));
+        }
+        catch (KohaFailedException exception)
+        {
+            return (null, Unavailable, exception.Failure.Code);
+        }
+    }
+
     private async Task<string> DueAsync(
         IServiceProvider services,
         long chatId,
@@ -368,11 +400,20 @@ internal sealed class MinioasisBot(
         GetPatronResponse patron,
         CancellationToken cancellationToken)
     {
-        var loans = await services.GetRequiredService<ListPatronLoansUseCase>()
-            .ExecuteAsync(new ListPatronLoansRequest(Id(patronId)), cancellationToken);
+        ApplicationResult<PatronLoansResponse> loans;
+        try
+        {
+            loans = await services.GetRequiredService<ListPatronLoansUseCase>()
+                .ExecuteAsync(new ListPatronLoansRequest(Id(patronId)), cancellationToken);
+        }
+        catch (KohaFailedException exception)
+        {
+            return await ReplyAsync(chatId, Unavailable, exception.Failure.Code, cancellationToken);
+        }
+
         if (!loans.IsSuccess)
         {
-            return await ReplyAsync(chatId, FailureText(loans.Error), Code(loans.Error), cancellationToken);
+            return await ReplyAsync(chatId, PatronText(Code(loans.Error)), Code(loans.Error), cancellationToken);
         }
 
         var text = new StringBuilder();
@@ -402,11 +443,20 @@ internal sealed class MinioasisBot(
     /// </summary>
     private async Task<string> RenewAsync(IServiceProvider services, long chatId, int patronId, CancellationToken cancellationToken)
     {
-        var loans = await services.GetRequiredService<ListPatronLoansUseCase>()
-            .ExecuteAsync(new ListPatronLoansRequest(Id(patronId)), cancellationToken);
+        ApplicationResult<PatronLoansResponse> loans;
+        try
+        {
+            loans = await services.GetRequiredService<ListPatronLoansUseCase>()
+                .ExecuteAsync(new ListPatronLoansRequest(Id(patronId)), cancellationToken);
+        }
+        catch (KohaFailedException exception)
+        {
+            return await ReplyAsync(chatId, Unavailable, exception.Failure.Code, cancellationToken);
+        }
+
         if (!loans.IsSuccess)
         {
-            return await ReplyAsync(chatId, FailureText(loans.Error), Code(loans.Error), cancellationToken);
+            return await ReplyAsync(chatId, PatronText(Code(loans.Error)), Code(loans.Error), cancellationToken);
         }
 
         if (loans.Value.Loans.Count == 0)
@@ -419,8 +469,12 @@ internal sealed class MinioasisBot(
         var renewed = 0;
         foreach (var loan in loans.Value.Loans)
         {
-            var result = await renewal.ExecuteAsync(new RenewLoanRequest(Id(patronId), loan.ItemId), cancellationToken);
-            if (!result.IsSuccess && IsKohaFailure(result.Error))
+            ApplicationResult<LoanResponse> result;
+            try
+            {
+                result = await renewal.ExecuteAsync(new RenewLoanRequest(Id(patronId), loan.ItemId), cancellationToken);
+            }
+            catch (KohaFailedException)
             {
                 text.Append(Unavailable).Append('\n');
                 break;
@@ -434,7 +488,7 @@ internal sealed class MinioasisBot(
             }
             else
             {
-                text.Append(CultureInfo.InvariantCulture, $"not renewed: {PatronText(result.Error.Definition.Code)}\n");
+                text.Append(CultureInfo.InvariantCulture, $"not renewed: {PatronText(Code(result.Error))}\n");
             }
         }
 
@@ -448,11 +502,20 @@ internal sealed class MinioasisBot(
 
     private async Task<string> ReservationsAsync(IServiceProvider services, long chatId, int patronId, CancellationToken cancellationToken)
     {
-        var reservations = await services.GetRequiredService<ListPatronReservationsUseCase>()
-            .ExecuteAsync(new ListPatronReservationsRequest(Id(patronId)), cancellationToken);
+        ApplicationResult<PatronReservationsResponse> reservations;
+        try
+        {
+            reservations = await services.GetRequiredService<ListPatronReservationsUseCase>()
+                .ExecuteAsync(new ListPatronReservationsRequest(Id(patronId)), cancellationToken);
+        }
+        catch (KohaFailedException exception)
+        {
+            return await ReplyAsync(chatId, Unavailable, exception.Failure.Code, cancellationToken);
+        }
+
         if (!reservations.IsSuccess)
         {
-            return await ReplyAsync(chatId, FailureText(reservations.Error), Code(reservations.Error), cancellationToken);
+            return await ReplyAsync(chatId, PatronText(Code(reservations.Error)), Code(reservations.Error), cancellationToken);
         }
 
         if (reservations.Value.Reservations.Count == 0)
@@ -557,10 +620,19 @@ internal sealed class MinioasisBot(
         var request = byPublisher
             ? new SearchTitlesRequest(string.Empty, page, SearchPageSize, new TitleAdvancedSearchRequest { Publisher = words })
             : new SearchTitlesRequest(words, page, SearchPageSize);
-        var result = await services.GetRequiredService<SearchTitlesUseCase>().ExecuteAsync(request, cancellationToken);
+        ApplicationResult<TitleSearchResponse> result;
+        try
+        {
+            result = await services.GetRequiredService<SearchTitlesUseCase>().ExecuteAsync(request, cancellationToken);
+        }
+        catch (KohaFailedException)
+        {
+            return (null, null, Unavailable);
+        }
+
         if (!result.IsSuccess)
         {
-            return (null, null, IsKohaFailure(result.Error) ? Unavailable : SearchHelp);
+            return (null, null, SearchHelp);
         }
 
         if (result.Value.Titles.Count == 0)
@@ -600,11 +672,20 @@ internal sealed class MinioasisBot(
     /// </summary>
     private async Task<string> ShowTitleAsync(IServiceProvider services, long chatId, string titleId, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<GetTitleUseCase>()
-            .ExecuteAsync(new GetTitleRequest(titleId), cancellationToken);
+        ApplicationResult<TitleResponse> result;
+        try
+        {
+            result = await services.GetRequiredService<GetTitleUseCase>()
+                .ExecuteAsync(new GetTitleRequest(titleId), cancellationToken);
+        }
+        catch (KohaFailedException exception)
+        {
+            return await ReplyAsync(chatId, Unavailable, exception.Failure.Code, cancellationToken);
+        }
+
         if (!result.IsSuccess)
         {
-            return await ReplyAsync(chatId, IsKohaFailure(result.Error) ? Unavailable : SearchAgain, Code(result.Error), cancellationToken);
+            return await ReplyAsync(chatId, SearchAgain, Code(result.Error), cancellationToken);
         }
 
         var text = TitleText(result.Value);
@@ -662,15 +743,23 @@ internal sealed class MinioasisBot(
         string titleId,
         CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<PlaceReservationUseCase>()
-            .ExecuteAsync(new PlaceReservationRequest(Id(patronId), titleId), cancellationToken);
+        ApplicationResult<PatronReservationResponse> result;
+        try
+        {
+            result = await services.GetRequiredService<PlaceReservationUseCase>()
+                .ExecuteAsync(new PlaceReservationRequest(Id(patronId), titleId), cancellationToken);
+        }
+        catch (KohaFailedException exception)
+        {
+            return await ReplyAsync(chatId, Unavailable, exception.Failure.Code, cancellationToken);
+        }
+
         if (result.IsSuccess)
         {
             return await ReplyAsync(chatId, Reserved, "reserved", cancellationToken);
         }
 
-        var text = IsKohaFailure(result.Error) ? Unavailable : "Reservation failed: " + PatronText(result.Error.Definition.Code);
-        return await ReplyAsync(chatId, text, Code(result.Error), cancellationToken);
+        return await ReplyAsync(chatId, "Reservation failed: " + PatronText(Code(result.Error)), Code(result.Error), cancellationToken);
     }
 
     /// <summary>Waits for 21:00 at the library's local time each day, and sends the reminders (step 11).</summary>
@@ -702,7 +791,7 @@ internal sealed class MinioasisBot(
 
     /// <summary>
     /// Sends the three reminders of <paramref name="today"/> in order: loans, ready reservations, and memberships that
-    /// expire. When Koha cannot be reached, the run stops and is logged; the next run is the next day (step 12).
+    /// expire. When Koha fails, the run stops and is logged; the next run is the next day (step 12).
     /// </summary>
     internal async Task SendRemindersAsync(DateOnly today, CancellationToken cancellationToken)
     {
@@ -711,12 +800,16 @@ internal sealed class MinioasisBot(
             var registered = await chats.ListAsync(cancellationToken);
             await using var scope = scopes.CreateAsyncScope();
             var services = scope.ServiceProvider;
-            if (!await SendLoanRemindersAsync(services, registered, today, cancellationToken)
-                || !await SendReadyRemindersAsync(services, registered, cancellationToken)
+            await SendLoanRemindersAsync(services, registered, today, cancellationToken);
+            if (!await SendReadyRemindersAsync(services, registered, cancellationToken)
                 || !await SendExpiryRemindersAsync(services, registered, today, cancellationToken))
             {
-                logger.LogError("The Telegram reminders of {Date} stopped, because the library system is not available.", Date(today));
+                logger.LogError("The Telegram reminders of {Date} stopped, because a list could not be read.", Date(today));
             }
+        }
+        catch (KohaFailedException exception)
+        {
+            logger.LogError(exception, "The Telegram reminders of {Date} stopped, because the library system is not available.", Date(today));
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -726,9 +819,9 @@ internal sealed class MinioasisBot(
 
     /// <summary>
     /// To each chat whose reminder is on, the patron's loans that are overdue or due within the reminder days. The loans
-    /// of each patron are read once.
+    /// of each patron are read once. A patron whose loans cannot be listed is skipped; a failure of Koha stops the run.
     /// </summary>
-    private async Task<bool> SendLoanRemindersAsync(
+    private async Task SendLoanRemindersAsync(
         IServiceProvider services,
         IReadOnlyList<TelegramChatStore.Chat> registered,
         DateOnly today,
@@ -740,11 +833,6 @@ internal sealed class MinioasisBot(
             var loans = await useCase.ExecuteAsync(new ListPatronLoansRequest(Id(patron.Key)), cancellationToken);
             if (!loans.IsSuccess)
             {
-                if (IsKohaFailure(loans.Error))
-                {
-                    return false;
-                }
-
                 logger.LogWarning("The loan reminder of patron {PatronId} was not sent: {Outcome}", patron.Key, Code(loans.Error));
                 continue;
             }
@@ -757,8 +845,6 @@ internal sealed class MinioasisBot(
                 }
             }
         }
-
-        return true;
     }
 
     /// <summary>The loan reminder, or <c>null</c> when no loan is overdue or due within <paramref name="days"/> days.</summary>
@@ -949,15 +1035,6 @@ internal sealed class MinioasisBot(
         "reservations.no_copies" => "This book has no copies.",
         _ => ContactLibrary,
     };
-
-    /// <summary>Whether the error says that Koha could not be reached or answered wrongly (step 12).</summary>
-    private static bool IsKohaFailure(ApplicationError error) => error.Definition.Category
-        is ApplicationErrorCategory.DependencyUnavailable
-        or ApplicationErrorCategory.DependencyInvalidResponse
-        or ApplicationErrorCategory.DependencyAuthenticationFailed;
-
-    private static string FailureText(ApplicationError error) =>
-        IsKohaFailure(error) ? Unavailable : PatronText(error.Definition.Code);
 
     private static string Code(ApplicationError error) => error.Definition.Code;
 

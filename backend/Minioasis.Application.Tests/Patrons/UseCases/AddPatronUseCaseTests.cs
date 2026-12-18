@@ -6,7 +6,6 @@ using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
@@ -165,32 +164,9 @@ public sealed class AddPatronUseCaseTests
         Assert.Empty(patrons.Calls);
     }
 
-    public static TheoryData<ListOutcome, string> ListFailures => new()
-    {
-        { ListOutcome.AuthenticationFailed, "koha.authentication_failed" },
-        { ListOutcome.InvalidResponse, "koha.invalid_response" },
-        { ListOutcome.Unavailable, "koha.unavailable" },
-    };
-
-    [Theory]
-    [MemberData(nameof(ListFailures))]
-    public async Task Behavior_12_a_failure_of_the_patron_types_gives_its_error_and_nothing_is_created(ListOutcome outcome, string code)
-    {
-        categories = new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(outcome));
-
-        var result = await ExecuteAsync(PatronRequests.Valid());
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.add", result.Error.Operation);
-        Assert.Empty(patrons.Calls);
-    }
-
     public static TheoryData<AddPatronOutcome, string> CreateFailures => new()
     {
         { AddPatronOutcome.IcAlreadyRegistered, "patrons.ic_already_registered" },
-        { AddPatronOutcome.AuthenticationFailed, "koha.authentication_failed" },
-        { AddPatronOutcome.InvalidResponse, "koha.invalid_response" },
-        { AddPatronOutcome.Unavailable, "koha.unavailable" },
     };
 
     [Theory]

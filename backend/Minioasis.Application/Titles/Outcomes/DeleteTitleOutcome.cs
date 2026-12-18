@@ -8,7 +8,4 @@ public enum DeleteTitleOutcome
     Deleted = 1,
     NotFound,
     HasCopies,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

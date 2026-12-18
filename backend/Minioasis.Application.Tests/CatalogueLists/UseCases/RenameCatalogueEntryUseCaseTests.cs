@@ -1,10 +1,7 @@
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
 using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
-using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.CatalogueLists.UseCases;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.CatalogueLists.TestDoubles;
 using Xunit;
@@ -20,7 +17,7 @@ public sealed class RenameCatalogueEntryUseCaseTests
     [InlineData(CatalogueList.Tags)]
     public async Task Reads_the_entry_and_the_entries_of_the_new_name_then_sends_the_trimmed_name_once(CatalogueList list)
     {
-        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(list, "Old Name") };
+        var koha = new FakeCatalogueListKoha { ReadResult = new CatalogueEntryOfList(12, "Old Name", list) };
 
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(list, "12", " \t現代詩叢　"));
 
@@ -39,8 +36,8 @@ public sealed class RenameCatalogueEntryUseCaseTests
     {
         var koha = new FakeCatalogueListKoha
         {
-            ReadResult = ReadCatalogueEntryGatewayResult.Found(list, "Old Name"),
-            FindResult = ListGatewayResult<CatalogueEntry>.Listed([new(13, "Sunrise Press")]),
+            ReadResult = new CatalogueEntryOfList(12, "Old Name", list),
+            FindResult = [new(13, "Sunrise Press")],
         };
 
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(list, "12", " SUNRISE press "));
@@ -56,8 +53,8 @@ public sealed class RenameCatalogueEntryUseCaseTests
     {
         var koha = new FakeCatalogueListKoha
         {
-            ReadResult = ReadCatalogueEntryGatewayResult.Found(CatalogueList.Publishers, "sunrise press"),
-            FindResult = ListGatewayResult<CatalogueEntry>.Listed([new(12, "sunrise press")]),
+            ReadResult = new CatalogueEntryOfList(12, "sunrise press", CatalogueList.Publishers),
+            FindResult = [new(12, "sunrise press")],
         };
 
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(CatalogueList.Publishers, "12", "Sunrise Press"));
@@ -71,7 +68,7 @@ public sealed class RenameCatalogueEntryUseCaseTests
     {
         var koha = new FakeCatalogueListKoha
         {
-            FindResult = ListGatewayResult<CatalogueEntry>.Listed([new(13, "Sunrise Préss")]),
+            FindResult = [new(13, "Sunrise Préss")],
         };
 
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(CatalogueList.Publishers, "12", "Sunrise Press"));
@@ -114,7 +111,7 @@ public sealed class RenameCatalogueEntryUseCaseTests
     [Fact]
     public async Task An_entry_that_koha_does_not_have_is_not_found_and_nothing_is_written()
     {
-        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Failed(ReadCatalogueEntryOutcome.NotFound) };
+        var koha = new FakeCatalogueListKoha { ReadResult = null };
 
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(CatalogueList.Publishers, "12", "A"));
 
@@ -128,7 +125,7 @@ public sealed class RenameCatalogueEntryUseCaseTests
     [InlineData(CatalogueList.Tags, null)]
     public async Task An_entry_of_another_list_is_not_found_and_nothing_is_written(CatalogueList route, CatalogueList? held)
     {
-        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Found(held, "A") };
+        var koha = new FakeCatalogueListKoha { ReadResult = new CatalogueEntryOfList(12, "A", held) };
 
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(route, "12", "B"));
 
@@ -139,54 +136,11 @@ public sealed class RenameCatalogueEntryUseCaseTests
     [Fact]
     public async Task Kohas_404_on_the_write_is_not_found()
     {
-        var koha = new FakeCatalogueListKoha { RenameResult = RenameCatalogueEntryOutcome.NotFound };
+        var koha = new FakeCatalogueListKoha { RenameFindsEntry = false };
 
         var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(CatalogueList.Publishers, "12", "A"));
 
         Assert.Equal("catalogue_lists.not_found", result.Error?.Definition.Code);
-    }
-
-    [Theory]
-    [InlineData(ReadCatalogueEntryOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ReadCatalogueEntryOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ReadCatalogueEntryOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failed_read_of_the_entry_is_reported_and_nothing_is_written(ReadCatalogueEntryOutcome outcome, string code)
-    {
-        var koha = new FakeCatalogueListKoha { ReadResult = ReadCatalogueEntryGatewayResult.Failed(outcome) };
-
-        var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(CatalogueList.Publishers, "12", "A"));
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal(["read 12"], koha.Calls);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failed_read_of_the_names_is_reported_and_nothing_is_written(ListOutcome outcome, string code)
-    {
-        var koha = new FakeCatalogueListKoha { FindResult = ListGatewayResult<CatalogueEntry>.Failed(outcome) };
-
-        var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(CatalogueList.Publishers, "12", "A"));
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal(["read 12", "find Publishers A"], koha.Calls);
-    }
-
-    [Theory]
-    [InlineData(RenameCatalogueEntryOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(RenameCatalogueEntryOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(RenameCatalogueEntryOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_4_a_failed_write_is_reported_and_never_sent_again(RenameCatalogueEntryOutcome outcome, string code)
-    {
-        var koha = new FakeCatalogueListKoha { RenameResult = outcome };
-
-        var result = await RenameAsync(koha, new RenameCatalogueEntryRequest(CatalogueList.Publishers, "12", "A"));
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("catalogue_lists.rename_publisher", result.Error?.Operation);
-        Assert.Equal(["read 12", "find Publishers A", "rename 12 A"], koha.Calls);
     }
 
     private static Task<ApplicationResult<CatalogueEntryResponse>> RenameAsync(

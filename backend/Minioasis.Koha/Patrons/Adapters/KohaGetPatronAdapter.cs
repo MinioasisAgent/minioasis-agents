@@ -2,10 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
@@ -17,8 +14,8 @@ using System.Text.Json;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Reads one patron with its extended attributes from Koha (<c>getPatron</c>), and translates Koha's answer into an
-/// outcome (brief 003, part 3; brief 017, part 3; ER-010).
+/// Reads one patron with its extended attributes from Koha (<c>getPatron</c>), and translates Koha's answer (brief
+/// 003, part 3; brief 017, part 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, for two reasons. The generated method cannot send
@@ -30,12 +27,14 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// <c>contracts/patrons.openapi.json</c> (EX-001), and only the fields that part 3 and brief 017 name, the booked
 /// patron type of brief 029, and the termination and the deferrals of brief 030, are read from the answer.
 /// </remarks>
-internal sealed partial class KohaGetPatronAdapter(
+internal sealed class KohaGetPatronAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaGetPatronAdapter> logger) : IGetPatronGateway
 {
-    public async Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    private const string Operation = "getPatron in patrons.get";
+
+    public async Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patronId);
 
@@ -46,39 +45,24 @@ internal sealed partial class KohaGetPatronAdapter(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaPatronJson.EmbedHeader, KohaPatronJson.ExtendedAttributes);
 
-        try
+        using var response = await client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status == 200)
         {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            if (status == 200)
-            {
-                using var patron = await KohaJsonBody.ReadAsync(response, cancellationToken);
-                return ToResult(patron, patronId);
-            }
+            using var patron = await KohaJsonBody.ReadAsync(response, cancellationToken);
+            return ReadPatron(patron, patronId) ?? throw KohaFailures.InvalidAnswer(logger, Operation, status);
+        }
 
-            if (status == 404)
+        if (status == 404)
+        {
+            using var error = await KohaJsonBody.ReadAsync(response, cancellationToken);
+            if (IsNotFound(error))
             {
-                using var error = await KohaJsonBody.ReadAsync(response, cancellationToken);
-                if (IsNotFound(error))
-                {
-                    return GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound);
-                }
+                return null;
             }
+        }
 
-            return Failed(KohaStatusFailureMapper.ToFailure(status), status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
+        throw KohaFailures.Status(logger, Operation, status);
     }
 
     /// <summary>
@@ -112,11 +96,6 @@ internal sealed partial class KohaGetPatronAdapter(
     /// When a property name or a string value that this read meets cannot be read, the answer is an invalid response,
     /// and not a field that is <c>null</c>: <c>null</c> would show staff a dash for text that Koha holds.
     /// </summary>
-    private GetPatronGatewayResult ToResult(JsonDocument? document, PatronId patronId) =>
-        ReadPatron(document, patronId) is { } patron
-            ? GetPatronGatewayResult.Found(patron)
-            : Failed(KohaFailure.InvalidResponse, statusCode: 200);
-
     private static GetPatronResponse? ReadPatron(JsonDocument? document, PatronId patronId)
     {
         try
@@ -170,18 +149,4 @@ internal sealed partial class KohaGetPatronAdapter(
             Deferrals: KohaPatronJson.Deferrals(patron),
             LastModified: KohaLoanJson.DateTime(ReadableJson.Properties(patron), "updated_on"));
     }
-
-    private GetPatronGatewayResult Failed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return GetPatronGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => GetPatronOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => GetPatronOutcome.Unavailable,
-            _ => GetPatronOutcome.InvalidResponse,
-        });
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha getPatron failed in patrons.get: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string errorCode, int? kohaStatus);
 }

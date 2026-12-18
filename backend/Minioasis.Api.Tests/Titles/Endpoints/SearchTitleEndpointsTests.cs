@@ -5,8 +5,6 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Api.Tests.Titles.TestDoubles;
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using System.Net;
@@ -28,7 +26,7 @@ public sealed class SearchTitleEndpointsTests
     public async Task Returns_200_with_has_more_and_each_title_and_the_words_and_the_page_reach_koha()
     {
         var koha = new FakeTitleGateways();
-        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Listed(
+        koha.SearchResults.Enqueue(
         [
             new FoundTitle(
                 FakeTitleGateways.Title(42),
@@ -39,8 +37,8 @@ public sealed class SearchTitleEndpointsTests
                 [new(7, new DateOnly(2026, 12, 11)), new(0, null)],
                 new DateTimeOffset(2026, 12, 10, 14, 5, 31, TimeSpan.FromHours(8))),
             new FoundTitle(FakeTitleGateways.Title(41), null, null, null, null, [], null),
-        ]));
-        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Listed([new FoundTitle(FakeTitleGateways.Title(7), null, null, null, null, [], null)]));
+        ]);
+        koha.SearchResults.Enqueue([new FoundTitle(FakeTitleGateways.Title(7), null, null, null, null, [], null)]);
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, """{"text":"  little 978-0 ","page":3,"pageSize":2,"other":1}""");
@@ -140,27 +138,6 @@ public sealed class SearchTitleEndpointsTests
         Assert.Empty(koha.Calls);
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_koha_failure_of_either_read_and_logs_the_operation(ListOutcome outcome, HttpStatusCode status)
-    {
-        var materialTypesFail = new FakeTitleGateways { MaterialTypes = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-        var searchFails = new FakeTitleGateways();
-        searchFails.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(outcome));
-        await using var materialTypes = HostWith(materialTypesFail);
-        await using var search = HostWith(searchFails);
-
-        foreach (var factory in new[] { materialTypes, search })
-        {
-            using var response = await PostAsync(factory, """{"text":"tan","page":1,"pageSize":20}""");
-
-            await ProblemAssert.IsMaskedAsync(response, status);
-            Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("titles.search", StringComparison.Ordinal));
-        }
-    }
-
     [Fact]
     public async Task Refuses_a_request_without_staff_sign_in_without_calling_koha()
     {
@@ -244,18 +221,6 @@ public sealed class SearchTitleEndpointsTests
 
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_date_range", "Invalid search", "The first date must not be after the second.");
         Assert.Empty(koha.Calls);
-    }
-
-    [Fact]
-    public async Task Brief_025_masks_a_koha_failure_of_an_advanced_search()
-    {
-        var koha = new FakeTitleGateways();
-        koha.SearchResults.Enqueue(ListGatewayResult<FoundTitle>.Failed(ListOutcome.Unavailable));
-        await using var factory = HostWith(koha);
-
-        using var response = await PostAsync(factory, """{"text":"","page":1,"pageSize":20,"advanced":{"author":"Lat"}}""");
-
-        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
     }
 
     private static ApiTestHostFactory HostWith(FakeTitleGateways koha) =>

@@ -42,15 +42,11 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
         }
 
         var credits = await accounts.ListCreditsAsync(patronId, page, cancellationToken);
-        if (!credits.IsRead)
-        {
-            return Failure(FinesRules.ErrorOf(credits.Outcome));
-        }
 
         return ApplicationResult<CreditPageResponse>.Success(new CreditPageResponse(
-            credits.Value.Total,
+            credits.Total,
             [
-                .. credits.Value.Entries.Select(credit => new CreditResponse(
+                .. credits.Entries.Select(credit => new CreditResponse(
                     credit.Id.ToString(CultureInfo.InvariantCulture),
                     credit.Date,
                     FinesRules.CreditKind(credit.CreditType),

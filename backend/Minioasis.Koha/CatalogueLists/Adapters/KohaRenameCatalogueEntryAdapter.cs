@@ -2,8 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
-using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
 using System.Globalization;
@@ -13,8 +12,7 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.CatalogueLists.Adapters;
 
 /// <summary>
-/// Gives a vendor a new name with <c>updateVendor</c>, and translates Koha's answer into an outcome (brief 033, part 3;
-/// ER-010). The request is sent one time and is never repeated (rule 4; EX-010).
+/// Gives a vendor a new name with <c>updateVendor</c>, and translates Koha's answer (brief 033, part 3; ER-010). The request is sent one time and is never repeated (rule 4; EX-010).
 /// </summary>
 /// <remarks>
 /// The request is built here because <c>contracts/vendors.openapi.json</c> has no <c>updateVendor</c>. The path, the
@@ -23,12 +21,12 @@ namespace Minioasis.Koha.CatalogueLists.Adapters;
 /// 2026-12-13). The body holds the name, so no log line of this class holds it; logs hold the vendor's number, which
 /// brief 033, part 3, allows.
 /// </remarks>
-internal sealed partial class KohaRenameCatalogueEntryAdapter(
+internal sealed class KohaRenameCatalogueEntryAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaRenameCatalogueEntryAdapter> logger) : IRenameCatalogueEntryGateway
 {
-    public async Task<RenameCatalogueEntryOutcome> RenameCatalogueEntryAsync(
+    public async Task<bool> RenameCatalogueEntryAsync(
         CatalogueEntryId entryId,
         string name,
         CancellationToken cancellationToken)
@@ -46,50 +44,15 @@ internal sealed partial class KohaRenameCatalogueEntryAdapter(
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        try
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+
+        // Brief 013, rule 10, which brief 033 applies to the write: Koha's 404 means that the vendor is gone.
+        return status switch
         {
-            using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            return status == 200 ? RenameCatalogueEntryOutcome.Renamed : Failed(Translate(status), entryId, status);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(RenameCatalogueEntryOutcome.AuthenticationFailed, entryId, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(RenameCatalogueEntryOutcome.Unavailable, entryId, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(RenameCatalogueEntryOutcome.Unavailable, entryId, statusCode: null);
-        }
+            200 => true,
+            404 => false,
+            _ => throw KohaFailures.Status(logger, $"updateVendor for vendor {entryId} of a catalogue list", status),
+        };
     }
-
-    /// <summary>
-    /// The translation of brief 013, rule 10, which brief 033 applies to the write: Koha's 404 means that the vendor is
-    /// gone. Every other answer that is not 200 is an invalid response.
-    /// </summary>
-    private static RenameCatalogueEntryOutcome Translate(int status) => status switch
-    {
-        404 => RenameCatalogueEntryOutcome.NotFound,
-        401 or 403 => RenameCatalogueEntryOutcome.AuthenticationFailed,
-        429 or (>= 500 and <= 599) => RenameCatalogueEntryOutcome.Unavailable,
-        _ => RenameCatalogueEntryOutcome.InvalidResponse,
-    };
-
-    private RenameCatalogueEntryOutcome Failed(RenameCatalogueEntryOutcome outcome, CatalogueEntryId entryId, int? statusCode)
-    {
-        if (outcome != RenameCatalogueEntryOutcome.NotFound)
-        {
-            LogFailure(entryId.Value, outcome, statusCode);
-        }
-
-        return outcome;
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha updateVendor failed for vendor {VendorId} of a catalogue list: {Outcome}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(int vendorId, RenameCatalogueEntryOutcome outcome, int? kohaStatus);
 }

@@ -1,5 +1,5 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Patrons.Abstractions;
 
@@ -9,8 +9,9 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IListPatronTypeLimitsGateway
 {
     /// <summary>
-    /// Returns one entry for each patron type that has rules of its own, at most one for each code, or the outcome
-    /// that prevented the read. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns one entry for each patron type that has rules of its own, at most one for each code. A failure of Koha
+    /// is thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListGatewayResult<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken);
 }

@@ -1,6 +1,5 @@
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Errors;
-using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Requests;
 using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Shared.Errors;
@@ -29,28 +28,17 @@ public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) 
         }
 
         var result = await gateway.ListRecentReturnsAsync(page, cancellationToken);
-        if (result.IsListed)
-        {
-            return ApplicationResult<RecentReturnsResponse>.Success(new RecentReturnsResponse(
-                result.Total,
-                [
-                    .. result.Loans.Select(loan => new RecentReturnResponse(
-                        loan.BibliographicRecordId?.ToString(CultureInfo.InvariantCulture),
-                        loan.Barcode,
-                        loan.Title,
-                        loan.ReturnedAt,
-                        loan.DueAt,
-                        ReturnRules.ToResponse(loan.Patron))),
-                ]));
-        }
-
-        return result.Outcome switch
-        {
-            ListRecentReturnsOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-            ListRecentReturnsOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-            ListRecentReturnsOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
-        };
+        return ApplicationResult<RecentReturnsResponse>.Success(new RecentReturnsResponse(
+            result.Total,
+            [
+                .. result.Entries.Select(loan => new RecentReturnResponse(
+                    loan.BibliographicRecordId?.ToString(CultureInfo.InvariantCulture),
+                    loan.Barcode,
+                    loan.Title,
+                    loan.ReturnedAt,
+                    loan.DueAt,
+                    ReturnRules.ToResponse(loan.Patron))),
+            ]));
     }
 
     private static ApplicationResult<RecentReturnsResponse> Failure(ApplicationErrorDefinition definition) =>

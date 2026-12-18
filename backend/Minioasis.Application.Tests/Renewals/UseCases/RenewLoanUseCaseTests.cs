@@ -1,9 +1,5 @@
-using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Responses;
-using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Errors;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Renewals.Errors;
 using Minioasis.Application.Renewals.Outcomes;
@@ -66,7 +62,7 @@ public sealed class RenewLoanUseCaseTests
     [Fact]
     public async Task Rule_021_5_a_patron_that_koha_removed_before_the_read_of_the_loans_is_not_found()
     {
-        var koha = new RenewalKoha { Loans = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Failed(ListPatronLoansOutcome.PatronNotFound)) };
+        var koha = new RenewalKoha { Loans = new FakeListPatronLoansGateway(null) };
 
         AssertError(await koha.RenewAsync("42", "232"), PatronErrorDefinitions.NotFound, "renewals.renew");
         Assert.Equal(0, koha.Renewal.Calls);
@@ -79,8 +75,8 @@ public sealed class RenewLoanUseCaseTests
     {
         var koha = new RenewalKoha
         {
-            Loans = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Listed(
-                [LoanRecords.Loan(232, "2026-11-20T10:00:00+08:00", dueAt)])),
+            Loans = new FakeListPatronLoansGateway(
+                [LoanRecords.Loan(232, "2026-11-20T10:00:00+08:00", dueAt)]),
         };
 
         var result = await koha.RenewAsync("42", "232");
@@ -104,9 +100,6 @@ public sealed class RenewLoanUseCaseTests
     [InlineData(RenewLoanOutcome.PatronBlocked, "renewals.patron_blocked")]
     [InlineData(RenewLoanOutcome.PatronOwes, "renewals.patron_owes")]
     [InlineData(RenewLoanOutcome.TooSoon, "renewals.too_soon")]
-    [InlineData(RenewLoanOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(RenewLoanOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(RenewLoanOutcome.Unavailable, "koha.unavailable")]
     public async Task Rules_021_6_and_11_each_outcome_of_the_renewal_gives_its_error_and_the_write_is_sent_once(RenewLoanOutcome outcome, string code)
     {
         var koha = new RenewalKoha { Renewal = new FakeRenewLoanGateway(RenewLoanGatewayResult.Failed(outcome)) };
@@ -129,40 +122,12 @@ public sealed class RenewLoanUseCaseTests
         Assert.Equal("item_denied_renewal", result.Error!.Metadata["reason"]);
     }
 
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetPatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_021_11_a_failed_read_of_the_patron_renews_nothing(GetPatronOutcome outcome, string code)
-    {
-        var koha = new RenewalKoha { Patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Failed(outcome)) };
-
-        var result = await koha.RenewAsync("42", "232");
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal(1, koha.Calls);
-    }
-
-    [Theory]
-    [InlineData(ListPatronLoansOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListPatronLoansOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListPatronLoansOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_021_11_a_failed_read_of_the_loans_renews_nothing(ListPatronLoansOutcome outcome, string code)
-    {
-        var koha = new RenewalKoha { Loans = new FakeListPatronLoansGateway(ListPatronLoansGatewayResult.Failed(outcome)) };
-
-        var result = await koha.RenewAsync("42", "232");
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal(0, koha.Renewal.Calls);
-    }
-
     [Fact]
     public async Task Rule_030_3_an_expired_membership_keeps_its_own_refusal_when_the_patron_also_owes()
     {
         var koha = new RenewalKoha
         {
-            Patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron(expired: true))),
+            Patrons = new FakeGetPatronGateway(LoanRecords.Patron(expired: true)),
             Standing = PatronStandings.Of(80m, 50),
         };
 
