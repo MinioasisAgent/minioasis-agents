@@ -26,8 +26,6 @@ public sealed record Barcode
     /// </summary>
     public static bool TryCreate(string text, [NotNullWhen(true)] out Barcode? barcode)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
         var trimmed = text.Trim();
         barcode = trimmed.Length is >= 1 and <= MaximumLength ? new Barcode(trimmed) : null;
         return barcode is not null;

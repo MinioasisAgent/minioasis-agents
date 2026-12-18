@@ -24,9 +24,6 @@ public static class FilesServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddFileStorage(this IServiceCollection services, IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
-
         services.AddOptions<StorageOptions>()
             .Configure(options =>
             {

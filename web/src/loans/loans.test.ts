@@ -1,16 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
+import { notLoaded } from "@/lib/load";
 import { dash } from "@/patrons/display";
-import { isLoan, isPatronLoans, type Loan } from "./answers";
+import type { Loan } from "./answers";
 import {
   isEmptyBarcode,
   keepsBarcode,
   checkOutView,
   checkedOutLine,
-  loadingLoans,
   loanRows,
   loansHeading,
-  nextLoans,
   reloadsLoans,
   type LoansList,
 } from "./loans";
@@ -110,39 +109,26 @@ describe("Books on loan", () => {
   const loaded = (
     loans: Loan[],
     renewalsAllowed: number | null = 2,
-  ): LoansList => ({ state: "loaded", loans, renewalsAllowed });
+  ): LoansList => ({ state: "loaded", data: { loans, renewalsAllowed } });
 
-  test("shows the heading without a count before the first list arrives", () => {
-    expect(loansHeading(loadingLoans)).toBe("Books on loan");
+  test("shows the heading without a count before the first list arrives, and after a failure", () => {
+    expect(loansHeading(notLoaded)).toBe("Books on loan");
+    expect(loansHeading({ state: "failed", failure: noAnswer })).toBe(
+      "Books on loan",
+    );
   });
 
-  test("counts the loans in the heading", () => {
+  test("counts the loans in the heading, also while the list loads again", () => {
     expect(loansHeading(loaded([]))).toBe("Books on loan (0)");
     expect(loansHeading(loaded([loan, { ...loan, itemId: "9" }]))).toBe(
       "Books on loan (2)",
     );
-  });
-
-  test("keeps the last list while it loads again, so that the table does not flicker", () => {
-    const list = nextLoans(loaded([loan]), { kind: "load-started" });
-
-    expect(list).toEqual({
-      state: "loading",
-      loans: [loan],
-      renewalsAllowed: 2,
-    });
-    expect(loansHeading(list)).toBe("Books on loan (1)");
-  });
-
-  test("shows the failure in place of the list, and starts empty on Try again", () => {
-    const failed = nextLoans(loaded([loan]), {
-      kind: "load-ended",
-      outcome: { ok: false, failure: noAnswer },
-    });
-
-    expect(failed).toEqual({ state: "failed", failure: noAnswer });
-    expect(loansHeading(failed)).toBe("Books on loan");
-    expect(nextLoans(failed, { kind: "load-started" })).toEqual(loadingLoans);
+    expect(
+      loansHeading({
+        state: "loading",
+        data: { loans: [loan], renewalsAllowed: 2 },
+      }),
+    ).toBe("Books on loan (1)");
   });
 
   test("numbers the rows from 1 in the order of the answer, with the due date as the API gives it and the checkout date with its time in Koha's offset (brief 034, step 6)", () => {
@@ -207,24 +193,5 @@ describe("Books on loan", () => {
       2,
     );
     expect(row?.state).toBe("On loan");
-  });
-});
-
-describe("the answers of the contract", () => {
-  test("a list of loans and a new loan are usable answers", () => {
-    expect(
-      isPatronLoans({
-        loans: [loan, { ...loan, title: null }],
-        renewalsAllowed: 2,
-      }),
-    ).toBe(true);
-    expect(isPatronLoans({ loans: [], renewalsAllowed: null })).toBe(true);
-    expect(isLoan({ ...loan, bibliographicRecordId: null })).toBe(true);
-  });
-
-  test("a list without the patron type's renewal limit, or a loan without its renewals, is no usable answer", () => {
-    expect(isPatronLoans({ loans: [loan] })).toBe(false);
-    expect(isLoan({ ...loan, renewals: undefined })).toBe(false);
-    expect(isLoan({ ...loan, lost: undefined })).toBe(false);
   });
 });

@@ -2,9 +2,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Shared.Results;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Generated.CirculationRules;
 using Minioasis.Koha.Generated.CirculationRules.Contracts;
 using Minioasis.Koha.Patrons.Mappers;
@@ -19,10 +16,10 @@ namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
 /// Reads the circulation rules of the patron types from Koha (<c>listCirculationRules</c>) and sets the nine rules
-/// of one patron type (<c>setCirculationRules</c>), and translates Koha's answers into outcomes (brief 004, part 3;
+/// of one patron type (<c>setCirculationRules</c>), and translates Koha's answers (brief 004, part 3;
 /// brief 023, part 3; ER-010).
 /// </summary>
-internal sealed partial class KohaPatronTypeLimitsAdapter(
+internal sealed class KohaPatronTypeLimitsAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaPatronTypeLimitsAdapter> logger) : IListPatronTypeLimitsGateway, ISetPatronTypeLimitsGateway
@@ -46,53 +43,34 @@ internal sealed partial class KohaPatronTypeLimitsAdapter(
     /// (brief 004, part 7). The path, the query, and the header are those of the operation in the focused contract.
     /// The bearer handler sends this GET once more after a 401 (EX-009).
     /// </remarks>
-    public async Task<ListGatewayResult<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
     {
         var httpClient = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, ListRulesPathAndQuery));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        try
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var statusCode = (int)response.StatusCode;
+        if (response.StatusCode != HttpStatusCode.OK)
         {
-            using var response = await httpClient.SendAsync(request, cancellationToken);
-            var statusCode = (int)response.StatusCode;
-            if (response.StatusCode != HttpStatusCode.OK)
-            {
-                return ListFailed(KohaStatusFailureMapper.ToFailure(statusCode), statusCode);
-            }
+            throw KohaFailures.Status(logger, "listCirculationRules", statusCode);
+        }
 
-            var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            return KohaCirculationRuleLimitsMapper.TryMap(body, out var limitsByCode)
-                ? ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                    [.. limitsByCode.Select(pair => new PatronTypeRuleEntry(pair.Key, pair.Value))])
-                : ListFailed(KohaFailure.InvalidResponse, statusCode);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return ListFailed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return ListFailed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return ListFailed(KohaFailure.Unavailable, statusCode: null);
-        }
+        var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        return KohaCirculationRuleLimitsMapper.TryMap(body, out var limitsByCode)
+            ? [.. limitsByCode.Select(pair => new PatronTypeRuleEntry(pair.Key, pair.Value))]
+            : throw KohaFailures.InvalidAnswer(logger, "listCirculationRules", statusCode);
     }
 
     /// <summary>
     /// Sends <c>PUT /circulation_rules</c> exactly one time (EX-010), with the context of the patron type for all
     /// libraries and all item types, and exactly the nine rules of brief 004, part 3, and brief 023, part 3.
     /// </summary>
-    public async Task<PatronTypeWriteOutcome> SetPatronTypeLimitsAsync(
+    public async Task SetPatronTypeLimitsAsync(
         string patronTypeCode,
         PatronTypeLimits limits,
         CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(patronTypeCode);
-        ArgumentNullException.ThrowIfNull(limits);
-
         var client = new GeneratedKohaCirculationRuleClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,
@@ -101,29 +79,18 @@ internal sealed partial class KohaPatronTypeLimitsAdapter(
         try
         {
             var answer = await client.SetCirculationRulesAsync(ToRuleSet(patronTypeCode, limits), cancellationToken);
-            return answer is JsonElement { ValueKind: JsonValueKind.Object }
-                ? PatronTypeWriteOutcome.Written
-                : SetFailed(patronTypeCode, KohaFailure.InvalidResponse, statusCode: 200, kohaErrorCode: null);
+            if (answer is not JsonElement { ValueKind: JsonValueKind.Object })
+            {
+                throw KohaFailures.InvalidAnswer(logger, SetOperation(patronTypeCode), 200);
+            }
         }
         catch (KohaServiceException exception)
         {
-            return SetFailed(
-                patronTypeCode,
-                KohaStatusFailureMapper.ToFailure(exception.StatusCode),
+            throw KohaFailures.Status(
+                logger,
+                SetOperation(patronTypeCode),
                 exception.StatusCode,
-                (exception as KohaServiceException<Error>)?.Result?.Error_code);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return SetFailed(patronTypeCode, KohaFailure.AuthenticationFailed, statusCode: null, kohaErrorCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return SetFailed(patronTypeCode, KohaFailure.Unavailable, statusCode: null, kohaErrorCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return SetFailed(patronTypeCode, KohaFailure.Unavailable, statusCode: null, kohaErrorCode: null);
+                KohaErrorCodeLogFilter.Filter((exception as KohaServiceException<Error>)?.Result?.Error_code));
         }
     }
 
@@ -154,27 +121,5 @@ internal sealed partial class KohaPatronTypeLimitsAdapter(
             },
         };
 
-    private ListGatewayResult<PatronTypeRuleEntry> ListFailed(KohaFailure failure, int? statusCode)
-    {
-        LogListFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return ListGatewayResult<PatronTypeRuleEntry>.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
-    }
-
-    private PatronTypeWriteOutcome SetFailed(
-        string patronTypeCode,
-        KohaFailure failure,
-        int? statusCode,
-        string? kohaErrorCode)
-    {
-        LogSetFailure(patronTypeCode, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, KohaErrorCodeLogFilter.Filter(kohaErrorCode));
-        return KohaFailurePatronTypeWriteOutcomeMapper.ToPatronTypeWriteOutcome(failure);
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listCirculationRules failed: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogListFailure(string errorCode, int? kohaStatus);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha setCirculationRules for patron type {PatronTypeCode} failed: {ErrorCode}, Koha status {KohaStatus}, Koha error_code {KohaErrorCode}.")]
-    private partial void LogSetFailure(string patronTypeCode, string errorCode, int? kohaStatus, string? kohaErrorCode);
+    private static string SetOperation(string patronTypeCode) => $"setCirculationRules for patron type {patronTypeCode}";
 }

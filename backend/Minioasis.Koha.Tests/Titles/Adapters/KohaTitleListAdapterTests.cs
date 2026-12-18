@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -38,7 +37,7 @@ public sealed class KohaTitleListAdapterTests
 
         var result = await ListAsync(host, "material types");
 
-        Assert.Equal([new CatalogueValue("BK", "Book"), new CatalogueValue("MAG", null)], result.Entries);
+        Assert.Equal([new CatalogueValue("BK", "Book"), new CatalogueValue("MAG", null)], result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(new Uri("https://koha.test/api/v1/item_types?_per_page=-1"), request.Uri);
         Assert.Null(request.Body);
@@ -51,7 +50,7 @@ public sealed class KohaTitleListAdapterTests
 
         var result = await ListAsync(host, "languages");
 
-        Assert.Equal([new CatalogueValue("chi", "Chinese"), new CatalogueValue("eng", "")], result.Entries);
+        Assert.Equal([new CatalogueValue("chi", "Chinese"), new CatalogueValue("eng", "")], result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(new Uri("https://koha.test/api/v1/authorised_value_categories/LANG/authorised_values?_per_page=-1"), request.Uri);
         Assert.Null(request.Body);
@@ -63,35 +62,26 @@ public sealed class KohaTitleListAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
 
-        var result = await ListAsync(host, list);
-
-        Assert.True(result.IsListed);
-        Assert.Empty(result.Entries);
+        Assert.Empty(await ListAsync(host, list));
     }
 
-    public static TheoryData<string, string, Func<HttpResponseMessage>, ListOutcome> KohaAnswers()
+    public static TheoryData<string, string, Func<HttpResponseMessage>, string> FailedAnswers()
     {
-        var answers = new (string Name, Func<HttpResponseMessage> Answer, ListOutcome Outcome)[]
+        var answers = new (string Name, Func<HttpResponseMessage> Answer, string Code)[]
         {
-            ("401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed),
-            ("403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed),
-            ("429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), ListOutcome.Unavailable),
-            ("500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x","error_code":"internal_server_error"}"""), ListOutcome.Unavailable),
-            ("503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), ListOutcome.Unavailable),
-            ("cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, "[{"), ListOutcome.Unavailable),
-            ("404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"x","error_code":"not_found"}"""), ListOutcome.InvalidResponse),
-            ("301", () => KohaResponses.Redirect(), ListOutcome.InvalidResponse),
-            ("200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), ListOutcome.InvalidResponse),
-            ("200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), ListOutcome.InvalidResponse),
-            ("entry without code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"description":"Book"}]"""), ListOutcome.InvalidResponse),
-            ("entry with empty code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"item_type_id":"","value":"","description":"Book"}]"""), ListOutcome.InvalidResponse),
+            ("503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), "koha.unavailable"),
+            ("404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"x","error_code":"not_found"}"""), "koha.invalid_response"),
+            ("200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), "koha.invalid_response"),
+            ("200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), "koha.invalid_response"),
+            ("entry without code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"description":"Book"}]"""), "koha.invalid_response"),
+            ("entry with empty code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"item_type_id":"","value":"","description":"Book"}]"""), "koha.invalid_response"),
         };
-        var data = new TheoryData<string, string, Func<HttpResponseMessage>, ListOutcome>();
+        var data = new TheoryData<string, string, Func<HttpResponseMessage>, string>();
         foreach (var list in new[] { "material types", "languages" })
         {
-            foreach (var (name, answer, outcome) in answers)
+            foreach (var (name, answer, code) in answers)
             {
-                data.Add(list, name, answer, outcome);
+                data.Add(list, name, answer, code);
             }
         }
 
@@ -99,69 +89,31 @@ public sealed class KohaTitleListAdapterTests
     }
 
     [Theory]
-    [MemberData(nameof(KohaAnswers))]
+    [MemberData(nameof(FailedAnswers))]
     public async Task Translates_each_failure_answer_of_koha_as_brief_001_does(
         string list,
         string name,
         Func<HttpResponseMessage> answer,
-        ListOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await ListAsync(host, list);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, list));
 
-        Assert.True(expected == result.Outcome, $"{list}, {name}: expected {expected}, got {result.Outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{list}, {name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-    }
-
-    [Theory]
-    [MemberData(nameof(Lists))]
-    public async Task A_connection_failure_is_unavailable(string list)
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        Assert.Equal(ListOutcome.Unavailable, (await ListAsync(host, list)).Outcome);
-    }
-
-    [Theory]
-    [MemberData(nameof(Lists))]
-    public async Task The_deadline_expiring_is_unavailable(string list)
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaResponses.Json(HttpStatusCode.OK, "[]");
-        });
-
-        var pending = Start(host, list, CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
-    }
-
-    [Theory]
-    [MemberData(nameof(Lists))]
-    public async Task No_token_is_an_authentication_failure(string list)
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        Assert.Equal(ListOutcome.AuthenticationFailed, (await ListAsync(host, list)).Outcome);
-        Assert.Empty(host.Api.Requests);
     }
 
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<ListGatewayResult<CatalogueValue>> Start(KohaTestHost host, string list, CancellationToken cancellationToken) =>
+    private static Task<IReadOnlyList<CatalogueValue>> Start(KohaTestHost host, string list, CancellationToken cancellationToken) =>
         list == "languages"
             ? host.Resolve<IListLanguagesGateway>().ListLanguagesAsync(cancellationToken)
             : host.Resolve<IListMaterialTypesGateway>().ListMaterialTypesAsync(cancellationToken);
 
-    private static Task<ListGatewayResult<CatalogueValue>> ListAsync(KohaTestHost host, string list) =>
+    private static Task<IReadOnlyList<CatalogueValue>> ListAsync(KohaTestHost host, string list) =>
         Start(host, list, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 }

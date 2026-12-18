@@ -1,11 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isNoContent } from "@/patronTypes/patronTypeApi";
 import {
-  isAddedPatron,
-  isPatronRecord,
-  isPatronSearchResult,
-  isPatronTypeList,
   type AddedPatron,
   type PatronRecord,
   type PatronSearch,
@@ -21,19 +16,15 @@ import {
 export function loadPatronTypeList(
   signal: AbortSignal,
 ): Promise<Outcome<PatronType[]>> {
-  return settle(
-    () => api.GET("/api/v1/patron-types", { signal }),
-    isPatronTypeList,
-  );
+  return settle(() => api.GET("/api/v1/patron-types", { signal }));
 }
 
 export function loadPatron(
   id: string,
   signal: AbortSignal,
 ): Promise<Outcome<PatronRecord>> {
-  return settle(
-    () => api.GET("/api/v1/patrons/{id}", { params: { path: { id } }, signal }),
-    isPatronRecord,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}", { params: { path: { id } }, signal }),
   );
 }
 
@@ -45,10 +36,7 @@ export function loadPatron(
  * page.
  */
 export function addPatron(patron: NewPatron): Promise<Outcome<AddedPatron>> {
-  return settle(
-    () => api.POST("/api/v1/patrons", { body: patron }),
-    isAddedPatron,
-  );
+  return settle(() => api.POST("/api/v1/patrons", { body: patron }));
 }
 
 /**
@@ -61,13 +49,11 @@ export function updatePatron(
   id: string,
   patron: PatronUpdate,
 ): Promise<Outcome<undefined>> {
-  return settle(
-    () =>
-      api.PUT("/api/v1/patrons/{id}", {
-        params: { path: { id } },
-        body: patron,
-      }),
-    isNoContent,
+  return settle(() =>
+    api.PUT("/api/v1/patrons/{id}", {
+      params: { path: { id } },
+      body: patron,
+    }),
   );
 }
 
@@ -80,8 +66,7 @@ export function searchPatrons(
   search: PatronSearch,
   signal: AbortSignal,
 ): Promise<Outcome<PatronSearchResult>> {
-  return settle(
-    () => api.POST("/api/v1/patrons/search", { body: search, signal }),
-    isPatronSearchResult,
+  return settle(() =>
+    api.POST("/api/v1/patrons/search", { body: search, signal }),
   );
 }

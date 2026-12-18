@@ -1,6 +1,5 @@
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Responses;
-using Minioasis.Application.Titles.Results;
 using Xunit;
 using static Minioasis.Application.Tests.Titles.TestDoubles.CopyLostCalls;
 
@@ -14,7 +13,7 @@ public sealed class MarkCopyFoundUseCaseTests
     [InlineData("lost,on_hold")]
     public async Task Rule_031_3_marks_a_lost_copy_that_is_not_on_loan_as_found_once(string status)
     {
-        var koha = new FakeCopyLostGateway { Status = CopyStatusGatewayResult.Found(Codes(status)) };
+        var koha = new FakeCopyLostGateway { Status = Codes(status) };
 
         var result = await FoundAsync(koha, "42", "17");
 
@@ -27,7 +26,7 @@ public sealed class MarkCopyFoundUseCaseTests
     [InlineData("on_hold")]
     public async Task Rule_031_3_a_copy_that_is_not_lost_succeeds_and_nothing_is_written(string status)
     {
-        var koha = new FakeCopyLostGateway { Status = CopyStatusGatewayResult.Found(Codes(status)) };
+        var koha = new FakeCopyLostGateway { Status = Codes(status) };
 
         var result = await FoundAsync(koha, "42", "17");
 

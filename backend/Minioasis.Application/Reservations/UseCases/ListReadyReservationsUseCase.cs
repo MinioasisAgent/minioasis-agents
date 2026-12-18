@@ -19,21 +19,17 @@ public sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway g
         ListReadyReservationsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!ListPage.TryParse(request.Page, request.PageSize, out var page))
         {
             return Failure(ReservationErrorDefinitions.InvalidPage);
         }
 
         var result = await gateway.ListReadyReservationsAsync(page, cancellationToken);
-        return result.IsListed
-            ? ApplicationResult<ReadyReservationsResponse>.Success(
-                new ReadyReservationsResponse(result.Total, [.. result.Reservations.Select(ReservationRules.ToResponse)]))
-            : Failure(ListRules.ErrorOf(result.Outcome));
+        return ApplicationResult<ReadyReservationsResponse>.Success(
+            new ReadyReservationsResponse(result.Total, [.. result.Entries.Select(ReservationRules.ToResponse)]));
     }
 
     private static ApplicationResult<ReadyReservationsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<ReadyReservationsResponse>.Failure(
-            new ApplicationError(definition, ReservationOperationNames.ListReady, new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

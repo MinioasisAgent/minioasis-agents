@@ -2,8 +2,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -16,8 +14,8 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Creates the patron category of a new patron type in Koha (<c>addCategory</c>), and translates Koha's answer into
-/// an outcome (brief 004, part 3; ER-010).
+/// Creates the patron category of a new patron type in Koha (<c>addCategory</c>), and translates Koha's answer (brief
+/// 004, part 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, because the generated <c>Patron_category</c> type
@@ -26,7 +24,7 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// <c>contracts/patron_categories.openapi.json</c> (EX-001). Only <c>patron_category_id</c> is read from the answer,
 /// because no value of the answer of <c>addPatronType</c> is taken from Koha (brief 004, part 3).
 /// </remarks>
-internal sealed partial class KohaAddPatronCategoryAdapter(
+internal sealed class KohaAddPatronCategoryAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaAddPatronCategoryAdapter> logger) : IAddPatronCategoryGateway
@@ -42,14 +40,11 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
     /// Sends <c>POST /patron_categories</c> exactly one time (EX-010). The bearer handler never repeats a request
     /// other than a GET.
     /// </summary>
-    public async Task<PatronTypeWriteOutcome> AddPatronCategoryAsync(
+    public async Task AddPatronCategoryAsync(
         string code,
         NewPatronType patronType,
         CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(code);
-        ArgumentNullException.ThrowIfNull(patronType);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, CategoriesPath))
         {
@@ -57,31 +52,17 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        try
+        using var response = await client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await ReadJsonAsync(response, cancellationToken);
+        if (status != Created)
         {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            using var answer = await ReadJsonAsync(response, cancellationToken);
-            if (status == Created)
-            {
-                return IsCategory(answer, code)
-                    ? PatronTypeWriteOutcome.Written
-                    : Failed(code, KohaFailure.InvalidResponse, status, kohaErrorCode: null);
-            }
+            throw KohaFailures.Status(logger, Operation(code), status, KohaErrorCodeLogFilter.Filter(ErrorCodeOf(answer)));
+        }
 
-            return Failed(code, KohaStatusFailureMapper.ToFailure(status), status, ErrorCodeOf(answer));
-        }
-        catch (KohaAuthenticationException)
+        if (!IsCategory(answer, code))
         {
-            return Failed(code, KohaFailure.AuthenticationFailed, statusCode: null, kohaErrorCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(code, KohaFailure.Unavailable, statusCode: null, kohaErrorCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(code, KohaFailure.Unavailable, statusCode: null, kohaErrorCode: null);
+            throw KohaFailures.InvalidAnswer(logger, Operation(code), status);
         }
     }
 
@@ -126,14 +107,5 @@ internal sealed partial class KohaAddPatronCategoryAdapter(
             ? ReadableJson.Text(ReadableJson.Properties(error), "error_code")
             : null;
 
-    private PatronTypeWriteOutcome Failed(string code, KohaFailure failure, int? statusCode, string? kohaErrorCode)
-    {
-        LogFailure(code, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, KohaErrorCodeLogFilter.Filter(kohaErrorCode));
-        return KohaFailurePatronTypeWriteOutcomeMapper.ToPatronTypeWriteOutcome(failure);
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addCategory for patron type {PatronTypeCode} failed: {ErrorCode}, Koha status {KohaStatus}, Koha error_code {KohaErrorCode}.")]
-    private partial void LogFailure(string patronTypeCode, string errorCode, int? kohaStatus, string? kohaErrorCode);
+    private static string Operation(string code) => $"addCategory for patron type {code}";
 }

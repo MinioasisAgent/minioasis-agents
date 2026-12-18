@@ -3,7 +3,6 @@ using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.Responses;
 using Minioasis.Application.Patrons.Abstractions;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Results;
@@ -28,8 +27,7 @@ public sealed class UndeferChargeUseCase(
         ChargeDeferralRequest request,
         CancellationToken cancellationToken)
     {
-        const string operation = FineOperationNames.Undefer;
-        var (target, error) = await reader.ReadAsync(request, operation, cancellationToken);
+        var (target, error) = await reader.ReadAsync(request, cancellationToken);
         if (error is not null)
         {
             return error;
@@ -38,18 +36,14 @@ public sealed class UndeferChargeUseCase(
         var (patronId, _, patron, charge) = target!;
         if (!FinesRules.IsDeferred(patron, charge.Id, charge.Owed))
         {
-            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.NotDeferred, operation);
+            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.NotDeferred);
         }
 
         foreach (var deferral in (patron.Deferrals ?? []).Where(deferral => deferral.ChargeId == charge.Id))
         {
-            var removed = await marks.RemoveDeferralAsync(patronId, deferral, cancellationToken);
-            if (removed != PatronMarkOutcome.Done)
-            {
-                return DeferralChargeReader.Answer(removed, patronId, operation);
-            }
+            await marks.RemoveDeferralAsync(patronId, deferral, cancellationToken);
         }
 
-        return DeferralChargeReader.Answer(PatronMarkOutcome.Done, patronId, operation);
+        return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 }

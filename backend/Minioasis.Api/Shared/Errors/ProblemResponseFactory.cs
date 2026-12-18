@@ -14,8 +14,6 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     public const string MaskedCode = "internal_error";
     public const string MaskedTitle = "Internal error";
 
-    private static readonly IReadOnlyDictionary<string, string> NoValues = new Dictionary<string, string>();
-
     /// <summary>The status of each category: the table of ER-004.</summary>
     public static int StatusFor(ApplicationErrorCategory category) => category switch
     {
@@ -32,13 +30,14 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     /// <summary>The trace identifier that the response carries and the log repeats (ER-007).</summary>
     public static string TraceIdOf(HttpContext context) => Activity.Current?.Id ?? context.TraceIdentifier;
 
+    /// <summary>The route pattern of the endpoint, such as <c>/api/v1/items/{id}</c>, that the log names (ER-007).</summary>
+    public static string RouteOf(Endpoint? endpoint) => (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? "no route";
+
     /// <summary>
     /// The response for an error: its own text when the client can act on it, otherwise the masked response.
     /// </summary>
     public IResult Create(ApplicationError error, HttpContext context)
     {
-        ArgumentNullException.ThrowIfNull(error);
-
         var status = StatusFor(error.Definition.Category);
         if (!error.Definition.IsClientVisible)
         {
@@ -54,16 +53,20 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
             TraceIdOf(context)));
     }
 
+    /// <summary>
+    /// The response to a JSON body that ASP.NET could not bind, or that was sent with another content type: the same
+    /// <c>invalid_request</c> that Application gives for a body without a required field.
+    /// </summary>
+    public IResult CreateInvalidRequest(HttpContext context) => Create(new ApplicationError(RequestErrorDefinitions.InvalidRequest, new Dictionary<string, string>()), context);
+
     /// <summary>The response for an error of HTTP itself: its own status, title, and detail.</summary>
     public IResult Create(HttpErrorDefinition error, HttpContext context)
     {
-        ArgumentNullException.ThrowIfNull(error);
-
         var message = messages.Get(error.Code);
         return Write(new ProblemResponse(
             error.Status,
             message.Title,
-            FillPlaceholders(message, NoValues),
+            FillPlaceholders(message, new Dictionary<string, string>()),
             error.Code,
             TraceIdOf(context)));
     }
@@ -75,16 +78,12 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     private static IResult Write(ProblemResponse body) =>
         Results.Json(body, options: null, contentType: ContentType, statusCode: body.Status);
 
-    /// <summary>The names of the placeholders of a detail, such as <c>id</c> for <c>{id}</c>.</summary>
-    public static IReadOnlySet<string> PlaceholderNames(string detail) =>
-        Placeholder().Matches(detail).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
-
     /// <summary>
     /// Fills each placeholder with the error's value, or else with the message's default (ER-011).
     /// </summary>
     private static string FillPlaceholders(ErrorMessage message, IReadOnlyDictionary<string, string> values) =>
         Placeholder().Replace(message.Detail, match =>
-            values.TryGetValue(match.Groups[1].Value, out var value) || message.Defaults.TryGetValue(match.Groups[1].Value, out value)
+            values.TryGetValue(match.Groups[1].Value, out var value) || message.Placeholders.TryGetValue(match.Groups[1].Value, out value)
                 ? value
                 : throw new InvalidOperationException($"No value was supplied for the placeholder {match.Value}."));
 

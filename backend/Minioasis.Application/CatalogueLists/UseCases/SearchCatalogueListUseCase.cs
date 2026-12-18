@@ -22,29 +22,22 @@ public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gatew
         SearchCatalogueListRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (request.Text is null)
+        if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!CatalogueSearch.TryCreate(request.Text, out var search))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidSearch);
+            return Failure(CatalogueListErrorDefinitions.InvalidSearch);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidPage);
+            return Failure(CatalogueListErrorDefinitions.InvalidPage);
         }
 
         var found = await gateway.SearchCatalogueListAsync(request.List, search, page, cancellationToken);
-        if (!found.IsListed)
-        {
-            return Failure(request.List, ListRules.ErrorOf(found.Outcome));
-        }
-
         return ApplicationResult<CatalogueListPageResponse>.Success(new CatalogueListPageResponse(
             found.Total,
             [.. found.Entries.Select(entry => new CatalogueEntryResponse(
@@ -53,8 +46,7 @@ public sealed class SearchCatalogueListUseCase(ISearchCatalogueListGateway gatew
     }
 
     private static ApplicationResult<CatalogueListPageResponse> Failure(
-        CatalogueList list,
         ApplicationErrorDefinition definition) =>
         ApplicationResult<CatalogueListPageResponse>.Failure(
-            new ApplicationError(definition, CatalogueListOperationNames.Search(list), new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

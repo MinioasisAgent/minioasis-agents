@@ -33,11 +33,10 @@ internal static class ChargeDeferralCalls
         new UndeferChargeUseCase(Reader(account, deferrals), marks)
             .ExecuteAsync(new ChargeDeferralRequest(patronId, chargeId), TestContext.Current.CancellationToken);
 
-    public static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected, string operation)
+    public static void AssertError(ApplicationResult<FinesRecordedResponse> result, ApplicationErrorDefinition expected)
     {
         Assert.False(result.IsSuccess);
         Assert.Same(expected, result.Error!.Definition);
-        Assert.Equal(operation, result.Error.Operation);
     }
 
     private static DeferralChargeReader Reader(FakePatronAccountGateway account, IReadOnlyList<PatronDeferral>? deferrals) =>

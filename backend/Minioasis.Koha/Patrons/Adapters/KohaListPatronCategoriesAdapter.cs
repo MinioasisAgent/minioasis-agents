@@ -2,9 +2,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Results;
-using Minioasis.Application.Shared.Results;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Generated.PatronCategories;
 using Minioasis.Koha.Generated.PatronCategories.Contracts;
 using Minioasis.Koha.Shared.Failures;
@@ -15,20 +12,22 @@ namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
 /// Reads every patron category from Koha (<c>listPatronCategories</c>), those of the category type "Staff" included,
-/// and translates Koha's answer into an outcome (brief 003, part 3; ER-010).
+/// and translates Koha's answer (brief 003, part 3; ER-010).
 /// </summary>
-internal sealed partial class KohaListPatronCategoriesAdapter(
+internal sealed class KohaListPatronCategoriesAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaListPatronCategoriesAdapter> logger) : IListPatronCategoriesGateway
 {
+    private const string Operation = "listPatronCategories";
+
     /// <summary>Koha's page size that returns every entry (brief 003, part 4).</summary>
     private const int EveryEntry = -1;
 
     /// <summary>Koha's category type "Staff".</summary>
     private const string StaffCategoryType = "S";
 
-    public async Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         var client = new GeneratedKohaPatronCategoryClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
@@ -49,23 +48,11 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return Failed(KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
+            throw KohaFailures.Status(logger, Operation, exception.StatusCode);
         }
     }
 
-    private ListGatewayResult<PatronCategory> ToResult(IEnumerable<Patron_category?> categories)
+    private List<PatronCategory> ToResult(IEnumerable<Patron_category?> categories)
     {
         var entries = new List<PatronCategory>();
         foreach (var category in categories)
@@ -76,7 +63,7 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
                 || !TryReadFee(category.Enrolment_fee, out var fee)
                 || !TryReadDeposit(category.No_issues_charge, out var deposit))
             {
-                return Failed(KohaFailure.InvalidResponse, statusCode: 200);
+                throw KohaFailures.InvalidAnswer(logger, Operation, 200);
             }
 
             entries.Add(new PatronCategory(
@@ -88,7 +75,7 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
                 Deposit: deposit));
         }
 
-        return ListGatewayResult<PatronCategory>.Listed(entries);
+        return entries;
     }
 
     /// <summary>
@@ -140,13 +127,4 @@ internal sealed partial class KohaListPatronCategoriesAdapter(
         enrolmentPeriod is { } period && period > 0 && period <= int.MaxValue && Math.Floor(period) == period
             ? (int)period
             : null;
-
-    private ListGatewayResult<PatronCategory> Failed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return ListGatewayResult<PatronCategory>.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listPatronCategories failed: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string errorCode, int? kohaStatus);
 }

@@ -20,7 +20,7 @@ internal sealed class FakeReturnGateways : IReturnBookGateway, IListRecentReturn
         get; set;
     } = ReturnBookGatewayResult.Returned(Book(reservation: null));
 
-    public ListRecentReturnsGatewayResult Recent { get; set; } = ListRecentReturnsGatewayResult.Listed(0, []);
+    public ListedPage<ReturnedLoan> Recent { get; set; } = new ListedPage<ReturnedLoan>(0, []);
 
     /// <summary>The number of calls to either gateway, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
@@ -57,7 +57,7 @@ internal sealed class FakeReturnGateways : IReturnBookGateway, IListRecentReturn
         return Task.FromResult(Return);
     }
 
-    public Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
+    public Task<ListedPage<ReturnedLoan>> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPage = page;

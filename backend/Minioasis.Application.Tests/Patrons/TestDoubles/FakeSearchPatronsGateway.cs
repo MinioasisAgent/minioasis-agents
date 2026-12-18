@@ -1,11 +1,10 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Shared.Models;
 
 namespace Minioasis.Application.Tests.Patrons.TestDoubles;
 
-internal sealed class FakeSearchPatronsGateway(SearchPatronsGatewayResult result) : ISearchPatronsGateway
+internal sealed class FakeSearchPatronsGateway(ListedPage<FoundPatron> result) : ISearchPatronsGateway
 {
     private int calls;
 
@@ -37,7 +36,7 @@ internal sealed class FakeSearchPatronsGateway(SearchPatronsGatewayResult result
         get; private set;
     }
 
-    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+    public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,
@@ -52,7 +51,7 @@ internal sealed class FakeSearchPatronsGateway(SearchPatronsGatewayResult result
         return Task.FromResult(result);
     }
 
-    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+    public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronAdvancedSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,

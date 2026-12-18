@@ -16,9 +16,6 @@ public static class PatronTypeNamePolicy
     /// </param>
     public static bool IsTaken(string name, IEnumerable<string> patronTypeNames)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(patronTypeNames);
-
         var trimmed = name.Trim();
         return patronTypeNames.Any(existing => string.Equals(existing.Trim(), trimmed, StringComparison.OrdinalIgnoreCase));
     }

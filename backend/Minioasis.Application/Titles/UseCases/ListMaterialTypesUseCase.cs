@@ -1,8 +1,6 @@
-using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
-using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Responses;
 
 namespace Minioasis.Application.Titles.UseCases;
@@ -15,15 +13,7 @@ public sealed class ListMaterialTypesUseCase(IListMaterialTypesGateway gateway) 
     public async Task<ApplicationResult<IReadOnlyList<MaterialTypeResponse>>> ExecuteAsync(CancellationToken cancellationToken)
     {
         var result = await gateway.ListMaterialTypesAsync(cancellationToken);
-        if (!result.IsListed)
-        {
-            return ApplicationResult<IReadOnlyList<MaterialTypeResponse>>.Failure(new ApplicationError(
-                ListRules.ErrorOf(result.Outcome),
-                TitleOperationNames.ListMaterialTypes,
-                TitleRules.NoMetadata));
-        }
-
         return ApplicationResult<IReadOnlyList<MaterialTypeResponse>>.Success(
-            TitleRules.Ordered(result.Entries, (code, name) => new MaterialTypeResponse(code, name)));
+            TitleRules.Ordered(result, (code, name) => new MaterialTypeResponse(code, name)));
     }
 }

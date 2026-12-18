@@ -3,17 +3,16 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Outcomes;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Generated.Items;
 using Minioasis.Koha.Generated.Items.Contracts;
+using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
 
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Deletes an item (<c>deleteItem</c>) and translates Koha's answer into an outcome (brief 014, rules 6 and 8;
-/// ER-010). The request is sent one time and is never repeated (EX-010).
+/// Deletes an item (<c>deleteItem</c>) and translates Koha's answer (brief 014, rules 6 and 8; ER-010). The request is sent one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
 /// Koha refuses to delete an item through <c>Koha::Item-&gt;safe_to_delete</c> and answers 409 with its reason in
@@ -27,8 +26,6 @@ internal sealed partial class KohaDeleteCopyAdapter(
 {
     public async Task<DeleteCopyOutcome> DeleteCopyAsync(ItemId copyId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(copyId);
-
         var client = new GeneratedKohaItemClient(httpClientFactory.CreateClient(KohaClientNames.Api))
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,
@@ -39,43 +36,28 @@ internal sealed partial class KohaDeleteCopyAdapter(
             await client.DeleteItemAsync(copyId.Value, cancellationToken);
             return DeleteCopyOutcome.Deleted;
         }
+        catch (KohaServiceException exception) when (exception.StatusCode == 409)
+        {
+            return Refusal(exception, copyId);
+        }
         catch (KohaServiceException exception)
         {
-            return Failed(Translate(exception), copyId, exception.StatusCode);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(DeleteCopyOutcome.AuthenticationFailed, copyId, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(DeleteCopyOutcome.Unavailable, copyId, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(DeleteCopyOutcome.Unavailable, copyId, statusCode: null);
+            throw KohaFailures.Status(logger, $"deleteItem in titles.delete_copy for copy {copyId}", exception.StatusCode);
         }
     }
 
-    /// <summary>Rule 6 for a 409, and the translation of brief 013, rule 10, for every other answer.</summary>
-    private static DeleteCopyOutcome Translate(KohaServiceException exception) => exception.StatusCode switch
+    /// <summary>Rule 6: the reason of Koha's 409. A reason that rule 6 does not name is logged.</summary>
+    private DeleteCopyOutcome Refusal(KohaServiceException exception, ItemId copyId)
     {
-        409 => (exception as KohaServiceException<Error>)?.Result?.Error_code switch
+        var outcome = (exception as KohaServiceException<Error>)?.Result?.Error_code switch
         {
             "checked_out" => DeleteCopyOutcome.OnLoan,
             "found_hold" or "last_item_for_hold" or "item_has_holds" => DeleteCopyOutcome.Reserved,
             _ => DeleteCopyOutcome.Refused,
-        },
-        401 or 403 => DeleteCopyOutcome.AuthenticationFailed,
-        429 or (>= 500 and <= 599) => DeleteCopyOutcome.Unavailable,
-        _ => DeleteCopyOutcome.InvalidResponse,
-    };
-
-    private DeleteCopyOutcome Failed(DeleteCopyOutcome outcome, ItemId copyId, int? statusCode)
-    {
-        if (outcome is not (DeleteCopyOutcome.OnLoan or DeleteCopyOutcome.Reserved))
+        };
+        if (outcome == DeleteCopyOutcome.Refused)
         {
-            LogFailure(copyId.Value, outcome, statusCode);
+            LogRefused(copyId.Value);
         }
 
         return outcome;
@@ -83,6 +65,6 @@ internal sealed partial class KohaDeleteCopyAdapter(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Koha deleteItem failed in titles.delete_copy for copy {CopyId}: {Outcome}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(int copyId, DeleteCopyOutcome outcome, int? kohaStatus);
+        Message = "Koha deleteItem refused in titles.delete_copy for copy {CopyId} for a reason that rule 6 does not name, Koha status 409.")]
+    private partial void LogRefused(int copyId);
 }

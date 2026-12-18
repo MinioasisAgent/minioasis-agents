@@ -1,8 +1,5 @@
-using Minioasis.Application.CatalogueLists.Errors;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
-using Minioasis.Application.CatalogueLists.Results;
-using Minioasis.Application.Shared.Errors;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Minioasis.Application.CatalogueLists.UseCases;
 
@@ -19,17 +16,8 @@ internal static class CatalogueListRules
         entries.FirstOrDefault(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The error of the read of an entry before it is renamed or removed, or <c>null</c> when the entry was found in
-    /// <paramref name="list"/>. An entry of another list is not found (brief 026, rule 4).
+    /// Whether the entry that was read before it is renamed or removed belongs to <paramref name="list"/>. An entry that
+    /// was not found, and an entry of another list, are not found (brief 026, rule 4).
     /// </summary>
-    public static ApplicationErrorDefinition? ErrorOf(ReadCatalogueEntryGatewayResult read, CatalogueList list) =>
-        read.Outcome switch
-        {
-            ReadCatalogueEntryOutcome.Found when read.List == list => null,
-            ReadCatalogueEntryOutcome.Found or ReadCatalogueEntryOutcome.NotFound => CatalogueListErrorDefinitions.NotFound,
-            ReadCatalogueEntryOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-            ReadCatalogueEntryOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-            ReadCatalogueEntryOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {read.Outcome}."),
-        };
+    public static bool IsIn([NotNullWhen(true)] CatalogueEntryOfList? entry, CatalogueList list) => entry?.List == list;
 }

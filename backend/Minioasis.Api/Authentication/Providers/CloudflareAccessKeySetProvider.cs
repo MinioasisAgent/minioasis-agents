@@ -39,8 +39,6 @@ internal sealed partial class CloudflareAccessKeySetProvider(
         IDocumentRetriever retriever,
         CancellationToken cancel)
     {
-        ArgumentNullException.ThrowIfNull(retriever);
-
         try
         {
             return ReadKeySet(await retriever.GetDocumentAsync(address, cancel));

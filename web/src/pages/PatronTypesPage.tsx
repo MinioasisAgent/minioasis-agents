@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { FailureAlert } from "@/components/FailureAlert";
+import { useCallback, useRef, useState } from "react";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -9,6 +9,7 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
+import { useLoad } from "@/lib/useLoad";
 import type { PatronType } from "@/patrons/answers";
 import {
   AddPatronTypeForm,
@@ -21,8 +22,6 @@ import {
   shownMembership,
 } from "@/patronTypes/patronTypes";
 import {
-  loadingList,
-  nextList,
   pressChange,
   reloadsAfterClose,
   shownRows,
@@ -33,12 +32,8 @@ type OpenForm = { mode: "add" } | { mode: "change"; type: PatronType } | null;
 
 /** The patron types page at /patron-types (brief 004, part 2, and brief 005, part 2). */
 export function PatronTypesPage() {
-  const [list, dispatch] = useReducer(nextList, loadingList);
   const [form, setForm] = useState<OpenForm>(null);
   const [busy, setBusy] = useState(false);
-  // The load of the list that runs. A new load, and leaving the page, abort it,
-  // so that only the answer of the latest load is shown.
-  const loading = useRef<AbortController | undefined>(undefined);
   // Whether the open form sent a request.
   const sent = useRef(false);
   // The type whose "Change" was pressed last while a load ran (brief 005,
@@ -51,29 +46,21 @@ export function PatronTypesPage() {
     setForm(next);
   }, []);
 
-  const load = useCallback(async () => {
-    loading.current?.abort();
-    const controller = new AbortController();
-    loading.current = controller;
-    dispatch({ kind: "load-started" });
-    const outcome = await loadPatronTypes(controller.signal);
-    if (controller.signal.aborted) {
-      return;
-    }
-    dispatch({ kind: "load-ended", outcome });
-    const type = typeToChangeAfterLoad(waitingChange.current, outcome);
-    waitingChange.current = undefined;
-    if (type !== undefined) {
-      open({ mode: "change", type });
-    }
-  }, [open]);
-
-  useEffect(() => {
-    void load();
-    return () => {
-      loading.current?.abort();
-    };
-  }, [load]);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const outcome = await loadPatronTypes(signal);
+      if (!signal.aborted) {
+        const type = typeToChangeAfterLoad(waitingChange.current, outcome);
+        waitingChange.current = undefined;
+        if (type !== undefined) {
+          open({ mode: "change", type });
+        }
+      }
+      return outcome;
+    },
+    [open],
+  );
+  const { state: list, reload } = useLoad(load);
 
   const rows = shownRows(list);
 
@@ -89,7 +76,7 @@ export function PatronTypesPage() {
   function close() {
     setForm(null);
     if (reloadsAfterClose(sent.current)) {
-      void load();
+      reload();
     }
   }
 
@@ -107,17 +94,7 @@ export function PatronTypesPage() {
       <h1 className="text-page-title">Patron types</h1>
 
       {list.state === "failed" && (
-        <div className="flex flex-col items-start gap-4">
-          <FailureAlert failure={list.failure} />
-          <Button
-            variant="outline"
-            onClick={() => {
-              void load();
-            }}
-          >
-            Try again
-          </Button>
-        </div>
+        <LoadFailure failure={list.failure} onTryAgain={reload} />
       )}
 
       {rows !== undefined && (

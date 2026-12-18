@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -178,14 +179,7 @@ export function CatalogueListSection({
 
   let content;
   if (view.kind === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={view.failure} />
-        <Button variant="outline" onClick={tryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
+    content = <LoadFailure failure={view.failure} onTryAgain={tryAgain} />;
   } else {
     // Before the first page arrives, the table shows its headings and no row.
     content = (

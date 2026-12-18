@@ -1,5 +1,4 @@
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -51,25 +50,18 @@ public sealed class NewCopyTests
 
     public static TheoryData<string, AddCopyRequest, ApplicationErrorDefinition> InvalidRequests => new()
     {
-        { "malformed body", new AddCopyRequest("42") { IsMalformed = true }, TitleErrorDefinitions.InvalidRequest },
-        { "barcode number", new AddCopyRequest("42") { Barcode = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
-        { "shelf mark number", TitleRequests.Copy("42", "B1") with { ShelfMark = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
-        { "source number", TitleRequests.Copy("42", "B1") with { SourceId = SubmittedField.WrongType }, TitleErrorDefinitions.InvalidRequest },
         { "barcode missing", TitleRequests.Copy("42", null), TitleErrorDefinitions.InvalidBarcode },
         { "barcode only white space", TitleRequests.Copy("42", " \t "), TitleErrorDefinitions.InvalidBarcode },
         { "barcode of 33", TitleRequests.Copy("42", new string('B', 33)), TitleErrorDefinitions.InvalidBarcode },
         { "barcode before shelf mark", TitleRequests.Copy("42", "", new string('S', 256)), TitleErrorDefinitions.InvalidBarcode },
         { "shelf mark of 256", TitleRequests.Copy("42", "B1", new string('S', 256)), TitleErrorDefinitions.InvalidShelfMark },
-        { "price text", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.WrongType }, TitleErrorDefinitions.InvalidRequest },
-        { "price text before barcode", TitleRequests.Copy("42", "") with { Price = SubmittedNumber.WrongType }, TitleErrorDefinitions.InvalidRequest },
-        { "shelf mark before price", TitleRequests.Copy("42", "B1", new string('S', 256)) with { Price = SubmittedNumber.Of(0m) }, TitleErrorDefinitions.InvalidShelfMark },
-        { "price 0", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.Of(0m) }, TitleErrorDefinitions.InvalidPrice },
-        { "price negative", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.Of(-1m) }, TitleErrorDefinitions.InvalidPrice },
-        { "price 0.001", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.Of(0.001m) }, TitleErrorDefinitions.InvalidPrice },
-        { "price with three decimals", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.Of(45.905m) }, TitleErrorDefinitions.InvalidPrice },
-        { "price 1000000", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.Of(1000000m) }, TitleErrorDefinitions.InvalidPrice },
-        { "price 999999.991", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.Of(999999.991m) }, TitleErrorDefinitions.InvalidPrice },
-        { "price beyond a decimal", TitleRequests.Copy("42", "B1") with { Price = SubmittedNumber.OutOfRange }, TitleErrorDefinitions.InvalidPrice },
+        { "shelf mark before price", TitleRequests.Copy("42", "B1", new string('S', 256)) with { Price = 0m }, TitleErrorDefinitions.InvalidShelfMark },
+        { "price 0", TitleRequests.Copy("42", "B1") with { Price = 0m }, TitleErrorDefinitions.InvalidPrice },
+        { "price negative", TitleRequests.Copy("42", "B1") with { Price = -1m }, TitleErrorDefinitions.InvalidPrice },
+        { "price 0.001", TitleRequests.Copy("42", "B1") with { Price = 0.001m }, TitleErrorDefinitions.InvalidPrice },
+        { "price with three decimals", TitleRequests.Copy("42", "B1") with { Price = 45.905m }, TitleErrorDefinitions.InvalidPrice },
+        { "price 1000000", TitleRequests.Copy("42", "B1") with { Price = 1000000m }, TitleErrorDefinitions.InvalidPrice },
+        { "price 999999.991", TitleRequests.Copy("42", "B1") with { Price = 999999.991m }, TitleErrorDefinitions.InvalidPrice },
     };
 
     [Theory]
@@ -85,7 +77,7 @@ public sealed class NewCopyTests
 
         Assert.True(NewCopy.TryCreate(TitleRequests.Copy("42", "B1") with
         {
-            Price = SubmittedNumber.Of(value)
+            Price = value
         }, out var copy, out _));
 
         Assert.Equal(value, copy.Price);
@@ -97,7 +89,7 @@ public sealed class NewCopyTests
         Assert.True(NewCopy.TryCreate(TitleRequests.Copy("42", "B1"), out var none, out _));
         Assert.True(NewCopy.TryCreate(TitleRequests.Copy("42", "B1") with
         {
-            Price = SubmittedNumber.Of(45.9m)
+            Price = 45.9m
         }, out var priced, out _));
 
         Assert.Null(none.Price);

@@ -13,12 +13,10 @@ internal static class LoanRules
     /// The loan as the client sees it. The checkout date-time keeps the library system's offset (brief 034, step 6), and
     /// the due date is the calendar date of the due date-time (rule 7). The loan is overdue
     /// when its due date-time is earlier than <paramref name="now"/> (rule 8). The renewals are the library system's
-    /// count (brief 021, rule 9). <paramref name="lost"/> is whether the copy counts as lost (brief 031, rule 5).
+    /// count (brief 021, rule 9). <paramref name="lost"/> is whether the copy counts as lost (brief 037, rule 4).
     /// </summary>
     public static LoanResponse ToResponse(CurrentLoan loan, DateTimeOffset now, bool lost)
     {
-        ArgumentNullException.ThrowIfNull(loan);
-
         return new LoanResponse(
             loan.ItemId.ToString(),
             loan.BibliographicRecordId?.ToString(CultureInfo.InvariantCulture),
@@ -34,7 +32,6 @@ internal static class LoanRules
     /// <summary>Whether the loan's due date-time is earlier than <paramref name="now"/> (brief 007, rule 8).</summary>
     public static bool IsOverdue(CurrentLoan loan, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(loan);
         return loan.DueAt < now;
     }
 

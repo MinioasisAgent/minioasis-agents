@@ -38,14 +38,12 @@ public sealed class RenewLoanGatewayResult
 
     public static RenewLoanGatewayResult Renewed(RenewedLoan loan)
     {
-        ArgumentNullException.ThrowIfNull(loan);
         return new RenewLoanGatewayResult(RenewLoanOutcome.Renewed, loan, null);
     }
 
     /// <summary>A refusal for a reason that no other outcome names, with the library system's code.</summary>
     public static RenewLoanGatewayResult Refused(string reason)
     {
-        ArgumentException.ThrowIfNullOrEmpty(reason);
         return new RenewLoanGatewayResult(RenewLoanOutcome.Refused, null, reason);
     }
 

@@ -1,5 +1,6 @@
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Patrons.Abstractions;
 
@@ -10,8 +11,9 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IAddPatronGateway
 {
     /// <summary>
-    /// Creates the patron with the dates of <paramref name="membership"/>, and returns it, or the outcome that prevented
-    /// it. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Creates the patron with the dates of <paramref name="membership"/>, and returns it, or the outcome that
+    /// prevented it. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by the caller
+    /// as <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
@@ -20,8 +22,9 @@ public interface IAddPatronGateway
 
     /// <summary>
     /// Records that the patron paid <paramref name="amount"/>, and returns <see cref="EnrolmentFeePayment.Recorded"/>
-    /// when the library system confirmed it, otherwise <see cref="EnrolmentFeePayment.NotConfirmed"/>. Cancellation by
-    /// the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// when the library system confirmed it, otherwise <see cref="EnrolmentFeePayment.NotConfirmed"/>, also when Koha
+    /// fails: the patron exists by then, so a failure of this step does not fail the add (brief 003, part 8).
+    /// Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
     /// </summary>
     Task<EnrolmentFeePayment> RecordEnrolmentFeePaymentAsync(
         PatronId patronId,

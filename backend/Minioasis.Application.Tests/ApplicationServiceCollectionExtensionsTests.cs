@@ -11,7 +11,6 @@ using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Renewals.UseCases;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.UseCases;
-using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.UseCases;
 using Xunit;
@@ -190,7 +189,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(LoanRenewal))]
     [InlineData(typeof(CopyLostStatusChange))]
     [InlineData(typeof(FinesPatronReader))]
-    [InlineData(typeof(LateLoanEstimator))]
+    [InlineData(typeof(LostLoanReader))]
     [InlineData(typeof(DeferralCleanup))]
     [InlineData(typeof(DeferralChargeReader))]
     [InlineData(typeof(MembershipReader))]
@@ -230,15 +229,6 @@ public sealed class ApplicationServiceCollectionExtensionsTests
 
         Assert.Same(TimeProvider.System, Assert.Single(plain, service => service.ServiceType == typeof(TimeProvider)).ImplementationInstance);
         Assert.IsType<Loans.TestDoubles.FixedTimeProvider>(Assert.Single(withClock, service => service.ServiceType == typeof(TimeProvider)).ImplementationInstance);
-    }
-
-    [Fact]
-    public void Registers_the_default_error_registry_once()
-    {
-        var services = new ServiceCollection().AddApplication();
-
-        var descriptor = Assert.Single(services, service => service.ServiceType == typeof(ApplicationErrorRegistry));
-        Assert.Same(ApplicationErrorRegistry.Default, descriptor.ImplementationInstance);
     }
 
     private static bool IsUseCaseInterface(Type type) =>

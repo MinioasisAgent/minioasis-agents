@@ -2,11 +2,9 @@ using Minioasis.Api.Tests.Loans.TestDoubles;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Renewals.Abstractions;
 using Minioasis.Application.Renewals.Models;
 using Minioasis.Application.Renewals.Results;
@@ -23,26 +21,26 @@ internal sealed class FakeRenewalGateways : IGetPatronGateway, IFindItemByBarcod
 {
     private int calls;
 
-    public GetPatronGatewayResult Patron
+    public GetPatronResponse? Patron
     {
         get; set;
-    } = GetPatronGatewayResult.Found(new GetPatronResponse(
+    } = new GetPatronResponse(
         "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
-        "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false));
+        "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false);
 
-    public FindItemByBarcodeGatewayResult Item
+    public ItemId? Item
     {
         get; set;
     } =
-        FindItemByBarcodeGatewayResult.Found(ItemId.TryCreate(232, out var itemId) ? itemId : throw new InvalidOperationException());
+        ItemId.TryCreate(232, out var itemId) ? itemId : throw new InvalidOperationException();
 
-    public ListPatronLoansGatewayResult Loans
+    public IReadOnlyList<CurrentLoan>? Loans
     {
         get; set;
-    } = ListPatronLoansGatewayResult.Listed(
+    } =
     [
         FakeLoanGateways.Loan(232, "2026-12-09T00:21:46+08:00", "2099-12-23T23:59:00+08:00", renewals: 1),
-    ]);
+    ];
 
     public RenewLoanGatewayResult Renewal
     {
@@ -73,21 +71,21 @@ internal sealed class FakeRenewalGateways : IGetPatronGateway, IFindItemByBarcod
         get; private set;
     }
 
-    public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronId = patronId;
         return Task.FromResult(Patron);
     }
 
-    public Task<FindItemByBarcodeGatewayResult> FindItemByBarcodeAsync(Barcode barcode, CancellationToken cancellationToken)
+    public Task<ItemId?> FindItemByBarcodeAsync(Barcode barcode, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastBarcode = barcode;
         return Task.FromResult(Item);
     }
 
-    public Task<ListPatronLoansGatewayResult> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CurrentLoan>?> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         return Task.FromResult(Loans);

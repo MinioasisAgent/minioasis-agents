@@ -7,7 +7,6 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Responses;
-using Minioasis.Application.Items.Results;
 using System.Buffers.Text;
 using System.Net;
 using System.Text;
@@ -490,7 +489,7 @@ public sealed class StaffAccessHandlerTests
     }
 
     private static FakeGetItemGateway FoundGateway() =>
-        new(GetItemGatewayResult.Found(new GetItemResponse("12", "7", "BC-1", "QA 76")));
+        new(new GetItemResponse("12", "7", "BC-1", "QA 76"));
 
     private static ApiTestHostFactory HostWith(
         IGetItemGateway gateway,

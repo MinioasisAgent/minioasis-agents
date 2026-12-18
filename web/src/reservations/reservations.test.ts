@@ -1,14 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { notLoaded } from "@/lib/load";
 import type { TitleSearchResult } from "@/titles/answers";
-import {
-  isPatronReservation,
-  isPatronReservations,
-  isReadyReservationPage,
-  type PatronReservation,
-  type ReadyReservation,
-} from "./answers";
+import type { PatronReservation, ReadyReservation } from "./answers";
 import {
   actionView,
   cancelledLine,
@@ -16,11 +11,7 @@ import {
   findTitlesPageSize,
   foundTitlesLine,
   foundTitlesView,
-  loadingReady,
-  loadingReservations,
   nextFoundTitles,
-  nextReady,
-  nextReservations,
   noFoundTitles,
   readyPatronCell,
   readyRows,
@@ -121,43 +112,17 @@ describe("the patron's reservations (step 1)", () => {
     ]);
   });
 
-  test("the heading counts the reservations once a list has loaded", () => {
-    expect(reservationsHeading(loadingReservations)).toBe("Reservations");
-    const loaded = nextReservations(loadingReservations, {
-      kind: "load-ended",
-      outcome: { ok: true, data: { reservations: [queued, ready] } },
-    });
-    expect(reservationsHeading(loaded)).toBe("Reservations (2)");
+  test("the heading counts the reservations once a list has loaded, and not after a failure", () => {
+    expect(reservationsHeading(notLoaded)).toBe("Reservations");
     expect(
-      reservationsHeading(
-        nextReservations(loaded, {
-          kind: "load-ended",
-          outcome: { ok: false, failure: { kind: "no-answer" } },
-        }),
-      ),
+      reservationsHeading({
+        state: "loaded",
+        data: { reservations: [queued, ready] },
+      }),
+    ).toBe("Reservations (2)");
+    expect(
+      reservationsHeading({ state: "failed", failure: { kind: "no-answer" } }),
     ).toBe("Reservations");
-  });
-
-  test("while the table loads again, it keeps the rows; after a failure it starts empty", () => {
-    const loaded = nextReservations(loadingReservations, {
-      kind: "load-ended",
-      outcome: { ok: true, data: { reservations: [queued] } },
-    });
-    expect(nextReservations(loaded, { kind: "load-started" })).toEqual({
-      state: "loading",
-      reservations: [queued],
-    });
-    const failed = nextReservations(loaded, {
-      kind: "load-ended",
-      outcome: { ok: false, failure: { kind: "internal", status: 503 } },
-    });
-    expect(failed).toEqual({
-      state: "failed",
-      failure: { kind: "internal", status: 503 },
-    });
-    expect(nextReservations(failed, { kind: "load-started" })).toEqual(
-      loadingReservations,
-    );
   });
 });
 
@@ -414,67 +379,5 @@ describe("Ready for pickup (steps 7 to 9)", () => {
     expect(
       readyPatronCell({ ...patron, name: "Ali", cardNumber: null }).card,
     ).toBe("");
-  });
-
-  test("a loaded page keeps its query and total; while the next loads, the table keeps it", () => {
-    const loaded = nextReady(loadingReady, {
-      kind: "load-ended",
-      query: { page: 2, pageSize: 10 },
-      outcome: { ok: true, data: { total: 11, reservations: [readyBook] } },
-    });
-    expect(loaded).toEqual({
-      state: "loaded",
-      shown: { page: 2, pageSize: 10, total: 11, reservations: [readyBook] },
-    });
-    expect(nextReady(loaded, { kind: "load-started" })).toEqual({
-      state: "loading",
-      shown: loaded.state === "loaded" ? loaded.shown : undefined,
-    });
-    const failed = nextReady(loaded, {
-      kind: "load-ended",
-      query: { page: 2, pageSize: 10 },
-      outcome: { ok: false, failure: { kind: "no-answer" } },
-    });
-    expect(failed.state).toBe("failed");
-    expect(nextReady(failed, { kind: "load-started" })).toEqual(loadingReady);
-  });
-});
-
-describe("the shape of the answers", () => {
-  test("the contract's examples are usable", () => {
-    expect(isPatronReservations({ reservations: [queued, ready] })).toBe(true);
-    expect(isPatronReservation(settingAside)).toBe(true);
-    expect(
-      isReadyReservationPage({ total: 1, reservations: [readyBook] }),
-    ).toBe(true);
-    expect(
-      isReadyReservationPage({
-        total: 0,
-        reservations: [{ ...readyBook, patron: null }],
-      }),
-    ).toBe(true);
-  });
-
-  test.each([
-    ["an unknown state", { ...queued, state: "suspended" }],
-    ["a place that is not whole", { ...queued, queuePosition: 1.5 }],
-    ["no date", { ...queued, reservedOn: null }],
-  ])("a reservation with %s is no usable answer", (_, data) => {
-    expect(isPatronReservation(data)).toBe(false);
-  });
-
-  test.each([
-    ["no total", { reservations: [] }],
-    [
-      "a patron without a name",
-      {
-        total: 1,
-        reservations: [
-          { ...readyBook, patron: { id: "1", cardNumber: null, mobile: null } },
-        ],
-      },
-    ],
-  ])("a page with %s is no usable answer", (_, data) => {
-    expect(isReadyReservationPage(data)).toBe(false);
   });
 });

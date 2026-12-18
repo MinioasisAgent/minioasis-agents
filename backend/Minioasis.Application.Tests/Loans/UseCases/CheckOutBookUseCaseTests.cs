@@ -1,6 +1,3 @@
-using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Loans.Errors;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Requests;
@@ -9,15 +6,14 @@ using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using System.Globalization;
 using Xunit;
 
@@ -38,7 +34,7 @@ public sealed class CheckOutBookUseCaseTests
     [Fact]
     public async Task Checks_out_the_book_and_returns_the_loan_with_the_dates_of_kohas_time_zone()
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var checkOut = new FakeCheckOutBookGateway(CheckedOut);
 
         var result = await ExecuteAsync(patrons, checkOut, new CheckOutBookRequest("42", "  MO-0001\t"));
@@ -58,25 +54,24 @@ public sealed class CheckOutBookUseCaseTests
     [InlineData("123456789012345678901234567890123")]
     public async Task Rule_007_1_refuses_an_invalid_barcode_without_calling_koha(string barcode)
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var checkOut = new FakeCheckOutBookGateway(CheckedOut);
 
         var result = await ExecuteAsync(patrons, checkOut, new CheckOutBookRequest("42", barcode));
 
         Assert.Same(LoanErrorDefinitions.InvalidBarcode, result.Error!.Definition);
-        Assert.Equal("loans.check_out", result.Error.Operation);
         Assert.Equal((0, 0), (patrons.Calls, checkOut.Calls));
     }
 
     [Fact]
     public async Task Refuses_a_body_without_a_barcode_string_without_calling_koha()
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var checkOut = new FakeCheckOutBookGateway(CheckedOut);
 
         var result = await ExecuteAsync(patrons, checkOut, new CheckOutBookRequest("42", Barcode: null));
 
-        Assert.Same(LoanErrorDefinitions.InvalidRequest, result.Error!.Definition);
+        Assert.Same(RequestErrorDefinitions.InvalidRequest, result.Error!.Definition);
         Assert.Equal((0, 0), (patrons.Calls, checkOut.Calls));
     }
 
@@ -88,7 +83,7 @@ public sealed class CheckOutBookUseCaseTests
     [InlineData("")]
     public async Task Refuses_an_invalid_patron_id_before_the_body_without_calling_koha(string id)
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron));
+        var patrons = new FakeGetPatronGateway(Patron);
         var checkOut = new FakeCheckOutBookGateway(CheckedOut);
 
         var result = await ExecuteAsync(patrons, checkOut, new CheckOutBookRequest(id, Barcode: null));
@@ -100,7 +95,7 @@ public sealed class CheckOutBookUseCaseTests
     [Fact]
     public async Task Rule_007_2_stops_with_patron_not_found_before_any_loan_request()
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound));
+        var patrons = new FakeGetPatronGateway((GetPatronResponse?)null);
         var checkOut = new FakeCheckOutBookGateway(CheckedOut);
 
         var result = await ExecuteAsync(patrons, checkOut, new CheckOutBookRequest("2147483647", "MO-0001"));
@@ -110,26 +105,11 @@ public sealed class CheckOutBookUseCaseTests
         Assert.Equal(0, checkOut.Calls);
     }
 
-    [Theory]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetPatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_007_10_a_failed_read_of_the_patron_checks_out_nothing(GetPatronOutcome outcome, string code)
-    {
-        var checkOut = new FakeCheckOutBookGateway(CheckedOut);
-
-        var result = await ExecuteAsync(new FakeGetPatronGateway(GetPatronGatewayResult.Failed(outcome)), checkOut, new CheckOutBookRequest("42", "MO-0001"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("loans.check_out", result.Error.Operation);
-        Assert.Equal(0, checkOut.Calls);
-    }
-
     [Fact]
     public async Task Reports_an_unknown_barcode_with_the_trimmed_barcode()
     {
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeGetPatronGateway(Patron),
             new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound)),
             new CheckOutBookRequest("42", " MO-9999 "));
 
@@ -146,18 +126,14 @@ public sealed class CheckOutBookUseCaseTests
     [InlineData(CheckOutBookOutcome.OnLoanToAnother, "loans.on_loan_to_another")]
     [InlineData(CheckOutBookOutcome.Reserved, "loans.reserved")]
     [InlineData(CheckOutBookOutcome.NotForLoan, "loans.not_for_loan")]
-    [InlineData(CheckOutBookOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(CheckOutBookOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(CheckOutBookOutcome.Unavailable, "koha.unavailable")]
     public async Task Rule_007_4_and_10_each_outcome_of_the_gateway_gives_its_error(CheckOutBookOutcome outcome, string code)
     {
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeGetPatronGateway(Patron),
             new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(outcome)),
             new CheckOutBookRequest("42", "MO-0001"));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("loans.check_out", result.Error.Operation);
         Assert.Empty(result.Error.Metadata);
     }
 
@@ -165,7 +141,7 @@ public sealed class CheckOutBookUseCaseTests
     public async Task Rule_007_4_a_refusal_for_another_reason_names_kohas_codes_joined_by_a_comma()
     {
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeGetPatronGateway(Patron),
             new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Refused(["AGE_RESTRICTION", "BIBLIO_ALREADY_ISSUED"])),
             new CheckOutBookRequest("42", "MO-0001"));
 
@@ -177,7 +153,7 @@ public sealed class CheckOutBookUseCaseTests
     public async Task Rule_007_6_a_refusal_without_reasons_leaves_the_reasons_to_the_message()
     {
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeGetPatronGateway(Patron),
             new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Refused([])),
             new CheckOutBookRequest("42", "MO-0001"));
 
@@ -196,7 +172,7 @@ public sealed class CheckOutBookUseCaseTests
         };
 
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(terminated)),
+            new FakeGetPatronGateway(terminated),
             checkOut,
             new CheckOutBookRequest("42", "MO-0001"),
             PatronStandings.Of(accounts: accounts));
@@ -215,7 +191,7 @@ public sealed class CheckOutBookUseCaseTests
         var checkOut = new FakeCheckOutBookGateway(CheckedOut);
 
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeGetPatronGateway(Patron),
             checkOut,
             new CheckOutBookRequest("42", "MO-0001"),
             PatronStandings.Of(balance, deposit));
@@ -235,7 +211,7 @@ public sealed class CheckOutBookUseCaseTests
     public async Task Rule_030_3_lends_to_a_patron_who_owes_less_than_the_deposit()
     {
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+            new FakeGetPatronGateway(Patron),
             new FakeCheckOutBookGateway(CheckedOut),
             new CheckOutBookRequest("42", "MO-0001"),
             PatronStandings.Of(49.99m, 50));
@@ -253,7 +229,7 @@ public sealed class CheckOutBookUseCaseTests
         var checkOut = new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.PatronExpired));
 
         var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(expired)),
+            new FakeGetPatronGateway(expired),
             checkOut,
             new CheckOutBookRequest("42", "MO-0001"),
             PatronStandings.Of(80m, 50));
@@ -267,15 +243,14 @@ public sealed class CheckOutBookUseCaseTests
         var checkOut = new FakeCheckOutBookGateway(CheckedOut);
         var accounts = new FakePatronAccountGateway();
         var standing = PatronStandings.Of(accounts: accounts);
-        accounts.Account = FinesGatewayResult<PatronAccount>.Failed(FinesGatewayOutcome.Unavailable);
+        accounts.Failures["account"] = KohaFailure.Unavailable();
 
-        var result = await ExecuteAsync(
-            new FakeGetPatronGateway(GetPatronGatewayResult.Found(Patron)),
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(
+            new FakeGetPatronGateway(Patron),
             checkOut,
             new CheckOutBookRequest("42", "MO-0001"),
-            standing);
+            standing));
 
-        Assert.Same(KohaErrorDefinitions.Unavailable, result.Error!.Definition);
         Assert.Equal(0, checkOut.Calls);
     }
 

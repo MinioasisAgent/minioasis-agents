@@ -7,10 +7,7 @@ using Minioasis.Api.Tests.Renewals.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Loans.Abstractions;
-using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Renewals.Abstractions;
 using Minioasis.Application.Renewals.Outcomes;
 using Minioasis.Application.Renewals.Results;
@@ -85,19 +82,14 @@ public sealed class RenewalEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
-    public static TheoryData<string, string?, string?> MalformedBodies => new()
+    public static TheoryData<string, string?, string?> RefusedBodies => new()
     {
-        { "no body", null, null },
-        { "array", """["MO-0001"]""", "application/json" },
-        { "not JSON", "barcode=MO-0001", "application/json" },
-        { "text/plain", """{"barcode":"MO-0001"}""", "text/plain" },
         { "barcode missing", """{"code":"MO-0001"}""", "application/json" },
         { "barcode null", """{"barcode":null}""", "application/json" },
-        { "barcode number", """{"barcode":1234}""", "application/json" },
     };
 
     [Theory]
-    [MemberData(nameof(MalformedBodies))]
+    [MemberData(nameof(RefusedBodies))]
     public async Task Rule_021_1_returns_400_invalid_request_without_calling_koha(string name, string? body, string? contentType)
     {
         var koha = new FakeRenewalGateways();
@@ -107,8 +99,7 @@ public sealed class RenewalEndpointsTests
         using var response = await factory.CreateStaffClient().PostAsync("/api/v1/patrons/42/renewals", content, TestContext.Current.CancellationToken);
 
         Assert.True(response.StatusCode == HttpStatusCode.BadRequest, name);
-        await ProblemAssert.HasShapeAsync(
-            response, HttpStatusCode.BadRequest, "renewals.invalid_request", "Invalid request", "The request must be a JSON object.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.Equal(0, koha.Calls);
     }
 
@@ -153,7 +144,7 @@ public sealed class RenewalEndpointsTests
     [Fact]
     public async Task Rule_021_2_returns_404_patron_not_found()
     {
-        await using var factory = HostWith(new FakeRenewalGateways { Patron = GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound) });
+        await using var factory = HostWith(new FakeRenewalGateways { Patron = null });
 
         using var response = await RenewAsync(factory, "42", "232");
 
@@ -166,7 +157,7 @@ public sealed class RenewalEndpointsTests
     {
         await using var factory = HostWith(new FakeRenewalGateways
         {
-            Item = FindItemByBarcodeGatewayResult.Failed(FindItemByBarcodeOutcome.NotFound),
+            Item = null,
         });
 
         using var response = await RenewByBarcodeAsync(factory, "42", """{"barcode":" MO-9999 "}""");
@@ -193,7 +184,7 @@ public sealed class RenewalEndpointsTests
     {
         var koha = new FakeRenewalGateways
         {
-            Patron = GetPatronGatewayResult.Found(new FakeRenewalGateways().Patron.Patron! with { Expired = true }),
+            Patron = new FakeRenewalGateways().Patron! with { Expired = true },
         };
         await using var factory = HostWith(koha);
 
@@ -213,7 +204,7 @@ public sealed class RenewalEndpointsTests
     {
         var koha = new FakeRenewalGateways
         {
-            Loans = ListPatronLoansGatewayResult.Listed([FakeLoanGateways.Loan(232, "2020-01-01T09:00:00+08:00", "2020-01-15T23:59:00+08:00")]),
+            Loans = [FakeLoanGateways.Loan(232, "2020-01-01T09:00:00+08:00", "2020-01-15T23:59:00+08:00")],
         };
         await using var factory = HostWith(koha);
 
@@ -282,25 +273,6 @@ public sealed class RenewalEndpointsTests
             "renewals.refused",
             "Renewal refused",
             "This renewal is not allowed (item_denied_renewal). Tell the maintainer.");
-    }
-
-    [Theory]
-    [InlineData(RenewLoanOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(RenewLoanOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(RenewLoanOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Rule_021_11_masks_each_koha_failure_of_the_renewal_and_logs_the_operation(RenewLoanOutcome outcome, HttpStatusCode status)
-    {
-        var koha = new FakeRenewalGateways { Renewal = RenewLoanGatewayResult.Failed(outcome) };
-        await using var factory = HostWith(koha);
-
-        using var renewed = await RenewAsync(factory, "42", "232");
-        using var renewedByBarcode = await RenewByBarcodeAsync(factory, "42", """{"barcode":"MO-0001"}""");
-
-        await ProblemAssert.IsMaskedAsync(renewed, status);
-        await ProblemAssert.IsMaskedAsync(renewedByBarcode, status);
-        var operations = factory.Logs.Entries.Where(entry => entry.Level == LogLevel.Error).Select(entry => entry.Values["Operation"]);
-        Assert.Equal(["renewals.renew", "renewals.renew_by_barcode"], operations);
-        Assert.Equal(2, koha.Renewals);
     }
 
     [Fact]

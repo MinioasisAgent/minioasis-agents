@@ -1,9 +1,13 @@
-using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Requests;
 using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.Loans.Requests;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Requests;
+using Minioasis.Application.Titles.UseCases;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Xunit;
@@ -11,12 +15,14 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 022 against the test Koha (TS-013): rules 2, 4, 5, 7, and 8. They run the use cases of
-/// Application with the Koha integration, as Api does, and skip themselves when the five MINIOASIS_TEST_KOHA_*
-/// variables are absent. They create patrons whose surname starts with CHECK022 in the patron type <c>FREE</c>, and
-/// the charges with <c>POST /patrons/{id}/account/debits</c>, because the test Koha has <c>finesMode</c> off; the
-/// clean-up pays what is left and deletes the patrons and the title. Koha's REST API ignores a due date sent with a
-/// checkout, so no check can make a late loan; the estimate's reads are checked one by one instead.
+/// The checks of brief 022, rules 2, 4, 5, and 8, and of brief 037, rules 2 to 5, against the test Koha (TS-013). They
+/// run the use cases of Application with the Koha integration, as Api does, and skip themselves when the five
+/// MINIOASIS_TEST_KOHA_* variables are absent. They create patrons whose surname starts with CHECK022 in the patron
+/// type <c>FREE</c>, and the charges with <c>POST /patrons/{id}/account/debits</c>; the clean-up returns the books,
+/// pays what is left, and deletes the patrons and the titles. Koha's REST API ignores a due date sent with a checkout,
+/// so no check can make a late loan, and the nightly job itself is not seen here (brief 037, part 4): the check of
+/// brief 037 adds the growing fine of a loan by hand, as the job would, and moves the use cases' clock past the due
+/// date.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class FinesTestKohaChecks
@@ -38,19 +44,21 @@ public sealed class FinesTestKohaChecks
         var titleId = await titles.CreateRecordAsync("""[{"245":{"ind1":"0","ind2":"0","subfields":[{"a":"CHECK022 Fines title"}]}}]""");
         var itemId = await titles.CreateItemAsync(titleId, "TEST");
         var patron = await CreatePatronAsync(client, patrons);
-        var manual = await AddDebitAsync(client, patron, "MANUAL", 3.5m);
-        var overdue = await AddDebitAsync(client, patron, "OVERDUE", 1.25m, itemId);
-        var enrolment = await AddDebitAsync(client, patron, "ACCOUNT", 3.5m);
+        var (manual, _) = await AddDebitAsync(client, patron, "MANUAL", 3.5m);
+        var (overdue, _) = await AddDebitAsync(client, patron, "OVERDUE", 1.25m, itemId);
+        var (enrolment, _) = await AddDebitAsync(client, patron, "ACCOUNT", 3.5m);
 
         var fines = await host.Resolve<GetPatronFinesUseCase>().ExecuteAsync(new GetPatronFinesRequest(Id(patron)), Cancellation);
         Assert.True(fines.IsSuccess, fines.Error?.Definition.Code);
-        Assert.Equal((8.25m, 0m), (fines.Value.Owed, fines.Value.UnappliedCredit));
-        Assert.Empty(fines.Value.LateBooks);
+        Assert.Equal((8.25m, 8.25m, 0m), (fines.Value.Owed, fines.Value.Payable, fines.Value.UnappliedCredit));
 
         var charges = await ChargesAsync(host, patron);
         Assert.Equal(3, charges.Value!.Total);
         Assert.Equal([Id(enrolment), Id(manual), Id(overdue)], charges.Value.Charges.Select(charge => charge.Id));
         Assert.Equal(["enrolment", "other", "overdue"], charges.Value.Charges.Select(charge => charge.Kind));
+
+        // Brief 037, rule 2: an overdue fine added by hand names no loan, so it is not still on loan and can be waived.
+        Assert.All(charges.Value.Charges, charge => Assert.False(charge.StillOnLoan));
         var book = charges.Value.Charges[2];
         Assert.Equal((Id(itemId), "CHECK022 Fines title"), (book.ItemId, book.Title));
         Assert.False(string.IsNullOrEmpty(book.Barcode));
@@ -88,7 +96,7 @@ public sealed class FinesTestKohaChecks
         await using var patrons = new TestKohaPatrons(client);
         var patron = await CreatePatronAsync(client, patrons);
         var other = await CreatePatronAsync(client, patrons);
-        var othersCharge = await AddDebitAsync(client, other, "MANUAL", 2m);
+        var (othersCharge, _) = await AddDebitAsync(client, other, "MANUAL", 2m);
         await AddDebitAsync(client, patron, "MANUAL", 1m);
         var paid = await PayAsync(host, patron, 1m);
         Assert.True(paid.IsSuccess, paid.Error?.Definition.Code);
@@ -107,22 +115,111 @@ public sealed class FinesTestKohaChecks
     }
 
     [Fact]
-    public async Task Rule_007_reads_the_fine_rules_the_grace_preference_and_365_days_of_closed_days()
+    public async Task Brief_037_rules_2_to_5_the_growing_fine_of_a_loan_is_still_on_loan_cannot_be_waived_makes_the_copy_lost_and_is_not_paid()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
-        var gateway = host.Resolve<IFineEstimateGateway>();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await using var titles = new TestKohaTitles(client);
+        await using var returns = new TestKohaReturns(client);
+        var titleId = await titles.CreateRecordAsync("""[{"245":{"ind1":"0","ind2":"0","subfields":[{"a":"CHECK037 Growing fine title"}]}}]""");
+        var itemId = await CreatePricedItemAsync(client, titleId, 10m);
+        var patron = await CreatePatronAsync(client, patrons);
+        returns.CheckedOut(itemId);
+        var (checkoutId, dueAt) = await LendAsync(client, patron, itemId);
 
-        var rules = await gateway.ReadFineRulesAsync("SPIKE", Cancellation);
-        var grace = await gateway.ReadFinesIncludeGracePeriodAsync(Cancellation);
-        var closed = await gateway.ListClosedDaysAsync(today.AddDays(-365), today, Cancellation);
+        // The growing fine as Koha's nightly job writes it: type OVERDUE, with the loan's checkout_id. Koha gives it the
+        // status UNRETURNED (Koha::Account::add_debit).
+        var (growing, status) = await AddDebitAsync(client, patron, "OVERDUE", 10m, itemId, checkoutId);
+        Assert.Equal("UNRETURNED", status);
+        var (manual, _) = await AddDebitAsync(client, patron, "MANUAL", 2.5m);
 
-        Assert.True(rules.IsRead, rules.Outcome.ToString());
-        Assert.True(rules.Value.Fine > 0, "The test Koha's patron type SPIKE should charge a fine (koha-config.md).");
-        Assert.True(grace.IsRead, grace.Outcome.ToString());
-        Assert.True(grace.Value, "The test Koha has FinesIncludeGracePeriod 1 (koha-config.md).");
-        Assert.True(closed.IsRead, closed.Outcome.ToString());
+        // Rule 2: the growing fine is still on loan and is owed, but not payable.
+        var charges = await ChargesAsync(host, patron);
+        Assert.Equal(
+            [(Id(growing), true), (Id(manual), false)],
+            charges.Value!.Charges.OrderBy(charge => int.Parse(charge.Id, CultureInfo.InvariantCulture)).Select(charge => (charge.Id, charge.StillOnLoan)));
+        var fines = await FinesAsync(host, patron);
+        Assert.Equal((12.5m, 2.5m), (fines.Value!.Owed, fines.Value.Payable));
+
+        // Rule 3: the waiver is refused before any write.
+        var waived = await WaiveAsync(host, patron, growing);
+        Assert.Equal("fines.book_not_returned", waived.Error?.Definition.Code);
+        Assert.Equal(0, CreditWrites(host));
+
+        // Rule 4: once the loan is overdue, the copy counts as lost, because the fine has reached the copy's price.
+        var later = new LaterTimeProvider(dueAt.AddDays(1) - DateTimeOffset.UtcNow);
+        var loans = await host.Create<ListPatronLoansUseCase>(later)
+            .ExecuteAsync(new ListPatronLoansRequest(Id(patron)), Cancellation);
+        Assert.True(loans.IsSuccess, loans.Error?.Definition.Code);
+        var loan = Assert.Single(loans.Value.Loans);
+        Assert.Equal((true, true), (loan.Overdue, loan.Lost));
+        var title = await host.Create<GetTitleUseCase>(later).ExecuteAsync(new GetTitleRequest(titleId), Cancellation);
+        Assert.True(title.IsSuccess, title.Error?.Definition.Code);
+        Assert.Equal(["checked_out", "lost"], Assert.Single(title.Value.Copies).Status);
+
+        // Rule 5: the payment takes the ordinary charge only, and the growing fine stays owed.
+        var changed = await PayAsync(host, patron, 12.5m);
+        Assert.Equal("fines.amount_changed", changed.Error?.Definition.Code);
+        Assert.Equal("2.50", changed.Error!.Metadata["amount"]);
+        var paid = await PayAsync(host, patron, 2.5m);
+        Assert.True(paid.IsSuccess, paid.Error?.Definition.Code);
+        var after = await ChargesAsync(host, patron);
+        Assert.Equal(
+            [(Id(growing), 10m), (Id(manual), 0m)],
+            after.Value!.Charges.OrderBy(charge => int.Parse(charge.Id, CultureInfo.InvariantCulture)).Select(charge => (charge.Id, charge.Owed)));
+        fines = await FinesAsync(host, patron);
+        Assert.Equal((10m, 0m, 0m), (fines.Value!.Owed, fines.Value.Payable, fines.Value.UnappliedCredit));
+        var repeated = await PayAsync(host, patron, 2.5m);
+        Assert.Equal("fines.nothing_owed", repeated.Error?.Definition.Code);
+        Assert.Equal(1, CreditWrites(host));
+    }
+
+    /// <summary>A clock that runs ahead of the real one by <paramref name="ahead"/>.</summary>
+    private sealed class LaterTimeProvider(TimeSpan ahead) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + ahead;
+    }
+
+    private static int CreditWrites(TestKohaHost host) => host.Api.Exchanges.Count(exchange =>
+        exchange.Method == HttpMethod.Post && exchange.Uri.AbsolutePath.EndsWith("/account/credits", StringComparison.Ordinal));
+
+    private static Task<ApplicationResult<Application.Fines.Responses.PatronFinesResponse>> FinesAsync(TestKohaHost host, int patron) =>
+        host.Resolve<GetPatronFinesUseCase>().ExecuteAsync(new GetPatronFinesRequest(Id(patron)), Cancellation);
+
+    /// <summary>Creates an item of the title with a replacement price, without the application, and returns its number.</summary>
+    private static async Task<int> CreatePricedItemAsync(HttpClient client, string titleId, decimal price)
+    {
+        using var response = await client.PostAsJsonAsync(
+            $"biblios/{titleId}/items",
+            new
+            {
+                external_id = TestKohaTitles.UniqueBarcode(),
+                home_library_id = TestKohaHost.LibraryId,
+                holding_library_id = TestKohaHost.LibraryId,
+                item_type_id = "TEST",
+                replacement_price = price,
+            },
+            Cancellation);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("item_id").GetInt32();
+    }
+
+    /// <summary>Lends the item with <c>addCheckout</c> of the official contract, and returns the loan's number and due date-time.</summary>
+    private static async Task<(int CheckoutId, DateTimeOffset DueAt)> LendAsync(HttpClient client, int patron, int itemId)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "checkouts")
+        {
+            Content = JsonContent.Create(new { item_id = itemId, patron_id = patron, library_id = TestKohaHost.LibraryId }),
+        };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        using var response = await client.SendAsync(request, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var checkout = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        return (
+            checkout.GetProperty("checkout_id").GetInt32(),
+            DateTimeOffset.Parse(checkout.GetProperty("due_date").GetString()!, CultureInfo.InvariantCulture));
     }
 
     private static string Id(int value) => value.ToString(CultureInfo.InvariantCulture);
@@ -154,8 +251,17 @@ public sealed class FinesTestKohaChecks
         return patronId;
     }
 
-    /// <summary>Adds a charge without the application. A second apart, so that Koha's dates order them.</summary>
-    private static async Task<int> AddDebitAsync(HttpClient client, int patron, string type, decimal amount, int? itemId = null)
+    /// <summary>
+    /// Adds a charge without the application, and returns its number and Koha's status of it. A second apart, so that
+    /// Koha's dates order them.
+    /// </summary>
+    private static async Task<(int Id, string? Status)> AddDebitAsync(
+        HttpClient client,
+        int patron,
+        string type,
+        decimal amount,
+        int? itemId = null,
+        int? checkoutId = null)
     {
         await Task.Delay(TimeSpan.FromSeconds(1.1), Cancellation);
         using var response = await client.PostAsJsonAsync(
@@ -166,9 +272,13 @@ public sealed class FinesTestKohaChecks
                 ["amount"] = amount,
                 ["library_id"] = TestKohaHost.LibraryId,
                 ["item_id"] = itemId,
+                ["checkout_id"] = checkoutId,
             }.Where(pair => pair.Value is not null).ToDictionary(),
             Cancellation);
         Assert.True(response.IsSuccessStatusCode, $"Koha answered {(int)response.StatusCode} to the debit.");
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("account_line_id").GetInt32();
+        var debit = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        return (
+            debit.GetProperty("account_line_id").GetInt32(),
+            debit.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String ? status.GetString() : null);
     }
 }

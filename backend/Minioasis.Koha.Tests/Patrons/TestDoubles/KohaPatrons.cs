@@ -1,6 +1,5 @@
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json;
@@ -16,35 +15,35 @@ internal static class KohaPatrons
     /// <summary>A request in which every field, optional ones included, is valid.</summary>
     public static AddPatronRequest Valid() => new()
     {
-        FirstName = SubmittedField.Of("Mei Ling"),
-        LastName = SubmittedField.Of("Tan"),
-        ChineseName = SubmittedField.Of("陈美玲"),
-        PatronTypeId = SubmittedField.Of("M3"),
-        Gender = SubmittedField.Of("female"),
-        Ic = SubmittedField.Of("900101-01-1234"),
-        Mobile = SubmittedField.Of("012-345 6789"),
-        Email = SubmittedField.Of("meiling@example.com"),
-        AddressLine1 = SubmittedField.Of("12 Jalan Example"),
-        AddressLine2 = SubmittedField.Of("Taman Example"),
-        City = SubmittedField.Of("Kuala Lumpur"),
-        State = SubmittedField.Of("Wilayah Persekutuan"),
-        Postcode = SubmittedField.Of("50000"),
-        Country = SubmittedField.Of("Malaysia"),
-        Note = SubmittedField.Of("Prefers a phone call."),
+        FirstName = "Mei Ling",
+        LastName = "Tan",
+        ChineseName = "陈美玲",
+        PatronTypeId = "M3",
+        Gender = "female",
+        Ic = "900101-01-1234",
+        Mobile = "012-345 6789",
+        Email = "meiling@example.com",
+        AddressLine1 = "12 Jalan Example",
+        AddressLine2 = "Taman Example",
+        City = "Kuala Lumpur",
+        State = "Wilayah Persekutuan",
+        Postcode = "50000",
+        Country = "Malaysia",
+        Note = "Prefers a phone call.",
     };
 
     /// <summary>A valid request without any of the optional fields.</summary>
     public static AddPatronRequest RequiredOnly() => Valid() with
     {
-        ChineseName = SubmittedField.Absent,
-        Email = SubmittedField.Absent,
-        AddressLine1 = SubmittedField.Absent,
-        AddressLine2 = SubmittedField.Absent,
-        City = SubmittedField.Absent,
-        State = SubmittedField.Absent,
-        Postcode = SubmittedField.Absent,
-        Country = SubmittedField.Absent,
-        Note = SubmittedField.Absent,
+        ChineseName = null,
+        Email = null,
+        AddressLine1 = null,
+        AddressLine2 = null,
+        City = null,
+        State = null,
+        Postcode = null,
+        Country = null,
+        Note = null,
     };
 
     public static NewPatron NewPatron(AddPatronRequest? request = null)
@@ -147,21 +146,21 @@ internal static class KohaPatrons
     /// </summary>
     public static AddPatronRequest Distinctive() => new()
     {
-        FirstName = SubmittedField.Of("Zqx18FirstName"),
-        LastName = SubmittedField.Of("Zqx18LastName"),
-        ChineseName = SubmittedField.Of("Zqx18陈美玲"),
-        PatronTypeId = SubmittedField.Of("M3"),
-        Gender = SubmittedField.Of("female"),
-        Ic = SubmittedField.Of("Zqx18-Ic-907315"),
-        Mobile = SubmittedField.Of("Zqx18 Mobile 6127"),
-        Email = SubmittedField.Of("zqx18.email@zqx18.example"),
-        AddressLine1 = SubmittedField.Of("Zqx18 Address One"),
-        AddressLine2 = SubmittedField.Of("Zqx18 Address Two"),
-        City = SubmittedField.Of("Zqx18City"),
-        State = SubmittedField.Of("Zqx18State"),
-        Postcode = SubmittedField.Of("Zqx18Postcode"),
-        Country = SubmittedField.Of("Zqx18Country"),
-        Note = SubmittedField.Of("Zqx18 Note"),
+        FirstName = "Zqx18FirstName",
+        LastName = "Zqx18LastName",
+        ChineseName = "Zqx18陈美玲",
+        PatronTypeId = "M3",
+        Gender = "female",
+        Ic = "Zqx18-Ic-907315",
+        Mobile = "Zqx18 Mobile 6127",
+        Email = "zqx18.email@zqx18.example",
+        AddressLine1 = "Zqx18 Address One",
+        AddressLine2 = "Zqx18 Address Two",
+        City = "Zqx18City",
+        State = "Zqx18State",
+        Postcode = "Zqx18Postcode",
+        Country = "Zqx18Country",
+        Note = "Zqx18 Note",
     };
 
     /// <summary>Every value of <see cref="Distinctive"/> and of <see cref="DistinctivePatron"/> that a log must not hold.</summary>

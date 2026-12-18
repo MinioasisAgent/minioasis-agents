@@ -42,9 +42,6 @@ public static class KohaServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddKohaIntegration(this IServiceCollection services, IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
-
         services.AddOptions<KohaOptions>()
             .Configure(options =>
             {
@@ -58,6 +55,7 @@ public static class KohaServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<KohaAccessTokenProvider>();
+        services.AddTransient<KohaFailureHandler>();
         services.AddTransient<KohaDeadlineHandler>();
         services.AddTransient<KohaBearerHandler>();
         services.AddTransient<KohaCharsetCorrectionHandler>();
@@ -72,6 +70,7 @@ public static class KohaServiceCollectionExtensions
 
         services.AddHttpClient(KohaClientNames.Api)
             .ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler)
+            .AddHttpMessageHandler<KohaFailureHandler>()
             .AddHttpMessageHandler<KohaDeadlineHandler>()
             .AddHttpMessageHandler<KohaBearerHandler>()
             .AddHttpMessageHandler<KohaCharsetCorrectionHandler>();
@@ -116,7 +115,6 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IRenameCatalogueEntryGateway, KohaRenameCatalogueEntryAdapter>();
         services.AddScoped<IFindCatalogueEntryUseGateway, KohaCatalogueEntryUseAdapter>();
         services.AddScoped<IPatronAccountGateway, KohaPatronAccountAdapter>();
-        services.AddScoped<IFineEstimateGateway, KohaFineEstimateAdapter>();
         services.AddScoped<IListPatronReservationsGateway, KohaListPatronReservationsAdapter>();
         services.AddScoped<IPlaceReservationGateway, KohaPlaceReservationAdapter>();
         services.AddScoped<ICancelReservationGateway, KohaCancelReservationAdapter>();

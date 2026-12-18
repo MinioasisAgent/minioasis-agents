@@ -53,7 +53,6 @@ public sealed class DeleteTitleCoverUseCaseTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal(DeleteTitleCoverUseCase.Operation, result.Error.Operation);
         Assert.Equal(["delete standard 42"], gateway.Calls);
     }
 

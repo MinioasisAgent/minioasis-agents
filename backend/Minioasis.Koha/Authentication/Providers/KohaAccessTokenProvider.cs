@@ -25,8 +25,6 @@ internal sealed partial class KohaAccessTokenProvider(
     TimeProvider timeProvider,
     ILogger<KohaAccessTokenProvider> logger)
 {
-    private const int MaximumLoggedErrorLength = 64;
-
     private static readonly TimeSpan RenewalMargin = TimeSpan.FromSeconds(60);
 
     private readonly Lock gate = new();
@@ -129,7 +127,7 @@ internal sealed partial class KohaAccessTokenProvider(
     private static string? LoggableError(KohaServiceException exception)
     {
         var error = exception is KohaServiceException<Error> typed ? typed.Result.Error1 : ReadError(exception.Response);
-        return error is { Length: > 0 and <= MaximumLoggedErrorLength } && error.All(IsErrorCodeCharacter)
+        return error is { Length: > 0 and <= 64 } && error.All(IsErrorCodeCharacter)
             ? error
             : null;
     }

@@ -10,11 +10,10 @@ using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Requests;
+using Minioasis.Application.Shared.Errors;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -60,9 +59,8 @@ public sealed class DepositTestKohaChecks
         await EnsureDepositTypeAsync(host, client);
         var listed = await host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
 
-        Assert.True(listed.IsListed, listed.Outcome.ToString());
-        Assert.Equal(Deposit, Assert.Single(listed.Entries, category => category.Code == DepositType).Deposit);
-        Assert.Null(Assert.Single(listed.Entries, category => category.Code == Free).Deposit);
+        Assert.Equal(Deposit, Assert.Single(listed, category => category.Code == DepositType).Deposit);
+        Assert.Null(Assert.Single(listed, category => category.Code == Free).Deposit);
         Assert.Equal(Deposit, (await CategoryAsync(client, DepositType)).GetProperty("no_issues_charge").GetInt32());
     }
 
@@ -80,9 +78,8 @@ public sealed class DepositTestKohaChecks
 
         // The account read: balance, and what each outstanding charge still owes.
         var account = await host.Resolve<IPatronAccountGateway>().ReadAccountAsync(Id(patron), Cancellation).WaitAsync(CheckLimit, Cancellation);
-        Assert.True(account.IsRead, account.Outcome.ToString());
-        Assert.Equal((50m, 50m), (account.Value.Balance, account.Value.Owed));
-        Assert.Equal(50m, account.Value.OwedCharges[charge]);
+        Assert.Equal((50m, 50m), (account.Balance, account.Owed));
+        Assert.Equal(50m, account.OwedCharges.Single(owed => owed.Id == charge).Owed);
 
         // The status on the record and on the list (account_balance embedded with the attributes).
         var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
@@ -115,10 +112,9 @@ public sealed class DepositTestKohaChecks
         var stored = (await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation)).Value!.Deferrals!.Single();
 
         var undone = await host.Resolve<UndeferChargeUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
-        var goneAgain = await host.Resolve<IPatronMarkGateway>().RemoveDeferralAsync(Id(patron), stored, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        await host.Resolve<IPatronMarkGateway>().RemoveDeferralAsync(Id(patron), stored, Cancellation).WaitAsync(CheckLimit, Cancellation);
 
         Assert.True(undone.IsSuccess, undone.Error?.Definition.Code);
-        Assert.Equal(PatronMarkOutcome.Done, goneAgain);
         Assert.Empty(AttributeValues(await patrons.GetAsync(patron), "DEFERRED"));
     }
 
@@ -147,10 +143,10 @@ public sealed class DepositTestKohaChecks
         Assert.Equal(0m, await patrons.BalanceAsync(patron));
         var repeated = await terminate.ExecuteAsync(new TerminatePatronRequest(id, "deposit_withdrawn", 0m), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal("patrons.terminated", repeated.Error?.Definition.Code);
-        var secondMark = await host.Resolve<IPatronMarkGateway>()
+        var secondMark = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IPatronMarkGateway>()
             .AddTerminationAsync(Id(patron), Today, TerminationReason.RulesBroken, Cancellation)
-            .WaitAsync(CheckLimit, Cancellation);
-        Assert.Equal(PatronMarkOutcome.InvalidResponse, secondMark);
+            .WaitAsync(CheckLimit, Cancellation));
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, secondMark.Failure);
 
         var record = await host.Resolve<GetPatronUseCase>().ExecuteAsync(new GetPatronRequest(id), Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.Equal(new PatronStatus(PatronState.Terminated, null, 0m, Deposit, Today, TerminationReason.DepositWithdrawn), record.Value!.Status);
@@ -160,7 +156,7 @@ public sealed class DepositTestKohaChecks
         Assert.Equal("patrons.terminated", loan.Error?.Definition.Code);
 
         // Brief 028's edit sends back every stored attribute, so the marks of brief 030 survive it.
-        Assert.Equal(PatronMarkOutcome.Done, await host.Resolve<IPatronMarkGateway>().AddDeferralAsync(Id(patron), Charge(charge), Cancellation));
+        await host.Resolve<IPatronMarkGateway>().AddDeferralAsync(Id(patron), Charge(charge), Cancellation);
         var edited = await host.Resolve<UpdatePatronUseCase>()
             .ExecuteAsync(new UpdatePatronRequest(id, Edit(surname)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
@@ -183,8 +179,9 @@ public sealed class DepositTestKohaChecks
         Assert.True(rejoined.IsSuccess, rejoined.Error?.Definition.Code);
         Assert.Null(rejoined.Value.StoppedAt);
         var membership = await host.Resolve<IMembershipGateway>().ReadMembershipAsync(Id(patron), Cancellation).WaitAsync(CheckLimit, Cancellation);
-        Assert.False(membership.Value!.IsTerminated);
-        Assert.Equal(option.End, membership.Value.ExpiryDate);
+        Assert.NotNull(membership);
+        Assert.False(membership.IsTerminated);
+        Assert.Equal(option.End, membership.ExpiryDate);
         Assert.Empty(AttributeValues(await patrons.GetAsync(patron), "TERMINATED"));
     }
 
@@ -225,13 +222,12 @@ public sealed class DepositTestKohaChecks
         }
 
         Assert.True(NewPatronType.TryCreate(
-            new AddPatronTypeRequest("Deposit check (brief 030)", "3", "0", "12", "21", "2", "14", "0.5", "5", "3", Deposit.ToString(CultureInfo.InvariantCulture)),
+            new AddPatronTypeRequest("Deposit check (brief 030)", 3, 0, 12, 21, 2, 14, 0.5m, 5, 3, Deposit),
             out var patronType,
             out _));
-        var outcome = await host.Resolve<IAddPatronCategoryGateway>()
+        await host.Resolve<IAddPatronCategoryGateway>()
             .AddPatronCategoryAsync(DepositType, patronType, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
-        Assert.Equal(PatronTypeWriteOutcome.Written, outcome);
     }
 
     private static async Task<JsonElement> CategoryAsync(HttpClient client, string code)
@@ -286,12 +282,12 @@ public sealed class DepositTestKohaChecks
     /// <summary>An edit of brief 009 that keeps the type and changes the first name.</summary>
     private static AddPatronRequest Edit(string surname) => new()
     {
-        FirstName = SubmittedField.Of("Edited"),
-        LastName = SubmittedField.Of(surname),
-        PatronTypeId = SubmittedField.Of(DepositType),
-        Gender = SubmittedField.Of("female"),
-        Ic = SubmittedField.Of($"E{surname}"),
-        Mobile = SubmittedField.Of("012-345 6789"),
+        FirstName = "Edited",
+        LastName = surname,
+        PatronTypeId = DepositType,
+        Gender = "female",
+        Ic = $"E{surname}",
+        Mobile = "012-345 6789",
     };
 
     private static List<string?> AttributeValues(JsonElement patron, string type) =>

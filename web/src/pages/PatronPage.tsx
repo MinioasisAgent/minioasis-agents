@@ -8,6 +8,7 @@ import {
 import { useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -276,14 +277,7 @@ function PatronView({
 
   let facts: ReactNode;
   if (record.kind === "failed") {
-    facts = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={record.failure} />
-        <Button variant="outline" onClick={tryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
+    facts = <LoadFailure failure={record.failure} onTryAgain={tryAgain} />;
   } else if (record.kind === "empty") {
     facts = (
       <Alert>

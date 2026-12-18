@@ -1,8 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using Xunit;
@@ -26,14 +25,13 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
         Assert.Equal(
             [
                 new PatronCategory("SPIKE", "Spike", 30m, IsStaff: false, MembershipMonths: 12),
                 new PatronCategory("TEST", "Test staff", 0m, IsStaff: true, MembershipMonths: 99),
                 new PatronCategory("M3", "Patron 3", 12.5m, IsStaff: false),
             ],
-            result.Entries);
+            result);
     }
 
     [Theory]
@@ -62,8 +60,7 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
-        Assert.Equal(expected, Assert.Single(result.Entries).MembershipMonths);
+        Assert.Equal(expected, Assert.Single(result).MembershipMonths);
     }
 
     [Fact]
@@ -80,13 +77,12 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
         Assert.Equal(
             [
                 new PatronCategory("A", "Odd", 5m, IsStaff: false, MembershipMonths: null),
                 new PatronCategory("B", "Gold", 30m, IsStaff: false, MembershipMonths: 12),
             ],
-            result.Entries);
+            result);
     }
 
     /// <summary>
@@ -129,10 +125,9 @@ public sealed class KohaListPatronCategoriesAdapterTests
         var result = await ListAsync(host);
 
         Assert.True(json.Length > 3 * Block, $"The answer has only {json.Length} characters.");
-        Assert.True(result.IsListed, $"{odd} {place}: {result.Outcome}.");
-        Assert.Equal(Count, result.Entries.Count);
-        Assert.Null(result.Entries[oddIndex].MembershipMonths);
-        Assert.All(result.Entries.Where((_, index) => index != oddIndex), entry => Assert.Equal(12, entry.MembershipMonths));
+        Assert.Equal(Count, result.Count);
+        Assert.Null(result[oddIndex].MembershipMonths);
+        Assert.All(result.Where((_, index) => index != oddIndex), entry => Assert.Equal(12, entry.MembershipMonths));
     }
 
     [Fact]
@@ -144,9 +139,8 @@ public sealed class KohaListPatronCategoriesAdapterTests
         var result = await ListAsync(host);
 
         Assert.True(json.Length > Block);
-        Assert.True(result.IsListed, $"{result.Outcome}.");
-        Assert.Null(result.Entries[0].MembershipMonths);
-        Assert.Equal(12, result.Entries[16].MembershipMonths);
+        Assert.Null(result[0].MembershipMonths);
+        Assert.Equal(12, result[16].MembershipMonths);
     }
 
     [Fact]
@@ -162,9 +156,8 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed, $"{result.Outcome}.");
-        Assert.Equal(120, result.Entries.Count);
-        Assert.All(result.Entries.Select((entry, index) => (entry, index)), pair =>
+        Assert.Equal(120, result.Count);
+        Assert.All(result.Select((entry, index) => (entry, index)), pair =>
             Assert.Equal(pair.index % 2 == 0 ? 12 : null, pair.entry.MembershipMonths));
     }
 
@@ -177,9 +170,9 @@ public sealed class KohaListPatronCategoriesAdapterTests
             HttpStatusCode.OK,
             $$"""[{"patron_category_id":"A","category_type":"A","enrolment_fee":{{fee}},"enrolment_period":"x"}]""")));
 
-        var result = await ListAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host));
 
-        Assert.Equal(ListOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Theory]
@@ -195,8 +188,7 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
-        Assert.Equal(expected, Assert.Single(result.Entries).Deposit);
+        Assert.Equal(expected, Assert.Single(result).Deposit);
     }
 
     [Theory]
@@ -208,9 +200,9 @@ public sealed class KohaListPatronCategoriesAdapterTests
             HttpStatusCode.OK,
             $$"""[{"patron_category_id":"A","category_type":"A","no_issues_charge":{{limit}}}]""")));
 
-        var result = await ListAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host));
 
-        Assert.Equal(ListOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Fact]
@@ -222,8 +214,7 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
-        Assert.Null(Assert.Single(result.Entries).MembershipMonths);
+        Assert.Null(Assert.Single(result).MembershipMonths);
     }
 
     [Fact]
@@ -246,8 +237,7 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
-        Assert.Empty(result.Entries);
+        Assert.Empty(result);
     }
 
     [Theory]
@@ -260,8 +250,7 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
-        Assert.Equal(0m, Assert.Single(result.Entries).EnrolmentFee);
+        Assert.Equal(0m, Assert.Single(result).EnrolmentFee);
     }
 
     [Theory]
@@ -274,44 +263,37 @@ public sealed class KohaListPatronCategoriesAdapterTests
 
         var result = await ListAsync(host);
 
-        Assert.True(result.IsListed);
-        Assert.Equal(expected, Assert.Single(result.Entries).Name);
+        Assert.Equal(expected, Assert.Single(result).Name);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> KohaAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> KohaAnswers => new()
     {
-        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), ListOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), ListOutcome.Unavailable },
-        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), ListOutcome.Unavailable },
-        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), ListOutcome.Unavailable },
-        { "301", () => KohaResponses.Redirect(), ListOutcome.InvalidResponse },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[]}"""), ListOutcome.InvalidResponse },
-        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found","error_code":"not_found"}"""), ListOutcome.InvalidResponse },
-        { "404 HTML", () => KohaResponses.Json(HttpStatusCode.NotFound, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
-        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), ListOutcome.InvalidResponse },
-        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_category_id":"A","category_type":"A"}"""), ListOutcome.InvalidResponse },
-        { "200 null", () => KohaResponses.Json(HttpStatusCode.OK, "null"), ListOutcome.InvalidResponse },
-        { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
-        { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), ListOutcome.InvalidResponse },
-        { "entry without code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"name":"A","category_type":"A"}]"""), ListOutcome.InvalidResponse },
-        { "entry with code null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":null,"category_type":"A"}]"""), ListOutcome.InvalidResponse },
-        { "entry with empty code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"","category_type":"A"}]"""), ListOutcome.InvalidResponse },
-        { "entry with code number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":5,"category_type":"A"}]"""), ListOutcome.InvalidResponse },
-        { "fee -1", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":-1}]"""), ListOutcome.InvalidResponse },
-        { "fee x", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":"x"}]"""), ListOutcome.InvalidResponse },
-        { "fee string 30", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":"30"}]"""), ListOutcome.InvalidResponse },
-        { "fee beyond decimal", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":1e300}]"""), ListOutcome.InvalidResponse },
-        { "category_type missing", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A"}]"""), ListOutcome.InvalidResponse },
-        { "category_type null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":null}]"""), ListOutcome.InvalidResponse },
-        { "category_type number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":1}]"""), ListOutcome.InvalidResponse },
-        { "code with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A\ud800","category_type":"A"}]"""), ListOutcome.InvalidResponse },
-        { "name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"\udc00","category_type":"A"}]"""), ListOutcome.InvalidResponse },
-        { "property name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","n\ud800ame":"x"}]"""), ListOutcome.InvalidResponse },
-        { "name with invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"Ad#ult","category_type":"A"}]""", "#"), ListOutcome.InvalidResponse },
-        { "500 that cannot be read", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"\ud800","e\ud800rror_code":"x"}"""), ListOutcome.Unavailable },
-        { "400 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.BadRequest, """{"error":"#","error_code":"#"}""", "#"), ListOutcome.InvalidResponse },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), "koha.unavailable" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[]}"""), "koha.invalid_response" },
+        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found","error_code":"not_found"}"""), "koha.invalid_response" },
+        { "404 HTML", () => KohaResponses.Json(HttpStatusCode.NotFound, "<html></html>", "text/html"), "koha.invalid_response" },
+        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, """{"patron_category_id":"A","category_type":"A"}"""), "koha.invalid_response" },
+        { "200 null", () => KohaResponses.Json(HttpStatusCode.OK, "null"), "koha.invalid_response" },
+        { "200 unreadable", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), "koha.invalid_response" },
+        { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), "koha.invalid_response" },
+        { "entry without code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"name":"A","category_type":"A"}]"""), "koha.invalid_response" },
+        { "entry with code null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":null,"category_type":"A"}]"""), "koha.invalid_response" },
+        { "entry with empty code", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"","category_type":"A"}]"""), "koha.invalid_response" },
+        { "entry with code number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":5,"category_type":"A"}]"""), "koha.invalid_response" },
+        { "fee -1", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":-1}]"""), "koha.invalid_response" },
+        { "fee x", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":"x"}]"""), "koha.invalid_response" },
+        { "fee string 30", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":"30"}]"""), "koha.invalid_response" },
+        { "fee beyond decimal", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","enrolment_fee":1e300}]"""), "koha.invalid_response" },
+        { "category_type missing", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A"}]"""), "koha.invalid_response" },
+        { "category_type null", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":null}]"""), "koha.invalid_response" },
+        { "category_type number", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":1}]"""), "koha.invalid_response" },
+        { "code with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A\ud800","category_type":"A"}]"""), "koha.invalid_response" },
+        { "name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"\udc00","category_type":"A"}]"""), "koha.invalid_response" },
+        { "property name with unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"A","category_type":"A","n\ud800ame":"x"}]"""), "koha.invalid_response" },
+        { "name with invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"patron_category_id":"A","name":"Ad#ult","category_type":"A"}]""", "#"), "koha.invalid_response" },
+        { "500 that cannot be read", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"\ud800","e\ud800rror_code":"x"}"""), "koha.unavailable" },
+        { "400 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.BadRequest, """{"error":"#","error_code":"#"}""", "#"), "koha.invalid_response" },
     };
 
     [Theory]
@@ -319,89 +301,21 @@ public sealed class KohaListPatronCategoriesAdapterTests
     public async Task Behavior_003_15_translates_each_failure_answer_of_koha(
         string name,
         Func<HttpResponseMessage> answer,
-        ListOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await ListAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host));
 
-        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-    }
-
-    [Fact]
-    public async Task Behavior_003_15_reports_a_connection_failure_as_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        var result = await ListAsync(host);
-
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Reports_a_response_that_is_cut_off_as_unavailable()
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.CutOff(HttpStatusCode.OK, """[{"patron_category_id":""")));
-
-        var result = await ListAsync(host);
-
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Behavior_003_15_reports_the_deadline_expiring_as_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaResponses.Json(HttpStatusCode.OK, "[]");
-        });
-
-        var pending = host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Reports_a_failure_to_get_a_token_as_authentication_failure()
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        var result = await ListAsync(host);
-
-        Assert.Equal(ListOutcome.AuthenticationFailed, result.Outcome);
-        Assert.Empty(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Lets_the_callers_cancellation_travel_up_and_logs_no_failure()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaResponses.Json(HttpStatusCode.OK, "[]");
-        });
-        using var caller = new CancellationTokenSource();
-
-        var pending = host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(caller.Token);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        await caller.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<ListGatewayResult<PatronCategory>> ListAsync(KohaTestHost host) =>
+    private static Task<IReadOnlyList<PatronCategory>> ListAsync(KohaTestHost host) =>
         host.Resolve<IListPatronCategoriesGateway>()
             .ListPatronCategoriesAsync(TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

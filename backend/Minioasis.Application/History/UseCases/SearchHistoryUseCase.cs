@@ -47,18 +47,19 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         SearchHistoryRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (request.IsMalformed
+        if (request.Events is null
+            || request.Order is null
+            || request.Page is not { } pageNumber
+            || request.PageSize is not { } pageSize
             || !TryReadEvents(request.Events, out var events)
             || !Orders.TryGetValue(request.Order, out var order)
             || !TryReadDate(request.From, out var from)
             || !TryReadDate(request.To, out var to))
         {
-            return Failure(HistoryErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
             return Failure(HistoryErrorDefinitions.InvalidPage);
         }
@@ -69,45 +70,28 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         }
 
         var log = await gateway.ReadLogAsync(new HistoryQuery(events, order, Since(from), Before(to)), page, cancellationToken);
-        if (!log.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(log.Outcome));
-        }
-
-        var entries = log.Events;
+        var entries = log.Entries;
         var copies = await ReadAsync(
             entries.Where(entry => entry.Kind != HistoryEventKind.CopyRemoved).Select(entry => entry.CopyNumber),
             gateway.ReadCopiesAsync,
             copy => copy.Number,
             cancellationToken);
-        if (copies.Error is not null)
-        {
-            return Failure(copies.Error);
-        }
 
         var titles = await ReadAsync(
-            entries.Select(entry => TitleNumberOf(entry, copies.Found)),
+            entries.Select(entry => TitleNumberOf(entry, copies)),
             gateway.ReadTitlesAsync,
             title => title.Number,
             cancellationToken);
-        if (titles.Error is not null)
-        {
-            return Failure(titles.Error);
-        }
 
         var patrons = await ReadAsync(
             entries.Select(entry => entry.PatronNumber),
             gateway.ReadPatronsAsync,
             patron => patron.Number,
             cancellationToken);
-        if (patrons.Error is not null)
-        {
-            return Failure(patrons.Error);
-        }
 
         return ApplicationResult<HistoryPageResponse>.Success(new HistoryPageResponse(
             log.Total,
-            [.. entries.Select(entry => ToResponse(entry, copies.Found, titles.Found, patrons.Found))]));
+            [.. entries.Select(entry => ToResponse(entry, copies, titles, patrons))]));
     }
 
     /// <summary>
@@ -115,7 +99,7 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
     /// values of <c>events</c>. The chosen events are each taken once (rule 1), in the order of
     /// <see cref="HistoryEventFilter"/>; none chooses every event.
     /// </summary>
-    private static bool TryReadEvents(IReadOnlyList<string> texts, out IReadOnlyList<HistoryEventFilter> events)
+    private static bool TryReadEvents(IReadOnlyList<string?> texts, out IReadOnlyList<HistoryEventFilter> events)
     {
         events = [];
         if (texts.Count > MaximumEvents)
@@ -127,7 +111,7 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
 
         foreach (var text in texts)
         {
-            if (!Filters.TryGetValue(text, out var filter))
+            if (text is null || !Filters.TryGetValue(text, out var filter))
             {
                 return false;
             }
@@ -222,11 +206,11 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
 
     /// <summary>
     /// Reads the records of the distinct numbers among <paramref name="numbers"/> with one read, or makes no read when
-    /// there are none. Returns them by number, or the error of brief 001 when the read failed.
+    /// there are none. Returns them by number.
     /// </summary>
-    private static async Task<(IReadOnlyDictionary<int, TRecord> Found, ApplicationErrorDefinition? Error)> ReadAsync<TRecord>(
+    private static async Task<IReadOnlyDictionary<int, TRecord>> ReadAsync<TRecord>(
         IEnumerable<int?> numbers,
-        Func<IReadOnlyCollection<int>, CancellationToken, Task<ListGatewayResult<TRecord>>> read,
+        Func<IReadOnlyCollection<int>, CancellationToken, Task<IReadOnlyList<TRecord>>> read,
         Func<TRecord, int> numberOf,
         CancellationToken cancellationToken)
     {
@@ -234,24 +218,18 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         var found = new Dictionary<int, TRecord>();
         if (distinct.Count == 0)
         {
-            return (found, null);
+            return found;
         }
 
-        var result = await read(distinct, cancellationToken);
-        if (!result.IsListed)
-        {
-            return (found, ListRules.ErrorOf(result.Outcome));
-        }
-
-        foreach (var record in result.Entries)
+        foreach (var record in await read(distinct, cancellationToken))
         {
             found.TryAdd(numberOf(record), record);
         }
 
-        return (found, null);
+        return found;
     }
 
     private static ApplicationResult<HistoryPageResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<HistoryPageResponse>.Failure(
-            new ApplicationError(definition, HistoryOperationNames.Search, new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

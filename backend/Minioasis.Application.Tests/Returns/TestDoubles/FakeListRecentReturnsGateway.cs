@@ -1,10 +1,10 @@
 using Minioasis.Application.Returns.Abstractions;
-using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Shared.Models;
 
 namespace Minioasis.Application.Tests.Returns.TestDoubles;
 
-internal sealed class FakeListRecentReturnsGateway(ListRecentReturnsGatewayResult result) : IListRecentReturnsGateway
+internal sealed class FakeListRecentReturnsGateway(ListedPage<ReturnedLoan> result) : IListRecentReturnsGateway
 {
     private int calls;
 
@@ -15,7 +15,7 @@ internal sealed class FakeListRecentReturnsGateway(ListRecentReturnsGatewayResul
         get; private set;
     }
 
-    public Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
+    public Task<ListedPage<ReturnedLoan>> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPage = page;

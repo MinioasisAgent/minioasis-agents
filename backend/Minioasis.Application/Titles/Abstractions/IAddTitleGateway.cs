@@ -1,5 +1,5 @@
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Results;
 
 namespace Minioasis.Application.Titles.Abstractions;
 
@@ -9,8 +9,9 @@ namespace Minioasis.Application.Titles.Abstractions;
 public interface IAddTitleGateway
 {
     /// <summary>
-    /// Sends the title one time and never again (brief 013, rule 9), and returns its number or the outcome that
-    /// prevented it. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Sends the title one time and never again (brief 013, rule 9), and returns its number. A failure of Koha is
+    /// thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<AddTitleGatewayResult> AddTitleAsync(NewTitle title, CancellationToken cancellationToken);
+    Task<TitleId> AddTitleAsync(NewTitle title, CancellationToken cancellationToken);
 }

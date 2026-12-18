@@ -39,7 +39,7 @@ internal static class StaffAccessExtensions
     /// <summary>
     /// Registers the settings and their startup check, the key fetch, and the token handler (AR-005).
     /// </summary>
-    public static IServiceCollection AddStaffAccess(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection qAddStaffAccess(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<CloudflareAccessOptions>()
             .Configure(options =>

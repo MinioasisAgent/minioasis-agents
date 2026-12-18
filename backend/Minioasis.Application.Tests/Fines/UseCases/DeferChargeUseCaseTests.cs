@@ -1,13 +1,11 @@
 using Minioasis.Application.Fines.Errors;
-using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Fines.Requests;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.Patrons.Errors;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 using static Minioasis.Application.Tests.Fines.TestDoubles.ChargeDeferralCalls;
 
@@ -31,36 +29,36 @@ public sealed class DeferChargeUseCaseTests
     }
 
     [Fact]
+    public async Task Part_030_5_a_failed_deferral_reaches_the_caller()
+    {
+        var marks = new FakePatronMarkGateway { AddFailure = KohaFailure.Unavailable() };
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => DeferAsync(new FakePatronAccountGateway(), marks, "42", "153"));
+
+        Assert.Equal(["defer 153"], marks.Writes);
+    }
+
+    [Fact]
     public async Task A_charge_that_is_already_deferred_is_refused_without_a_write()
     {
         var marks = new FakePatronMarkGateway();
 
         var result = await DeferAsync(new FakePatronAccountGateway(), marks, "42", "153", [new(7, 153)]);
 
-        AssertError(result, FineErrorDefinitions.AlreadyDeferred, FineOperationNames.Defer);
+        AssertError(result, FineErrorDefinitions.AlreadyDeferred);
         Assert.Empty(marks.Writes);
     }
 
     [Fact]
     public async Task A_settled_charge_is_refused_without_a_write_also_when_an_old_deferral_names_it()
     {
-        var account = new FakePatronAccountGateway { Charge = FinesGatewayResult<AccountCharge>.Read(FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 0.004m)) };
+        var account = new FakePatronAccountGateway { Charge = FakePatronAccountGateway.ChargeOf("OVERDUE", 2m, 0.004m) };
         var marks = new FakePatronMarkGateway();
 
         var result = await DeferAsync(account, marks, "42", "153", [new(7, 153)]);
 
-        AssertError(result, FineErrorDefinitions.AlreadySettled, FineOperationNames.Defer);
+        AssertError(result, FineErrorDefinitions.AlreadySettled);
         Assert.Empty(marks.Writes);
-    }
-
-    [Fact]
-    public async Task Part_5_a_failed_deferral_is_the_koha_error()
-    {
-        var marks = new FakePatronMarkGateway { AddOutcome = PatronMarkOutcome.Unavailable };
-
-        var result = await DeferAsync(new FakePatronAccountGateway(), marks, "42", "153");
-
-        AssertError(result, KohaErrorDefinitions.Unavailable, FineOperationNames.Defer);
     }
 
     [Fact]

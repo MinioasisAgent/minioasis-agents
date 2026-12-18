@@ -1,9 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.History.Abstractions;
 using Minioasis.Application.History.Models;
-using Minioasis.Application.History.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Koha.Tests.History.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
@@ -133,7 +132,6 @@ public sealed class KohaHistoryAdapterTests
 
         var result = await ReadLogAsync(host);
 
-        Assert.True(result.IsListed);
         Assert.Equal(1248, result.Total);
         var at = DateTimeOffset.Parse(KohaActionLogs.At, CultureInfo.InvariantCulture);
         Assert.Equal(
@@ -148,8 +146,8 @@ public sealed class KohaHistoryAdapterTests
                 new LoggedEvent(at, HistoryEventKind.CopyRemoved, CopyNumber: 282, TitleNumber: 294, RemovedBarcode: "CHK033-0001"),
                 new LoggedEvent(at, HistoryEventKind.TitleRemoved, RemovedTitle: "Old Atlas"),
             ],
-            result.Events);
-        Assert.Equal(TimeSpan.FromHours(8), result.Events[0].At.Offset);
+            result.Entries);
+        Assert.Equal(TimeSpan.FromHours(8), result.Entries[0].At.Offset);
     }
 
     [Theory]
@@ -161,7 +159,7 @@ public sealed class KohaHistoryAdapterTests
 
         var result = await ReadLogAsync(host);
 
-        Assert.Equal(HistoryEventKind.MarkedLost, Assert.Single(result.Events!).Kind);
+        Assert.Equal(HistoryEventKind.MarkedLost, Assert.Single(result.Entries).Kind);
     }
 
     [Fact]
@@ -178,8 +176,8 @@ public sealed class KohaHistoryAdapterTests
 
         Assert.Equal(
             [(null, null, null), (null, null, null), (null, null, null), (null, null, null)],
-            result.Events!.Select(entry => (entry.TitleNumber, entry.RemovedBarcode, entry.RemovedTitle)));
-        Assert.Equal([HistoryEventKind.CopyRemoved, HistoryEventKind.CopyRemoved, HistoryEventKind.TitleRemoved, HistoryEventKind.TitleRemoved], result.Events!.Select(entry => entry.Kind));
+            result.Entries.Select(entry => (entry.TitleNumber, entry.RemovedBarcode, entry.RemovedTitle)));
+        Assert.Equal([HistoryEventKind.CopyRemoved, HistoryEventKind.CopyRemoved, HistoryEventKind.TitleRemoved, HistoryEventKind.TitleRemoved], result.Entries.Select(entry => entry.Kind));
     }
 
     [Fact]
@@ -194,7 +192,7 @@ public sealed class KohaHistoryAdapterTests
 
         Assert.Equal(
             [(HistoryEventKind.CheckedOut, null, null), (HistoryEventKind.Returned, null, 197)],
-            result.Events!.Select(entry => (entry.Kind, entry.CopyNumber, entry.PatronNumber)));
+            result.Entries.Select(entry => (entry.Kind, entry.CopyNumber, entry.PatronNumber)));
     }
 
     public static TheoryData<string, Func<HttpResponseMessage>> UnusableLogs => new()
@@ -217,54 +215,25 @@ public sealed class KohaHistoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await ReadLogAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReadLogAsync(host));
 
-        Assert.True(result.Outcome == ListOutcome.InvalidResponse, $"{name}: {result.Outcome}");
-        Assert.Null(result.Events);
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListOutcome.InvalidResponse)]
-    public async Task Each_failed_answer_to_the_log_is_translated_as_in_brief_001(HttpStatusCode status, ListOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Each_failed_answer_to_the_log_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var result = await ReadLogAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReadLogAsync(host));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
-        Assert.Equal("listActionLogs", logged.Values["KohaOperation"]);
-    }
-
-    [Fact]
-    public async Task A_connection_failure_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        var result = await ReadLogAsync(host);
-
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task The_deadline_expiring_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaActionLogs.Rows("0");
-        });
-
-        var pending = host.Resolve<IHistoryGateway>().ReadLogAsync(new HistoryQuery([], HistoryOrder.NewestFirst, null, null), Page(1, 20), CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
+        Assert.Contains("listActionLogs", logged.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -276,7 +245,7 @@ public sealed class KohaHistoryAdapterTests
 
         var result = await host.Resolve<IHistoryGateway>().ReadCopiesAsync([7, 8, 9], TestContext.Current.CancellationToken);
 
-        Assert.Equal([new HistoryCopy(7, "B7", 42), new HistoryCopy(8, null, 43)], result.Entries);
+        Assert.Equal([new HistoryCopy(7, "B7", 42), new HistoryCopy(8, null, 43)], result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/items", request.Uri.AbsolutePath);
         Assert.Equal(("""{"item_id":[7,8,9]}""", "1", "3"), (Parameter(request, "q"), Parameter(request, "_page"), Parameter(request, "_per_page")));
@@ -291,7 +260,7 @@ public sealed class KohaHistoryAdapterTests
 
         var result = await host.Resolve<IHistoryGateway>().ReadTitlesAsync([42, 43], TestContext.Current.CancellationToken);
 
-        Assert.Equal([new HistoryTitle(42, "The Little Prince"), new HistoryTitle(43, null)], result.Entries);
+        Assert.Equal([new HistoryTitle(42, "The Little Prince"), new HistoryTitle(43, null)], result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/biblios", request.Uri.AbsolutePath);
         Assert.Equal(["application/json"], request.Headers.GetValues("Accept"));
@@ -306,7 +275,7 @@ public sealed class KohaHistoryAdapterTests
 
         var result = await host.Resolve<IHistoryGateway>().ReadPatronsAsync([51], TestContext.Current.CancellationToken);
 
-        Assert.Equal([new HistoryPerson(51, "123", "Mei Ling", "Tan")], result.Entries);
+        Assert.Equal([new HistoryPerson(51, "123", "Mei Ling", "Tan")], result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/patrons", request.Uri.AbsolutePath);
         Assert.Equal(("""{"patron_id":[51]}""", "1"), (Parameter(request, "q"), Parameter(request, "_per_page")));
@@ -327,24 +296,23 @@ public sealed class KohaHistoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
 
-        var result = await host.Resolve<IHistoryGateway>().ReadCopiesAsync([7], TestContext.Current.CancellationToken);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IHistoryGateway>().ReadCopiesAsync([7], TestContext.Current.CancellationToken));
 
-        Assert.True(result.Outcome == ListOutcome.InvalidResponse, $"{name}: {result.Outcome}");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListOutcome.InvalidResponse)]
-    public async Task Each_failed_answer_to_a_record_read_is_translated_as_in_brief_001(HttpStatusCode status, ListOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Each_failed_answer_to_a_record_read_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var result = await host.Resolve<IHistoryGateway>().ReadPatronsAsync([51], TestContext.Current.CancellationToken);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IHistoryGateway>().ReadPatronsAsync([51], TestContext.Current.CancellationToken));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal("listPatrons", logged.Values["KohaOperation"]);
+        Assert.Contains("listPatrons", logged.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -352,7 +320,8 @@ public sealed class KohaHistoryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_id":51,"cardnumber":"9871","firstname":"Zhi Hao","surname":7}]""")));
 
-        await host.Resolve<IHistoryGateway>().ReadPatronsAsync([51], TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<KohaFailedException>(
+            () => host.Resolve<IHistoryGateway>().ReadPatronsAsync([51], TestContext.Current.CancellationToken));
 
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Message.Contains("9871", StringComparison.Ordinal) || entry.Message.Contains("Zhi Hao", StringComparison.Ordinal));
     }
@@ -366,7 +335,7 @@ public sealed class KohaHistoryAdapterTests
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<HistoryLogGatewayResult> ReadLogAsync(KohaTestHost host, HistoryQuery? query = null, ListPage? page = null) =>
+    private static Task<ListedPage<LoggedEvent>> ReadLogAsync(KohaTestHost host, HistoryQuery? query = null, ListPage? page = null) =>
         host.Resolve<IHistoryGateway>()
             .ReadLogAsync(query ?? new HistoryQuery([], HistoryOrder.NewestFirst, null, null), page ?? Page(1, 20), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
