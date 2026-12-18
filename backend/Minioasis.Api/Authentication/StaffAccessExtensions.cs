@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using Minioasis.Api.Authentication.Handlers;
 using Minioasis.Api.Authentication.Options;
 using Minioasis.Api.Authentication.Providers;
+using System.Collections.Frozen;
 
 namespace Minioasis.Api.Authentication;
 
@@ -46,7 +47,9 @@ internal static class StaffAccessExtensions
             {
                 options.TeamDomain = configuration[CloudflareAccessOptions.TeamDomainSetting];
                 options.Audience = configuration[CloudflareAccessOptions.AudienceSetting];
-                options.Email = configuration[CloudflareAccessOptions.EmailSetting];
+                options.Emails = (configuration[CloudflareAccessOptions.EmailSetting] ?? string.Empty)
+                .Split(",", StringSplitOptions.TrimEntries)
+                .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
             });
 
         services.TryAddSingleton(TimeProvider.System);

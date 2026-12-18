@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Minioasis.Api.Authentication.Options;
 
 /// <summary>
@@ -8,7 +10,7 @@ internal sealed class CloudflareAccessOptions
 {
     public const string TeamDomainSetting = "MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN";
     public const string AudienceSetting = "MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE";
-    public const string EmailSetting = "MINIOASIS_CLOUDFLARE_ACCESS_EMAIL";
+    public const string EmailSetting = "MINIOASIS_CLOUDFLARE_ACCESS_EMAILS"; // Accpeted format: 
 
     private const string KeySetPath = "/cdn-cgi/access/certs";
 
@@ -22,7 +24,7 @@ internal sealed class CloudflareAccessOptions
         get; set;
     }
 
-    public string? Email
+    public required FrozenSet<string> Emails
     {
         get; set;
     }

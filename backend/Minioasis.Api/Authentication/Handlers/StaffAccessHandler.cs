@@ -22,7 +22,6 @@ internal sealed class StaffAccessHandler(
 {
     private const string RequestedWithHeader = "X-Requested-With";
     private const string RequestedWithValue = "XMLHttpRequest";
-    private const string EmailClaim = "email";
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -45,8 +44,8 @@ internal sealed class StaffAccessHandler(
             return;
         }
 
-        var emails = authentication.Principal.FindAll(EmailClaim).ToList();
-        if (emails.Count != 1 || !string.Equals(emails[0].Value, options.Value.Email, StringComparison.OrdinalIgnoreCase))
+        var emails = authentication.Principal.FindAll("email").ToList();
+        if (emails.Count != 1 || !options.Value.Emails.Contains(emails[0].Value))
         {
             await RefuseAsync(context, HttpErrorDefinitions.AccessDenied);
             return;
