@@ -41,16 +41,13 @@ internal static class StaffAccessExtensions
     /// </summary>
     public static IServiceCollection AddStaffAccess(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<CloudflareAccessOptions>()
+        services.AddOptionsWithValidateOnStart<CloudflareAccessOptions, CloudflareAccessOptionsValidator>()
             .Configure(options =>
             {
                 options.TeamDomain = configuration[CloudflareAccessOptions.TeamDomainSetting];
                 options.Audience = configuration[CloudflareAccessOptions.AudienceSetting];
                 options.Email = configuration[CloudflareAccessOptions.EmailSetting];
-            })
-            .ValidateOnStart();
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IValidateOptions<CloudflareAccessOptions>, CloudflareAccessOptionsValidator>());
+            });
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<CloudflareAccessKeySetProvider>();
