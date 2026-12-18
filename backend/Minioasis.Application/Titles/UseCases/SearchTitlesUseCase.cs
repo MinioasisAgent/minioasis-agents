@@ -98,25 +98,8 @@ public sealed class SearchTitlesUseCase(
             names.TryAdd(materialType.Code, materialType.Description);
         }
 
-        // Each title carries the checkouts of its copies together (brief 027, rule 3).
-        return ApplicationResult<TitleSearchResponse>.Success(new TitleSearchResponse(
-            hasMore,
-            [
-                .. found.Select(title =>
-                {
-                    var checkouts = CheckoutSummary.OfTitle(title.Copies);
-                    return new TitleListEntryResponse(
-                        title.Id.ToString(),
-                        title.Title,
-                        title.Author,
-                        title.Isbn,
-                        title.MaterialTypeCode is { } code ? ListRules.NameOrCode(names.GetValueOrDefault(code), code) : null,
-                        title.Copies.Count,
-                        title.LastModified,
-                        checkouts.Count,
-                        checkouts.LastDate);
-                }),
-            ]));
+        return ApplicationResult<TitleSearchResponse>.Success(
+            new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names))]));
     }
 
     /// <summary>
@@ -159,6 +142,22 @@ public sealed class SearchTitlesUseCase(
         }
 
         return conditions;
+    }
+
+    /// <summary>One title of the page, with the checkouts of its copies together (brief 027, rule 3).</summary>
+    private static TitleListEntryResponse ToResponse(FoundTitle title, Dictionary<string, string?> names)
+    {
+        var checkouts = CheckoutSummary.OfTitle(title.Copies);
+        return new(
+            title.Id.ToString(),
+            title.Title,
+            title.Author,
+            title.Isbn,
+            title.MaterialTypeCode is { } code ? ListRules.NameOrCode(names.GetValueOrDefault(code), code) : null,
+            title.Copies.Count,
+            title.LastModified,
+            checkouts.Count,
+            checkouts.LastDate);
     }
 
     private static ApplicationResult<TitleSearchResponse> Failure(ApplicationErrorDefinition definition) =>
