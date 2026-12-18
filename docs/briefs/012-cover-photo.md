@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-18
 
 # 012 — Cover photo of a title
 
