@@ -24,16 +24,14 @@ internal static class JsonRequestBodyExtensions
             serializer.PropertyNameCaseInsensitive = false;
             serializer.NumberHandling = JsonNumberHandling.Strict;
             serializer.TypeInfoResolver = (serializer.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
-                .WithAddedModifier(RefuseUnknownAdvancedFields);
+                .WithAddedModifier(type =>
+                {
+                    if (type.Type == typeof(PatronAdvancedSearchRequest) || type.Type == typeof(TitleAdvancedSearchRequest))
+                    {
+                        type.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+                    }
+                });
         });
         return services;
-    }
-
-    private static void RefuseUnknownAdvancedFields(JsonTypeInfo type)
-    {
-        if (type.Type == typeof(PatronAdvancedSearchRequest) || type.Type == typeof(TitleAdvancedSearchRequest))
-        {
-            type.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
-        }
     }
 }

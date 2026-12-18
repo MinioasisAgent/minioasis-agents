@@ -17,7 +17,14 @@ internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
         {
             failures.Add($"{StorageOptions.UrlSetting} is missing or blank.");
         }
-        else if (!IsValidUrl(options.Url))
+        else if (!Uri.TryCreate(options.Url, UriKind.Absolute, out var uri)
+            || !(uri.Scheme == Uri.UriSchemeHttps
+                || (uri.Scheme == Uri.UriSchemeHttp && string.Equals(uri.Host, LoopbackHost, StringComparison.Ordinal)))
+            || uri.UserInfo.Length != 0
+            || uri.Query.Length != 0
+            || uri.Fragment.Length != 0
+            || options.Url.Contains('?', StringComparison.Ordinal)
+            || options.Url.Contains('#', StringComparison.Ordinal))
         {
             failures.Add(
                 $"{StorageOptions.UrlSetting} must be an absolute https URL without a user name, password, query, " +
@@ -37,17 +44,4 @@ internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
-
-    private static bool IsValidUrl(string text) =>
-        Uri.TryCreate(text, UriKind.Absolute, out var uri)
-        && IsAllowedScheme(uri)
-        && uri.UserInfo.Length == 0
-        && uri.Query.Length == 0
-        && uri.Fragment.Length == 0
-        && !text.Contains('?', StringComparison.Ordinal)
-        && !text.Contains('#', StringComparison.Ordinal);
-
-    private static bool IsAllowedScheme(Uri uri) =>
-        uri.Scheme == Uri.UriSchemeHttps
-        || (uri.Scheme == Uri.UriSchemeHttp && string.Equals(uri.Host, LoopbackHost, StringComparison.Ordinal));
 }

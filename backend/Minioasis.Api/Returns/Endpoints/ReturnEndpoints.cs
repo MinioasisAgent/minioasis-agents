@@ -6,7 +6,7 @@ using Minioasis.Application.Returns.UseCases;
 
 namespace Minioasis.Api.Returns.Endpoints;
 
-internal static partial class ReturnEndpoints
+internal static class ReturnEndpoints
 {
     public static IEndpointRouteBuilder MapReturnEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -46,8 +46,9 @@ internal static partial class ReturnEndpoints
         var traceId = ProblemResponseFactory.TraceIdOf(context);
         if (result.IsSuccess && result.Value.Reservation is { SetAside: false } reservation)
         {
-            LogReservationNotSetAside(
-                loggerFactory.CreateLogger(typeof(ReturnEndpoints)),
+            loggerFactory.CreateLogger(typeof(ReturnEndpoints)).LogError(
+                "Application failure {ErrorCode} in {Route}: the book with barcode {Barcode} is returned, and " +
+                    "Koha did not set it aside for its reservation ({KohaCause}). TraceId: {TraceId}",
                 ReturnErrorDefinitions.ReservationNotSetAside.Code,
                 ProblemResponseFactory.RouteOf(context.GetEndpoint()),
                 result.Value.Barcode,
@@ -57,16 +58,4 @@ internal static partial class ReturnEndpoints
 
         return mapper.Map(result, context, response => BookReturnBody.From(response, traceId));
     }
-
-    [LoggerMessage(
-        Level = LogLevel.Error,
-        Message = "Application failure {ErrorCode} in {Route}: the book with barcode {Barcode} is returned, and " +
-            "Koha did not set it aside for its reservation ({KohaCause}). TraceId: {TraceId}")]
-    private static partial void LogReservationNotSetAside(
-        ILogger logger,
-        string errorCode,
-        string route,
-        string barcode,
-        string? kohaCause,
-        string traceId);
 }

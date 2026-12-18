@@ -11,7 +11,7 @@ namespace Minioasis.Api.Shared.Errors;
 /// 500, 502, or 503 (ER-004), and logged with the failure's internal code and the route; every other exception is
 /// answered with 500. The exception handler middleware does not call it when the caller abandoned the request (ER-009).
 /// </summary>
-internal sealed partial class UnhandledExceptionHandler(ProblemResponseFactory problems, ILogger<UnhandledExceptionHandler> logger)
+internal sealed class UnhandledExceptionHandler(ProblemResponseFactory problems, ILogger<UnhandledExceptionHandler> logger)
 {
     public async Task HandleAsync(HttpContext context)
     {
@@ -28,21 +28,20 @@ internal sealed partial class UnhandledExceptionHandler(ProblemResponseFactory p
         int status;
         if (exception is KohaFailedException kohaFailure)
         {
-            LogKohaFailure(kohaFailure, kohaFailure.Failure.Code, ProblemResponseFactory.RouteOf(feature?.Endpoint), traceId);
+            logger.LogError(
+                kohaFailure,
+                "Application failure {ErrorCode} in {Route}. TraceId: {TraceId}",
+                kohaFailure.Failure.Code,
+                ProblemResponseFactory.RouteOf(feature?.Endpoint),
+                traceId);
             status = ProblemResponseFactory.StatusFor(kohaFailure.Failure.Category);
         }
         else
         {
-            LogUnhandled(exception, SystemErrorDefinitions.Unexpected.Code, traceId);
+            logger.LogError(exception, "Unhandled failure {ErrorCode}. TraceId: {TraceId}", SystemErrorDefinitions.Unexpected.Code, traceId);
             status = StatusCodes.Status500InternalServerError;
         }
 
         await ProblemResponseFactory.CreateMasked(status, context).ExecuteAsync(context);
     }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Application failure {ErrorCode} in {Route}. TraceId: {TraceId}")]
-    private partial void LogKohaFailure(Exception exception, string errorCode, string route, string traceId);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled failure {ErrorCode}. TraceId: {TraceId}")]
-    private partial void LogUnhandled(Exception? exception, string errorCode, string traceId);
 }
