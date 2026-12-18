@@ -1,0 +1,41 @@
+# Access: Level 2
+# Last Updated: 2026-12-18
+#
+# The temporary Telegram proxy of the UAT week (README.md). Deleting this folder, after the removal steps of the
+# README, removes the proxy.
+name: temp-telegram-proxy
+
+services:
+  proxy:
+    image: python:3.13-slim
+    command: ["python", "-u", "/app/proxy.py"]
+    restart: unless-stopped
+    environment:
+      PROXY_BOT_TOKEN: ${PROXY_BOT_TOKEN:?set PROXY_BOT_TOKEN in .env}
+      PROXY_NEW_BOT_TOKEN: ${PROXY_NEW_BOT_TOKEN:?set PROXY_NEW_BOT_TOKEN in .env}
+      PROXY_TIME_ZONE: ${PROXY_TIME_ZONE:-UTC}
+    volumes:
+      # The code, the certificates, and titles.csv, read-only.
+      - ./:/app:ro
+      # The SQLite file, with the patrons' messages.
+      - data:/data
+    networks:
+      old-bot:
+        # The old bot's container finds Telegram's host name here, so its calls reach the proxy.
+        aliases: [api.telegram.org]
+    extra_hosts:
+      # The proxy itself must reach the real Telegram, which the alias above hides on this network.
+      - "api.telegram.org:${TELEGRAM_API_IP:?set TELEGRAM_API_IP in .env}"
+    ports:
+      # The new bot's endpoint, on the loopback address only, for the Cloudflare tunnel.
+      - "127.0.0.1:${PROXY_NEW_BOT_PORT:-8081}:8080"
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:
+
+networks:
+  old-bot:
+    external: true
+    name: ${OLD_BOT_NETWORK:?set OLD_BOT_NETWORK in .env}
