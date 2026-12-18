@@ -53,7 +53,7 @@ Every error is Problem Details (`ER-005`): content type `application/problem+jso
 | 200 with `item_id` and `biblio_id` both positive | Found | 200 |
 | 404 whose JSON body has `error_code` equal to `not_found` | Not found | 404 |
 | A token cannot be obtained, for any reason of `EX-013`; 401 again after the one retry; 403 | Authentication failed | 500 |
-| 429; any 5xx; a connection failure; a response that is cut off; the deadline expires while the item is requested | Unavailable | 503 |
+| 429; any 5xx; a connection failure; a response that is cut off; the deadline expires while the item is requested or while the request waits for the token | Unavailable | 503 |
 | Any 3xx. Redirects are not followed. | Invalid response | 502 |
 | Any other status, including a 404 without that `error_code`; a 200 whose body cannot be read; a 200 without a positive `item_id` and `biblio_id` | Invalid response | 502 |
 
