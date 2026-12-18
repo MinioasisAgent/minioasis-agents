@@ -4,7 +4,6 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
-using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
 using System.Net.Http.Headers;
 using System.Text;
@@ -95,16 +94,19 @@ internal sealed class KohaAddPatronCategoryAdapter(
     }
 
     /// <summary>
-    /// A JSON object whose <c>patron_category_id</c> is the code that was sent, compared exactly. A code or a name that
-    /// cannot be read as text is read through <see cref="ReadableJson"/>, so it is not the code and throws nothing.
+    /// A JSON object whose <c>patron_category_id</c> is the code that was sent, compared exactly.
     /// </summary>
     private static bool IsCategory(JsonDocument? answer, string code) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } category
-        && ReadableJson.Text(ReadableJson.Properties(category), "patron_category_id") == code;
+        && category.TryGetProperty("patron_category_id", out var id)
+        && id.ValueKind == JsonValueKind.String
+        && id.GetString() == code;
 
     private static string? ErrorCodeOf(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } error
-            ? ReadableJson.Text(ReadableJson.Properties(error), "error_code")
+        && error.TryGetProperty("error_code", out var code)
+        && code.ValueKind == JsonValueKind.String
+            ? code.GetString()
             : null;
 
     private static string Operation(string code) => $"addCategory for patron type {code}";

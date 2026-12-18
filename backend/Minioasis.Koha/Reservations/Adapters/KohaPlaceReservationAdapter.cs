@@ -163,23 +163,18 @@ internal sealed partial class KohaPlaceReservationAdapter(
         var copies = new List<TitleCopy>();
         foreach (var item in items.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var properties = ReadableJson.Properties(item);
-            if (KohaHoldJson.PositiveNumber(properties, "item_id") is not { } number
+            if (item.ValueKind != JsonValueKind.Object
+                || KohaHoldJson.PositiveNumber(item, "item_id") is not { } number
                 || !ItemId.TryCreate(number, out var itemId)
-                || WholeNumber(properties, "lost_status") is not { } lost
-                || WholeNumber(properties, "withdrawn") is not { } withdrawn
-                || WholeNumber(properties, "not_for_loan_status") is not { } notForLoan)
+                || WholeNumber(item, "lost_status") is not { } lost
+                || WholeNumber(item, "withdrawn") is not { } withdrawn
+                || WholeNumber(item, "not_for_loan_status") is not { } notForLoan)
             {
                 return null;
             }
 
-            title ??= KohaHoldJson.Embedded(properties, "biblio") is { } biblio ? KohaHoldJson.TextOrNull(biblio, "title") : null;
-            copies.Add(new TitleCopy(itemId, lost, withdrawn, notForLoan, ReadableJson.Text(properties, "checked_out_date") is not null));
+            title ??= KohaHoldJson.Embedded(item, "biblio") is { } biblio ? KohaHoldJson.TextOrNull(biblio, "title") : null;
+            copies.Add(new TitleCopy(itemId, lost, withdrawn, notForLoan, item.TryGetProperty("checked_out_date", out var checkedOut) && checkedOut.ValueKind == JsonValueKind.String));
         }
 
         return new TitleCopies(title, copies);
@@ -207,13 +202,17 @@ internal sealed partial class KohaPlaceReservationAdapter(
         return reservations;
     }
 
-    private static int? WholeNumber(IReadOnlyDictionary<string, JsonElement> properties, string name) =>
-        properties.TryGetValue(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+    private static int? WholeNumber(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
             ? number
             : null;
 
     private static string? Text(JsonDocument? answer, string name) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } root ? ReadableJson.Text(ReadableJson.Properties(root), name) : null;
+        answer?.RootElement is { ValueKind: JsonValueKind.Object } root
+        && root.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     private KohaFailedException PlacedWithoutUsableAnswer(TitleId titleId)
     {

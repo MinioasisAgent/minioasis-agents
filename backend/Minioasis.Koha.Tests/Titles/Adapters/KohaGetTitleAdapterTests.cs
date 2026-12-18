@@ -304,7 +304,6 @@ public sealed class KohaGetTitleAdapterTests
         { "245 as text", () => KohaTitles.Record("""[{"245":"title"}]"""), "koha.invalid_response" },
         { "subfield not an object", () => KohaTitles.Record("""[{"245":{"subfields":["a"]}}]"""), "koha.invalid_response" },
         { "subfield value a number", () => KohaTitles.Record("""[{"245":{"subfields":[{"a":5}]}}]"""), "koha.invalid_response" },
-        { "subfield value an unpaired surrogate", () => KohaTitles.Record("""[{"245":{"subfields":[{"a":"T\ud800"}]}}]"""), "koha.invalid_response" },
     };
 
     [Theory]

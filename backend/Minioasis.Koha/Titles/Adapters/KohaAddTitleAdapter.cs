@@ -64,7 +64,7 @@ internal sealed class KohaAddTitleAdapter(
     /// <summary>The new title's number: Koha answers <c>{"id": 42}</c>, and only a positive whole number counts.</summary>
     private static TitleId? ReadTitleId(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && ReadableJson.Properties(root).TryGetValue("id", out var id)
+        && root.TryGetProperty("id", out var id)
         && id.ValueKind == JsonValueKind.Number
         && id.TryGetInt32(out var number)
         && TitleId.TryCreate(number, out var titleId)

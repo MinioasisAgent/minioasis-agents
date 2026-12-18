@@ -226,23 +226,18 @@ internal sealed class KohaSearchTitlesAdapter(
         var titles = new List<FoundTitle>();
         foreach (var biblio in biblios.EnumerateArray())
         {
-            if (biblio.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var properties = ReadableJson.Properties(biblio);
-            if (!properties.TryGetValue("biblio_id", out var biblioId)
+            if (biblio.ValueKind != JsonValueKind.Object
+                || !biblio.TryGetProperty("biblio_id", out var biblioId)
                 || biblioId.ValueKind != JsonValueKind.Number
                 || !biblioId.TryGetInt32(out var number)
                 || !TitleId.TryCreate(number, out var titleId)
-                || !properties.TryGetValue(Items, out var items)
+                || !biblio.TryGetProperty(Items, out var items)
                 || ReadCheckouts(items) is not { } copies
-                || !TryOptionalText(properties, "title", out var title)
-                || !TryOptionalText(properties, "author", out var author)
-                || !TryOptionalText(properties, "isbn", out var isbn)
-                || !TryOptionalText(properties, "item_type", out var materialTypeCode)
-                || !KohaTitleJson.TryReadTimestamp(properties, out var lastModified))
+                || !TryOptionalText(biblio, "title", out var title)
+                || !TryOptionalText(biblio, "author", out var author)
+                || !TryOptionalText(biblio, "isbn", out var isbn)
+                || !TryOptionalText(biblio, "item_type", out var materialTypeCode)
+                || !KohaTitleJson.TryReadTimestamp(biblio, out var lastModified))
             {
                 return null;
             }
@@ -265,7 +260,7 @@ internal sealed class KohaSearchTitlesAdapter(
         foreach (var item in items.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.Object
-                || !KohaTitleJson.TryReadCheckouts(ReadableJson.Properties(item), out var checkouts))
+                || !KohaTitleJson.TryReadCheckouts(item, out var checkouts))
             {
                 return null;
             }
@@ -277,19 +272,23 @@ internal sealed class KohaSearchTitlesAdapter(
     }
 
     /// <summary>
-    /// A string, <c>null</c>, or a missing property; an empty string gives <c>null</c>. A string that cannot be read as
-    /// text, and any other value, are not valid.
+    /// A string, <c>null</c>, or a missing property; an empty string gives <c>null</c>. Any other value is not valid.
     /// </summary>
-    private static bool TryOptionalText(IReadOnlyDictionary<string, JsonElement> properties, string name, out string? value)
+    private static bool TryOptionalText(JsonElement properties, string name, out string? value)
     {
         value = null;
-        if (!properties.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null)
+        if (!properties.TryGetProperty(name, out var element) || element.ValueKind == JsonValueKind.Null)
         {
             return true;
         }
 
-        var text = ReadableJson.Text(element);
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        var text = element.GetString();
         value = string.IsNullOrEmpty(text) ? null : text;
-        return text is not null;
+        return true;
     }
 }

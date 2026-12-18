@@ -276,14 +276,13 @@ internal sealed class KohaPatronAccountAdapter(
     /// </summary>
     private static PatronAccount? ReadAccount(JsonDocument? answer)
     {
-        var account = KohaAccountJson.Object(answer?.RootElement);
-        return account is not null
+        return KohaAccountJson.Object(answer?.RootElement) is { } account
             && KohaAccountJson.Amount(account, "balance") is { } balance
-            && account.TryGetValue("outstanding_debits", out var debits)
+            && account.TryGetProperty("outstanding_debits", out var debits)
             && KohaAccountJson.Object(debits) is { } debitTotals
             && KohaAccountJson.Amount(debitTotals, "total") is { } owed
             && ReadOwedCharges(debitTotals) is { } owedCharges
-            && account.TryGetValue("outstanding_credits", out var credits)
+            && account.TryGetProperty("outstanding_credits", out var credits)
             && KohaAccountJson.Object(credits) is { } creditTotals
             && KohaAccountJson.Amount(creditTotals, "total") is { } credit
                 ? new PatronAccount(owed, Math.Abs(credit), balance, owedCharges)
@@ -294,9 +293,9 @@ internal sealed class KohaPatronAccountAdapter(
     /// Each outstanding debit with its owed amount, its status, and its loan (brief 030, step 7; brief 037, rule 2). Koha
     /// writes these lines with the names of <c>account_line</c>, as for a debit.
     /// </summary>
-    private static List<OwedCharge>? ReadOwedCharges(IReadOnlyDictionary<string, JsonElement> debitTotals)
+    private static List<OwedCharge>? ReadOwedCharges(JsonElement debitTotals)
     {
-        if (!debitTotals.TryGetValue("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
+        if (!debitTotals.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
@@ -314,7 +313,7 @@ internal sealed class KohaPatronAccountAdapter(
             owedCharges.Add(new OwedCharge(
                 id,
                 owed,
-                ReadableJson.Text(properties, "status"),
+                Text(properties, "status"),
                 KohaAccountJson.PositiveNumber(properties, "checkout_id")));
         }
 
@@ -350,7 +349,7 @@ internal sealed class KohaPatronAccountAdapter(
     private static ListedPage<TLine>? ReadPage<TLine>(
         HttpResponseMessage response,
         JsonDocument? answer,
-        Func<IReadOnlyDictionary<string, JsonElement>, TLine?> readLine)
+        Func<JsonElement, TLine?> readLine)
         where TLine : class
     {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } lines || KohaPaging.TotalCount(response) is not { } total)
@@ -372,7 +371,7 @@ internal sealed class KohaPatronAccountAdapter(
         return total >= entries.Count ? new ListedPage<TLine>(total, entries) : null;
     }
 
-    private static AccountCharge? ReadDebit(IReadOnlyDictionary<string, JsonElement> debit) =>
+    private static AccountCharge? ReadDebit(JsonElement debit) =>
         KohaAccountJson.PositiveNumber(debit, "account_line_id") is { } id
         && KohaLoanJson.DateTime(debit, "date") is { } date
         && KohaAccountJson.Amount(debit, "amount") is { } amount
@@ -380,22 +379,22 @@ internal sealed class KohaPatronAccountAdapter(
             ? new AccountCharge(
                 id,
                 date,
-                ReadableJson.Text(debit, "type"),
+                Text(debit, "type"),
                 KohaAccountJson.PositiveNumber(debit, "item_id"),
                 Title: null,
                 Barcode: null,
                 amount,
                 owed,
-                ReadableJson.Text(debit, "status"),
+                Text(debit, "status"),
                 KohaAccountJson.PositiveNumber(debit, "checkout_id"))
             : null;
 
     /// <summary>Koha writes a credit's amount as a negative number.</summary>
-    private static AccountCredit? ReadCredit(IReadOnlyDictionary<string, JsonElement> credit) =>
+    private static AccountCredit? ReadCredit(JsonElement credit) =>
         KohaAccountJson.PositiveNumber(credit, "account_line_id") is { } id
         && KohaLoanJson.DateTime(credit, "date") is { } date
         && KohaAccountJson.Amount(credit, "amount") is { } amount
-            ? new AccountCredit(id, date, ReadableJson.Text(credit, "type"), Math.Abs(amount))
+            ? new AccountCredit(id, date, Text(credit, "type"), Math.Abs(amount))
             : null;
 
     /// <summary>
@@ -422,4 +421,7 @@ internal sealed class KohaPatronAccountAdapter(
 
         return items;
     }
+
+    private static string? Text(JsonElement json, string name) =>
+        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

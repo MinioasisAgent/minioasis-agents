@@ -1,5 +1,4 @@
 using Minioasis.Application.Titles.Models;
-using Minioasis.Koha.Shared.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -158,7 +157,7 @@ internal static class KohaMarcTitleRecord
     public static StoredTitle? Read(JsonElement record)
     {
         if (record.ValueKind != JsonValueKind.Object
-            || !ReadableJson.Properties(record).TryGetValue("fields", out var fields)
+            || !record.TryGetProperty("fields", out var fields)
             || fields.ValueKind != JsonValueKind.Array)
         {
             return null;
@@ -172,19 +171,19 @@ internal static class KohaMarcTitleRecord
                 return null;
             }
 
-            foreach (var (tag, content) in ReadableJson.Properties(field))
+            foreach (var property in field.EnumerateObject())
             {
-                if (!Places.Any(place => place.Tag == tag))
+                if (!Places.Any(place => place.Tag == property.Name))
                 {
                     continue;
                 }
 
-                if (ReadSubfields(content) is not { } subfields)
+                if (ReadSubfields(property.Value) is not { } subfields)
                 {
                     return null;
                 }
 
-                found.Add((tag, subfields));
+                found.Add((property.Name, subfields));
             }
         }
 
@@ -232,7 +231,7 @@ internal static class KohaMarcTitleRecord
     private static List<(string Code, string Text)>? ReadSubfields(JsonElement content)
     {
         if (content.ValueKind != JsonValueKind.Object
-            || !ReadableJson.Properties(content).TryGetValue("subfields", out var subfields)
+            || !content.TryGetProperty("subfields", out var subfields)
             || subfields.ValueKind != JsonValueKind.Array)
         {
             return null;
@@ -246,14 +245,14 @@ internal static class KohaMarcTitleRecord
                 return null;
             }
 
-            foreach (var (code, value) in ReadableJson.Properties(subfield))
+            foreach (var property in subfield.EnumerateObject())
             {
-                if (ReadableJson.Text(value) is not { } text)
+                if (property.Value.ValueKind != JsonValueKind.String)
                 {
                     return null;
                 }
 
-                read.Add((code, text));
+                read.Add((property.Name, property.Value.GetString()!));
             }
         }
 

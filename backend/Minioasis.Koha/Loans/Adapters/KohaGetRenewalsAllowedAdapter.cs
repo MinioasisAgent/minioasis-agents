@@ -46,18 +46,18 @@ internal sealed class KohaGetRenewalsAllowedAdapter(
 
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
         return ReadEntry(answer) is { } entry
-            ? entry.TryGetValue(Rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null
+            ? entry.TryGetProperty(Rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null
             : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
 
     /// <summary>
-    /// The properties of the one entry of a JSON array, or <c>null</c> when the answer is not an array of exactly one
+    /// The one entry of a JSON array, or <c>null</c> when the answer is not an array of exactly one
     /// JSON object, which effective mode always returns.
     /// </summary>
-    private static IReadOnlyDictionary<string, JsonElement>? ReadEntry(JsonDocument? answer) =>
+    private static JsonElement? ReadEntry(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Array } entries
         && entries.GetArrayLength() == 1
         && entries[0].ValueKind == JsonValueKind.Object
-            ? ReadableJson.Properties(entries[0])
+            ? entries[0]
             : null;
 }

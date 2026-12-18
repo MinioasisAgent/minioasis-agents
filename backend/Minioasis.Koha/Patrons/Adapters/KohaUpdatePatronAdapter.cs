@@ -140,33 +140,26 @@ internal sealed class KohaUpdatePatronAdapter(
     /// brief 009, rule 4, cannot be checked, and a value that cannot be read could not be sent back unchanged (brief
     /// 028, rule 4).
     /// </summary>
-    private static StoredPatron? ReadStoredPatron(JsonDocument? answer, PatronId patronId)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } patron)
-        {
-            return null;
-        }
+    private static StoredPatron? ReadStoredPatron(JsonDocument? answer, PatronId patronId) =>
+        answer?.RootElement is { ValueKind: JsonValueKind.Object } patron
+        && patron.TryGetProperty("patron_id", out var idProperty)
+        && idProperty.ValueKind == JsonValueKind.Number
+        && idProperty.TryGetInt32(out var number)
+        && number == patronId.Value
+        && Text(patron, "category_id") is { Length: > 0 } categoryCode
+        && Text(patron, "library_id") is { Length: > 0 } libraryCode
+        && TryTextOrNull(patron, "date_enrolled", out var dateEnrolled)
+        && TryTextOrNull(patron, "expiry_date", out var expiryDate)
+        && TryTextOrNull(patron, "statistics_1", out var group)
+        && TryAttributes(patron, out var attributes)
+            ? new StoredPatron(categoryCode, libraryCode, dateEnrolled, expiryDate, group, attributes)
+            : null;
 
-        var properties = ReadableJson.Properties(patron);
-        return properties.TryGetValue("patron_id", out var idProperty)
-            && idProperty.ValueKind == JsonValueKind.Number
-            && idProperty.TryGetInt32(out var number)
-            && number == patronId.Value
-            && ReadableJson.Text(properties, "category_id") is { Length: > 0 } categoryCode
-            && ReadableJson.Text(properties, "library_id") is { Length: > 0 } libraryCode
-            && TryTextOrNull(properties, "date_enrolled", out var dateEnrolled)
-            && TryTextOrNull(properties, "expiry_date", out var expiryDate)
-            && TryTextOrNull(properties, "statistics_1", out var group)
-            && TryAttributes(properties, out var attributes)
-                ? new StoredPatron(categoryCode, libraryCode, dateEnrolled, expiryDate, group, attributes)
-                : null;
-    }
-
-    /// <summary>Whether the property is present and is <c>null</c> or a string that can be read.</summary>
-    private static bool TryTextOrNull(IReadOnlyDictionary<string, JsonElement> properties, string name, out string? value)
+    /// <summary>Whether the property is present and is <c>null</c> or a string.</summary>
+    private static bool TryTextOrNull(JsonElement properties, string name, out string? value)
     {
         value = null;
-        if (!properties.TryGetValue(name, out var element))
+        if (!properties.TryGetProperty(name, out var element))
         {
             return false;
         }
@@ -176,15 +169,20 @@ internal sealed class KohaUpdatePatronAdapter(
             return true;
         }
 
-        value = ReadableJson.Text(element);
-        return value is not null;
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        value = element.GetString();
+        return true;
     }
 
     /// <summary>Every extended attribute, or false when the array or one of its entries cannot be read.</summary>
-    private static bool TryAttributes(IReadOnlyDictionary<string, JsonElement> properties, out IReadOnlyList<PatronAttribute> attributes)
+    private static bool TryAttributes(JsonElement properties, out IReadOnlyList<PatronAttribute> attributes)
     {
         attributes = [];
-        if (!properties.TryGetValue(KohaPatronJson.ExtendedAttributes, out var array) || array.ValueKind != JsonValueKind.Array)
+        if (!properties.TryGetProperty(KohaPatronJson.ExtendedAttributes, out var array) || array.ValueKind != JsonValueKind.Array)
         {
             return false;
         }
@@ -197,8 +195,7 @@ internal sealed class KohaUpdatePatronAdapter(
                 return false;
             }
 
-            var attribute = ReadableJson.Properties(element);
-            if (ReadableJson.Text(attribute, "type") is not { Length: > 0 } type || ReadableJson.Text(attribute, "value") is not { } value)
+            if (Text(element, "type") is not { Length: > 0 } type || Text(element, "value") is not { } value)
             {
                 return false;
             }
@@ -213,6 +210,9 @@ internal sealed class KohaUpdatePatronAdapter(
     /// <summary>The <c>error_code</c> of an error answer, or <c>null</c> when it has none that can be read.</summary>
     private static string? ErrorCode(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-            ? ReadableJson.Text(ReadableJson.Properties(root), "error_code")
+            ? Text(root, "error_code")
             : null;
+
+    private static string? Text(JsonElement json, string name) =>
+        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

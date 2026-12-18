@@ -69,26 +69,21 @@ internal sealed class KohaListRecentReturnsAdapter(
         var loans = new List<ReturnedLoan>();
         foreach (var checkout in checkouts.EnumerateArray())
         {
-            if (checkout.ValueKind != JsonValueKind.Object)
+            if (checkout.ValueKind != JsonValueKind.Object
+                || KohaLoanJson.DateTime(checkout, "checkin_date") is not { } returnedAt
+                || KohaLoanJson.DateTime(checkout, "due_date") is not { } dueAt)
             {
                 return null;
             }
 
-            var properties = ReadableJson.Properties(checkout);
-            if (KohaLoanJson.DateTime(properties, "checkin_date") is not { } returnedAt
-                || KohaLoanJson.DateTime(properties, "due_date") is not { } dueAt)
-            {
-                return null;
-            }
-
-            var item = properties.TryGetValue("item", out var embedded) ? KohaLoanJson.ReadItem(embedded) : null;
+            var item = checkout.TryGetProperty("item", out var embedded) ? KohaLoanJson.ReadItem(embedded) : null;
             loans.Add(new ReturnedLoan(
                 item?.BibliographicRecordId,
                 item?.Barcode,
                 item?.Title,
                 returnedAt,
                 dueAt,
-                KohaReturnJson.ReadPatron(properties, "patron")));
+                KohaReturnJson.ReadPatron(checkout, "patron")));
         }
 
         return loans;

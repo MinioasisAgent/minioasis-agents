@@ -14,10 +14,6 @@ namespace Minioasis.Koha.Patrons.Mappers;
 /// <remarks>
 /// The entries are read by hand, not through the generated type, which sets <c>context</c> to an empty object when
 /// Koha sends none, so that an entry without a <c>context</c> object could not be told apart (brief 004, part 7).
-/// Every name and string is read through <see cref="ReadableJson"/>, so that one that cannot be read as text throws
-/// no exception: a context value that cannot be read is neither the code of a patron type nor a star, so the entry is
-/// ignored; a rule value that cannot be read is not usable, so its limit is <c>null</c>; and a property whose name
-/// cannot be read is an unknown property.
 /// </remarks>
 internal static class KohaCirculationRuleLimitsMapper
 {
@@ -58,20 +54,16 @@ internal static class KohaCirculationRuleLimitsMapper
             var limits = new Dictionary<string, StoredPatronTypeLimits>(StringComparer.Ordinal);
             foreach (var element in document.RootElement.EnumerateArray())
             {
-                if (element.ValueKind != JsonValueKind.Object)
+                if (element.ValueKind != JsonValueKind.Object
+                    || !element.TryGetProperty("context", out var context)
+                    || context.ValueKind != JsonValueKind.Object)
                 {
                     return false;
                 }
 
-                var entry = ReadableJson.Properties(element);
-                if (!entry.TryGetValue("context", out var context) || context.ValueKind != JsonValueKind.Object)
+                if (PatronTypeCode(context) is { } code)
                 {
-                    return false;
-                }
-
-                if (PatronTypeCode(ReadableJson.Properties(context)) is { } code)
-                {
-                    limits.TryAdd(code, ReadLimits(entry));
+                    limits.TryAdd(code, ReadLimits(element));
                 }
             }
 
@@ -84,12 +76,12 @@ internal static class KohaCirculationRuleLimitsMapper
     /// The code of the patron type whose rules for all libraries and all item types the context names, or null for
     /// any other context, also that of Koha's default rule.
     /// </summary>
-    private static string? PatronTypeCode(IReadOnlyDictionary<string, JsonElement> context)
+    private static string? PatronTypeCode(JsonElement context)
     {
-        var code = ReadableJson.Text(context, "patron_category_id");
+        var code = Text(context, "patron_category_id");
         return code is not null and not All
-            && ReadableJson.Text(context, "library_id") == All
-            && ReadableJson.Text(context, "item_type_id") == All
+            && Text(context, "library_id") == All
+            && Text(context, "item_type_id") == All
                 ? code
                 : null;
     }
@@ -100,9 +92,9 @@ internal static class KohaCirculationRuleLimitsMapper
     /// days are whole numbers that depend on no other rule: Koha counts the pickup days in days whatever
     /// <c>lengthunit</c> holds (brief 023, part 3).
     /// </summary>
-    private static StoredPatronTypeLimits ReadLimits(IReadOnlyDictionary<string, JsonElement> entry)
+    private static StoredPatronTypeLimits ReadLimits(JsonElement entry)
     {
-        var inDays = ReadableJson.Text(entry, "lengthunit") == "days";
+        var inDays = Text(entry, "lengthunit") == "days";
         var chargedEachDay = IsOne(entry, "chargeperiod");
 
         return new StoredPatronTypeLimits(
@@ -116,23 +108,23 @@ internal static class KohaCirculationRuleLimitsMapper
     }
 
     /// <summary>A string of 1 to 9 ASCII digits, or a JSON number without a fraction from 0 to 999999999.</summary>
-    private static int? WholeNumber(IReadOnlyDictionary<string, JsonElement> entry, string rule) =>
-        entry.TryGetValue(rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null;
+    private static int? WholeNumber(JsonElement entry, string rule) =>
+        entry.TryGetProperty(rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null;
 
     /// <summary>
     /// A string of at most 12 characters of ASCII digits with at most one <c>.</c> and at least one digit, or a JSON
     /// number of 0 or more.
     /// </summary>
-    private static decimal? Fine(IReadOnlyDictionary<string, JsonElement> entry)
+    private static decimal? Fine(JsonElement entry)
     {
-        if (!entry.TryGetValue("fine", out var value))
+        if (!entry.TryGetProperty("fine", out var value))
         {
             return null;
         }
 
         if (value.ValueKind == JsonValueKind.String)
         {
-            return ReadableJson.Text(value) is { Length: <= MaximumFineLength } text
+            return value.GetString() is { Length: <= MaximumFineLength } text
                 && text.All(character => char.IsAsciiDigit(character) || character == '.')
                 && text.Count(character => character == '.') <= 1
                 && text.Any(char.IsAsciiDigit)
@@ -146,16 +138,16 @@ internal static class KohaCirculationRuleLimitsMapper
     }
 
     /// <summary>True when the rule is the string <c>1</c> or a JSON number whose value is 1.</summary>
-    private static bool IsOne(IReadOnlyDictionary<string, JsonElement> entry, string rule)
+    private static bool IsOne(JsonElement entry, string rule)
     {
-        if (!entry.TryGetValue(rule, out var value))
+        if (!entry.TryGetProperty(rule, out var value))
         {
             return false;
         }
 
         return value.ValueKind switch
         {
-            JsonValueKind.String => ReadableJson.Text(value) == "1",
+            JsonValueKind.String => value.GetString() == "1",
             JsonValueKind.Number => value.TryGetDecimal(out var number) && number == 1,
             _ => false,
         };
@@ -163,4 +155,7 @@ internal static class KohaCirculationRuleLimitsMapper
 
     /// <summary>Removes the trailing zeros that Koha's database adds, so that <c>0.500000</c> is 0.5.</summary>
     private static decimal Normalize(decimal value) => value / 1.0000000000000000000000000000m;
+
+    private static string? Text(JsonElement json, string name) =>
+        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

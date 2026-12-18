@@ -166,7 +166,7 @@ internal sealed class KohaHistoryAdapter(
         string key,
         string operation,
         IReadOnlyCollection<int> numbers,
-        Func<IReadOnlyDictionary<string, JsonElement>, TRecord?> read,
+        Func<JsonElement, TRecord?> read,
         CancellationToken cancellationToken)
         where TRecord : class
     {
@@ -181,7 +181,7 @@ internal sealed class KohaHistoryAdapter(
                 var found = new List<TRecord>();
                 foreach (var element in array.EnumerateArray())
                 {
-                    if (element.ValueKind != JsonValueKind.Object || read(ReadableJson.Properties(element)) is not { } record)
+                    if (element.ValueKind != JsonValueKind.Object || read(element) is not { } record)
                     {
                         return null;
                     }
@@ -223,7 +223,7 @@ internal sealed class KohaHistoryAdapter(
     }
 
     /// <summary>An item with a positive <c>item_id</c> and <c>biblio_id</c>; its <c>external_id</c> is the barcode.</summary>
-    private static HistoryCopy? ReadCopy(IReadOnlyDictionary<string, JsonElement> item) =>
+    private static HistoryCopy? ReadCopy(JsonElement item) =>
         PositiveNumber(item, "item_id") is { } number
         && PositiveNumber(item, "biblio_id") is { } titleNumber
         && TryOptionalText(item, "external_id", out var barcode)
@@ -231,13 +231,13 @@ internal sealed class KohaHistoryAdapter(
             : null;
 
     /// <summary>A biblio with a positive <c>biblio_id</c>; its <c>title</c> is <c>245 $a</c>.</summary>
-    private static HistoryTitle? ReadTitle(IReadOnlyDictionary<string, JsonElement> biblio) =>
+    private static HistoryTitle? ReadTitle(JsonElement biblio) =>
         PositiveNumber(biblio, "biblio_id") is { } number && TryOptionalText(biblio, "title", out var title)
             ? new HistoryTitle(number, title)
             : null;
 
     /// <summary>A patron with a positive <c>patron_id</c>, and its <c>cardnumber</c>, <c>firstname</c>, and <c>surname</c>.</summary>
-    private static HistoryPerson? ReadPerson(IReadOnlyDictionary<string, JsonElement> patron) =>
+    private static HistoryPerson? ReadPerson(JsonElement patron) =>
         PositiveNumber(patron, "patron_id") is { } number
         && TryOptionalText(patron, "cardnumber", out var cardNumber)
         && TryOptionalText(patron, "firstname", out var firstName)
@@ -245,8 +245,8 @@ internal sealed class KohaHistoryAdapter(
             ? new HistoryPerson(number, cardNumber, firstName, lastName)
             : null;
 
-    private static int? PositiveNumber(IReadOnlyDictionary<string, JsonElement> properties, string name) =>
-        properties.TryGetValue(name, out var value)
+    private static int? PositiveNumber(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value)
         && value.ValueKind == JsonValueKind.Number
         && value.TryGetInt32(out var number)
         && number > 0
@@ -257,17 +257,22 @@ internal sealed class KohaHistoryAdapter(
     /// A string, <c>null</c>, or a missing property; an empty string is <c>null</c>. Any other value, and a string that
     /// cannot be read as text, is not valid.
     /// </summary>
-    private static bool TryOptionalText(IReadOnlyDictionary<string, JsonElement> properties, string name, out string? value)
+    private static bool TryOptionalText(JsonElement properties, string name, out string? value)
     {
         value = null;
-        if (!properties.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null)
+        if (!properties.TryGetProperty(name, out var element) || element.ValueKind == JsonValueKind.Null)
         {
             return true;
         }
 
-        var text = ReadableJson.Text(element);
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        var text = element.GetString();
         value = text is { Length: > 0 } ? text : null;
-        return text is not null;
+        return true;
     }
 
     private static string Operation(string kohaOperation) => $"{kohaOperation} in history.search";

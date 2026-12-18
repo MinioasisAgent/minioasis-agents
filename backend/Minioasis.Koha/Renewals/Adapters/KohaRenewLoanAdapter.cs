@@ -80,23 +80,19 @@ internal sealed partial class KohaRenewLoanAdapter(
     /// </summary>
     private static string? ErrorCode(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && ReadableJson.Text(ReadableJson.Properties(root), "error_code") is { Length: > 0 } code
-            ? code
+        && root.TryGetProperty("error_code", out var code)
+        && code.ValueKind == JsonValueKind.String
+        && code.GetString() is { Length: > 0 } text
+            ? text
             : null;
 
     /// <summary>The new due date-time and the renewal count of Koha's 201 (rule 8), or <c>null</c> when either cannot be used.</summary>
-    private static RenewedLoan? ReadRenewal(JsonDocument? answer)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } checkout)
-        {
-            return null;
-        }
-
-        var properties = ReadableJson.Properties(checkout);
-        return KohaLoanJson.DateTime(properties, "due_date") is { } dueAt && KohaLoanJson.RenewalsCount(properties) is { } renewals
+    private static RenewedLoan? ReadRenewal(JsonDocument? answer) =>
+        answer?.RootElement is { ValueKind: JsonValueKind.Object } checkout
+        && KohaLoanJson.DateTime(checkout, "due_date") is { } dueAt
+        && KohaLoanJson.RenewalsCount(checkout) is { } renewals
             ? new RenewedLoan(dueAt, renewals)
             : null;
-    }
 
     private KohaFailedException RenewedWithoutUsableAnswer(LoanId loanId)
     {

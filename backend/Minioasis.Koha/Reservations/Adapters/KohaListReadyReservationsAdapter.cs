@@ -69,40 +69,34 @@ internal sealed class KohaListReadyReservationsAdapter(
         var reservations = new List<ReadyReservation>();
         foreach (var hold in holds.EnumerateArray())
         {
-            if (hold.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var properties = ReadableJson.Properties(hold);
-            if (KohaHoldJson.ReadId(properties) is not { } id)
+            if (hold.ValueKind != JsonValueKind.Object || KohaHoldJson.ReadId(hold) is not { } id)
             {
                 return null;
             }
 
             reservations.Add(new ReadyReservation(
                 id,
-                KohaHoldJson.PositiveNumber(properties, "biblio_id"),
-                KohaHoldJson.Embedded(properties, "biblio") is { } biblio ? KohaHoldJson.TextOrNull(biblio, "title") : null,
-                KohaHoldJson.Embedded(properties, "item") is { } item ? KohaHoldJson.TextOrNull(item, "external_id") : null,
-                ReadPatron(KohaHoldJson.Embedded(properties, "patron")),
-                KohaHoldJson.Date(properties, "waiting_date"),
-                KohaHoldJson.Date(properties, "expiration_date")));
+                KohaHoldJson.PositiveNumber(hold, "biblio_id"),
+                KohaHoldJson.Embedded(hold, "biblio") is { } biblio ? KohaHoldJson.TextOrNull(biblio, "title") : null,
+                KohaHoldJson.Embedded(hold, "item") is { } item ? KohaHoldJson.TextOrNull(item, "external_id") : null,
+                ReadPatron(KohaHoldJson.Embedded(hold, "patron")),
+                KohaHoldJson.Date(hold, "waiting_date"),
+                KohaHoldJson.Date(hold, "expiration_date")));
         }
 
         return reservations;
     }
 
     /// <summary>A patron with a positive <c>patron_id</c>, or <c>null</c>.</summary>
-    private static ReadyPatron? ReadPatron(IReadOnlyDictionary<string, JsonElement>? patron) =>
-        patron is not null
-        && KohaHoldJson.PositiveNumber(patron, "patron_id") is { } number
+    private static ReadyPatron? ReadPatron(JsonElement? patron) =>
+        patron is { } properties
+        && KohaHoldJson.PositiveNumber(properties, "patron_id") is { } number
         && PatronId.TryCreate(number, out var patronId)
             ? new ReadyPatron(
                 patronId,
-                KohaHoldJson.TextOrNull(patron, "cardnumber"),
-                KohaHoldJson.TextOrNull(patron, "firstname"),
-                KohaHoldJson.TextOrNull(patron, "surname"),
-                KohaHoldJson.TextOrNull(patron, "phone"))
+                KohaHoldJson.TextOrNull(properties, "cardnumber"),
+                KohaHoldJson.TextOrNull(properties, "firstname"),
+                KohaHoldJson.TextOrNull(properties, "surname"),
+                KohaHoldJson.TextOrNull(properties, "phone"))
             : null;
 }

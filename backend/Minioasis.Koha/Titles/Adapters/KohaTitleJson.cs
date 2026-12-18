@@ -2,7 +2,6 @@ using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Koha.Loans.Adapters;
-using Minioasis.Koha.Shared.Json;
 using System.Globalization;
 using System.Text.Json;
 
@@ -10,8 +9,7 @@ namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
 /// The reads of Koha's biblio and item JSON that getting a title, listing titles, and marking a copy as lost share
-/// (briefs 027 and 031). Every read goes
-/// through <see cref="ReadableJson"/> or <see cref="KohaLoanJson"/>, so no read throws.
+/// (briefs 027 and 031).
 /// </summary>
 internal static class KohaTitleJson
 {
@@ -20,7 +18,7 @@ internal static class KohaTitleJson
     /// that Koha wrote. A missing property
     /// and <c>null</c> give <c>null</c>. A date-time that is not in Koha's format, or has no offset, is not valid.
     /// </summary>
-    public static bool TryReadTimestamp(IReadOnlyDictionary<string, JsonElement> biblio, out DateTimeOffset? value)
+    public static bool TryReadTimestamp(JsonElement biblio, out DateTimeOffset? value)
     {
         value = null;
         if (IsAbsent(biblio, "timestamp"))
@@ -37,7 +35,7 @@ internal static class KohaTitleJson
     /// missing or <c>null</c>; and <c>last_checkout_date</c>, a date <c>YYYY-MM-DD</c>, or <c>null</c> when it is
     /// missing or <c>null</c>. Any other value is not valid.
     /// </summary>
-    public static bool TryReadCheckouts(IReadOnlyDictionary<string, JsonElement> item, out CheckoutSummary checkouts)
+    public static bool TryReadCheckouts(JsonElement item, out CheckoutSummary checkouts)
     {
         checkouts = new CheckoutSummary(0, null);
         if (!TryReadCount(item, out var count) || !TryReadDate(item, "last_checkout_date", out var lastDate))
@@ -53,9 +51,9 @@ internal static class KohaTitleJson
     /// The item's <c>_status</c> when it is an array of strings, kept unchanged and in Koha's order (brief 027, rule 1),
     /// otherwise <c>null</c>.
     /// </summary>
-    public static List<string>? ReadStatus(IReadOnlyDictionary<string, JsonElement> item)
+    public static List<string>? ReadStatus(JsonElement item)
     {
-        if (!item.TryGetValue("_status", out var codes) || codes.ValueKind != JsonValueKind.Array)
+        if (!item.TryGetProperty("_status", out var codes) || codes.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
@@ -63,12 +61,12 @@ internal static class KohaTitleJson
         var status = new List<string>();
         foreach (var code in codes.EnumerateArray())
         {
-            if (ReadableJson.Text(code) is not { } text)
+            if (code.ValueKind != JsonValueKind.String)
             {
                 return null;
             }
 
-            status.Add(text);
+            status.Add(code.GetString()!);
         }
 
         return status;
@@ -80,7 +78,7 @@ internal static class KohaTitleJson
     /// positive <c>patron_id</c>, and a <c>due_date</c> in Koha's format, such as <c>2026-12-27T23:59:00+08:00</c> (test
     /// Koha, 26.11, 2026-12-13). Any other value is not valid.
     /// </summary>
-    public static bool TryReadLoan(IReadOnlyDictionary<string, JsonElement> item, out CopyLoan? loan)
+    public static bool TryReadLoan(JsonElement item, out CopyLoan? loan)
     {
         loan = null;
         if (IsAbsent(item, "checkout"))
@@ -88,13 +86,9 @@ internal static class KohaTitleJson
             return true;
         }
 
-        if (item["checkout"].ValueKind != JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        var checkout = ReadableJson.Properties(item["checkout"]);
-        if (!TryReadNumber(checkout, "checkout_id", out var checkoutId)
+        var checkout = item.GetProperty("checkout");
+        if (checkout.ValueKind != JsonValueKind.Object
+            || !TryReadNumber(checkout, "checkout_id", out var checkoutId)
             || !LoanId.TryCreate(checkoutId, out var loanId)
             || !TryReadNumber(checkout, "patron_id", out var patronNumber)
             || !PatronId.TryCreate(patronNumber, out var patronId)
@@ -107,15 +101,15 @@ internal static class KohaTitleJson
         return true;
     }
 
-    private static bool TryReadNumber(IReadOnlyDictionary<string, JsonElement> properties, string name, out int value)
+    private static bool TryReadNumber(JsonElement properties, string name, out int value)
     {
         value = 0;
-        return properties.TryGetValue(name, out var number)
+        return properties.TryGetProperty(name, out var number)
             && number.ValueKind == JsonValueKind.Number
             && number.TryGetInt32(out value);
     }
 
-    private static bool TryReadCount(IReadOnlyDictionary<string, JsonElement> item, out int count)
+    private static bool TryReadCount(JsonElement item, out int count)
     {
         count = 0;
         if (IsAbsent(item, "checkouts_count"))
@@ -123,7 +117,7 @@ internal static class KohaTitleJson
             return true;
         }
 
-        return item["checkouts_count"] is { ValueKind: JsonValueKind.Number } number
+        return item.GetProperty("checkouts_count") is { ValueKind: JsonValueKind.Number } number
             && number.TryGetInt32(out count)
             && count >= 0;
     }
@@ -132,7 +126,7 @@ internal static class KohaTitleJson
     /// The named date, <c>YYYY-MM-DD</c>, such as a biblio's <c>creation_date</c> or an item's <c>acquisition_date</c>
     /// (brief 034, decision 4). A missing property and <c>null</c> give <c>null</c>. Any other value is not valid.
     /// </summary>
-    public static bool TryReadDate(IReadOnlyDictionary<string, JsonElement> properties, string name, out DateOnly? value)
+    public static bool TryReadDate(JsonElement properties, string name, out DateOnly? value)
     {
         value = null;
         if (IsAbsent(properties, name))
@@ -140,7 +134,8 @@ internal static class KohaTitleJson
             return true;
         }
 
-        if (!DateOnly.TryParseExact(ReadableJson.Text(properties, name), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        if (properties.GetProperty(name) is not { ValueKind: JsonValueKind.String } text
+            || !DateOnly.TryParseExact(text.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
             return false;
         }
@@ -149,6 +144,6 @@ internal static class KohaTitleJson
         return true;
     }
 
-    private static bool IsAbsent(IReadOnlyDictionary<string, JsonElement> properties, string name) =>
-        !properties.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null;
+    private static bool IsAbsent(JsonElement properties, string name) =>
+        !properties.TryGetProperty(name, out var element) || element.ValueKind == JsonValueKind.Null;
 }

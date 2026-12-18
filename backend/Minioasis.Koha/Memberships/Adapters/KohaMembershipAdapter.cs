@@ -202,20 +202,15 @@ internal sealed class KohaMembershipAdapter(
     /// </summary>
     private static StoredMembership? ReadMembership(JsonDocument? answer, PatronId patronId)
     {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } root)
-        {
-            return null;
-        }
-
-        var patron = ReadableJson.Properties(root);
-        if (!patron.TryGetValue("patron_id", out var id)
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } patron
+            || !patron.TryGetProperty("patron_id", out var id)
             || id.ValueKind != JsonValueKind.Number
             || !id.TryGetInt32(out var number)
             || number != patronId.Value
-            || ReadableJson.Text(patron, "category_id") is not { Length: > 0 } categoryCode
-            || ReadableJson.Text(patron, "library_id") is not { Length: > 0 } libraryCode
+            || Text(patron, "category_id") is not { Length: > 0 } categoryCode
+            || Text(patron, "library_id") is not { Length: > 0 } libraryCode
             || !TryTextOrNull(patron, "surname", out var surname)
-            || !DateOnly.TryParseExact(ReadableJson.Text(patron, "expiry_date"), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var expiryDate)
+            || !DateOnly.TryParseExact(Text(patron, "expiry_date"), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var expiryDate)
             || !TryBooking(patron, out var booking)
             || !TryTermination(patron, out var terminationId))
         {
@@ -226,10 +221,10 @@ internal sealed class KohaMembershipAdapter(
     }
 
     /// <summary>The first attribute <c>NEXT_TYPE</c> as a booking, <c>null</c> when there is none, or false when it cannot be read.</summary>
-    private static bool TryBooking(IReadOnlyDictionary<string, JsonElement> patron, out StoredBooking? booking)
+    private static bool TryBooking(JsonElement patron, out StoredBooking? booking)
     {
         booking = null;
-        if (!patron.TryGetValue(KohaPatronJson.ExtendedAttributes, out var attributes) || attributes.ValueKind != JsonValueKind.Array)
+        if (!patron.TryGetProperty(KohaPatronJson.ExtendedAttributes, out var attributes) || attributes.ValueKind != JsonValueKind.Array)
         {
             return false;
         }
@@ -241,17 +236,16 @@ internal sealed class KohaMembershipAdapter(
                 return false;
             }
 
-            var attribute = ReadableJson.Properties(element);
-            if (ReadableJson.Text(attribute, "type") != KohaPatronAttributeTypes.NextType)
+            if (Text(element, "type") != KohaPatronAttributeTypes.NextType)
             {
                 continue;
             }
 
-            if (!attribute.TryGetValue("extended_attribute_id", out var idElement)
+            if (!element.TryGetProperty("extended_attribute_id", out var idElement)
                 || idElement.ValueKind != JsonValueKind.Number
                 || !idElement.TryGetInt32(out var attributeId)
                 || attributeId <= 0
-                || !KohaNextTypeValue.TryParse(ReadableJson.Text(attribute, "value"), out var patronTypeId, out var from))
+                || !KohaNextTypeValue.TryParse(Text(element, "value"), out var patronTypeId, out var from))
             {
                 return false;
             }
@@ -267,23 +261,22 @@ internal sealed class KohaMembershipAdapter(
     /// The <c>extended_attribute_id</c> of the attribute <c>TERMINATED</c> (brief 030, rule 8), <c>null</c> when there is
     /// none, or false when it cannot be read. <see cref="TryBooking"/> has already checked that the array is there.
     /// </summary>
-    private static bool TryTermination(IReadOnlyDictionary<string, JsonElement> patron, out int? terminationId)
+    private static bool TryTermination(JsonElement patron, out int? terminationId)
     {
         terminationId = null;
-        foreach (var element in patron[KohaPatronJson.ExtendedAttributes].EnumerateArray())
+        foreach (var element in patron.GetProperty(KohaPatronJson.ExtendedAttributes).EnumerateArray())
         {
             if (element.ValueKind != JsonValueKind.Object)
             {
                 return false;
             }
 
-            var attribute = ReadableJson.Properties(element);
-            if (ReadableJson.Text(attribute, "type") != KohaPatronAttributeTypes.Terminated)
+            if (Text(element, "type") != KohaPatronAttributeTypes.Terminated)
             {
                 continue;
             }
 
-            if (!attribute.TryGetValue("extended_attribute_id", out var idElement)
+            if (!element.TryGetProperty("extended_attribute_id", out var idElement)
                 || idElement.ValueKind != JsonValueKind.Number
                 || !idElement.TryGetInt32(out var attributeId)
                 || attributeId <= 0)
@@ -298,11 +291,11 @@ internal sealed class KohaMembershipAdapter(
         return true;
     }
 
-    /// <summary>Whether the property is present and is <c>null</c> or a string that can be read.</summary>
-    private static bool TryTextOrNull(IReadOnlyDictionary<string, JsonElement> properties, string name, out string? value)
+    /// <summary>Whether the property is present and is <c>null</c> or a string.</summary>
+    private static bool TryTextOrNull(JsonElement properties, string name, out string? value)
     {
         value = null;
-        if (!properties.TryGetValue(name, out var element))
+        if (!properties.TryGetProperty(name, out var element))
         {
             return false;
         }
@@ -312,14 +305,19 @@ internal sealed class KohaMembershipAdapter(
             return true;
         }
 
-        value = ReadableJson.Text(element);
-        return value is not null;
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        value = element.GetString();
+        return true;
     }
 
     /// <summary>The <c>account_line_id</c> of a new debit, or <c>null</c> when it cannot be read.</summary>
     private static ChargeId? KohaAccountLineId(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && ReadableJson.Properties(root).TryGetValue("account_line_id", out var id)
+        && root.TryGetProperty("account_line_id", out var id)
         && id.ValueKind == JsonValueKind.Number
         && id.TryGetInt32(out var number)
         && ChargeId.TryCreate(number.ToString(CultureInfo.InvariantCulture), out var chargeId)
@@ -329,8 +327,11 @@ internal sealed class KohaMembershipAdapter(
     /// <summary>The <c>error_code</c> of an error answer, or <c>null</c> when it has none that can be read.</summary>
     private static string? ErrorCode(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-            ? ReadableJson.Text(ReadableJson.Properties(root), "error_code")
+            ? Text(root, "error_code")
             : null;
+
+    private static string? Text(JsonElement json, string name) =>
+        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     /// <summary>The Koha operation and the patron, as a failure names them; the patron's number is not personal data.</summary>
     private static string Operation(string kohaOperation, PatronId patronId) => $"{kohaOperation} for patron {patronId}";

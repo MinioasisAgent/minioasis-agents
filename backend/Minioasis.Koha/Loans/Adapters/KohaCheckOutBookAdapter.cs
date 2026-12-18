@@ -156,16 +156,15 @@ internal sealed partial class KohaCheckOutBookAdapter(
             return null;
         }
 
-        var properties = ReadableJson.Properties(root);
         var codes = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var name in (string[])["blockers", "confirms"])
         {
-            if (!properties.TryGetValue(name, out var issues) || issues.ValueKind != JsonValueKind.Object)
+            if (!root.TryGetProperty(name, out var issues) || issues.ValueKind != JsonValueKind.Object)
             {
                 return null;
             }
 
-            codes.UnionWith(ReadableJson.Properties(issues).Keys.Where(IsCode));
+            codes.UnionWith(issues.EnumerateObject().Select(issue => issue.Name).Where(IsCode));
         }
 
         return [.. codes];
@@ -192,8 +191,9 @@ internal sealed partial class KohaCheckOutBookAdapter(
     private static List<string>? NotAuthorizedCodes(JsonDocument? answer)
     {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } root
-            || ReadableJson.Text(ReadableJson.Properties(root), "error") is not { } error
-            || NotAuthorized().Match(error) is not { Success: true } match)
+            || !root.TryGetProperty("error", out var error)
+            || error.ValueKind != JsonValueKind.String
+            || NotAuthorized().Match(error.GetString()!) is not { Success: true } match)
         {
             return null;
         }
@@ -219,7 +219,7 @@ internal sealed partial class KohaCheckOutBookAdapter(
             return null;
         }
 
-        return KohaLoanJson.Loan(ReadableJson.Properties(checkout), item);
+        return KohaLoanJson.Loan(checkout, item);
     }
 
     private KohaFailedException CheckedOutWithoutUsableAnswer(PatronId patronId, KohaLoanItem item)

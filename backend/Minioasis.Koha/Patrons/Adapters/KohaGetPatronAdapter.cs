@@ -145,6 +145,6 @@ internal sealed class KohaGetPatronAdapter(
             NextPatronTypeFrom: nextType?.From,
             Termination: KohaPatronJson.Termination(patron),
             Deferrals: KohaPatronJson.Deferrals(patron),
-            LastModified: KohaLoanJson.DateTime(ReadableJson.Properties(patron), "updated_on"));
+            LastModified: KohaLoanJson.DateTime(patron, "updated_on"));
     }
 }

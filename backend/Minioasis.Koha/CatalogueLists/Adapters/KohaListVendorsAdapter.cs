@@ -146,22 +146,21 @@ internal sealed class KohaListVendorsAdapter(
         var entries = new List<CatalogueEntryOfList>();
         foreach (var vendor in vendors.EnumerateArray())
         {
-            if (vendor.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var properties = ReadableJson.Properties(vendor);
-            if (!properties.TryGetValue("id", out var id)
+            if (vendor.ValueKind != JsonValueKind.Object
+                || !vendor.TryGetProperty("id", out var id)
                 || id.ValueKind != JsonValueKind.Number
                 || !id.TryGetInt32(out var number)
                 || number <= 0
-                || ReadableJson.Text(properties, "name") is not { } name)
+                || !vendor.TryGetProperty("name", out var name)
+                || name.ValueKind != JsonValueKind.String)
             {
                 return null;
             }
 
-            entries.Add(new CatalogueEntryOfList(number, name, KohaVendorTypes.ListOf(ReadableJson.Text(properties, "type"))));
+            var type = vendor.TryGetProperty("type", out var typeValue) && typeValue.ValueKind == JsonValueKind.String
+                ? typeValue.GetString()
+                : null;
+            entries.Add(new CatalogueEntryOfList(number, name.GetString()!, KohaVendorTypes.ListOf(type)));
         }
 
         return entries;

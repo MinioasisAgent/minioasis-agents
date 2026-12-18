@@ -69,15 +69,10 @@ internal sealed class KohaListPatronLoansAdapter(
         var loans = new List<CurrentLoan>();
         foreach (var checkout in checkouts.EnumerateArray())
         {
-            if (checkout.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var properties = ReadableJson.Properties(checkout);
-            if (!properties.TryGetValue("item", out var embedded)
+            if (checkout.ValueKind != JsonValueKind.Object
+                || !checkout.TryGetProperty("item", out var embedded)
                 || KohaLoanJson.ReadItem(embedded) is not { } item
-                || KohaLoanJson.Loan(properties, item) is not { } loan)
+                || KohaLoanJson.Loan(checkout, item) is not { } loan)
             {
                 return null;
             }
