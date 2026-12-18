@@ -82,9 +82,14 @@ public sealed class SearchTitlesUseCase(
                 ? searchGateway.SearchTitlesAsync(advanced, pageToRead, cancellationToken)
                 : searchGateway.SearchTitlesAsync(search, pageToRead, cancellationToken);
 
+        // Rule 4: the first title after the page is page number page × pageSize + 1 with page size 1. When that number
+        // does not fit in a 32-bit signed integer, no title can follow, because the library system numbers its titles
+        // with such an integer.
         var found = await ReadAsync(page);
+        var nextNumber = ((long)page.Number * page.Size) + 1;
         var hasMore = found.Count >= page.Size
-            && FirstTitleOfNextPage(page) is { } next
+            && nextNumber <= int.MaxValue
+            && ListPage.TryCreate((int)nextNumber, 1, out var next)
             && (await ReadAsync(next)).Count > 0;
 
         var names = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -93,8 +98,25 @@ public sealed class SearchTitlesUseCase(
             names.TryAdd(materialType.Code, materialType.Description);
         }
 
-        return ApplicationResult<TitleSearchResponse>.Success(
-            new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names))]));
+        // Each title carries the checkouts of its copies together (brief 027, rule 3).
+        return ApplicationResult<TitleSearchResponse>.Success(new TitleSearchResponse(
+            hasMore,
+            [
+                .. found.Select(title =>
+                {
+                    var checkouts = CheckoutSummary.OfTitle(title.Copies);
+                    return new TitleListEntryResponse(
+                        title.Id.ToString(),
+                        title.Title,
+                        title.Author,
+                        title.Isbn,
+                        title.MaterialTypeCode is { } code ? ListRules.NameOrCode(names.GetValueOrDefault(code), code) : null,
+                        title.Copies.Count,
+                        title.LastModified,
+                        checkouts.Count,
+                        checkouts.LastDate);
+                }),
+            ]));
     }
 
     /// <summary>
@@ -119,7 +141,15 @@ public sealed class SearchTitlesUseCase(
                 throw new InvalidOperationException("A filled list field is not a valid search of its list.");
             }
 
-            var found = await listGateway.SearchCatalogueListAsync(ListOf(text.Field), search, firstEntries, cancellationToken);
+            var list = text.Field switch
+            {
+                TitleListField.Publisher => CatalogueList.Publishers,
+                TitleListField.Series => CatalogueList.Series,
+                TitleListField.Tag => CatalogueList.Tags,
+                TitleListField.CopySource => CatalogueList.Sources,
+                _ => throw new ArgumentOutOfRangeException(nameof(advanced), text.Field, "A list field without a list."),
+            };
+            var found = await listGateway.SearchCatalogueListAsync(list, search, firstEntries, cancellationToken);
             if (found.Entries.Count == 0)
             {
                 return null;
@@ -129,42 +159,6 @@ public sealed class SearchTitlesUseCase(
         }
 
         return conditions;
-    }
-
-    private static CatalogueList ListOf(TitleListField field) => field switch
-    {
-        TitleListField.Publisher => CatalogueList.Publishers,
-        TitleListField.Series => CatalogueList.Series,
-        TitleListField.Tag => CatalogueList.Tags,
-        TitleListField.CopySource => CatalogueList.Sources,
-        _ => throw new ArgumentOutOfRangeException(nameof(field), field, "A list field without a list."),
-    };
-
-    /// <summary>
-    /// The page of one title that is the first title after <paramref name="page"/>: page number
-    /// <c>page × pageSize + 1</c> with page size 1 (rule 4). <c>null</c> when that number does not fit in a 32-bit
-    /// signed integer: the library system numbers its titles with such an integer, so no title can follow there.
-    /// </summary>
-    private static ListPage? FirstTitleOfNextPage(ListPage page)
-    {
-        var number = ((long)page.Number * page.Size) + 1;
-        return number <= int.MaxValue && ListPage.TryCreate((int)number, 1, out var next) ? next : null;
-    }
-
-    /// <summary>One title of the page, with the checkouts of its copies together (brief 027, rule 3).</summary>
-    private static TitleListEntryResponse ToResponse(FoundTitle title, Dictionary<string, string?> names)
-    {
-        var checkouts = CheckoutSummary.OfTitle(title.Copies);
-        return new(
-            title.Id.ToString(),
-            title.Title,
-            title.Author,
-            title.Isbn,
-            title.MaterialTypeCode is { } code ? ListRules.NameOrCode(names.GetValueOrDefault(code), code) : null,
-            title.Copies.Count,
-            title.LastModified,
-            checkouts.Count,
-            checkouts.LastDate);
     }
 
     private static ApplicationResult<TitleSearchResponse> Failure(ApplicationErrorDefinition definition) =>

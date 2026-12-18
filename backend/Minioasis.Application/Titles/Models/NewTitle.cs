@@ -25,6 +25,9 @@ public sealed class NewTitle
     private const int ClassMarkDigits = 3;
     private const int MaximumClassMarkDecimals = 8;
 
+    /// <summary>The four bindings that a title may have (brief 013, rule 5), written as the library system stores them.</summary>
+    private static readonly string[] Bindings = ["paperback", "hardcover", "thread-bound", "spiral"];
+
     private NewTitle()
     {
     }
@@ -104,26 +107,23 @@ public sealed class NewTitle
         [NotNullWhen(true)] out NewTitle? title,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
-        error = Check(request, keptBinding, out title);
-        return error is null;
-    }
-
-    private static ApplicationErrorDefinition? Check(AddTitleRequest request, string? keptBinding, out NewTitle? title)
-    {
         title = null;
         if (request.NoIsbn is not { } noIsbn)
         {
-            return RequestErrorDefinitions.InvalidRequest;
+            error = RequestErrorDefinitions.InvalidRequest;
+            return false;
         }
 
         if (!TextFields.TryRequired(request.Title, MaximumTextLength, out var titleText))
         {
-            return TitleErrorDefinitions.InvalidTitle;
+            error = TitleErrorDefinitions.InvalidTitle;
+            return false;
         }
 
         if (TextFields.Optional(request.MaterialTypeId) is not { } materialTypeId)
         {
-            return TitleErrorDefinitions.InvalidMaterialType;
+            error = TitleErrorDefinitions.InvalidMaterialType;
+            return false;
         }
 
         string? isbn = null;
@@ -131,49 +131,57 @@ public sealed class NewTitle
         {
             if (TextFields.Optional(request.Isbn) is not { } typedIsbn)
             {
-                return TitleErrorDefinitions.IsbnRequired;
+                error = TitleErrorDefinitions.IsbnRequired;
+                return false;
             }
 
             if (!TryIsbn(typedIsbn, out isbn))
             {
-                return TitleErrorDefinitions.InvalidIsbn;
+                error = TitleErrorDefinitions.InvalidIsbn;
+                return false;
             }
         }
 
         var classMark = TextFields.Optional(request.ClassMark);
         if (classMark is not null && !IsClassMark(classMark))
         {
-            return TitleErrorDefinitions.InvalidClassMark;
+            error = TitleErrorDefinitions.InvalidClassMark;
+            return false;
         }
 
         if (!TryOptionalText(request.Author, out var author))
         {
-            return TitleErrorDefinitions.InvalidAuthor;
+            error = TitleErrorDefinitions.InvalidAuthor;
+            return false;
         }
 
         var publisherId = TextFields.Optional(request.PublisherId);
         var seriesId = TextFields.Optional(request.SeriesId);
         if (!TryOptionalText(request.Subject, out var subject))
         {
-            return TitleErrorDefinitions.InvalidSubject;
+            error = TitleErrorDefinitions.InvalidSubject;
+            return false;
         }
 
         if (!TryDistinct(request.LanguageIds, MaximumLanguages, out var languageIds))
         {
-            return TitleErrorDefinitions.InvalidLanguage;
+            error = TitleErrorDefinitions.InvalidLanguage;
+            return false;
         }
 
         if (!TryDistinct(request.TagIds, MaximumTags, out var tagIds))
         {
-            return TitleErrorDefinitions.InvalidTag;
+            error = TitleErrorDefinitions.InvalidTag;
+            return false;
         }
 
         var binding = TextFields.Optional(request.Binding);
         if (binding is not null
-            && !TitleBinding.All.Contains(binding, StringComparer.Ordinal)
+            && !Bindings.Contains(binding, StringComparer.Ordinal)
             && !string.Equals(binding, keptBinding?.Trim(), StringComparison.Ordinal))
         {
-            return TitleErrorDefinitions.InvalidBinding;
+            error = TitleErrorDefinitions.InvalidBinding;
+            return false;
         }
 
         title = new NewTitle
@@ -190,7 +198,8 @@ public sealed class NewTitle
             TagIds = tagIds,
             Binding = binding,
         };
-        return null;
+        error = null;
+        return true;
     }
 
     /// <summary>

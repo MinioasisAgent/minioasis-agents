@@ -28,15 +28,9 @@ public sealed class GetItemUseCase(IGetItemGateway gateway) : IUseCase<GetItemRe
 
         var item = await gateway.GetItemAsync(itemId, cancellationToken);
         return item is null
-            ? Failure(ItemErrorDefinitions.NotFound, IdentifierMetadata(itemId))
+            ? Failure(ItemErrorDefinitions.NotFound, new Dictionary<string, string> { ["id"] = itemId.Value.ToString(CultureInfo.InvariantCulture) })
             : ApplicationResult<GetItemResponse>.Success(item);
     }
-
-    private static Dictionary<string, string> IdentifierMetadata(ItemId itemId) =>
-        new()
-        {
-            ["id"] = itemId.Value.ToString(CultureInfo.InvariantCulture)
-        };
 
     private static ApplicationResult<GetItemResponse> Failure(
         ApplicationErrorDefinition definition,

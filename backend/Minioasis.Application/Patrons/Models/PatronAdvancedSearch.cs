@@ -99,7 +99,14 @@ public sealed class PatronAdvancedSearch
     {
         search = null;
 
-        if (!TryGender(request.Gender, out var gender)
+        var genderText = AdvancedSearchInput.Filled(request.Gender);
+        PatronGender? gender = genderText switch
+        {
+            "male" => PatronGender.Male,
+            "female" => PatronGender.Female,
+            _ => null,
+        };
+        if ((genderText is not null && gender is null)
             || !AdvancedSearchInput.TryDateRange(request.DateEnrolledFrom, request.DateEnrolledTo, out var dateEnrolled)
             || !AdvancedSearchInput.TryDateRange(request.ExpiryDateFrom, request.ExpiryDateTo, out var expiryDate))
         {
@@ -148,23 +155,5 @@ public sealed class PatronAdvancedSearch
             dateEnrolled,
             expiryDate);
         return null;
-    }
-
-    private static bool TryGender(string? value, out PatronGender? gender)
-    {
-        gender = null;
-        switch (AdvancedSearchInput.Filled(value))
-        {
-            case null:
-                return true;
-            case "male":
-                gender = PatronGender.Male;
-                return true;
-            case "female":
-                gender = PatronGender.Female;
-                return true;
-            default:
-                return false;
-        }
     }
 }

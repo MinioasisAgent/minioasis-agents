@@ -62,7 +62,7 @@ public sealed class SearchTitleEndpointsTests
             body), body?.ToJsonString());
         Assert.Equal(["listMaterialTypes", "searchTitles", "searchTitles"], koha.Calls);
         var searches = koha.Searches.ToArray();
-        Assert.Equal([new("little", "little"), new TitleSearchWord("978-0", "9780")], searches[0].Search.Words);
+        Assert.Equal([new("little", "little"), new TitleSearch.Word("978-0", "9780")], searches[0].Search.Words);
         Assert.Equal([(3, 2), (7, 1)], searches.Select(call => (call.Page.Number, call.Page.Size)));
     }
 

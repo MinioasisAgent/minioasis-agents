@@ -129,12 +129,24 @@ public sealed class PatronDetails
             return PatronErrorDefinitions.InvalidPatronType;
         }
 
-        if (!TryGender(request.Gender, out var gender))
+        var gender = request.Gender switch
+        {
+            "male" => PatronGender.Male,
+            "female" => PatronGender.Female,
+            _ => default,
+        };
+        if (gender == default)
         {
             return PatronErrorDefinitions.InvalidGender;
         }
 
-        if (!TryIc(request.Ic, out var ic))
+        // The white space around the IC and every space and hyphen in it are removed, and its ASCII letters are made
+        // upper case. Only ASCII letters are made upper case, so that no other character can become an ASCII letter, as
+        // the dotless i would.
+        var ic = string.Concat((request.Ic?.Trim() ?? string.Empty)
+            .Where(character => character is not (' ' or '-'))
+            .Select(character => char.IsAsciiLetterLower(character) ? char.ToUpperInvariant(character) : character));
+        if (ic.Length < 1 || ic.Length > MaximumIcLength || !ic.All(char.IsAsciiLetterOrDigit))
         {
             return PatronErrorDefinitions.InvalidIc;
         }
@@ -144,7 +156,13 @@ public sealed class PatronDetails
             return PatronErrorDefinitions.InvalidMobile;
         }
 
-        if (!TryEmail(request.Email, out var email))
+        // An email is absent, or has no white space and exactly one @, which is neither the first nor the last character.
+        if (!TryOptionalText(request.Email, MaximumEmailLength, out var email)
+            || (email is not null
+                && (email.Any(char.IsWhiteSpace)
+                    || email.Count(character => character == '@') != 1
+                    || email[0] == '@'
+                    || email[^1] == '@')))
         {
             return PatronErrorDefinitions.InvalidEmail;
         }
@@ -200,52 +218,5 @@ public sealed class PatronDetails
         var trimmed = text?.Trim();
         value = string.IsNullOrEmpty(trimmed) ? null : trimmed;
         return value is null || value.Length <= maximum;
-    }
-
-    private static bool TryGender(string? text, out PatronGender value)
-    {
-        value = text switch
-        {
-            "male" => PatronGender.Male,
-            "female" => PatronGender.Female,
-            _ => default,
-        };
-        return value != default;
-    }
-
-    /// <summary>
-    /// Removes the white space around the IC and every space and hyphen in it, and makes its ASCII letters upper case.
-    /// The result must have 1 to 32 characters, each an ASCII letter or digit. Only ASCII letters are made upper case,
-    /// so that no other character can become an ASCII letter, as the dotless i would.
-    /// </summary>
-    private static bool TryIc(string? text, out string value)
-    {
-        value = string.Concat((text?.Trim() ?? string.Empty)
-            .Where(character => character is not (' ' or '-'))
-            .Select(character => char.IsAsciiLetterLower(character) ? char.ToUpperInvariant(character) : character));
-        return value.Length >= 1 && value.Length <= MaximumIcLength && value.All(char.IsAsciiLetterOrDigit);
-    }
-
-    /// <summary>
-    /// Absent, or at most 254 characters with no white space and exactly one @, which is neither the first nor the
-    /// last character.
-    /// </summary>
-    private static bool TryEmail(string? text, out string? value)
-    {
-        if (!TryOptionalText(text, MaximumEmailLength, out value))
-        {
-            return false;
-        }
-
-        if (value is null)
-        {
-            return true;
-        }
-
-        var at = value.IndexOf('@', StringComparison.Ordinal);
-        return !value.Any(char.IsWhiteSpace)
-            && at > 0
-            && at < value.Length - 1
-            && value.IndexOf('@', at + 1) < 0;
     }
 }
