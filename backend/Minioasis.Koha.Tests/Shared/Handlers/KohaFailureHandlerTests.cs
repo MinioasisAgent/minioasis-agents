@@ -64,7 +64,7 @@ public sealed class KohaFailureHandlerTests
     }
 
     [Fact]
-    public async Task The_deadline_expiring_while_the_token_is_requested_is_an_authentication_failure_and_nothing_is_sent()
+    public async Task The_deadline_expiring_while_the_token_is_requested_is_unavailable_and_nothing_is_sent()
     {
         using var host = new KohaTestHost(oauth: async (_, token) =>
         {
@@ -79,7 +79,8 @@ public sealed class KohaFailureHandlerTests
 
         var failure = await Assert.ThrowsAsync<KohaFailedException>(
             () => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.Same(KohaErrorDefinitions.AuthenticationFailed, failure.Failure);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
+        Assert.IsType<TimeoutException>(failure.InnerException);
         Assert.Empty(host.Api.Requests);
     }
 

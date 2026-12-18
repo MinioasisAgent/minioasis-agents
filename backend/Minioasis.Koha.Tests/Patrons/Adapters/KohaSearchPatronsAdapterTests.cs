@@ -172,7 +172,6 @@ public sealed class KohaSearchPatronsAdapterTests
         { "200 patron_id missing", () => Patrons("""[{"category_id":"M3","expired":false}]""", "1"), "koha.invalid_response" },
         { "200 category_id missing", () => Patrons("""[{"patron_id":51,"expired":false}]""", "1"), "koha.invalid_response" },
         { "200 expired missing", () => Patrons("""[{"patron_id":51,"category_id":"M3"}]""", "1"), "koha.invalid_response" },
-        { "200 unpaired surrogate", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":0,"surname":"\ud800"}]""", "1"), "koha.invalid_response" },
         { "200 account_balance missing", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false}]""", "1"), "koha.invalid_response" },
         { "200 account_balance text", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":"5"}]""", "1"), "koha.invalid_response" },
     };

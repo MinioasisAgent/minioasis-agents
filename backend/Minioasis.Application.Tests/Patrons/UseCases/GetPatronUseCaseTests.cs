@@ -306,5 +306,5 @@ public sealed class GetPatronUseCaseTests
         FakeGetPatronGateway gateway,
         FakeMembershipGateway? memberships = null,
         PatronStanding? standing = null) =>
-        new(gateway, new BookedTypeSwitch(memberships ?? new FakeMembershipGateway()), standing ?? PatronStandings.Of(), LibraryCalendars.On());
+        new(gateway, memberships ?? new FakeMembershipGateway(), standing ?? PatronStandings.Of(), LibraryCalendars.On());
 }

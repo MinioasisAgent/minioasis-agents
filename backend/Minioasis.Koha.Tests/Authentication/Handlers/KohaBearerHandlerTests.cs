@@ -159,7 +159,7 @@ public sealed class KohaBearerHandlerTests
     }
 
     [Fact]
-    public async Task Reports_a_token_wait_that_is_cancelled_as_an_authentication_failure()
+    public async Task Reports_a_token_wait_that_is_cancelled_as_a_cancellation_and_sends_nothing()
     {
         using var host = new KohaTestHost(oauth: async (_, token) =>
         {
@@ -167,14 +167,15 @@ public sealed class KohaBearerHandlerTests
             return KohaResponses.Token();
         });
         var api = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
-        using var deadline = new CancellationTokenSource();
+        using var cancellation = new CancellationTokenSource();
 
-        var sending = SendAsync(host, api, HttpMethod.Get, deadline.Token);
+        var sending = SendAsync(host, api, HttpMethod.Get, cancellation.Token);
         await Wait.UntilAsync(() => host.OAuth.Requests.Count == 1);
-        await deadline.CancelAsync();
+        await cancellation.CancelAsync();
 
-        await Assert.ThrowsAsync<KohaAuthenticationException>(
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => sending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
         Assert.Empty(api.Requests);
     }
 

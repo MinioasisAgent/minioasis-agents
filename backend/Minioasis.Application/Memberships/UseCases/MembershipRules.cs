@@ -79,11 +79,4 @@ internal static class MembershipRules
             ExpiryChanges: !sameLength,
             DepositDifference: candidate.DepositOrZero - current.DepositOrZero);
     }
-
-    /// <summary>
-    /// Brief 030, rule 9: the deposit to collect, above 0, or to hand back, below 0, when the patron renews with
-    /// <paramref name="chosen"/>; a terminated patron pays the whole deposit again.
-    /// </summary>
-    public static decimal RenewalDepositDifference(PatronCategory current, PatronCategory chosen, bool terminated) =>
-        terminated ? chosen.DepositOrZero : chosen.DepositOrZero - current.DepositOrZero;
 }

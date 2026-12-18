@@ -1,6 +1,5 @@
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Loans.Models;
-using Minioasis.Koha.Shared.Json;
 using System.Globalization;
 using System.Text.Json;
 
@@ -8,7 +7,7 @@ namespace Minioasis.Koha.Loans.Adapters;
 
 /// <summary>
 /// The reads of Koha's item and checkout JSON that checking out a book, listing a patron's loans, and renewing a loan
-/// share (briefs 007 and 021). Every read goes through <see cref="ReadableJson"/>, so no read throws.
+/// share (briefs 007 and 021).
 /// </summary>
 internal static class KohaLoanJson
 {
@@ -34,25 +33,19 @@ internal static class KohaLoanJson
             return null;
         }
 
-        var properties = ReadableJson.Properties(item);
-        if (PositiveNumber(properties, "item_id") is not { } number || !ItemId.TryCreate(number, out var itemId))
+        if (PositiveNumber(item, "item_id") is not { } number
+            || !ItemId.TryCreate(number, out var itemId)
+            || !TryReadPrice(item, out var price))
         {
             return null;
         }
 
-        if (!TryReadPrice(properties, out var price))
-        {
-            return null;
-        }
-
-        var biblio = properties.TryGetValue("biblio", out var embedded) && embedded.ValueKind == JsonValueKind.Object
-            ? ReadableJson.Properties(embedded)
-            : null;
+        var hasBiblio = item.TryGetProperty("biblio", out var biblio) && biblio.ValueKind == JsonValueKind.Object;
         return new KohaLoanItem(
             itemId,
-            biblio is null ? null : PositiveNumber(biblio, "biblio_id"),
-            TextOrNull(properties, "external_id"),
-            biblio is null ? null : TextOrNull(biblio, "title"),
+            hasBiblio ? PositiveNumber(biblio, "biblio_id") : null,
+            TextOrNull(item, "external_id"),
+            hasBiblio ? TextOrNull(biblio, "title") : null,
             price);
     }
 
@@ -61,7 +54,7 @@ internal static class KohaLoanJson
     /// <c>checkout_date</c> and <c>due_date</c> in Koha's format, and its <c>renewals_count</c> (brief 021, rule 9).
     /// <c>null</c> when one of them is missing or cannot be used.
     /// </summary>
-    public static CurrentLoan? Loan(IReadOnlyDictionary<string, JsonElement> checkout, KohaLoanItem item)
+    public static CurrentLoan? Loan(JsonElement checkout, KohaLoanItem item)
     {
         return PositiveNumber(checkout, "checkout_id") is { } number
             && LoanId.TryCreate(number, out var loanId)
@@ -76,8 +69,8 @@ internal static class KohaLoanJson
     /// The checkout's <c>renewals_count</c> when it is a JSON number that is a whole number from 0 to 2147483647, and
     /// otherwise <c>null</c>. Koha's database never holds a null count, so a null is not usable either.
     /// </summary>
-    public static int? RenewalsCount(IReadOnlyDictionary<string, JsonElement> checkout) =>
-        checkout.TryGetValue("renewals_count", out var value)
+    public static int? RenewalsCount(JsonElement checkout) =>
+        checkout.TryGetProperty("renewals_count", out var value)
         && value.ValueKind == JsonValueKind.Number
         && value.TryGetInt32(out var count)
         && count >= 0
@@ -88,9 +81,10 @@ internal static class KohaLoanJson
     /// The named date-time of a JSON object, at the offset that Koha wrote, or <c>null</c> when it is missing or not
     /// in one of Koha's formats.
     /// </summary>
-    public static DateTimeOffset? DateTime(IReadOnlyDictionary<string, JsonElement> properties, string name) =>
-        ReadableJson.Text(properties, name) is { } text
-        && DateTimeOffset.TryParseExact(text, DateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value)
+    public static DateTimeOffset? DateTime(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var property)
+        && property.ValueKind == JsonValueKind.String
+        && DateTimeOffset.TryParseExact(property.GetString(), DateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value)
             ? value
             : null;
 
@@ -99,10 +93,10 @@ internal static class KohaLoanJson
     /// (test Koha, 26.11, 2026-12-13). A missing property, <c>null</c>, and a number of 0 or less are no price
     /// (<c>null</c>). Any other value is not valid.
     /// </summary>
-    public static bool TryReadPrice(IReadOnlyDictionary<string, JsonElement> item, out decimal? price)
+    public static bool TryReadPrice(JsonElement item, out decimal? price)
     {
         price = null;
-        if (!item.TryGetValue("replacement_price", out var value) || value.ValueKind == JsonValueKind.Null)
+        if (!item.TryGetProperty("replacement_price", out var value) || value.ValueKind == JsonValueKind.Null)
         {
             return true;
         }
@@ -119,16 +113,22 @@ internal static class KohaLoanJson
     /// <summary>Whether a 404 answer's <c>error_code</c> is <c>not_found</c>.</summary>
     public static bool IsNotFound(JsonDocument? error) =>
         error?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && ReadableJson.Text(ReadableJson.Properties(root), "error_code") == "not_found";
+        && root.TryGetProperty("error_code", out var code)
+        && code.ValueKind == JsonValueKind.String
+        && code.GetString() == "not_found";
 
-    private static int? PositiveNumber(IReadOnlyDictionary<string, JsonElement> properties, string name) =>
-        properties.TryGetValue(name, out var value)
+    private static int? PositiveNumber(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value)
         && value.ValueKind == JsonValueKind.Number
         && value.TryGetInt32(out var number)
         && number > 0
             ? number
             : null;
 
-    private static string? TextOrNull(IReadOnlyDictionary<string, JsonElement> properties, string name) =>
-        ReadableJson.Text(properties, name) is { Length: > 0 } text ? text : null;
+    private static string? TextOrNull(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+        && value.GetString() is { Length: > 0 } text
+            ? text
+            : null;
 }

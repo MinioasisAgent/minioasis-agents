@@ -43,7 +43,7 @@ public sealed class SearchTitlesUseCaseTests
             result.Value.Titles);
         Assert.Equal(["listMaterialTypes", "searchTitles"], koha.Calls);
         var (search, page) = Assert.Single(koha.Searches);
-        Assert.Equal([new TitleSearchWord("prince", "prince")], search.Words);
+        Assert.Equal([new TitleSearch.Word("prince", "prince")], search.Words);
         Assert.Equal((1, 20), (page.Number, page.Size));
     }
 

@@ -21,7 +21,7 @@ namespace Minioasis.Koha.Returns.Adapters;
 
 /// <summary>
 /// Returns a book in Koha with one <c>addCheckin</c> request, which is sent exactly once (brief 008, part 3, rule 2;
-/// EX-010), and translates Koha's answer in <see cref="Translate"/> (rule 3; ER-010).
+/// EX-010), and translates Koha's answer (rule 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, for three reasons. A generated <c>addCheckin</c>
@@ -31,7 +31,7 @@ namespace Minioasis.Koha.Returns.Adapters;
 /// <c>contracts/checkins.openapi.json</c> (EX-001). A log line may hold the barcode, and never a patron's name or card
 /// number (part 3, "Patron data").
 /// </remarks>
-internal sealed partial class KohaReturnBookAdapter(
+internal sealed class KohaReturnBookAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaReturnBookAdapter> logger) : IReturnBookGateway
@@ -43,6 +43,12 @@ internal sealed partial class KohaReturnBookAdapter(
     private const string HoldAutoFilled = "hold_auto_filled";
     private const string HoldAutoFillFailed = "hold_auto_fill_failed";
 
+    /// <summary>
+    /// The table of rule 3. A 200 with a positive <c>checkout_id</c>, a <c>checkout</c>, and an <c>item</c> is the
+    /// return. A 412 <c>confirmation_required</c> whose <c>confirms</c> holds only <c>not_issued</c> is "not on loan",
+    /// and one with any other key is a refusal, as is a 403 <c>checkin_blocked</c>. A 404 <c>not_found</c> is "book not
+    /// found". Every other answer is a failure of brief 001.
+    /// </summary>
     public async Task<ReturnBookGatewayResult> ReturnBookAsync(Barcode barcode, CancellationToken cancellationToken)
     {
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
@@ -57,26 +63,24 @@ internal sealed partial class KohaReturnBookAdapter(
         using var response = await client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return Translate(status, answer, barcode);
-    }
 
-    /// <summary>
-    /// The table of rule 3. A 200 with a positive <c>checkout_id</c>, a <c>checkout</c>, and an <c>item</c> is the
-    /// return. A 412 <c>confirmation_required</c> whose <c>confirms</c> holds only <c>not_issued</c> is "not on loan",
-    /// and one with any other key is a refusal, as is a 403 <c>checkin_blocked</c>. A 404 <c>not_found</c> is "book not
-    /// found". Every other answer is a failure of brief 001.
-    /// </summary>
-    private ReturnBookGatewayResult Translate(int status, JsonDocument? answer, Barcode barcode)
-    {
-        var root = answer?.RootElement is { ValueKind: JsonValueKind.Object } element ? ReadableJson.Properties(element) : null;
-        var errorCode = root is null ? null : ReadableJson.Text(root, "error_code");
+        var isObject = answer?.RootElement.ValueKind == JsonValueKind.Object;
+        var root = isObject ? answer!.RootElement : default;
+        var errorCode = isObject ? Text(root, "error_code") : null;
         switch (status)
         {
             case 200:
-                return root is not null && ReadReturn(root) is { } book
-                    ? ReturnBookGatewayResult.Returned(book)
-                    : throw ReturnedWithoutUsableAnswer(barcode);
-            case 412 when errorCode == "confirmation_required" && Keys(root!, "confirms") is { Count: > 0 } confirms:
+                if (isObject && ReadReturn(root) is { } book)
+                {
+                    return ReturnBookGatewayResult.Returned(book);
+                }
+
+                logger.LogWarning(
+                    "Koha addCheckin answered 200 for barcode {Barcode} in returns.return, but the answer holds no usable " +
+                        "return. The book may be returned.",
+                    barcode.Value);
+                throw KohaFailures.InvalidAnswer(logger, Operation, 200);
+            case 412 when errorCode == "confirmation_required" && Keys(root, "confirms") is { Count: > 0 } confirms:
                 if (confirms is [NotIssued])
                 {
                     return ReturnBookGatewayResult.Failed(ReturnBookOutcome.NotOnLoan);
@@ -84,7 +88,7 @@ internal sealed partial class KohaReturnBookAdapter(
 
                 return Refused(barcode, status, errorCode, confirms);
             case 403 when errorCode == "checkin_blocked":
-                return Refused(barcode, status, errorCode, Keys(root!, "blockers") ?? []);
+                return Refused(barcode, status, errorCode, Keys(root, "blockers") ?? []);
             case 404 when errorCode == "not_found":
                 return ReturnBookGatewayResult.Failed(ReturnBookOutcome.BookNotFound);
             default:
@@ -97,14 +101,14 @@ internal sealed partial class KohaReturnBookAdapter(
     /// <c>checkout_id</c>, the embedded <c>checkout</c> with its <c>checkin_date</c> and <c>due_date</c>, and the
     /// embedded <c>item</c> with its barcode and the number of its title.
     /// </summary>
-    private static ReturnedBook? ReadReturn(IReadOnlyDictionary<string, JsonElement> root)
+    private static ReturnedBook? ReadReturn(JsonElement root)
     {
-        if (!root.TryGetValue("checkout_id", out var checkoutId)
+        if (!root.TryGetProperty("checkout_id", out var checkoutId)
             || checkoutId.ValueKind != JsonValueKind.Number
             || !checkoutId.TryGetInt32(out var checkoutNumber)
             || checkoutNumber <= 0
             || KohaReturnJson.Object(root, "checkout") is not { } checkout
-            || !root.TryGetValue("item", out var embeddedItem)
+            || !root.TryGetProperty("item", out var embeddedItem)
             || KohaLoanJson.ReadItem(embeddedItem) is not { BibliographicRecordId: { } biblioId, Barcode: { } itemBarcode } item
             || KohaLoanJson.DateTime(checkout, "checkin_date") is not { } returnedAt
             || KohaLoanJson.DateTime(checkout, "due_date") is not { } dueAt)
@@ -129,90 +133,65 @@ internal sealed partial class KohaReturnBookAdapter(
     /// <c>reserved</c> before <c>hold_auto_filled</c> (test Koha, 26.11, 2026-12-09). Otherwise <c>hold_found</c> or
     /// <c>hold_auto_fill_failed</c> means that Koha did not set it aside. Every other message is ignored.
     /// </summary>
-    private static FoundReservation? ReadReservation(IReadOnlyDictionary<string, JsonElement> root)
+    private static FoundReservation? ReadReservation(JsonElement root)
     {
-        var messages = Messages(root);
-        if (messages.Any(message => message.Name == HoldAutoFilled
-            || (message.Name == HoldFound && message.Payload is { } payload && ReadableJson.Text(payload, "status") == "waiting")))
+        // The entries of messages whose message is text; a missing list is empty.
+        var messages = new List<(string Name, JsonElement? Payload)>();
+        if (root.TryGetProperty("messages", out var entries) && entries.ValueKind == JsonValueKind.Array)
         {
-            var hold = KohaReturnJson.Object(root, "hold");
-            return FoundReservation.SetAsideFor(hold is null ? null : KohaReturnJson.ReadPatron(hold, "patron"));
-        }
-
-        var unfilled = messages.Where(message => message.Name is HoldFound or HoldAutoFillFailed).ToList();
-        return unfilled.Count == 0 ? null : FoundReservation.NotSetAside(string.Join("; ", unfilled.Select(Cause)));
-    }
-
-    /// <summary>
-    /// Koha's message for the log: its name, with the payload's <c>status</c> and <c>error_code</c> when they look
-    /// like Koha's codes. The payload's other values, such as the reader's number, are left out.
-    /// </summary>
-    private static string Cause(KohaMessage message)
-    {
-        var cause = new StringBuilder(message.Name);
-        foreach (var name in (string[])["status", "error_code"])
-        {
-            if (message.Payload is { } payload && KohaErrorCodeLogFilter.Filter(ReadableJson.Text(payload, name)) is { } value)
+            foreach (var entry in entries.EnumerateArray())
             {
-                cause.Append(' ').Append(name).Append(' ').Append(value);
-            }
-        }
-
-        return cause.ToString();
-    }
-
-    /// <summary>The entries of <c>messages</c> whose <c>message</c> is text; a missing or unreadable list is empty.</summary>
-    private static List<KohaMessage> Messages(IReadOnlyDictionary<string, JsonElement> root)
-    {
-        if (!root.TryGetValue("messages", out var messages) || messages.ValueKind != JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        var result = new List<KohaMessage>();
-        foreach (var entry in messages.EnumerateArray())
-        {
-            if (entry.ValueKind == JsonValueKind.Object)
-            {
-                var properties = ReadableJson.Properties(entry);
-                if (ReadableJson.Text(properties, "message") is { } name)
+                if (entry.ValueKind == JsonValueKind.Object && Text(entry, "message") is { } name)
                 {
-                    result.Add(new KohaMessage(name, KohaReturnJson.Object(properties, "payload")));
+                    messages.Add((name, KohaReturnJson.Object(entry, "payload")));
                 }
             }
         }
 
-        return result;
+        if (messages.Any(message => message.Name == HoldAutoFilled
+            || (message.Name == HoldFound && message.Payload is { } payload && Text(payload, "status") == "waiting")))
+        {
+            return FoundReservation.SetAsideFor(
+                KohaReturnJson.Object(root, "hold") is { } hold ? KohaReturnJson.ReadPatron(hold, "patron") : null);
+        }
+
+        // The cause for the log is each message's name, with the payload's status and error_code when they look like
+        // Koha's codes. The payload's other values, such as the reader's number, are left out.
+        var causes = messages
+            .Where(message => message.Name is HoldFound or HoldAutoFillFailed)
+            .Select(message =>
+            {
+                var cause = new StringBuilder(message.Name);
+                foreach (var name in (string[])["status", "error_code"])
+                {
+                    if (message.Payload is { } payload && KohaErrorCodeLogFilter.Filter(Text(payload, name)) is { } value)
+                    {
+                        cause.Append(' ').Append(name).Append(' ').Append(value);
+                    }
+                }
+
+                return cause.ToString();
+            })
+            .ToList();
+        return causes.Count == 0 ? null : FoundReservation.NotSetAside(string.Join("; ", causes));
     }
 
     /// <summary>The keys of the named object, sorted, or <c>null</c> when it is not an object.</summary>
-    private static List<string>? Keys(IReadOnlyDictionary<string, JsonElement> root, string name) =>
-        KohaReturnJson.Object(root, name) is { } value ? [.. value.Keys.Order(StringComparer.Ordinal)] : null;
+    private static List<string>? Keys(JsonElement root, string name) =>
+        KohaReturnJson.Object(root, name) is { } value ? [.. value.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal)] : null;
+
+    private static string? Text(JsonElement json, string name) =>
+        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private ReturnBookGatewayResult Refused(Barcode barcode, int status, string? errorCode, IReadOnlyList<string> keys)
     {
-        LogRefused(barcode.Value, status, errorCode, string.Join(", ", keys.Select(KohaErrorCodeLogFilter.Filter).OfType<string>()));
+        logger.LogWarning(
+            "Koha addCheckin refused the return of barcode {Barcode} in returns.return: Koha status {KohaStatus}, " +
+                "error code {KohaErrorCode}, reasons {KohaReasons}.",
+            barcode.Value,
+            status,
+            errorCode,
+            string.Join(", ", keys.Select(KohaErrorCodeLogFilter.Filter).OfType<string>()));
         return ReturnBookGatewayResult.Failed(ReturnBookOutcome.Refused);
     }
-
-    private KohaFailedException ReturnedWithoutUsableAnswer(Barcode barcode)
-    {
-        LogReturnedWithoutUsableAnswer(barcode.Value);
-        return KohaFailures.InvalidAnswer(logger, Operation, 200);
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addCheckin refused the return of barcode {Barcode} in returns.return: Koha status {KohaStatus}, " +
-            "error code {KohaErrorCode}, reasons {KohaReasons}.")]
-    private partial void LogRefused(string barcode, int kohaStatus, string? kohaErrorCode, string kohaReasons);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addCheckin answered 200 for barcode {Barcode} in returns.return, but the answer holds no usable " +
-            "return. The book may be returned.")]
-    private partial void LogReturnedWithoutUsableAnswer(string barcode);
-
-    /// <summary>One entry of Koha's <c>messages</c>: its name and its payload, when the payload is an object.</summary>
-    private sealed record KohaMessage(string Name, IReadOnlyDictionary<string, JsonElement>? Payload);
 }

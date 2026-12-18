@@ -8,16 +8,16 @@ namespace Minioasis.Koha.Shared.Failures;
 /// that a failure which a use case catches, because it does not fail the request, is still logged (brief 029, rule 9;
 /// brief 030, rule 5). <see cref="Handlers.KohaFailureHandler"/> does the same for a failure of the connection.
 /// </summary>
-internal static partial class KohaFailures
+internal static class KohaFailures
 {
     /// <summary>
     /// Koha answered <paramref name="operation"/> with a status that the adapter does not use. The status decides the
-    /// failure (<see cref="KohaStatusFailureMapper"/>). <paramref name="kohaErrorCode"/> must already be filtered, so
+    /// failure (<see cref="ToFailure"/>). <paramref name="kohaErrorCode"/> must already be filtered, so
     /// that it holds only a code of Koha and no text of the request.
     /// </summary>
     public static KohaFailedException Status(ILogger logger, string operation, int status, string? kohaErrorCode = null) =>
         Logged(logger, new KohaFailedException(
-            KohaStatusFailureMapper.ToFailure(status),
+            ToFailure(status),
             kohaErrorCode is null
                 ? $"Koha {operation} answered with status {status}."
                 : $"Koha {operation} answered with status {status} and error_code {kohaErrorCode}."));
@@ -31,10 +31,19 @@ internal static partial class KohaFailures
     /// <summary>Logs <paramref name="failure"/> as a warning, with its internal code, and returns it.</summary>
     public static KohaFailedException Logged(ILogger logger, KohaFailedException failure)
     {
-        LogFailure(logger, failure.Failure.Code, failure.Message);
+        logger.LogWarning("Koha failure {ErrorCode}: {Reason}", failure.Failure.Code, failure.Message);
         return failure;
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha failure {ErrorCode}: {Reason}")]
-    private static partial void LogFailure(ILogger logger, string errorCode, string reason);
+    /// <summary>
+    /// Converts a status of Koha that is not a usable answer into one of the failures of
+    /// <see cref="KohaErrorDefinitions"/> (brief 003, part 3): 401 and 403 are an authentication failure, 429 and every
+    /// 5xx mean that Koha is unavailable, and every other status is an invalid response.
+    /// </summary>
+    public static ApplicationErrorDefinition ToFailure(int status) => status switch
+    {
+        401 or 403 => KohaErrorDefinitions.AuthenticationFailed,
+        429 or (>= 500 and <= 599) => KohaErrorDefinitions.Unavailable,
+        _ => KohaErrorDefinitions.InvalidResponse,
+    };
 }

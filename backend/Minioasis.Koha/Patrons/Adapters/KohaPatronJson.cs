@@ -14,8 +14,7 @@ internal static class KohaPatronJson
     public const string ExtendedAttributes = "extended_attributes";
 
     /// <summary>
-    /// The value of the property when it is a string that is not empty, otherwise <c>null</c>. A string that cannot
-    /// be read throws <see cref="InvalidOperationException"/>, which the caller turns into an invalid response.
+    /// The value of the property when it is a string that is not empty, otherwise <c>null</c>.
     /// </summary>
     public static string? Text(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value)
@@ -82,9 +81,6 @@ internal static class KohaPatronJson
 
         return deferrals;
     }
-
-    /// <summary>Whether the patron has an extended attribute of the type <c>TERMINATED</c>.</summary>
-    public static bool IsTerminated(JsonElement patron) => Attributes(patron, KohaPatronAttributeTypes.Terminated).Any();
 
     private static IEnumerable<JsonElement> Attributes(JsonElement patron, string type)
     {

@@ -64,15 +64,25 @@ const columns: TableColumn[] = [
   },
 ];
 
-/** Reads one page of the list `list` and turns the answer into what the table shows. */
+/**
+ * Reads one page of the list `list` and turns the answer into what the table
+ * shows. The body names only the properties of the contract, so that the
+ * `form` of `Search` never reaches the backend, which refuses any other
+ * property.
+ */
 function loader(
   list: CatalogueList,
 ): (
   search: Search,
   signal: AbortSignal,
 ) => Promise<SearchListView<CatalogueListShown>> {
-  return async (search, signal) =>
-    catalogueListView(search, await searchCatalogueList(list, search, signal));
+  return async (search, signal) => {
+    const { text, page, pageSize } = search;
+    return catalogueListView(
+      search,
+      await searchCatalogueList(list, { text, page, pageSize }, signal),
+    );
+  };
 }
 
 /** Each list's loader, the same on every render, as `useSearchList` needs. */
