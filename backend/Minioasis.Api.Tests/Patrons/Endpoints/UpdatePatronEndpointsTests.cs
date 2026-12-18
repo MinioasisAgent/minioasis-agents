@@ -113,20 +113,18 @@ public sealed class UpdatePatronEndpointsTests
     }
 
     /// <summary>
-    /// Rule 4 of brief 028: an edit changes no patron type, date, or group, whatever the body holds. The stored record that
-    /// the gateway read is the one the change is built from.
+    /// Rule 4 of brief 028: an edit changes no patron type, date, or group. A date or a group in the body is refused, like
+    /// any property that the contract does not name. The patron type binds to the record that the edit shares with the
+    /// add, and is not used: the stored record that the gateway read is the one the change is built from.
     /// </summary>
     [Fact]
-    public async Task Rule_028_4_ignores_a_patron_type_dates_and_a_group_in_the_body_and_sends_the_stored_record()
+    public async Task Rule_028_4_ignores_a_patron_type_in_the_body_and_sends_the_stored_record()
     {
         var stored = new StoredPatron("M3", "MAIN", "2019-01-01", "2020-12-30", "Family", [new PatronAttribute("NEXT_TYPE", "FEE")]);
         var koha = new FakePatronGateways { Stored = stored };
         await using var factory = HostWith(koha);
         var body = ValidBody();
         body["patronTypeId"] = "NOPE";
-        body["dateEnrolled"] = "2026-12-04";
-        body["expiryDate"] = "2027-12-04";
-        body["groupId"] = "NOPE";
 
         using var response = await PutAsync(factory, "42", body);
 
