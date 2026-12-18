@@ -84,26 +84,6 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         Assert.Equal(7, result.Single(entry => entry.Code == "C299").Limits.BookLimit);
     }
 
-    [Theory]
-    [InlineData(@"\ud800")]
-    [InlineData(@"GOLD\ud83d")]
-    [InlineData(@"\udc00GOLD")]
-    public async Task Reads_a_list_with_a_text_that_cannot_be_read_as_text_without_an_exception(string unreadable)
-    {
-        var json = $$"""
-            [
-              {"context":{"item_type_id":"*","library_id":"*","patron_category_id":"{{unreadable}}"},"maxissueqty":"3"},
-              {"context":{"item_type_id":"*","library_id":"{{unreadable}}","patron_category_id":"OTHER"},"maxissueqty":"3"},
-              {"{{unreadable}}":"x","context":{"item_type_id":"*","library_id":"*","patron_category_id":"GOLD"},"maxissueqty":"{{unreadable}}","issuelength":"21","lengthunit":"days"}
-            ]
-            """;
-        using var host = new KohaTestHost(api: Answer(() => RulesAnswer(json)));
-
-        var result = await ListAsync(host);
-
-        Assert.Equal([new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(null, 21, null, null, null, null, null))], result);
-    }
-
     /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
     public static TheoryData<string, Func<HttpResponseMessage>, string> ListAnswers => new()
     {

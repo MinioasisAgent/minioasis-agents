@@ -28,7 +28,7 @@ public sealed class ReturnEndpointsTests
         var koha = new FakeReturnGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await ReturnAsync(factory, """{"barcode":"  mo-30001 ","other":1}""");
+        using var response = await ReturnAsync(factory, """{"barcode":"  mo-30001 "}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);

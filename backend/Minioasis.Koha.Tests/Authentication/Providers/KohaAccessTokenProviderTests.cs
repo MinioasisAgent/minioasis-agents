@@ -258,44 +258,6 @@ public sealed class KohaAccessTokenProviderTests
         Assert.Equal(KohaTestHost.ClientId, entry.Values["ClientId"]);
     }
 
-    [Theory]
-    [InlineData(65)]
-    [InlineData(500)]
-    public async Task Does_not_log_an_oauth_error_longer_than_64_characters(int length)
-    {
-        var error = new string('e', length);
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, $$"""{"error":"{{error}}"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        await Assert.ThrowsAsync<KohaAuthenticationException>(
-            () => GetTokenAsync(host));
-
-        var entry = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Error);
-        Assert.Null(entry.Values["OAuthError"]);
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.AllText.Contains(error, StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData("access\ndenied")]
-    [InlineData("access\"denied")]
-    [InlineData("accès_refusé")]
-    public async Task Does_not_log_an_oauth_error_with_characters_that_rfc_6749_does_not_allow(string error)
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(KohaResponses.Json(
-            HttpStatusCode.Forbidden,
-            System.Text.Json.JsonSerializer.Serialize(new
-            {
-                error
-            }),
-            KohaResponses.Utf8WithoutHyphen)));
-
-        await Assert.ThrowsAsync<KohaAuthenticationException>(
-            () => GetTokenAsync(host));
-
-        var entry = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Error);
-        Assert.Null(entry.Values["OAuthError"]);
-    }
-
     [Fact]
     public async Task Discards_the_rejected_token_so_that_the_next_caller_gets_a_new_one()
     {

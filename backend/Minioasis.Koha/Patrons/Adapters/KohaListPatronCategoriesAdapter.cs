@@ -27,6 +27,13 @@ internal sealed class KohaListPatronCategoriesAdapter(
     /// <summary>Koha's category type "Staff".</summary>
     private const string StaffCategoryType = "S";
 
+    /// <summary>
+    /// Reads every category. A fee that is <c>null</c> or missing is 0, and one that is negative or too large for a
+    /// decimal is not valid. The deposit is <c>no_issues_charge</c>, which Koha stores as a whole number (brief 030,
+    /// rule 1): <c>null</c> or missing is no deposit, and one that is negative, has a fraction, or is too large for an
+    /// <see cref="int"/> is not valid. The membership length is <c>enrolment_period</c> when that is a whole number
+    /// above 0 that fits an <see cref="int"/>, and <c>null</c> otherwise (brief 004, part 3).
+    /// </summary>
     public async Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         var client = new GeneratedKohaPatronCategoryClient(httpClientFactory.CreateClient(KohaClientNames.Api))
@@ -34,9 +41,10 @@ internal sealed class KohaListPatronCategoriesAdapter(
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,
         };
 
+        IEnumerable<Patron_category?> categories;
         try
         {
-            var categories = await client.ListPatronCategoriesAsync(
+            categories = await client.ListPatronCategoriesAsync(
                 _match: null,
                 _order_by: null,
                 _page: null,
@@ -44,24 +52,21 @@ internal sealed class KohaListPatronCategoriesAdapter(
                 q: null,
                 x_koha_request_id: null,
                 cancellationToken);
-            return ToResult(categories);
         }
         catch (KohaServiceException exception)
         {
             throw KohaFailures.Status(logger, Operation, exception.StatusCode);
         }
-    }
 
-    private List<PatronCategory> ToResult(IEnumerable<Patron_category?> categories)
-    {
         var entries = new List<PatronCategory>();
         foreach (var category in categories)
         {
             if (category is null
                 || string.IsNullOrEmpty(category.Patron_category_id)
                 || category.Category_type is null
-                || !TryReadFee(category.Enrolment_fee, out var fee)
-                || !TryReadDeposit(category.No_issues_charge, out var deposit))
+                || category.Enrolment_fee < 0
+                || category.Enrolment_fee >= (double)decimal.MaxValue
+                || (category.No_issues_charge is { } deposit && (deposit < 0 || deposit > int.MaxValue || Math.Floor(deposit) != deposit)))
             {
                 throw KohaFailures.InvalidAnswer(logger, Operation, 200);
             }
@@ -69,62 +74,14 @@ internal sealed class KohaListPatronCategoriesAdapter(
             entries.Add(new PatronCategory(
                 category.Patron_category_id,
                 category.Name,
-                fee,
+                (decimal)(category.Enrolment_fee ?? 0),
                 IsStaff: category.Category_type == StaffCategoryType,
-                MembershipMonths: MembershipMonthsOf(category.Enrolment_period),
-                Deposit: deposit));
+                MembershipMonths: category.Enrolment_period is { } period && period > 0 && period <= int.MaxValue && Math.Floor(period) == period
+                    ? (int)period
+                    : null,
+                Deposit: (int?)category.No_issues_charge));
         }
 
         return entries;
     }
-
-    /// <summary>
-    /// A fee that is <c>null</c> or missing is 0. One that is negative, or too large for a decimal, is not valid.
-    /// </summary>
-    private static bool TryReadFee(double? kohaFee, out decimal fee)
-    {
-        fee = 0m;
-        if (kohaFee is null)
-        {
-            return true;
-        }
-
-        if (kohaFee < 0 || kohaFee >= (double)decimal.MaxValue)
-        {
-            return false;
-        }
-
-        fee = (decimal)kohaFee.Value;
-        return true;
-    }
-
-    /// <summary>
-    /// The deposit is <c>no_issues_charge</c>, which Koha stores as a whole number (brief 030, rule 1). <c>null</c> or
-    /// missing is no deposit. One that is negative, has a fraction, or is too large for an <see cref="int"/> is not valid.
-    /// </summary>
-    private static bool TryReadDeposit(double? kohaDeposit, out int? deposit)
-    {
-        deposit = null;
-        if (kohaDeposit is not { } value)
-        {
-            return true;
-        }
-
-        if (value < 0 || value > int.MaxValue || Math.Floor(value) != value)
-        {
-            return false;
-        }
-
-        deposit = (int)value;
-        return true;
-    }
-
-    /// <summary>
-    /// The membership length is <c>enrolment_period</c> when that is a number without a fraction and above 0, and
-    /// null otherwise (brief 004, part 3). A value too large for an <see cref="int"/> is not usable either.
-    /// </summary>
-    private static int? MembershipMonthsOf(double? enrolmentPeriod) =>
-        enrolmentPeriod is { } period && period > 0 && period <= int.MaxValue && Math.Floor(period) == period
-            ? (int)period
-            : null;
 }

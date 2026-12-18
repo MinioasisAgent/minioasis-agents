@@ -340,7 +340,9 @@ public sealed class TitleEditEndpointsTests
         var host = new Gateways();
         await using var factory = HostWith(host);
 
-        using var response = await SendAsync(factory, new HttpMethod(method), path, method == "PUT" ? """{"barcode":"B1"}""" : null);
+        var body = method != "PUT" ? null
+            : path.Contains("/copies/", StringComparison.Ordinal) ? """{"barcode":"B1"}""" : """{"title":"T"}""";
+        using var response = await SendAsync(factory, new HttpMethod(method), path, body);
 
         var title = code == "titles.invalid_identifier" ? "Invalid title identifier" : "Invalid copy identifier";
         var detail = code == "titles.invalid_identifier"

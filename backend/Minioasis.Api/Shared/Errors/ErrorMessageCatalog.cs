@@ -15,7 +15,10 @@ internal sealed class ErrorMessageCatalog
     private ErrorMessageCatalog(IReadOnlyDictionary<string, ErrorMessage> messages) => Messages = messages;
 
     /// <summary>Every message, by error code.</summary>
-    public IReadOnlyDictionary<string, ErrorMessage> Messages { get; }
+    public IReadOnlyDictionary<string, ErrorMessage> Messages
+    {
+        get;
+    }
 
     /// <summary>Reads the embedded <c>Resources/errors.en.json</c>.</summary>
     public static ErrorMessageCatalog LoadEmbedded()

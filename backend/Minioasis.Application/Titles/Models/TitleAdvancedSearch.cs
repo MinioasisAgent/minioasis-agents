@@ -93,7 +93,17 @@ public sealed class TitleAdvancedSearch
     {
         search = null;
 
-        if (!TryCopyStatus(request.CopyStatus, out var copyStatus)
+        var copyStatusText = AdvancedSearchInput.Filled(request.CopyStatus);
+        CopyStatusFilter? copyStatus = copyStatusText switch
+        {
+            "checked_out" => CopyStatusFilter.CheckedOut,
+            "lost" => CopyStatusFilter.Lost,
+            "withdrawn" => CopyStatusFilter.Withdrawn,
+            "damaged" => CopyStatusFilter.Damaged,
+            "not_for_loan" => CopyStatusFilter.NotForLoan,
+            _ => null,
+        };
+        if ((copyStatusText is not null && copyStatus is null)
             || !AdvancedSearchInput.TryDateRange(request.DateAddedFrom, request.DateAddedTo, out var dateAdded))
         {
             return RequestErrorDefinitions.InvalidRequest;
@@ -148,19 +158,4 @@ public sealed class TitleAdvancedSearch
         field == TitleTextField.Isbn
             ? [.. AdvancedSearchInput.Words(text).Select(word => word.Replace("-", string.Empty, StringComparison.Ordinal))]
             : AdvancedSearchInput.Words(text);
-
-    private static bool TryCopyStatus(string? value, out CopyStatusFilter? status)
-    {
-        var filled = AdvancedSearchInput.Filled(value);
-        status = filled switch
-        {
-            "checked_out" => CopyStatusFilter.CheckedOut,
-            "lost" => CopyStatusFilter.Lost,
-            "withdrawn" => CopyStatusFilter.Withdrawn,
-            "damaged" => CopyStatusFilter.Damaged,
-            "not_for_loan" => CopyStatusFilter.NotForLoan,
-            _ => null,
-        };
-        return filled is null || status is not null;
-    }
 }
