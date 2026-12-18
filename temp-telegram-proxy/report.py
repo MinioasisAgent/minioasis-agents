@@ -130,7 +130,10 @@ def main():
     args = parser.parse_args()
     page = build_report(args.db, args.day, zoneinfo.ZoneInfo(args.time_zone))
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as file:
+        # The report holds patron messages: only its owner may read it, also when the file already exists.
+        descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(descriptor, 0o600)
+        with open(descriptor, "w", encoding="utf-8") as file:
             file.write(page)
     else:
         sys.stdout.write(page)

@@ -5,10 +5,14 @@ import http.client
 import json
 import os
 import socket
+import sqlite3
+import stat
+import sys
 import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -141,14 +145,27 @@ class ProxyTest(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, "the proxy did not store the injected updates")
             time.sleep(0.02)
 
-    def calls(self, bot):
-        return self.proxy.store.run("SELECT method, chat_id, update_id, request FROM calls WHERE bot = ? ORDER BY id",
-                                    (bot,))
+    def calls(self, bot, count):
+        """The bot's recorded calls, once there are `count`. The proxy records a call just after it answers it."""
+        deadline = time.monotonic() + 5
+        while len(rows := self.proxy.store.run(
+                "SELECT method, chat_id, update_id, request FROM calls WHERE bot = ? ORDER BY id", (bot,))) < count:
+            self.assertLess(time.monotonic(), deadline, f"the proxy did not record {count} calls of the {bot} bot")
+            time.sleep(0.02)
+        return rows
+
+    def answer(self, bot, chat, text, **fields):
+        """Sends one answer and waits until the proxy has recorded it, so that the next answer is linked after it."""
+        before = len(self.proxy.store.run("SELECT id FROM calls WHERE bot = ?", (bot,)))
+        status, body = self.call(bot, "sendMessage", {"chat_id": chat, "text": text, **fields})
+        self.assertEqual(200, status)
+        self.calls(bot, before + 1)
+        return json.loads(body)["result"]
 
     # getUpdates
 
     def test_each_bot_has_its_own_confirmed_offset(self):
-        self.inject(message(1, 10, "/due"), message(2, 10, "/renew"))
+        self.inject(message(1, 10, "/due"), message(2, 20, "/renew"))
         self.assertEqual([1, 2], [u["update_id"] for u in self.updates(proxy.OLD)])
         self.assertEqual([], self.updates(proxy.OLD, offset=3))
         self.assertEqual([1, 2], [u["update_id"] for u in self.updates(proxy.NEW)])
@@ -190,7 +207,7 @@ class ProxyTest(unittest.TestCase):
 
     def test_limit_and_allowed_updates(self):
         edited = {"update_id": 2, "edited_message": message(2, 10, "x")["message"]}
-        self.inject(message(1, 10, "/due"), edited, message(3, 10, "/renew"))
+        self.inject(message(1, 10, "/due"), edited, message(3, 30, "/renew"))
         self.assertEqual([1, 3], [u["update_id"] for u in self.updates(
             proxy.NEW, allowed_updates=["message", "callback_query"])])
         self.assertEqual([1], [u["update_id"] for u in self.updates(proxy.OLD, limit=1)])
@@ -211,6 +228,31 @@ class ProxyTest(unittest.TestCase):
         self.inject(message(1, 10, "/due"))
         self.assertEqual([1], [u["update_id"] for u in self.updates(proxy.OLD)])
 
+    def test_the_poller_tries_again_after_storing_fails(self):
+        store, failures = self.proxy.store.add_updates, []
+
+        def fail_once(updates):
+            if not failures:
+                failures.append(updates[0]["update_id"])
+                raise sqlite3.OperationalError("database or disk is full")
+            store(updates)
+
+        self.proxy.store.add_updates = fail_once
+        with self.assertLogs("proxy", "WARNING") as logs:
+            self.inject(message(1, 10, "/due"))
+        self.inject(message(2, 10, "/renew"))
+        self.assertEqual([1], failures)
+        self.assertEqual([1, 2], [u["update_id"] for u in self.updates(proxy.OLD)])
+        self.assertNotIn("disk is full", "".join(logs.output))
+        self.assertNotIn(REAL, "".join(logs.output))
+
+    def test_a_bots_confirmed_offset_never_goes_down(self):
+        self.inject(message(1, 10, "/due"), message(2, 10, "/renew"))
+        self.assertEqual([], self.updates(proxy.OLD, offset=3))
+        self.inject(message(3, 10, "/reservation"))
+        self.assertEqual([3], [u["update_id"] for u in self.updates(proxy.OLD, offset=1)],
+                         "telegrambots 4.3.1 asks with offset 1 after each restart")
+
     # The old bot's calls
 
     def test_old_calls_are_forwarded_unchanged(self):
@@ -219,7 +261,7 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual((200, SENT[1]), (status, body))
         self.assertEqual([("POST", f"/bot{REAL}/sendMessage", "application/json", json.dumps(payload).encode())],
                          self.fake.calls)
-        self.assertEqual([("sendMessage", 10)], [row[:2] for row in self.calls(proxy.OLD)])
+        self.assertEqual([("sendMessage", 10)], [row[:2] for row in self.calls(proxy.OLD, 1)])
 
     def test_a_multipart_upload_is_forwarded_byte_for_byte_also_when_chunked(self):
         photo = bytes(range(256)) * 40 + b"\r\n--b0und"
@@ -231,7 +273,7 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual((200, SENT[1]), (response.status, response.read()))
         connection.close()
         self.assertEqual([("POST", f"/bot{REAL}/sendPhoto", content_type, body)], self.fake.calls)
-        recorded = json.loads(self.calls(proxy.OLD)[0][3])
+        recorded = json.loads(self.calls(proxy.OLD, 1)[0][3])
         self.assertEqual({"file": "c.jpg", "bytes": len(photo)}, recorded["photo"])
         self.assertEqual("*Title*", recorded["caption"])
 
@@ -277,7 +319,7 @@ class ProxyTest(unittest.TestCase):
                          self.call(proxy.NEW, "answerCallbackQuery", {"callback_query_id": "q1"}))
         self.assertTrue(json.loads(self.call(proxy.NEW, "getMe")[1])["result"]["is_bot"])
         self.assertEqual([], self.fake.calls)
-        recorded = json.loads(self.calls(proxy.NEW)[2][3])
+        recorded = json.loads(self.calls(proxy.NEW, 5)[2][3])
         self.assertEqual({"file": "cover.webp", "bytes": 400}, recorded["0"])
 
     def test_each_endpoint_accepts_only_its_own_token(self):
@@ -286,6 +328,13 @@ class ProxyTest(unittest.TestCase):
             self.assertEqual((401, {"ok": False, "error_code": 401, "description": "Unauthorized"}),
                              (status, json.loads(body)))
         self.assertEqual([], self.fake.calls)
+
+    def test_a_wrong_token_is_refused_before_the_body_is_read(self):
+        for bot, token in ((proxy.OLD, MADE_UP), (proxy.NEW, REAL)):
+            port = self.proxy.servers[0 if bot == proxy.OLD else 1].server_address[1]
+            with socket.create_connection(("127.0.0.1", port), timeout=3) as connection:
+                connection.sendall(f"POST /bot{token}/sendMessage HTTP/1.1\r\nContent-Length: 1000\r\n\r\n".encode())
+                self.assertTrue(connection.recv(100).startswith(b"HTTP/1.1 401"), bot)
 
     # Translation for the new bot
 
@@ -308,12 +357,23 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual(["/p^g^^g?>--1--prince", "/biblioinfo.99", "/biblioinfo.7"],
                          [u["callback_query"]["data"] for u in old])
         self.assertEqual([900, 900, 900], [u["callback_query"]["message"]["message_id"] for u in old])
-        new = self.updates(proxy.NEW)
+        new = self.updates(proxy.NEW) + self.updates(proxy.NEW, offset=2)
         self.assertEqual(["page:2", "/biblioinfo.99", "title:1007"], [u["callback_query"]["data"] for u in new])
         self.assertEqual([search_id, search_id, 900], [u["callback_query"]["message"]["message_id"] for u in new],
                          "a press is moved to the new bot's last search message in that chat")
         self.assertEqual([("page:2", "mapped"), ("/biblioinfo.99", "not mapped"), ("title:1007", "mapped")],
                          self.proxy.store.run("SELECT data, note FROM deliveries WHERE bot = 'new' ORDER BY update_id"))
+
+    def test_the_new_bot_reads_a_press_only_after_it_answered_the_chats_earlier_update(self):
+        self.inject(message(1, 10, "/search prince"), press(2, 10, "/p^g^^g?>--0--prince"), message(3, 20, "/due"))
+        self.assertEqual([1, 2, 3], [u["update_id"] for u in self.updates(proxy.OLD)])
+        self.assertEqual([1], [u["update_id"] for u in self.updates(proxy.NEW)])
+        search = {"inline_keyboard": [[{"text": "1", "callback_data": "title:1007"}]]}
+        search_id = self.answer(proxy.NEW, 10, "results", reply_markup=search)["message_id"]
+        new = self.updates(proxy.NEW, offset=2)
+        self.assertEqual([2, 3], [u["update_id"] for u in new])
+        self.assertEqual(("page:1", search_id), (new[0]["callback_query"]["data"],
+                                                 new[0]["callback_query"]["message"]["message_id"]))
 
     def test_the_title_file_is_read_with_its_header(self):
         path = os.path.join(self.folder.name, "titles.csv")
@@ -343,14 +403,17 @@ class ProxyTest(unittest.TestCase):
         self.inject(message(1, 10, "/search <b>prince</b>"), press(2, 10, "/biblioinfo.99"))
         self.updates(proxy.OLD)
         self.updates(proxy.NEW)
-        self.call(proxy.OLD, "sendMessage", {"chat_id": 10, "text": "old answer"})
-        self.call(proxy.NEW, "sendMessage", {"chat_id": 10, "text": "new answer"})
-        self.call(proxy.NEW, "sendMessage", {"chat_id": 30, "text": "new reminder"})
+        self.updates(proxy.NEW, offset=2)
+        self.answer(proxy.OLD, 10, "old search answer")
+        self.answer(proxy.OLD, 10, "old answer")
+        self.answer(proxy.NEW, 10, "new answer")
+        self.answer(proxy.NEW, 30, "new reminder")
         self.proxy.store.run("UPDATE deliveries SET delivered_at = delivered_at - 61 WHERE bot = 'old'")
-        self.call(proxy.OLD, "sendMessage", {"chat_id": 10, "text": "old reminder"})
-        self.assertEqual([("sendMessage", 10, 2), ("sendMessage", 10, None)],
-                         [row[:3] for row in self.calls(proxy.OLD)])
-        self.assertEqual([("sendMessage", 10, 2), ("sendMessage", 30, None)], [row[:3] for row in self.calls(proxy.NEW)])
+        self.answer(proxy.OLD, 10, "old reminder")
+        self.assertEqual([("sendMessage", 10, 1), ("sendMessage", 10, 2), ("sendMessage", 10, None)],
+                         [row[:3] for row in self.calls(proxy.OLD, 3)])
+        self.assertEqual([("sendMessage", 10, 2), ("sendMessage", 30, None)],
+                         [row[:3] for row in self.calls(proxy.NEW, 2)])
 
         zone = zoneinfo.ZoneInfo("UTC")
         page = report.build_report(self.db, datetime.datetime.now(zone).date(), zone)
@@ -365,3 +428,25 @@ class ProxyTest(unittest.TestCase):
         self.assertIn("new reminder", page[page.index("<h2>Chat 30</h2>"):])
         yesterday = report.build_report(self.db, datetime.datetime.now(zone).date() - datetime.timedelta(days=1), zone)
         self.assertNotIn("old answer", yesterday)
+
+    def test_each_answer_is_linked_to_the_earliest_unanswered_update_of_the_chats_last_batch(self):
+        self.inject(message(1, 10, "hello"))
+        self.updates(proxy.OLD)
+        self.inject(message(2, 10, "/due"), message(3, 10, "/renew"))
+        self.updates(proxy.OLD, offset=2)
+        for text in ("due list", "renew list", "renew result"):
+            self.answer(proxy.OLD, 10, text)
+        self.assertEqual([2, 3, 3], [row[2] for row in self.calls(proxy.OLD, 3)],
+                         "the old bot ignores 'hello', so no answer is linked to it")
+
+    def test_the_report_file_is_readable_only_by_its_owner(self):
+        path = os.path.join(self.folder.name, "report.html")
+        with open(path, "w") as file:
+            file.write("an older report")
+        os.chmod(path, 0o644)
+        arguments = ["report.py", datetime.date.today().isoformat(), "--db", self.db, "--output", path]
+        with unittest.mock.patch.object(sys, "argv", arguments):
+            report.main()
+        self.assertEqual(0o600, stat.S_IMODE(os.stat(path).st_mode))
+        with open(path, encoding="utf-8") as file:
+            self.assertIn("Bot comparison", file.read())

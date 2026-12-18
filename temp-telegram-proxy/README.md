@@ -14,10 +14,10 @@ tundx approved this plan on 2026-12-18.
 1. The proxy is written in Python 3.13 with SQLite, and it uses only the standard library, so no package is added.
 2. Everything lives in this folder, and nothing outside it changes. Deleting the folder removes the proxy.
 3. The proxy has its own Compose file in this folder. There is no second or override Compose file for the old bot.
-4. The proxy's Compose file redirects the old bot's calls: the proxy joins the old bot's Docker network with the network alias `api.telegram.org`, so the old bot's container finds the proxy under Telegram's host name, with no change on the old bot's side.
-5. The only change to the old bot is two lines in its existing Compose file, which tundx adds for the UAT week and deletes afterwards (see "Setup", step 5).
+4. The proxy's Compose file redirects the old bot's calls: the proxy joins the old bot's Docker network with the network alias `api.telegram.org`, so the old bot's container finds the proxy under Telegram's host name, with no change to the old bot's code.
+5. The only change to the old bot is two lines in its existing Compose file, which tundx adds for the UAT week and deletes afterwards (see "Setup", step 6).
 6. The new bot reaches the proxy through a Cloudflare tunnel address that Cloudflare limits to the testing server's IP address. The proxy also checks the new bot's own made-up token. The real bot token never leaves the production server. The new bot's endpoint is plain HTTP, published only on the production server's loopback address, 127.0.0.1, for the tunnel.
-7. The proxy maps the old bot's button data into the new bot's form. Typed commands need no mapping, because the new bot understands the old commands.
+7. The proxy maps the old bot's button data into the new bot's form. It does not map typed commands. The new bot understands these old commands: `/start`, `/help`, `/register`, `reg#`, `/due`, `/renew`, `/reservation`, `/search`, `/publisher`, `/settings`, `/reminder_on`, and `/reminder_off`. To the old commands `/show_settings`, `/all_on`, `/all_off`, `/annoucement_on`, and `/annoucement_off`, and to the old announcement command, whose name the old bot reads from its settings, the new bot answers with its help text.
 8. The data migration provides a CSV file of title ID pairs. The proxy reads it at start-up. The proxy never calls Koha.
 9. The new bot keeps its 21:00 reminders, and the new bot is not changed. Patrons get only the old bot's reminders, at the old times. The new bot's reminders are stored and shown in the report.
 10. tundx copies the old chat links into the new bot's SQLite file himself.
@@ -41,9 +41,9 @@ Before the proxy hands an update to the new bot, it translates the old bot's but
 | `/biblioinfo.<old title ID>` | `title:<Koha title ID>`, from the CSV file |
 | `/r^s^rv^?<old title ID>` | `reserve:<Koha title ID>`, from the CSV file |
 
-The new bot turns a page only when the button belongs to its own last search message. So, for every button press, the proxy also replaces the message ID with that of the last search list that the new bot sent to the chat: its last message with a `title:` button. Button data that the proxy cannot map, such as a title that is not in the CSV file, reaches the new bot unchanged and is marked "not mapped" in the report. The stored update never changes, and the old bot always receives the original.
+The new bot turns a page only when the button belongs to its own last search message. So, for every button press, the proxy also replaces the message ID with that of the last search list that the new bot sent to the chat: its last message with a `title:` button. The proxy does this when it delivers the press, so the new bot must have answered the chat's earlier updates by then. Each getUpdates answer to the new bot therefore holds at most one update from each chat, and the chat's next update waits for the new bot's next call. The old bot receives the updates as Telegram would send them. Button data that the proxy cannot map, such as a title that is not in the CSV file, reaches the new bot unchanged and is marked "not mapped" in the report. The stored update never changes, and the old bot always receives the original.
 
-The proxy records every call that either bot sends, and it links each call to the most recent update from the same chat that it delivered to that bot in the previous 60 seconds. A call with no such update is an unprompted message, such as a reminder.
+The proxy records every call that either bot sends, and it links each call to the update that the call answers. It looks at the updates from the same chat in the last getUpdates answer to that bot, if that answer was at most 60 seconds earlier. Of these, it picks the earliest that has no answer yet from that bot, or the latest when each one has an answer. A call with no such update is an unprompted message, such as a reminder.
 
 On the old bot's network, the alias `api.telegram.org` also points the proxy itself to the proxy. So the Compose file gives the proxy container Telegram's real address as a fixed host entry, `TELEGRAM_API_IP`.
 
@@ -64,20 +64,27 @@ The certificates are in `certs/`, and the title ID file is `titles.csv`. Both st
 
 ## Setup
 
-Do steps 1 to 6 on the production server, in this folder.
+Do steps 1 to 6 on the production server, in this folder. The old bot runs inside the old library application. So stopping or restarting the old bot, in steps 4 and 6 and in step 3 of the removal, stops the whole old staff system for a few minutes. Do these steps outside opening hours.
 
 1. **Settings.** Copy `.env.example` to `.env` and fill it in. Find the old bot's network with `docker inspect -f '{{json .NetworkSettings.Networks}}' <old bot container>`. It must be a network that Compose or `docker network create` made, not Docker's default `bridge` network, because Docker resolves network aliases only on such networks. Find Telegram's address with `getent hosts api.telegram.org`.
 2. **Certificates.** Run `sh make-certs.sh <old bot image>`. `docker inspect -f '{{.Config.Image}}' <old bot container>` shows the image. The script needs `openssl` and Docker. It makes the proxy's certificate authority and the server certificate in `certs/`, deletes the authority's private key, and runs `keytool` inside the old bot's image to build `certs/truststore`: that Java's own trusted authorities plus the proxy's, so that the old bot still trusts every public authority. The certificates are valid for 60 days. If the image has no shell, run the script with an image of the same Java version, such as `eclipse-temurin:8-jre`.
 3. **Title IDs.** Put the migration's CSV file here as `titles.csv`. Each row holds the old system's title ID and then the Koha title ID; a header row is allowed. If the file is missing, the proxy still runs, and every title button is "not mapped".
 4. **Stop the old bot,** with `docker compose stop` in its folder, so that it and the proxy never fetch updates from Telegram at the same time. Telegram allows only one.
 5. **Start the proxy** with `docker compose up -d` in this folder. `docker compose logs proxy` shows "the proxy started" and the number of title ID pairs that it read.
-6. **Add the two lines to the old bot's service** in its existing Compose file, change the path to this folder's real path, and start the old bot with `docker compose up -d` in its folder:
+6. **Add the two lines to the old bot's service** in its existing Compose file, change the path to this folder's real path, and start the old bot with `docker compose up -d` in its folder. If the service's `environment` key holds a list, add the lines in this form:
 
    ```yaml
        environment:
          - JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=/uat-proxy/truststore -Djavax.net.ssl.trustStorePassword=changeit
        volumes:
          - /path/to/temp-telegram-proxy/certs/truststore:/uat-proxy/truststore:ro
+   ```
+
+   If the `environment` key holds a map, add the first line in this form instead:
+
+   ```yaml
+       environment:
+         JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/uat-proxy/truststore -Djavax.net.ssl.trustStorePassword=changeit
    ```
 
    Add each line under the service's existing `environment` and `volumes` keys. If the service already sets `JAVA_TOOL_OPTIONS`, add the two options to that line instead. The password `changeit` is the JDK's default for its trust file; the trust file holds only public certificates, so the password is no secret. Send the old bot a message: it answers as before, and the proxy's log shows the call.
@@ -89,14 +96,23 @@ Do steps 1 to 6 on the production server, in this folder.
 The report of one day shows, for each patron chat, each message or button press of that day, with the old bot's answers beside the new bot's answers. For a button press, it also shows what the new bot received instead. The unprompted messages of the day, such as reminders, are grouped for each chat. Make the report of a day in this folder:
 
 ```sh
-docker compose exec -T proxy python /app/report.py 2027-01-06 > report-2027-01-06.html
+(umask 077; docker compose exec -T proxy python /app/report.py 2027-01-06 > report-2027-01-06.html)
 ```
 
-The option `--time-zone Region/City` overrides `PROXY_TIME_ZONE`. The report holds patron messages: keep it on the production server, and delete it after reading.
+The option `--time-zone Region/City` overrides `PROXY_TIME_ZONE`. The report holds patron messages, so `umask 077` makes the file readable only by its owner. Keep the report on the production server, and delete it after reading.
 
 ## Patron data
 
 The SQLite file holds every patron message and every answer. It lives in the Compose volume `data`, and only the proxy's user may read the file and its folder. The proxy's log shows the bot, the method, the chat ID, and the status of each call, never a message's text or a token.
+
+## Troubleshooting
+
+If the proxy's log keeps showing "Telegram getUpdates failed", check `TELEGRAM_API_IP` first: Telegram's address may have changed, and `getent hosts api.telegram.org` shows the current one. If the failure names `OperationalError`, the proxy cannot write the SQLite file, for example because the disk is full.
+
+## Known limitations
+
+- When a patron presses a page button on an older search list of the old bot, the new bot pages its latest search list instead. The report does not flag this.
+- When one getUpdates answer to the old bot holds several messages from one chat and the old bot ignores one of them, such as a greeting, the report can show the old bot's answer beside the ignored message instead of the message that it answers.
 
 ## Removal after cutover
 
@@ -119,5 +135,7 @@ These points have not been shown by a test or a check. tundx checks them at setu
 - Telegram itself. The proxy was run only against a fake Telegram. `TELEGRAM_API_IP` must stay valid for the whole week.
 - The Cloudflare tunnel, the WAF rule, and `cloudflared` reaching 127.0.0.1.
 - The whole new bot. Only a small program with the same Telegram library (Telegram.Bot 22.10.5.2) was run against the proxy, not `backend/Minioasis.Telegram` itself.
-- The old bot's button data in real traffic. The formats were read from the old bot's source code. Whether the CSV file covers every old title ID is also not proven.
+- The old bot's button data in real traffic. The formats were read from the old bot's source code.
+- The migration's CSV file. Its column order (the old title ID first, then the Koha title ID) and whether it covers every old title ID have not been seen.
 - The old bot's calls other than `deleteWebhook`, `sendMessage`, `editMessageText`, and `sendPhoto`.
+- Chunked uploads from the real old bot. Only the tests sent a chunked upload.

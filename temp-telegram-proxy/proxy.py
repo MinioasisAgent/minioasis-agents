@@ -123,24 +123,29 @@ class Proxy:
             self.store.db.close()
 
     def poll_upstream(self):
-        """Fetches updates from Telegram and stores them; the next call's offset confirms them only after that."""
+        """Fetches updates from Telegram and stores them, until the proxy stops. A failure only delays the next try."""
         while not self.stopped.is_set():
-            query = {"timeout": UPSTREAM_POLL_SECONDS}
-            if offset := self.store.get("offset:upstream"):
-                query["offset"] = offset
-            url = f"{self.upstream}/bot{self.token}/getUpdates?{urllib.parse.urlencode(query)}"
             try:
-                with OPENER.open(url, timeout=UPSTREAM_POLL_SECONDS + 15) as response:
-                    updates = json.load(response)["result"]
+                self.poll_once()
             except Exception as error:
+                if self.stopped.is_set():
+                    return
                 log.warning("Telegram getUpdates failed (%s); next try in %s seconds", describe(error), RETRY_SECONDS)
                 self.stopped.wait(RETRY_SECONDS)
-                continue
-            if updates:
-                self.store.add_updates(updates)
-                log.info("received %d updates from Telegram", len(updates))
-                with self.arrived:
-                    self.arrived.notify_all()
+
+    def poll_once(self):
+        """One getUpdates call to Telegram. Its offset confirms the earlier updates, which are stored by then."""
+        query = {"timeout": UPSTREAM_POLL_SECONDS}
+        if offset := self.store.get("offset:upstream"):
+            query["offset"] = offset
+        url = f"{self.upstream}/bot{self.token}/getUpdates?{urllib.parse.urlencode(query)}"
+        with OPENER.open(url, timeout=UPSTREAM_POLL_SECONDS + 15) as response:
+            updates = json.load(response)["result"]
+        if updates:
+            self.store.add_updates(updates)
+            log.info("received %d updates from Telegram", len(updates))
+            with self.arrived:
+                self.arrived.notify_all()
 
     def get_updates(self, bot, params):
         """Telegram's getUpdates for one bot, with that bot's own confirmed offset."""
@@ -156,6 +161,8 @@ class Proxy:
                 if (left := deadline - time.monotonic()) <= 0:
                     break
                 self.arrived.wait(left)
+        if bot == NEW:
+            rows = one_per_chat(rows)
         now = time.time()
         delivered = []
         for update_id, raw in rows:
@@ -224,15 +231,25 @@ class Proxy:
         return message
 
     def record(self, bot, method, params, status, response):
-        """Records one outgoing call, linked to the update it answers, if any."""
+        """Records one outgoing call, linked to the update it answers, if any.
+
+        The linked update is the earliest one of the chat's last getUpdates response to that bot, within LINK_SECONDS,
+        that has no answer yet from that bot. When each of them has one, it is the latest of them. A call with no update
+        within LINK_SECONDS, such as a reminder, is unprompted.
+        """
         now, chat_id = time.time(), to_int(params.get("chat_id"))
-        linked = self.store.run(
-            "SELECT update_id FROM deliveries WHERE bot = ? AND chat_id = ? AND delivered_at >= ?"
-            " ORDER BY delivered_at DESC, update_id DESC LIMIT 1", (bot, chat_id, now - LINK_SECONDS))
-        self.store.run("INSERT INTO calls (bot, method, chat_id, update_id, request, status, response, at)"
-                       " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       (bot, method, chat_id, linked[0][0] if linked else None,
-                        json.dumps(params, ensure_ascii=False), status, response, now))
+        with self.store.lock:  # one step, so that two answers at once never both take the same unanswered update
+            batch = self.store.db.execute(
+                "SELECT update_id, EXISTS (SELECT 1 FROM calls WHERE bot = :bot AND update_id = d.update_id)"
+                " FROM deliveries d WHERE bot = :bot AND chat_id = :chat AND delivered_at = (SELECT max(delivered_at)"
+                "  FROM deliveries WHERE bot = :bot AND chat_id = :chat AND delivered_at >= :since)"
+                " ORDER BY update_id", {"bot": bot, "chat": chat_id, "since": now - LINK_SECONDS}).fetchall()
+            unanswered = [update_id for update_id, answered in batch if not answered]
+            linked = unanswered[0] if unanswered else batch[-1][0] if batch else None
+            self.store.db.execute("INSERT INTO calls (bot, method, chat_id, update_id, request, status, response, at)"
+                                  " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                                  (bot, method, chat_id, linked, json.dumps(params, ensure_ascii=False), status,
+                                   response, now))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -248,12 +265,12 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         is_file = path.startswith("/file/bot")
         token, _, method = path.removeprefix("/file").removeprefix("/bot").partition("/")
-        body = self.read_body()
         expected = proxy.token if self.bot == OLD else proxy.new_token
         if not path.startswith(("/bot", "/file/bot")) or not hmac.compare_digest(
                 urllib.parse.unquote(token).encode(), expected.encode()):
             log.warning("%s refused a call with a wrong token", self.bot)
-            return self.reply(401, telegram_error(401, "Unauthorized"))
+            return self.refuse()
+        body = self.read_body()
         content_type = self.headers.get("Content-Type", "")
         try:
             if method.lower() == "getupdates" and not is_file:
@@ -287,9 +304,20 @@ class Handler(BaseHTTPRequestHandler):
             return b"".join(chunks)
         return self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
-    def reply(self, status, body, content_type="application/json"):
+    def refuse(self):
+        """Answers 401 before the body is read, then closes the connection, so the unread body is never a request."""
+        self.reply(401, telegram_error(401, "Unauthorized"), close=True)
+        try:  # a short, bounded read of a small body, so that closing does not reset the connection before the answer
+            self.connection.settimeout(1)
+            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536))
+        except (OSError, ValueError):
+            pass
+
+    def reply(self, status, body, content_type="application/json", close=False):
         self.replied = True
         self.send_response(status)
+        if close:
+            self.send_header("Connection", "close")
         self.send_header("Content-Type", content_type or "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -318,6 +346,18 @@ def read_params(query, content_type, body):
             except ValueError:
                 pass
     return params
+
+
+def one_per_chat(rows):
+    """The leading rows up to the second update from one chat. The new bot reads a press only after it has answered
+    the chat's earlier update, so the press's message ID is swapped for the search list that this answer sent."""
+    chats = set()
+    for index, (update_id, raw) in enumerate(rows):
+        chat = chat_of(json.loads(raw))
+        if chat is not None and chat in chats:
+            return rows[:index]
+        chats.add(chat)
+    return rows
 
 
 def files_as_sizes(params):
