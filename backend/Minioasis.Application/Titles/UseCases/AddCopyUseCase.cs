@@ -24,8 +24,6 @@ public sealed class AddCopyUseCase(
 {
     public async Task<ApplicationResult<CopyCreatedResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
@@ -36,14 +34,7 @@ public sealed class AddCopyUseCase(
             return Failure(invalid, TitleRules.NoMetadata);
         }
 
-        var (entries, entriesError) = await TitleRules.ReadCatalogueEntriesAsync(
-            catalogueEntries,
-            [copy.SourceId],
-            cancellationToken);
-        if (entries is null)
-        {
-            return Failure(entriesError!, TitleRules.NoMetadata);
-        }
+        var entries = await TitleRules.ReadCatalogueEntriesAsync(catalogueEntries, [copy.SourceId], cancellationToken);
 
         if (copy.SourceId is { } sourceId && !TitleRules.IsEntryOf(entries, CatalogueList.Sources, sourceId, out _))
         {
@@ -67,9 +58,6 @@ public sealed class AddCopyUseCase(
             AddCopyOutcome.BarcodeInUse => Failure(
                 TitleErrorDefinitions.BarcodeInUse,
                 new Dictionary<string, string> { ["barcode"] = copy.Barcode }),
-            AddCopyOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata),
-            AddCopyOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata),
-            AddCopyOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {created.Outcome}."),
         };
     }
@@ -77,5 +65,5 @@ public sealed class AddCopyUseCase(
     private static ApplicationResult<CopyCreatedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.AddCopy, metadata));
+        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, metadata));
 }

@@ -1,4 +1,5 @@
 using Minioasis.Application.Items.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
 using System.Net;
@@ -8,8 +9,9 @@ using Xunit;
 namespace Minioasis.Koha.Tests;
 
 /// <summary>
-/// No log entry, at any level and from any component, holds the client secret, an access token, or the value of
-/// an Authorization header (ER-008), on the success path and on each failure path of brief 001, behaviors 6 and 12.
+/// No log entry, at any level and from any component, and no message of a failure holds the client secret, an access
+/// token, or the value of an Authorization header (ER-008), on the success path and on each failure path of brief 001,
+/// behaviors 6 and 12.
 /// </summary>
 public sealed class KohaLogSecrecyTests
 {
@@ -58,10 +60,11 @@ public sealed class KohaLogSecrecyTests
         using var host = ScenarioHosts[scenario]();
         Assert.True(ItemId.TryCreate(12.ToString(CultureInfo.InvariantCulture), out var itemId));
 
-        await host.CreateGateway().GetItemAsync(itemId, TestContext.Current.CancellationToken)
-            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        var failure = await RunAsync(host.CreateGateway().GetItemAsync(itemId, TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
 
         Assert.NotEmpty(host.Logs.Entries);
+        AssertNoSecret(failure);
         Assert.All(host.Logs.Entries, entry =>
         {
             Assert.DoesNotContain(KohaTestHost.ClientSecret, entry.AllText, StringComparison.Ordinal);
@@ -85,7 +88,7 @@ public sealed class KohaLogSecrecyTests
         await Wait.UntilAsync(() => host.OAuth.Requests.Count == 1);
         await host.Time.WaitForPendingTimersAsync(2);
         host.Time.Advance(TimeSpan.FromSeconds(10));
-        await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        AssertNoSecret(await RunAsync(pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken)));
         await Wait.UntilAsync(() => host.Logs.Entries.Any(entry => entry.Level >= Microsoft.Extensions.Logging.LogLevel.Error));
 
         Assert.All(host.Logs.Entries, entry =>
@@ -110,7 +113,7 @@ public sealed class KohaLogSecrecyTests
         var pending = host.CreateGateway().GetItemAsync(itemId, CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
-        await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+        AssertNoSecret(await RunAsync(pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken)));
 
         Assert.All(host.Logs.Entries, entry =>
         {
@@ -118,6 +121,31 @@ public sealed class KohaLogSecrecyTests
             Assert.DoesNotContain(Token, entry.AllText, StringComparison.Ordinal);
             Assert.DoesNotContain(BasicCredentials, entry.AllText, StringComparison.Ordinal);
         });
+    }
+
+    /// <summary>Awaits the read and returns the failure that it throws, if any.</summary>
+    private static async Task<KohaFailedException?> RunAsync(Task read)
+    {
+        try
+        {
+            await read;
+            return null;
+        }
+        catch (KohaFailedException failure)
+        {
+            return failure;
+        }
+    }
+
+    /// <summary>The failure, with each exception that it carries, holds no secret, no token, and no credentials.</summary>
+    private static void AssertNoSecret(Exception? failure)
+    {
+        for (var exception = failure; exception is not null; exception = exception.InnerException)
+        {
+            Assert.DoesNotContain(KohaTestHost.ClientSecret, exception.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(Token, exception.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(BasicCredentials, exception.Message, StringComparison.Ordinal);
+        }
     }
 
     private static KohaTestHost Api(Func<HttpResponseMessage> answer) =>

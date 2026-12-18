@@ -1,8 +1,10 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { CircleCheckIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
+import { useLoad } from "@/lib/useLoad";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -29,7 +31,8 @@ import {
 } from "@/titles/saveTitle";
 import { TitleCopies } from "@/titles/TitleCopies";
 import { deleteTitle, loadTitle } from "@/titles/titleApi";
-import { loadingTitlePage, nextTitlePage, titleRows } from "@/titles/titlePage";
+import type { TitleRecord } from "@/titles/answers";
+import { titlePageView, titleRows } from "@/titles/titlePage";
 
 /**
  * The title's page, `/titles/{id}` (brief 013, part 2, steps 7, 10, and 11,
@@ -76,51 +79,37 @@ export function TitleAddedPanel({ added }: { added: TitleAdded }) {
 }
 
 function TitleView({ id }: { id: string }) {
-  const [state, dispatch] = useReducer(nextTitlePage, loadingTitlePage);
-  // Each load has its own number; a new number loads again.
-  const [load, setLoad] = useState(0);
-
-  useEffect(() => {
-    // A new load, and leaving the page, abort the load that runs, so that
-    // only the answer of the latest load is shown.
-    const controller = new AbortController();
-    void loadTitle(id, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({ kind: "load-ended", outcome });
+  // The title of the last load that succeeded, which stays on screen while
+  // the title loads again, and when that load fails.
+  const [last, setLast] = useState<TitleRecord>();
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const outcome = await loadTitle(id, signal);
+      if (outcome.ok && !signal.aborted) {
+        setLast(outcome.data);
       }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [id, load]);
+      return outcome;
+    },
+    [id],
+  );
+  const { state, reload } = useLoad(load);
+  const view = titlePageView(state, last);
 
-  function reload() {
-    dispatch({ kind: "load-started" });
-    setLoad((count) => count + 1);
+  if (view.kind === "not-found") {
+    return <FailureAlert failure={view.failure} />;
   }
-
-  if (state.kind === "not-found") {
-    return <FailureAlert failure={state.failure} />;
-  }
-  if (state.kind === "failed") {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={state.failure} />
-        <Button variant="outline" onClick={reload}>
-          Try again
-        </Button>
-      </div>
-    );
+  if (view.kind === "failed") {
+    return <LoadFailure failure={view.failure} onTryAgain={reload} />;
   }
 
   // While the title loads, the labels show with no value.
-  const title = state.kind === "loaded" ? state.title : undefined;
+  const { title } = view;
   return (
     <>
       <div className="flex flex-wrap items-start gap-8">
         <TitleCover titleId={id} />
         <dl
-          aria-busy={state.kind === "loading" || undefined}
+          aria-busy={title === undefined || undefined}
           className="grid min-w-80 flex-1 grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2"
         >
           {titleRows(title).map((row) => (
@@ -135,10 +124,8 @@ function TitleView({ id }: { id: string }) {
       <TitleCopies
         titleId={id}
         copies={title?.copies}
-        busy={state.kind === "loading" || state.reloading}
-        reloadFailure={
-          state.kind === "loaded" ? state.reloadFailure : undefined
-        }
+        busy={view.loading}
+        reloadFailure={view.reloadFailure}
         onCopiesChanged={reload}
       />
     </>

@@ -20,8 +20,7 @@ public sealed class DeferChargeUseCase(
         ChargeDeferralRequest request,
         CancellationToken cancellationToken)
     {
-        const string operation = FineOperationNames.Defer;
-        var (target, error) = await reader.ReadAsync(request, operation, cancellationToken);
+        var (target, error) = await reader.ReadAsync(request, cancellationToken);
         if (error is not null)
         {
             return error;
@@ -30,14 +29,15 @@ public sealed class DeferChargeUseCase(
         var (patronId, chargeId, patron, charge) = target!;
         if (FinesRules.Round(charge.Owed) <= 0m)
         {
-            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.AlreadySettled, operation);
+            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.AlreadySettled);
         }
 
         if (FinesRules.IsDeferred(patron, charge.Id, charge.Owed))
         {
-            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.AlreadyDeferred, operation);
+            return FinesFailure.Of<FinesRecordedResponse>(FineErrorDefinitions.AlreadyDeferred);
         }
 
-        return DeferralChargeReader.Answer(await marks.AddDeferralAsync(patronId, chargeId, cancellationToken), patronId, operation);
+        await marks.AddDeferralAsync(patronId, chargeId, cancellationToken);
+        return ApplicationResult<FinesRecordedResponse>.Success(new FinesRecordedResponse(patronId.ToString()));
     }
 }

@@ -16,7 +16,6 @@ internal sealed record UpgradeResultBody(
 {
     public static UpgradeResultBody From(UpgradeResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new UpgradeResultBody(
             response.PatronTypeId,
             response.ExpiryDate,

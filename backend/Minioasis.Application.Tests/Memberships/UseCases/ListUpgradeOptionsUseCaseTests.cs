@@ -1,12 +1,9 @@
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
 using Minioasis.Application.Memberships.Requests;
 using Minioasis.Application.Memberships.Responses;
-using Minioasis.Application.Memberships.Results;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Memberships.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
@@ -140,7 +137,7 @@ public sealed class ListUpgradeOptionsUseCaseTests
     {
         var gateway = new FakeMembershipGateway
         {
-            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(new DateOnly(2026, 12, 11), terminationId: 77))
+            Read = FakeMembershipGateway.Membership(new DateOnly(2026, 12, 11), terminationId: 77)
         };
 
         var result = await ExecuteAsync(gateway, All);
@@ -197,33 +194,14 @@ public sealed class ListUpgradeOptionsUseCaseTests
         Assert.Equal("42", result.Error.Metadata["id"]);
     }
 
-    [Theory]
-    [InlineData(MembershipGatewayOutcome.NotFound, "patrons.not_found")]
-    [InlineData(MembershipGatewayOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(MembershipGatewayOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(MembershipGatewayOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_10_a_failed_read_of_the_patron_gives_its_error(MembershipGatewayOutcome outcome, string code)
+    [Fact]
+    public async Task Rule_10_a_patron_that_is_not_found_gives_its_error()
     {
-        var gateway = new FakeMembershipGateway { Read = MembershipGatewayResult<StoredMembership>.Failed(outcome) };
+        var gateway = new FakeMembershipGateway { Read = null };
 
         var result = await ExecuteAsync(gateway, All);
 
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("membership.list_upgrade_options", result.Error.Operation);
-    }
-
-    [Fact]
-    public async Task Koha_unavailable_for_the_patron_types_is_unavailable_and_the_patron_is_not_read()
-    {
-        var gateway = new FakeMembershipGateway();
-        var useCase = new ListUpgradeOptionsUseCase(
-            new MembershipReader(new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(ListOutcome.Unavailable)), gateway),
-            LibraryCalendars.On());
-
-        var result = await useCase.ExecuteAsync(new MembershipOptionsRequest("42"), TestContext.Current.CancellationToken);
-
-        Assert.Equal("koha.unavailable", result.Error!.Definition.Code);
-        Assert.Empty(gateway.Calls);
+        Assert.Equal("patrons.not_found", result.Error!.Definition.Code);
     }
 
     [Fact]
@@ -240,7 +218,7 @@ public sealed class ListUpgradeOptionsUseCaseTests
     private static FakeMembershipGateway Gateway(DateOnly expiryDate, string categoryCode, StoredBooking? booking = null) =>
         new()
         {
-            Read = MembershipGatewayResult<StoredMembership>.Done(FakeMembershipGateway.Membership(expiryDate, categoryCode, booking))
+            Read = FakeMembershipGateway.Membership(expiryDate, categoryCode, booking)
         };
 
     private static Task<ApplicationResult<UpgradeOptionsResponse>> ExecuteAsync(FakeMembershipGateway gateway, params PatronCategory[] types) =>

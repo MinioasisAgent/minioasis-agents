@@ -1,8 +1,6 @@
 using Minioasis.Application.History.Abstractions;
 using Minioasis.Application.History.Models;
-using Minioasis.Application.History.Results;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Results;
 
 namespace Minioasis.Api.Tests.History.TestDoubles;
 
@@ -13,13 +11,13 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
 {
     private int calls;
 
-    public HistoryLogGatewayResult Log { get; set; } = HistoryLogGatewayResult.Listed(0, []);
+    public ListedPage<LoggedEvent> Log { get; set; } = new(0, []);
 
-    public ListGatewayResult<HistoryCopy> Copies { get; set; } = ListGatewayResult<HistoryCopy>.Listed([]);
+    public IReadOnlyList<HistoryCopy> Copies { get; set; } = [];
 
-    public ListGatewayResult<HistoryTitle> Titles { get; set; } = ListGatewayResult<HistoryTitle>.Listed([]);
+    public IReadOnlyList<HistoryTitle> Titles { get; set; } = [];
 
-    public ListGatewayResult<HistoryPerson> Patrons { get; set; } = ListGatewayResult<HistoryPerson>.Listed([]);
+    public IReadOnlyList<HistoryPerson> Patrons { get; set; } = [];
 
     /// <summary>The number of calls to the gateway, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
@@ -34,7 +32,7 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
         get; private set;
     }
 
-    public Task<HistoryLogGatewayResult> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
+    public Task<ListedPage<LoggedEvent>> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastQuery = query;
@@ -42,19 +40,19 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
         return Task.FromResult(Log);
     }
 
-    public Task<ListGatewayResult<HistoryCopy>> ReadCopiesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<HistoryCopy>> ReadCopiesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         return Task.FromResult(Copies);
     }
 
-    public Task<ListGatewayResult<HistoryTitle>> ReadTitlesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<HistoryTitle>> ReadTitlesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         return Task.FromResult(Titles);
     }
 
-    public Task<ListGatewayResult<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         return Task.FromResult(Patrons);

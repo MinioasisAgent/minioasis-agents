@@ -1,21 +1,15 @@
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Titles.TestDoubles;
 using Minioasis.Application.Titles.Models;
-using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
-using Minioasis.Application.Titles.Results;
 using Minioasis.Application.Titles.UseCases;
 using System.Globalization;
 using Xunit;
@@ -49,7 +43,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(17, "B000123", "851.486 8563:2", "9", null)), Copy(new StoredCopy(18, "B2", null, "9", null))]),
@@ -75,7 +69,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored with
                 {
                     Publisher = "聯經",
@@ -102,7 +96,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored with
                 {
                     Publisher = "聯經",
@@ -118,26 +112,12 @@ public sealed class GetTitleUseCaseTests
         Assert.DoesNotContain(koha.Calls, call => call.StartsWith("readEntries", StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_032_5_a_failed_read_of_the_entries_gives_its_koha_error(ListOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, []), CatalogueListFailure = outcome };
-
-        var result = await GetAsync(koha, "42");
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.get", result.Error?.Operation);
-    }
-
     [Fact]
     public async Task Rule_013_8_returns_the_copies_in_the_order_of_their_number_oldest_first()
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(30, "C", null, null, null)), Copy(new StoredCopy(4, "A", null, null, null)), Copy(new StoredCopy(17, null, "S", null, null))]),
@@ -152,7 +132,7 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task Rule_013_8_a_field_that_the_record_does_not_hold_is_null()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []) };
+        var koha = new FakeTitleKoha { GetTitleResult = new TitleWithCopies(new StoredTitle(), null, []) };
 
         var title = await FoundAsync(koha, "42");
 
@@ -170,8 +150,8 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(Stored with { MaterialTypeId = "OLD", LanguageIds = ["eng"] }, Modified, []),
-            Languages = ListGatewayResult<CatalogueValue>.Listed([new("eng", ""), new("ENG", "English")]),
+            GetTitleResult = new TitleWithCopies(Stored with { MaterialTypeId = "OLD", LanguageIds = ["eng"] }, Modified, []),
+            Languages = [new("eng", ""), new("ENG", "English")],
         };
 
         var title = await FoundAsync(koha, "42");
@@ -185,7 +165,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [
@@ -207,7 +187,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [
@@ -228,7 +208,7 @@ public sealed class GetTitleUseCaseTests
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(1, "A", null, null, null)), Copy(new StoredCopy(2, "B", null, null, null))]),
@@ -242,7 +222,7 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task Rule_027_4_the_last_modified_time_keeps_its_offset()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Found(Stored, Modified, []) };
+        var koha = new FakeTitleKoha { GetTitleResult = new TitleWithCopies(Stored, Modified, []) };
 
         var title = await FoundAsync(koha, "42");
 
@@ -269,7 +249,7 @@ public sealed class GetTitleUseCaseTests
     [Fact]
     public async Task A_title_that_koha_does_not_have_is_not_found_with_its_number()
     {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Failed(GetTitleOutcome.NotFound) };
+        var koha = new FakeTitleKoha { GetTitleResult = null };
 
         var result = await GetAsync(koha, "42");
 
@@ -278,41 +258,12 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal(["getTitle"], koha.Calls);
     }
 
-    [Theory]
-    [InlineData(GetTitleOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetTitleOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetTitleOutcome.Unavailable, "koha.unavailable")]
-    public async Task Each_failure_to_read_the_title_gives_its_koha_error(GetTitleOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { GetTitleResult = GetTitleGatewayResult.Failed(outcome) };
-
-        var result = await GetAsync(koha, "42");
-
-        Assert.Equal(code, result.Error?.Definition.Code);
-        Assert.Equal("titles.get", result.Error?.Operation);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ListOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ListOutcome.Unavailable, "koha.unavailable")]
-    public async Task A_failure_to_read_either_list_gives_its_koha_error(ListOutcome outcome, string code)
-    {
-        var materialTypesDown = new FakeTitleKoha { MaterialTypes = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-        var languagesDown = new FakeTitleKoha { Languages = ListGatewayResult<CatalogueValue>.Failed(outcome) };
-
-        var first = await GetAsync(materialTypesDown, "42");
-        var second = await GetAsync(languagesDown, "42");
-
-        Assert.Equal((code, code), (first.Error?.Definition.Code, second.Error?.Definition.Code));
-    }
-
     [Fact]
     public async Task Rule_031_1_each_copy_has_its_price_or_none()
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = GetTitleGatewayResult.Found(
+            GetTitleResult = new TitleWithCopies(
                 Stored,
                 Modified,
                 [Copy(new StoredCopy(1, "A", null, null, 45.9m)), Copy(new StoredCopy(2, "B", null, null, null))]),
@@ -323,117 +274,76 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal([45.9m, null], title.Copies.Select(copy => copy.Price));
     }
 
-    /// <remarks>Due on 1 December, the copy is 10 days late on 11 December; at 0.50 a day its estimate is 5.00.</remarks>
+    /// <remarks>The loan of copy 17 has the number 917.</remarks>
     [Theory]
     [InlineData("4.99", "checked_out", "checked_out,lost")]
     [InlineData("5.00", "checked_out", "checked_out,lost")]
     [InlineData("5.00", "checked_out,lost", "checked_out,lost")]
     [InlineData("5.00", "lost,checked_out", "lost,checked_out")]
     [InlineData("5.01", "checked_out", "checked_out")]
-    public async Task Rule_031_5_a_late_copy_whose_estimate_reaches_its_price_has_lost_at_the_end_of_its_status(
+    public async Task Rule_037_4_a_late_copy_whose_unreturned_fine_reaches_its_price_has_lost_at_the_end_of_its_status(
         string price,
         string status,
         string expected)
     {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron(patronTypeId: "M5")));
-        var estimates = new FakeFineEstimateGateway();
+        var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(5m, 0m, id: 153, checkoutId: 917)) };
         var koha = OnLoan(new LoanedCopy(17, decimal.Parse(price, CultureInfo.InvariantCulture), 7, "2026-12-01T23:59:00+08:00", status));
 
-        var title = await FoundAsync(koha, patrons, estimates);
+        var title = await FoundAsync(koha, accounts);
 
         Assert.Equal(expected.Split(','), Assert.Single(title.Copies).Status);
-        Assert.Equal(7, patrons.LastPatronId!.Value);
-        Assert.Equal("M5", estimates.LastCategoryCode);
+        Assert.Equal(7, Assert.Single(accounts.UnreturnedFinesPatrons).Value);
     }
 
     [Fact]
-    public async Task Rule_031_5_the_estimate_that_is_compared_ignores_overduefinescap_and_the_limit_at_the_price()
+    public async Task Rule_037_4_only_an_overdue_copy_with_a_price_can_count_and_no_fines_are_read_for_the_others()
     {
-        var estimates = new FakeFineEstimateGateway
-        {
-            Rules = FinesGatewayResult<OverdueFineRules>.Read(new OverdueFineRules(0.5m, 0, 1, false, 2m, CapToPrice: true)),
-        };
-        var koha = OnLoan(new LoanedCopy(17, 4m, 7, "2026-12-01T23:59:00+08:00"));
-
-        var title = await FoundAsync(koha, estimates: estimates);
-
-        Assert.Equal(["checked_out", "lost"], Assert.Single(title.Copies).Status);
-    }
-
-    [Fact]
-    public async Task Rule_031_5_only_a_late_copy_with_a_price_is_estimated_and_no_patron_is_read_for_the_others()
-    {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron()));
-        var estimates = new FakeFineEstimateGateway();
+        var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(9m, 9m, id: 153, checkoutId: 903)) };
         var koha = OnLoan(
             new LoanedCopy(1, null, 7, "2026-12-01T23:59:00+08:00"),
-            new LoanedCopy(2, 0.01m, 7, "2026-12-11T23:59:00+08:00"),
-            new LoanedCopy(3, 0.01m, 7, "2026-12-20T23:59:00+08:00"));
+            new LoanedCopy(2, 0m, 7, "2026-12-01T23:59:00+08:00"),
+            new LoanedCopy(3, 0.01m, 7, "2026-12-11T23:59:00+08:00"));
 
-        var title = await FoundAsync(koha, patrons, estimates);
+        var title = await FoundAsync(koha, accounts);
 
         Assert.All(title.Copies, copy => Assert.Equal(["checked_out"], copy.Status));
-        Assert.Equal((0, 0), (patrons.Calls, estimates.Calls));
+        Assert.Empty(accounts.Calls);
     }
 
     [Fact]
-    public async Task Rule_031_5_each_borrower_is_read_once_and_the_estimate_reads_are_made_once_for_each_category()
+    public async Task Rule_037_4_the_fines_of_each_borrower_are_read_once_and_only_the_fine_of_each_loan_counts()
     {
-        var patrons = new FakeGetPatronGateway(
-            GetPatronGatewayResult.Found(LoanRecords.Patron(patronTypeId: "M3")),
-            GetPatronGatewayResult.Found(LoanRecords.Patron(patronTypeId: "M5")));
-        var estimates = new FakeFineEstimateGateway();
+        var accounts = new FakePatronAccountGateway
+        {
+            UnreturnedFines = Fines(
+                FakePatronAccountGateway.GrowingFineOf(5m, 5m, id: 153, checkoutId: 901),
+                FakePatronAccountGateway.GrowingFineOf(1m, 1m, id: 155, checkoutId: 903)),
+        };
         var koha = OnLoan(
             new LoanedCopy(1, 5m, 7, "2026-12-01T23:59:00+08:00"),
             new LoanedCopy(2, 5m, 7, "2026-12-05T23:59:00+08:00"),
             new LoanedCopy(3, 1m, 8, "2026-12-09T23:59:00+08:00"));
 
-        var title = await FoundAsync(koha, patrons, estimates);
+        var title = await FoundAsync(koha, accounts);
 
         Assert.Equal(
             [["checked_out", "lost"], ["checked_out"], ["checked_out", "lost"]],
             title.Copies.Select(copy => copy.Status));
-        Assert.Equal(2, patrons.Calls);
-        Assert.Equal(6, estimates.Calls);
+        Assert.Equal([7, 8], accounts.UnreturnedFinesPatrons.Select(patron => patron.Value).Order());
     }
 
-    [Theory]
-    [InlineData(GetPatronOutcome.NotFound, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetPatronOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetPatronOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_031_5_a_failed_read_of_the_borrower_gives_its_error_and_no_title(GetPatronOutcome outcome, string code)
-    {
-        var patrons = new FakeGetPatronGateway(GetPatronGatewayResult.Failed(outcome));
-        var koha = OnLoan(new LoanedCopy(17, 5m, 7, "2026-12-01T23:59:00+08:00"));
+    private static IReadOnlyList<AccountCharge> Fines(params AccountCharge[] fines) =>
+        fines;
 
-        var result = await GetAsync(koha, "42", patrons);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("titles.get", result.Error.Operation);
-    }
-
-    [Theory]
-    [InlineData(FinesGatewayOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(FinesGatewayOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(FinesGatewayOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_031_5_a_failed_read_of_the_estimate_gives_its_error_and_no_title(FinesGatewayOutcome outcome, string code)
-    {
-        var estimates = new FakeFineEstimateGateway { Rules = FinesGatewayResult<OverdueFineRules>.Failed(outcome) };
-        var koha = OnLoan(new LoanedCopy(17, 5m, 7, "2026-12-01T23:59:00+08:00"));
-
-        var result = await GetAsync(koha, "42", estimates: estimates);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("titles.get", result.Error.Operation);
-    }
-
-    /// <summary>A copy on loan to <paramref name="PatronId"/>, whose status is a comma-separated list.</summary>
+    /// <summary>
+    /// A copy on loan to <paramref name="PatronId"/>, whose status is a comma-separated list. Its loan has the number
+    /// <paramref name="Id"/> + 900.
+    /// </summary>
     private sealed record LoanedCopy(int Id, decimal? Price, int PatronId, string DueAt, string Status = "checked_out");
 
     private static FakeTitleKoha OnLoan(params LoanedCopy[] copies) => new()
     {
-        GetTitleResult = GetTitleGatewayResult.Found(
+        GetTitleResult = new TitleWithCopies(
             Stored,
             Modified,
             [
@@ -442,6 +352,7 @@ public sealed class GetTitleUseCaseTests
                     copy.Status.Split(','),
                     new CheckoutSummary(1, new DateOnly(2026, 11, 20)),
                     new CopyLoan(
+                        LoanId.TryCreate(copy.Id + 900, out var loanId) ? loanId : throw new ArgumentOutOfRangeException(nameof(copies)),
                         PatronId.TryCreate(copy.PatronId, out var patronId) ? patronId : throw new ArgumentOutOfRangeException(nameof(copies)),
                         DateTimeOffset.Parse(copy.DueAt, CultureInfo.InvariantCulture)),
                     DateAdded: null,
@@ -449,12 +360,9 @@ public sealed class GetTitleUseCaseTests
             ]),
     };
 
-    private static async Task<TitleResponse> FoundAsync(
-        FakeTitleKoha koha,
-        FakeGetPatronGateway? patrons = null,
-        FakeFineEstimateGateway? estimates = null)
+    private static async Task<TitleResponse> FoundAsync(FakeTitleKoha koha, FakePatronAccountGateway accounts)
     {
-        var result = await GetAsync(koha, "42", patrons, estimates);
+        var result = await GetAsync(koha, "42", accounts);
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
         return result.Value;
     }
@@ -465,15 +373,13 @@ public sealed class GetTitleUseCaseTests
     private static Task<ApplicationResult<TitleResponse>> GetAsync(
         FakeTitleKoha koha,
         string id,
-        FakeGetPatronGateway? patrons = null,
-        FakeFineEstimateGateway? estimates = null) =>
+        FakePatronAccountGateway? accounts = null) =>
         new GetTitleUseCase(
                 koha,
                 koha,
                 koha,
                 koha,
-                patrons ?? new FakeGetPatronGateway(GetPatronGatewayResult.Found(LoanRecords.Patron())),
-                new LateLoanEstimator(estimates ?? new FakeFineEstimateGateway()),
+                new LostLoanReader(accounts ?? new FakePatronAccountGateway()),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new GetTitleRequest(id), TestContext.Current.CancellationToken);
 

@@ -13,7 +13,4 @@ public enum PlaceReservationOutcome
     PatronOwes,
     PatronBlocked,
     Refused,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

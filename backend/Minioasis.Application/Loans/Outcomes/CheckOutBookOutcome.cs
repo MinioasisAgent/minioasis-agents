@@ -17,7 +17,4 @@ public enum CheckOutBookOutcome
     Reserved,
     NotForLoan,
     Refused,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

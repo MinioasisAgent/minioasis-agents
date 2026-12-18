@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Items.Models;
-using Minioasis.Application.Items.Outcomes;
-using Minioasis.Application.Items.Results;
+using Minioasis.Application.Items.Responses;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Authentication.Exceptions;
 using System.Globalization;
 using System.Net;
@@ -33,11 +33,11 @@ public sealed class TestKohaChecks
 
         var result = await GetItemAsync(host, record.ItemId);
 
-        Assert.True(result.IsFound, $"Expected the item, got {result.Outcome}.");
-        Assert.Equal(record.ItemId.ToString(CultureInfo.InvariantCulture), result.Item.Id);
-        Assert.Equal(record.BiblioId.ToString(CultureInfo.InvariantCulture), result.Item.BibliographicRecordId);
-        Assert.Equal(record.Barcode, result.Item.Barcode);
-        Assert.Equal(record.CallNumber, result.Item.CallNumber);
+        Assert.NotNull(result);
+        Assert.Equal(record.ItemId.ToString(CultureInfo.InvariantCulture), result.Id);
+        Assert.Equal(record.BiblioId.ToString(CultureInfo.InvariantCulture), result.BibliographicRecordId);
+        Assert.Equal(record.Barcode, result.Barcode);
+        Assert.Equal(record.CallNumber, result.CallNumber);
 
         Assert.Equal(HttpStatusCode.NoContent, await record.DeleteItemAsync());
         Assert.Equal(HttpStatusCode.NoContent, await record.DeleteBiblioAsync());
@@ -54,8 +54,8 @@ public sealed class TestKohaChecks
         var deleted = await GetItemAsync(host, record.ItemId);
         var absent = await GetItemAsync(host, AbsentItemNumber);
 
-        Assert.Equal(GetItemOutcome.NotFound, deleted.Outcome);
-        Assert.Equal(GetItemOutcome.NotFound, absent.Outcome);
+        Assert.Null(deleted);
+        Assert.Null(absent);
         Assert.Equal(HttpStatusCode.NoContent, await record.DeleteBiblioAsync());
     }
 
@@ -88,9 +88,9 @@ public sealed class TestKohaChecks
 
         await Assert.ThrowsAsync<KohaAuthenticationException>(
             () => host.Tokens.GetAsync(Cancellation).WaitAsync(CheckLimit, Cancellation));
-        var result = await GetItemAsync(host, AbsentItemNumber);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => GetItemAsync(host, AbsentItemNumber));
 
-        Assert.Equal(GetItemOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.AuthenticationFailed, failure.Failure);
         Assert.All(host.OAuth.Exchanges, exchange => Assert.Equal(HttpStatusCode.Forbidden, exchange.Status));
         Assert.Empty(host.Api.Exchanges);
         var refused = host.Logs.Entries.First(entry => entry.Level == LogLevel.Error);
@@ -105,7 +105,7 @@ public sealed class TestKohaChecks
 
         var result = await GetItemAsync(host, AbsentItemNumber);
 
-        Assert.Equal(GetItemOutcome.NotFound, result.Outcome);
+        Assert.Null(result);
         Assert.Equal(2, host.OAuth.Exchanges.Count);
         Assert.Equal([HttpStatusCode.Unauthorized, HttpStatusCode.NotFound], host.Api.Exchanges.Select(exchange => exchange.Status));
     }
@@ -115,9 +115,9 @@ public sealed class TestKohaChecks
     {
         using var host = new TestKohaHost(Settings(), rewriting: new TokenRewritingHandler(everyAnswer: true));
 
-        var result = await GetItemAsync(host, AbsentItemNumber);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => GetItemAsync(host, AbsentItemNumber));
 
-        Assert.Equal(GetItemOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.AuthenticationFailed, failure.Failure);
         Assert.Equal(2, host.OAuth.Exchanges.Count);
         Assert.Equal([HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized], host.Api.Exchanges.Select(exchange => exchange.Status));
     }
@@ -130,7 +130,7 @@ public sealed class TestKohaChecks
         return settings!;
     }
 
-    private static Task<GetItemGatewayResult> GetItemAsync(TestKohaHost host, int id)
+    private static Task<GetItemResponse?> GetItemAsync(TestKohaHost host, int id)
     {
         Assert.True(ItemId.TryCreate(id.ToString(CultureInfo.InvariantCulture), out var itemId));
         return host.CreateGateway().GetItemAsync(itemId, Cancellation).WaitAsync(CheckLimit, Cancellation);

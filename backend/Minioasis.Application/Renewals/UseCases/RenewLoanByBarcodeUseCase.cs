@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Renewals.Errors;
 using Minioasis.Application.Renewals.Requests;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
 
@@ -20,24 +21,21 @@ public sealed class RenewLoanByBarcodeUseCase(LoanRenewal renewal) : IUseCase<Re
 {
     public Task<ApplicationResult<LoanResponse>> ExecuteAsync(RenewLoanByBarcodeRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        const string operation = RenewalOperationNames.RenewByBarcode;
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
-            return Task.FromResult(LoanRenewal.Failure(PatronErrorDefinitions.InvalidIdentifier, operation));
+            return Task.FromResult(LoanRenewal.Failure(PatronErrorDefinitions.InvalidIdentifier));
         }
 
         if (request.Barcode is null)
         {
-            return Task.FromResult(LoanRenewal.Failure(RenewalErrorDefinitions.InvalidRequest, operation));
+            return Task.FromResult(LoanRenewal.Failure(RequestErrorDefinitions.InvalidRequest));
         }
 
         if (!Barcode.TryCreate(request.Barcode, out var barcode))
         {
-            return Task.FromResult(LoanRenewal.Failure(RenewalErrorDefinitions.InvalidBarcode, operation));
+            return Task.FromResult(LoanRenewal.Failure(RenewalErrorDefinitions.InvalidBarcode));
         }
 
-        return renewal.RenewAsync(patronId, null, barcode, operation, cancellationToken);
+        return renewal.RenewAsync(patronId, null, barcode, cancellationToken);
     }
 }

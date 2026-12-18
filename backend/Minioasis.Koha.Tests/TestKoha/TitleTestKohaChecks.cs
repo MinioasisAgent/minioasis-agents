@@ -1,7 +1,6 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Requests;
@@ -51,16 +50,16 @@ public sealed class TitleTestKohaChecks
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
         {
-            Title = SubmittedField.Of($" 光之書：測試 {unique} "),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
-            Isbn = SubmittedField.Of("957-08-1234-x"),
+            Title = $" 光之書：測試 {unique} ",
+            MaterialTypeId = MaterialType,
+            Isbn = "957-08-1234-x",
             NoIsbn = false,
-            ClassMark = SubmittedField.Of("851.486"),
-            Author = SubmittedField.Of("羅智成"),
-            PublisherId = SubmittedField.Of(publisherId),
-            Subject = SubmittedField.Of("現代詩"),
-            LanguageIds = SubmittedTextList.Of(["chi"]),
-            Binding = SubmittedField.Of("thread-bound"),
+            ClassMark = "851.486",
+            Author = "羅智成",
+            PublisherId = publisherId,
+            Subject = "現代詩",
+            LanguageIds = ["chi"],
+            Binding = "thread-bound",
         });
 
         var title = await GetTitleAsync(host, added);
@@ -106,14 +105,14 @@ public sealed class TitleTestKohaChecks
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
         {
-            Title = SubmittedField.Of($"Minioasis test Koha check of brief 032, {unique}"),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
-            Isbn = SubmittedField.Of("9789570812345"),
+            Title = $"Minioasis test Koha check of brief 032, {unique}",
+            MaterialTypeId = MaterialType,
+            Isbn = "9789570812345",
             NoIsbn = true,
-            PublisherId = SubmittedField.Of(publisherId),
-            SeriesId = SubmittedField.Of(seriesId),
-            LanguageIds = SubmittedTextList.Of([.. languages.Select(language => language.Id)]),
-            TagIds = SubmittedTextList.Of([secondTagId, firstTagId]),
+            PublisherId = publisherId,
+            SeriesId = seriesId,
+            LanguageIds = [.. languages.Select(language => language.Id)],
+            TagIds = [secondTagId, firstTagId],
         });
 
         var title = await GetTitleAsync(host, added);
@@ -222,8 +221,8 @@ public sealed class TitleTestKohaChecks
 
     private static AddTitleRequest Minimal(string name) => new()
     {
-        Title = SubmittedField.Of($"Minioasis test Koha check of brief 013, {name}, {TestKohaTitles.UniqueBarcode()}"),
-        MaterialTypeId = SubmittedField.Of(MaterialType),
+        Title = $"Minioasis test Koha check of brief 013, {name}, {TestKohaTitles.UniqueBarcode()}",
+        MaterialTypeId = MaterialType,
         NoIsbn = true,
     };
 
@@ -249,8 +248,8 @@ public sealed class TitleTestKohaChecks
             .ExecuteAsync(
                 new AddCopyRequest(titleId)
                 {
-                    Barcode = SubmittedField.Of(barcode),
-                    ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+                    Barcode = barcode,
+                    ShelfMark = shelfMark is null ? null : shelfMark,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

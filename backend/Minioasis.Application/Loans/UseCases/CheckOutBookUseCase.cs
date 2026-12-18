@@ -7,7 +7,6 @@ using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
@@ -36,8 +35,6 @@ public sealed class CheckOutBookUseCase(
 
     public async Task<ApplicationResult<LoanResponse>> ExecuteAsync(CheckOutBookRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -45,7 +42,7 @@ public sealed class CheckOutBookUseCase(
 
         if (request.Barcode is null)
         {
-            return Failure(LoanErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!Barcode.TryCreate(request.Barcode, out var barcode))
@@ -54,19 +51,12 @@ public sealed class CheckOutBookUseCase(
         }
 
         var patron = await patronGateway.GetPatronAsync(patronId, cancellationToken);
-        if (!patron.IsFound)
+        if (patron is null)
         {
-            return patron.Outcome switch
-            {
-                GetPatronOutcome.NotFound => Failure(PatronErrorDefinitions.NotFound, new Dictionary<string, string> { ["id"] = patronId.ToString() }),
-                GetPatronOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-                GetPatronOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-                GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
-            };
+            return Failure(PatronErrorDefinitions.NotFound, new Dictionary<string, string> { ["id"] = patronId.ToString() });
         }
 
-        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron.Patron, cancellationToken);
+        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron, cancellationToken);
         if (refusal is not null)
         {
             return Failure(refusal, refusalMetadata);
@@ -75,7 +65,7 @@ public sealed class CheckOutBookUseCase(
         var result = await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);
         if (result.IsCheckedOut)
         {
-            // A new loan is not late, so its copy does not count as lost (brief 031, rule 5).
+            // A new loan is not late, so its copy does not count as lost (brief 037, rule 4).
             return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow(), lost: false));
         }
 
@@ -91,9 +81,6 @@ public sealed class CheckOutBookUseCase(
             CheckOutBookOutcome.Reserved => Failure(LoanErrorDefinitions.Reserved),
             CheckOutBookOutcome.NotForLoan => Failure(LoanErrorDefinitions.NotForLoan),
             CheckOutBookOutcome.Refused => Failure(LoanErrorDefinitions.Refused, Reasons(result.Reasons)),
-            CheckOutBookOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-            CheckOutBookOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-            CheckOutBookOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
         };
     }
@@ -112,5 +99,5 @@ public sealed class CheckOutBookUseCase(
     private static ApplicationResult<LoanResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, LoanOperationNames.CheckOut, metadata));
+        ApplicationResult<LoanResponse>.Failure(new ApplicationError(definition, metadata));
 }

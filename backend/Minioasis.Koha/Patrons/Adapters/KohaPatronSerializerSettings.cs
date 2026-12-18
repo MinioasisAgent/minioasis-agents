@@ -20,7 +20,6 @@ internal static class KohaPatronSerializerSettings
     /// </summary>
     public static JsonSerializerOptions LeaveOutDefaultValues(JsonSerializerOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
         options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault;
         return options;
     }

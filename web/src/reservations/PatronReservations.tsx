@@ -1,6 +1,14 @@
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { CircleCheckIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,7 +23,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { shownData } from "@/lib/load";
 import { emptySearchQuery } from "@/lib/searchQuery";
+import { useLoad } from "@/lib/useLoad";
 import { useSearchQuery } from "@/lib/useSearchQuery";
 import { searchTitles } from "@/titles/titleApi";
 import { TitleAdvancedSearch } from "@/titles/TitleAdvancedSearch";
@@ -33,9 +43,7 @@ import {
   findTitlesPageSize,
   foundTitlesLine,
   foundTitlesView,
-  loadingReservations,
   nextFoundTitles,
-  nextReservations,
   noFoundTitles,
   noReservationsMessage,
   reservationRows,
@@ -60,9 +68,11 @@ type Pending =
  * reservations. The page gives each patron a new instance.
  */
 export function PatronReservations({ patronId }: { patronId: string }) {
-  const [list, dispatch] = useReducer(nextReservations, loadingReservations);
-  // Each load of the table has its own number; a new number loads again.
-  const [load, setLoad] = useState(0);
+  const load = useCallback(
+    (signal: AbortSignal) => loadPatronReservations(patronId, signal),
+    [patronId],
+  );
+  const { state: list, reload } = useLoad(load);
   const [view, setView] = useState<ActionView>({ kind: "none" });
   const [pending, setPending] = useState<Pending>();
   // The row whose "Cancel" asks first (step 4). It stays set while the
@@ -72,25 +82,6 @@ export function PatronReservations({ patronId }: { patronId: string }) {
   // Set at once, so that while one request runs every "Reserve" and
   // "Cancel" ignores a press (steps 3 and 4, FE-007).
   const running = useRef(false);
-
-  useEffect(() => {
-    // A new load, and leaving the page, abort the load that runs, so that
-    // only the answer of the latest load is shown.
-    const controller = new AbortController();
-    void loadPatronReservations(patronId, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) {
-        dispatch({ kind: "load-ended", outcome });
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [patronId, load]);
-
-  function reload() {
-    dispatch({ kind: "load-started" });
-    setLoad((count) => count + 1);
-  }
 
   /** Places the reservation, and says whether it was placed. */
   async function reserve(title: FoundTitle): Promise<boolean> {
@@ -278,17 +269,12 @@ function FindTitle({
     content = null;
   } else if (view.kind === "failed") {
     content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={view.failure} />
-        <Button
-          variant="outline"
-          onClick={() => {
-            setAttempt((count) => count + 1);
-          }}
-        >
-          Try again
-        </Button>
-      </div>
+      <LoadFailure
+        failure={view.failure}
+        onTryAgain={() => {
+          setAttempt((count) => count + 1);
+        }}
+      />
     );
   } else if (view.kind === "list") {
     const line = foundTitlesLine(view.list);
@@ -448,27 +434,18 @@ function ReservationsSection({
   onCancel: (row: ReservationRow) => void;
 }) {
   const headingId = useId();
+  const reservations = shownData(list)?.reservations;
 
   let content;
   if (list.state === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={list.failure} />
-        <Button variant="outline" onClick={onTryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
-  } else if (
-    list.reservations !== undefined &&
-    list.reservations.length === 0
-  ) {
+    content = <LoadFailure failure={list.failure} onTryAgain={onTryAgain} />;
+  } else if (reservations !== undefined && reservations.length === 0) {
     content = <p className="text-body">{noReservationsMessage}</p>;
   } else {
     // Before the first list arrives, the table shows its headings and no row.
     content = (
       <ReservationsTable
-        rows={reservationRows(list.reservations ?? [])}
+        rows={reservationRows(reservations ?? [])}
         busy={list.state === "loading"}
         pending={pending}
         onCancel={onCancel}

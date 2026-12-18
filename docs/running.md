@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-17
 
 # Running Minioasis
 
@@ -43,6 +43,19 @@ The API refuses to start when a setting is missing or malformed, and names the s
 | `MINIOASIS_TIME_ZONE` | The library's time zone, as an IANA name, such as `Asia/Kuala_Lumpur`. The backend takes today's date in this time zone, for example for a new member's registration date (brief 028). A Windows time zone name is refused. |
 
 The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo or a portrait, so it starts even when Koha, Cloudflare, or the storage is down.
+
+### The patrons' Telegram bot
+
+The backend starts the patrons' Telegram bot (brief 038) only when `MINIOASIS_TELEGRAM_BOT_TOKEN` is set. Without it, the other three settings are ignored, and no bot runs. The API refuses to start when the token is set and a setting below is missing or malformed, and names the setting, never its value.
+
+| Setting | Value |
+| --- | --- |
+| `MINIOASIS_TELEGRAM_BOT_TOKEN` | The bot's token from Telegram's BotFather, of the form `<digits>:<text>`. A secret. |
+| `MINIOASIS_TELEGRAM_DB_PATH` | The path of the SQLite file that holds the links between Telegram chats and patrons, such as `/var/lib/minioasis-telegram/telegram.db`. Required with the token. The folder must exist and be writable; the bot creates the file and its table `telegram_chat` when the file is new. |
+| `MINIOASIS_TELEGRAM_API_URL` | Optional. The address of a server that answers in Telegram's place, such as `http://127.0.0.1:8081`. Unset, the bot calls Telegram's own server. Only the scheme, the host, and the port are used: the bot calls `<address>/bot<token>/<method>`, and sends `parse_mode` as `Html`. |
+| `MINIOASIS_TELEGRAM_REMINDER_DAYS` | Optional. The daily loan reminder lists the loans that are overdue or due within this many days. A whole number, 0 or more; 3 when unset. |
+
+The bot fetches messages by long polling, so it needs no public address. It sends the daily reminders at 21:00 in `MINIOASIS_TIME_ZONE`. When the SQLite file cannot be opened, the bot logs the error and does not start, and the rest of the API runs on.
 
 ### The throwaway file storage
 
@@ -95,6 +108,8 @@ The checks are in `backend/Minioasis.Koha.Tests/TestKoha/` and `backend/Minioasi
 
 NSwag 14.7.1 (pinned in `backend/dotnet-tools.json`) generates each client from its focused contract in `contracts/` into `backend/Minioasis.Koha/Generated/<Feature>/` (`EX-002`, `EX-003`). Regenerate only the client whose contract changed, read the generated diff, and commit the contract and the generated files together.
 
+Five focused contracts have no generated client: `checkins`, `checkouts`, `holds`, `libraries`, and `sysprefs`. The hand-written adapters in `backend/Minioasis.Koha/` build the requests for the operations of `checkins`, `checkouts`, and `holds` themselves and cite those three contracts as the source of each path and field (`EX-001`). No code calls the operations of `libraries` or `sysprefs` today. A change to any of these five contracts needs no regeneration.
+
 ```bash
 dotnet tool restore
 dotnet nswag run nswag.json /variables:Contract=oauth,Feature=OAuth,FeatureSingular=OAuth,SerializerOptionsMethod=
@@ -103,12 +118,8 @@ dotnet nswag run nswag.json /variables:Contract=patrons,Feature=Patrons,FeatureS
 dotnet nswag run nswag.json /variables:Contract=patron_categories,Feature=PatronCategories,FeatureSingular=PatronCategory,SerializerOptionsMethod=Minioasis.Koha.Patrons.Adapters.KohaPatronCategorySerializerSettings.ReadUnusableEnrolmentPeriodAsNull
 dotnet nswag run nswag.json /variables:Contract=authorised_values,Feature=AuthorisedValues,FeatureSingular=AuthorisedValue,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=circulation_rules,Feature=CirculationRules,FeatureSingular=CirculationRule,SerializerOptionsMethod=
-dotnet nswag run nswag.json /variables:Contract=checkouts,Feature=Checkouts,FeatureSingular=Checkout,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=item_types,Feature=ItemTypes,FeatureSingular=ItemType,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=biblios,Feature=Biblios,FeatureSingular=Biblio,SerializerOptionsMethod=Minioasis.Koha.Titles.Adapters.KohaCopySerializerSettings.LeaveOutDefaultValues
-dotnet nswag run nswag.json /variables:Contract=sysprefs,Feature=Sysprefs,FeatureSingular=Syspref,SerializerOptionsMethod=
-dotnet nswag run nswag.json /variables:Contract=libraries,Feature=Libraries,FeatureSingular=Library,SerializerOptionsMethod=
-dotnet nswag run nswag.json /variables:Contract=holds,Feature=Holds,FeatureSingular=Hold,SerializerOptionsMethod=
 dotnet nswag run nswag.json /variables:Contract=vendors,Feature=Vendors,FeatureSingular=Vendor,SerializerOptionsMethod=Minioasis.Koha.CatalogueLists.Adapters.KohaVendorSerializerSettings.LeaveOutDefaultValues
 ```
 

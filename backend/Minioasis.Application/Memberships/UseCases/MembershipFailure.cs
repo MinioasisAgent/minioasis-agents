@@ -13,7 +13,6 @@ internal static class MembershipFailure
 {
     public static ApplicationResult<TResponse> Of<TResponse>(
         ApplicationErrorDefinition definition,
-        string operation,
         PatronId? patronId = null)
         where TResponse : class
     {
@@ -23,13 +22,12 @@ internal static class MembershipFailure
             metadata["id"] = patronId.ToString();
         }
 
-        return ApplicationResult<TResponse>.Failure(new ApplicationError(definition, operation, metadata));
+        return ApplicationResult<TResponse>.Failure(new ApplicationError(definition, metadata));
     }
 
-    public static ApplicationResult<TResponse> TypeBooked<TResponse>(string typeName, DateOnly from, string operation)
+    public static ApplicationResult<TResponse> TypeBooked<TResponse>(string typeName, DateOnly from)
         where TResponse : class =>
         ApplicationResult<TResponse>.Failure(new ApplicationError(
             Errors.MembershipErrorDefinitions.TypeBooked,
-            operation,
             new Dictionary<string, string> { ["type"] = typeName, ["date"] = MembershipRules.Format(from) }));
 }

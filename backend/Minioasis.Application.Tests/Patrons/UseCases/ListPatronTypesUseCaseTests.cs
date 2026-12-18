@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
@@ -102,23 +101,6 @@ public sealed class ListPatronTypesUseCaseTests
         Assert.Equal(end is null ? null : DateOnly.Parse(end, System.Globalization.CultureInfo.InvariantCulture), type.NewMembershipEnd);
     }
 
-    public static TheoryData<ListOutcome, string> Failures => new()
-    {
-        { ListOutcome.AuthenticationFailed, "koha.authentication_failed" },
-        { ListOutcome.InvalidResponse, "koha.invalid_response" },
-        { ListOutcome.Unavailable, "koha.unavailable" },
-    };
-
-    [Theory]
-    [MemberData(nameof(Failures))]
-    public async Task Behavior_15_each_failure_of_the_gateway_gives_its_error(ListOutcome outcome, string code)
-    {
-        var result = await ExecuteAsync(new FakeListPatronCategoriesGateway(ListGatewayResult<PatronCategory>.Failed(outcome)));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.list_types", result.Error.Operation);
-    }
-
     [Fact]
     public async Task Behavior_004_01_gives_each_patron_type_its_membership_length_and_the_limits_of_its_own_rules()
     {
@@ -127,12 +109,12 @@ public sealed class ListPatronTypesUseCaseTests
             new PatronCategory("FREE", "Free patron", 0m, IsStaff: false),
             new PatronCategory("STAFF", "Staff", 0m, IsStaff: true, MembershipMonths: 99))
         {
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
+            Rules =
             [
                 new PatronTypeRuleEntry("STAFF", new StoredPatronTypeLimits(50, 30, 9, 30, 0m, 9, 9)),
                 new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3)),
                 new PatronTypeRuleEntry("gold", new StoredPatronTypeLimits(9, 9, 9, 9, 9m, 9, 9)),
-            ]),
+            ],
         };
 
         var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
@@ -152,43 +134,13 @@ public sealed class ListPatronTypesUseCaseTests
     {
         var koha = new FakePatronTypeKoha(new PatronCategory("GOLD", "Gold", 0m, IsStaff: false))
         {
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, null, 2, null, null, null, 4))]),
+            Rules =
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, null, 2, null, null, null, 4))],
         };
 
         var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([new PatronTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null, null, 4, null)], result.Value);
-    }
-
-    [Theory]
-    [MemberData(nameof(Failures))]
-    public async Task Behavior_004_03_each_failure_of_the_rules_gives_its_error_and_no_list(ListOutcome outcome, string code)
-    {
-        var koha = new FakePatronTypeKoha(new PatronCategory("GOLD", "Gold", 0m, IsStaff: false))
-        {
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(outcome),
-        };
-
-        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patrons.list_types", result.Error.Operation);
-    }
-
-    [Theory]
-    [MemberData(nameof(Failures))]
-    public async Task Behavior_004_03_a_failure_of_the_categories_gives_its_error_and_the_rules_are_not_read(
-        ListOutcome outcome,
-        string code)
-    {
-        var koha = new FakePatronTypeKoha { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-
-        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal(["categories"], koha.Calls);
     }
 
     private static Task<Minioasis.Application.Shared.Results.ApplicationResult<IReadOnlyList<PatronTypeResponse>>> ExecuteAsync(

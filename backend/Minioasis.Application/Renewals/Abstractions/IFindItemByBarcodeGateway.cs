@@ -1,5 +1,6 @@
+using Minioasis.Application.Items.Models;
 using Minioasis.Application.Loans.Models;
-using Minioasis.Application.Renewals.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Renewals.Abstractions;
 
@@ -9,9 +10,9 @@ namespace Minioasis.Application.Renewals.Abstractions;
 public interface IFindItemByBarcodeGateway
 {
     /// <summary>
-    /// Returns the number of the item whose barcode is exactly this one, as brief 007, rule 3, matches it, or the outcome
-    /// that prevented it (brief 021, rule 3). Cancellation by the caller is thrown as
-    /// <see cref="OperationCanceledException"/>.
+    /// Returns the number of the item whose barcode is exactly this one, as brief 007, rule 3, matches it, or
+    /// <c>null</c> when no item has it (brief 021, rule 3). A failure of Koha is thrown as
+    /// <see cref="KohaFailedException"/>, and cancellation by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<FindItemByBarcodeGatewayResult> FindItemByBarcodeAsync(Barcode barcode, CancellationToken cancellationToken);
+    Task<ItemId?> FindItemByBarcodeAsync(Barcode barcode, CancellationToken cancellationToken);
 }

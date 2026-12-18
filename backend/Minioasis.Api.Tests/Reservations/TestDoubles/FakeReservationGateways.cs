@@ -2,13 +2,10 @@ using Minioasis.Application.Items.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
-using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Results;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Api.Tests.Reservations.TestDoubles;
@@ -26,29 +23,30 @@ internal sealed class FakeReservationGateways :
     private int calls;
     private int writes;
 
-    public GetPatronGatewayResult Patron
+    public GetPatronResponse? Patron
     {
         get; set;
-    } = GetPatronGatewayResult.Found(new GetPatronResponse(
+    } = new GetPatronResponse(
         "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2099-12-04", "M3", PatronGender.Female,
-        "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false));
+        "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false);
 
-    public ListPatronReservationsGatewayResult PatronReservations { get; set; } = ListPatronReservationsGatewayResult.Listed([]);
+    public IReadOnlyList<StoredReservation>? PatronReservations { get; set; } = [];
 
-    public ListTitleCopiesGatewayResult Copies
+    public TitleCopies? Copies
     {
         get; set;
-    } = ListTitleCopiesGatewayResult.Listed(
+    } = new TitleCopies(
         "The Little Prince",
         [new TitleCopy(ItemId.TryCreate(1010, out var item) ? item : throw new InvalidOperationException(), 0, 0, 0, CheckedOut: true)]);
 
-    public ListGatewayResult<StoredReservation> TitleReservations { get; set; } = ListGatewayResult<StoredReservation>.Listed([]);
+    public IReadOnlyList<StoredReservation> TitleReservations { get; set; } = [];
 
     public PlaceReservationGatewayResult Placed { get; set; } = PlaceReservationGatewayResult.Placed(Reservation(36, priority: 2));
 
-    public CancelReservationOutcome Cancelled { get; set; } = CancelReservationOutcome.Cancelled;
+    /// <summary>Whether the cancellation finds the reservation.</summary>
+    public bool Cancelled { get; set; } = true;
 
-    public ListReadyReservationsGatewayResult Ready { get; set; } = ListReadyReservationsGatewayResult.Listed(0, []);
+    public ListedPage<ReadyReservation> Ready { get; set; } = new ListedPage<ReadyReservation>(0, []);
 
     /// <summary>The number of calls to any of the gateways, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
@@ -95,28 +93,28 @@ internal sealed class FakeReservationGateways :
             barcode,
             lastDay);
 
-    public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronId = patronId;
         return Task.FromResult(Patron);
     }
 
-    public Task<ListPatronReservationsGatewayResult> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<StoredReservation>?> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronId = patronId;
         return Task.FromResult(PatronReservations);
     }
 
-    public Task<ListTitleCopiesGatewayResult> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
+    public Task<TitleCopies?> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastTitleId = titleId;
         return Task.FromResult(Copies);
     }
 
-    public Task<ListGatewayResult<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<StoredReservation>> ListTitleReservationsAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastTitleId = titleId;
@@ -132,7 +130,7 @@ internal sealed class FakeReservationGateways :
         return Task.FromResult(Placed);
     }
 
-    public Task<CancelReservationOutcome> CancelReservationAsync(ReservationId reservationId, CancellationToken cancellationToken)
+    public Task<bool> CancelReservationAsync(ReservationId reservationId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         Interlocked.Increment(ref writes);
@@ -140,7 +138,7 @@ internal sealed class FakeReservationGateways :
         return Task.FromResult(Cancelled);
     }
 
-    public Task<ListReadyReservationsGatewayResult> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
+    public Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPage = page;

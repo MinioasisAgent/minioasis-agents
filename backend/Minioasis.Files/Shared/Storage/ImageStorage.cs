@@ -25,8 +25,6 @@ internal abstract class ImageStorage<TOwnerId>(
     /// <summary>The key of one image, such as <c>cover/42-standard.webp</c>: the prefix, the owner, and the size.</summary>
     public string KeyOf(TOwnerId ownerId, ImageSize size)
     {
-        ArgumentNullException.ThrowIfNull(ownerId);
-
         var name = size switch
         {
             ImageSize.Standard => "standard",

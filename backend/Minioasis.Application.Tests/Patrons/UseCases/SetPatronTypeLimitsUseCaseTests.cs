@@ -1,12 +1,11 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -54,7 +53,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(koha, Request("GOLD", values[0], values[1], values[2], values[3], values[4], values[5], values[6]));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Empty(koha.Calls);
     }
 
@@ -64,17 +62,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(Koha(), Request("GOLD", "0", "0", "2", "14", "0.5"));
 
         Assert.Equal("patron_types.invalid_book_limit", result.Error!.Definition.Code);
-    }
-
-    [Fact]
-    public async Task Behavior_004_13_answers_a_malformed_body_with_invalid_request_and_does_not_call_koha()
-    {
-        var koha = Koha();
-
-        var result = await ExecuteAsync(koha, SetPatronTypeLimitsRequest.Malformed("GOLD"));
-
-        Assert.Equal("patron_types.invalid_request", result.Error!.Definition.Code);
-        Assert.Empty(koha.Calls);
     }
 
     [Theory]
@@ -91,49 +78,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         var result = await ExecuteAsync(koha, Request(id, "3", "21", "2", "14", "0.5"));
 
         Assert.Equal("patron_types.not_found", result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Equal(["categories"], koha.Calls);
-    }
-
-    public static TheoryData<ListOutcome, string> ReadFailures => new()
-    {
-        { ListOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { ListOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { ListOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
-
-    [Theory]
-    [MemberData(nameof(ReadFailures))]
-    public async Task Behavior_004_15_a_failure_of_the_read_gives_its_error_and_the_rules_are_not_sent(ListOutcome outcome, string code)
-    {
-        var koha = new FakePatronTypeKoha { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-
-        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
-        Assert.Equal(["categories"], koha.Calls);
-    }
-
-    public static TheoryData<PatronTypeWriteOutcome, string> WriteFailures => new()
-    {
-        { PatronTypeWriteOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { PatronTypeWriteOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { PatronTypeWriteOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
-
-    [Theory]
-    [MemberData(nameof(WriteFailures))]
-    public async Task Behavior_004_15_a_failure_of_the_rules_gives_its_error(PatronTypeWriteOutcome outcome, string code)
-    {
-        var koha = Koha();
-        koha.Set = outcome;
-
-        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
-        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
     }
 
     [Theory]
@@ -165,7 +110,6 @@ public sealed class SetPatronTypeLimitsUseCaseTests
 
         Assert.Equal("patron_types.fine_fixed", result.Error!.Definition.Code);
         Assert.Equal(ApplicationErrorCategory.Conflict, result.Error.Definition.Category);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
         Assert.Equal(["categories", "rules"], koha.Calls);
     }
 
@@ -192,18 +136,15 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         Assert.True(result.IsSuccess);
     }
 
-    [Theory]
-    [MemberData(nameof(ReadFailures))]
-    public async Task Rule_028_6_a_failure_of_the_read_of_the_rules_gives_its_error_and_nothing_is_written(ListOutcome outcome, string code)
+    [Fact]
+    public async Task Behavior_004_15_a_failure_of_the_write_of_the_limits_reaches_the_caller()
     {
         var koha = Koha();
-        koha.Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(outcome);
+        koha.SetFailure = KohaFailure.Unavailable();
 
-        var result = await ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5"));
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, Request("GOLD", "3", "21", "2", "14", "0.5")));
 
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.set_limits", result.Error.Operation);
-        Assert.Equal(["categories", "rules"], koha.Calls);
+        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
     }
 
     private static PatronTypeRuleEntry Fine(string stored) =>
@@ -213,7 +154,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         new PatronCategory("GOLD", "Gold", 30m, IsStaff: false),
         new PatronCategory("STAFF", "Staff", 0m, IsStaff: true))
     {
-        Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(rules),
+        Rules = rules,
     };
 
     private static Task<ApplicationResult<SetPatronTypeLimitsResponse>> ExecuteAsync(
@@ -230,5 +171,13 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         string? finePerDay,
         string? reservationsAllowed = "5",
         string? pickupDays = "3") =>
-        new(id, bookLimit, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays);
+        new(
+            id,
+            Numbers.Read(bookLimit),
+            Numbers.Read(loanDays),
+            Numbers.Read(renewals),
+            Numbers.Read(renewalDays),
+            Numbers.Read(finePerDay),
+            Numbers.Read(reservationsAllowed),
+            Numbers.Read(pickupDays));
 }

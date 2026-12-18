@@ -1,5 +1,5 @@
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.CatalogueLists.Abstractions;
 
@@ -9,10 +9,11 @@ namespace Minioasis.Application.CatalogueLists.Abstractions;
 public interface IAddCatalogueEntryGateway
 {
     /// <summary>
-    /// Sends the entry one time and never again (brief 026, rule 7), and returns the new entry's number or the outcome
-    /// that prevented it. Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Sends the entry one time and never again (brief 026, rule 7), and returns the new entry's number, which is
+    /// positive. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<AddCatalogueEntryGatewayResult> AddCatalogueEntryAsync(
+    Task<int> AddCatalogueEntryAsync(
         CatalogueList list,
         string name,
         CancellationToken cancellationToken);

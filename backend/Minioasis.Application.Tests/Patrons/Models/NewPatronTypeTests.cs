@@ -5,19 +5,11 @@ using Xunit;
 namespace Minioasis.Application.Tests.Patrons.Models;
 
 /// <summary>
-/// The field rules of an added patron type (brief 004, part 3; behaviors 5, 6, and 7). A value that was missing,
-/// <c>null</c>, or of the wrong JSON type reaches Application as <c>null</c>.
+/// The field rules of an added patron type (brief 004, part 3; behaviors 5, 6, and 7). A value that was missing or
+/// <c>null</c> reaches Application as <c>null</c>.
 /// </summary>
 public sealed class NewPatronTypeTests
 {
-    [Fact]
-    public void Refuses_a_malformed_request_as_the_body_before_any_field()
-    {
-        Assert.False(NewPatronType.TryCreate(AddPatronTypeRequest.Malformed, out var patronType, out var invalidField));
-        Assert.Null(patronType);
-        Assert.Equal(PatronTypeField.Body, invalidField);
-    }
-
     [Fact]
     public void Accepts_a_valid_request_with_each_value()
     {
@@ -91,11 +83,6 @@ public sealed class NewPatronTypeTests
     [InlineData("1", 1)]
     [InlineData("99", 99)]
     [InlineData("3.0", 3)]
-    [InlineData("3e0", 3)]
-    [InlineData("3E0", 3)]
-    [InlineData("0.3e1", 3)]
-    [InlineData("30e-1", 3)]
-    [InlineData("3.000e+0", 3)]
     public void Accepts_a_book_limit_that_is_a_whole_number_from_1_to_99(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(bookLimit: literal), out var patronType, out _));
@@ -107,7 +94,6 @@ public sealed class NewPatronTypeTests
     [InlineData("1", 1)]
     [InlineData("12", 12)]
     [InlineData("12.0", 12)]
-    [InlineData("1.2e1", 12)]
     public void Rule_028_7_accepts_a_membership_length_of_1_or_12_months(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(membershipMonths: literal), out var patronType, out _));
@@ -129,9 +115,7 @@ public sealed class NewPatronTypeTests
     [Theory]
     [InlineData("0", 0)]
     [InlineData("-0", 0)]
-    [InlineData("0e5", 0)]
     [InlineData("99", 99)]
-    [InlineData("2e0", 2)]
     public void Accepts_renewals_that_are_a_whole_number_from_0_to_99(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(renewals: literal), out var patronType, out _));
@@ -142,7 +126,6 @@ public sealed class NewPatronTypeTests
     [Theory]
     [InlineData("1", 1)]
     [InlineData("365", 365)]
-    [InlineData("1.4e1", 14)]
     public void Accepts_renewal_days_that_are_a_whole_number_from_1_to_365(string literal, int expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(renewalDays: literal), out var patronType, out _));
@@ -157,11 +140,8 @@ public sealed class NewPatronTypeTests
     [InlineData("10.5", "10.5")]
     [InlineData("10.50", "10.5")]
     [InlineData("10.500", "10.5")]
-    [InlineData("1e2", "100")]
-    [InlineData("1E-2", "0.01")]
     [InlineData("0.01", "0.01")]
     [InlineData("9999.99", "9999.99")]
-    [InlineData("999999e-2", "9999.99")]
     public void Accepts_an_enrolment_fee_that_is_an_amount_from_0_to_9999_99(string literal, string expected)
     {
         Assert.True(NewPatronType.TryCreate(Request(enrolmentFee: literal), out var patronType, out _));
@@ -174,7 +154,6 @@ public sealed class NewPatronTypeTests
     [InlineData("10", "10")]
     [InlineData("10.50", "10.5")]
     [InlineData("10.500", "10.5")]
-    [InlineData("1e2", "100")]
     [InlineData("999.99", "999.99")]
     public void Accepts_a_fine_per_day_that_is_an_amount_from_0_to_999_99(string literal, string expected)
     {
@@ -184,8 +163,8 @@ public sealed class NewPatronTypeTests
     }
 
     /// <summary>
-    /// For each whole-number field: absent (missing, <c>null</c>, or of another JSON type, such as the string
-    /// <c>"3"</c>), a fraction, one below the minimum, one above the maximum, and text that is not a JSON number.
+    /// For each whole-number field: absent (missing or <c>null</c>), a fraction, one below the minimum, and one above
+    /// the maximum.
     /// </summary>
     public static TheoryData<PatronTypeField, string?> InvalidWholeNumbers => new()
     {
@@ -194,7 +173,6 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.BookLimit, "0" },
         { PatronTypeField.BookLimit, "100" },
         { PatronTypeField.BookLimit, "99.01" },
-        { PatronTypeField.BookLimit, "1e2" },
         { PatronTypeField.BookLimit, "-1" },
         { PatronTypeField.MembershipMonths, null },
         { PatronTypeField.MembershipMonths, "1.5" },
@@ -209,18 +187,14 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.LoanDays, "1.5" },
         { PatronTypeField.LoanDays, "0" },
         { PatronTypeField.LoanDays, "366" },
-        { PatronTypeField.LoanDays, "3.00000000000000000000000000000001" },
         { PatronTypeField.Renewals, null },
         { PatronTypeField.Renewals, "1.5" },
         { PatronTypeField.Renewals, "-1" },
         { PatronTypeField.Renewals, "100" },
-        { PatronTypeField.Renewals, "1e-1" },
         { PatronTypeField.RenewalDays, null },
         { PatronTypeField.RenewalDays, "1.5" },
         { PatronTypeField.RenewalDays, "0" },
         { PatronTypeField.RenewalDays, "366" },
-        { PatronTypeField.RenewalDays, "1e99999999999" },
-        { PatronTypeField.RenewalDays, "1e-99999999999" },
         { PatronTypeField.ReservationsAllowed, null },
         { PatronTypeField.ReservationsAllowed, "1.5" },
         { PatronTypeField.ReservationsAllowed, "-1" },
@@ -251,13 +225,10 @@ public sealed class NewPatronTypeTests
         { PatronTypeField.EnrolmentFee, "-0.01" },
         { PatronTypeField.EnrolmentFee, "1.005" },
         { PatronTypeField.EnrolmentFee, "10000.00" },
-        { PatronTypeField.EnrolmentFee, "1e4" },
-        { PatronTypeField.EnrolmentFee, "1e-3" },
         { PatronTypeField.FinePerDay, null },
         { PatronTypeField.FinePerDay, "-0.01" },
         { PatronTypeField.FinePerDay, "1.005" },
         { PatronTypeField.FinePerDay, "1000.00" },
-        { PatronTypeField.FinePerDay, "1e3" },
     };
 
     [Theory]
@@ -267,29 +238,6 @@ public sealed class NewPatronTypeTests
         string? literal)
     {
         AssertInvalid(With(field, literal), field);
-    }
-
-    /// <summary>Text that is not a JSON number, which Api never passes, is refused all the same.</summary>
-    [Theory]
-    [InlineData("")]
-    [InlineData(" 3")]
-    [InlineData("3 ")]
-    [InlineData("+3")]
-    [InlineData("03")]
-    [InlineData("3.")]
-    [InlineData(".5")]
-    [InlineData("3e")]
-    [InlineData("3e+")]
-    [InlineData("1,5")]
-    [InlineData("abc")]
-    [InlineData("NaN")]
-    [InlineData("Infinity")]
-    [InlineData("0x10")]
-    [InlineData("３")]
-    public void Refuses_text_that_is_not_a_json_number(string literal)
-    {
-        AssertInvalid(Request(bookLimit: literal), PatronTypeField.BookLimit);
-        AssertInvalid(Request(finePerDay: literal), PatronTypeField.FinePerDay);
     }
 
     [Fact]
@@ -351,7 +299,18 @@ public sealed class NewPatronTypeTests
         string? reservationsAllowed = "5",
         string? pickupDays = "3",
         string? deposit = "50") =>
-        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, deposit);
+        new(
+            name,
+            Numbers.Read(bookLimit),
+            Numbers.Read(enrolmentFee),
+            Numbers.Read(membershipMonths),
+            Numbers.Read(loanDays),
+            Numbers.Read(renewals),
+            Numbers.Read(renewalDays),
+            Numbers.Read(finePerDay),
+            Numbers.Read(reservationsAllowed),
+            Numbers.Read(pickupDays),
+            Numbers.Read(deposit));
 
     private static void AssertInvalid(AddPatronTypeRequest request, PatronTypeField expected)
     {

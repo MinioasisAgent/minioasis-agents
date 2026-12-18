@@ -5,12 +5,8 @@ namespace Minioasis.Application.Patrons.Errors;
 /// <summary>
 /// The errors of the patron capability that a client can act on (brief 003, part 3; brief 006, part 3; brief 016, part 3; brief 028, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class PatronErrorDefinitions
 {
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("patrons.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidFirstName =
         new("patrons.invalid_first_name", ApplicationErrorCategory.Validation);
 

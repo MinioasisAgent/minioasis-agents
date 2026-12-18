@@ -1,7 +1,6 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Requests;
@@ -60,13 +59,13 @@ public sealed class TitleEditTestKohaChecks
 
         var updated = await UpdateTitleAsync(host, titleId, new AddTitleRequest
         {
-            Title = SubmittedField.Of($"光之書：新版 {unique}"),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
-            Isbn = SubmittedField.Of("957-08-1234-x"),
+            Title = $"光之書：新版 {unique}",
+            MaterialTypeId = MaterialType,
+            Isbn = "957-08-1234-x",
             NoIsbn = false,
-            Author = SubmittedField.Of("羅智成 編"),
-            Subject = SubmittedField.Of("詩"),
-            LanguageIds = SubmittedTextList.Of(["eng"]),
+            Author = "羅智成 編",
+            Subject = "詩",
+            LanguageIds = ["eng"],
         });
         Assert.True(updated.IsSuccess, updated.Error?.Definition.Code);
 
@@ -107,8 +106,8 @@ public sealed class TitleEditTestKohaChecks
 
         var updated = await UpdateTitleAsync(host, titleId, new AddTitleRequest
         {
-            Title = SubmittedField.Of($"Minioasis test Koha check of brief 014, item types, {unique}"),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
+            Title = $"Minioasis test Koha check of brief 014, item types, {unique}",
+            MaterialTypeId = MaterialType,
             NoIsbn = true,
         });
 
@@ -227,8 +226,8 @@ public sealed class TitleEditTestKohaChecks
             .ExecuteAsync(
                 new AddTitleRequest
                 {
-                    Title = SubmittedField.Of($"Minioasis test Koha check of brief 014, {name}, {TestKohaTitles.UniqueBarcode()}"),
-                    MaterialTypeId = SubmittedField.Of(MaterialType),
+                    Title = $"Minioasis test Koha check of brief 014, {name}, {TestKohaTitles.UniqueBarcode()}",
+                    MaterialTypeId = MaterialType,
                     NoIsbn = true,
                 },
                 Cancellation)
@@ -244,8 +243,8 @@ public sealed class TitleEditTestKohaChecks
             .ExecuteAsync(
                 new AddCopyRequest(titleId)
                 {
-                    Barcode = SubmittedField.Of(barcode),
-                    ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+                    Barcode = barcode,
+                    ShelfMark = shelfMark is null ? null : shelfMark,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
@@ -282,8 +281,8 @@ public sealed class TitleEditTestKohaChecks
             .ExecuteAsync(
                 new UpdateCopyRequest(copyId, new AddCopyRequest(titleId)
                 {
-                    Barcode = SubmittedField.Of(barcode),
-                    ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+                    Barcode = barcode,
+                    ShelfMark = shelfMark is null ? null : shelfMark,
                 }),
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

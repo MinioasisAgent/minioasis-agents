@@ -6,10 +6,7 @@ using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -58,14 +55,14 @@ public sealed class PatronTypeEndpointsTests
     {
         var koha = new FakePatronTypeGateways
         {
-            Categories = ListGatewayResult<PatronCategory>.Listed(
+            Categories =
             [
                 new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 50),
                 new PatronCategory("FREE", "Free patron", 0m, IsStaff: false),
                 new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
-            ]),
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+            ],
+            Rules =
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))],
         };
         await using var factory = HostWith(koha);
 
@@ -81,35 +78,6 @@ public sealed class PatronTypeEndpointsTests
             """,
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(["categories", "rules"], koha.Calls);
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_004_03_masks_each_failure_of_the_rules_and_returns_no_list(ListOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakePatronTypeGateways { Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(outcome) });
-
-        using var response = await factory.CreateStaffClient().GetAsync(PatronTypesRoute, Cancellation);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        AssertLoggedFailureOf(factory, "patrons.list_types");
-    }
-
-    [Theory]
-    [InlineData(ListOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Behavior_004_03_masks_a_failure_of_the_categories_and_does_not_read_the_rules(ListOutcome outcome, HttpStatusCode status)
-    {
-        var koha = new FakePatronTypeGateways { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
-        await using var factory = HostWith(koha);
-
-        using var response = await factory.CreateStaffClient().GetAsync(PatronTypesRoute, Cancellation);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Equal(["categories"], koha.Calls);
     }
 
     // ---- Add ----
@@ -132,37 +100,6 @@ public sealed class PatronTypeEndpointsTests
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
         Assert.Equal(50, koha.CreatedType!.Deposit);
-    }
-
-    [Fact]
-    public async Task Reads_a_body_longer_than_several_blocks_of_16384_bytes_on_both_routes()
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-        var note = new string('n', 70_000);
-        var add = new JsonObject { ["before"] = note };
-        foreach (var (name, value) in ValidAddBody())
-        {
-            add[name] = value?.DeepClone();
-        }
-
-        add["after"] = note;
-        var limits = new JsonObject { ["before"] = note };
-        foreach (var (name, value) in JsonBody("""{"bookLimit":4,"loanDays":7,"renewals":1,"renewalDays":5,"finePerDay":1.25,"reservationsAllowed":0,"pickupDays":99}"""))
-        {
-            limits[name] = value?.DeepClone();
-        }
-
-        limits["after"] = note;
-
-        using var added = await PostAsync(factory, add);
-        using var changed = await PutAsync(factory, GoldLimitsRoute, limits);
-
-        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
-        Assert.Equal(
-            (4, 7, 1, 5, 1.25m),
-            (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
     }
 
     [Fact]
@@ -193,14 +130,15 @@ public sealed class PatronTypeEndpointsTests
     }
 
     /// <summary>
-    /// For each field of the add, the JSON values that are not valid (behavior 5): missing, <c>null</c>, the wrong JSON
-    /// type, and the cases that the behavior names for the kind of field.
+    /// For each field of the add, the JSON values that are not valid (behavior 5): missing, <c>null</c>, and the cases
+    /// that the behavior names for the kind of field. A value of the wrong JSON type is refused before Application
+    /// (JsonRequestBodyTests).
     /// </summary>
     public static TheoryData<string, string?> InvalidAddValues => [.. InvalidValues()];
 
     private static IEnumerable<(string Property, string? Json)> InvalidValues()
     {
-        string?[] names = [null, "null", "5", "[]", "\"\"", "\"   \"", $"\"{new string('a', 51)}\""];
+        string?[] names = [null, "null", "\"\"", "\"   \"", $"\"{new string('a', 51)}\""];
         foreach (var name in names)
         {
             yield return ("name", name);
@@ -208,7 +146,7 @@ public sealed class PatronTypeEndpointsTests
 
         foreach (var (property, minimum, maximum) in WholeNumbers)
         {
-            string?[] values = [null, "null", "\"3\"", "[]", "true", "1.5", Invariant($"{minimum - 1}"), Invariant($"{maximum + 1}")];
+            string?[] values = [null, "null", "1.5", Invariant($"{minimum - 1}"), Invariant($"{maximum + 1}")];
             foreach (var value in values)
             {
                 yield return (property, value);
@@ -216,7 +154,7 @@ public sealed class PatronTypeEndpointsTests
         }
 
         // Rule 7 of brief 028: 1 and 12 are the only valid membership lengths.
-        string?[] months = [null, "null", "\"12\"", "[]", "true", "1.5", "0", "2", "6", "11", "13", "24", "120"];
+        string?[] months = [null, "null", "1.5", "0", "2", "6", "11", "13", "24", "120"];
         foreach (var value in months)
         {
             yield return ("membershipMonths", value);
@@ -224,7 +162,7 @@ public sealed class PatronTypeEndpointsTests
 
         foreach (var (property, maximum) in Amounts)
         {
-            string?[] values = [null, "null", "\"3\"", "[]", "{}", "-0.01", "1.005", Invariant($"{maximum + 0.01m}")];
+            string?[] values = [null, "null", "-0.01", "1.005", Invariant($"{maximum + 0.01m}")];
             foreach (var value in values)
             {
                 yield return (property, value);
@@ -307,89 +245,6 @@ public sealed class PatronTypeEndpointsTests
     }
 
     [Theory]
-    [InlineData("\\ud800")]
-    [InlineData("Gold\\ud83d")]
-    [InlineData("\\udc00Gold")]
-    public async Task Behavior_004_05_returns_400_invalid_name_for_a_name_with_an_unpaired_surrogate_and_does_not_call_koha(string escaped)
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-        var body = ValidAddBody().ToJsonString().Replace("\"3-book patron\"", $"\"{escaped}\"", StringComparison.Ordinal);
-
-        using var response = await SendRawAsync(factory, HttpMethod.Post, PatronTypesRoute, body, "application/json");
-
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "patron_types.invalid_name",
-            "Invalid name",
-            "The name must have from 1 to 50 characters.");
-        Assert.Empty(koha.Calls);
-    }
-
-    [Theory]
-    [InlineData("\\ud800")]
-    [InlineData("nam\\ud800")]
-    [InlineData("\\ud800ookLimit")]
-    [InlineData("\\ud83d\\ud83d")]
-    public async Task Behavior_004_05_ignores_a_property_whose_name_cannot_be_read_as_text(string escapedName)
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-        var valid = ValidAddBody().ToJsonString();
-        var body = $$"""{{valid[..^1]}},"{{escapedName}}":1}""";
-
-        using var response = await SendRawAsync(factory, HttpMethod.Post, PatronTypesRoute, body, "application/json");
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
-    }
-
-    [Theory]
-    [InlineData("\\ud800")]
-    [InlineData("nam\\ud800")]
-    public async Task Behavior_004_05_judges_the_other_properties_when_a_name_cannot_be_read_as_text(string escapedName)
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-        var withoutName = ValidAddBody();
-        withoutName.Remove("name");
-        var body = $$"""{"{{escapedName}}":"Gold",{{withoutName.ToJsonString()[1..]}}""";
-
-        using var response = await SendRawAsync(factory, HttpMethod.Post, PatronTypesRoute, body, "application/json");
-
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "patron_types.invalid_name",
-            "Invalid name",
-            "The name must have from 1 to 50 characters.");
-        Assert.Empty(koha.Calls);
-    }
-
-    [Theory]
-    [InlineData("\\ud800")]
-    [InlineData("bookLimi\\ud800")]
-    public async Task Behavior_004_13_ignores_a_property_whose_name_cannot_be_read_as_text(string escapedName)
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-        var withoutBookLimit = ValidLimitsBody();
-        withoutBookLimit.Remove("bookLimit");
-        var body = $$"""{"{{escapedName}}":3,{{withoutBookLimit.ToJsonString()[1..]}}""";
-
-        using var response = await SendRawAsync(factory, HttpMethod.Put, GoldLimitsRoute, body, "application/json");
-
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "patron_types.invalid_book_limit",
-            "Invalid book limit",
-            "The book limit must be a whole number from 1 to 99.");
-        Assert.Empty(koha.Calls);
-    }
-
-    [Theory]
     [MemberData(nameof(ValidAddValues))]
     public async Task Behavior_004_05_accepts_each_valid_value_by_its_exact_value(string property, string json)
     {
@@ -398,53 +253,6 @@ public sealed class PatronTypeEndpointsTests
         body[property] = JsonNode.Parse(json);
 
         using var response = await PostAsync(factory, body);
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-    }
-
-    public static TheoryData<string, string?, string?> MalformedBodies => new()
-    {
-        { "no body", null, null },
-        { "empty body", "", "application/json" },
-        { "array", "[]", "application/json" },
-        { "null", "null", "application/json" },
-        { "number", "5", "application/json" },
-        { "not JSON", "name=Gold", "application/json" },
-        { "truncated JSON", """{"name":"Gol""", "application/json" },
-        { "text/plain", ValidAddBody().ToJsonString(), "text/plain" },
-        { "no content type", ValidAddBody().ToJsonString(), null },
-        { "problem+json", ValidAddBody().ToJsonString(), "application/problem+json" },
-    };
-
-    [Theory]
-    [MemberData(nameof(MalformedBodies))]
-    public async Task Behavior_004_05_returns_400_invalid_request_for_a_body_that_is_not_a_json_object(
-        string name,
-        string? body,
-        string? contentType)
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-
-        using var response = await SendRawAsync(factory, HttpMethod.Post, PatronTypesRoute, body, contentType);
-
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "patron_types.invalid_request",
-            "Invalid request",
-            "The request must be a JSON object.");
-        Assert.True(koha.Calls.Count == 0, name);
-    }
-
-    [Theory]
-    [InlineData("application/json; charset=utf-8")]
-    [InlineData("Application/JSON")]
-    public async Task Accepts_the_content_type_application_json_with_a_parameter_or_in_other_letter_case(string contentType)
-    {
-        await using var factory = HostWith(new FakePatronTypeGateways());
-
-        using var response = await SendRawAsync(factory, HttpMethod.Post, PatronTypesRoute, ValidAddBody().ToJsonString(), contentType);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
@@ -488,51 +296,6 @@ public sealed class PatronTypeEndpointsTests
             "Another patron type already has this name.");
         Assert.Equal(["categories"], koha.Calls);
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Error);
-    }
-
-    [Theory]
-    [InlineData("read", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("read", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("read", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("create", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("create", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("create", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("rules", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("rules", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("rules", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    public async Task Behavior_004_10_masks_each_koha_failure_of_an_add_and_logs_the_operation(
-        string step,
-        HttpStatusCode status,
-        PatronTypeWriteOutcome outcome)
-    {
-        var koha = new FakePatronTypeGateways();
-        switch (step)
-        {
-            case "read":
-                koha.Categories = ListGatewayResult<PatronCategory>.Failed(ListOutcomeOf(outcome));
-                break;
-            case "create":
-                koha.Created = outcome;
-                break;
-            default:
-                koha.Set = outcome;
-                break;
-        }
-
-        await using var factory = HostWith(koha);
-
-        using var response = await PostAsync(factory, ValidAddBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        AssertLoggedFailureOf(factory, "patron_types.add");
-        Assert.Equal(
-            step switch
-            {
-                "read" => ["categories"],
-                "create" => ["categories", "create 3BOOKPATRO"],
-                _ => ["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"],
-            },
-            koha.Calls);
     }
 
     // ---- Change ----
@@ -638,51 +401,6 @@ public sealed class PatronTypeEndpointsTests
             (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
     }
 
-    [Fact]
-    public async Task Behavior_004_13_ignores_a_name_with_an_unpaired_surrogate_on_the_limits_route()
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-        var body = """{"name":"\ud800","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3}""";
-
-        using var response = await SendRawAsync(factory, HttpMethod.Put, GoldLimitsRoute, body, "application/json");
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
-    }
-
-    public static TheoryData<string, string?, string?> MalformedLimitBodies => new()
-    {
-        { "no body", null, null },
-        { "empty body", "", "application/json" },
-        { "array", "[]", "application/json" },
-        { "null", "null", "application/json" },
-        { "not JSON", "bookLimit=3", "application/json" },
-        { "text/plain", ValidLimitsBody().ToJsonString(), "text/plain" },
-        { "no content type", ValidLimitsBody().ToJsonString(), null },
-    };
-
-    [Theory]
-    [MemberData(nameof(MalformedLimitBodies))]
-    public async Task Behavior_004_13_returns_400_invalid_request_for_a_body_that_is_not_a_json_object(
-        string name,
-        string? body,
-        string? contentType)
-    {
-        var koha = new FakePatronTypeGateways();
-        await using var factory = HostWith(koha);
-
-        using var response = await SendRawAsync(factory, HttpMethod.Put, GoldLimitsRoute, body, contentType);
-
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "patron_types.invalid_request",
-            "Invalid request",
-            "The request must be a JSON object.");
-        Assert.True(koha.Calls.Count == 0, name);
-    }
-
     [Theory]
     [InlineData("UNKNOWN")]
     [InlineData("STAFF")]
@@ -717,58 +435,14 @@ public sealed class PatronTypeEndpointsTests
         Assert.Empty(koha.Calls);
     }
 
-    [Theory]
-    [InlineData("read", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("read", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("read", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("read rules", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("read rules", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("read rules", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    [InlineData("write", HttpStatusCode.InternalServerError, PatronTypeWriteOutcome.AuthenticationFailed)]
-    [InlineData("write", HttpStatusCode.BadGateway, PatronTypeWriteOutcome.InvalidResponse)]
-    [InlineData("write", HttpStatusCode.ServiceUnavailable, PatronTypeWriteOutcome.Unavailable)]
-    public async Task Behavior_004_15_masks_each_koha_failure_of_a_change_and_logs_the_operation(
-        string step,
-        HttpStatusCode status,
-        PatronTypeWriteOutcome outcome)
-    {
-        var koha = new FakePatronTypeGateways();
-        switch (step)
-        {
-            case "read":
-                koha.Categories = ListGatewayResult<PatronCategory>.Failed(ListOutcomeOf(outcome));
-                break;
-            case "read rules":
-                koha.Rules = ListGatewayResult<PatronTypeRuleEntry>.Failed(ListOutcomeOf(outcome));
-                break;
-            default:
-                koha.Set = outcome;
-                break;
-        }
-
-        await using var factory = HostWith(koha);
-
-        using var response = await PutAsync(factory, GoldLimitsRoute, ValidLimitsBody());
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        AssertLoggedFailureOf(factory, "patron_types.set_limits");
-        string[] expected = step switch
-        {
-            "read" => ["categories"],
-            "read rules" => ["categories", "rules"],
-            _ => ["categories", "rules", "set GOLD"],
-        };
-        Assert.Equal(expected, koha.Calls);
-    }
-
     /// <summary>Rule 6 of brief 028: Koha holds 0.50 for GOLD, so a fine of 1.25 is refused and nothing is written.</summary>
     [Fact]
     public async Task Rule_028_6_returns_409_fine_fixed_for_a_different_fine_and_writes_nothing()
     {
         var koha = new FakePatronTypeGateways
         {
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+            Rules =
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))],
         };
         await using var factory = HostWith(koha);
         var body = ValidLimitsBody();
@@ -791,8 +465,8 @@ public sealed class PatronTypeEndpointsTests
     {
         var koha = new FakePatronTypeGateways
         {
-            Rules = ListGatewayResult<PatronTypeRuleEntry>.Listed(
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))]),
+            Rules =
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))],
         };
         await using var factory = HostWith(koha);
         var body = ValidLimitsBody();
@@ -856,18 +530,6 @@ public sealed class PatronTypeEndpointsTests
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     private static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
-
-    private static ListOutcome ListOutcomeOf(PatronTypeWriteOutcome outcome) => outcome switch
-    {
-        PatronTypeWriteOutcome.AuthenticationFailed => ListOutcome.AuthenticationFailed,
-        PatronTypeWriteOutcome.InvalidResponse => ListOutcome.InvalidResponse,
-        _ => ListOutcome.Unavailable,
-    };
-
-    private static void AssertLoggedFailureOf(ApiTestHostFactory factory, string operation) =>
-        Assert.Contains(
-            factory.Logs.Entries,
-            entry => entry.Level == LogLevel.Error && Equals(operation, entry.Values.GetValueOrDefault("Operation")));
 
     private static string TitleOf(string code) => code switch
     {

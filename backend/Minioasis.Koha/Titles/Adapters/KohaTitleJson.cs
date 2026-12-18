@@ -1,3 +1,4 @@
+using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Koha.Loans.Adapters;
@@ -74,10 +75,10 @@ internal static class KohaTitleJson
     }
 
     /// <summary>
-    /// The item's embedded <c>checkout</c> (brief 031, part 3): <c>null</c> when it is missing or <c>null</c>, which
-    /// means that the item is not on loan; otherwise an object with a positive <c>patron_id</c> and a <c>due_date</c> in
-    /// Koha's format, such as <c>2026-12-27T23:59:00+08:00</c> (test Koha, 26.11, 2026-12-13). Any other value is not
-    /// valid.
+    /// The item's embedded <c>checkout</c> (brief 031, part 3; brief 037, rule 4): <c>null</c> when it is missing or
+    /// <c>null</c>, which means that the item is not on loan; otherwise an object with a positive <c>checkout_id</c>, a
+    /// positive <c>patron_id</c>, and a <c>due_date</c> in Koha's format, such as <c>2026-12-27T23:59:00+08:00</c> (test
+    /// Koha, 26.11, 2026-12-13). Any other value is not valid.
     /// </summary>
     public static bool TryReadLoan(IReadOnlyDictionary<string, JsonElement> item, out CopyLoan? loan)
     {
@@ -93,17 +94,25 @@ internal static class KohaTitleJson
         }
 
         var checkout = ReadableJson.Properties(item["checkout"]);
-        if (!checkout.TryGetValue("patron_id", out var number)
-            || number.ValueKind != JsonValueKind.Number
-            || !number.TryGetInt32(out var value)
-            || !PatronId.TryCreate(value, out var patronId)
+        if (!TryReadNumber(checkout, "checkout_id", out var checkoutId)
+            || !LoanId.TryCreate(checkoutId, out var loanId)
+            || !TryReadNumber(checkout, "patron_id", out var patronNumber)
+            || !PatronId.TryCreate(patronNumber, out var patronId)
             || KohaLoanJson.DateTime(checkout, "due_date") is not { } dueAt)
         {
             return false;
         }
 
-        loan = new CopyLoan(patronId, dueAt);
+        loan = new CopyLoan(loanId, patronId, dueAt);
         return true;
+    }
+
+    private static bool TryReadNumber(IReadOnlyDictionary<string, JsonElement> properties, string name, out int value)
+    {
+        value = 0;
+        return properties.TryGetValue(name, out var number)
+            && number.ValueKind == JsonValueKind.Number
+            && number.TryGetInt32(out value);
     }
 
     private static bool TryReadCount(IReadOnlyDictionary<string, JsonElement> item, out int count)

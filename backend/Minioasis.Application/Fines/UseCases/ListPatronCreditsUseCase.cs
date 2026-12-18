@@ -23,8 +23,6 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
         ListPatronCreditsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -42,15 +40,11 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
         }
 
         var credits = await accounts.ListCreditsAsync(patronId, page, cancellationToken);
-        if (!credits.IsRead)
-        {
-            return Failure(FinesRules.ErrorOf(credits.Outcome));
-        }
 
         return ApplicationResult<CreditPageResponse>.Success(new CreditPageResponse(
-            credits.Value.Total,
+            credits.Total,
             [
-                .. credits.Value.Entries.Select(credit => new CreditResponse(
+                .. credits.Entries.Select(credit => new CreditResponse(
                     credit.Id.ToString(CultureInfo.InvariantCulture),
                     credit.Date,
                     FinesRules.CreditKind(credit.CreditType),
@@ -59,5 +53,5 @@ public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronA
     }
 
     private static ApplicationResult<CreditPageResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        FinesFailure.Of<CreditPageResponse>(definition, FineOperationNames.ListCredits, patronId);
+        FinesFailure.Of<CreditPageResponse>(definition, patronId);
 }

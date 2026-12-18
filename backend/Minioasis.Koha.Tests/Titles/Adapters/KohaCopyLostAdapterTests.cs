@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Abstractions;
-using Minioasis.Application.Titles.Outcomes;
-using Minioasis.Application.Titles.Results;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using Minioasis.Koha.Tests.Titles.TestDoubles;
 using System.Net;
@@ -19,10 +18,7 @@ public sealed class KohaCopyLostAdapterTests
             KohaTitles.CopyJson(16, status: """["available"]"""),
             KohaTitles.CopyJson(17, status: """["checked_out","on_hold"]"""))));
 
-        var result = await ReadAsync(host);
-
-        Assert.True(result.IsFound);
-        Assert.Equal(["checked_out", "on_hold"], result.Status);
+        Assert.Equal(["checked_out", "on_hold"], await ReadAsync(host));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items?_per_page=-1"), request.Uri);
@@ -36,35 +32,35 @@ public sealed class KohaCopyLostAdapterTests
         using var otherCopy = new KohaTestHost(api: Answer(() => KohaTitles.Items(KohaTitles.CopyJson(16))));
         using var noTitle = new KohaTestHost(api: Answer(KohaTitles.BiblioNotFound));
 
-        Assert.Equal(ReadCopyOutcome.CopyNotFound, (await ReadAsync(otherCopy)).Outcome);
-        Assert.Equal(ReadCopyOutcome.CopyNotFound, (await ReadAsync(noTitle)).Outcome);
+        Assert.Null(await ReadAsync(otherCopy));
+        Assert.Null(await ReadAsync(noTitle));
         Assert.DoesNotContain(otherCopy.Logs.Entries.Concat(noTitle.Logs.Entries), entry => entry.Level >= LogLevel.Warning);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, ReadCopyOutcome> ReadAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> ReadFailedAnswers => new()
     {
-        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), ReadCopyOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), ReadCopyOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), ReadCopyOutcome.Unavailable },
-        { "503", () => KohaResponses.Status(HttpStatusCode.ServiceUnavailable), ReadCopyOutcome.Unavailable },
-        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, "[{"), ReadCopyOutcome.Unavailable },
-        { "404 without not_found", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"x"}"""), ReadCopyOutcome.InvalidResponse },
-        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), ReadCopyOutcome.InvalidResponse },
-        { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), ReadCopyOutcome.InvalidResponse },
-        { "item_id text", () => KohaTitles.Items("""{"item_id":"17","_status":["available"]}"""), ReadCopyOutcome.InvalidResponse },
-        { "without _status", () => KohaTitles.Items("""{"item_id":17}"""), ReadCopyOutcome.InvalidResponse },
-        { "_status text", () => KohaTitles.Items(KohaTitles.CopyJson(17, status: "\"lost\"")), ReadCopyOutcome.InvalidResponse },
+        { "503", () => KohaResponses.Status(HttpStatusCode.ServiceUnavailable), "koha.unavailable" },
+        { "404 without not_found", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"x"}"""), "koha.invalid_response" },
+        { "200 object", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), "koha.invalid_response" },
+        { "200 null entry", () => KohaResponses.Json(HttpStatusCode.OK, "[null]"), "koha.invalid_response" },
+        { "item_id text", () => KohaTitles.Items("""{"item_id":"17","_status":["available"]}"""), "koha.invalid_response" },
+        { "without _status", () => KohaTitles.Items("""{"item_id":17}"""), "koha.invalid_response" },
+        { "_status text", () => KohaTitles.Items(KohaTitles.CopyJson(17, status: "\"lost\"")), "koha.invalid_response" },
     };
 
     [Theory]
-    [MemberData(nameof(ReadAnswers))]
-    public async Task Translates_each_answer_to_the_read_as_brief_001_does(string name, Func<HttpResponseMessage> answer, ReadCopyOutcome expected)
+    [MemberData(nameof(ReadFailedAnswers))]
+    public async Task Translates_each_failed_answer_to_the_read_as_brief_001_does(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await ReadAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReadAsync(host));
 
-        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
     }
 
     [Theory]
@@ -74,9 +70,7 @@ public sealed class KohaCopyLostAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(Changed));
 
-        var outcome = await SetAsync(host, lost);
-
-        Assert.Equal(SetCopyLostOutcome.Changed, outcome);
+        Assert.True(await SetAsync(host, lost));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42/items/17"), request.Uri);
@@ -85,31 +79,41 @@ public sealed class KohaCopyLostAdapterTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "lost_status": {{expected}} }"""), body), body?.ToJsonString());
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, SetCopyLostOutcome> WriteAnswers => new()
+    public static TheoryData<string, Func<HttpResponseMessage>> WriteNotFoundAnswers => new()
     {
-        { "404", () => KohaResponses.ItemNotFound(), SetCopyLostOutcome.CopyNotFound },
-        { "404 of the title", KohaTitles.BiblioNotFound, SetCopyLostOutcome.CopyNotFound },
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), SetCopyLostOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), SetCopyLostOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), SetCopyLostOutcome.Unavailable },
-        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), SetCopyLostOutcome.Unavailable },
-        { "cut off", () => KohaResponses.CutOff(HttpStatusCode.OK, """{"item_id":1"""), SetCopyLostOutcome.Unavailable },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"x"}"""), SetCopyLostOutcome.InvalidResponse },
-        { "301", () => KohaResponses.Redirect(), SetCopyLostOutcome.InvalidResponse },
+        { "404", () => KohaResponses.ItemNotFound() },
+        { "404 of the title", KohaTitles.BiblioNotFound },
+    };
+
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> WriteFailedAnswers => new()
+    {
+        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), "koha.unavailable" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"x"}"""), "koha.invalid_response" },
     };
 
     [Theory]
-    [MemberData(nameof(WriteAnswers))]
-    public async Task Rule_031_4_translates_each_answer_of_koha_and_sends_the_write_once(
-        string name,
-        Func<HttpResponseMessage> answer,
-        SetCopyLostOutcome expected)
+    [MemberData(nameof(WriteNotFoundAnswers))]
+    public async Task Rule_031_4_a_404_is_no_such_copy_and_the_write_is_sent_once(string name, Func<HttpResponseMessage> answer)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var outcome = await SetAsync(host, lost: true);
+        Assert.False(await SetAsync(host, lost: true), name);
+        Assert.Single(host.Api.Requests);
+    }
 
-        Assert.True(expected == outcome, $"{name}: expected {expected}, got {outcome}.");
+    [Theory]
+    [MemberData(nameof(WriteFailedAnswers))]
+    public async Task Rule_031_4_translates_each_failed_answer_of_koha_and_sends_the_write_once(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SetAsync(host, lost: true));
+
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Api.Requests);
     }
 
@@ -118,7 +122,7 @@ public sealed class KohaCopyLostAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(SetCopyLostOutcome.Unavailable, await SetAsync(host, lost: true));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => SetAsync(host, lost: true))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -136,19 +140,8 @@ public sealed class KohaCopyLostAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(SetCopyLostOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task No_token_is_an_authentication_failure_and_nothing_is_sent()
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        Assert.Equal(SetCopyLostOutcome.AuthenticationFailed, await SetAsync(host, lost: true));
-        Assert.Equal(ReadCopyOutcome.AuthenticationFailed, (await ReadAsync(host)).Outcome);
-        Assert.Empty(host.Api.Requests);
     }
 
     [Fact]
@@ -158,7 +151,7 @@ public sealed class KohaCopyLostAdapterTests
         using var failed = new KohaTestHost(api: Answer(() => KohaResponses.Status(HttpStatusCode.InternalServerError)));
 
         await SetAsync(notFound, lost: true);
-        await SetAsync(failed, lost: true);
+        await Assert.ThrowsAsync<KohaFailedException>(() => SetAsync(failed, lost: true));
 
         Assert.DoesNotContain(notFound.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
         Assert.Contains(failed.Logs.Entries, entry => entry.Level == LogLevel.Warning);
@@ -171,12 +164,12 @@ public sealed class KohaCopyLostAdapterTests
         Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<CopyStatusGatewayResult> ReadAsync(KohaTestHost host) =>
+    private static Task<IReadOnlyList<string>?> ReadAsync(KohaTestHost host) =>
         host.Resolve<ICopyLostGateway>()
             .ReadCopyStatusAsync(KohaTitles.Id(42), KohaTitles.CopyId(17), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task<SetCopyLostOutcome> SetAsync(KohaTestHost host, bool lost) =>
+    private static Task<bool> SetAsync(KohaTestHost host, bool lost) =>
         host.Resolve<ICopyLostGateway>()
             .SetCopyLostAsync(KohaTitles.Id(42), KohaTitles.CopyId(17), lost, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

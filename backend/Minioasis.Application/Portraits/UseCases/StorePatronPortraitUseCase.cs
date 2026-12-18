@@ -22,15 +22,10 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// </remarks>
 public sealed class StorePatronPortraitUseCase(IImageStorageGateway<PatronId> gateway) : IUseCase<StorePatronPortraitRequest, PatronPortraitChangedResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "portraits.store";
-
     public async Task<ApplicationResult<PatronPortraitChangedResponse>> ExecuteAsync(
         StorePatronPortraitRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PortraitErrorDefinitions.InvalidIdentifier);
@@ -38,7 +33,7 @@ public sealed class StorePatronPortraitUseCase(IImageStorageGateway<PatronId> ga
 
         if (request.Standard is null || request.Thumbnail is null)
         {
-            return Failure(PortraitErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!PortraitImage.TryCreate(ImageSize.Standard, request.Standard, out var standard)
@@ -62,5 +57,5 @@ public sealed class StorePatronPortraitUseCase(IImageStorageGateway<PatronId> ga
 
     private static ApplicationResult<PatronPortraitChangedResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<PatronPortraitChangedResponse>.Failure(
-            new ApplicationError(definition, Operation, PortraitFailures.NoMetadata));
+            new ApplicationError(definition, PortraitFailures.NoMetadata));
 }

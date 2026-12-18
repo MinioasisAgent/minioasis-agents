@@ -19,10 +19,4 @@ internal static class HttpErrorDefinitions
 
     /// <summary>The token and the email are right, and <c>X-Requested-With</c> is not <c>XMLHttpRequest</c> (brief 002).</summary>
     public static readonly HttpErrorDefinition RequestRefused = new("request_refused", StatusCodes.Status403Forbidden);
-
-    /// <summary>Every error of HTTP itself, so that the startup check covers them with Application's registry (ER-011).</summary>
-    public static IReadOnlyList<HttpErrorDefinition> All
-    {
-        get;
-    } = [NotFound, MethodNotAllowed, Unauthenticated, AccessDenied, RequestRefused];
 }

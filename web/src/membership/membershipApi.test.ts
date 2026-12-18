@@ -66,15 +66,6 @@ test("a renewal sends the same body to its own route", async () => {
   );
 });
 
-test("a success of another shape counts as no answer, so the dialog tells staff to check the Fines tab", async () => {
-  client.POST.mockResolvedValue(ok({ expiryDate: "2028-06-28" }));
-
-  expect(await renewMembership("42", change)).toEqual({
-    ok: false,
-    failure: { kind: "no-answer" },
-  });
-});
-
 test("a 409 is the backend's refusal, with its title and detail", async () => {
   const body = {
     title: "Another type is booked",
@@ -130,21 +121,12 @@ test("a termination sends the reason and the amount owed that the dialog showed 
   });
 });
 
-test("a termination answer of another shape is no usable answer", async () => {
-  client.POST.mockResolvedValue(ok({ payment: "recorded", stoppedAt: "x" }));
-
-  expect(
-    await terminatePatron("42", { reason: "rules_broken", owed: 0 }),
-  ).toEqual({ ok: false, failure: { kind: "no-answer" } });
-});
-
 describe("the facts of the dialog Terminate (brief 030, step 8)", () => {
   const signal = new AbortController().signal;
   const fines = {
     owed: 12.35,
+    payable: 12.35,
     unappliedCredit: 0,
-    lateBooks: [],
-    lateBooksEstimate: 0,
     deferredOwed: 0,
   };
   const loan = {

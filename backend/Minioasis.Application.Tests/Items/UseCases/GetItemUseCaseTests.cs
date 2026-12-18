@@ -1,10 +1,7 @@
 using Minioasis.Application.Items.Errors;
-using Minioasis.Application.Items.Outcomes;
 using Minioasis.Application.Items.Requests;
 using Minioasis.Application.Items.Responses;
-using Minioasis.Application.Items.Results;
 using Minioasis.Application.Items.UseCases;
-using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Tests.Items.TestDoubles;
 using Xunit;
 
@@ -17,7 +14,7 @@ public sealed class GetItemUseCaseTests
     [Fact]
     public async Task Returns_the_item_that_the_gateway_found()
     {
-        var gateway = new FakeGetItemGateway(GetItemGatewayResult.Found(Item));
+        var gateway = new FakeGetItemGateway(Item);
 
         var result = await new GetItemUseCase(gateway).ExecuteAsync(
             new GetItemRequest("12"),
@@ -42,7 +39,7 @@ public sealed class GetItemUseCaseTests
     [InlineData("2147483648")]
     public async Task Rejects_an_invalid_identifier_without_calling_the_gateway(string? id)
     {
-        var gateway = new FakeGetItemGateway(GetItemGatewayResult.Found(Item));
+        var gateway = new FakeGetItemGateway(Item);
 
         var result = await new GetItemUseCase(gateway).ExecuteAsync(
             new GetItemRequest(id),
@@ -50,14 +47,13 @@ public sealed class GetItemUseCaseTests
 
         Assert.False(result.IsSuccess);
         Assert.Same(ItemErrorDefinitions.InvalidIdentifier, result.Error.Definition);
-        Assert.Equal(GetItemUseCase.Operation, result.Error.Operation);
         Assert.Equal(0, gateway.Calls);
     }
 
     [Fact]
     public async Task Reports_a_missing_item_as_not_found_with_its_number()
     {
-        var gateway = new FakeGetItemGateway(GetItemGatewayResult.Failed(GetItemOutcome.NotFound));
+        var gateway = new FakeGetItemGateway((GetItemResponse?)null);
 
         var result = await new GetItemUseCase(gateway).ExecuteAsync(
             new GetItemRequest("2147483647"),
@@ -66,37 +62,13 @@ public sealed class GetItemUseCaseTests
         Assert.False(result.IsSuccess);
         Assert.Same(ItemErrorDefinitions.NotFound, result.Error.Definition);
         Assert.Equal("2147483647", result.Error.Metadata["id"]);
-        Assert.Equal("items.get", result.Error.Operation);
-    }
-
-    public static TheoryData<GetItemOutcome, string> DependencyFailures => new()
-    {
-        { GetItemOutcome.AuthenticationFailed, "koha.authentication_failed" },
-        { GetItemOutcome.InvalidResponse, "koha.invalid_response" },
-        { GetItemOutcome.Unavailable, "koha.unavailable" },
-    };
-
-    [Theory]
-    [MemberData(nameof(DependencyFailures))]
-    public async Task Reports_each_dependency_failure_with_its_shared_definition(GetItemOutcome outcome, string code)
-    {
-        var gateway = new FakeGetItemGateway(GetItemGatewayResult.Failed(outcome));
-
-        var result = await new GetItemUseCase(gateway).ExecuteAsync(
-            new GetItemRequest("12"),
-            TestContext.Current.CancellationToken);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(code, result.Error.Definition.Code);
-        Assert.False(result.Error.Definition.IsClientVisible);
-        Assert.Equal("items.get", result.Error.Operation);
     }
 
     [Fact]
     public async Task Passes_the_cancellation_token_to_the_gateway()
     {
         using var source = new CancellationTokenSource();
-        var gateway = new FakeGetItemGateway(GetItemGatewayResult.Found(Item));
+        var gateway = new FakeGetItemGateway(Item);
 
         await new GetItemUseCase(gateway).ExecuteAsync(new GetItemRequest("12"), source.Token);
 
@@ -111,7 +83,7 @@ public sealed class GetItemUseCaseTests
         {
             await source.CancelAsync();
             token.ThrowIfCancellationRequested();
-            return GetItemGatewayResult.Found(Item);
+            return Item;
         });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(

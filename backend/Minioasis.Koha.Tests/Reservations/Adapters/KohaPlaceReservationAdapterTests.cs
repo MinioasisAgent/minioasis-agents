@@ -3,8 +3,7 @@ using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Models;
 using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Results;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -37,11 +36,10 @@ public sealed class KohaPlaceReservationAdapterTests
 
         var result = await CopiesAsync(host, 977);
 
-        Assert.True(result.IsListed);
-        Assert.Equal("The Little Prince", result.Title);
+        Assert.Equal("The Little Prince", result?.Title);
         Assert.Equal(
             [(1010, 0, 0, 0, true), (1011, 1, 2, -1, false)],
-            result.Copies.Select(copy => (copy.ItemId.Value, copy.LostStatus, copy.Withdrawn, copy.NotForLoanStatus, copy.CheckedOut)));
+            result!.Copies.Select(copy => (copy.ItemId.Value, copy.LostStatus, copy.Withdrawn, copy.NotForLoanStatus, copy.CheckedOut)));
     }
 
     [Fact]
@@ -51,7 +49,7 @@ public sealed class KohaPlaceReservationAdapterTests
 
         var result = await CopiesAsync(host, 977);
 
-        Assert.True(result.IsListed);
+        Assert.NotNull(result);
         Assert.Null(result.Title);
         Assert.Empty(result.Copies);
     }
@@ -62,9 +60,7 @@ public sealed class KohaPlaceReservationAdapterTests
         using var host = new KohaTestHost(api: Answer(() =>
             KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Bibliographic record not found","error_code":"not_found"}""")));
 
-        var result = await CopiesAsync(host, 999999);
-
-        Assert.Equal(ListTitleCopiesOutcome.TitleNotFound, result.Outcome);
+        Assert.Null(await CopiesAsync(host, 999999));
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
@@ -79,20 +75,19 @@ public sealed class KohaPlaceReservationAdapterTests
         item[field] = null;
         using var host = new KohaTestHost(api: Answer(() => Array(item)));
 
-        var result = await CopiesAsync(host, 977);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => CopiesAsync(host, 977));
 
-        Assert.Equal(ListTitleCopiesOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListTitleCopiesOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListTitleCopiesOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.NotFound, ListTitleCopiesOutcome.InvalidResponse)]
-    public async Task Rule_023_9_each_failed_read_of_the_copies_is_translated_as_in_brief_001(HttpStatusCode status, ListTitleCopiesOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.NotFound, "koha.invalid_response")]
+    public async Task Rule_023_9_each_failed_read_of_the_copies_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        Assert.Equal(outcome, (await CopiesAsync(host, 977)).Outcome);
+        Assert.Equal(code, (await Assert.ThrowsAsync<KohaFailedException>(() => CopiesAsync(host, 977))).Failure.Code);
     }
 
     [Fact]
@@ -104,19 +99,17 @@ public sealed class KohaPlaceReservationAdapterTests
 
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(new Uri("https://koha.test/api/v1/holds?biblio_id=977&_per_page=-1"), request.Uri);
-        Assert.True(result.IsListed);
-        Assert.Equal([(7, (int?)1010), (42, (int?)null)], result.Entries.Select(hold => (hold.PatronId.Value, hold.ItemId)));
+        Assert.Equal([(7, (int?)1010), (42, (int?)null)], result.Select(hold => (hold.PatronId.Value, hold.ItemId)));
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Unauthorized, ListOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListOutcome.InvalidResponse)]
-    public async Task Rule_023_9_each_failed_read_of_the_titles_holds_is_translated_as_in_brief_001(HttpStatusCode status, ListOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Rule_023_9_each_failed_read_of_the_titles_holds_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        Assert.Equal(outcome, (await HoldsAsync(host, 977)).Outcome);
+        Assert.Equal(code, (await Assert.ThrowsAsync<KohaFailedException>(() => HoldsAsync(host, 977))).Failure.Code);
     }
 
     [Fact]
@@ -124,7 +117,7 @@ public sealed class KohaPlaceReservationAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, """[{"hold_id":36}]""")));
 
-        Assert.Equal(ListOutcome.InvalidResponse, (await HoldsAsync(host, 977)).Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, (await Assert.ThrowsAsync<KohaFailedException>(() => HoldsAsync(host, 977))).Failure);
     }
 
     [Fact]
@@ -198,20 +191,20 @@ public sealed class KohaPlaceReservationAdapterTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Forbidden, """{"error":"Access forbidden"}""", PlaceReservationOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.Conflict, """{"error":"Conflict"}""", PlaceReservationOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.InternalServerError, """{"error":"Something went wrong"}""", PlaceReservationOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.BadRequest, """{"error":"Bad request"}""", PlaceReservationOutcome.InvalidResponse)]
-    public async Task Rule_023_6_any_other_answer_is_handled_as_in_brief_001_and_not_repeated(HttpStatusCode status, string json, PlaceReservationOutcome outcome)
+    [InlineData(HttpStatusCode.Forbidden, """{"error":"Access forbidden"}""", "koha.authentication_failed")]
+    [InlineData(HttpStatusCode.Conflict, """{"error":"Conflict"}""", "koha.invalid_response")]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":"Something went wrong"}""", "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":"Bad request"}""", "koha.invalid_response")]
+    public async Task Rule_023_6_any_other_answer_is_handled_as_in_brief_001_and_not_repeated(HttpStatusCode status, string json, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, json)));
 
-        var result = await PlaceAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => PlaceAsync(host));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         Assert.Single(host.Api.Requests);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -219,9 +212,9 @@ public sealed class KohaPlaceReservationAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, "{}")));
 
-        var result = await PlaceAsync(host);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => PlaceAsync(host));
 
-        Assert.Equal(PlaceReservationOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
         Assert.Contains(host.Logs.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.Contains("The reservation is placed", StringComparison.Ordinal));
     }
 
@@ -230,25 +223,7 @@ public sealed class KohaPlaceReservationAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(PlaceReservationOutcome.Unavailable, (await PlaceAsync(host)).Outcome);
-        Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Rule_023_9_the_deadline_expiring_during_the_write_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return Array();
-        });
-
-        var pending = host.Resolve<IPlaceReservationGateway>().PlaceReservationAsync(Patron(42), Title(977), CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(PlaceReservationOutcome.Unavailable, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => PlaceAsync(host))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -260,20 +235,20 @@ public sealed class KohaPlaceReservationAdapterTests
 
         // The patron id has seven digits because HttpClient logs elapsed times such as "0.0142ms",
         // which a short id like 42 can match by chance.
-        await host.Resolve<IPlaceReservationGateway>()
+        await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<IPlaceReservationGateway>()
             .PlaceReservationAsync(Patron(9817654), Title(977), TestContext.Current.CancellationToken)
-            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
 
         Assert.All(host.Logs.Entries, entry => Assert.DoesNotContain("Mei Ling", entry.Message, StringComparison.Ordinal));
         Assert.All(host.Logs.Entries, entry => Assert.DoesNotContain("9817654", entry.Message, StringComparison.Ordinal));
     }
 
-    private static Task<ListTitleCopiesGatewayResult> CopiesAsync(KohaTestHost host, int titleId) =>
+    private static Task<TitleCopies?> CopiesAsync(KohaTestHost host, int titleId) =>
         host.Resolve<IPlaceReservationGateway>()
             .ListTitleCopiesAsync(Title(titleId), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task<ListGatewayResult<StoredReservation>> HoldsAsync(KohaTestHost host, int titleId) =>
+    private static Task<IReadOnlyList<StoredReservation>> HoldsAsync(KohaTestHost host, int titleId) =>
         host.Resolve<IPlaceReservationGateway>()
             .ListTitleReservationsAsync(Title(titleId), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

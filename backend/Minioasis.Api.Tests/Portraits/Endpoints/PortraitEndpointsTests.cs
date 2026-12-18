@@ -122,12 +122,7 @@ public sealed class PortraitEndpointsTests
 
         using var response = await factory.CreateStaffClient().PutAsync("/api/v1/patrons/42/portrait", body(), Token);
 
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "portraits.invalid_request",
-            "Invalid request",
-            "The request must hold the parts standard and thumbnail.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(gateway.Calls.Count == 0, name);
     }
 
@@ -253,7 +248,7 @@ public sealed class PortraitEndpointsTests
         var traceId = body.GetProperty("traceId").GetString();
         Assert.Contains(factory.Logs.Entries, entry =>
             Equals(entry.Values.GetValueOrDefault("ErrorCode"), "portraits.storage_unavailable")
-            && Equals(entry.Values.GetValueOrDefault("Operation"), "portraits.delete")
+            && Equals(entry.Values.GetValueOrDefault("Route"), "/api/v1/patrons/{id}/portrait")
             && Equals(entry.Values.GetValueOrDefault("TraceId"), traceId));
     }
 

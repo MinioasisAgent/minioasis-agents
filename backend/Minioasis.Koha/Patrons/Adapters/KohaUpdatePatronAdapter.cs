@@ -3,8 +3,6 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
-using Minioasis.Application.Patrons.Results;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -30,52 +28,33 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// <c>getPatron</c> and <c>updatePatron</c> in <c>contracts/patrons.openapi.json</c> (EX-001). No log line holds a field
 /// of the patron or Koha's error text, which can repeat the IC (brief 003, part 3, "Logging").
 /// </remarks>
-internal sealed partial class KohaUpdatePatronAdapter(
+internal sealed class KohaUpdatePatronAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaUpdatePatronAdapter> logger) : IUpdatePatronGateway
 {
-    private const string GetPatron = "getPatron";
-    private const string UpdatePatron = "updatePatron";
+    private const string GetPatron = "getPatron in patrons.update";
+    private const string UpdatePatron = "updatePatron in patrons.update";
     private const string IcNotUnique = "attribute_not_unique";
     private const string NotFound = "not_found";
 
-    public async Task<StoredPatronGatewayResult> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    public async Task<StoredPatron?> ReadPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         using var request = new HttpRequestMessage(HttpMethod.Get, PatronUri(patronId));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaPatronJson.EmbedHeader, KohaPatronJson.ExtendedAttributes);
 
-        try
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        switch (status)
         {
-            using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            switch (status)
-            {
-                case 200:
-                    return ReadStoredPatron(answer, patronId) is { } patron
-                        ? StoredPatronGatewayResult.Found(patron)
-                        : ReadFailed(KohaFailure.InvalidResponse, status);
-                case 404 when ErrorCode(answer) == NotFound:
-                    return StoredPatronGatewayResult.Failed(GetPatronOutcome.NotFound);
-                default:
-                    return ReadFailed(KohaStatusFailureMapper.ToFailure(status), status);
-            }
-        }
-        catch (KohaAuthenticationException)
-        {
-            return ReadFailed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return ReadFailed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return ReadFailed(KohaFailure.Unavailable, statusCode: null);
+            case 200:
+                return ReadStoredPatron(answer, patronId) ?? throw KohaFailures.InvalidAnswer(logger, GetPatron, status);
+            case 404 when ErrorCode(answer) == NotFound:
+                return null;
+            default:
+                throw KohaFailures.Status(logger, GetPatron, status);
         }
     }
 
@@ -85,47 +64,28 @@ internal sealed partial class KohaUpdatePatronAdapter(
         StoredPatron stored,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(details);
-        ArgumentNullException.ThrowIfNull(stored);
-
         using var request = new HttpRequestMessage(HttpMethod.Put, PatronUri(patronId))
         {
             Content = new StringContent(ToPatron(details, stored).ToJsonString(), Encoding.UTF8, "application/json"),
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        try
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status is 200 or 204)
         {
-            using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            if (status is 200 or 204)
-            {
-                // Only the status counts: Koha has saved the change whatever its body holds.
-                return UpdatePatronOutcome.Updated;
-            }
+            // Only the status counts: Koha has saved the change whatever its body holds.
+            return UpdatePatronOutcome.Updated;
+        }
 
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            var errorCode = ErrorCode(answer);
-            return (status, errorCode) switch
-            {
-                (400, IcNotUnique) => UpdatePatronOutcome.IcAlreadyRegistered,
-                (404, NotFound) => UpdatePatronOutcome.NotFound,
-                _ => UpdateFailed(KohaStatusFailureMapper.ToFailure(status), status, KohaErrorCodeLogFilter.Filter(errorCode)),
-            };
-        }
-        catch (KohaAuthenticationException)
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        var errorCode = ErrorCode(answer);
+        return (status, errorCode) switch
         {
-            return UpdateFailed(KohaFailure.AuthenticationFailed, statusCode: null, errorCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return UpdateFailed(KohaFailure.Unavailable, statusCode: null, errorCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return UpdateFailed(KohaFailure.Unavailable, statusCode: null, errorCode: null);
-        }
+            (400, IcNotUnique) => UpdatePatronOutcome.IcAlreadyRegistered,
+            (404, NotFound) => UpdatePatronOutcome.NotFound,
+            _ => throw KohaFailures.Status(logger, UpdatePatron, status, KohaErrorCodeLogFilter.Filter(errorCode)),
+        };
     }
 
     /// <summary>
@@ -255,31 +215,4 @@ internal sealed partial class KohaUpdatePatronAdapter(
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
             ? ReadableJson.Text(ReadableJson.Properties(root), "error_code")
             : null;
-
-    private StoredPatronGatewayResult ReadFailed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(GetPatron, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, kohaErrorCode: null);
-        return StoredPatronGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => GetPatronOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => GetPatronOutcome.Unavailable,
-            _ => GetPatronOutcome.InvalidResponse,
-        });
-    }
-
-    private UpdatePatronOutcome UpdateFailed(KohaFailure failure, int? statusCode, string? errorCode)
-    {
-        LogFailure(UpdatePatron, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode, errorCode);
-        return failure switch
-        {
-            KohaFailure.AuthenticationFailed => UpdatePatronOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => UpdatePatronOutcome.Unavailable,
-            _ => UpdatePatronOutcome.InvalidResponse,
-        };
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha {KohaOperation} failed in patrons.update: {ErrorCode}, Koha status {KohaStatus}, Koha error_code {KohaErrorCode}.")]
-    private partial void LogFailure(string kohaOperation, string errorCode, int? kohaStatus, string? kohaErrorCode);
 }

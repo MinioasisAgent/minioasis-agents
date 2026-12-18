@@ -1,6 +1,4 @@
 using Minioasis.Application.Tests.Titles.TestDoubles;
-using Minioasis.Application.Titles.Outcomes;
-using Minioasis.Application.Titles.Results;
 using Xunit;
 using static Minioasis.Application.Tests.Titles.TestDoubles.CopyLostCalls;
 
@@ -17,14 +15,14 @@ public sealed class CopyLostStatusChangeTests
     [InlineData("on_hold,checked_out")]
     public async Task Rule_031_2_and_3_a_copy_on_loan_is_refused_by_both_and_nothing_is_written(string status)
     {
-        var lostKoha = new FakeCopyLostGateway { Status = CopyStatusGatewayResult.Found(Codes(status)) };
-        var foundKoha = new FakeCopyLostGateway { Status = CopyStatusGatewayResult.Found(Codes(status)) };
+        var lostKoha = new FakeCopyLostGateway { Status = Codes(status) };
+        var foundKoha = new FakeCopyLostGateway { Status = Codes(status) };
 
         var lost = await LostAsync(lostKoha, "42", "17");
         var found = await FoundAsync(foundKoha, "42", "17");
 
-        AssertError(lost, "titles.copy_on_loan", "titles.mark_copy_lost");
-        AssertError(found, "titles.copy_on_loan", "titles.mark_copy_found");
+        AssertError(lost, "titles.copy_on_loan");
+        AssertError(found, "titles.copy_on_loan");
         Assert.Equal(["read 42/17"], lostKoha.Calls);
         Assert.Equal(["read 42/17"], foundKoha.Calls);
     }
@@ -42,21 +40,21 @@ public sealed class CopyLostStatusChangeTests
         var lost = await LostAsync(koha, id, copyId);
         var found = await FoundAsync(koha, id, copyId);
 
-        AssertError(lost, code, "titles.mark_copy_lost");
-        AssertError(found, code, "titles.mark_copy_found");
+        AssertError(lost, code);
+        AssertError(found, code);
         Assert.Empty(koha.Calls);
     }
 
     [Fact]
     public async Task A_copy_that_the_title_does_not_have_is_not_found_with_its_number_and_nothing_is_written()
     {
-        var koha = new FakeCopyLostGateway { Status = CopyStatusGatewayResult.Failed(ReadCopyOutcome.CopyNotFound) };
+        var koha = new FakeCopyLostGateway { Status = null };
 
         var lost = await LostAsync(koha, "42", "17");
         var found = await FoundAsync(koha, "42", "17");
 
-        AssertError(lost, "titles.copy_not_found", "titles.mark_copy_lost");
-        AssertError(found, "titles.copy_not_found", "titles.mark_copy_found");
+        AssertError(lost, "titles.copy_not_found");
+        AssertError(found, "titles.copy_not_found");
         Assert.Equal(new Dictionary<string, string> { ["copyId"] = "17" }, lost.Error!.Metadata);
         Assert.Equal(["read 42/17", "read 42/17"], koha.Calls);
     }
@@ -64,18 +62,18 @@ public sealed class CopyLostStatusChangeTests
     [Fact]
     public async Task Rule_031_4_kohas_404_on_the_write_is_copy_not_found()
     {
-        var lostKoha = new FakeCopyLostGateway { SetResult = SetCopyLostOutcome.CopyNotFound };
+        var lostKoha = new FakeCopyLostGateway { SetFindsCopy = false };
         var foundKoha = new FakeCopyLostGateway
         {
-            Status = CopyStatusGatewayResult.Found(["lost"]),
-            SetResult = SetCopyLostOutcome.CopyNotFound,
+            Status = ["lost"],
+            SetFindsCopy = false,
         };
 
         var lost = await LostAsync(lostKoha, "42", "17");
         var found = await FoundAsync(foundKoha, "42", "17");
 
-        AssertError(lost, "titles.copy_not_found", "titles.mark_copy_lost");
-        AssertError(found, "titles.copy_not_found", "titles.mark_copy_found");
+        AssertError(lost, "titles.copy_not_found");
+        AssertError(found, "titles.copy_not_found");
         Assert.Equal(new Dictionary<string, string> { ["copyId"] = "17" }, found.Error!.Metadata);
     }
 }

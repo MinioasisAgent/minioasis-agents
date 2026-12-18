@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -23,16 +24,19 @@ public sealed class KohaDeleteTitleAdapterTests
         Assert.Equal(new Uri("https://koha.test/api/v1/biblios/42"), request.Uri);
     }
 
+    /// <summary>The answers that staff can act on: a title with copies and a title that Koha does not have.</summary>
     public static TheoryData<string, Func<HttpResponseMessage>, DeleteTitleOutcome> KohaAnswers => new()
     {
         { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"This Biblio has items attached, please delete them first before deleting this biblio"}"""), DeleteTitleOutcome.HasCopies },
         { "404", () => KohaTitles.BiblioNotFound(), DeleteTitleOutcome.NotFound },
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), DeleteTitleOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), DeleteTitleOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), DeleteTitleOutcome.Unavailable },
-        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), DeleteTitleOutcome.Unavailable },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"x"}"""), DeleteTitleOutcome.InvalidResponse },
-        { "200", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), DeleteTitleOutcome.InvalidResponse },
+    };
+
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> FailedAnswers => new()
+    {
+        { "500", () => KohaResponses.Status(HttpStatusCode.InternalServerError), "koha.unavailable" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"x"}"""), "koha.invalid_response" },
+        { "200", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), "koha.invalid_response" },
     };
 
     [Theory]
@@ -50,12 +54,27 @@ public sealed class KohaDeleteTitleAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    [Theory]
+    [MemberData(nameof(FailedAnswers))]
+    public async Task Rules_7_and_8_translate_each_failed_answer_and_send_the_deletion_once(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => DeleteAsync(host));
+
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
+        Assert.Single(host.Api.Requests);
+    }
+
     [Fact]
     public async Task Rule_8_a_connection_failure_is_unavailable_and_is_not_sent_again()
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(DeleteTitleOutcome.Unavailable, await DeleteAsync(host));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => DeleteAsync(host))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -72,18 +91,8 @@ public sealed class KohaDeleteTitleAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(DeleteTitleOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken))).Failure);
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Rule_8_no_token_is_an_authentication_failure_and_nothing_is_sent()
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        Assert.Equal(DeleteTitleOutcome.AuthenticationFailed, await DeleteAsync(host));
-        Assert.Empty(host.Api.Requests);
     }
 
     [Theory]

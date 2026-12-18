@@ -1,5 +1,6 @@
 using Minioasis.Application.Items.Models;
-using Minioasis.Application.Items.Results;
+using Minioasis.Application.Items.Responses;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Items.Abstractions;
 
@@ -9,8 +10,9 @@ namespace Minioasis.Application.Items.Abstractions;
 public interface IGetItemGateway
 {
     /// <summary>
-    /// Returns the item, or the outcome that prevented it. Cancellation by the caller is thrown as
+    /// Returns the item, or <c>null</c> when the library system holds no item with this number. A failure of Koha is
+    /// thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
     /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<GetItemGatewayResult> GetItemAsync(ItemId itemId, CancellationToken cancellationToken);
+    Task<GetItemResponse?> GetItemAsync(ItemId itemId, CancellationToken cancellationToken);
 }

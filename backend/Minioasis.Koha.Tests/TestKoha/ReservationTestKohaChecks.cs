@@ -60,7 +60,7 @@ public sealed class ReservationTestKohaChecks
         // Step 10: the patron type allows one reservation and sets the book aside for four days.
         await EnsureCategoryAsync(client);
         var limits = await host.Resolve<SetPatronTypeLimitsUseCase>()
-            .ExecuteAsync(new SetPatronTypeLimitsRequest(Category, "5", "14", "1", "14", "0", "1", PickupDays.ToString(CultureInfo.InvariantCulture)), Cancellation)
+            .ExecuteAsync(new SetPatronTypeLimitsRequest(Category, 5, 14, 1, 14, 0, 1, PickupDays), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(limits.IsSuccess, $"Expected the limits, got {limits.Error?.Definition.Code}.");
         var types = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);

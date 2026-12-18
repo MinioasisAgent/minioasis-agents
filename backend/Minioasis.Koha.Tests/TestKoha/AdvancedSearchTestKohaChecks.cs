@@ -3,7 +3,6 @@ using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -213,12 +212,12 @@ public sealed class AdvancedSearchTestKohaChecks
             .ExecuteAsync(
                 new AddTitleRequest
                 {
-                    Title = SubmittedField.Of(title),
-                    MaterialTypeId = SubmittedField.Of(MaterialType),
+                    Title = title,
+                    MaterialTypeId = MaterialType,
                     NoIsbn = true,
-                    PublisherId = publisherId is null ? SubmittedField.Absent : SubmittedField.Of(publisherId),
-                    SeriesId = seriesId is null ? SubmittedField.Absent : SubmittedField.Of(seriesId),
-                    TagIds = SubmittedTextList.Of(tagIds ?? []),
+                    PublisherId = publisherId is null ? null : publisherId,
+                    SeriesId = seriesId is null ? null : seriesId,
+                    TagIds = tagIds ?? [],
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
@@ -232,8 +231,8 @@ public sealed class AdvancedSearchTestKohaChecks
         var barcode = TestKohaTitles.UniqueBarcode();
         var request = new AddCopyRequest(titleId)
         {
-            Barcode = SubmittedField.Of(barcode),
-            SourceId = sourceId is null ? SubmittedField.Absent : SubmittedField.Of(sourceId),
+            Barcode = barcode,
+            SourceId = sourceId is null ? null : sourceId,
         };
         var copy = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(request, Cancellation)

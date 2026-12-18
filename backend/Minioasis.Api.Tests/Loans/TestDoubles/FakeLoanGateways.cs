@@ -4,9 +4,7 @@ using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using System.Globalization;
 
 namespace Minioasis.Api.Tests.Loans.TestDoubles;
@@ -19,12 +17,13 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
 {
     private int calls;
 
-    public GetPatronGatewayResult Patron
+    /// <summary>The patron that the read returns; <c>null</c> is a patron that Koha does not have.</summary>
+    public GetPatronResponse? Patron
     {
         get; set;
-    } = GetPatronGatewayResult.Found(new GetPatronResponse(
+    } = new GetPatronResponse(
         "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
-        "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false));
+        "900101011234", "012", null, null, null, null, null, null, null, null, Expired: false);
 
     public CheckOutBookGatewayResult CheckOut
     {
@@ -32,9 +31,11 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
     } = CheckOutBookGatewayResult.CheckedOut(
         Loan(232, "2026-12-09T00:21:46+08:00", "2099-12-23T23:59:00+08:00"));
 
-    public ListPatronLoansGatewayResult Loans { get; set; } = ListPatronLoansGatewayResult.Listed([]);
+    /// <summary>The patron's loans; <c>null</c> is a patron that Koha does not have.</summary>
+    public IReadOnlyList<CurrentLoan>? Loans { get; set; } = [];
 
-    public GetRenewalsAllowedGatewayResult RenewalsAllowed { get; set; } = GetRenewalsAllowedGatewayResult.Read(2);
+    /// <summary>The renewals that the patron's type allows; <c>null</c> is a type without a rule.</summary>
+    public int? RenewalsAllowed { get; set; } = 2;
 
     public string? LastPatronTypeCode
     {
@@ -74,7 +75,7 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
             renewals,
             price);
 
-    public Task<GetPatronGatewayResult> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Record(patronId);
         return Task.FromResult(Patron);
@@ -87,13 +88,13 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
         return Task.FromResult(CheckOut);
     }
 
-    public Task<ListPatronLoansGatewayResult> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CurrentLoan>?> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Record(patronId);
         return Task.FromResult(Loans);
     }
 
-    public Task<GetRenewalsAllowedGatewayResult> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken)
+    public Task<int?> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronTypeCode = patronTypeCode;

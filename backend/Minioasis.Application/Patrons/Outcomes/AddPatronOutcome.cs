@@ -7,7 +7,4 @@ public enum AddPatronOutcome
 {
     Added = 1,
     IcAlreadyRegistered,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

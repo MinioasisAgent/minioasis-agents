@@ -69,7 +69,7 @@ public sealed class StoreTitleCoverUseCaseTests
             new StoreTitleCoverRequest("42", null, null),
             TestContext.Current.CancellationToken);
 
-        AssertFailure(result.Error, CoverErrorDefinitions.InvalidRequest);
+        AssertFailure(result.Error, RequestErrorDefinitions.InvalidRequest);
         Assert.Empty(gateway.Calls);
     }
 
@@ -136,7 +136,6 @@ public sealed class StoreTitleCoverUseCaseTests
     {
         Assert.NotNull(error);
         Assert.Same(expected, error.Definition);
-        Assert.Equal(StoreTitleCoverUseCase.Operation, error.Operation);
         Assert.Empty(error.Metadata);
     }
 }

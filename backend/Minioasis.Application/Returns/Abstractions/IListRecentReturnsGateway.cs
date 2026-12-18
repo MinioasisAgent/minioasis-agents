@@ -1,4 +1,5 @@
-using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Returns.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 
 namespace Minioasis.Application.Returns.Abstractions;
@@ -10,8 +11,9 @@ public interface IListRecentReturnsGateway
 {
     /// <summary>
     /// Returns the returned loans of <paramref name="page"/>, newest return first, in the library system's order, and
-    /// the number of all returned loans, or the outcome that prevented it (brief 008, part 3, rule 6; brief 016,
-    /// part 3, rule 6). Cancellation by the caller is thrown as <see cref="OperationCanceledException"/>.
+    /// the number of all returned loans (brief 008, part 3, rule 6; brief 016, part 3, rule 6). A failure of Koha is
+    /// thrown as <see cref="KohaFailedException"/>, and cancellation by the caller as
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListRecentReturnsGatewayResult> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken);
+    Task<ListedPage<ReturnedLoan>> ListRecentReturnsAsync(ListPage page, CancellationToken cancellationToken);
 }

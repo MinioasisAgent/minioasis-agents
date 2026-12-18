@@ -2,12 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Fines.Models;
-using Minioasis.Application.Fines.Outcomes;
-using Minioasis.Application.Fines.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Results;
 
 namespace Minioasis.Api.Tests.Patrons.TestDoubles;
 
@@ -24,26 +21,39 @@ internal sealed class FakeStandingGateways : IPatronAccountGateway, IListPatronC
 
     public IReadOnlyList<PatronCategory> Categories { get; set; } = [];
 
-    public Task<FinesGatewayResult<PatronAccount>> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken) =>
-        Task.FromResult(FinesGatewayResult<PatronAccount>.Read(
-            new PatronAccount(Math.Max(Balance, 0m), Math.Max(-Balance, 0m), Balance, new Dictionary<int, decimal>())));
+    public Task<PatronAccount> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        Task.FromResult(
+            new PatronAccount(Math.Max(Balance, 0m), Math.Max(-Balance, 0m), Balance, []));
 
-    public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(ListGatewayResult<PatronCategory>.Listed(Categories));
+    public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Categories);
 
-    public Task<FinesGatewayResult<AccountPage<AccountCharge>>> ListChargesAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
+    public Task<ListedPage<AccountCharge>> ListChargesAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task<FinesGatewayResult<AccountPage<AccountCredit>>> ListCreditsAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
+    public Task<ListedPage<AccountCredit>> ListCreditsAsync(PatronId patronId, ListPage page, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task<FinesGatewayResult<AccountCharge>> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
+    public Task<AccountCharge?> ReadChargeAsync(PatronId patronId, ChargeId chargeId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task<FinesGatewayOutcome> PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task<FinesGatewayOutcome> WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task PayChargesAsync(
+        PatronId patronId,
+        decimal amount,
+        IReadOnlyList<int> chargeIds,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task WaiveAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 }
 

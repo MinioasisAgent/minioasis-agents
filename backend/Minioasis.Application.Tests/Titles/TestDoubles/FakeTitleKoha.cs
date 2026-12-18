@@ -1,13 +1,10 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Results;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Items.Models;
 using Minioasis.Application.Items.Responses;
-using Minioasis.Application.Items.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Outcomes;
-using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
@@ -35,24 +32,14 @@ internal sealed class FakeTitleKoha :
     IReadCatalogueEntriesGateway,
     ISearchCatalogueListGateway
 {
-    private readonly Queue<UpdateTitleOutcome> copyMaterialTypeOutcomes = new();
+    public IReadOnlyList<CatalogueValue> MaterialTypes { get; set; } = [new("BK", "Book"), new("MAG", "Magazine")];
 
-    public ListGatewayResult<CatalogueValue> MaterialTypes
-    {
-        get; set;
-    } =
-        ListGatewayResult<CatalogueValue>.Listed([new("BK", "Book"), new("MAG", "Magazine")]);
+    public IReadOnlyList<CatalogueValue> Languages { get; set; } = [new("chi", "Chinese"), new("eng", "English")];
 
-    public ListGatewayResult<CatalogueValue> Languages
-    {
-        get; set;
-    } =
-        ListGatewayResult<CatalogueValue>.Listed([new("chi", "Chinese"), new("eng", "English")]);
-
-    public AddTitleGatewayResult AddTitleResult { get; set; } = AddTitleGatewayResult.Added(Title(42));
+    public TitleId AddedTitleId { get; set; } = Title(42);
 
     /// <summary>The answers to the searches, in order. A search after the last one is answered with no titles.</summary>
-    public Queue<ListGatewayResult<FoundTitle>> SearchResults { get; } = new();
+    public Queue<IReadOnlyList<FoundTitle>> SearchResults { get; } = new();
 
     /// <summary>The search and the page of every search, in order.</summary>
     public List<(TitleSearch Search, ListPage Page)> Searches { get; } = [];
@@ -60,29 +47,26 @@ internal sealed class FakeTitleKoha :
     /// <summary>The advanced searches of brief 025, in the order in which they were read.</summary>
     public List<(TitleAdvancedSearch Search, ListPage Page)> AdvancedSearches { get; } = [];
 
-    public GetTitleGatewayResult GetTitleResult { get; set; } = GetTitleGatewayResult.Found(new StoredTitle(), lastModified: null, []);
+    /// <summary>The title that the read finds, or <see langword="null"/> when Koha has no such title.</summary>
+    public TitleWithCopies? GetTitleResult { get; set; } = new(new StoredTitle(), null, []);
 
     public AddCopyGatewayResult AddCopyResult { get; set; } = AddCopyGatewayResult.Added(new StoredCopy(17, "B000123", null, null, null));
 
-    public TitleRecordGatewayResult TitleRecordResult
-    {
-        get; set;
-    } =
-        TitleRecordGatewayResult.Found(new TitleRecord(new StoredTitle { MaterialTypeId = "BK" }, "the record"));
+    /// <summary>The record that the read finds, or <see langword="null"/> when Koha has no such title.</summary>
+    public TitleRecord? TitleRecordResult { get; set; } = new(new StoredTitle { MaterialTypeId = "BK" }, "the record");
 
-    public UpdateTitleOutcome UpdateTitleResult { get; set; } = UpdateTitleOutcome.Updated;
-
-    public ListGatewayResult<CopyMaterialType> CopyMaterialTypes { get; set; } = ListGatewayResult<CopyMaterialType>.Listed([]);
+    public IReadOnlyList<CopyMaterialType> CopyMaterialTypes { get; set; } = [];
 
     public DeleteTitleOutcome DeleteTitleResult { get; set; } = DeleteTitleOutcome.Deleted;
 
     public UpdateCopyOutcome UpdateCopyResult { get; set; } = UpdateCopyOutcome.Updated;
 
-    public GetItemGatewayResult GetItemResult { get; set; } = GetItemGatewayResult.Found(new GetItemResponse("17", "42", "B1", null));
+    public GetItemResponse? GetItemResult { get; set; } = new("17", "42", "B1", null);
 
     public DeleteCopyOutcome DeleteCopyResult { get; set; } = DeleteCopyOutcome.Deleted;
 
-    public CopySourceGatewayResult CopySourceResult { get; set; } = CopySourceGatewayResult.Found(null);
+    /// <summary>The source that the copy holds, or <see langword="null"/> when the title has no such copy.</summary>
+    public CopySource? CopySourceResult { get; set; } = new(null);
 
     /// <summary>
     /// The entries that the library system holds, of every list: two publishers, two sources, two series, two tags,
@@ -104,14 +88,17 @@ internal sealed class FakeTitleKoha :
         new(50, "A bookseller", null),
     ];
 
-    /// <summary>When set, every read of a catalogue list fails with this outcome.</summary>
-    public ListOutcome? CatalogueListFailure
+    /// <summary>When set, every read of a catalogue list throws this failure.</summary>
+    public KohaFailedException? CatalogueListFailure
     {
         get; set;
     }
 
     /// <summary>Every call, by name; a call that sets a copy's material type also names the copy and the type.</summary>
     public List<string> Calls { get; } = [];
+
+    /// <summary>The writes of a title or of a copy's material type, by their names in <see cref="Calls"/>, that throw the failure given.</summary>
+    public Dictionary<string, KohaFailedException> Failures { get; } = [];
 
     public TitleRecord? UpdatedRecord
     {
@@ -141,40 +128,40 @@ internal sealed class FakeTitleKoha :
     public static TitleId Title(int id) =>
         TitleId.TryCreate(id, out var titleId) ? titleId : throw new ArgumentOutOfRangeException(nameof(id));
 
-    public Task<ListGatewayResult<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CatalogueValue>> ListMaterialTypesAsync(CancellationToken cancellationToken)
     {
         Calls.Add("listMaterialTypes");
         return Task.FromResult(MaterialTypes);
     }
 
-    public Task<ListGatewayResult<CatalogueValue>> ListLanguagesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CatalogueValue>> ListLanguagesAsync(CancellationToken cancellationToken)
     {
         Calls.Add("listLanguages");
         return Task.FromResult(Languages);
     }
 
-    public Task<AddTitleGatewayResult> AddTitleAsync(NewTitle title, CancellationToken cancellationToken)
+    public Task<TitleId> AddTitleAsync(NewTitle title, CancellationToken cancellationToken)
     {
         Calls.Add("addTitle");
         SentTitle = title;
-        return Task.FromResult(AddTitleResult);
+        return Task.FromResult(AddedTitleId);
     }
 
-    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(TitleSearch search, ListPage page, CancellationToken cancellationToken)
     {
         Calls.Add("searchTitles");
         Searches.Add((search, page));
-        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
     }
 
-    public Task<ListGatewayResult<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(TitleAdvancedSearch search, ListPage page, CancellationToken cancellationToken)
     {
         Calls.Add("searchTitlesAdvanced");
         AdvancedSearches.Add((search, page));
-        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : ListGatewayResult<FoundTitle>.Listed([]));
+        return Task.FromResult(SearchResults.TryDequeue(out var result) ? result : []);
     }
 
-    public Task<GetTitleGatewayResult> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
+    public Task<TitleWithCopies?> GetTitleAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         Calls.Add("getTitle");
         RequestedTitleId = titleId;
@@ -189,25 +176,14 @@ internal sealed class FakeTitleKoha :
         return Task.FromResult(AddCopyResult);
     }
 
-    /// <summary>The outcomes of the next calls that set a copy's material type; a call after the last one succeeds.</summary>
-    public FakeTitleKoha ThenSetCopyMaterialType(params UpdateTitleOutcome[] outcomes)
-    {
-        foreach (var outcome in outcomes)
-        {
-            copyMaterialTypeOutcomes.Enqueue(outcome);
-        }
-
-        return this;
-    }
-
-    public Task<TitleRecordGatewayResult> ReadTitleRecordAsync(TitleId titleId, CancellationToken cancellationToken)
+    public Task<TitleRecord?> ReadTitleRecordAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         Calls.Add("readTitleRecord");
         RequestedTitleId = titleId;
         return Task.FromResult(TitleRecordResult);
     }
 
-    public Task<UpdateTitleOutcome> UpdateTitleAsync(
+    public Task UpdateTitleAsync(
         TitleId titleId,
         TitleRecord current,
         NewTitle title,
@@ -217,23 +193,23 @@ internal sealed class FakeTitleKoha :
         RequestedTitleId = titleId;
         UpdatedRecord = current;
         SentTitle = title;
-        return Task.FromResult(UpdateTitleResult);
+        return Answer("updateTitle");
     }
 
-    public Task<ListGatewayResult<CopyMaterialType>> ListCopyMaterialTypesAsync(TitleId titleId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CopyMaterialType>> ListCopyMaterialTypesAsync(TitleId titleId, CancellationToken cancellationToken)
     {
         Calls.Add("listCopyMaterialTypes");
         return Task.FromResult(CopyMaterialTypes);
     }
 
-    public Task<UpdateTitleOutcome> SetCopyMaterialTypeAsync(
+    public Task SetCopyMaterialTypeAsync(
         TitleId titleId,
         int copyId,
         string materialTypeId,
         CancellationToken cancellationToken)
     {
         Calls.Add($"setCopyMaterialType {copyId} {materialTypeId}");
-        return Task.FromResult(copyMaterialTypeOutcomes.TryDequeue(out var outcome) ? outcome : UpdateTitleOutcome.Updated);
+        return Answer($"setCopyMaterialType {copyId} {materialTypeId}");
     }
 
     public Task<DeleteTitleOutcome> DeleteTitleAsync(TitleId titleId, CancellationToken cancellationToken)
@@ -256,14 +232,14 @@ internal sealed class FakeTitleKoha :
         return Task.FromResult(UpdateCopyResult);
     }
 
-    public Task<GetItemGatewayResult> GetItemAsync(ItemId itemId, CancellationToken cancellationToken)
+    public Task<GetItemResponse?> GetItemAsync(ItemId itemId, CancellationToken cancellationToken)
     {
         Calls.Add("getItem");
         RequestedCopyId = itemId;
         return Task.FromResult(GetItemResult);
     }
 
-    public Task<CopySourceGatewayResult> ReadCopySourceAsync(TitleId titleId, ItemId copyId, CancellationToken cancellationToken)
+    public Task<CopySource?> ReadCopySourceAsync(TitleId titleId, ItemId copyId, CancellationToken cancellationToken)
     {
         Calls.Add("readCopySource");
         RequestedTitleId = titleId;
@@ -275,25 +251,25 @@ internal sealed class FakeTitleKoha :
     /// Records <c>readEntries {numbers}</c>, with the numbers joined by commas in the order given, and returns the
     /// entries with those numbers.
     /// </summary>
-    public Task<ListGatewayResult<CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
+    public Task<IReadOnlyList<CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
         IReadOnlyCollection<CatalogueEntryId> entryIds,
         CancellationToken cancellationToken)
     {
         Calls.Add($"readEntries {string.Join(',', entryIds.Select(entryId => entryId.Value))}");
         if (CatalogueListFailure is { } failure)
         {
-            return Task.FromResult(ListGatewayResult<CatalogueEntryOfList>.Failed(failure));
+            throw failure;
         }
 
-        return Task.FromResult(ListGatewayResult<CatalogueEntryOfList>.Listed(
-            [.. CatalogueEntries.Where(entry => entryIds.Any(entryId => entryId.Value == entry.Id))]));
+        return Task.FromResult<IReadOnlyList<CatalogueEntryOfList>>(
+            [.. CatalogueEntries.Where(entry => entryIds.Any(entryId => entryId.Value == entry.Id))]);
     }
 
     /// <summary>
     /// Records <c>searchList {list} {words}</c> and returns the entries of the list whose name contains every word,
     /// without regard to letter case, in name order, as Koha does.
     /// </summary>
-    public Task<SearchCatalogueListGatewayResult> SearchCatalogueListAsync(
+    public Task<ListedPage<CatalogueEntry>> SearchCatalogueListAsync(
         CatalogueList list,
         CatalogueSearch search,
         ListPage page,
@@ -302,7 +278,7 @@ internal sealed class FakeTitleKoha :
         Calls.Add($"searchList {list} {string.Join(' ', search.Words)} {page.Number}/{page.Size}");
         if (CatalogueListFailure is { } failure)
         {
-            return Task.FromResult(SearchCatalogueListGatewayResult.Failed(failure));
+            throw failure;
         }
 
         List<CatalogueEntry> found =
@@ -313,7 +289,7 @@ internal sealed class FakeTitleKoha :
                 .OrderBy(entry => entry.Name, StringComparer.Ordinal)
                 .Select(entry => new CatalogueEntry(entry.Id, entry.Name)),
         ];
-        return Task.FromResult(SearchCatalogueListGatewayResult.Listed(found.Count, found));
+        return Task.FromResult(new ListedPage<CatalogueEntry>(found.Count, found));
     }
 
     public Task<DeleteCopyOutcome> DeleteCopyAsync(ItemId copyId, CancellationToken cancellationToken)
@@ -322,4 +298,7 @@ internal sealed class FakeTitleKoha :
         RequestedCopyId = copyId;
         return Task.FromResult(DeleteCopyResult);
     }
+
+    private Task Answer(string call) =>
+        Failures.TryGetValue(call, out var failure) ? Task.FromException(failure) : Task.CompletedTask;
 }

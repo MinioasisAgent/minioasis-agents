@@ -4,7 +4,6 @@ using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
 using Minioasis.Application.CatalogueLists.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
@@ -163,19 +162,19 @@ public sealed class CatalogueListChangeTestKohaChecks
     private static AddTitleRequest Title(string title, string? publisherId, string? seriesId, string[]? tagIds = null) =>
         new()
         {
-            Title = SubmittedField.Of(title),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
+            Title = title,
+            MaterialTypeId = MaterialType,
             NoIsbn = true,
-            PublisherId = publisherId is null ? SubmittedField.Absent : SubmittedField.Of(publisherId),
-            SeriesId = seriesId is null ? SubmittedField.Absent : SubmittedField.Of(seriesId),
-            TagIds = SubmittedTextList.Of(tagIds ?? []),
+            PublisherId = publisherId is null ? null : publisherId,
+            SeriesId = seriesId is null ? null : seriesId,
+            TagIds = tagIds ?? [],
         };
 
     private static AddCopyRequest CopyRequest(string titleId, string barcode, string? sourceId) =>
         new(titleId)
         {
-            Barcode = SubmittedField.Of(barcode),
-            SourceId = sourceId is null ? SubmittedField.Absent : SubmittedField.Of(sourceId),
+            Barcode = barcode,
+            SourceId = sourceId is null ? null : sourceId,
         };
 
     private static async Task<CatalogueEntryResponse> AddAsync(

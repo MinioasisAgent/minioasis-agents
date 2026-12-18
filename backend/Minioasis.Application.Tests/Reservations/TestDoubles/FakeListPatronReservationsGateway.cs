@@ -1,10 +1,10 @@
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Reservations.Abstractions;
-using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Reservations.Models;
 
 namespace Minioasis.Application.Tests.Reservations.TestDoubles;
 
-internal sealed class FakeListPatronReservationsGateway(ListPatronReservationsGatewayResult result) : IListPatronReservationsGateway
+internal sealed class FakeListPatronReservationsGateway(IReadOnlyList<StoredReservation>? result) : IListPatronReservationsGateway
 {
     private int calls;
 
@@ -15,7 +15,7 @@ internal sealed class FakeListPatronReservationsGateway(ListPatronReservationsGa
         get; private set;
     }
 
-    public Task<ListPatronReservationsGatewayResult> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<StoredReservation>?> ListPatronReservationsAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronId = patronId;

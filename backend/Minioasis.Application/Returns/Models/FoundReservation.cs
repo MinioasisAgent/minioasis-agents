@@ -37,7 +37,6 @@ public sealed record FoundReservation
 
     public static FoundReservation NotSetAside(string cause)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(cause);
         return new FoundReservation(false, null, cause);
     }
 }

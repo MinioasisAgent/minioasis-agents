@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Policies;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
@@ -31,39 +30,23 @@ public sealed class AddPatronTypeUseCase(
         AddPatronTypeRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!NewPatronType.TryCreate(request, out var patronType, out var invalidField))
         {
             return Failure(PatronTypeRules.ErrorOf(invalidField));
         }
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categoryList.Outcome));
-        }
-
-        var patronTypeNames = PatronListRules.PatronTypes(categoryList.Entries)
+        var patronTypeNames = PatronListRules.PatronTypes(categoryList)
             .Select(category => ListRules.NameOrCode(category.Name, category.Code));
         if (PatronTypeNamePolicy.IsTaken(patronType.Name, patronTypeNames))
         {
             return Failure(PatronTypeErrorDefinitions.NameTaken);
         }
 
-        var code = PatronTypeCodePolicy.Derive(patronType.Name, categoryList.Entries.Select(category => category.Code));
+        var code = PatronTypeCodePolicy.Derive(patronType.Name, categoryList.Select(category => category.Code));
 
-        var created = await patronCategories.AddPatronCategoryAsync(code, patronType, cancellationToken);
-        if (created != PatronTypeWriteOutcome.Written)
-        {
-            return Failure(PatronTypeRules.ErrorOf(created));
-        }
-
-        var set = await limits.SetPatronTypeLimitsAsync(code, patronType.Limits, cancellationToken);
-        if (set != PatronTypeWriteOutcome.Written)
-        {
-            return Failure(PatronTypeRules.ErrorOf(set));
-        }
+        await patronCategories.AddPatronCategoryAsync(code, patronType, cancellationToken);
+        await limits.SetPatronTypeLimitsAsync(code, patronType.Limits, cancellationToken);
 
         return ApplicationResult<PatronTypeResponse>.Success(new PatronTypeResponse(
             code,
@@ -82,5 +65,5 @@ public sealed class AddPatronTypeUseCase(
     }
 
     private static ApplicationResult<PatronTypeResponse> Failure(ApplicationErrorDefinition definition) =>
-        ApplicationResult<PatronTypeResponse>.Failure(new ApplicationError(definition, PatronTypeOperationNames.Add, NoMetadata));
+        ApplicationResult<PatronTypeResponse>.Failure(new ApplicationError(definition, NoMetadata));
 }

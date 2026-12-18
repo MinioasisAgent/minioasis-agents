@@ -60,7 +60,6 @@ public sealed class GetPatronPortraitUseCaseTests
 
         Assert.False(result.IsSuccess);
         Assert.Same(PortraitErrorDefinitions.NotFound, result.Error.Definition);
-        Assert.Equal(GetPatronPortraitUseCase.Operation, result.Error.Operation);
         Assert.Equal("42", result.Error.Metadata["id"]);
     }
 

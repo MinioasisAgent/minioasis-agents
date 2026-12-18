@@ -1,10 +1,11 @@
-using Minioasis.Application.Shared.Outcomes;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Minioasis.Application.Tests.Titles.TestDoubles;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
-using Minioasis.Application.Titles.Results;
 using Minioasis.Application.Titles.UseCases;
 using Xunit;
 
@@ -77,7 +78,7 @@ public sealed class UpdateCopyUseCaseTests
     [InlineData(" Old Shop ")]
     public async Task Rule_032_3_the_source_that_the_copy_holds_now_is_kept_without_reading_the_entries(string source)
     {
-        var koha = new FakeTitleKoha { CopySourceResult = CopySourceGatewayResult.Found("Old Shop ") };
+        var koha = new FakeTitleKoha { CopySourceResult = new CopySource("Old Shop ") };
 
         var result = await UpdateAsync(koha, "42", "17", "B1", source: source);
 
@@ -90,7 +91,7 @@ public sealed class UpdateCopyUseCaseTests
     [Fact]
     public async Task Rule_032_3_another_source_must_be_the_number_of_an_entry_of_the_source_list()
     {
-        var koha = new FakeTitleKoha { CopySourceResult = CopySourceGatewayResult.Found("Old Shop") };
+        var koha = new FakeTitleKoha { CopySourceResult = new CopySource("Old Shop") };
 
         var result = await UpdateAsync(koha, "42", "17", "B1", source: "9");
 
@@ -105,7 +106,7 @@ public sealed class UpdateCopyUseCaseTests
     [InlineData("31")]
     public async Task Rule_032_3_a_source_that_is_neither_an_entry_of_the_list_nor_held_by_the_copy_is_refused_without_a_write(string source)
     {
-        var koha = new FakeTitleKoha { CopySourceResult = CopySourceGatewayResult.Found("Old Shop") };
+        var koha = new FakeTitleKoha { CopySourceResult = new CopySource("Old Shop") };
 
         var result = await UpdateAsync(koha, "42", "17", "B1", source: source);
 
@@ -116,7 +117,7 @@ public sealed class UpdateCopyUseCaseTests
     [Fact]
     public async Task Rule_026_5_a_copy_that_the_read_does_not_find_is_not_found_with_its_number_and_not_written()
     {
-        var koha = new FakeTitleKoha { CopySourceResult = CopySourceGatewayResult.Failed(ReadCopyOutcome.CopyNotFound) };
+        var koha = new FakeTitleKoha { CopySourceResult = null };
 
         var result = await UpdateAsync(koha, "42", "17", "B1", source: "8");
 
@@ -125,28 +126,13 @@ public sealed class UpdateCopyUseCaseTests
         Assert.Equal(["readCopySource"], koha.Calls);
     }
 
-    [Theory]
-    [InlineData(ReadCopyOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(ReadCopyOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(ReadCopyOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_026_5_a_failed_read_of_the_copy_is_reported_without_a_write(ReadCopyOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { CopySourceResult = CopySourceGatewayResult.Failed(outcome) };
-
-        var result = await UpdateAsync(koha, "42", "17", "B1", source: "8");
-
-        AssertError(result, code);
-        Assert.Equal(["readCopySource"], koha.Calls);
-    }
-
     [Fact]
     public async Task Rule_032_3_a_failed_read_of_the_source_is_reported_without_a_write()
     {
-        var koha = new FakeTitleKoha { CatalogueListFailure = ListOutcome.Unavailable };
+        var koha = new FakeTitleKoha { CatalogueListFailure = KohaFailure.Unavailable() };
 
-        var result = await UpdateAsync(koha, "42", "17", "B1", source: "8");
+        await Assert.ThrowsAsync<KohaFailedException>(() => UpdateAsync(koha, "42", "17", "B1", source: "8"));
 
-        AssertError(result, "koha.unavailable");
         Assert.DoesNotContain("updateCopy", koha.Calls);
     }
 
@@ -204,20 +190,6 @@ public sealed class UpdateCopyUseCaseTests
         Assert.Equal(new Dictionary<string, string> { ["barcode"] = "B000123" }, result.Error!.Metadata);
     }
 
-    [Theory]
-    [InlineData(UpdateCopyOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(UpdateCopyOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(UpdateCopyOutcome.Unavailable, "koha.unavailable")]
-    public async Task Rule_8_a_failed_write_is_reported_and_never_sent_again(UpdateCopyOutcome outcome, string code)
-    {
-        var koha = new FakeTitleKoha { UpdateCopyResult = outcome };
-
-        var result = await UpdateAsync(koha, "42", "17", "B1");
-
-        AssertError(result, code);
-        Assert.Equal(["updateCopy"], koha.Calls);
-    }
-
     private static Task<ApplicationResult<CopyChangedResponse>> UpdateAsync(
         FakeTitleKoha koha,
         string id,
@@ -231,7 +203,7 @@ public sealed class UpdateCopyUseCaseTests
                 copyId,
                 TitleRequests.Copy(id, barcode, shelfMark, source) with
                 {
-                    Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
+                    Price = price is { } value ? value : null,
                 }),
             TestContext.Current.CancellationToken);
 
@@ -239,6 +211,5 @@ public sealed class UpdateCopyUseCaseTests
     {
         Assert.False(result.IsSuccess);
         Assert.Equal(code, result.Error.Definition.Code);
-        Assert.Equal("titles.update_copy", result.Error.Operation);
     }
 }

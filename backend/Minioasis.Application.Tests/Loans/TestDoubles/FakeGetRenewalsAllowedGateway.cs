@@ -1,9 +1,8 @@
 using Minioasis.Application.Loans.Abstractions;
-using Minioasis.Application.Loans.Results;
 
 namespace Minioasis.Application.Tests.Loans.TestDoubles;
 
-internal sealed class FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayResult result) : IGetRenewalsAllowedGateway
+internal sealed class FakeGetRenewalsAllowedGateway(int? result) : IGetRenewalsAllowedGateway
 {
     private int calls;
 
@@ -14,7 +13,7 @@ internal sealed class FakeGetRenewalsAllowedGateway(GetRenewalsAllowedGatewayRes
         get; private set;
     }
 
-    public Task<GetRenewalsAllowedGatewayResult> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken)
+    public Task<int?> GetRenewalsAllowedAsync(string patronTypeCode, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref calls);
         LastPatronTypeCode = patronTypeCode;

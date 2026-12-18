@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-17
 
 # Minioasis rulebook
 
@@ -7,14 +7,14 @@ Every session reads this file. It says what Minioasis is, how much effort its wo
 
 ## 1. What Minioasis is
 
-Minioasis is the one application that the library's staff use for their daily work, such as patrons, circulation, and the catalogue. Staff never open Koha; only tundx administers it. Koha 26.11 holds the library's records, and Minioasis holds the staff workflows and the library's rules. Minioasis keeps no library records of its own. Its only storage holds the cover photos of titles and the portraits of patrons, because the API of Koha cannot accept them (`docs/briefs/012-cover-photo.md`, `docs/briefs/018-patron-portrait.md`).
+Minioasis is the one application that the library's staff use for their daily work, such as patrons, circulation, and the catalogue. Staff never open Koha; only tundx administers it. Minioasis also runs a Telegram bot for patrons, as a temporary stand-in for a public website (`docs/briefs/038-telegram-bot.md`). Koha 26.11 holds the library's records, and Minioasis holds the staff workflows and the library's rules. Minioasis keeps no library records of its own. Its file storage holds the cover photos of titles and the portraits of patrons, because the API of Koha cannot accept them (`docs/briefs/012-cover-photo.md`, `docs/briefs/018-patron-portrait.md`). One SQLite file holds the links between Telegram chats and patrons for the patrons' Telegram bot (`docs/briefs/038-telegram-bot.md`).
 
 | Component | Folder | Built with | Owns |
 | --- | --- | --- | --- |
 | Backend | `backend/` | C# on .NET 10 | Staff sign-in checks, every library rule and every check of it, every call to Koha, and every call to the file storage |
 | Frontend | `web/` | React and TypeScript, a single-page application served by nginx | What staff see and do, and the calls to the backend |
 
-The two components share only the API contract, `contracts/minioasis.openapi.json`. The frontend holds no library rule. Inside the backend, `Minioasis.Application` holds the rules, `Minioasis.Api` holds HTTP, `Minioasis.Koha` holds everything about Koha, and `Minioasis.Files` holds everything about the file storage; Application depends on none of the other three (`AR-001`, `AR-002`).
+The two components share only the API contract, `contracts/minioasis.openapi.json`. The frontend holds no library rule. Inside the backend, `Minioasis.Application` holds the rules, `Minioasis.Api` holds HTTP, `Minioasis.Koha` holds everything about Koha, `Minioasis.Files` holds everything about the file storage, and `Minioasis.Telegram` holds the patrons' Telegram bot and its SQLite file; Application depends on none of the other four (`AR-001`, `AR-002`).
 
 | Repository | Purpose | Who writes |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Work reaches production only when tundx transfers it (`docs/transfer.md`).
 
 ## 2. Match the effort to the feature
 
-Minioasis serves one staff member at a time, on a desktop computer, behind Cloudflare Access. It has no anonymous users, no hostile users, and no heavy load. It is not a bank. Spend effort in proportion to what can really go wrong.
+Minioasis serves one staff member at a time, on a desktop computer, behind Cloudflare Access. It has no anonymous users, no hostile users, and no heavy load. The patrons' Telegram bot is the one exception: anyone on Telegram can message it, so it acts only for the patron linked to the chat. It is not a bank. Spend effort in proportion to what can really go wrong.
 
 - **A failure path is worth handling and testing only if it is reachable.** For the frontend, that is what staff can do on the screen. For the backend, it is what any signed-in HTTP client can send, not only what the frontend sends, and what Koha and the network can do: an error answer, a timeout, or no connection. A check in the frontend never proves that the backend cannot receive a value.
 - **Proportion, not exhaustiveness.** Exotic input that only a hand-made request could send, such as a broken Unicode character in a name or a number with thirty digits, needs no dedicated code or test: it is enough that the backend refuses it or fails safely, without writing to Koha. Code that the running application can never reach is not written at all (`CD-007`).

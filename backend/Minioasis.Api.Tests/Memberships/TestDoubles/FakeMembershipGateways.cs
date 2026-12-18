@@ -1,11 +1,9 @@
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
-using Minioasis.Application.Memberships.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Api.Tests.Memberships.TestDoubles;
 
@@ -16,9 +14,10 @@ namespace Minioasis.Api.Tests.Memberships.TestDoubles;
 /// </summary>
 internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMembershipGateway
 {
-    public StoredMembership Membership { get; set; } = new("Tan", "MAIN", "GOLD", new DateOnly(2027, 6, 29), null);
+    /// <summary>The membership that the read returns; <c>null</c> is a patron that Koha does not have.</summary>
+    public StoredMembership? Membership { get; set; } = new("Tan", "MAIN", "GOLD", new DateOnly(2027, 6, 29), null);
 
-    public PatronCategory[] Types
+    public IReadOnlyList<PatronCategory> Types
     {
         get; set;
     } =
@@ -27,13 +26,29 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
         new PatronCategory("PLAT", "Platinum", 150m, IsStaff: false, MembershipMonths: 12),
     ];
 
-    public MembershipGatewayOutcome BookOutcome { get; set; } = MembershipGatewayOutcome.Done;
+    /// <summary>The failure that the book step throws; <c>null</c> is a step that succeeds.</summary>
+    public KohaFailedException? BookFailure
+    {
+        get; set;
+    }
 
-    public MembershipGatewayOutcome UpdateOutcome { get; set; } = MembershipGatewayOutcome.Done;
+    /// <summary>The failure that the update step throws; <c>null</c> is a step that succeeds.</summary>
+    public KohaFailedException? UpdateFailure
+    {
+        get; set;
+    }
 
-    public MembershipGatewayOutcome PayOutcome { get; set; } = MembershipGatewayOutcome.Done;
+    /// <summary>The failure that the pay step throws; <c>null</c> is a step that succeeds.</summary>
+    public KohaFailedException? PayFailure
+    {
+        get; set;
+    }
 
-    public MembershipGatewayOutcome RemoveOutcome { get; set; } = MembershipGatewayOutcome.Done;
+    /// <summary>The failure that the remove step throws; <c>null</c> is a step that succeeds.</summary>
+    public KohaFailedException? RemoveFailure
+    {
+        get; set;
+    }
 
     public List<string> Calls { get; } = [];
 
@@ -42,44 +57,47 @@ internal sealed class FakeMembershipGateways : IListPatronCategoriesGateway, IMe
         get; private set;
     }
 
-    public Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(ListGatewayResult<PatronCategory>.Listed(Types));
+    public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Types);
 
-    public Task<MembershipGatewayResult<StoredMembership>> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken)
+    public Task<StoredMembership?> ReadMembershipAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         Record("read", patronId);
-        return Task.FromResult(MembershipGatewayResult<StoredMembership>.Done(Membership));
+        return Task.FromResult(Membership);
     }
 
-    public Task<MembershipGatewayResult<ChargeId>> ChargeAsync(PatronId patronId, MembershipCharge kind, decimal amount, CancellationToken cancellationToken)
+    public Task<ChargeId> ChargeAsync(PatronId patronId, MembershipCharge kind, decimal amount, CancellationToken cancellationToken)
     {
         Record($"charge {kind} {amount}", patronId);
-        return Task.FromResult(MembershipGatewayResult<ChargeId>.Done(ChargeId.TryCreate("458", out var id) ? id : throw new InvalidOperationException()));
+        return Task.FromResult(ChargeId.TryCreate("458", out var id) ? id : throw new InvalidOperationException());
     }
 
-    public Task<MembershipGatewayOutcome> BookPatronTypeAsync(PatronId patronId, string patronTypeId, DateOnly from, CancellationToken cancellationToken)
+    public Task BookPatronTypeAsync(PatronId patronId, string patronTypeId, DateOnly from, CancellationToken cancellationToken)
     {
         Record($"book {patronTypeId} {from:yyyy-MM-dd}", patronId);
-        return Task.FromResult(BookOutcome);
+        return Step(BookFailure);
     }
 
-    public Task<MembershipGatewayOutcome> UpdateMembershipAsync(PatronId patronId, StoredMembership stored, MembershipUpdate update, CancellationToken cancellationToken)
+    public Task UpdateMembershipAsync(PatronId patronId, StoredMembership stored, MembershipUpdate update, CancellationToken cancellationToken)
     {
         Record($"update {update.CategoryCode} {update.ExpiryDate:yyyy-MM-dd}", patronId);
-        return Task.FromResult(UpdateOutcome);
+        return Step(UpdateFailure);
     }
 
-    public Task<MembershipGatewayOutcome> RemoveAttributeAsync(PatronId patronId, int bookingId, CancellationToken cancellationToken)
+    public Task RemoveAttributeAsync(PatronId patronId, int bookingId, CancellationToken cancellationToken)
     {
         Record($"remove {bookingId}", patronId);
-        return Task.FromResult(RemoveOutcome);
+        return Step(RemoveFailure);
     }
 
-    public Task<MembershipGatewayOutcome> RecordPaymentAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)
+    public Task RecordPaymentAsync(PatronId patronId, ChargeId chargeId, decimal amount, CancellationToken cancellationToken)
     {
         Record($"pay {chargeId} {amount}", patronId);
-        return Task.FromResult(PayOutcome);
+        return Step(PayFailure);
     }
+
+    private static Task Step(KohaFailedException? failure) =>
+        failure is null ? Task.CompletedTask : Task.FromException(failure);
 
     private void Record(string call, PatronId patronId)
     {

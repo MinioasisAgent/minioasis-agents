@@ -4,7 +4,8 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Requests;
+using Minioasis.Application.Shared.Errors;
+using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Tests.Patrons.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -138,9 +139,9 @@ public sealed partial class KohaAddPatronAdapterTests
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Created()));
         var request = KohaPatrons.Valid() with
         {
-            FirstName = SubmittedField.Of("  Mei Ling  "),
-            Ic = SubmittedField.Of("s 1234567 a"),
-            Gender = SubmittedField.Of("male"),
+            FirstName = "  Mei Ling  ",
+            Ic = "s 1234567 a",
+            Gender = "male",
         };
 
         await AddAsync(host, KohaPatrons.NewPatron(request));
@@ -184,12 +185,12 @@ public sealed partial class KohaAddPatronAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await AddAsync(host, KohaPatrons.NewPatron());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, KohaPatrons.NewPatron()));
 
-        Assert.True(AddPatronOutcome.InvalidResponse == result.Outcome, $"{name}: got {result.Outcome}.");
-        var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal("koha.invalid_response", failure.Values["ErrorCode"]);
-        Assert.Equal(201, failure.Values["KohaStatus"]);
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: got {failure.Failure.Code}.");
+        var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Equal("koha.invalid_response", logged.Values["ErrorCode"]);
+        Assert.Contains("answered with status 201", logged.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -205,11 +206,11 @@ public sealed partial class KohaAddPatronAdapterTests
             _ => KohaPatrons.PaymentRecorded(),
         }));
 
-        var result = await host.Resolve<AddPatronUseCase>()
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<AddPatronUseCase>()
             .ExecuteAsync(KohaPatrons.Valid(), TestContext.Current.CancellationToken)
-            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
 
-        Assert.True(result.Error?.Definition.Code == "koha.invalid_response", $"{name}: got {result.Error?.Definition.Code}.");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: got {failure.Failure.Code}.");
         Assert.DoesNotContain(host.Api.Requests, request => request.Uri.AbsolutePath.EndsWith("/account/credits", StringComparison.Ordinal));
         Assert.Single(host.Api.Requests, request => request.Method == HttpMethod.Post);
     }
@@ -261,44 +262,38 @@ public sealed partial class KohaAddPatronAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, AddPatronOutcome> KohaAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> KohaAnswers => new()
     {
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), AddPatronOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden","required_permissions":{"borrowers":"edit_borrowers"}}""", KohaResponses.Utf8WithoutHyphen), AddPatronOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), AddPatronOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), AddPatronOutcome.Unavailable },
-        { "502", () => KohaResponses.Json(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "text/html"), AddPatronOutcome.Unavailable },
-        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), AddPatronOutcome.Unavailable },
-        { "504", () => KohaResponses.Status(HttpStatusCode.GatewayTimeout), AddPatronOutcome.Unavailable },
-        { "301", () => KohaResponses.Redirect(), AddPatronOutcome.InvalidResponse },
-        { "307", () => KohaResponses.Redirect(HttpStatusCode.TemporaryRedirect), AddPatronOutcome.InvalidResponse },
-        { "200", () => KohaResponses.Json(HttpStatusCode.OK, KohaPatrons.CreatedJson(51, "123", "Mei Ling", "Tan")), AddPatronOutcome.InvalidResponse },
-        { "400 without error_code", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Given category_id does not exist"}"""), AddPatronOutcome.InvalidResponse },
-        { "400 invalid_attribute_type", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Tried to use an invalid attribute type. type=IC","error_code":"invalid_attribute_type"}"""), AddPatronOutcome.InvalidResponse },
-        { "400 errors list", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"Expected string - got null.","path":"/body/surname"}],"status":400}"""), AddPatronOutcome.InvalidResponse },
-        { "400 HTML", () => KohaResponses.Json(HttpStatusCode.BadRequest, "<html></html>", "text/html"), AddPatronOutcome.InvalidResponse },
-        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), AddPatronOutcome.InvalidResponse },
-        { "400 that cannot be read", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"\ud800","e\ud800rror_code":"x"}"""), AddPatronOutcome.InvalidResponse },
-        { "500 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.InternalServerError, """{"error":"#","error_code":"#"}""", "#"), AddPatronOutcome.Unavailable },
-        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"A patron with that userid already exists","conflict":"userid"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 cardnumber null", () => KohaPatrons.Created(51, null, "Mei Ling", "Tan"), AddPatronOutcome.InvalidResponse },
-        { "201 cardnumber empty", () => KohaPatrons.Created(51, "", "Mei Ling", "Tan"), AddPatronOutcome.InvalidResponse },
-        { "201 cardnumber missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"firstname":"Mei Ling","surname":"Tan"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 cardnumber number", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":123,"firstname":"Mei Ling","surname":"Tan"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 patron_id missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"cardnumber":"123","firstname":"Mei Ling","surname":"Tan"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 patron_id 0", () => KohaPatrons.Created(0, "123", "Mei Ling", "Tan"), AddPatronOutcome.InvalidResponse },
-        { "201 patron_id negative", () => KohaPatrons.Created(-1, "123", "Mei Ling", "Tan"), AddPatronOutcome.InvalidResponse },
-        { "201 patron_id string", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":"51","cardnumber":"123","firstname":"Mei Ling","surname":"Tan"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 patron_id beyond int", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":2147483648,"cardnumber":"123","firstname":"Mei Ling","surname":"Tan"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 surname missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 surname null", () => KohaPatrons.Created(51, "123", "Mei Ling", null), AddPatronOutcome.InvalidResponse },
-        { "201 firstname missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","surname":"Tan"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 firstname number", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":5,"surname":"Tan"}"""), AddPatronOutcome.InvalidResponse },
-        { "201 unreadable", () => KohaResponses.Json(HttpStatusCode.Created, "<html>created</html>", "text/html"), AddPatronOutcome.InvalidResponse },
-        { "201 truncated JSON", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"card"""), AddPatronOutcome.InvalidResponse },
-        { "201 null", () => KohaResponses.Json(HttpStatusCode.Created, "null"), AddPatronOutcome.InvalidResponse },
-        { "201 array", () => KohaResponses.Json(HttpStatusCode.Created, "[]"), AddPatronOutcome.InvalidResponse },
-        { "201 empty", () => KohaResponses.Status(HttpStatusCode.Created), AddPatronOutcome.InvalidResponse },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"Something went wrong","error_code":"internal_server_error"}"""), "koha.unavailable" },
+        { "307", () => KohaResponses.Redirect(HttpStatusCode.TemporaryRedirect), "koha.invalid_response" },
+        { "200", () => KohaResponses.Json(HttpStatusCode.OK, KohaPatrons.CreatedJson(51, "123", "Mei Ling", "Tan")), "koha.invalid_response" },
+        { "400 without error_code", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Given category_id does not exist"}"""), "koha.invalid_response" },
+        { "400 invalid_attribute_type", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Tried to use an invalid attribute type. type=IC","error_code":"invalid_attribute_type"}"""), "koha.invalid_response" },
+        { "400 errors list", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"Expected string - got null.","path":"/body/surname"}],"status":400}"""), "koha.invalid_response" },
+        { "400 HTML", () => KohaResponses.Json(HttpStatusCode.BadRequest, "<html></html>", "text/html"), "koha.invalid_response" },
+        { "404", () => KohaResponses.Json(HttpStatusCode.NotFound, """{"error":"Not found"}"""), "koha.invalid_response" },
+        { "400 that cannot be read", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"\ud800","e\ud800rror_code":"x"}"""), "koha.invalid_response" },
+        { "500 that cannot be read", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.InternalServerError, """{"error":"#","error_code":"#"}""", "#"), "koha.unavailable" },
+        { "409", () => KohaResponses.Json(HttpStatusCode.Conflict, """{"error":"A patron with that userid already exists","conflict":"userid"}"""), "koha.invalid_response" },
+        { "201 cardnumber null", () => KohaPatrons.Created(51, null, "Mei Ling", "Tan"), "koha.invalid_response" },
+        { "201 cardnumber empty", () => KohaPatrons.Created(51, "", "Mei Ling", "Tan"), "koha.invalid_response" },
+        { "201 cardnumber missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"firstname":"Mei Ling","surname":"Tan"}"""), "koha.invalid_response" },
+        { "201 cardnumber number", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":123,"firstname":"Mei Ling","surname":"Tan"}"""), "koha.invalid_response" },
+        { "201 patron_id missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"cardnumber":"123","firstname":"Mei Ling","surname":"Tan"}"""), "koha.invalid_response" },
+        { "201 patron_id 0", () => KohaPatrons.Created(0, "123", "Mei Ling", "Tan"), "koha.invalid_response" },
+        { "201 patron_id negative", () => KohaPatrons.Created(-1, "123", "Mei Ling", "Tan"), "koha.invalid_response" },
+        { "201 patron_id string", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":"51","cardnumber":"123","firstname":"Mei Ling","surname":"Tan"}"""), "koha.invalid_response" },
+        { "201 patron_id beyond int", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":2147483648,"cardnumber":"123","firstname":"Mei Ling","surname":"Tan"}"""), "koha.invalid_response" },
+        { "201 surname missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling"}"""), "koha.invalid_response" },
+        { "201 surname null", () => KohaPatrons.Created(51, "123", "Mei Ling", null), "koha.invalid_response" },
+        { "201 firstname missing", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","surname":"Tan"}"""), "koha.invalid_response" },
+        { "201 firstname number", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":5,"surname":"Tan"}"""), "koha.invalid_response" },
+        { "201 unreadable", () => KohaResponses.Json(HttpStatusCode.Created, "<html>created</html>", "text/html"), "koha.invalid_response" },
+        { "201 truncated JSON", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"card"""), "koha.invalid_response" },
+        { "201 null", () => KohaResponses.Json(HttpStatusCode.Created, "null"), "koha.invalid_response" },
+        { "201 array", () => KohaResponses.Json(HttpStatusCode.Created, "[]"), "koha.invalid_response" },
+        { "201 empty", () => KohaResponses.Status(HttpStatusCode.Created), "koha.invalid_response" },
     };
 
     [Theory]
@@ -306,16 +301,16 @@ public sealed partial class KohaAddPatronAdapterTests
     public async Task Behavior_003_08_translates_each_answer_of_koha_and_sends_the_create_one_time(
         string name,
         Func<HttpResponseMessage> answer,
-        AddPatronOutcome expected)
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await AddAsync(host, KohaPatrons.NewPatron());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, KohaPatrons.NewPatron()));
 
-        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Api.Requests);
-        var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Contains("patrons.add", failure.Message, StringComparison.Ordinal);
+        var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains("patrons.add", logged.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -325,13 +320,13 @@ public sealed partial class KohaAddPatronAdapterTests
             HttpStatusCode.BadRequest,
             """{"error":"Given library_id does not exist"}""")));
 
-        await AddAsync(host, KohaPatrons.NewPatron());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, KohaPatrons.NewPatron()));
 
-        var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Contains("patrons.add", failure.Message, StringComparison.Ordinal);
-        Assert.Equal(400, failure.Values["KohaStatus"]);
-        Assert.Null(failure.Values["KohaErrorCode"]);
-        Assert.DoesNotContain("library_id does not exist", failure.AllText, StringComparison.Ordinal);
+        var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains("patrons.add", logged.Message, StringComparison.Ordinal);
+        Assert.EndsWith("answered with status 400.", logged.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("library_id does not exist", logged.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("library_id does not exist", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -347,10 +342,10 @@ public sealed partial class KohaAddPatronAdapterTests
             oauth: (_, _) => Task.FromResult(KohaResponses.Token(token: $"token-{Interlocked.Increment(ref issued)}")),
             api: Answer(answers.Dequeue));
 
-        var result = await AddAsync(host, KohaPatrons.NewPatron());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, KohaPatrons.NewPatron()));
         await host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(AddPatronOutcome.AuthenticationFailed, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.AuthenticationFailed, failure.Failure);
         Assert.Equal(2, host.Api.Requests.Count);
         Assert.Equal(HttpMethod.Post, host.Api.Requests[0].Method);
         Assert.Equal("token-1", host.Api.Requests[0].Authorization?.Parameter);
@@ -364,9 +359,9 @@ public sealed partial class KohaAddPatronAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        var result = await AddAsync(host, KohaPatrons.NewPatron());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, KohaPatrons.NewPatron()));
 
-        Assert.Equal(AddPatronOutcome.Unavailable, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -375,9 +370,9 @@ public sealed partial class KohaAddPatronAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.CutOff(HttpStatusCode.Created, """{"patron_id":51,"card""")));
 
-        var result = await AddAsync(host, KohaPatrons.NewPatron());
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, KohaPatrons.NewPatron()));
 
-        Assert.Equal(AddPatronOutcome.Unavailable, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -394,40 +389,9 @@ public sealed partial class KohaAddPatronAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(AddPatronOutcome.Unavailable, result.Outcome);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Reports_a_failure_to_get_a_token_as_authentication_failure_without_sending_the_create()
-    {
-        using var host = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        var result = await AddAsync(host, KohaPatrons.NewPatron());
-
-        Assert.Equal(AddPatronOutcome.AuthenticationFailed, result.Outcome);
-        Assert.Empty(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task Lets_the_callers_cancellation_during_the_create_travel_up_and_logs_no_failure()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaPatrons.Created();
-        });
-        using var caller = new CancellationTokenSource();
-
-        var pending = host.Resolve<IAddPatronGateway>().AddPatronAsync(KohaPatrons.NewPatron(), KohaPatrons.Membership, caller.Token);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        await caller.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     [Fact]
@@ -647,10 +611,10 @@ public sealed partial class KohaAddPatronAdapterTests
     {
         using var host = PrivacyHosts[scenario]();
 
-        await AddAsync(host, KohaPatrons.NewPatron(KohaPatrons.Distinctive()));
+        var failure = await Record.ExceptionAsync(() => AddAsync(host, KohaPatrons.NewPatron(KohaPatrons.Distinctive())));
 
         Assert.Contains(host.Api.Requests, request => request.Body?.Contains("\"userid\":\"mo-", StringComparison.Ordinal) == true);
-        AssertNoPatronValueLogged(host);
+        AssertNoPatronValueLogged(host, failure);
     }
 
     [Theory]
@@ -669,11 +633,11 @@ public sealed partial class KohaAddPatronAdapterTests
     /// <summary>
     /// Searches the log for every value of <see cref="KohaPatrons.Distinctive"/>, for the marker that every error text
     /// of Koha in these tests holds, and for each user ID that the adapter generated and sent. Each is a string that a
-    /// log line cannot hold by chance.
+    /// log line cannot hold by chance. The message of <paramref name="failure"/>, which the Api logs, is searched too.
     /// </summary>
-    private static void AssertNoPatronValueLogged(KohaTestHost host)
+    private static void AssertNoPatronValueLogged(KohaTestHost host, Exception? failure = null)
     {
-        var text = string.Join('\n', host.Logs.Entries.Select(entry => entry.AllText));
+        var text = string.Join('\n', host.Logs.Entries.Select(entry => entry.AllText).Append(failure?.Message));
         var userIds = host.Api.Requests
             .Select(request => request.Body is { } body ? JsonNode.Parse(body)?["userid"]?.GetValue<string>() : null)
             .OfType<string>();
@@ -690,7 +654,9 @@ public sealed partial class KohaAddPatronAdapterTests
 
     private static void AssertPaymentFailureLogged(KohaTestHost host, string internalCode, int? status, string? errorCode)
     {
-        var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        var failure = Assert.Single(
+            host.Logs.Entries,
+            entry => entry.Level == LogLevel.Warning && entry.Category.EndsWith(nameof(KohaAddPatronAdapter), StringComparison.Ordinal));
         Assert.Contains("patrons.add", failure.Message, StringComparison.Ordinal);
         Assert.Equal(51, failure.Values["PatronId"]);
         Assert.Equal(internalCode, failure.Values["ErrorCode"]);

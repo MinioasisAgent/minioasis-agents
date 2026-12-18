@@ -65,7 +65,7 @@ public sealed record PatronTypeLimits
     }
 
     /// <summary>
-    /// Checks the body of a change of the limits, then the seven limits, in the order of the table of brief 004, part
+    /// Checks the seven limits, in the order of the table of brief 004, part
     /// 3, followed by brief 023's two, and names the first that is not valid.
     /// </summary>
     public static bool TryCreate(
@@ -73,15 +73,6 @@ public sealed record PatronTypeLimits
         [NotNullWhen(true)] out PatronTypeLimits? limits,
         out PatronTypeField invalidField)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (request.IsMalformed)
-        {
-            limits = null;
-            invalidField = PatronTypeField.Body;
-            return false;
-        }
-
         return TryCreate(
             request.BookLimit,
             request.LoanDays,
@@ -97,17 +88,17 @@ public sealed record PatronTypeLimits
     /// <summary>
     /// Checks the five limits in the order of the table of brief 004, part 3, then the reservations (0 to 99) and the
     /// pickup days (1 to 99) of brief 023, part 2, step 10, and names the first that is not valid.
-    /// Each argument is the text of a JSON number, or null when the client sent none (see
+    /// Each argument is the number that the client sent, or null when the client sent none (see
     /// <see cref="Requests.SetPatronTypeLimitsRequest"/>).
     /// </summary>
     public static bool TryCreate(
-        string? bookLimit,
-        string? loanDays,
-        string? renewals,
-        string? renewalDays,
-        string? finePerDay,
-        string? reservationsAllowed,
-        string? pickupDays,
+        decimal? bookLimit,
+        decimal? loanDays,
+        decimal? renewals,
+        decimal? renewalDays,
+        decimal? finePerDay,
+        decimal? reservationsAllowed,
+        decimal? pickupDays,
         [NotNullWhen(true)] out PatronTypeLimits? limits,
         out PatronTypeField invalidField)
     {
@@ -118,37 +109,37 @@ public sealed record PatronTypeLimits
             return false;
         }
 
-        if (!NumberLiteral.TryReadWholeNumber(loanDays, 1, 365, out var validLoanDays))
+        if (!PatronTypeNumber.TryReadWholeNumber(loanDays, 1, 365, out var validLoanDays))
         {
             invalidField = PatronTypeField.LoanDays;
             return false;
         }
 
-        if (!NumberLiteral.TryReadWholeNumber(renewals, 0, 99, out var validRenewals))
+        if (!PatronTypeNumber.TryReadWholeNumber(renewals, 0, 99, out var validRenewals))
         {
             invalidField = PatronTypeField.Renewals;
             return false;
         }
 
-        if (!NumberLiteral.TryReadWholeNumber(renewalDays, 1, 365, out var validRenewalDays))
+        if (!PatronTypeNumber.TryReadWholeNumber(renewalDays, 1, 365, out var validRenewalDays))
         {
             invalidField = PatronTypeField.RenewalDays;
             return false;
         }
 
-        if (!NumberLiteral.TryReadAmount(finePerDay, 0m, 999.99m, out var validFinePerDay))
+        if (!PatronTypeNumber.TryReadAmount(finePerDay, 0m, 999.99m, out var validFinePerDay))
         {
             invalidField = PatronTypeField.FinePerDay;
             return false;
         }
 
-        if (!NumberLiteral.TryReadWholeNumber(reservationsAllowed, 0, 99, out var validReservationsAllowed))
+        if (!PatronTypeNumber.TryReadWholeNumber(reservationsAllowed, 0, 99, out var validReservationsAllowed))
         {
             invalidField = PatronTypeField.ReservationsAllowed;
             return false;
         }
 
-        if (!NumberLiteral.TryReadWholeNumber(pickupDays, 1, 99, out var validPickupDays))
+        if (!PatronTypeNumber.TryReadWholeNumber(pickupDays, 1, 99, out var validPickupDays))
         {
             invalidField = PatronTypeField.PickupDays;
             return false;
@@ -170,6 +161,6 @@ public sealed record PatronTypeLimits
     /// The rule of the book limit alone, for <see cref="NewPatronType"/>, which checks the enrolment fee and the
     /// membership length between the book limit and the other limits.
     /// </summary>
-    internal static bool TryReadBookLimit(string? bookLimit, out int value) =>
-        NumberLiteral.TryReadWholeNumber(bookLimit, 1, 99, out value);
+    internal static bool TryReadBookLimit(decimal? bookLimit, out int value) =>
+        PatronTypeNumber.TryReadWholeNumber(bookLimit, 1, 99, out value);
 }

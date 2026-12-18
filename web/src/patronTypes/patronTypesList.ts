@@ -1,5 +1,5 @@
-import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import type { Loaded } from "@/lib/load";
 import type { PatronType } from "@/patrons/answers";
 
 /**
@@ -14,35 +14,11 @@ import type { PatronType } from "@/patrons/answers";
  * old row would send the old values of the seven limits again, and undo a
  * change that was just saved.
  */
-export type PatronTypesList =
-  | { state: "loading"; types: PatronType[] }
-  | { state: "loaded"; types: PatronType[] }
-  | { state: "failed"; failure: Failure };
+export type PatronTypesList = Loaded<PatronType[]>;
 
-export type ListEvent =
-  | { kind: "load-started" }
-  | { kind: "load-ended"; outcome: Outcome<PatronType[]> };
-
-export const loadingList: PatronTypesList = { state: "loading", types: [] };
-
-export function nextList(
-  list: PatronTypesList,
-  event: ListEvent,
-): PatronTypesList {
-  if (event.kind === "load-started") {
-    return {
-      state: "loading",
-      types: list.state === "failed" ? [] : list.types,
-    };
-  }
-  return event.outcome.ok
-    ? { state: "loaded", types: event.outcome.data }
-    : { state: "failed", failure: event.outcome.failure };
-}
-
-/** The rows that the table shows: the last list loaded, also while a new load runs; no table after a failure. */
+/** The rows that the table shows: the last list loaded, also while a new load runs, and no row before the first list; no table after a failure. */
 export function shownRows(list: PatronTypesList): PatronType[] | undefined {
-  return list.state === "failed" ? undefined : list.types;
+  return list.state === "failed" ? undefined : (list.data ?? []);
 }
 
 /** What a press of "Change" does: open the form with the row, or wait for the load that runs. */
