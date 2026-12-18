@@ -109,10 +109,13 @@ The SQLite file holds every patron message and every answer. It lives in the Com
 
 If the proxy's log keeps showing "Telegram getUpdates failed", check `TELEGRAM_API_IP` first: Telegram's address may have changed, and `getent hosts api.telegram.org` shows the current one. If the failure names `OperationalError`, the proxy cannot write the SQLite file, for example because the disk is full.
 
+When the old bot restarts, the proxy logs "old getupdates failed (BrokenPipeError)" once. This is expected: the stopped bot left a long poll open, and the restarted bot still receives every update exactly once.
+
 ## Known limitations
 
 - When a patron presses a page button on an older search list of the old bot, the new bot pages its latest search list instead. The report does not flag this.
 - When one getUpdates answer to the old bot holds several messages from one chat and the old bot ignores one of them, such as a greeting, the report can show the old bot's answer beside the ignored message instead of the message that it answers.
+- When a patron sends a message while the old bot is still answering the previous one, the report can show both answers beside the later message.
 
 ## Removal after cutover
 
