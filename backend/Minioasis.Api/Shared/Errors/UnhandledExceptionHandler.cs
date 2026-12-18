@@ -32,7 +32,7 @@ internal sealed class UnhandledExceptionHandler(ProblemResponseFactory problems,
                 kohaFailure,
                 "Application failure {ErrorCode} in {Route}. TraceId: {TraceId}",
                 kohaFailure.Failure.Code,
-                ProblemResponseFactory.RouteOf(feature?.Endpoint),
+                feature?.Endpoint?.DisplayName,
                 traceId);
             status = ProblemResponseFactory.StatusFor(kohaFailure.Failure.Category);
         }

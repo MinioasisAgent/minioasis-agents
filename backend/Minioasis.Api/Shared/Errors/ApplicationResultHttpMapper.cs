@@ -62,7 +62,7 @@ internal sealed class ApplicationResultHttpMapper(
             logger.LogError(
                 "Application failure {ErrorCode} in {Route}. TraceId: {TraceId}",
                 error.Definition.Code,
-                ProblemResponseFactory.RouteOf(context.GetEndpoint()),
+                context.GetEndpoint()?.DisplayName,
                 ProblemResponseFactory.TraceIdOf(context));
         }
 

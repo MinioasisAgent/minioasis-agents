@@ -34,9 +34,6 @@ internal sealed partial class ProblemResponseFactory(ErrorMessageCatalog message
     /// <summary>The trace identifier that the response carries and the log repeats (ER-007).</summary>
     public static string TraceIdOf(HttpContext context) => Activity.Current?.Id ?? context.TraceIdentifier;
 
-    /// <summary>The route pattern of the endpoint, such as <c>/api/v1/items/{id}</c>, that the log names (ER-007).</summary>
-    public static string RouteOf(Endpoint? endpoint) => (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? "no route";
-
     /// <summary>
     /// The response for an error: its own text when the client can act on it, otherwise the masked response.
     /// </summary>
