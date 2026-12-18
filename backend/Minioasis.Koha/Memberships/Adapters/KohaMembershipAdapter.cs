@@ -39,21 +39,44 @@ internal sealed class KohaMembershipAdapter(
     private const string DateFormat = "yyyy-MM-dd";
     private const string NotFound = "not_found";
 
+    /// <summary>
+    /// A JSON object whose <c>patron_id</c> is the requested number, with <c>category_id</c> and <c>library_id</c> as
+    /// strings that are not empty, <c>surname</c> as a string or <c>null</c>, <c>expiry_date</c> as a date, and
+    /// <c>extended_attributes</c> as an array, is the membership. The attributes are read by <see cref="TryBooking"/> and
+    /// <see cref="TryTermination"/>. Any other answer is an invalid response, and nothing is written.
+    /// </summary>
     public async Task<StoredMembership?> ReadMembershipAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
         using var exchange = await SendAsync(HttpMethod.Get, $"patrons/{patronId}", body: null, cancellationToken, embedAttributes: true);
-        switch (exchange.Status)
+        if (exchange.Status == 404 && ErrorCode(exchange.Answer) == NotFound)
         {
-            case 200:
-                return ReadMembership(exchange.Answer, patronId)
-                    ?? throw KohaFailures.InvalidAnswer(logger, Operation("getPatron", patronId), exchange.Status);
-            case 404 when ErrorCode(exchange.Answer) == NotFound:
-                return null;
-            default:
-                throw KohaFailures.Status(logger, Operation("getPatron", patronId), exchange.Status);
+            return null;
         }
+
+        if (exchange.Status != 200)
+        {
+            throw KohaFailures.Status(logger, Operation("getPatron", patronId), exchange.Status);
+        }
+
+        if (exchange.Answer?.RootElement is not { ValueKind: JsonValueKind.Object } patron
+            || !patron.TryGetProperty("patron_id", out var id)
+            || id.ValueKind != JsonValueKind.Number
+            || !id.TryGetInt32(out var number)
+            || number != patronId.Value
+            || Text(patron, "category_id") is not { Length: > 0 } categoryCode
+            || Text(patron, "library_id") is not { Length: > 0 } libraryCode
+            || !patron.TryGetProperty("surname", out var surname)
+            || surname.ValueKind is not (JsonValueKind.Null or JsonValueKind.String)
+            || !DateOnly.TryParseExact(Text(patron, "expiry_date"), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var expiryDate)
+            || !TryBooking(patron, out var booking)
+            || !TryTermination(patron, out var terminationId))
+        {
+            throw KohaFailures.InvalidAnswer(logger, Operation("getPatron", patronId), exchange.Status);
+        }
+
+        return new StoredMembership(surname.GetString(), libraryCode, categoryCode, expiryDate, booking, terminationId);
     }
 
     public async Task<ChargeId> ChargeAsync(
@@ -80,8 +103,13 @@ internal sealed class KohaMembershipAdapter(
         }
 
         // Without its number, the payment could not be set against the charge.
-        return KohaAccountLineId(exchange.Answer)
-            ?? throw KohaFailures.InvalidAnswer(logger, Operation("addPatronDebit", patronId), exchange.Status);
+        return exchange.Answer?.RootElement is { ValueKind: JsonValueKind.Object } root
+            && root.TryGetProperty("account_line_id", out var id)
+            && id.ValueKind == JsonValueKind.Number
+            && id.TryGetInt32(out var number)
+            && ChargeId.TryCreate(number.ToString(CultureInfo.InvariantCulture), out var chargeId)
+                ? chargeId
+                : throw KohaFailures.InvalidAnswer(logger, Operation("addPatronDebit", patronId), exchange.Status);
     }
 
     public async Task BookPatronTypeAsync(
@@ -192,34 +220,6 @@ internal sealed class KohaMembershipAdapter(
         return new Exchange((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken));
     }
 
-    /// <summary>
-    /// A JSON object whose <c>patron_id</c> is the requested number, with <c>category_id</c> and <c>library_id</c> as
-    /// strings that are not empty, <c>surname</c> as a string or <c>null</c>, <c>expiry_date</c> as a date, and
-    /// <c>extended_attributes</c> as an array, is the membership. An attribute <c>NEXT_TYPE</c> must have a positive
-    /// <c>extended_attribute_id</c> and a value that <see cref="KohaNextTypeValue"/> can read, and an attribute
-    /// <c>TERMINATED</c> a positive <c>extended_attribute_id</c>. Any other answer is an
-    /// invalid response, and nothing is written.
-    /// </summary>
-    private static StoredMembership? ReadMembership(JsonDocument? answer, PatronId patronId)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } patron
-            || !patron.TryGetProperty("patron_id", out var id)
-            || id.ValueKind != JsonValueKind.Number
-            || !id.TryGetInt32(out var number)
-            || number != patronId.Value
-            || Text(patron, "category_id") is not { Length: > 0 } categoryCode
-            || Text(patron, "library_id") is not { Length: > 0 } libraryCode
-            || !TryTextOrNull(patron, "surname", out var surname)
-            || !DateOnly.TryParseExact(Text(patron, "expiry_date"), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var expiryDate)
-            || !TryBooking(patron, out var booking)
-            || !TryTermination(patron, out var terminationId))
-        {
-            return null;
-        }
-
-        return new StoredMembership(surname, libraryCode, categoryCode, expiryDate, booking, terminationId);
-    }
-
     /// <summary>The first attribute <c>NEXT_TYPE</c> as a booking, <c>null</c> when there is none, or false when it cannot be read.</summary>
     private static bool TryBooking(JsonElement patron, out StoredBooking? booking)
     {
@@ -291,40 +291,7 @@ internal sealed class KohaMembershipAdapter(
         return true;
     }
 
-    /// <summary>Whether the property is present and is <c>null</c> or a string.</summary>
-    private static bool TryTextOrNull(JsonElement properties, string name, out string? value)
-    {
-        value = null;
-        if (!properties.TryGetProperty(name, out var element))
-        {
-            return false;
-        }
-
-        if (element.ValueKind == JsonValueKind.Null)
-        {
-            return true;
-        }
-
-        if (element.ValueKind != JsonValueKind.String)
-        {
-            return false;
-        }
-
-        value = element.GetString();
-        return true;
-    }
-
-    /// <summary>The <c>account_line_id</c> of a new debit, or <c>null</c> when it cannot be read.</summary>
-    private static ChargeId? KohaAccountLineId(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && root.TryGetProperty("account_line_id", out var id)
-        && id.ValueKind == JsonValueKind.Number
-        && id.TryGetInt32(out var number)
-        && ChargeId.TryCreate(number.ToString(CultureInfo.InvariantCulture), out var chargeId)
-            ? chargeId
-            : null;
-
-    /// <summary>The <c>error_code</c> of an error answer, or <c>null</c> when it has none that can be read.</summary>
+    /// <summary>The <c>error_code</c> of an error answer, or <c>null</c> when it has none.</summary>
     private static string? ErrorCode(JsonDocument? answer) =>
         answer?.RootElement is { ValueKind: JsonValueKind.Object } root
             ? Text(root, "error_code")

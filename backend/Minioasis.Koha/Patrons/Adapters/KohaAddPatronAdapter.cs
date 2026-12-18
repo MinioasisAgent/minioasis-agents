@@ -20,7 +20,7 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// (<c>addPatronCredit</c>), and translates Koha's answers (brief 003, part 3; ER-010). Each request is sent one
 /// time and is never repeated (EX-010).
 /// </summary>
-internal sealed partial class KohaAddPatronAdapter(
+internal sealed class KohaAddPatronAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaAddPatronAdapter> logger) : IAddPatronGateway
@@ -34,15 +34,45 @@ internal sealed partial class KohaAddPatronAdapter(
     private const string IcNotUnique = "attribute_not_unique";
     private const string AddPatron = "addPatron in patrons.add";
 
+    /// <summary>
+    /// Sends the fields of the mapping of brief 003, part 3, and no other: a property left <c>null</c> is not sent. The
+    /// dates come from <paramref name="membership"/>, and no <c>statistics_1</c> is sent (brief 028, rules 1 and 3).
+    /// A JSON object with a positive <c>patron_id</c>, a <c>cardnumber</c> that is not empty, and <c>firstname</c>
+    /// and <c>surname</c> as strings is the new patron. Only these fields are read. Any other answer, including one
+    /// whose property name or string value cannot be read, is an invalid response (brief 003, parts 3 and 8).
+    /// </summary>
     public async Task<AddPatronGatewayResult> AddPatronAsync(
         NewPatron patron,
         PatronMembership membership,
         CancellationToken cancellationToken)
     {
+        var body = new Patron
+        {
+            Firstname = patron.Details.FirstName,
+            Surname = patron.Details.LastName,
+            Other_name = patron.Details.ChineseName,
+            Date_enrolled = membership.DateEnrolled,
+            Expiry_date = membership.ExpiryDate,
+            Category_id = patron.PatronTypeId,
+            Gender = patron.Details.Gender == PatronGender.Male ? "M" : "F",
+            Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.Ic, Value = patron.Details.Ic }],
+            Phone = patron.Details.Mobile,
+            Email = patron.Details.Email,
+            Address = patron.Details.AddressLine1,
+            Address2 = patron.Details.AddressLine2,
+            City = patron.Details.City,
+            State = patron.Details.State,
+            Postal_code = patron.Details.Postcode,
+            Country = patron.Details.Country,
+            Staff_notes = patron.Details.Note,
+            Library_id = options.Value.LibraryId,
+            Userid = UseridPrefix + RandomNumberGenerator.GetHexString(UseridRandomDigits, lowercase: true),
+        };
+
+        object? answer;
         try
         {
-            var answer = await CreateClient().AddPatronAsync(ConfirmedNotDuplicate, ToPatron(patron, membership), cancellationToken);
-            return ToResult(answer);
+            answer = await CreateClient().AddPatronAsync(ConfirmedNotDuplicate, body, cancellationToken);
         }
         catch (KohaServiceException<Error> exception) when (exception.StatusCode == 400 && exception.Result?.Error_code == IcNotUnique)
         {
@@ -52,6 +82,29 @@ internal sealed partial class KohaAddPatronAdapter(
         {
             throw KohaFailures.Status(logger, AddPatron, exception.StatusCode, ErrorCodeOf(exception));
         }
+
+        try
+        {
+            if (answer is JsonElement { ValueKind: JsonValueKind.Object } created
+                && created.TryGetProperty("patron_id", out var idProperty)
+                && idProperty.ValueKind == JsonValueKind.Number
+                && idProperty.TryGetInt32(out var number)
+                && PatronId.TryCreate(number, out var patronId)
+                && String(created, "cardnumber") is { Length: > 0 } cardNumber
+                && String(created, "firstname") is { } firstName
+                && String(created, "surname") is { } lastName)
+            {
+                return AddPatronGatewayResult.Added(new AddedPatron(patronId, cardNumber, firstName, lastName));
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
+            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. Koha's answer then cannot
+            // be used. The catch covers only the reads of the parsed answer.
+        }
+
+        throw KohaFailures.InvalidAnswer(logger, AddPatron, 201);
     }
 
     public async Task<EnrolmentFeePayment> RecordEnrolmentFeePaymentAsync(
@@ -79,7 +132,7 @@ internal sealed partial class KohaAddPatronAdapter(
         }
         catch (KohaServiceException exception)
         {
-            return PaymentNotConfirmed(patronId, KohaStatusFailureMapper.ToFailure(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
+            return PaymentNotConfirmed(patronId, KohaFailures.ToFailure(exception.StatusCode), exception.StatusCode, ErrorCodeOf(exception));
         }
         catch (KohaFailedException exception)
         {
@@ -91,7 +144,10 @@ internal sealed partial class KohaAddPatronAdapter(
         {
             // The work stops (ER-009), and the patron exists without a confirmed payment, so the maintainer must be
             // able to find it (brief 003, part 8).
-            LogStoppedAfterCreate(patronId.Value);
+            logger.LogInformation(
+                "patrons.add stopped after Koha created patron {PatronId}, because the caller cancelled. " +
+                    "The payment of the enrolment fee is not confirmed.",
+                patronId.Value);
             throw;
         }
     }
@@ -101,71 +157,6 @@ internal sealed partial class KohaAddPatronAdapter(
         {
             BaseUrl = options.Value.ApiBaseAddress.AbsoluteUri,
         };
-
-    /// <summary>
-    /// The fields of the mapping of brief 003, part 3, and no other: a property left <c>null</c> is not sent. The dates
-    /// come from <paramref name="membership"/>, and no <c>statistics_1</c> is sent (brief 028, rules 1 and 3).
-    /// </summary>
-    private Patron ToPatron(NewPatron patron, PatronMembership membership) => new()
-    {
-        Firstname = patron.Details.FirstName,
-        Surname = patron.Details.LastName,
-        Other_name = patron.Details.ChineseName,
-        Date_enrolled = membership.DateEnrolled,
-        Expiry_date = membership.ExpiryDate,
-        Category_id = patron.PatronTypeId,
-        Gender = patron.Details.Gender == PatronGender.Male ? "M" : "F",
-        Extended_attributes = [new Patron_extended_attribute { Type = KohaPatronAttributeTypes.Ic, Value = patron.Details.Ic }],
-        Phone = patron.Details.Mobile,
-        Email = patron.Details.Email,
-        Address = patron.Details.AddressLine1,
-        Address2 = patron.Details.AddressLine2,
-        City = patron.Details.City,
-        State = patron.Details.State,
-        Postal_code = patron.Details.Postcode,
-        Country = patron.Details.Country,
-        Staff_notes = patron.Details.Note,
-        Library_id = options.Value.LibraryId,
-        Userid = UseridPrefix + RandomNumberGenerator.GetHexString(UseridRandomDigits, lowercase: true),
-    };
-
-    /// <summary>
-    /// A JSON object with a positive <c>patron_id</c>, a <c>cardnumber</c> that is not empty, and <c>firstname</c>
-    /// and <c>surname</c> as strings is the new patron. Only these fields are read. Any other answer, including one
-    /// whose property name or string value cannot be read, is an invalid response (brief 003, parts 3 and 8).
-    /// </summary>
-    private AddPatronGatewayResult ToResult(object? answer) =>
-        ReadPatron(answer) is { } patron
-            ? AddPatronGatewayResult.Added(patron)
-            : throw KohaFailures.InvalidAnswer(logger, AddPatron, 201);
-
-    private static AddedPatron? ReadPatron(object? answer)
-    {
-        if (answer is not JsonElement { ValueKind: JsonValueKind.Object } patron)
-        {
-            return null;
-        }
-
-        try
-        {
-            return patron.TryGetProperty("patron_id", out var idProperty)
-                && idProperty.ValueKind == JsonValueKind.Number
-                && idProperty.TryGetInt32(out var number)
-                && PatronId.TryCreate(number, out var patronId)
-                && String(patron, "cardnumber") is { Length: > 0 } cardNumber
-                && String(patron, "firstname") is { } firstName
-                && String(patron, "surname") is { } lastName
-                    ? new AddedPatron(patronId, cardNumber, firstName, lastName)
-                    : null;
-        }
-        catch (InvalidOperationException)
-        {
-            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
-            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. Koha's answer then cannot
-            // be used. The catch covers only the reads of the parsed answer.
-            return null;
-        }
-    }
 
     private static string? String(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -177,19 +168,13 @@ internal sealed partial class KohaAddPatronAdapter(
 
     private EnrolmentFeePayment PaymentNotConfirmed(PatronId patronId, ApplicationErrorDefinition failure, int? statusCode, string? errorCode)
     {
-        LogPaymentNotConfirmed(patronId.Value, failure.Code, statusCode, errorCode);
+        logger.LogWarning(
+            "Koha addPatronCredit failed in patrons.add for patron {PatronId}: {ErrorCode}, Koha status {KohaStatus}, " +
+                "Koha error_code {KohaErrorCode}. The payment of the enrolment fee is not confirmed.",
+            patronId.Value,
+            failure.Code,
+            statusCode,
+            errorCode);
         return EnrolmentFeePayment.NotConfirmed;
     }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addPatronCredit failed in patrons.add for patron {PatronId}: {ErrorCode}, Koha status {KohaStatus}, " +
-            "Koha error_code {KohaErrorCode}. The payment of the enrolment fee is not confirmed.")]
-    private partial void LogPaymentNotConfirmed(int patronId, string errorCode, int? kohaStatus, string? kohaErrorCode);
-
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "patrons.add stopped after Koha created patron {PatronId}, because the caller cancelled. " +
-            "The payment of the enrolment fee is not confirmed.")]
-    private partial void LogStoppedAfterCreate(int patronId);
 }

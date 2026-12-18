@@ -21,38 +21,39 @@ internal static class KohaPatronCategorySerializerSettings
     /// and <c>null</c> otherwise"). Every other property is read as before, so that, for example, an enrolment fee
     /// that is not a number still makes the answer invalid (brief 003, part 3).
     /// </summary>
-    public static JsonSerializerOptions ReadUnusableEnrolmentPeriodAsNull(JsonSerializerOptions options)
-    {
-        options.TypeInfoResolver = new DefaultJsonTypeInfoResolver
-        {
-            Modifiers = { ReadEnrolmentPeriodAsAnyValue },
-        };
-        return options;
-    }
-
-    /// <summary>
-    /// Replaces the generated <c>enrolment_period</c> property, of type <c>double?</c>, with one of type
+    /// <remarks>
+    /// The generated <c>enrolment_period</c> property, of type <c>double?</c>, is replaced with one of type
     /// <see cref="JsonElement"/> that sets the generated property. A <see cref="JsonElement"/> takes any JSON value,
     /// and the serializer reads it whole, also when it spans the blocks in which a stream is read, so this needs no
     /// converter of its own. The property has no getter, so it is read only: nothing in Minioasis writes a
     /// <see cref="Patron_category"/> with these settings, because the create is sent by
     /// <c>KohaAddPatronCategoryAdapter</c>; a writer that used them would leave out <c>enrolment_period</c>.
-    /// </summary>
-    private static void ReadEnrolmentPeriodAsAnyValue(JsonTypeInfo typeInfo)
+    /// </remarks>
+    public static JsonSerializerOptions ReadUnusableEnrolmentPeriodAsNull(JsonSerializerOptions options)
     {
-        if (typeInfo.Type != typeof(Patron_category))
+        options.TypeInfoResolver = new DefaultJsonTypeInfoResolver
         {
-            return;
-        }
+            Modifiers =
+            {
+                typeInfo =>
+                {
+                    if (typeInfo.Type != typeof(Patron_category))
+                    {
+                        return;
+                    }
 
-        var generated = typeInfo.Properties.Single(property => property.Name == EnrolmentPeriod);
-        typeInfo.Properties.Remove(generated);
+                    var generated = typeInfo.Properties.Single(property => property.Name == EnrolmentPeriod);
+                    typeInfo.Properties.Remove(generated);
 
-        var anyValue = typeInfo.CreateJsonPropertyInfo(typeof(JsonElement), EnrolmentPeriod);
-        anyValue.Set = (category, value) => ((Patron_category)category).Enrolment_period =
-            value is JsonElement { ValueKind: JsonValueKind.Number } number && number.TryGetDouble(out var period)
-                ? period
-                : null;
-        typeInfo.Properties.Add(anyValue);
+                    var anyValue = typeInfo.CreateJsonPropertyInfo(typeof(JsonElement), EnrolmentPeriod);
+                    anyValue.Set = (category, value) => ((Patron_category)category).Enrolment_period =
+                        value is JsonElement { ValueKind: JsonValueKind.Number } number && number.TryGetDouble(out var period)
+                            ? period
+                            : null;
+                    typeInfo.Properties.Add(anyValue);
+                },
+            },
+        };
+        return options;
     }
 }

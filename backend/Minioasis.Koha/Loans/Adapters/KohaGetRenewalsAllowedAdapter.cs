@@ -44,20 +44,15 @@ internal sealed class KohaGetRenewalsAllowedAdapter(
             throw KohaFailures.Status(logger, Operation, status);
         }
 
+        // Effective mode always answers an array of exactly one JSON object; any other answer is invalid.
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return ReadEntry(answer) is { } entry
-            ? entry.TryGetProperty(Rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null
-            : throw KohaFailures.InvalidAnswer(logger, Operation, status);
-    }
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } entries
+            || entries.GetArrayLength() != 1
+            || entries[0].ValueKind != JsonValueKind.Object)
+        {
+            throw KohaFailures.InvalidAnswer(logger, Operation, status);
+        }
 
-    /// <summary>
-    /// The one entry of a JSON array, or <c>null</c> when the answer is not an array of exactly one
-    /// JSON object, which effective mode always returns.
-    /// </summary>
-    private static JsonElement? ReadEntry(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Array } entries
-        && entries.GetArrayLength() == 1
-        && entries[0].ValueKind == JsonValueKind.Object
-            ? entries[0]
-            : null;
+        return entries[0].TryGetProperty(Rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null;
+    }
 }

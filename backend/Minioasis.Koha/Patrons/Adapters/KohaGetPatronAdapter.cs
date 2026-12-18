@@ -34,6 +34,14 @@ internal sealed class KohaGetPatronAdapter(
 {
     private const string Operation = "getPatron in patrons.get";
 
+    /// <summary>
+    /// A 200 that is a JSON object whose <c>patron_id</c> is the requested number and whose <c>expired</c> is a boolean
+    /// is the patron. <c>expired</c> is passed on as Koha reports it and never computed from the expiry date (brief 017,
+    /// rule 1); without it the answer is an invalid response, as in the search of brief 006, because the page cannot
+    /// show the status. A 404 is "not found" only when its <c>error_code</c> is <c>not_found</c>. When a property name
+    /// or a string value that this read meets cannot be read, the answer is an invalid response, and not a field that
+    /// is <c>null</c>: <c>null</c> would show staff a dash for text that Koha holds.
+    /// </summary>
     public async Task<GetPatronResponse?> GetPatronAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
@@ -45,78 +53,52 @@ internal sealed class KohaGetPatronAdapter(
 
         using var response = await client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
-        if (status == 200)
+        if (status is not (200 or 404))
         {
-            using var patron = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return ReadPatron(patron, patronId) ?? throw KohaFailures.InvalidAnswer(logger, Operation, status);
+            throw KohaFailures.Status(logger, Operation, status);
         }
 
-        if (status == 404)
-        {
-            using var error = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            if (IsNotFound(error))
-            {
-                return null;
-            }
-        }
-
-        throw KohaFailures.Status(logger, Operation, status);
-    }
-
-    /// <summary>
-    /// Whether the <c>error_code</c> of a 404 is <c>not_found</c>. When the search for <c>error_code</c> meets a property
-    /// name that cannot be read, it is not, and the 404 is an invalid response.
-    /// </summary>
-    private static bool IsNotFound(JsonDocument? error)
-    {
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
         try
         {
-            return error?.RootElement is { ValueKind: JsonValueKind.Object } root
-                && root.TryGetProperty("error_code", out var code)
-                && code.ValueKind == JsonValueKind.String
-                && code.ValueEquals("not_found");
-        }
-        catch (InvalidOperationException)
-        {
-            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
-            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8.
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// A JSON object whose <c>patron_id</c> is the requested number and whose <c>expired</c> is a boolean is the
-    /// patron. <c>expired</c> is passed on as Koha reports it and never computed from the expiry date (brief 017, rule
-    /// 1); without it the answer is an invalid response, as in the search of brief 006, because the page cannot show
-    /// the status. Each other field is passed on when it is a string that is not empty, and is <c>null</c> otherwise,
-    /// so that a record that lacks a field is still shown. <c>updated_on</c> is passed on as the time of the last change
-    /// when it is a date-time in Koha's format, at Koha's offset, and is <c>null</c> otherwise (brief 034, step 6).
-    /// When a property name or a string value that this read meets cannot be read, the answer is an invalid response,
-    /// and not a field that is <c>null</c>: <c>null</c> would show staff a dash for text that Koha holds.
-    /// </summary>
-    private static GetPatronResponse? ReadPatron(JsonDocument? document, PatronId patronId)
-    {
-        try
-        {
-            return document?.RootElement is { ValueKind: JsonValueKind.Object } patron
+            if (status == 200
+                && answer?.RootElement is { ValueKind: JsonValueKind.Object } patron
                 && patron.TryGetProperty("patron_id", out var idProperty)
                 && idProperty.ValueKind == JsonValueKind.Number
                 && idProperty.TryGetInt32(out var number)
                 && number == patronId.Value
                 && patron.TryGetProperty("expired", out var expired)
-                && expired.ValueKind is (JsonValueKind.True or JsonValueKind.False)
-                    ? ToPatron(patron, patronId, expired.GetBoolean())
-                    : null;
+                && expired.ValueKind is (JsonValueKind.True or JsonValueKind.False))
+            {
+                return ToPatron(patron, patronId, expired.GetBoolean());
+            }
+
+            if (status == 404
+                && answer?.RootElement is { ValueKind: JsonValueKind.Object } error
+                && error.TryGetProperty("error_code", out var code)
+                && code.ValueKind == JsonValueKind.String
+                && code.ValueEquals("not_found"))
+            {
+                return null;
+            }
         }
         catch (InvalidOperationException)
         {
-            // System.Text.Json throws InvalidOperationException when a property name or a string
-            // value holds an unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. The catch
-            // covers only the reads of the parsed answer.
-            return null;
+            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
+            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8. The catch covers only the
+            // reads of the parsed answer.
         }
+
+        throw status == 200
+            ? KohaFailures.InvalidAnswer(logger, Operation, status)
+            : KohaFailures.Status(logger, Operation, status);
     }
 
+    /// <summary>
+    /// Each field is passed on when it is a string that is not empty, and is <c>null</c> otherwise, so that a record that
+    /// lacks a field is still shown. <c>updated_on</c> is passed on as the time of the last change when it is a
+    /// date-time in Koha's format, at Koha's offset, and is <c>null</c> otherwise (brief 034, step 6).
+    /// </summary>
     private static GetPatronResponse ToPatron(JsonElement patron, PatronId patronId, bool expired)
     {
         var nextType = KohaPatronJson.NextType(patron);

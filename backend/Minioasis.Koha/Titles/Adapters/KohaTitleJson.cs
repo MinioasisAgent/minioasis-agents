@@ -38,7 +38,12 @@ internal static class KohaTitleJson
     public static bool TryReadCheckouts(JsonElement item, out CheckoutSummary checkouts)
     {
         checkouts = new CheckoutSummary(0, null);
-        if (!TryReadCount(item, out var count) || !TryReadDate(item, "last_checkout_date", out var lastDate))
+        var count = 0;
+        if ((!IsAbsent(item, "checkouts_count")
+                && !(item.GetProperty("checkouts_count") is { ValueKind: JsonValueKind.Number } number
+                    && number.TryGetInt32(out count)
+                    && count >= 0))
+            || !TryReadDate(item, "last_checkout_date", out var lastDate))
         {
             return false;
         }
@@ -107,19 +112,6 @@ internal static class KohaTitleJson
         return properties.TryGetProperty(name, out var number)
             && number.ValueKind == JsonValueKind.Number
             && number.TryGetInt32(out value);
-    }
-
-    private static bool TryReadCount(JsonElement item, out int count)
-    {
-        count = 0;
-        if (IsAbsent(item, "checkouts_count"))
-        {
-            return true;
-        }
-
-        return item.GetProperty("checkouts_count") is { ValueKind: JsonValueKind.Number } number
-            && number.TryGetInt32(out count)
-            && count >= 0;
     }
 
     /// <summary>

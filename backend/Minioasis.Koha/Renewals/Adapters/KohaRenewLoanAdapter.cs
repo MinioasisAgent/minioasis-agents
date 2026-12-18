@@ -27,7 +27,7 @@ namespace Minioasis.Koha.Renewals.Adapters;
 /// <c>x-koha-override</c> header, so Koha calculates the new due date from its circulation rules (rule 7). No log line
 /// holds Koha's answer.
 /// </remarks>
-internal sealed partial class KohaRenewLoanAdapter(
+internal sealed class KohaRenewLoanAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaRenewLoanAdapter> logger) : IRenewLoanGateway
@@ -60,12 +60,27 @@ internal sealed partial class KohaRenewLoanAdapter(
         switch (status)
         {
             case 201:
-                return ReadRenewal(answer) is { } renewed
-                    ? RenewLoanGatewayResult.Renewed(renewed)
-                    : throw RenewedWithoutUsableAnswer(loanId);
+                // The new due date-time and the renewal count (rule 8).
+                if (answer?.RootElement is { ValueKind: JsonValueKind.Object } checkout
+                    && KohaLoanJson.DateTime(checkout, "due_date") is { } dueAt
+                    && KohaLoanJson.RenewalsCount(checkout) is { } renewals)
+                {
+                    return RenewLoanGatewayResult.Renewed(new RenewedLoan(dueAt, renewals));
+                }
+
+                logger.LogWarning(
+                    "Koha renewCheckout answered 201 for checkout {CheckoutId}, but the answer holds no usable due date and " +
+                        "renewal count. The loan is renewed.",
+                    loanId.Value);
+                throw KohaFailures.InvalidAnswer(logger, Operation, 201);
             case 404 when KohaLoanJson.IsNotFound(answer):
                 return RenewLoanGatewayResult.Failed(RenewLoanOutcome.NotOnLoan);
-            case 403 when ErrorCode(answer) is { } code:
+
+            // A 403 without an error_code, such as Koha's own refusal of the service account, is a failure (rule 6).
+            case 403 when answer?.RootElement is { ValueKind: JsonValueKind.Object } root
+                && root.TryGetProperty("error_code", out var errorCode)
+                && errorCode.ValueKind == JsonValueKind.String
+                && errorCode.GetString() is { Length: > 0 } code:
                 return RefusalTable.TryGetValue(code, out var outcome)
                     ? RenewLoanGatewayResult.Failed(outcome)
                     : RenewLoanGatewayResult.Refused(code);
@@ -73,36 +88,4 @@ internal sealed partial class KohaRenewLoanAdapter(
                 throw KohaFailures.Status(logger, Operation, status);
         }
     }
-
-    /// <summary>
-    /// The <c>error_code</c> of Koha's refusal, or <c>null</c> when the answer has none, as Koha's own refusal of the
-    /// service account has none (rule 6).
-    /// </summary>
-    private static string? ErrorCode(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && root.TryGetProperty("error_code", out var code)
-        && code.ValueKind == JsonValueKind.String
-        && code.GetString() is { Length: > 0 } text
-            ? text
-            : null;
-
-    /// <summary>The new due date-time and the renewal count of Koha's 201 (rule 8), or <c>null</c> when either cannot be used.</summary>
-    private static RenewedLoan? ReadRenewal(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } checkout
-        && KohaLoanJson.DateTime(checkout, "due_date") is { } dueAt
-        && KohaLoanJson.RenewalsCount(checkout) is { } renewals
-            ? new RenewedLoan(dueAt, renewals)
-            : null;
-
-    private KohaFailedException RenewedWithoutUsableAnswer(LoanId loanId)
-    {
-        LogRenewedWithoutUsableAnswer(loanId.Value);
-        return KohaFailures.InvalidAnswer(logger, Operation, 201);
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha renewCheckout answered 201 for checkout {CheckoutId}, but the answer holds no usable due date and " +
-            "renewal count. The loan is renewed.")]
-    private partial void LogRenewedWithoutUsableAnswer(int checkoutId);
 }

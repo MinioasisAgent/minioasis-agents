@@ -83,9 +83,6 @@ internal static class KohaPatronJson
         return deferrals;
     }
 
-    /// <summary>Whether the patron has an extended attribute of the type <c>TERMINATED</c>.</summary>
-    public static bool IsTerminated(JsonElement patron) => Attributes(patron, KohaPatronAttributeTypes.Terminated).Any();
-
     private static IEnumerable<JsonElement> Attributes(JsonElement patron, string type)
     {
         if (!patron.TryGetProperty(ExtendedAttributes, out var attributes) || attributes.ValueKind != JsonValueKind.Array)

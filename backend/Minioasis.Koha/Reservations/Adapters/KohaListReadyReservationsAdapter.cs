@@ -46,24 +46,13 @@ internal sealed class KohaListReadyReservationsAdapter(
             throw KohaFailures.Status(logger, Operation, status);
         }
 
+        // Each hold needs a positive hold_id; anything else is an invalid response, so that no book is left out. The
+        // title, the copy, and the patron come from what Koha embeds; Koha embeds null for a record that it no longer
+        // holds, and that part is then null.
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return ReadReservations(answer) is { } reservations
-            && KohaPaging.TotalCount(response) is { } total
-            && total >= reservations.Count
-                ? new ListedPage<ReadyReservation>(total, reservations)
-                : throw KohaFailures.InvalidAnswer(logger, Operation, status);
-    }
-
-    /// <summary>
-    /// A JSON array of holds, each with a positive <c>hold_id</c>. The title, the copy, and the patron come from what
-    /// Koha embeds; Koha embeds <c>null</c> for a record that it no longer holds, and that part is then <c>null</c>.
-    /// Anything else is an invalid response (<c>null</c>): no book is left out.
-    /// </summary>
-    private static List<ReadyReservation>? ReadReservations(JsonDocument? answer)
-    {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } holds)
         {
-            return null;
+            throw KohaFailures.InvalidAnswer(logger, Operation, status);
         }
 
         var reservations = new List<ReadyReservation>();
@@ -71,32 +60,31 @@ internal sealed class KohaListReadyReservationsAdapter(
         {
             if (hold.ValueKind != JsonValueKind.Object || KohaHoldJson.ReadId(hold) is not { } id)
             {
-                return null;
+                throw KohaFailures.InvalidAnswer(logger, Operation, status);
             }
 
+            var patron = KohaHoldJson.Embedded(hold, "patron") is { } embedded
+                && KohaHoldJson.PositiveNumber(embedded, "patron_id") is { } number
+                && PatronId.TryCreate(number, out var patronId)
+                    ? new ReadyPatron(
+                        patronId,
+                        KohaHoldJson.TextOrNull(embedded, "cardnumber"),
+                        KohaHoldJson.TextOrNull(embedded, "firstname"),
+                        KohaHoldJson.TextOrNull(embedded, "surname"),
+                        KohaHoldJson.TextOrNull(embedded, "phone"))
+                    : null;
             reservations.Add(new ReadyReservation(
                 id,
                 KohaHoldJson.PositiveNumber(hold, "biblio_id"),
                 KohaHoldJson.Embedded(hold, "biblio") is { } biblio ? KohaHoldJson.TextOrNull(biblio, "title") : null,
                 KohaHoldJson.Embedded(hold, "item") is { } item ? KohaHoldJson.TextOrNull(item, "external_id") : null,
-                ReadPatron(KohaHoldJson.Embedded(hold, "patron")),
+                patron,
                 KohaHoldJson.Date(hold, "waiting_date"),
                 KohaHoldJson.Date(hold, "expiration_date")));
         }
 
-        return reservations;
+        return KohaPaging.TotalCount(response) is { } total && total >= reservations.Count
+            ? new ListedPage<ReadyReservation>(total, reservations)
+            : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
-
-    /// <summary>A patron with a positive <c>patron_id</c>, or <c>null</c>.</summary>
-    private static ReadyPatron? ReadPatron(JsonElement? patron) =>
-        patron is { } properties
-        && KohaHoldJson.PositiveNumber(properties, "patron_id") is { } number
-        && PatronId.TryCreate(number, out var patronId)
-            ? new ReadyPatron(
-                patronId,
-                KohaHoldJson.TextOrNull(properties, "cardnumber"),
-                KohaHoldJson.TextOrNull(properties, "firstname"),
-                KohaHoldJson.TextOrNull(properties, "surname"),
-                KohaHoldJson.TextOrNull(properties, "phone"))
-            : null;
 }

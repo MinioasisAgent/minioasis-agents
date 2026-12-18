@@ -46,12 +46,48 @@ internal sealed class KohaPatronAccountAdapter(
     /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 037, rule 4).</summary>
     private const string UnreturnedFineFilter = """{"type":"OVERDUE","status":"UNRETURNED"}""";
 
+    /// <summary>
+    /// The two totals, the balance, and the owed amount of each outstanding debit (brief 030, rule 2, and step 7);
+    /// Koha writes the unapplied credit as a number of 0 or less. The outstanding debits carry the fields of
+    /// <c>account_line</c>, and each needs a positive <c>account_line_id</c> and an <c>amount_outstanding</c> (brief
+    /// 037, rule 2).
+    /// </summary>
     public Task<PatronAccount> ReadAccountAsync(PatronId patronId, CancellationToken cancellationToken)
     {
         return ReadAsync(
             "getPatronAccount",
             $"patrons/{patronId}/account",
-            (_, answer) => ReadAccount(answer),
+            (_, answer) =>
+            {
+                if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } account
+                    || Amount(account, "balance") is not { } balance
+                    || !account.TryGetProperty("outstanding_debits", out var debits)
+                    || debits.ValueKind != JsonValueKind.Object
+                    || Amount(debits, "total") is not { } owed
+                    || !debits.TryGetProperty("lines", out var lines)
+                    || lines.ValueKind != JsonValueKind.Array
+                    || !account.TryGetProperty("outstanding_credits", out var credits)
+                    || credits.ValueKind != JsonValueKind.Object
+                    || Amount(credits, "total") is not { } credit)
+                {
+                    return null;
+                }
+
+                var owedCharges = new List<OwedCharge>();
+                foreach (var line in lines.EnumerateArray())
+                {
+                    if (line.ValueKind != JsonValueKind.Object
+                        || PositiveNumber(line, "account_line_id") is not { } id
+                        || Amount(line, "amount_outstanding") is not { } owedOnLine)
+                    {
+                        return null;
+                    }
+
+                    owedCharges.Add(new OwedCharge(id, owedOnLine, Text(line, "status"), PositiveNumber(line, "checkout_id")));
+                }
+
+                return new PatronAccount(owed, Math.Abs(credit), balance, owedCharges);
+            },
             cancellationToken);
     }
 
@@ -72,7 +108,27 @@ internal sealed class KohaPatronAccountAdapter(
             items = await ReadAsync(
                 "listItems",
                 $"items?q={Uri.EscapeDataString(new JsonObject { ["item_id"] = new JsonArray([.. itemIds.Select(id => (JsonNode)id)]) }.ToJsonString())}&_per_page={itemIds.Count}",
-                (_, answer) => ReadItems(answer),
+                (_, answer) =>
+                {
+                    // An item that Koha no longer holds is absent, and its charge shows no book (step 8).
+                    if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } list)
+                    {
+                        return null;
+                    }
+
+                    var found = new Dictionary<int, KohaLoanItem>();
+                    foreach (var element in list.EnumerateArray())
+                    {
+                        if (KohaLoanJson.ReadItem(element) is not { } item)
+                        {
+                            return null;
+                        }
+
+                        found[item.ItemId.Value] = item;
+                    }
+
+                    return found;
+                },
                 cancellationToken,
                 embed: "biblio");
         }
@@ -93,10 +149,18 @@ internal sealed class KohaPatronAccountAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
+        // Koha writes a credit's amount as a negative number.
         return ReadAsync(
             "listPatronCredits",
             $"patrons/{patronId}/account/credits?{KohaPaging.Query(page)}&_order_by={CreditOrder}",
-            (response, answer) => ReadPage(response, answer, ReadCredit),
+            (response, answer) => ReadPage(
+                response,
+                answer,
+                credit => PositiveNumber(credit, "account_line_id") is { } id
+                    && KohaLoanJson.DateTime(credit, "date") is { } date
+                    && Amount(credit, "amount") is { } amount
+                        ? new AccountCredit(id, date, Text(credit, "type"), Math.Abs(amount))
+                        : null),
             cancellationToken);
     }
 
@@ -118,7 +182,7 @@ internal sealed class KohaPatronAccountAdapter(
                 status,
                 response,
                 answer,
-                (_, debitAnswer) => KohaAccountJson.Object(debitAnswer?.RootElement) is { } debit ? ReadDebit(debit) : null);
+                (_, debitAnswer) => debitAnswer?.RootElement is { ValueKind: JsonValueKind.Object } debit ? ReadDebit(debit) : null);
     }
 
     public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(
@@ -196,7 +260,26 @@ internal sealed class KohaPatronAccountAdapter(
         return await ReadAsync(
             "listPatronDebits",
             $"patrons/{patronId}/account/debits?q={Uri.EscapeDataString(filter)}&_per_page=-1",
-            (_, answer) => ReadDebits(answer),
+            (_, answer) =>
+            {
+                if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } lines)
+                {
+                    return null;
+                }
+
+                var debits = new List<AccountCharge>();
+                foreach (var line in lines.EnumerateArray())
+                {
+                    if (line.ValueKind != JsonValueKind.Object || ReadDebit(line) is not { } debit)
+                    {
+                        return null;
+                    }
+
+                    debits.Add(debit);
+                }
+
+                return debits;
+            },
             cancellationToken);
     }
 
@@ -270,79 +353,6 @@ internal sealed class KohaPatronAccountAdapter(
             : throw KohaFailures.Status(logger, $"{operation} in fines", status);
 
     /// <summary>
-    /// The two totals, the balance, and the owed amount of each outstanding debit (brief 030, rule 2, and step 7);
-    /// Koha writes the unapplied credit as a number of 0 or less. A line without a positive <c>account_line_id</c> or
-    /// an <c>amount_outstanding</c> is an invalid response.
-    /// </summary>
-    private static PatronAccount? ReadAccount(JsonDocument? answer)
-    {
-        return KohaAccountJson.Object(answer?.RootElement) is { } account
-            && KohaAccountJson.Amount(account, "balance") is { } balance
-            && account.TryGetProperty("outstanding_debits", out var debits)
-            && KohaAccountJson.Object(debits) is { } debitTotals
-            && KohaAccountJson.Amount(debitTotals, "total") is { } owed
-            && ReadOwedCharges(debitTotals) is { } owedCharges
-            && account.TryGetProperty("outstanding_credits", out var credits)
-            && KohaAccountJson.Object(credits) is { } creditTotals
-            && KohaAccountJson.Amount(creditTotals, "total") is { } credit
-                ? new PatronAccount(owed, Math.Abs(credit), balance, owedCharges)
-                : null;
-    }
-
-    /// <summary>
-    /// Each outstanding debit with its owed amount, its status, and its loan (brief 030, step 7; brief 037, rule 2). Koha
-    /// writes these lines with the names of <c>account_line</c>, as for a debit.
-    /// </summary>
-    private static List<OwedCharge>? ReadOwedCharges(JsonElement debitTotals)
-    {
-        if (!debitTotals.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        var owedCharges = new List<OwedCharge>();
-        foreach (var line in lines.EnumerateArray())
-        {
-            if (KohaAccountJson.Object(line) is not { } properties
-                || KohaAccountJson.PositiveNumber(properties, "account_line_id") is not { } id
-                || KohaAccountJson.Amount(properties, "amount_outstanding") is not { } owed)
-            {
-                return null;
-            }
-
-            owedCharges.Add(new OwedCharge(
-                id,
-                owed,
-                Text(properties, "status"),
-                KohaAccountJson.PositiveNumber(properties, "checkout_id")));
-        }
-
-        return owedCharges;
-    }
-
-    /// <summary>A JSON array of debits; anything that cannot be read is an invalid response (<c>null</c>).</summary>
-    private static List<AccountCharge>? ReadDebits(JsonDocument? answer)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } lines)
-        {
-            return null;
-        }
-
-        var debits = new List<AccountCharge>();
-        foreach (var line in lines.EnumerateArray())
-        {
-            if (KohaAccountJson.Object(line) is not { } properties || ReadDebit(properties) is not { } debit)
-            {
-                return null;
-            }
-
-            debits.Add(debit);
-        }
-
-        return debits;
-    }
-
-    /// <summary>
     /// A JSON array of account lines, each read by <paramref name="readLine"/>, with Koha's count of all lines.
     /// Anything that cannot be read is an invalid response (<c>null</c>): no line is left out.
     /// </summary>
@@ -360,7 +370,7 @@ internal sealed class KohaPatronAccountAdapter(
         var entries = new List<TLine>();
         foreach (var line in lines.EnumerateArray())
         {
-            if (KohaAccountJson.Object(line) is not { } properties || readLine(properties) is not { } entry)
+            if (line.ValueKind != JsonValueKind.Object || readLine(line) is not { } entry)
             {
                 return null;
             }
@@ -372,55 +382,37 @@ internal sealed class KohaPatronAccountAdapter(
     }
 
     private static AccountCharge? ReadDebit(JsonElement debit) =>
-        KohaAccountJson.PositiveNumber(debit, "account_line_id") is { } id
+        PositiveNumber(debit, "account_line_id") is { } id
         && KohaLoanJson.DateTime(debit, "date") is { } date
-        && KohaAccountJson.Amount(debit, "amount") is { } amount
-        && KohaAccountJson.Amount(debit, "amount_outstanding") is { } owed
+        && Amount(debit, "amount") is { } amount
+        && Amount(debit, "amount_outstanding") is { } owed
             ? new AccountCharge(
                 id,
                 date,
                 Text(debit, "type"),
-                KohaAccountJson.PositiveNumber(debit, "item_id"),
+                PositiveNumber(debit, "item_id"),
                 Title: null,
                 Barcode: null,
                 amount,
                 owed,
                 Text(debit, "status"),
-                KohaAccountJson.PositiveNumber(debit, "checkout_id"))
+                PositiveNumber(debit, "checkout_id"))
             : null;
 
-    /// <summary>Koha writes a credit's amount as a negative number.</summary>
-    private static AccountCredit? ReadCredit(JsonElement credit) =>
-        KohaAccountJson.PositiveNumber(credit, "account_line_id") is { } id
-        && KohaLoanJson.DateTime(credit, "date") is { } date
-        && KohaAccountJson.Amount(credit, "amount") is { } amount
-            ? new AccountCredit(id, date, Text(credit, "type"), Math.Abs(amount))
+    /// <summary>The named JSON number as a decimal, or <c>null</c> when it is missing, not a number, or too large.</summary>
+    private static decimal? Amount(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var amount)
+            ? amount
             : null;
 
-    /// <summary>
-    /// The items that Koha still holds, by number. An item that Koha no longer holds is absent, and its charge shows
-    /// no book (step 8).
-    /// </summary>
-    private static Dictionary<int, KohaLoanItem>? ReadItems(JsonDocument? answer)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } list)
-        {
-            return null;
-        }
-
-        var items = new Dictionary<int, KohaLoanItem>();
-        foreach (var element in list.EnumerateArray())
-        {
-            if (KohaLoanJson.ReadItem(element) is not { } item)
-            {
-                return null;
-            }
-
-            items[item.ItemId.Value] = item;
-        }
-
-        return items;
-    }
+    /// <summary>The named positive whole number, or <c>null</c> when it is missing, <c>null</c>, or anything else.</summary>
+    private static int? PositiveNumber(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.Number
+        && value.TryGetInt32(out var number)
+        && number > 0
+            ? number
+            : null;
 
     private static string? Text(JsonElement json, string name) =>
         json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

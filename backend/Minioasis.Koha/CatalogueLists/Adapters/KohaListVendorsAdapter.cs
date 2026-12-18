@@ -125,22 +125,12 @@ internal sealed class KohaListVendorsAdapter(
             throw KohaFailures.Status(logger, Operation(purpose), status);
         }
 
+        // Each vendor is an object with a positive id and a name that is a string. The type gives the catalogue list;
+        // a type that is missing, not a string, or of no list gives none.
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return ReadEntries(answer) is { } entries
-            ? (entries, KohaPaging.TotalCount(response))
-            : throw KohaFailures.InvalidAnswer(logger, Operation(purpose), status);
-    }
-
-    /// <summary>
-    /// A JSON array of objects, each with a positive <c>id</c> and a <c>name</c> that is a string. Any other answer, or
-    /// a name that cannot be read as text, is an invalid response (<c>null</c>). The <c>type</c> gives the catalogue
-    /// list; a type that is missing, not a string, or of no list gives none.
-    /// </summary>
-    private static List<CatalogueEntryOfList>? ReadEntries(JsonDocument? answer)
-    {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } vendors)
         {
-            return null;
+            throw KohaFailures.InvalidAnswer(logger, Operation(purpose), status);
         }
 
         var entries = new List<CatalogueEntryOfList>();
@@ -154,7 +144,7 @@ internal sealed class KohaListVendorsAdapter(
                 || !vendor.TryGetProperty("name", out var name)
                 || name.ValueKind != JsonValueKind.String)
             {
-                return null;
+                throw KohaFailures.InvalidAnswer(logger, Operation(purpose), status);
             }
 
             var type = vendor.TryGetProperty("type", out var typeValue) && typeValue.ValueKind == JsonValueKind.String
@@ -163,7 +153,7 @@ internal sealed class KohaListVendorsAdapter(
             entries.Add(new CatalogueEntryOfList(number, name.GetString()!, KohaVendorTypes.ListOf(type)));
         }
 
-        return entries;
+        return (entries, KohaPaging.TotalCount(response));
     }
 
     private static string Operation(string purpose) => $"listVendors for the {purpose} of a catalogue list";

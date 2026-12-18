@@ -47,39 +47,17 @@ internal sealed class KohaHistoryAdapter(
     /// </summary>
     private const string MomentFormat = "yyyy-MM-dd'T'HH:mm:sszzz";
 
-    public Task<ListedPage<LoggedEvent>> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
-    {
-        var path = $"action_logs?q={Uri.EscapeDataString(Query(query).ToJsonString())}"
-            + $"&_order_by={Uri.EscapeDataString(OrderBy(query.Order))}&{KohaPaging.Query(page)}";
-        return ReadAsync(path, "listActionLogs", ReadLog, cancellationToken);
-    }
-
-    public Task<IReadOnlyList<HistoryCopy>> ReadCopiesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
-        ReadRecordsAsync("items", "item_id", "listItems", numbers, ReadCopy, cancellationToken);
-
-    public Task<IReadOnlyList<HistoryTitle>> ReadTitlesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
-        ReadRecordsAsync("biblios", "biblio_id", "listBiblio", numbers, ReadTitle, cancellationToken);
-
-    public Task<IReadOnlyList<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
-        ReadRecordsAsync("patrons", "patron_id", "listPatrons", numbers, ReadPerson, cancellationToken);
-
-    private static string OrderBy(HistoryOrder order) => order switch
-    {
-        HistoryOrder.NewestFirst => NewestFirstOrder,
-        HistoryOrder.OldestFirst => OldestFirstOrder,
-        _ => throw new ArgumentOutOfRangeException(nameof(order), order, "No such order."),
-    };
-
     /// <summary>
-    /// The query of rules 2 and 3: the rows of any of the chosen events, or of every event when none is chosen, from
-    /// <see cref="HistoryQuery.Since"/> and before <see cref="HistoryQuery.Before"/>. Koha filters before it counts and
-    /// pages, so <c>X-Total-Count</c> counts only these rows (test Koha, 26.11, 2026-12-13).
+    /// Reads one page of the rows of rules 2 and 3: the rows of any of the chosen events, or of every event when none is
+    /// chosen, from <see cref="HistoryQuery.Since"/> and before <see cref="HistoryQuery.Before"/>. Koha filters before it
+    /// counts and pages, so <c>X-Total-Count</c> counts only these rows (test Koha, 26.11, 2026-12-13). Each row must be
+    /// an event as <see cref="KohaActionLogRow.Read"/> reads it: a row that is no event means that Koha did not filter
+    /// as rule 3 asks, so the answer is an invalid response, as is a missing count or one below the rows.
     /// </summary>
-    private static JsonObject Query(HistoryQuery query)
+    public Task<ListedPage<LoggedEvent>> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
     {
         IReadOnlyList<HistoryEventFilter> chosen = query.Events.Count == 0 ? Enum.GetValues<HistoryEventFilter>() : query.Events;
         var conditions = new JsonArray(new JsonObject { ["-or"] = new JsonArray([.. chosen.Select(Rows)]) });
-
         var moment = new JsonObject();
         if (query.Since is { } since)
         {
@@ -96,8 +74,77 @@ internal sealed class KohaHistoryAdapter(
             conditions.Add(new JsonObject { ["timestamp"] = moment });
         }
 
-        return new JsonObject { ["-and"] = conditions };
+        var order = query.Order switch
+        {
+            HistoryOrder.NewestFirst => NewestFirstOrder,
+            HistoryOrder.OldestFirst => OldestFirstOrder,
+            _ => throw new ArgumentOutOfRangeException(nameof(query), query.Order, "No such order."),
+        };
+        var path = $"action_logs?q={Uri.EscapeDataString(new JsonObject { ["-and"] = conditions }.ToJsonString())}"
+            + $"&_order_by={Uri.EscapeDataString(order)}&{KohaPaging.Query(page)}";
+        return ReadAsync(
+            path,
+            "listActionLogs",
+            (rows, response) =>
+            {
+                var events = new List<LoggedEvent>();
+                foreach (var row in rows.EnumerateArray())
+                {
+                    if (KohaActionLogRow.Read(row) is not { } entry)
+                    {
+                        return null;
+                    }
+
+                    events.Add(entry);
+                }
+
+                return KohaPaging.TotalCount(response) is { } total && total >= events.Count
+                    ? new ListedPage<LoggedEvent>(total, events)
+                    : null;
+            },
+            cancellationToken);
     }
+
+    /// <summary>An item with a positive <c>item_id</c> and <c>biblio_id</c>; its <c>external_id</c> is the barcode.</summary>
+    public Task<IReadOnlyList<HistoryCopy>> ReadCopiesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
+        ReadRecordsAsync(
+            "items",
+            "item_id",
+            "listItems",
+            numbers,
+            item => PositiveNumber(item, "item_id") is { } number
+                && PositiveNumber(item, "biblio_id") is { } titleNumber
+                && TryOptionalText(item, "external_id", out var barcode)
+                    ? new HistoryCopy(number, barcode, titleNumber)
+                    : null,
+            cancellationToken);
+
+    /// <summary>A biblio with a positive <c>biblio_id</c>; its <c>title</c> is <c>245 $a</c>.</summary>
+    public Task<IReadOnlyList<HistoryTitle>> ReadTitlesAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
+        ReadRecordsAsync(
+            "biblios",
+            "biblio_id",
+            "listBiblio",
+            numbers,
+            biblio => PositiveNumber(biblio, "biblio_id") is { } number && TryOptionalText(biblio, "title", out var title)
+                ? new HistoryTitle(number, title)
+                : null,
+            cancellationToken);
+
+    /// <summary>A patron with a positive <c>patron_id</c>, and its <c>cardnumber</c>, <c>firstname</c>, and <c>surname</c>.</summary>
+    public Task<IReadOnlyList<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
+        ReadRecordsAsync(
+            "patrons",
+            "patron_id",
+            "listPatrons",
+            numbers,
+            patron => PositiveNumber(patron, "patron_id") is { } number
+                && TryOptionalText(patron, "cardnumber", out var cardNumber)
+                && TryOptionalText(patron, "firstname", out var firstName)
+                && TryOptionalText(patron, "surname", out var lastName)
+                    ? new HistoryPerson(number, cardNumber, firstName, lastName)
+                    : null,
+            cancellationToken);
 
     /// <summary>
     /// The log rows of one choice of the filter (rule 3). A change of an item is a change of its lost status when its
@@ -132,29 +179,6 @@ internal sealed class KohaHistoryAdapter(
         }
 
         return row;
-    }
-
-    /// <summary>
-    /// A JSON array of log rows, each an event as <see cref="KohaActionLogRow.Read"/> reads it, with Koha's count of all
-    /// of them. A row that is no event means that Koha did not filter as rule 3 asks, so the answer is an invalid
-    /// response (<c>null</c>), as is a missing count or one below the rows.
-    /// </summary>
-    private static ListedPage<LoggedEvent>? ReadLog(JsonElement rows, HttpResponseMessage response)
-    {
-        var events = new List<LoggedEvent>();
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (KohaActionLogRow.Read(row) is not { } entry)
-            {
-                return null;
-            }
-
-            events.Add(entry);
-        }
-
-        return KohaPaging.TotalCount(response) is { } total && total >= events.Count
-            ? new ListedPage<LoggedEvent>(total, events)
-            : null;
     }
 
     /// <summary>
@@ -222,29 +246,6 @@ internal sealed class KohaHistoryAdapter(
             : throw KohaFailures.InvalidAnswer(logger, Operation(operation), status);
     }
 
-    /// <summary>An item with a positive <c>item_id</c> and <c>biblio_id</c>; its <c>external_id</c> is the barcode.</summary>
-    private static HistoryCopy? ReadCopy(JsonElement item) =>
-        PositiveNumber(item, "item_id") is { } number
-        && PositiveNumber(item, "biblio_id") is { } titleNumber
-        && TryOptionalText(item, "external_id", out var barcode)
-            ? new HistoryCopy(number, barcode, titleNumber)
-            : null;
-
-    /// <summary>A biblio with a positive <c>biblio_id</c>; its <c>title</c> is <c>245 $a</c>.</summary>
-    private static HistoryTitle? ReadTitle(JsonElement biblio) =>
-        PositiveNumber(biblio, "biblio_id") is { } number && TryOptionalText(biblio, "title", out var title)
-            ? new HistoryTitle(number, title)
-            : null;
-
-    /// <summary>A patron with a positive <c>patron_id</c>, and its <c>cardnumber</c>, <c>firstname</c>, and <c>surname</c>.</summary>
-    private static HistoryPerson? ReadPerson(JsonElement patron) =>
-        PositiveNumber(patron, "patron_id") is { } number
-        && TryOptionalText(patron, "cardnumber", out var cardNumber)
-        && TryOptionalText(patron, "firstname", out var firstName)
-        && TryOptionalText(patron, "surname", out var lastName)
-            ? new HistoryPerson(number, cardNumber, firstName, lastName)
-            : null;
-
     private static int? PositiveNumber(JsonElement properties, string name) =>
         properties.TryGetProperty(name, out var value)
         && value.ValueKind == JsonValueKind.Number
@@ -254,8 +255,7 @@ internal sealed class KohaHistoryAdapter(
             : null;
 
     /// <summary>
-    /// A string, <c>null</c>, or a missing property; an empty string is <c>null</c>. Any other value, and a string that
-    /// cannot be read as text, is not valid.
+    /// A string, <c>null</c>, or a missing property; an empty string is <c>null</c>. Any other value is not valid.
     /// </summary>
     private static bool TryOptionalText(JsonElement properties, string name, out string? value)
     {

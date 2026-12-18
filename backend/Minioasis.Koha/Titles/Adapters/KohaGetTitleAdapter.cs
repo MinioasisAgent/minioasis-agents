@@ -70,7 +70,10 @@ internal sealed class KohaGetTitleAdapter(
                 return IsNotFound(status, answer) ? null : throw KohaFailures.Status(logger, GetBiblio, status);
             }
 
-            if (!TryReadTimes(answer, out dateAdded, out lastModified))
+            // Brief 034, decision 4.
+            if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } record
+                || !KohaTitleJson.TryReadDate(record, "creation_date", out dateAdded)
+                || !KohaTitleJson.TryReadTimestamp(record, out lastModified))
             {
                 throw KohaFailures.InvalidAnswer(logger, GetBiblio, status);
             }
@@ -115,19 +118,6 @@ internal sealed class KohaGetTitleAdapter(
 
         using var response = await client.SendAsync(request, cancellationToken);
         return ((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken));
-    }
-
-    /// <summary>
-    /// The <c>creation_date</c> and the <c>timestamp</c> of a JSON object, as <see cref="KohaTitleJson.TryReadDate"/>
-    /// and <see cref="KohaTitleJson.TryReadTimestamp"/> read them (brief 034, decision 4).
-    /// </summary>
-    private static bool TryReadTimes(JsonDocument? answer, out DateOnly? dateAdded, out DateTimeOffset? lastModified)
-    {
-        dateAdded = null;
-        lastModified = null;
-        return answer?.RootElement is { ValueKind: JsonValueKind.Object } biblio
-            && KohaTitleJson.TryReadDate(biblio, "creation_date", out dateAdded)
-            && KohaTitleJson.TryReadTimestamp(biblio, out lastModified);
     }
 
     /// <summary>

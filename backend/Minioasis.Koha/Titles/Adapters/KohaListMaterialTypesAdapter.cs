@@ -39,27 +39,22 @@ internal sealed class KohaListMaterialTypesAdapter(
                 _per_page: EveryEntry,
                 q: null,
                 cancellationToken);
-            return ToResult(itemTypes);
+            var entries = new List<CatalogueValue>();
+            foreach (var itemType in itemTypes)
+            {
+                if (itemType is null || string.IsNullOrEmpty(itemType.Item_type_id))
+                {
+                    throw KohaFailures.InvalidAnswer(logger, Operation, 200);
+                }
+
+                entries.Add(new CatalogueValue(itemType.Item_type_id, itemType.Description));
+            }
+
+            return entries;
         }
         catch (KohaServiceException exception)
         {
             throw KohaFailures.Status(logger, Operation, exception.StatusCode);
         }
-    }
-
-    private List<CatalogueValue> ToResult(IEnumerable<Item_type?> itemTypes)
-    {
-        var entries = new List<CatalogueValue>();
-        foreach (var itemType in itemTypes)
-        {
-            if (itemType is null || string.IsNullOrEmpty(itemType.Item_type_id))
-            {
-                throw KohaFailures.InvalidAnswer(logger, Operation, 200);
-            }
-
-            entries.Add(new CatalogueValue(itemType.Item_type_id, itemType.Description));
-        }
-
-        return entries;
     }
 }

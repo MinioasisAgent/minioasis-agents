@@ -42,28 +42,21 @@ internal sealed class KohaListPatronLoansAdapter(
         using var response = await client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        if (status == 200)
-        {
-            return ReadLoans(answer) ?? throw KohaFailures.InvalidAnswer(logger, Operation, status);
-        }
-
         if (status == 404 && KohaLoanJson.IsNotFound(answer))
         {
             return null;
         }
 
-        throw KohaFailures.Status(logger, Operation, status);
-    }
+        if (status != 200)
+        {
+            throw KohaFailures.Status(logger, Operation, status);
+        }
 
-    /// <summary>
-    /// A JSON array of checkouts, each an object with a readable embedded <c>item</c> and with the fields that
-    /// <see cref="KohaLoanJson.Loan"/> reads. Anything else is an invalid response (<c>null</c>): no loan is left out.
-    /// </summary>
-    private static List<CurrentLoan>? ReadLoans(JsonDocument? answer)
-    {
+        // Each checkout needs a readable embedded item and the fields that KohaLoanJson.Loan reads. Anything else is an
+        // invalid response: no loan is left out.
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } checkouts)
         {
-            return null;
+            throw KohaFailures.InvalidAnswer(logger, Operation, status);
         }
 
         var loans = new List<CurrentLoan>();
@@ -74,7 +67,7 @@ internal sealed class KohaListPatronLoansAdapter(
                 || KohaLoanJson.ReadItem(embedded) is not { } item
                 || KohaLoanJson.Loan(checkout, item) is not { } loan)
             {
-                return null;
+                throw KohaFailures.InvalidAnswer(logger, Operation, status);
             }
 
             loans.Add(loan);

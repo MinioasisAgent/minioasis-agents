@@ -19,7 +19,15 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
         {
             failures.Add($"{KohaOptions.BaseUrlSetting} is missing or blank.");
         }
-        else if (!IsValidBaseUrl(options.BaseUrl))
+        else if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var uri)
+            || !(uri.Scheme == Uri.UriSchemeHttps
+                || (uri.Scheme == Uri.UriSchemeHttp && LoopbackHosts.Contains(uri.Host, StringComparer.Ordinal)))
+            || uri.UserInfo.Length != 0
+            || uri.AbsolutePath != "/"
+            || uri.Query.Length != 0
+            || uri.Fragment.Length != 0
+            || options.BaseUrl.Contains('?', StringComparison.Ordinal)
+            || options.BaseUrl.Contains('#', StringComparison.Ordinal))
         {
             failures.Add(
                 $"{KohaOptions.BaseUrlSetting} must be an absolute https URL without a user name, password, path, " +
@@ -46,18 +54,4 @@ internal sealed class KohaOptionsValidator : IValidateOptions<KohaOptions>
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
-
-    private static bool IsValidBaseUrl(string text) =>
-        Uri.TryCreate(text, UriKind.Absolute, out var uri)
-        && IsAllowedScheme(uri)
-        && uri.UserInfo.Length == 0
-        && uri.AbsolutePath == "/"
-        && uri.Query.Length == 0
-        && uri.Fragment.Length == 0
-        && !text.Contains('?', StringComparison.Ordinal)
-        && !text.Contains('#', StringComparison.Ordinal);
-
-    private static bool IsAllowedScheme(Uri uri) =>
-        uri.Scheme == Uri.UriSchemeHttps
-        || (uri.Scheme == Uri.UriSchemeHttp && LoopbackHosts.Contains(uri.Host, StringComparer.Ordinal));
 }

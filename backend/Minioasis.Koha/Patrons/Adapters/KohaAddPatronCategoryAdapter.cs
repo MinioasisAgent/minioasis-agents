@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
+using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
 using System.Net.Http.Headers;
 using System.Text;
@@ -36,78 +37,53 @@ internal sealed class KohaAddPatronCategoryAdapter(
     private const int Created = 201;
 
     /// <summary>
-    /// Sends <c>POST /patron_categories</c> exactly one time (EX-010). The bearer handler never repeats a request
-    /// other than a GET.
+    /// Sends <c>POST /patron_categories</c> exactly one time (EX-010), with exactly the five fields of brief 004, part 3,
+    /// "What Minioasis sends to Koha", and the deposit (brief 030, rule 1). The bearer handler never repeats a request
+    /// other than a GET. A 201 must be a JSON object whose <c>patron_category_id</c> is the code that was sent,
+    /// compared exactly.
     /// </summary>
     public async Task AddPatronCategoryAsync(
         string code,
         NewPatronType patronType,
         CancellationToken cancellationToken)
     {
+        var body = new JsonObject
+        {
+            ["patron_category_id"] = code,
+            ["name"] = patronType.Name,
+            ["enrolment_fee"] = patronType.EnrolmentFee,
+            ["enrolment_period"] = patronType.MembershipMonths,
+            ["category_type"] = AdultCategoryType,
+            ["no_issues_charge"] = patronType.Deposit,
+        };
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, CategoriesPath))
         {
-            Content = new StringContent(Body(code, patronType).ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using var response = await client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
-        using var answer = await ReadJsonAsync(response, cancellationToken);
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
         if (status != Created)
         {
-            throw KohaFailures.Status(logger, Operation(code), status, KohaErrorCodeLogFilter.Filter(ErrorCodeOf(answer)));
+            var errorCode = answer?.RootElement is { ValueKind: JsonValueKind.Object } error
+                && error.TryGetProperty("error_code", out var value)
+                && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null;
+            throw KohaFailures.Status(logger, Operation(code), status, KohaErrorCodeLogFilter.Filter(errorCode));
         }
 
-        if (!IsCategory(answer, code))
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } category
+            || !category.TryGetProperty("patron_category_id", out var id)
+            || id.ValueKind != JsonValueKind.String
+            || id.GetString() != code)
         {
             throw KohaFailures.InvalidAnswer(logger, Operation(code), status);
         }
     }
-
-    /// <summary>Exactly the five fields of brief 004, part 3, "What Minioasis sends to Koha", and the deposit (brief 030, rule 1).</summary>
-    private static JsonObject Body(string code, NewPatronType patronType) => new()
-    {
-        ["patron_category_id"] = code,
-        ["name"] = patronType.Name,
-        ["enrolment_fee"] = patronType.EnrolmentFee,
-        ["enrolment_period"] = patronType.MembershipMonths,
-        ["category_type"] = AdultCategoryType,
-        ["no_issues_charge"] = patronType.Deposit,
-    };
-
-    /// <summary>
-    /// The body as JSON, or <c>null</c> when it is not JSON. The deadline handler has already buffered it. The bytes
-    /// are read without a charset, so that a charset that .NET does not know cannot fail the read.
-    /// </summary>
-    private static async Task<JsonDocument?> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-        try
-        {
-            return JsonDocument.Parse(body);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// A JSON object whose <c>patron_category_id</c> is the code that was sent, compared exactly.
-    /// </summary>
-    private static bool IsCategory(JsonDocument? answer, string code) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } category
-        && category.TryGetProperty("patron_category_id", out var id)
-        && id.ValueKind == JsonValueKind.String
-        && id.GetString() == code;
-
-    private static string? ErrorCodeOf(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } error
-        && error.TryGetProperty("error_code", out var code)
-        && code.ValueKind == JsonValueKind.String
-            ? code.GetString()
-            : null;
 
     private static string Operation(string code) => $"addCategory for patron type {code}";
 }

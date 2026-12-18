@@ -56,18 +56,13 @@ internal sealed class KohaAddTitleAdapter(
         }
 
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return ReadTitleId(answer) is { } titleId
-            ? titleId
-            : throw KohaFailures.InvalidAnswer(logger, Operation, status);
+        // Koha answers {"id": 42}, and only a positive whole number counts.
+        return answer?.RootElement is { ValueKind: JsonValueKind.Object } root
+            && root.TryGetProperty("id", out var id)
+            && id.ValueKind == JsonValueKind.Number
+            && id.TryGetInt32(out var number)
+            && TitleId.TryCreate(number, out var titleId)
+                ? titleId
+                : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
-
-    /// <summary>The new title's number: Koha answers <c>{"id": 42}</c>, and only a positive whole number counts.</summary>
-    private static TitleId? ReadTitleId(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && root.TryGetProperty("id", out var id)
-        && id.ValueKind == JsonValueKind.Number
-        && id.TryGetInt32(out var number)
-        && TitleId.TryCreate(number, out var titleId)
-            ? titleId
-            : null;
 }

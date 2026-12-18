@@ -29,7 +29,7 @@ internal static class KohaHoldJson
             || !hold.TryGetProperty("priority", out var priority)
             || priority.ValueKind != JsonValueKind.Number
             || !priority.TryGetInt32(out var place)
-            || !TryReadStatus(hold, out var status))
+            || (hold.TryGetProperty("status", out var status) && status.ValueKind is not (JsonValueKind.Null or JsonValueKind.String)))
         {
             return null;
         }
@@ -40,11 +40,33 @@ internal static class KohaHoldJson
             PositiveNumber(hold, "biblio_id"),
             Embedded(hold, "biblio") is { } biblio ? TextOrNull(biblio, "title") : null,
             reservedOn,
-            status,
+            status.ValueKind == JsonValueKind.String ? status.GetString() : null,
             place,
             PositiveNumber(hold, "item_id"),
             Embedded(hold, "item") is { } item ? TextOrNull(item, "external_id") : null,
             Date(hold, "expiration_date"));
+    }
+
+    /// <summary>A JSON array of holds that <see cref="ReadHold"/> can read; anything else is <c>null</c>.</summary>
+    public static List<StoredReservation>? ReadHolds(JsonDocument? answer)
+    {
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } holds)
+        {
+            return null;
+        }
+
+        var reservations = new List<StoredReservation>();
+        foreach (var hold in holds.EnumerateArray())
+        {
+            if (ReadHold(hold) is not { } reservation)
+            {
+                return null;
+            }
+
+            reservations.Add(reservation);
+        }
+
+        return reservations;
     }
 
     /// <summary>The hold's positive <c>hold_id</c>, or <c>null</c>.</summary>
@@ -79,22 +101,4 @@ internal static class KohaHoldJson
         && value.GetString() is { Length: > 0 } text
             ? text
             : null;
-
-    /// <summary>The <c>status</c> is <c>null</c>, missing, or a string. Any other value cannot be read.</summary>
-    private static bool TryReadStatus(JsonElement properties, out string? status)
-    {
-        status = null;
-        if (!properties.TryGetProperty("status", out var value) || value.ValueKind == JsonValueKind.Null)
-        {
-            return true;
-        }
-
-        if (value.ValueKind != JsonValueKind.String)
-        {
-            return false;
-        }
-
-        status = value.GetString();
-        return true;
-    }
 }

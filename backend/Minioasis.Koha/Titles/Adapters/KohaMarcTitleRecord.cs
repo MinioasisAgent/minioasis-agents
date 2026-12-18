@@ -134,7 +134,17 @@ internal static class KohaMarcTitleRecord
                     SetLanguages(fields, place, title.LanguageIds);
                     continue;
                 case TagsTag:
-                    SetTags(fields, place, title.TagIds);
+                    // Every 690 field is removed, and one is added for each tag, in order (brief 032, rule 4).
+                    foreach (var wrapper in fields.OfType<JsonObject>().Where(wrapper => wrapper.ContainsKey(place.Tag)).ToList())
+                    {
+                        fields.Remove(wrapper);
+                    }
+
+                    foreach (var tagId in title.TagIds)
+                    {
+                        InsertField(fields, place, [('a', tagId)]);
+                    }
+
                     continue;
             }
 
@@ -368,23 +378,6 @@ internal static class KohaMarcTitleRecord
         if (subfields.Count == 0 && fields.OfType<JsonObject>().FirstOrDefault(wrapper => ReferenceEquals(wrapper[place.Tag], holder)) is { } emptied)
         {
             fields.Remove(emptied);
-        }
-    }
-
-    /// <summary>
-    /// Removes every <c>690</c> field and adds one for each tag, in order, placed in the order of the tags (brief 032,
-    /// rule 4).
-    /// </summary>
-    private static void SetTags(JsonArray fields, FieldPlace place, IReadOnlyList<string> tagIds)
-    {
-        foreach (var wrapper in fields.OfType<JsonObject>().Where(wrapper => wrapper.ContainsKey(place.Tag)).ToList())
-        {
-            fields.Remove(wrapper);
-        }
-
-        foreach (var tagId in tagIds)
-        {
-            InsertField(fields, place, [('a', tagId)]);
         }
     }
 

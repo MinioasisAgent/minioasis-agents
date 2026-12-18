@@ -41,7 +41,28 @@ internal sealed class KohaSearchTitlesAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        return ReadAsync(search.MatchesEveryTitle ? null : Query(search), page, cancellationToken);
+        if (search.MatchesEveryTitle)
+        {
+            return ReadAsync(query: null, page, cancellationToken);
+        }
+
+        // Brief 010, part 3, rule 1: every word must be contained in the title, the author, or the ISBN, and each word
+        // may be found in a different one of them. The ISBN is compared with the word without its hyphens.
+        var words = new JsonArray();
+        foreach (var word in search.Words)
+        {
+            words.Add(new JsonObject
+            {
+                ["-or"] = new JsonArray
+                {
+                    new JsonObject { ["title"] = KohaQuery.Contains(word.Text) },
+                    new JsonObject { ["author"] = KohaQuery.Contains(word.Text) },
+                    new JsonObject { ["isbn"] = KohaQuery.Contains(word.IsbnText) },
+                },
+            });
+        }
+
+        return ReadAsync(new JsonObject { ["-and"] = words }, page, cancellationToken);
     }
 
     /// <summary>
@@ -54,7 +75,40 @@ internal sealed class KohaSearchTitlesAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        var found = await ReadAsync(new JsonObject { ["-and"] = Conditions(search) }, page, cancellationToken);
+        // The conditions of brief 025, part 3, rules 1, 2, and 6, one for each filled field and one for each word of a
+        // text field, all of which a title must meet. The conditions on items. apply to one and the same copy. The
+        // columns of the title are written without me., because Koha answers 500 to me.publisher and me.item_type when
+        // the items are embedded (test Koha, 26.11, 2026-12-11).
+        var conditions = new JsonArray();
+        foreach (var text in search.Texts)
+        {
+            foreach (var word in text.Words)
+            {
+                conditions.Add(new JsonObject { [Column(text.Field)] = KohaQuery.Contains(word) });
+            }
+        }
+
+        foreach (var list in search.ListEntries)
+        {
+            conditions.Add(ListCondition(list));
+        }
+
+        if (search.MaterialTypeId is { } materialTypeId)
+        {
+            conditions.Add(new JsonObject { ["item_type"] = materialTypeId });
+        }
+
+        if (search.DateAdded.IsFilled)
+        {
+            conditions.Add(new JsonObject { ["creation_date"] = KohaQuery.Between(search.DateAdded) });
+        }
+
+        if (search.CopyStatus is { } copyStatus)
+        {
+            conditions.Add(Status(copyStatus));
+        }
+
+        var found = await ReadAsync(new JsonObject { ["-and"] = conditions }, page, cancellationToken);
         if (!search.HasCopyConditions || found.Count == 0)
         {
             return found;
@@ -87,50 +141,38 @@ internal sealed class KohaSearchTitlesAdapter(
             throw KohaFailures.Status(logger, Operation, status);
         }
 
+        // A JSON array of objects, each with a positive biblio_id and an array items of objects. title, author, isbn,
+        // and item_type are each a string, null, or missing; an empty string is read as null. Each item's checkouts are
+        // read as KohaTitleJson.TryReadCheckouts reads them (brief 027, rules 2 and 4). Any other answer is invalid.
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return ReadTitles(answer) is { } titles
-            ? titles
-            : throw KohaFailures.InvalidAnswer(logger, Operation, status);
-    }
-
-    /// <summary>
-    /// The conditions of brief 025, part 3, rules 1, 2, and 6, one for each filled field and one for each word of a text
-    /// field, all of which a title must meet. The conditions on <c>items.</c> apply to one and the same copy. The
-    /// columns of the title are written without <c>me.</c>, because Koha answers 500 to <c>me.publisher</c> and
-    /// <c>me.item_type</c> when the items are embedded (test Koha, 26.11, 2026-12-11).
-    /// </summary>
-    private static JsonArray Conditions(TitleAdvancedSearch search)
-    {
-        var conditions = new JsonArray();
-        foreach (var text in search.Texts)
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } biblios)
         {
-            foreach (var word in text.Words)
+            throw KohaFailures.InvalidAnswer(logger, Operation, status);
+        }
+
+        var titles = new List<FoundTitle>();
+        foreach (var biblio in biblios.EnumerateArray())
+        {
+            if (biblio.ValueKind != JsonValueKind.Object
+                || !biblio.TryGetProperty("biblio_id", out var biblioId)
+                || biblioId.ValueKind != JsonValueKind.Number
+                || !biblioId.TryGetInt32(out var number)
+                || !TitleId.TryCreate(number, out var titleId)
+                || !biblio.TryGetProperty(Items, out var items)
+                || ReadCheckouts(items) is not { } copies
+                || !TryOptionalText(biblio, "title", out var title)
+                || !TryOptionalText(biblio, "author", out var author)
+                || !TryOptionalText(biblio, "isbn", out var isbn)
+                || !TryOptionalText(biblio, "item_type", out var materialTypeCode)
+                || !KohaTitleJson.TryReadTimestamp(biblio, out var lastModified))
             {
-                conditions.Add(new JsonObject { [Column(text.Field)] = KohaQuery.Contains(word) });
+                throw KohaFailures.InvalidAnswer(logger, Operation, status);
             }
+
+            titles.Add(new FoundTitle(titleId, title, author, isbn, materialTypeCode, copies, lastModified));
         }
 
-        foreach (var list in search.ListEntries)
-        {
-            conditions.Add(ListCondition(list));
-        }
-
-        if (search.MaterialTypeId is { } materialTypeId)
-        {
-            conditions.Add(new JsonObject { ["item_type"] = materialTypeId });
-        }
-
-        if (search.DateAdded.IsFilled)
-        {
-            conditions.Add(new JsonObject { ["creation_date"] = KohaQuery.Between(search.DateAdded) });
-        }
-
-        if (search.CopyStatus is { } copyStatus)
-        {
-            conditions.Add(Status(copyStatus));
-        }
-
-        return conditions;
+        return titles;
     }
 
     /// <summary>The column of Koha's title or of its item that a text field searches.</summary>
@@ -185,68 +227,6 @@ internal sealed class KohaSearchTitlesAdapter(
         CopyStatusFilter.NotForLoan => new JsonObject { ["items.not_for_loan_status"] = new JsonObject { ["!="] = 0 } },
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, "An unknown copy status."),
     };
-
-    /// <summary>
-    /// The query of brief 010, part 3, rule 1: every word must be contained in the title, the author, or the ISBN, and
-    /// each word may be found in a different one of them. The ISBN is compared with the word without its hyphens.
-    /// </summary>
-    private static JsonObject Query(TitleSearch search)
-    {
-        var words = new JsonArray();
-        foreach (var word in search.Words)
-        {
-            words.Add(new JsonObject
-            {
-                ["-or"] = new JsonArray
-                {
-                    new JsonObject { ["title"] = KohaQuery.Contains(word.Text) },
-                    new JsonObject { ["author"] = KohaQuery.Contains(word.Text) },
-                    new JsonObject { ["isbn"] = KohaQuery.Contains(word.IsbnText) },
-                },
-            });
-        }
-
-        return new JsonObject { ["-and"] = words };
-    }
-
-    /// <summary>
-    /// A JSON array of objects, each with a positive <c>biblio_id</c> and an array <c>items</c> of objects. <c>title</c>,
-    /// <c>author</c>, <c>isbn</c>, and <c>item_type</c> are each a string, <c>null</c>, or missing; an empty string is
-    /// read as <c>null</c>. <c>timestamp</c> is read as <see cref="KohaTitleJson.TryReadTimestamp"/> reads it, and each
-    /// item's checkouts as <see cref="KohaTitleJson.TryReadCheckouts"/> reads them (brief 027, rules 2 and 4). Any other
-    /// answer, or a string that cannot be read as text, is an invalid response (<c>null</c>).
-    /// </summary>
-    private static List<FoundTitle>? ReadTitles(JsonDocument? answer)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } biblios)
-        {
-            return null;
-        }
-
-        var titles = new List<FoundTitle>();
-        foreach (var biblio in biblios.EnumerateArray())
-        {
-            if (biblio.ValueKind != JsonValueKind.Object
-                || !biblio.TryGetProperty("biblio_id", out var biblioId)
-                || biblioId.ValueKind != JsonValueKind.Number
-                || !biblioId.TryGetInt32(out var number)
-                || !TitleId.TryCreate(number, out var titleId)
-                || !biblio.TryGetProperty(Items, out var items)
-                || ReadCheckouts(items) is not { } copies
-                || !TryOptionalText(biblio, "title", out var title)
-                || !TryOptionalText(biblio, "author", out var author)
-                || !TryOptionalText(biblio, "isbn", out var isbn)
-                || !TryOptionalText(biblio, "item_type", out var materialTypeCode)
-                || !KohaTitleJson.TryReadTimestamp(biblio, out var lastModified))
-            {
-                return null;
-            }
-
-            titles.Add(new FoundTitle(titleId, title, author, isbn, materialTypeCode, copies, lastModified));
-        }
-
-        return titles;
-    }
 
     /// <summary>The checkouts of each embedded item, or <c>null</c> when the items are not an array of valid items.</summary>
     private static List<CheckoutSummary>? ReadCheckouts(JsonElement items)
