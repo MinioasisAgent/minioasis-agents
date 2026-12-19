@@ -62,7 +62,9 @@ export function createSignInRecovery({
   const listeners = new Set<() => void>();
 
   function show(next: SignInNotice | null): void {
-    notice = next;
+    // Each 401 is a new notice, even with the same text, so that a notice
+    // that staff closed shows again (brief 040, part 2, step 5).
+    notice = next === null ? null : { ...next };
     for (const listener of listeners) {
       listener();
     }
