@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-17
+- **Last Updated:** 2026-12-19
 
 # Roadmap
 
@@ -49,6 +49,7 @@ The order below is a proposal. The maintainer decides it.
 | 036 | Reconciliation of late fines and suspension | `docs/briefs/036-reconcile-late-fines-and-suspension.md` | Rejected on 2026-12-15 and replaced by brief 037. The maintainer's decision of 2026-12-15. A patron is suspended when what they owe, together with the estimate for their late books not yet returned, reaches the deposit, so that a patron who keeps books long past their due date cannot borrow more. |
 | 037 | Nightly fines from Koha | `docs/briefs/037-nightly-fines.md` | The maintainer's decision of 2026-12-15. Koha's nightly job updates every late book's fine at 00:05, so that "Owes" includes books still at home and a patron is suspended on them. Minioasis stops calculating fines. It replaces brief 036, which is rejected. Built on 2026-12-15. |
 | 038 | Telegram bot for patrons | `docs/briefs/038-telegram-bot.md` | The maintainer's request of 2026-12-17. A rewrite of the old system's Telegram bot in C#, as a temporary stand-in for a public website: patrons see and renew their loans, see and place reservations, search the catalogue, and receive daily reminders. The chat links are kept in one SQLite file, not in Koha. Built on 2026-12-17. |
+| 039 | Mark a book on loan lost | `docs/briefs/039-mark-a-loan-lost.md` | The maintainer's request of 2026-12-19. Staff mark a book on loan lost when the patron admits losing it, or when it comes back damaged beyond repair. The loan ends, and the patron owes the late fine plus a set multiple of the copy's price. The cover box on the title's page gets the portrait's size. |
 
 ## Ideas not yet scheduled
 
@@ -58,7 +59,7 @@ The maintainer orders these. None is approved.
 - **"Renew all" names the books it did not try** (known limitation of brief 021). When "Renew all" stops after a failure, an expired membership, or a patron that Koha no longer holds, the page lists only the books it tried and counts the rest in "Renewed {k} of {N} books.". Naming the untried books needs a wording for them, which is a change to the brief.
 - **Renew and delete a member, and renewal fees.** Deferred from brief 003. Finding a member is brief 006, editing a member is brief 009, and showing, paying, and waiving what a patron owes is brief 022.
 - **Mark a copy damaged or withdrawn** (deferred from briefs 027 and 031). Brief 031 marks a copy lost and found. Damaged and withdrawn are not planned.
-- **Report a lost book, and charges that staff type by hand** (deferred from brief 022). Reporting a loss charges the book's replacement price; both are later briefs, the maintainer's choice of 2026-12-11.
+- **Charges that staff type by hand** (deferred from brief 022). Reporting a lost book is brief 039.
 - **The one-minute wait after a failed payment or waiver ends when staff leave the page** (known limitation of brief 022). The page hides "Pay" and "Waive" for one minute after a failure, but a reload of the page, or leaving it and coming back, shows them again at once. Keeping the wait across pages needs it stored in the browser.
 - **Part payments** (deferred from brief 022). The maintainer chose on 2026-12-11 that staff take only the whole amount owed.
 - **Stable identification of member data.** The maintainer decided on 2026-12-09 that Minioasis identifies every piece of data that belongs to a member by Koha's patron number, and never by the member's IC. This includes the member's portrait, which `Minioasis.Files` stores. The reason is that the IC is personal data that staff can change (brief 009, edit a member), so it must not name anything that is stored. The consequence is that a change of IC never requires renaming a stored file or updating a reference in another system.
