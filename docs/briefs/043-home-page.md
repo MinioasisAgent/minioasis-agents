@@ -1,7 +1,7 @@
 - **Access:** Level 1
 - **Last Updated:** 2026-12-19
 
-# 042 — The home page
+# 043 — The home page
 
 - **Status:** draft
 - **Size:** normal. The page returns books, which writes to Koha, so it is not small. It is not risky, because the page adds no new write: the return is brief 008's, unchanged, and the only other write is brief 029's switch of a booked patron type, which every read of a patron already makes.
