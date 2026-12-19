@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   emptyForm,
   formListsState,
@@ -25,7 +24,7 @@ export const addPatronKind: PatronFormKind = {
   sendingLine: "Adding the patron…",
   // Brief 003, part 2, step 7, as brief 006, part 2, step 9, changed it.
   afterServerFailure:
-    "The patron may have been added. Before you choose Add patron again, search for the IC in Patrons. If the patron is listed, the add worked: do not add again, and tell the maintainer to check the enrolment fee. If not, choose Add patron again.",
+    "The patron may have been added. Before you choose Add patron again, search for the IC in Patrons. If the patron is listed, the add worked: do not add again, and check the enrolment fee on the patron's Fines tab. If not, choose Add patron again.",
   showsEnrolmentFee: true,
 };
 
@@ -86,12 +85,7 @@ export function AddPatronContent({
   return (
     <>
       {lists?.kind === "failed" && (
-        <div className="flex flex-col items-start gap-4">
-          <FailureAlert failure={lists.failure} />
-          <Button variant="outline" onClick={onTryAgain}>
-            Try again
-          </Button>
-        </div>
+        <LoadFailure failure={lists.failure} onTryAgain={onTryAgain} />
       )}
       <AddPatronForm patronTypes={ready?.patronTypes ?? []} />
     </>

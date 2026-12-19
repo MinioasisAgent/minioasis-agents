@@ -116,7 +116,7 @@ public sealed class PatronSearchTestKohaChecks
             .SearchPatronsAsync(search, [staffTypeCode], PatronOrder.ByName, Page(1, 1), TestContext.Current.CancellationToken)
             .WaitAsync(CheckLimit, TestContext.Current.CancellationToken);
         Assert.Equal(2, firstOnly.Total);
-        Assert.Equal(meiLing.ToString(CultureInfo.InvariantCulture), Assert.Single(firstOnly.Patrons!).Id);
+        Assert.Equal(meiLing.ToString(CultureInfo.InvariantCulture), Assert.Single(firstOnly.Entries).Id);
 
         // Rule 3: no patron of a category of the type Staff, the service account included, is found by its card
         // number or its last name.
@@ -238,7 +238,7 @@ public sealed class PatronSearchTestKohaChecks
 
     private static async Task<PatronSearchResponse> SearchAsync(TestKohaHost host, string text, int page = 1, int pageSize = 50)
     {
-        var result = await host.Resolve<ISearchPatronsUseCase>()
+        var result = await host.Resolve<SearchPatronsUseCase>()
             .ExecuteAsync(new SearchPatronsRequest(text, page, pageSize), TestContext.Current.CancellationToken)
             .WaitAsync(CheckLimit, TestContext.Current.CancellationToken);
         Assert.True(result.IsSuccess, $"Expected a result, got {result.Error?.Definition.Code}.");

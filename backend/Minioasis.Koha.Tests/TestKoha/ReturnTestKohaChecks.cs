@@ -150,14 +150,14 @@ public sealed class ReturnTestKohaChecks
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
     private static Task<ApplicationResult<BookReturnResponse>> ReturnAsync(TestKohaHost host, string barcode) =>
-        host.Resolve<IReturnBookUseCase>()
+        host.Resolve<ReturnBookUseCase>()
             .ExecuteAsync(new ReturnBookRequest(barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static async Task<RecentReturnsResponse> ListAsync(TestKohaHost host, int page = 1, int pageSize = 20)
     {
         var request = new ListRecentReturnsRequest(page.ToString(CultureInfo.InvariantCulture), pageSize.ToString(CultureInfo.InvariantCulture));
-        var result = await host.Resolve<IListRecentReturnsUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var result = await host.Resolve<ListRecentReturnsUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the returns, got {result.Error?.Definition.Code}.");
         return result.Value;
     }

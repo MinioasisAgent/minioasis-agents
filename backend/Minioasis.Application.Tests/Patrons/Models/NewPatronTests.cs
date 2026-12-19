@@ -1,20 +1,17 @@
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.Models;
 
 /// <summary>
-/// The rules of brief 003, part 3, for the fields of an add request: behaviors 4, 5, and 6. "A number" is a field of
-/// the wrong JSON type, which Api reports as <see cref="SubmittedField.WrongType"/>.
+/// The rules of brief 003, part 3, for the fields of an add request: behaviors 4, 5, and 6.
 /// </summary>
 public sealed class NewPatronTests
 {
     private const string Absent = "absent";
-    private const string Wrong = "wrong type";
     private const string Text = "text";
 
     private static readonly Dictionary<string, string> CodeOf = new()
@@ -64,7 +61,6 @@ public sealed class NewPatronTests
         foreach (var (field, maximum) in RequiredTextMaximum)
         {
             data.Add(field, Absent, null);
-            data.Add(field, Wrong, null);
             data.Add(field, Text, "");
             data.Add(field, Text, "   ");
             data.Add(field, Text, new string('A', maximum + 1));
@@ -72,12 +68,10 @@ public sealed class NewPatronTests
 
         foreach (var (field, maximum) in OptionalTextMaximum)
         {
-            data.Add(field, Wrong, null);
             data.Add(field, Text, LongValue(field, maximum + 1));
         }
 
         data.Add(nameof(AddPatronRequest.Gender), Absent, null);
-        data.Add(nameof(AddPatronRequest.Gender), Wrong, null);
         data.Add(nameof(AddPatronRequest.Gender), Text, "");
         data.Add(nameof(AddPatronRequest.Gender), Text, "   ");
 
@@ -148,7 +142,7 @@ public sealed class NewPatronTests
     {
         var value = LongValue(field, OptionalTextMaximum[field]);
 
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(field, SubmittedField.Of(value)), out var patron, out _));
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(field, value), out var patron, out _));
         Assert.Equal(value, OptionalValue(patron, field));
     }
 
@@ -158,9 +152,9 @@ public sealed class NewPatronTests
     [MemberData(nameof(RequiredTextFields))]
     public void Behavior_04_accepts_a_required_text_field_of_1_character_and_of_its_maximum_length(string field)
     {
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(field, SubmittedField.Of("A")), out _, out _));
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(field, "A"), out _, out _));
         Assert.True(NewPatron.TryCreate(
-            PatronRequests.With(field, SubmittedField.Of(new string('A', RequiredTextMaximum[field]))),
+            PatronRequests.With(field, new string('A', RequiredTextMaximum[field])),
             out _,
             out _));
     }
@@ -172,17 +166,10 @@ public sealed class NewPatronTests
 
         Assert.Equal(256, surrogatePairs.Length);
         Assert.False(NewPatron.TryCreate(
-            PatronRequests.With(nameof(AddPatronRequest.FirstName), SubmittedField.Of(surrogatePairs)),
+            PatronRequests.With(nameof(AddPatronRequest.FirstName), surrogatePairs),
             out _,
             out var error));
         Assert.Same(PatronErrorDefinitions.InvalidFirstName, error);
-    }
-
-    [Fact]
-    public void Behavior_04_refuses_a_malformed_body_as_an_invalid_request()
-    {
-        Assert.False(NewPatron.TryCreate(AddPatronRequest.Malformed, out _, out var error));
-        Assert.Same(PatronErrorDefinitions.InvalidRequest, error);
     }
 
     [Fact]
@@ -220,7 +207,7 @@ public sealed class NewPatronTests
     [InlineData("female", PatronGender.Female)]
     public void Behavior_04_accepts_the_gender_male_or_female(string text, PatronGender expected)
     {
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Gender), SubmittedField.Of(text)), out var patron, out _));
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Gender), text), out var patron, out _));
         Assert.Equal(expected, patron.Details.Gender);
     }
 
@@ -229,7 +216,7 @@ public sealed class NewPatronTests
     [InlineData("first.last+tag@example.co.uk")]
     public void Behavior_04_accepts_an_email_with_one_at_sign_inside(string email)
     {
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Email), SubmittedField.Of(email)), out var patron, out _));
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Email), email), out var patron, out _));
         Assert.Equal(email, patron.Details.Email);
     }
 
@@ -238,7 +225,7 @@ public sealed class NewPatronTests
     {
         const string note = "R&D, 50% \"off\"; call 5-6pm\nsecond line";
 
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Note), SubmittedField.Of(note)), out var patron, out _));
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Note), note), out var patron, out _));
         Assert.Equal(note, patron.Details.Note);
     }
 
@@ -247,9 +234,9 @@ public sealed class NewPatronTests
     {
         var request = PatronRequests.Valid() with
         {
-            Note = SubmittedField.Of("<b>"),
-            Gender = SubmittedField.Of("x"),
-            Mobile = SubmittedField.Absent,
+            Note = "<b>",
+            Gender = "x",
+            Mobile = null,
         };
 
         Assert.False(NewPatron.TryCreate(request, out _, out var error));
@@ -278,22 +265,11 @@ public sealed class NewPatronTests
     [MemberData(nameof(EarlierAndLaterFields))]
     public void Behavior_05_checks_the_fields_in_the_order_of_the_table(string earlier, string later)
     {
-        var request = PatronRequests.With(PatronRequests.With(earlier, SubmittedField.WrongType), later, SubmittedField.WrongType);
+        var invalid = new string('x', 1001);
+        var request = PatronRequests.With(PatronRequests.With(earlier, invalid), later, invalid);
 
         Assert.False(NewPatron.TryCreate(request, out _, out var error));
         Assert.Equal(CodeOf[earlier], error.Code);
-    }
-
-    [Fact]
-    public void Behavior_05_checks_the_body_before_every_field()
-    {
-        var request = AddPatronRequest.Malformed with
-        {
-            FirstName = SubmittedField.WrongType
-        };
-
-        Assert.False(NewPatron.TryCreate(request, out _, out var error));
-        Assert.Same(PatronErrorDefinitions.InvalidRequest, error);
     }
 
     [Fact]
@@ -301,19 +277,19 @@ public sealed class NewPatronTests
     {
         var request = PatronRequests.Valid() with
         {
-            FirstName = SubmittedField.Of("  Mei Ling  "),
-            LastName = SubmittedField.Of("\tTan\n"),
-            ChineseName = SubmittedField.Of("　陈美玲　"),
-            PatronTypeId = SubmittedField.Of(" M3 "),
-            Mobile = SubmittedField.Of(" 012 "),
-            Email = SubmittedField.Of(" a@b.c "),
-            AddressLine1 = SubmittedField.Of(" 1 "),
-            AddressLine2 = SubmittedField.Of(" 2 "),
-            City = SubmittedField.Of(" C "),
-            State = SubmittedField.Of(" S "),
-            Postcode = SubmittedField.Of(" 5 "),
-            Country = SubmittedField.Of(" M "),
-            Note = SubmittedField.Of(" N "),
+            FirstName = "  Mei Ling  ",
+            LastName = "\tTan\n",
+            ChineseName = "　陈美玲　",
+            PatronTypeId = " M3 ",
+            Mobile = " 012 ",
+            Email = " a@b.c ",
+            AddressLine1 = " 1 ",
+            AddressLine2 = " 2 ",
+            City = " C ",
+            State = " S ",
+            Postcode = " 5 ",
+            Country = " M ",
+            Note = " N ",
         };
 
         Assert.True(NewPatron.TryCreate(request, out var patron, out _));
@@ -331,7 +307,7 @@ public sealed class NewPatronTests
     [Fact]
     public void Behavior_06_checks_the_length_after_the_white_space_is_removed()
     {
-        var request = PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), SubmittedField.Of("  " + new string('A', 10) + "  "));
+        var request = PatronRequests.With(nameof(AddPatronRequest.PatronTypeId), "  " + new string('A', 10) + "  ");
 
         Assert.True(NewPatron.TryCreate(request, out var patron, out _));
         Assert.Equal(new string('A', 10), patron.PatronTypeId);
@@ -344,7 +320,7 @@ public sealed class NewPatronTests
     [InlineData("--x--", "X")]
     public void Behavior_06_normalizes_the_ic(string text, string expected)
     {
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), SubmittedField.Of(text)), out var patron, out _));
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), text), out var patron, out _));
         Assert.Equal(expected, patron.Details.Ic);
     }
 
@@ -353,15 +329,14 @@ public sealed class NewPatronTests
     {
         var thirtyTwo = string.Join("-", Enumerable.Repeat("ABCD", 8));
 
-        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), SubmittedField.Of(thirtyTwo)), out var patron, out _));
+        Assert.True(NewPatron.TryCreate(PatronRequests.With(nameof(AddPatronRequest.Ic), thirtyTwo), out var patron, out _));
         Assert.Equal(32, patron.Details.Ic.Length);
     }
 
-    private static SubmittedField Field(string kind, string? text) => kind switch
+    private static string? Field(string kind, string? text) => kind switch
     {
-        Absent => SubmittedField.Absent,
-        Wrong => SubmittedField.WrongType,
-        _ => SubmittedField.Of(text!),
+        Absent => null,
+        _ => text!,
     };
 
     /// <summary>A valid value of the given length: for the email, one with an @ inside.</summary>

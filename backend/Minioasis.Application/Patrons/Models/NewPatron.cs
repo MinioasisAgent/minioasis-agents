@@ -35,7 +35,6 @@ public sealed class NewPatron
         [NotNullWhen(true)] out NewPatron? patron,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
-        ArgumentNullException.ThrowIfNull(request);
         error = PatronDetails.Check(request, withPatronType: true, out var details, out var patronTypeId);
         patron = details is null ? null : new NewPatron(details, patronTypeId);
         return error is null;

@@ -1,11 +1,11 @@
-using Minioasis.Application.Covers.Abstractions;
 using Minioasis.Application.Covers.Errors;
-using Minioasis.Application.Covers.Models;
-using Minioasis.Application.Covers.Outcomes;
 using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.Responses;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Files;
+using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Models;
 
 namespace Minioasis.Application.Covers.UseCases;
@@ -18,26 +18,21 @@ namespace Minioasis.Application.Covers.UseCases;
 /// deleted first, then the thumbnail. If the second call fails, sending the request again completes the change
 /// (rule 6).
 /// </remarks>
-internal sealed class DeleteTitleCoverUseCase(ICoverStorageGateway gateway) : IDeleteTitleCoverUseCase
+public sealed class DeleteTitleCoverUseCase(IImageStorageGateway<TitleId> gateway) : IUseCase<DeleteTitleCoverRequest, TitleCoverChangedResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "covers.delete";
-
     public async Task<ApplicationResult<TitleCoverChangedResponse>> ExecuteAsync(
         DeleteTitleCoverRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(CoverErrorDefinitions.InvalidIdentifier);
         }
 
-        foreach (var size in new[] { CoverSize.Standard, CoverSize.Thumbnail })
+        foreach (var size in new[] { ImageSize.Standard, ImageSize.Thumbnail })
         {
             var outcome = await gateway.DeleteAsync(titleId, size, cancellationToken);
-            if (outcome != CoverWriteOutcome.Succeeded)
+            if (outcome != FileWriteOutcome.Succeeded)
             {
                 return Failure(CoverFailures.For(outcome));
             }
@@ -48,5 +43,5 @@ internal sealed class DeleteTitleCoverUseCase(ICoverStorageGateway gateway) : ID
 
     private static ApplicationResult<TitleCoverChangedResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleCoverChangedResponse>.Failure(
-            new ApplicationError(definition, Operation, CoverFailures.NoMetadata));
+            new ApplicationError(definition, CoverFailures.NoMetadata));
 }

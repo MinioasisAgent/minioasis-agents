@@ -3,11 +3,11 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Errors;
 using Minioasis.Application.Reservations.Models;
-using Minioasis.Application.Reservations.Outcomes;
 using Minioasis.Application.Reservations.Requests;
 using Minioasis.Application.Reservations.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Reservations.UseCases;
 
@@ -19,16 +19,14 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// and only one of them is cancelled. A reservation whose book is ready for pickup, or is being set aside, is not
 /// cancelled (decision 4). The gateway then makes the one write, which is never repeated (part 5; EX-010).
 /// </remarks>
-internal sealed class CancelReservationUseCase(
+public sealed class CancelReservationUseCase(
     IListPatronReservationsGateway patronReservations,
-    ICancelReservationGateway cancellations) : ICancelReservationUseCase
+    ICancelReservationGateway cancellations) : IUseCase<CancelReservationRequest, ReservationCancelledResponse>
 {
     public async Task<ApplicationResult<ReservationCancelledResponse>> ExecuteAsync(
         CancelReservationRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -40,19 +38,12 @@ internal sealed class CancelReservationUseCase(
         }
 
         var current = await patronReservations.ListPatronReservationsAsync(patronId, cancellationToken);
-        if (!current.IsListed)
+        if (current is null)
         {
-            return current.Outcome switch
-            {
-                ListPatronReservationsOutcome.PatronNotFound => Failure(PatronErrorDefinitions.NotFound, ReservationRules.PatronMetadata(patronId)),
-                ListPatronReservationsOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-                ListPatronReservationsOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-                ListPatronReservationsOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {current.Outcome}."),
-            };
+            return Failure(PatronErrorDefinitions.NotFound, ReservationRules.PatronMetadata(patronId));
         }
 
-        var reservation = current.Reservations.FirstOrDefault(
+        var reservation = current.FirstOrDefault(
             candidate => candidate.Id == reservationId && candidate.PatronId == patronId);
         if (reservation is null)
         {
@@ -64,17 +55,9 @@ internal sealed class CancelReservationUseCase(
             return Failure(ReservationErrorDefinitions.ReadyForPickup);
         }
 
-        var cancelled = await cancellations.CancelReservationAsync(reservationId, cancellationToken);
-        return cancelled switch
-        {
-            CancelReservationOutcome.Cancelled => ApplicationResult<ReservationCancelledResponse>.Success(
-                new ReservationCancelledResponse(reservationId.ToString())),
-            CancelReservationOutcome.NotFound => Failure(ReservationErrorDefinitions.NotFound),
-            CancelReservationOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-            CancelReservationOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-            CancelReservationOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {cancelled}."),
-        };
+        return await cancellations.CancelReservationAsync(reservationId, cancellationToken)
+            ? ApplicationResult<ReservationCancelledResponse>.Success(new ReservationCancelledResponse(reservationId.ToString()))
+            : Failure(ReservationErrorDefinitions.NotFound);
     }
 
     private static ApplicationResult<ReservationCancelledResponse> Failure(ApplicationErrorDefinition definition) =>
@@ -83,5 +66,5 @@ internal sealed class CancelReservationUseCase(
     private static ApplicationResult<ReservationCancelledResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<ReservationCancelledResponse>.Failure(new ApplicationError(definition, ReservationOperationNames.Cancel, metadata));
+        ApplicationResult<ReservationCancelledResponse>.Failure(new ApplicationError(definition, metadata));
 }

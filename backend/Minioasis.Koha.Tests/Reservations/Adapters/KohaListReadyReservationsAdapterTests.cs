@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Reservations.Abstractions;
-using Minioasis.Application.Reservations.Results;
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -51,15 +51,14 @@ public sealed class KohaListReadyReservationsAdapterTests
 
         var result = await ListAsync(host, 1, 20);
 
-        Assert.True(result.IsListed);
         Assert.Equal(57, result.Total);
-        var first = result.Reservations[0];
+        var first = result.Entries[0];
         Assert.Equal(
             (37, (int?)977, "The Little Prince", "MO-0001", (DateOnly?)new DateOnly(2026, 12, 11), (DateOnly?)new DateOnly(2026, 12, 15)),
             (first.Id.Value, first.TitleId, first.Title, first.Barcode, first.ReadySince, first.LastDay));
         Assert.Equal((42, "1043", "Mei Ling", "Tan", "012-3456789"),
             (first.Patron!.Id.Value, first.Patron.CardNumber, first.Patron.FirstName, first.Patron.LastName, first.Patron.Mobile));
-        var second = result.Reservations[1];
+        var second = result.Entries[1];
         Assert.Equal((38, (int?)null, (string?)null, (string?)null), (second.Id.Value, second.TitleId, second.Title, second.Barcode));
         Assert.Null(second.Patron);
         Assert.Null(second.ReadySince);
@@ -73,9 +72,9 @@ public sealed class KohaListReadyReservationsAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => Page(total, Hold(37, status: "W", priority: 0))));
 
-        var result = await ListAsync(host, 1, 20);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, 1, 20));
 
-        Assert.Equal(ListOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Fact]
@@ -85,30 +84,21 @@ public sealed class KohaListReadyReservationsAdapterTests
         hold.Remove("hold_id");
         using var host = new KohaTestHost(api: Answer(() => Page("1", hold)));
 
-        Assert.Equal(ListOutcome.InvalidResponse, (await ListAsync(host, 1, 20)).Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, (await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, 1, 20))).Failure);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, ListOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, ListOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, ListOutcome.InvalidResponse)]
-    public async Task Rule_023_9_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, ListOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Rule_023_9_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
 
-        var result = await ListAsync(host, 1, 20);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ListAsync(host, 1, 20));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
-    }
-
-    [Fact]
-    public async Task Rule_023_9_a_connection_failure_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        Assert.Equal(ListOutcome.Unavailable, (await ListAsync(host, 1, 20)).Outcome);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
     }
 
     private static HttpResponseMessage Page(string? total, params JsonObject[] holds)
@@ -122,7 +112,7 @@ public sealed class KohaListReadyReservationsAdapterTests
         return response;
     }
 
-    private static Task<ListReadyReservationsGatewayResult> ListAsync(KohaTestHost host, int number, int size) =>
+    private static Task<ListedPage<ReadyReservation>> ListAsync(KohaTestHost host, int number, int size) =>
         host.Resolve<IListReadyReservationsGateway>()
             .ListReadyReservationsAsync(
                 ListPage.TryCreate(number, size, out var page) ? page : throw new ArgumentOutOfRangeException(nameof(number)),

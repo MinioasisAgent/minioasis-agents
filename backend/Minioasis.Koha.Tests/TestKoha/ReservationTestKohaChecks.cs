@@ -59,11 +59,11 @@ public sealed class ReservationTestKohaChecks
 
         // Step 10: the patron type allows one reservation and sets the book aside for four days.
         await EnsureCategoryAsync(client);
-        var limits = await host.Resolve<ISetPatronTypeLimitsUseCase>()
-            .ExecuteAsync(new SetPatronTypeLimitsRequest(Category, "5", "14", "1", "14", "0", "1", PickupDays.ToString(CultureInfo.InvariantCulture)), Cancellation)
+        var limits = await host.Resolve<SetPatronTypeLimitsUseCase>()
+            .ExecuteAsync(new SetPatronTypeLimitsRequest(Category, 5, 14, 1, 14, 0, 1, PickupDays), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(limits.IsSuccess, $"Expected the limits, got {limits.Error?.Definition.Code}.");
-        var types = await host.Resolve<IListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var types = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         var type = Assert.Single(types.Value!, candidate => candidate.Id == Category);
         Assert.Equal((1, PickupDays), (type.ReservationsAllowed, type.PickupDays));
 
@@ -104,7 +104,7 @@ public sealed class ReservationTestKohaChecks
         Assert.Equal("queued", (await ListAsync(host, reader.Id)).Single().State);
 
         // A return sets the book aside for the reader with the patron type's pickup days.
-        var returned = await host.Resolve<IReturnBookUseCase>()
+        var returned = await host.Resolve<ReturnBookUseCase>()
             .ExecuteAsync(new ReturnBookRequest(firstCopy.Barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(returned.IsSuccess, $"Expected the return, got {returned.Error?.Definition.Code}.");
@@ -128,7 +128,7 @@ public sealed class ReservationTestKohaChecks
         Assert.Equal(writesBefore, HoldWrites(host));
 
         // The check-out of the book to the reader fills the reservation.
-        var checkedOut = await host.Resolve<ICheckOutBookUseCase>()
+        var checkedOut = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(reader.Id.ToString(CultureInfo.InvariantCulture), firstCopy.Barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(checkedOut.IsSuccess, $"Expected the check-out, got {checkedOut.Error?.Definition.Code}.");
@@ -158,18 +158,18 @@ public sealed class ReservationTestKohaChecks
             $"Expected {code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
     private static Task<ApplicationResult<PatronReservationResponse>> PlaceAsync(TestKohaHost host, int patronId, string titleId) =>
-        host.Resolve<IPlaceReservationUseCase>()
+        host.Resolve<PlaceReservationUseCase>()
             .ExecuteAsync(new PlaceReservationRequest(patronId.ToString(CultureInfo.InvariantCulture), titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static Task<ApplicationResult<ReservationCancelledResponse>> CancelAsync(TestKohaHost host, int patronId, string reservationId) =>
-        host.Resolve<ICancelReservationUseCase>()
+        host.Resolve<CancelReservationUseCase>()
             .ExecuteAsync(new CancelReservationRequest(patronId.ToString(CultureInfo.InvariantCulture), reservationId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static async Task<IReadOnlyList<PatronReservationResponse>> ListAsync(TestKohaHost host, int patronId)
     {
-        var result = await host.Resolve<IListPatronReservationsUseCase>()
+        var result = await host.Resolve<ListPatronReservationsUseCase>()
             .ExecuteAsync(new ListPatronReservationsRequest(patronId.ToString(CultureInfo.InvariantCulture)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the reservations, got {result.Error?.Definition.Code}.");
@@ -181,7 +181,7 @@ public sealed class ReservationTestKohaChecks
     {
         for (var page = 1; ; page++)
         {
-            var result = await host.Resolve<IListReadyReservationsUseCase>()
+            var result = await host.Resolve<ListReadyReservationsUseCase>()
                 .ExecuteAsync(new ListReadyReservationsRequest(page.ToString(CultureInfo.InvariantCulture), "100"), Cancellation)
                 .WaitAsync(CheckLimit, Cancellation);
             Assert.True(result.IsSuccess, $"Expected the books ready for pickup, got {result.Error?.Definition.Code}.");

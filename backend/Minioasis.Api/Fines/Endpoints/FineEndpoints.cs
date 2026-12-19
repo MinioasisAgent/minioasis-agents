@@ -26,7 +26,7 @@ internal static class FineEndpoints
 
     private static async Task<IResult> GetPatronFinesAsync(
         string id,
-        IGetPatronFinesUseCase useCase,
+        GetPatronFinesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -34,7 +34,7 @@ internal static class FineEndpoints
 
     private static async Task<IResult> ListPatronChargesAsync(
         string id,
-        IListPatronChargesUseCase useCase,
+        ListPatronChargesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ internal static class FineEndpoints
 
     private static async Task<IResult> ListPatronCreditsAsync(
         string id,
-        IListPatronCreditsUseCase useCase,
+        ListPatronCreditsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -56,19 +56,17 @@ internal static class FineEndpoints
 
     private static async Task<IResult> PayFinesAsync(
         string id,
-        IPayFinesUseCase useCase,
+        PayFinesRequestBody body,
+        PayFinesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonPayFinesRequestMapper.ReadAsync(id, context.Request, cancellationToken);
-        return mapper.MapNoContent(await useCase.ExecuteAsync(request, cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(await useCase.ExecuteAsync(new PayFinesRequest(id, body.Amount), cancellationToken), context);
 
     private static async Task<IResult> WaiveChargeAsync(
         string id,
         string chargeId,
-        IWaiveChargeUseCase useCase,
+        WaiveChargeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -77,18 +75,18 @@ internal static class FineEndpoints
     private static async Task<IResult> DeferChargeAsync(
         string id,
         string chargeId,
-        IDeferChargeUseCase useCase,
+        DeferChargeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        mapper.MapNoContent(await useCase.DeferAsync(new ChargeDeferralRequest(id, chargeId), cancellationToken), context);
+        mapper.MapNoContent(await useCase.ExecuteAsync(new ChargeDeferralRequest(id, chargeId), cancellationToken), context);
 
     private static async Task<IResult> UndeferChargeAsync(
         string id,
         string chargeId,
-        IUndeferChargeUseCase useCase,
+        UndeferChargeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        mapper.MapNoContent(await useCase.UndeferAsync(new ChargeDeferralRequest(id, chargeId), cancellationToken), context);
+        mapper.MapNoContent(await useCase.ExecuteAsync(new ChargeDeferralRequest(id, chargeId), cancellationToken), context);
 }

@@ -7,8 +7,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Api.Tests.Items.TestDoubles;
 using Minioasis.Api.Tests.Shared.TestDoubles;
 using Minioasis.Application.Items.Abstractions;
-using Minioasis.Application.Items.Outcomes;
-using Minioasis.Application.Items.Results;
+using Minioasis.Application.Shared.Errors;
 using System.Net;
 using Xunit;
 
@@ -17,20 +16,25 @@ namespace Minioasis.Api.Tests.Shared.Errors;
 public sealed class ErrorResponseTests
 {
     private const string ExceptionText = "Koha host db.internal refused user minioasis";
+    private const string KohaMessage = "Koha getItem answered with status 500.";
 
     public static TheoryData<string> Environments => new() { "Development", "Production" };
 
     [Theory]
     [MemberData(nameof(Environments))]
-    public async Task A_returned_server_failure_is_masked_in_every_environment(string environment)
+    public async Task A_koha_failure_is_masked_in_every_environment(string environment)
     {
         await using var factory = HostWith(
-            new FakeGetItemGateway(GetItemGatewayResult.Failed(GetItemOutcome.Unavailable)),
+            new FakeGetItemGateway((_, _) => throw new KohaFailedException(KohaErrorDefinitions.Unavailable, KohaMessage)),
             environment);
 
         using var response = await factory.CreateStaffClient().GetAsync("/api/v1/items/12", TestContext.Current.CancellationToken);
 
         await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
+        Assert.DoesNotContain(
+            "getItem",
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),
+            StringComparison.Ordinal);
     }
 
     [Theory]
@@ -50,23 +54,34 @@ public sealed class ErrorResponseTests
             StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(GetItemOutcome.AuthenticationFailed, "koha.authentication_failed")]
-    [InlineData(GetItemOutcome.InvalidResponse, "koha.invalid_response")]
-    [InlineData(GetItemOutcome.Unavailable, "koha.unavailable")]
-    public async Task The_log_holds_the_internal_code_and_the_operation_with_the_trace_id_of_the_response(
-        GetItemOutcome outcome,
-        string code)
+    public static TheoryData<string, HttpStatusCode> KohaFailures => new()
     {
-        await using var factory = HostWith(new FakeGetItemGateway(GetItemGatewayResult.Failed(outcome)));
+        { "koha.authentication_failed", HttpStatusCode.InternalServerError },
+        { "koha.invalid_response", HttpStatusCode.BadGateway },
+        { "koha.unavailable", HttpStatusCode.ServiceUnavailable },
+    };
+
+    /// <summary>
+    /// The one handler of a Koha failure: the status of the failure's category, the masked body with the trace
+    /// identifier, and one Error entry with the internal code, the route, the same trace identifier and the cause.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(KohaFailures))]
+    public async Task A_koha_failure_answers_with_its_status_and_is_logged_with_its_code_route_cause_and_trace_id(
+        string code,
+        HttpStatusCode status)
+    {
+        var failure = new KohaFailedException(DefinitionOf(code), KohaMessage);
+        await using var factory = HostWith(new FakeGetItemGateway((_, _) => throw failure));
 
         using var response = await factory.CreateStaffClient().GetAsync("/api/v1/items/12", TestContext.Current.CancellationToken);
 
-        var traceId = (await ProblemAssert.IsMaskedAsync(response, response.StatusCode)).GetProperty("traceId").GetString();
-        var entry = Assert.Single(factory.Logs.Entries, entry => entry.Values.ContainsKey("ErrorCode"));
+        var traceId = (await ProblemAssert.IsMaskedAsync(response, status)).GetProperty("traceId").GetString();
+        var entry = Assert.Single(factory.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
         Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Same(failure, entry.Exception);
         Assert.Equal(code, entry.Values["ErrorCode"]);
-        Assert.Equal("items.get", entry.Values["Operation"]);
+        Assert.Equal("/api/v1/items/{id}", entry.Values["Route"]);
         Assert.Equal(traceId, entry.Values["TraceId"]);
     }
 
@@ -89,7 +104,7 @@ public sealed class ErrorResponseTests
     [Fact]
     public async Task A_client_error_is_not_logged_as_a_failure()
     {
-        await using var factory = HostWith(new FakeGetItemGateway(GetItemGatewayResult.Failed(GetItemOutcome.NotFound)));
+        await using var factory = HostWith(new FakeGetItemGateway(item: null));
 
         using var response = await factory.CreateStaffClient().GetAsync("/api/v1/items/12", TestContext.Current.CancellationToken);
 
@@ -147,7 +162,7 @@ public sealed class ErrorResponseTests
 
             // Bounded, so that a request that ignores the cancellation ends and fails the test rather than hang it (TS-007).
             await Task.Delay(TimeSpan.FromSeconds(3), token);
-            return GetItemGatewayResult.Failed(GetItemOutcome.Unavailable);
+            return null;
         });
         var finished = new TaskCompletionSource<ResponseRecord>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var factory = HostWith(gateway, configureServices: services =>
@@ -166,6 +181,13 @@ public sealed class ErrorResponseTests
         Assert.NotEqual(StatusCodes.Status503ServiceUnavailable, record.Status);
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
+
+    private static ApplicationErrorDefinition DefinitionOf(string code) => code switch
+    {
+        "koha.authentication_failed" => KohaErrorDefinitions.AuthenticationFailed,
+        "koha.invalid_response" => KohaErrorDefinitions.InvalidResponse,
+        _ => KohaErrorDefinitions.Unavailable,
+    };
 
     private static ApiTestHostFactory HostWith(
         IGetItemGateway gateway,

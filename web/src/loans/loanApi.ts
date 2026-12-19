@@ -1,6 +1,6 @@
 import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
-import { isLoan, isPatronLoans, type Loan, type PatronLoans } from "./answers";
+import type { Loan, PatronLoans } from "./answers";
 
 /** The calls of briefs 007 and 021, through the one API client (FE-005). */
 
@@ -8,13 +8,11 @@ export function loadPatronLoans(
   id: string,
   signal: AbortSignal,
 ): Promise<Outcome<PatronLoans>> {
-  return settle(
-    () =>
-      api.GET("/api/v1/patrons/{id}/loans", {
-        params: { path: { id } },
-        signal,
-      }),
-    isPatronLoans,
+  return settle(() =>
+    api.GET("/api/v1/patrons/{id}/loans", {
+      params: { path: { id } },
+      signal,
+    }),
   );
 }
 
@@ -28,13 +26,11 @@ export function checkOutBook(
   id: string,
   barcode: string,
 ): Promise<Outcome<Loan>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/loans", {
-        params: { path: { id } },
-        body: { barcode },
-      }),
-    isLoan,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/loans", {
+      params: { path: { id } },
+      body: { barcode },
+    }),
   );
 }
 
@@ -44,12 +40,10 @@ export function checkOutBook(
  * may still be made in Koha, so the request always runs to its end.
  */
 export function renewLoan(id: string, itemId: string): Promise<Outcome<Loan>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/loans/{itemId}/renewal", {
-        params: { path: { id, itemId } },
-      }),
-    isLoan,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/loans/{itemId}/renewal", {
+      params: { path: { id, itemId } },
+    }),
   );
 }
 
@@ -58,12 +52,10 @@ export function renewLoanByBarcode(
   id: string,
   barcode: string,
 ): Promise<Outcome<Loan>> {
-  return settle(
-    () =>
-      api.POST("/api/v1/patrons/{id}/renewals", {
-        params: { path: { id } },
-        body: { barcode },
-      }),
-    isLoan,
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/renewals", {
+      params: { path: { id } },
+      body: { barcode },
+    }),
   );
 }

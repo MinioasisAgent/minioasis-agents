@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
-import { settle } from "@/api/settle";
 import { dash } from "@/patrons/display";
-import { isTitleSearchResult, type TitleListEntry } from "./answers";
+import type { TitleListEntry } from "./answers";
 import {
   emptyListMessage,
   noMatchMessage,
@@ -102,27 +101,6 @@ describe("what the list area shows after an answer", () => {
       kind: "failed",
       failure,
     });
-  });
-
-  test("a success that is not a page of titles counts as no answer", async () => {
-    for (const data of [
-      { titles: [entry] },
-      { hasMore: false, titles: [{ ...entry, copyCount: "2" }] },
-      { hasMore: false, titles: [{ ...entry, id: 42 }] },
-    ]) {
-      const outcome = await settle(
-        () =>
-          Promise.resolve({
-            data,
-            response: new Response(null, { status: 200 }),
-          }),
-        isTitleSearchResult,
-      );
-      expect(titlesView(search, outcome)).toEqual({
-        kind: "failed",
-        failure: noAnswer,
-      });
-    }
   });
 });
 

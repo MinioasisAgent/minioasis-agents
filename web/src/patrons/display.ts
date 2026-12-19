@@ -44,7 +44,7 @@ export function depositLine(deposit: number): string | undefined {
 }
 
 export const paymentNotConfirmedWarning =
-  "The payment of the enrolment fee could not be confirmed in Koha. Koha may hold the fee as owed, and the patron may then be unable to borrow. Check the patron's Fines tab.";
+  "The payment of the enrolment fee could not be confirmed. The fee may be recorded as owed, and the patron may then be unable to borrow. Check the patron's Fines tab.";
 
 export function formatGender(gender: PatronRecord["gender"]): string {
   switch (gender) {

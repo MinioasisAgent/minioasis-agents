@@ -1,5 +1,5 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.Patrons.Abstractions;
 
@@ -9,8 +9,8 @@ namespace Minioasis.Application.Patrons.Abstractions;
 public interface IListPatronCategoriesGateway
 {
     /// <summary>
-    /// Returns the categories, or the outcome that prevented it. Cancellation by the caller is thrown as
-    /// <see cref="OperationCanceledException"/>.
+    /// Returns the categories. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and cancellation by
+    /// the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListGatewayResult<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken);
 }

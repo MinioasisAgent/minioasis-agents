@@ -3,7 +3,6 @@ using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
 using Minioasis.Application.Titles.UseCases;
@@ -107,7 +106,7 @@ public sealed class AdvancedSearchTestKohaChecks
 
         var patron = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
         returns.CheckedOut(copyIds[2]);
-        var loan = await host.Resolve<ICheckOutBookUseCase>()
+        var loan = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcodes[2]), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(loan.IsSuccess, $"Expected a loan, got {loan.Error?.Definition.Code}.");
@@ -185,7 +184,7 @@ public sealed class AdvancedSearchTestKohaChecks
 
     private static async Task<PatronSearchResponse> SearchPatronsAsync(TestKohaHost host, PatronAdvancedSearchRequest advanced)
     {
-        var result = await host.Resolve<ISearchPatronsUseCase>()
+        var result = await host.Resolve<SearchPatronsUseCase>()
             .ExecuteAsync(new SearchPatronsRequest("", 1, 50, advanced), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected patrons, got {result.Error?.Definition.Code}.");
@@ -194,7 +193,7 @@ public sealed class AdvancedSearchTestKohaChecks
 
     private static async Task<TitleSearchResponse> SearchTitlesAsync(TestKohaHost host, TitleAdvancedSearchRequest advanced)
     {
-        var result = await host.Resolve<ISearchTitlesUseCase>()
+        var result = await host.Resolve<SearchTitlesUseCase>()
             .ExecuteAsync(new SearchTitlesRequest("", 1, 20, advanced), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected titles, got {result.Error?.Definition.Code}.");
@@ -209,16 +208,16 @@ public sealed class AdvancedSearchTestKohaChecks
         string? seriesId = null,
         string[]? tagIds = null)
     {
-        var added = await host.Resolve<IAddTitleUseCase>()
+        var added = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(
                 new AddTitleRequest
                 {
-                    Title = SubmittedField.Of(title),
-                    MaterialTypeId = SubmittedField.Of(MaterialType),
+                    Title = title,
+                    MaterialTypeId = MaterialType,
                     NoIsbn = true,
-                    PublisherId = publisherId is null ? SubmittedField.Absent : SubmittedField.Of(publisherId),
-                    SeriesId = seriesId is null ? SubmittedField.Absent : SubmittedField.Of(seriesId),
-                    TagIds = SubmittedTextList.Of(tagIds ?? []),
+                    PublisherId = publisherId is null ? null : publisherId,
+                    SeriesId = seriesId is null ? null : seriesId,
+                    TagIds = tagIds ?? [],
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
@@ -232,10 +231,10 @@ public sealed class AdvancedSearchTestKohaChecks
         var barcode = TestKohaTitles.UniqueBarcode();
         var request = new AddCopyRequest(titleId)
         {
-            Barcode = SubmittedField.Of(barcode),
-            SourceId = sourceId is null ? SubmittedField.Absent : SubmittedField.Of(sourceId),
+            Barcode = barcode,
+            SourceId = sourceId is null ? null : sourceId,
         };
-        var copy = await host.Resolve<IAddCopyUseCase>()
+        var copy = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(request, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, $"Expected a copy, got {copy.Error?.Definition.Code}.");

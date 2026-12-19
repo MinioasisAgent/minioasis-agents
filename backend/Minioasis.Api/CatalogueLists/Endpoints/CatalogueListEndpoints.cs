@@ -27,64 +27,54 @@ internal static class CatalogueListEndpoints
     {
         endpoints.MapPost(
             path + "/search",
-            (ISearchCatalogueListUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
-                SearchAsync(list, useCase, mapper, context, cancellationToken));
+            (CatalogueSearchRequestBody body, SearchCatalogueListUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+                SearchAsync(new SearchCatalogueListRequest(list, body.Text, body.Page, body.PageSize), useCase, mapper, context, cancellationToken));
         endpoints.MapPost(
             path,
-            (IAddCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
-                AddAsync(list, useCase, mapper, context, cancellationToken));
+            (CatalogueEntryRequestBody body, AddCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+                AddAsync(new AddCatalogueEntryRequest(list, body.Name), useCase, mapper, context, cancellationToken));
         endpoints.MapPut(
             path + "/{id}",
-            (string id, IRenameCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
-                RenameAsync(list, id, useCase, mapper, context, cancellationToken));
+            (string id, CatalogueEntryRequestBody body, RenameCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+                RenameAsync(new RenameCatalogueEntryRequest(list, id, body.Name), useCase, mapper, context, cancellationToken));
         endpoints.MapDelete(
             path + "/{id}",
-            (string id, IDeleteCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
+            (string id, DeleteCatalogueEntryUseCase useCase, ApplicationResultHttpMapper mapper, HttpContext context, CancellationToken cancellationToken) =>
                 DeleteAsync(list, id, useCase, mapper, context, cancellationToken));
     }
 
     private static async Task<IResult> SearchAsync(
-        CatalogueList list,
-        ISearchCatalogueListUseCase useCase,
+        SearchCatalogueListRequest request,
+        SearchCatalogueListUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonCatalogueListRequestMapper.ReadSearchAsync(list, context.Request, cancellationToken);
-        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
 
     private static async Task<IResult> AddAsync(
-        CatalogueList list,
-        IAddCatalogueEntryUseCase useCase,
+        AddCatalogueEntryRequest request,
+        AddCatalogueEntryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonCatalogueListRequestMapper.ReadAddAsync(list, context.Request, cancellationToken);
-        return mapper.Map(
+        CancellationToken cancellationToken) =>
+        mapper.Map(
             await useCase.ExecuteAsync(request, cancellationToken),
             context,
             entry => entry,
             StatusCodes.Status201Created);
-    }
 
     private static async Task<IResult> RenameAsync(
-        CatalogueList list,
-        string id,
-        IRenameCatalogueEntryUseCase useCase,
+        RenameCatalogueEntryRequest request,
+        RenameCatalogueEntryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonCatalogueListRequestMapper.ReadRenameAsync(list, id, context.Request, cancellationToken);
-        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
 
     private static async Task<IResult> DeleteAsync(
         CatalogueList list,
         string id,
-        IDeleteCatalogueEntryUseCase useCase,
+        DeleteCatalogueEntryUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

@@ -22,9 +22,9 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// (brief 025, rule 3). An advanced search whose card number box can match no card gives an empty page with a total
 /// of 0, without a call to Koha (brief 025, rule 1; brief 006, rule 2.1).
 /// </remarks>
-internal sealed class SearchPatronsUseCase(
+public sealed class SearchPatronsUseCase(
     IListPatronCategoriesGateway categoriesGateway,
-    ISearchPatronsGateway searchGateway) : ISearchPatronsUseCase
+    ISearchPatronsGateway searchGateway) : IUseCase<SearchPatronsRequest, PatronSearchResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -32,11 +32,9 @@ internal sealed class SearchPatronsUseCase(
         SearchPatronsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (request.Text is null)
+        if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
         {
-            return Failure(PatronErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         PatronAdvancedSearch? advanced = null;
@@ -44,7 +42,7 @@ internal sealed class SearchPatronsUseCase(
         {
             if (request.Text.Trim().Length > 0)
             {
-                return Failure(PatronErrorDefinitions.InvalidRequest);
+                return Failure(RequestErrorDefinitions.InvalidRequest);
             }
 
             if (PatronAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
@@ -58,7 +56,7 @@ internal sealed class SearchPatronsUseCase(
             return Failure(PatronErrorDefinitions.InvalidSearch);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
             return Failure(PatronErrorDefinitions.InvalidPage);
         }
@@ -69,12 +67,7 @@ internal sealed class SearchPatronsUseCase(
         }
 
         var categories = await categoriesGateway.ListPatronCategoriesAsync(cancellationToken);
-        if (!categories.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categories.Outcome));
-        }
-
-        var staffCodes = categories.Entries.Where(category => category.IsStaff).Select(category => category.Code).ToList();
+        var staffCodes = categories.Where(category => category.IsStaff).Select(category => category.Code).ToList();
         var result = advanced is { IsEmpty: false }
             ? await searchGateway.SearchPatronsAsync(advanced, staffCodes, PatronOrder.ByName, page, cancellationToken)
             : await searchGateway.SearchPatronsAsync(
@@ -83,19 +76,14 @@ internal sealed class SearchPatronsUseCase(
                 search.MatchesEveryPatron ? PatronOrder.NewestFirst : PatronOrder.ByName,
                 page,
                 cancellationToken);
-        if (!result.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(result.Outcome));
-        }
-
         var types = new Dictionary<string, PatronCategory>(StringComparer.Ordinal);
-        foreach (var category in categories.Entries)
+        foreach (var category in categories)
         {
             types.TryAdd(category.Code, category);
         }
 
         return ApplicationResult<PatronSearchResponse>.Success(
-            new PatronSearchResponse(result.Total, [.. result.Patrons.Select(patron => ToResponse(patron, types))]));
+            new PatronSearchResponse(result.Total, [.. result.Entries.Select(patron => ToResponse(patron, types))]));
     }
 
     /// <summary>The status comes from the same answer and the same category list (brief 030, rule 2, and decision 8).</summary>
@@ -125,5 +113,5 @@ internal sealed class SearchPatronsUseCase(
 
     private static ApplicationResult<PatronSearchResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<PatronSearchResponse>.Failure(
-            new ApplicationError(definition, PatronOperationNames.Search, NoMetadata));
+            new ApplicationError(definition, NoMetadata));
 }

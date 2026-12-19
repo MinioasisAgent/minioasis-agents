@@ -8,6 +8,7 @@ import {
 import { useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ import { statusText } from "@/patrons/status";
 import { PatronReservations } from "@/reservations/PatronReservations";
 import { changedFields, shownProblems } from "@/lib/saveButton";
 import { PatronPortrait } from "@/portraits/PatronPortrait";
+import { TabBar } from "@/components/TabBar";
 
 /**
  * The patron's page, `/patrons/{id}` (brief 020, part 2, steps 1 to 6): the
@@ -275,14 +277,7 @@ function PatronView({
 
   let facts: ReactNode;
   if (record.kind === "failed") {
-    facts = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={record.failure} />
-        <Button variant="outline" onClick={tryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
+    facts = <LoadFailure failure={record.failure} onTryAgain={tryAgain} />;
   } else if (record.kind === "empty") {
     facts = (
       <Alert>
@@ -525,6 +520,8 @@ function SummaryFacts({
         <span className="flex gap-2">{membershipActions}</span>
       </span>,
     ],
+    // Brief 034, part 2, step 6.
+    ["Last modified", summary?.lastModified],
     [patronLabels.patronType, summary?.patronType],
     ...(nextPatronType === undefined
       ? []
@@ -889,38 +886,16 @@ function PatronActions({
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
-      <div role="tablist" className="flex gap-1 border-b border-border">
-        {tabs.map((each) => {
-          const selected = each.key === tab?.key;
-          return (
-            <button
-              key={each.key}
-              type="button"
-              role="tab"
-              id={`${baseId}-${each.key}-tab`}
-              aria-selected={selected}
-              aria-controls={`${baseId}-panel`}
-              className={
-                selected
-                  ? "-mb-px border-b-2 border-primary px-3 py-1.5 text-body font-semibold text-primary"
-                  : "-mb-px border-b-2 border-transparent px-3 py-1.5 text-body text-muted-foreground hover:text-foreground"
-              }
-              onClick={() => {
-                setChosen(each.key);
-              }}
-            >
-              {each.label}
-            </button>
-          );
-        })}
-      </div>
-      <div
-        role="tabpanel"
-        id={`${baseId}-panel`}
-        aria-labelledby={`${baseId}-${tab?.key ?? ""}-tab`}
-      >
-        {tab?.panel}
-      </div>
+      {tab !== undefined && (
+        <TabBar
+          baseId={baseId}
+          tabs={tabs}
+          chosen={tab.key}
+          onChoose={setChosen}
+        >
+          {tab.panel}
+        </TabBar>
+      )}
       {children}
     </div>
   );

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Patrons.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
@@ -31,10 +31,9 @@ public sealed class KohaMembershipAdapterTests
 
         var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
 
-        Assert.True(result.IsDone);
         Assert.Equal(
             new StoredMembership("Tan", KohaTestHost.LibraryId, "M3", new DateOnly(2027, 12, 4), new StoredBooking(998, "SILVER", new DateOnly(2027, 12, 5))),
-            result.Value);
+            result);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Get, new Uri("https://koha.test/api/v1/patrons/51")), (request.Method, request.Uri));
         Assert.Equal(["extended_attributes"], request.Headers.GetValues("x-koha-embed"));
@@ -47,7 +46,7 @@ public sealed class KohaMembershipAdapterTests
 
         var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
 
-        Assert.Null(result.Value!.Booking);
+        Assert.Null(result!.Booking);
     }
 
     [Fact]
@@ -62,8 +61,8 @@ public sealed class KohaMembershipAdapterTests
 
         var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
 
-        Assert.Equal(990, result.Value!.TerminationId);
-        Assert.True(result.Value.IsTerminated);
+        Assert.Equal(990, result!.TerminationId);
+        Assert.True(result.IsTerminated);
     }
 
     [Fact]
@@ -73,7 +72,7 @@ public sealed class KohaMembershipAdapterTests
 
         var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
 
-        Assert.False(result.Value!.IsTerminated);
+        Assert.False(result!.IsTerminated);
     }
 
     public static TheoryData<string, string, object?> UnreadableMemberships => new()
@@ -105,9 +104,9 @@ public sealed class KohaMembershipAdapterTests
 
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(patron)));
 
-        var result = await Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(host).ReadMembershipAsync(KohaPatrons.Id(51), Token));
 
-        Assert.True(result.Outcome == MembershipGatewayOutcome.InvalidResponse, $"{name}: got {result.Outcome}.");
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: got {failure.Failure.Code}.");
     }
 
     [Fact]
@@ -117,10 +116,10 @@ public sealed class KohaMembershipAdapterTests
         using var broken = new KohaTestHost(api: Answer(() => KohaResponses.Status(HttpStatusCode.InternalServerError)));
 
         var notFound = await Gateway(missing).ReadMembershipAsync(KohaPatrons.Id(51), Token);
-        var unavailable = await Gateway(broken).ReadMembershipAsync(KohaPatrons.Id(51), Token);
+        var unavailable = await Assert.ThrowsAsync<KohaFailedException>(() => Gateway(broken).ReadMembershipAsync(KohaPatrons.Id(51), Token));
 
-        Assert.Equal(MembershipGatewayOutcome.NotFound, notFound.Outcome);
-        Assert.Equal(MembershipGatewayOutcome.Unavailable, unavailable.Outcome);
+        Assert.Null(notFound);
+        Assert.Same(KohaErrorDefinitions.Unavailable, unavailable.Failure);
     }
 
     [Theory]
@@ -134,7 +133,7 @@ public sealed class KohaMembershipAdapterTests
 
         var result = await Gateway(host).ChargeAsync(KohaPatrons.Id(51), kind, 27.40m, Token);
 
-        Assert.Equal(458, result.Value!.Value);
+        Assert.Equal(458, result.Value);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/account/debits")), (request.Method, request.Uri));
         AssertBody($$"""{"amount":27.40,"type":"{{debitType}}","library_id":"MAIN"}""", request.Body);
@@ -145,9 +144,10 @@ public sealed class KohaMembershipAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Created, """{"amount":27.4}""")));
 
-        var result = await Gateway(host).ChargeAsync(KohaPatrons.Id(51), MembershipCharge.Upgrade, 27.40m, Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).ChargeAsync(KohaPatrons.Id(51), MembershipCharge.Upgrade, 27.40m, Token));
 
-        Assert.Equal(MembershipGatewayOutcome.InvalidResponse, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Fact]
@@ -157,9 +157,8 @@ public sealed class KohaMembershipAdapterTests
             HttpStatusCode.Created,
             """{"extended_attribute_id":998,"type":"NEXT_TYPE","value":"SILVER 2027-06-30"}""")));
 
-        var outcome = await Gateway(host).BookPatronTypeAsync(KohaPatrons.Id(51), "SILVER", new DateOnly(2027, 6, 30), Token);
+        await Gateway(host).BookPatronTypeAsync(KohaPatrons.Id(51), "SILVER", new DateOnly(2027, 6, 30), Token);
 
-        Assert.Equal(MembershipGatewayOutcome.Done, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes")), (request.Method, request.Uri));
         AssertBody("""{"type":"NEXT_TYPE","value":"SILVER 2027-06-30"}""", request.Body);
@@ -173,9 +172,10 @@ public sealed class KohaMembershipAdapterTests
             HttpStatusCode.Conflict,
             """{"error":"Tried to add more than one non-repeatable attributes. type=NEXT_TYPE value=FREE 2027-06-30"}""")));
 
-        var outcome = await Gateway(host).BookPatronTypeAsync(KohaPatrons.Id(51), "FREE", new DateOnly(2027, 6, 30), Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).BookPatronTypeAsync(KohaPatrons.Id(51), "FREE", new DateOnly(2027, 6, 30), Token));
 
-        Assert.Equal(MembershipGatewayOutcome.InvalidResponse, outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Fact]
@@ -183,11 +183,10 @@ public sealed class KohaMembershipAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaPatrons.Patron(KohaPatrons.FullPatron(51))));
 
-        var renewal = await Gateway(host).UpdateMembershipAsync(
+        await Gateway(host).UpdateMembershipAsync(
             KohaPatrons.Id(51), Stored, new MembershipUpdate("GOLD", new DateOnly(2028, 6, 28), new DateOnly(2026, 12, 12)), Token);
-        var switched = await Gateway(host).UpdateMembershipAsync(KohaPatrons.Id(51), Stored, new MembershipUpdate("SILVER", null, null), Token);
+        await Gateway(host).UpdateMembershipAsync(KohaPatrons.Id(51), Stored, new MembershipUpdate("SILVER", null, null), Token);
 
-        Assert.Equal((MembershipGatewayOutcome.Done, MembershipGatewayOutcome.Done), (renewal, switched));
         Assert.All(host.Api.Requests, request =>
             Assert.Equal((HttpMethod.Put, new Uri("https://koha.test/api/v1/patrons/51")), (request.Method, request.Uri)));
         AssertBody(
@@ -201,25 +200,21 @@ public sealed class KohaMembershipAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error":"Invalid category"}""")));
 
-        var outcome = await Gateway(host).UpdateMembershipAsync(KohaPatrons.Id(51), Stored, new MembershipUpdate("NOPE", null, null), Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).UpdateMembershipAsync(KohaPatrons.Id(51), Stored, new MembershipUpdate("NOPE", null, null), Token));
 
-        Assert.Equal(MembershipGatewayOutcome.InvalidResponse, outcome);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.NoContent, "", MembershipGatewayOutcome.Done)]
-    [InlineData(HttpStatusCode.NotFound, """{"error":"Attribute not found","error_code":"not_found"}""", MembershipGatewayOutcome.Done)]
-    [InlineData(HttpStatusCode.InternalServerError, """{"error":"x"}""", MembershipGatewayOutcome.Unavailable)]
-    public async Task Rule_9_removes_the_booking_and_a_booking_that_is_already_gone_counts_as_removed(
-        HttpStatusCode status,
-        string body,
-        MembershipGatewayOutcome expected)
+    [InlineData(HttpStatusCode.NoContent, "")]
+    [InlineData(HttpStatusCode.NotFound, """{"error":"Attribute not found","error_code":"not_found"}""")]
+    public async Task Rule_9_removes_the_booking_and_a_booking_that_is_already_gone_counts_as_removed(HttpStatusCode status, string body)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, body)));
 
-        var outcome = await Gateway(host).RemoveAttributeAsync(KohaPatrons.Id(51), 998, Token);
+        await Gateway(host).RemoveAttributeAsync(KohaPatrons.Id(51), 998, Token);
 
-        Assert.Equal(expected, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Delete, new Uri("https://koha.test/api/v1/patrons/51/extended_attributes/998")), (request.Method, request.Uri));
     }
@@ -230,25 +225,25 @@ public sealed class KohaMembershipAdapterTests
         using var host = new KohaTestHost(api: Answer(KohaPatrons.PaymentRecorded));
         Assert.True(ChargeId.TryCreate("458", out var chargeId));
 
-        var outcome = await Gateway(host).RecordPaymentAsync(KohaPatrons.Id(51), chargeId, 27.40m, Token);
+        await Gateway(host).RecordPaymentAsync(KohaPatrons.Id(51), chargeId, 27.40m, Token);
 
-        Assert.Equal(MembershipGatewayOutcome.Done, outcome);
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal((HttpMethod.Post, new Uri("https://koha.test/api/v1/patrons/51/account/credits")), (request.Method, request.Uri));
         AssertBody("""{"credit_type":"PAYMENT","amount":27.40,"account_lines_ids":[458],"library_id":"MAIN"}""", request.Body);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest, MembershipGatewayOutcome.InvalidResponse)]
-    [InlineData(HttpStatusCode.InternalServerError, MembershipGatewayOutcome.Unavailable)]
-    public async Task Part_5_an_error_answer_to_the_payment_is_not_a_recorded_payment(HttpStatusCode status, MembershipGatewayOutcome expected)
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    public async Task Part_5_an_error_answer_to_the_payment_is_not_a_recorded_payment(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
         Assert.True(ChargeId.TryCreate("458", out var chargeId));
 
-        var outcome = await Gateway(host).RecordPaymentAsync(KohaPatrons.Id(51), chargeId, 27.40m, Token);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).RecordPaymentAsync(KohaPatrons.Id(51), chargeId, 27.40m, Token));
 
-        Assert.Equal(expected, outcome);
+        Assert.Equal(code, failure.Failure.Code);
         Assert.Single(host.Api.Requests);
     }
 
@@ -265,24 +260,9 @@ public sealed class KohaMembershipAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        var result = await pending.WaitAsync(Wait.Limit, Token);
-        Assert.Equal(MembershipGatewayOutcome.Unavailable, result.Outcome);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, Token));
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
-    }
-
-    [Fact]
-    public async Task A_lost_connection_is_unavailable_and_a_failure_to_get_a_token_is_an_authentication_failure()
-    {
-        using var lost = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-        using var refused = new KohaTestHost(oauth: (_, _) => Task.FromResult(
-            KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"access_denied"}""", KohaResponses.Utf8WithoutHyphen)));
-
-        var unavailable = await Gateway(lost).BookPatronTypeAsync(KohaPatrons.Id(51), "SILVER", new DateOnly(2027, 6, 30), Token);
-        var unauthenticated = await Gateway(refused).UpdateMembershipAsync(KohaPatrons.Id(51), Stored, new MembershipUpdate("GOLD", null, null), Token);
-
-        Assert.Equal(MembershipGatewayOutcome.Unavailable, unavailable);
-        Assert.Equal(MembershipGatewayOutcome.AuthenticationFailed, unauthenticated);
-        Assert.Empty(refused.Api.Requests);
     }
 
     [Fact]
@@ -294,10 +274,12 @@ public sealed class KohaMembershipAdapterTests
             Surname = "Zqx18Surname"
         };
 
-        await Gateway(host).UpdateMembershipAsync(KohaPatrons.Id(51), stored, new MembershipUpdate("GOLD", null, null), Token);
+        var exception = await Assert.ThrowsAsync<KohaFailedException>(
+            () => Gateway(host).UpdateMembershipAsync(KohaPatrons.Id(51), stored, new MembershipUpdate("GOLD", null, null), Token));
 
         var failure = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal(("updatePatron", 51), (failure.Values["KohaOperation"], failure.Values["PatronId"]));
+        Assert.Contains("updatePatron for patron 51", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Zqx18", exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(host.Logs.Entries, entry => entry.Message.Contains("Zqx18", StringComparison.Ordinal));
     }
 

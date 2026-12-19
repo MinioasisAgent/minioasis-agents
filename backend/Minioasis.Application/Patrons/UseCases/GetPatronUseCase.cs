@@ -2,11 +2,11 @@ using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
@@ -17,11 +17,11 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// patron's balance, and adds the patron's status (brief 030, rule 2); when one of these reads fails, nothing is
 /// returned in part.
 /// </summary>
-internal sealed class GetPatronUseCase(
+public sealed class GetPatronUseCase(
     IGetPatronGateway gateway,
     BookedTypeSwitch bookedTypes,
     PatronStanding standing,
-    LibraryCalendar calendar) : IGetPatronUseCase
+    LibraryCalendar calendar) : IUseCase<GetPatronRequest, GetPatronResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -29,36 +29,23 @@ internal sealed class GetPatronUseCase(
         GetPatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier, NoMetadata);
         }
 
-        var result = await gateway.GetPatronAsync(patronId, cancellationToken);
-        if (result.IsFound)
+        var found = await gateway.GetPatronAsync(patronId, cancellationToken);
+        if (found is null)
         {
-            var patron = await SwitchBookedTypeAsync(patronId, result.Patron, cancellationToken);
-            var (status, error) = await standing.ReadStatusAsync(patronId, patron, cancellationToken);
-            return error is null
-                ? ApplicationResult<GetPatronResponse>.Success(patron with
-                {
-                    Status = status
-                })
-                : Failure(error, NoMetadata);
+            return Failure(PatronErrorDefinitions.NotFound, new Dictionary<string, string> { ["id"] = patronId.ToString() });
         }
 
-        return result.Outcome switch
+        var patron = await SwitchBookedTypeAsync(patronId, found, cancellationToken);
+        var status = await standing.ReadStatusAsync(patronId, patron, cancellationToken);
+        return ApplicationResult<GetPatronResponse>.Success(patron with
         {
-            GetPatronOutcome.NotFound => Failure(
-                PatronErrorDefinitions.NotFound,
-                new Dictionary<string, string> { ["id"] = patronId.ToString() }),
-            GetPatronOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, NoMetadata),
-            GetPatronOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, NoMetadata),
-            GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, NoMetadata),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
-        };
+            Status = status
+        });
     }
 
     private async Task<GetPatronResponse> SwitchBookedTypeAsync(
@@ -72,12 +59,19 @@ internal sealed class GetPatronUseCase(
             return patron;
         }
 
-        var reread = await gateway.GetPatronAsync(patronId, cancellationToken);
-        return reread.IsFound ? reread.Patron : patron;
+        try
+        {
+            return await gateway.GetPatronAsync(patronId, cancellationToken) ?? patron;
+        }
+        catch (KohaFailedException)
+        {
+            // Rule 9: when the second read fails, the answer is the record that was read first.
+            return patron;
+        }
     }
 
     private static ApplicationResult<GetPatronResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<GetPatronResponse>.Failure(new ApplicationError(definition, PatronOperationNames.Get, metadata));
+        ApplicationResult<GetPatronResponse>.Failure(new ApplicationError(definition, metadata));
 }

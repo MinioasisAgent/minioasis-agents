@@ -2,9 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Results;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -17,8 +15,7 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Reads one page of Koha's patrons with one <c>listPatrons</c> request, and translates Koha's answer into an outcome
-/// (brief 006, part 3; brief 016, part 3; brief 025, part 3; ER-010).
+/// Reads one page of Koha's patrons with one <c>listPatrons</c> request, and translates Koha's answer (brief 006, part 3; brief 016, part 3; brief 025, part 3; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by the generated client, for the reasons of <see cref="KohaGetPatronAdapter"/>:
@@ -32,26 +29,24 @@ namespace Minioasis.Koha.Patrons.Adapters;
 /// holds the search values, so no log line of this class holds the URL. The same request embeds
 /// <c>account_balance</c>, which the status of brief 030 needs (decision 8).
 /// </remarks>
-internal sealed partial class KohaSearchPatronsAdapter(
+internal sealed class KohaSearchPatronsAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaSearchPatronsAdapter> logger) : ISearchPatronsGateway
 {
+    private const string Operation = "listPatrons in patrons.search";
+
     private const string NameOrder = "+me.surname,+me.firstname,+me.patron_id";
     private const string NewestFirstOrder = "-me.patron_id";
     private const string AccountBalance = "account_balance";
 
-    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+    public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(excludedCategoryCodes);
-        ArgumentNullException.ThrowIfNull(page);
-
         var query = new JsonObject();
         if (!search.MatchesEveryPatron)
         {
@@ -61,17 +56,13 @@ internal sealed partial class KohaSearchPatronsAdapter(
         return ReadAsync(query, excludedCategoryCodes, order, page, cancellationToken);
     }
 
-    public Task<SearchPatronsGatewayResult> SearchPatronsAsync(
+    public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronAdvancedSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,
         ListPage page,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(excludedCategoryCodes);
-        ArgumentNullException.ThrowIfNull(page);
-
         return ReadAsync(new JsonObject { ["-and"] = Conditions(search) }, excludedCategoryCodes, order, page, cancellationToken);
     }
 
@@ -79,7 +70,7 @@ internal sealed partial class KohaSearchPatronsAdapter(
     /// Reads one page with <paramref name="query"/>, to which it adds the excluded categories with <c>-not_in</c>
     /// (brief 006, rule 3). An empty query is not sent.
     /// </summary>
-    private async Task<SearchPatronsGatewayResult> ReadAsync(
+    private async Task<ListedPage<FoundPatron>> ReadAsync(
         JsonObject query,
         IReadOnlyCollection<string> excludedCategoryCodes,
         PatronOrder order,
@@ -111,32 +102,17 @@ internal sealed partial class KohaSearchPatronsAdapter(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaPatronJson.EmbedHeader, $"{KohaPatronJson.ExtendedAttributes},{AccountBalance}");
 
-        try
+        using var response = await client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 200)
         {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            if (status != 200)
-            {
-                return Failed(KohaStatusFailureMapper.ToFailure(status), status);
-            }
+            throw KohaFailures.Status(logger, Operation, status);
+        }
 
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return ReadPatrons(answer) is { } patrons && KohaPaging.TotalCount(response) is { } total && total >= patrons.Count
-                ? SearchPatronsGatewayResult.Listed(total, patrons)
-                : Failed(KohaFailure.InvalidResponse, statusCode: 200);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return ReadPatrons(answer) is { } patrons && KohaPaging.TotalCount(response) is { } total && total >= patrons.Count
+            ? new ListedPage<FoundPatron>(total, patrons)
+            : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
 
     /// <summary>
@@ -305,13 +281,4 @@ internal sealed partial class KohaSearchPatronsAdapter(
         return value.ValueKind == JsonValueKind.Null
             || (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out balance));
     }
-
-    private SearchPatronsGatewayResult Failed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return SearchPatronsGatewayResult.Failed(KohaFailureListOutcomeMapper.ToListOutcome(failure));
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha listPatrons failed in patrons.search: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string errorCode, int? kohaStatus);
 }

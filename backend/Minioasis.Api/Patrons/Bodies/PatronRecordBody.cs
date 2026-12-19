@@ -6,7 +6,8 @@ namespace Minioasis.Api.Patrons.Bodies;
 /// <summary>
 /// The JSON body of <c>getPatron</c>'s 200, the schema <c>PatronRecord</c> of <c>contracts/minioasis.openapi.json</c>.
 /// Every property except <see cref="Id"/> and <see cref="Expired"/> may be <c>null</c>. <see cref="NextPatronTypeFrom"/> is
-/// written as <c>YYYY-MM-DD</c> (brief 029, part 3).
+/// written as <c>YYYY-MM-DD</c> (brief 029, part 3). <see cref="LastModified"/> keeps Koha's offset from UTC (brief 034,
+/// step 6).
 /// </summary>
 internal sealed record PatronRecordBody(
     string Id,
@@ -31,11 +32,11 @@ internal sealed record PatronRecordBody(
     bool Expired,
     string? NextPatronTypeId,
     DateOnly? NextPatronTypeFrom,
-    PatronStatusBody Status)
+    PatronStatusBody Status,
+    DateTimeOffset? LastModified)
 {
     public static PatronRecordBody From(GetPatronResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new PatronRecordBody(
             response.Id,
             response.CardNumber,
@@ -65,6 +66,7 @@ internal sealed record PatronRecordBody(
             response.NextPatronTypeId,
             response.NextPatronTypeFrom,
             PatronStatusBody.From(response.Status
-                ?? throw new ArgumentException("The record has no status.", nameof(response))));
+                ?? throw new ArgumentException("The record has no status.", nameof(response))),
+            response.LastModified);
     }
 }

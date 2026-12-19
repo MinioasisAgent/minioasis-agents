@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
@@ -16,10 +15,10 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// the type's rules, refuses a fine per day that differs from a usable fine that Koha already holds (brief 028, rule
 /// 6), and sets all seven limits.
 /// </summary>
-internal sealed class SetPatronTypeLimitsUseCase(
+public sealed class SetPatronTypeLimitsUseCase(
     IListPatronCategoriesGateway categories,
     IListPatronTypeLimitsGateway storedLimits,
-    ISetPatronTypeLimitsGateway limits) : ISetPatronTypeLimitsUseCase
+    ISetPatronTypeLimitsGateway limits) : IUseCase<SetPatronTypeLimitsRequest, SetPatronTypeLimitsResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -27,20 +26,13 @@ internal sealed class SetPatronTypeLimitsUseCase(
         SetPatronTypeLimitsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronTypeLimits.TryCreate(request, out var patronTypeLimits, out var invalidField))
         {
             return Failure(PatronTypeRules.ErrorOf(invalidField));
         }
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categoryList.Outcome));
-        }
-
-        var patronType = PatronListRules.PatronTypes(categoryList.Entries)
+        var patronType = PatronListRules.PatronTypes(categoryList)
             .FirstOrDefault(category => string.Equals(category.Code, request.Id, StringComparison.Ordinal));
         if (patronType is null)
         {
@@ -48,12 +40,7 @@ internal sealed class SetPatronTypeLimitsUseCase(
         }
 
         var rules = await storedLimits.ListPatronTypeLimitsAsync(cancellationToken);
-        if (!rules.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(rules.Outcome));
-        }
-
-        var storedFine = rules.Entries
+        var storedFine = rules
             .FirstOrDefault(entry => string.Equals(entry.Code, patronType.Code, StringComparison.Ordinal))?
             .Limits.FinePerDay;
         if (storedFine is { } fine && Cents(fine) != Cents(patronTypeLimits.FinePerDay))
@@ -61,10 +48,8 @@ internal sealed class SetPatronTypeLimitsUseCase(
             return Failure(PatronTypeErrorDefinitions.FineFixed);
         }
 
-        var set = await limits.SetPatronTypeLimitsAsync(patronType.Code, patronTypeLimits, cancellationToken);
-        return set == PatronTypeWriteOutcome.Written
-            ? ApplicationResult<SetPatronTypeLimitsResponse>.Success(new SetPatronTypeLimitsResponse(patronType.Code))
-            : Failure(PatronTypeRules.ErrorOf(set));
+        await limits.SetPatronTypeLimitsAsync(patronType.Code, patronTypeLimits, cancellationToken);
+        return ApplicationResult<SetPatronTypeLimitsResponse>.Success(new SetPatronTypeLimitsResponse(patronType.Code));
     }
 
     /// <summary>An amount in whole cents, so that 0.5 and 0.50 are the same fine (brief 028, rule 6).</summary>
@@ -72,5 +57,5 @@ internal sealed class SetPatronTypeLimitsUseCase(
 
     private static ApplicationResult<SetPatronTypeLimitsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<SetPatronTypeLimitsResponse>.Failure(
-            new ApplicationError(definition, PatronTypeOperationNames.SetLimits, NoMetadata));
+            new ApplicationError(definition, NoMetadata));
 }

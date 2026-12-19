@@ -8,6 +8,7 @@ using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
+using Minioasis.Application.Shared.Models;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -105,7 +106,7 @@ public sealed class ReturnEndpointsTests
     {
         var koha = new FakeReturnGateways
         {
-            Recent = ListRecentReturnsGatewayResult.Listed(
+            Recent = new ListedPage<ReturnedLoan>(
             47,
             [
                 new(12, "30001", "The Little Prince", FakeReturnGateways.At("2026-12-08T10:15:00+08:00"), FakeReturnGateways.At("2026-12-20T23:59:00+08:00"), FakeReturnGateways.Patron(42, null, null, "Tan")),
@@ -170,19 +171,14 @@ public sealed class ReturnEndpointsTests
         Assert.Equal(0, koha.Calls);
     }
 
-    public static TheoryData<string, string?, string?> MalformedBodies => new()
+    public static TheoryData<string, string?, string?> RefusedBodies => new()
     {
-        { "no body", null, null },
-        { "array", """["30001"]""", "application/json" },
-        { "not JSON", "barcode=30001", "application/json" },
-        { "text/plain", """{"barcode":"30001"}""", "text/plain" },
         { "barcode missing", """{"code":"30001"}""", "application/json" },
         { "barcode null", """{"barcode":null}""", "application/json" },
-        { "barcode number", """{"barcode":30001}""", "application/json" },
     };
 
     [Theory]
-    [MemberData(nameof(MalformedBodies))]
+    [MemberData(nameof(RefusedBodies))]
     public async Task Returns_400_invalid_request_without_calling_koha(string name, string? body, string? contentType)
     {
         var koha = new FakeReturnGateways();
@@ -196,7 +192,7 @@ public sealed class ReturnEndpointsTests
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/returns") { Content = content };
         using var response = await factory.CreateStaffClient().SendAsync(request, TestContext.Current.CancellationToken);
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "returns.invalid_request", "Invalid request", "The request must be a JSON object.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(koha.Calls == 0, name);
     }
 
@@ -220,7 +216,7 @@ public sealed class ReturnEndpointsTests
     {
         { ReturnBookOutcome.BookNotFound, HttpStatusCode.NotFound, "returns.book_not_found", "Book not found", "No book has the barcode 30001." },
         { ReturnBookOutcome.NotOnLoan, HttpStatusCode.Conflict, "returns.not_on_loan", "Not on loan", "The book with barcode 30001 is not on loan." },
-        { ReturnBookOutcome.Refused, HttpStatusCode.Conflict, "returns.refused", "Return refused", "Koha did not return the book with barcode 30001. Tell the maintainer." },
+        { ReturnBookOutcome.Refused, HttpStatusCode.Conflict, "returns.refused", "Return refused", "The book with barcode 30001 was not returned. Tell the maintainer." },
     };
 
     [Theory]
@@ -237,34 +233,6 @@ public sealed class ReturnEndpointsTests
         using var response = await ReturnAsync(factory, """{"barcode":" 30001 "}""");
 
         await ProblemAssert.HasShapeAsync(response, status, code, title, detail);
-    }
-
-    [Theory]
-    [InlineData(ReturnBookOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ReturnBookOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ReturnBookOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Part_008_5_masks_each_koha_failure_of_the_return_and_logs_the_operation(ReturnBookOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeReturnGateways { Return = ReturnBookGatewayResult.Failed(outcome) });
-
-        using var response = await ReturnAsync(factory, """{"barcode":"30001"}""");
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("returns.return", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(ListRecentReturnsOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListRecentReturnsOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListRecentReturnsOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Masks_each_koha_failure_of_the_list_and_logs_the_operation(ListRecentReturnsOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeReturnGateways { Recent = ListRecentReturnsGatewayResult.Failed(outcome) });
-
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns?page=1&pageSize=20", TestContext.Current.CancellationToken);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("returns.list", StringComparison.Ordinal));
     }
 
     [Fact]

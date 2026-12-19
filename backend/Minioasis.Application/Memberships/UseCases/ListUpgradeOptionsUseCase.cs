@@ -6,6 +6,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Memberships.UseCases;
 
@@ -13,23 +14,21 @@ namespace Minioasis.Application.Memberships.UseCases;
 /// Lists the possible upgrades of a patron's membership, each with every line of its calculation (brief 029, part 2,
 /// steps 2 and 3, and rules 1 to 3). A terminated patron has none (brief 030, rule 9). Writes nothing.
 /// </summary>
-internal sealed class ListUpgradeOptionsUseCase(MembershipReader reader, LibraryCalendar calendar) : IListUpgradeOptionsUseCase
+public sealed class ListUpgradeOptionsUseCase(MembershipReader reader, LibraryCalendar calendar) : IUseCase<MembershipOptionsRequest, UpgradeOptionsResponse>
 {
     public async Task<ApplicationResult<UpgradeOptionsResponse>> ExecuteAsync(
         MembershipOptionsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
-            return MembershipFailure.Of<UpgradeOptionsResponse>(PatronErrorDefinitions.InvalidIdentifier, MembershipOperationNames.ListUpgradeOptions);
+            return MembershipFailure.Of<UpgradeOptionsResponse>(PatronErrorDefinitions.InvalidIdentifier);
         }
 
         var (context, error) = await reader.ReadAsync(patronId, cancellationToken);
         if (error is not null)
         {
-            return MembershipFailure.Of<UpgradeOptionsResponse>(error, MembershipOperationNames.ListUpgradeOptions, patronId);
+            return MembershipFailure.Of<UpgradeOptionsResponse>(error, patronId);
         }
 
         var membership = context!.Membership;

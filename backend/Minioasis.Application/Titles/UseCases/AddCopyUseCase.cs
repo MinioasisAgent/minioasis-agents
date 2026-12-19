@@ -2,6 +2,7 @@ using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -17,14 +18,12 @@ namespace Minioasis.Application.Titles.UseCases;
 /// is the number of an entry of the source list (brief 032, rule 3), then creates the copy. The copy is sent one time and never again
 /// (rule 9).
 /// </summary>
-internal sealed class AddCopyUseCase(
+public sealed class AddCopyUseCase(
     IReadCatalogueEntriesGateway catalogueEntries,
-    IAddCopyGateway copies) : IAddCopyUseCase
+    IAddCopyGateway copies) : IUseCase<AddCopyRequest, CopyCreatedResponse>
 {
     public async Task<ApplicationResult<CopyCreatedResponse>> ExecuteAsync(AddCopyRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!TitleId.TryCreate(request.Id, out var titleId))
         {
             return Failure(TitleErrorDefinitions.InvalidIdentifier, TitleRules.NoMetadata);
@@ -35,14 +34,7 @@ internal sealed class AddCopyUseCase(
             return Failure(invalid, TitleRules.NoMetadata);
         }
 
-        var (entries, entriesError) = await TitleRules.ReadCatalogueEntriesAsync(
-            catalogueEntries,
-            [copy.SourceId],
-            cancellationToken);
-        if (entries is null)
-        {
-            return Failure(entriesError!, TitleRules.NoMetadata);
-        }
+        var entries = await TitleRules.ReadCatalogueEntriesAsync(catalogueEntries, [copy.SourceId], cancellationToken);
 
         if (copy.SourceId is { } sourceId && !TitleRules.IsEntryOf(entries, CatalogueList.Sources, sourceId, out _))
         {
@@ -66,9 +58,6 @@ internal sealed class AddCopyUseCase(
             AddCopyOutcome.BarcodeInUse => Failure(
                 TitleErrorDefinitions.BarcodeInUse,
                 new Dictionary<string, string> { ["barcode"] = copy.Barcode }),
-            AddCopyOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, TitleRules.NoMetadata),
-            AddCopyOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, TitleRules.NoMetadata),
-            AddCopyOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, TitleRules.NoMetadata),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {created.Outcome}."),
         };
     }
@@ -76,5 +65,5 @@ internal sealed class AddCopyUseCase(
     private static ApplicationResult<CopyCreatedResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, TitleOperationNames.AddCopy, metadata));
+        ApplicationResult<CopyCreatedResponse>.Failure(new ApplicationError(definition, metadata));
 }

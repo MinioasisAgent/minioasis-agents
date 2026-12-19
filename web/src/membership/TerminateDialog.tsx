@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
+import { LoadFailure } from "@/components/LoadFailure";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
-  ChoicesFailed,
   MembershipDialogFrame,
   useChoices,
   useMembershipWrite,
@@ -68,7 +68,7 @@ export function TerminateDialog(props: MembershipDialogProps) {
 
   let body: ReactNode;
   if (choices.state === "failed") {
-    body = <ChoicesFailed failure={choices.failure} onTryAgain={reload} />;
+    body = <LoadFailure failure={choices.failure} onTryAgain={reload} />;
   } else {
     body = (
       <div className="flex flex-col gap-4">

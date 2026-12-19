@@ -22,8 +22,6 @@ internal static class ReservationRules
     /// </summary>
     public static PatronReservationResponse ToResponse(StoredReservation reservation, string? title = null)
     {
-        ArgumentNullException.ThrowIfNull(reservation);
-
         var titleId = reservation.TitleId?.ToString(CultureInfo.InvariantCulture);
         var shownTitle = title ?? reservation.Title;
         return reservation.Status switch
@@ -58,8 +56,6 @@ internal static class ReservationRules
 
     public static ReadyReservationResponse ToResponse(ReadyReservation reservation)
     {
-        ArgumentNullException.ThrowIfNull(reservation);
-
         return new ReadyReservationResponse(
             reservation.Id.ToString(),
             reservation.TitleId?.ToString(CultureInfo.InvariantCulture),

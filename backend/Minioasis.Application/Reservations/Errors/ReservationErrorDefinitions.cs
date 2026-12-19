@@ -5,14 +5,10 @@ namespace Minioasis.Application.Reservations.Errors;
 /// <summary>
 /// The errors of the reservation capability that a client can act on (brief 023, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class ReservationErrorDefinitions
 {
     public static readonly ApplicationErrorDefinition InvalidIdentifier =
         new("reservations.invalid_identifier", ApplicationErrorCategory.Validation);
-
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("reservations.invalid_request", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidPage =
         new("reservations.invalid_page", ApplicationErrorCategory.Validation);

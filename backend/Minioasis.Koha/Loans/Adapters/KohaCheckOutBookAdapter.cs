@@ -5,7 +5,7 @@ using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -23,12 +23,12 @@ namespace Minioasis.Koha.Loans.Adapters;
 /// Checks out a book in Koha with three requests: <c>listItems</c> finds the item by its exact barcode,
 /// <c>availabilityCheckouts</c> asks whether the loan is allowed, and only then <c>addCheckout</c> makes the one write
 /// (brief 007, part 3, rules 3 to 6). The write is sent one time and is never repeated (part 5; EX-010). Koha's
-/// answers are translated into outcomes here (ER-010).
+/// answers are translated here (ER-010).
 /// </summary>
 /// <remarks>
 /// The requests are built by hand and not by the generated clients, for three reasons. The generated <c>listItems</c>
-/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes, so <see cref="KohaItemByBarcode"/> sends it. The generated <c>Checkout</c> type reads
-/// Koha's date-times as <see cref="DateTime"/>, which converts them to the server's time zone, against rule 7. And the
+/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes, so <see cref="KohaItemByBarcode"/> sends it. A generated <c>Checkout</c> type would read
+/// Koha's date-times as <see cref="DateTime"/>, which converts them to the server's time zone, against rule 7. And a
 /// generated <c>addCheckout</c> would send every property of <c>Checkout</c>, with default values, where Koha needs only
 /// the item and the patron. The paths, methods, parameters, and fields come from <c>listItems</c> in
 /// <c>contracts/items.openapi.json</c> and from <c>availabilityCheckouts</c> and <c>addCheckout</c> in
@@ -40,9 +40,9 @@ internal sealed partial class KohaCheckOutBookAdapter(
     IOptions<KohaOptions> options,
     ILogger<KohaCheckOutBookAdapter> logger) : ICheckOutBookGateway
 {
-    private const string ListItems = "listItems";
-    private const string Availability = "availabilityCheckouts";
-    private const string AddCheckout = "addCheckout";
+    private const string ListItems = "listItems in loans.check_out";
+    private const string Availability = "availabilityCheckouts in loans.check_out";
+    private const string AddCheckout = "addCheckout in loans.check_out";
 
     /// <summary>
     /// The table of rule 4, in its order: the first row with one of Koha's codes gives the outcome. A loan with codes
@@ -62,45 +62,21 @@ internal sealed partial class KohaCheckOutBookAdapter(
 
     public async Task<CheckOutBookGatewayResult> CheckOutBookAsync(PatronId patronId, Barcode barcode, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(barcode);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
-        var operation = ListItems;
-        try
+        var item = await KohaItemByBarcode.FindAsync(
+            client,
+            options.Value.ApiBaseAddress,
+            barcode,
+            logger,
+            ListItems,
+            cancellationToken);
+        if (item is null)
         {
-            var lookup = await KohaItemByBarcode.FindAsync(client, options.Value.ApiBaseAddress, barcode, cancellationToken);
-            if (lookup.Failure is { } failure)
-            {
-                return Failed(ListItems, failure, lookup.Status);
-            }
+            return CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound);
+        }
 
-            if (lookup.Item is not { } item)
-            {
-                return CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound);
-            }
-
-            operation = Availability;
-            if (await CheckAvailabilityAsync(client, patronId, item, cancellationToken) is { } refusal)
-            {
-                return refusal;
-            }
-
-            operation = AddCheckout;
-            return await CheckOutAsync(client, patronId, item, cancellationToken);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(operation, KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(operation, KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(operation, KohaFailure.Unavailable, statusCode: null);
-        }
+        return await CheckAvailabilityAsync(client, patronId, item, cancellationToken)
+            ?? await CheckOutAsync(client, patronId, item, cancellationToken);
     }
 
     /// <summary>
@@ -122,13 +98,13 @@ internal sealed partial class KohaCheckOutBookAdapter(
         var status = (int)response.StatusCode;
         if (status != 200)
         {
-            return Failed(Availability, KohaStatusFailureMapper.ToFailure(status), status);
+            throw KohaFailures.Status(logger, Availability, status);
         }
 
         using var availability = await KohaJsonBody.ReadAsync(response, cancellationToken);
         if (Codes(availability) is not { } codes)
         {
-            return Failed(Availability, KohaFailure.InvalidResponse, status);
+            throw KohaFailures.InvalidAnswer(logger, Availability, status);
         }
 
         return codes.Count == 0 ? null : Refusal(codes);
@@ -159,13 +135,13 @@ internal sealed partial class KohaCheckOutBookAdapter(
             case 201:
                 return ReadLoan(answer, item) is { } loan
                     ? CheckOutBookGatewayResult.CheckedOut(loan)
-                    : CheckedOutWithoutUsableAnswer(patronId, item);
+                    : throw CheckedOutWithoutUsableAnswer(patronId, item);
             case 409 or 412:
                 return CheckOutBookGatewayResult.Refused([]);
             case 403 when NotAuthorizedCodes(answer) is { } codes:
                 return CheckOutBookGatewayResult.Refused(codes);
             default:
-                return Failed(AddCheckout, KohaStatusFailureMapper.ToFailure(status), status);
+                throw KohaFailures.Status(logger, AddCheckout, status);
         }
     }
 
@@ -246,28 +222,14 @@ internal sealed partial class KohaCheckOutBookAdapter(
         return KohaLoanJson.Loan(ReadableJson.Properties(checkout), item);
     }
 
-    private CheckOutBookGatewayResult CheckedOutWithoutUsableAnswer(PatronId patronId, KohaLoanItem item)
+    private KohaFailedException CheckedOutWithoutUsableAnswer(PatronId patronId, KohaLoanItem item)
     {
         LogCheckedOutWithoutUsableAnswer(item.ItemId.Value, patronId.Value);
-        return Failed(AddCheckout, KohaFailure.InvalidResponse, statusCode: 201);
-    }
-
-    private CheckOutBookGatewayResult Failed(string operation, KohaFailure failure, int? statusCode)
-    {
-        LogFailure(operation, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return CheckOutBookGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => CheckOutBookOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => CheckOutBookOutcome.Unavailable,
-            _ => CheckOutBookOutcome.InvalidResponse,
-        });
+        return KohaFailures.InvalidAnswer(logger, AddCheckout, 201);
     }
 
     [GeneratedRegex(@"^Checkout not authorized \((.*)\)$", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex NotAuthorized();
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha {KohaOperation} failed in loans.check_out: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string kohaOperation, string errorCode, int? kohaStatus);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

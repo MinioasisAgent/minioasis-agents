@@ -61,6 +61,7 @@ const record: PatronRecord = {
   expired: false,
   nextPatronTypeId: null,
   nextPatronTypeFrom: null,
+  lastModified: null,
 };
 
 /** A patron migrated into Koha, with only some values. */
@@ -196,7 +197,7 @@ describe("editPageState (step 3)", () => {
   test("an empty list shows its message in place of the form, as on the add page", () => {
     expect(editPageState(ok(record), ok([]))).toEqual({
       kind: "empty",
-      message: "No patron types are set up in Koha. Ask the maintainer.",
+      message: "No patron types are set up. Add one under Patron types.",
     });
   });
 });

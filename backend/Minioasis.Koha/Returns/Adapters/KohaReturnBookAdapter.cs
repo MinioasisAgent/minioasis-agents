@@ -5,7 +5,7 @@ using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
-using Minioasis.Koha.Authentication.Exceptions;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Shared.Failures;
@@ -21,12 +21,12 @@ namespace Minioasis.Koha.Returns.Adapters;
 
 /// <summary>
 /// Returns a book in Koha with one <c>addCheckin</c> request, which is sent exactly once (brief 008, part 3, rule 2;
-/// EX-010), and translates Koha's answer into an outcome in <see cref="Translate"/> (rule 3; ER-010).
+/// EX-010), and translates Koha's answer in <see cref="Translate"/> (rule 3; ER-010).
 /// </summary>
 /// <remarks>
-/// The request is built here and not by the generated client, for three reasons. The generated <c>addCheckin</c>
-/// cannot send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes. The generated <c>Checkin</c> types the
-/// embedded objects as untyped. And the generated body would send every property with its default value, where rule 2
+/// The request is built here and not by a generated client, for three reasons. A generated <c>addCheckin</c>
+/// could not send <c>x-koha-embed</c>, which <c>backend/nswag.json</c> excludes. A generated <c>Checkin</c> would type
+/// the embedded objects as untyped. And a generated body would send every property with its default value, where rule 2
 /// allows only <c>external_id</c>. The path, the method, the header, and the fields come from <c>addCheckin</c> in
 /// <c>contracts/checkins.openapi.json</c> (EX-001). A log line may hold the barcode, and never a patron's name or card
 /// number (part 3, "Patron data").
@@ -36,6 +36,7 @@ internal sealed partial class KohaReturnBookAdapter(
     IOptions<KohaOptions> options,
     ILogger<KohaReturnBookAdapter> logger) : IReturnBookGateway
 {
+    private const string Operation = "addCheckin in returns.return";
     private const string Embed = "checkout.patron,item.biblio,hold.patron";
     private const string NotIssued = "not_issued";
     private const string HoldFound = "hold_found";
@@ -44,8 +45,6 @@ internal sealed partial class KohaReturnBookAdapter(
 
     public async Task<ReturnBookGatewayResult> ReturnBookAsync(Barcode barcode, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(barcode);
-
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         var body = new JsonObject { ["external_id"] = barcode.Value };
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.Value.ApiBaseAddress, "checkins"))
@@ -55,25 +54,10 @@ internal sealed partial class KohaReturnBookAdapter(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add(KohaLoanJson.EmbedHeader, Embed);
 
-        try
-        {
-            using var response = await client.SendAsync(request, cancellationToken);
-            var status = (int)response.StatusCode;
-            using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-            return Translate(status, answer, barcode);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return Failed(KohaFailure.AuthenticationFailed, statusCode: null);
-        }
-        catch (HttpRequestException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
-        catch (TimeoutException)
-        {
-            return Failed(KohaFailure.Unavailable, statusCode: null);
-        }
+        using var response = await client.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
+        return Translate(status, answer, barcode);
     }
 
     /// <summary>
@@ -91,7 +75,7 @@ internal sealed partial class KohaReturnBookAdapter(
             case 200:
                 return root is not null && ReadReturn(root) is { } book
                     ? ReturnBookGatewayResult.Returned(book)
-                    : ReturnedWithoutUsableAnswer(barcode);
+                    : throw ReturnedWithoutUsableAnswer(barcode);
             case 412 when errorCode == "confirmation_required" && Keys(root!, "confirms") is { Count: > 0 } confirms:
                 if (confirms is [NotIssued])
                 {
@@ -104,7 +88,7 @@ internal sealed partial class KohaReturnBookAdapter(
             case 404 when errorCode == "not_found":
                 return ReturnBookGatewayResult.Failed(ReturnBookOutcome.BookNotFound);
             default:
-                return Failed(KohaStatusFailureMapper.ToFailure(status), status);
+                throw KohaFailures.Status(logger, Operation, status);
         }
     }
 
@@ -211,25 +195,11 @@ internal sealed partial class KohaReturnBookAdapter(
         return ReturnBookGatewayResult.Failed(ReturnBookOutcome.Refused);
     }
 
-    private ReturnBookGatewayResult ReturnedWithoutUsableAnswer(Barcode barcode)
+    private KohaFailedException ReturnedWithoutUsableAnswer(Barcode barcode)
     {
         LogReturnedWithoutUsableAnswer(barcode.Value);
-        return Failed(KohaFailure.InvalidResponse, statusCode: 200);
+        return KohaFailures.InvalidAnswer(logger, Operation, 200);
     }
-
-    private ReturnBookGatewayResult Failed(KohaFailure failure, int? statusCode)
-    {
-        LogFailure(KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, statusCode);
-        return ReturnBookGatewayResult.Failed(failure switch
-        {
-            KohaFailure.AuthenticationFailed => ReturnBookOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => ReturnBookOutcome.Unavailable,
-            _ => ReturnBookOutcome.InvalidResponse,
-        });
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Koha addCheckin failed in returns.return: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string errorCode, int? kohaStatus);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

@@ -92,6 +92,7 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
       languages: [],
       tags: [],
       binding: null,
+      dateAdded: null,
       lastModified: null,
       checkoutCount: 0,
       lastCheckout: null,
@@ -104,6 +105,8 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
         status: ["available"],
         checkoutCount: 0,
         lastCheckout: null,
+        dateAdded: null,
+        lastModified: null,
       })),
     },
   };

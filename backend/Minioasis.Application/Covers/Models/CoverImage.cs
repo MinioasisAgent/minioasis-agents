@@ -15,13 +15,13 @@ public sealed class CoverImage
     /// <summary>The largest thumbnail, in bytes: twice the target of 10 KB.</summary>
     public const int ThumbnailMaximumBytes = 20_480;
 
-    private CoverImage(CoverSize size, ReadOnlyMemory<byte> content)
+    private CoverImage(ImageSize size, ReadOnlyMemory<byte> content)
     {
         Size = size;
         Content = content;
     }
 
-    public CoverSize Size
+    public ImageSize Size
     {
         get;
     }
@@ -35,7 +35,7 @@ public sealed class CoverImage
     /// Accepts <paramref name="content"/> when bytes 0 to 3 are <c>RIFF</c>, bytes 8 to 11 are <c>WEBP</c>, and its
     /// length is at most the limit of <paramref name="size"/>. An empty part is refused, because it has no signature.
     /// </summary>
-    public static bool TryCreate(CoverSize size, byte[]? content, [NotNullWhen(true)] out CoverImage? image)
+    public static bool TryCreate(ImageSize size, byte[]? content, [NotNullWhen(true)] out CoverImage? image)
     {
         image = content is not null && WebPSignature.IsPresentIn(content) && content.Length <= MaximumBytes(size)
             ? new CoverImage(size, content)
@@ -43,10 +43,10 @@ public sealed class CoverImage
         return image is not null;
     }
 
-    public static int MaximumBytes(CoverSize size) => size switch
+    public static int MaximumBytes(ImageSize size) => size switch
     {
-        CoverSize.Standard => StandardMaximumBytes,
-        CoverSize.Thumbnail => ThumbnailMaximumBytes,
+        ImageSize.Standard => StandardMaximumBytes,
+        ImageSize.Thumbnail => ThumbnailMaximumBytes,
         _ => throw new ArgumentOutOfRangeException(nameof(size), size, "The size is not a cover size."),
     };
 }

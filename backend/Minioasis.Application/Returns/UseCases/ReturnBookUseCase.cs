@@ -7,6 +7,7 @@ using Minioasis.Application.Returns.Requests;
 using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Returns.UseCases;
@@ -18,17 +19,15 @@ namespace Minioasis.Application.Returns.UseCases;
 /// The barcode is checked without a call to Koha (rule 1). The gateway then sends the one write, which is never
 /// repeated (rule 2; part 5; EX-010).
 /// </remarks>
-internal sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IReturnBookUseCase
+public sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IUseCase<ReturnBookRequest, BookReturnResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
     public async Task<ApplicationResult<BookReturnResponse>> ExecuteAsync(ReturnBookRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (request.Barcode is null)
         {
-            return Failure(ReturnErrorDefinitions.InvalidRequest, NoMetadata);
+            return Failure(RequestErrorDefinitions.InvalidRequest, NoMetadata);
         }
 
         if (!Barcode.TryCreate(request.Barcode, out var barcode))
@@ -48,9 +47,6 @@ internal sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IReturnBoo
             ReturnBookOutcome.BookNotFound => Failure(ReturnErrorDefinitions.BookNotFound, withBarcode),
             ReturnBookOutcome.NotOnLoan => Failure(ReturnErrorDefinitions.NotOnLoan, withBarcode),
             ReturnBookOutcome.Refused => Failure(ReturnErrorDefinitions.Refused, withBarcode),
-            ReturnBookOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed, NoMetadata),
-            ReturnBookOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse, NoMetadata),
-            ReturnBookOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable, NoMetadata),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
         };
     }
@@ -80,5 +76,5 @@ internal sealed class ReturnBookUseCase(IReturnBookGateway gateway) : IReturnBoo
     private static ApplicationResult<BookReturnResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<BookReturnResponse>.Failure(new ApplicationError(definition, ReturnOperationNames.Return, metadata));
+        ApplicationResult<BookReturnResponse>.Failure(new ApplicationError(definition, metadata));
 }

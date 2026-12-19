@@ -7,6 +7,7 @@ using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 using System.Globalization;
 
 namespace Minioasis.Application.Fines.UseCases;
@@ -15,15 +16,13 @@ namespace Minioasis.Application.Fines.UseCases;
 /// Lists one page of a patron's payments, waivers, and other credits in Koha's order, each with its kind (brief 022,
 /// step 9, and rule 8).
 /// </summary>
-internal sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
-    : IListPatronCreditsUseCase
+public sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatronAccountGateway accounts)
+    : IUseCase<ListPatronCreditsRequest, CreditPageResponse>
 {
     public async Task<ApplicationResult<CreditPageResponse>> ExecuteAsync(
         ListPatronCreditsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -41,15 +40,11 @@ internal sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatro
         }
 
         var credits = await accounts.ListCreditsAsync(patronId, page, cancellationToken);
-        if (!credits.IsRead)
-        {
-            return Failure(FinesRules.ErrorOf(credits.Outcome));
-        }
 
         return ApplicationResult<CreditPageResponse>.Success(new CreditPageResponse(
-            credits.Value.Total,
+            credits.Total,
             [
-                .. credits.Value.Entries.Select(credit => new CreditResponse(
+                .. credits.Entries.Select(credit => new CreditResponse(
                     credit.Id.ToString(CultureInfo.InvariantCulture),
                     credit.Date,
                     FinesRules.CreditKind(credit.CreditType),
@@ -58,5 +53,5 @@ internal sealed class ListPatronCreditsUseCase(FinesPatronReader patrons, IPatro
     }
 
     private static ApplicationResult<CreditPageResponse> Failure(ApplicationErrorDefinition definition, PatronId? patronId = null) =>
-        FinesFailure.Of<CreditPageResponse>(definition, FineOperationNames.ListCredits, patronId);
+        FinesFailure.Of<CreditPageResponse>(definition, patronId);
 }

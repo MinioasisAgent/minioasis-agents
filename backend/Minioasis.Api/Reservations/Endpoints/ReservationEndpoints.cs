@@ -18,7 +18,7 @@ internal static class ReservationEndpoints
 
     private static async Task<IResult> ListPatronReservationsAsync(
         string id,
-        IListPatronReservationsUseCase useCase,
+        ListPatronReservationsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -26,23 +26,21 @@ internal static class ReservationEndpoints
 
     private static async Task<IResult> PlaceReservationAsync(
         string id,
-        IPlaceReservationUseCase useCase,
+        PlaceReservationRequestBody body,
+        PlaceReservationUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonPlaceReservationRequestMapper.ReadAsync(id, context.Request, cancellationToken);
-        return mapper.Map(
-            await useCase.ExecuteAsync(request, cancellationToken),
+        CancellationToken cancellationToken) =>
+        mapper.Map(
+            await useCase.ExecuteAsync(new PlaceReservationRequest(id, body.TitleId), cancellationToken),
             context,
             reservation => reservation,
             StatusCodes.Status201Created);
-    }
 
     private static async Task<IResult> CancelReservationAsync(
         string id,
         string reservationId,
-        ICancelReservationUseCase useCase,
+        CancelReservationUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -53,7 +51,7 @@ internal static class ReservationEndpoints
     /// whether they are whole numbers in range (brief 023, part 3, rule 1; CD-002).
     /// </summary>
     private static async Task<IResult> ListReadyReservationsAsync(
-        IListReadyReservationsUseCase useCase,
+        ListReadyReservationsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)

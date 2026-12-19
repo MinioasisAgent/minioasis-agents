@@ -1,9 +1,9 @@
 using Microsoft.Net.Http.Headers;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Shared.Requests;
-using Minioasis.Application.Portraits.Models;
 using Minioasis.Application.Portraits.Requests;
 using Minioasis.Application.Portraits.UseCases;
+using Minioasis.Application.Shared.Images;
 
 namespace Minioasis.Api.Portraits.Endpoints;
 
@@ -25,7 +25,7 @@ internal static class PortraitEndpoints
 
     private static async Task<IResult> StorePatronPortraitAsync(
         string id,
-        IStorePatronPortraitUseCase useCase,
+        StorePatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -37,19 +37,19 @@ internal static class PortraitEndpoints
 
     private static Task<IResult> GetStandardAsync(
         string id,
-        IGetPatronPortraitUseCase useCase,
+        GetPatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        GetImageAsync(new GetPatronPortraitRequest(id, PortraitSize.Standard), useCase, mapper, context, cancellationToken);
+        GetImageAsync(new GetPatronPortraitRequest(id, ImageSize.Standard), useCase, mapper, context, cancellationToken);
 
     private static Task<IResult> GetThumbnailAsync(
         string id,
-        IGetPatronPortraitUseCase useCase,
+        GetPatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        GetImageAsync(new GetPatronPortraitRequest(id, PortraitSize.Thumbnail), useCase, mapper, context, cancellationToken);
+        GetImageAsync(new GetPatronPortraitRequest(id, ImageSize.Thumbnail), useCase, mapper, context, cancellationToken);
 
     /// <summary>
     /// Answers the stored bytes unchanged, with <c>Cache-Control: no-store</c>, so that a replaced portrait never
@@ -57,7 +57,7 @@ internal static class PortraitEndpoints
     /// </summary>
     private static async Task<IResult> GetImageAsync(
         GetPatronPortraitRequest request,
-        IGetPatronPortraitUseCase useCase,
+        GetPatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -72,7 +72,7 @@ internal static class PortraitEndpoints
 
     private static async Task<IResult> DeletePatronPortraitAsync(
         string id,
-        IDeletePatronPortraitUseCase useCase,
+        DeletePatronPortraitUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

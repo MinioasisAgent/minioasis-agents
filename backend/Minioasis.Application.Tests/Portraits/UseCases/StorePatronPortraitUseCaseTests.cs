@@ -1,9 +1,9 @@
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Portraits.Errors;
-using Minioasis.Application.Portraits.Outcomes;
 using Minioasis.Application.Portraits.Requests;
 using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Tests.Portraits.TestDoubles;
+using Minioasis.Application.Shared.Files;
 using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
@@ -17,7 +17,7 @@ public sealed class StorePatronPortraitUseCaseTests
     [Fact]
     public async Task Rule_3_stores_the_standard_image_then_the_thumbnail_with_their_bytes_unchanged()
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
         using var cancellation = new CancellationTokenSource();
 
         var result = await new StorePatronPortraitUseCase(gateway).ExecuteAsync(
@@ -27,8 +27,8 @@ public sealed class StorePatronPortraitUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal("42", result.Value.Id);
         Assert.Equal(["store standard 42", "store thumbnail 42"], gateway.Calls);
-        Assert.Equal(Standard, gateway.StoredImages[0].Content.ToArray());
-        Assert.Equal(Thumbnail, gateway.StoredImages[1].Content.ToArray());
+        Assert.Equal(Standard, gateway.StoredContents[0].ToArray());
+        Assert.Equal(Thumbnail, gateway.StoredContents[1].ToArray());
         Assert.Equal(cancellation.Token, gateway.LastCancellationToken);
     }
 
@@ -42,7 +42,7 @@ public sealed class StorePatronPortraitUseCaseTests
     [InlineData("2147483648")]
     public async Task Rule_1_rejects_an_invalid_identifier_without_calling_the_storage(string? id)
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
 
         var result = await new StorePatronPortraitUseCase(gateway).ExecuteAsync(
             new StorePatronPortraitRequest(id, Standard, Thumbnail),
@@ -55,7 +55,7 @@ public sealed class StorePatronPortraitUseCaseTests
     [Fact]
     public async Task Rule_1_accepts_the_largest_patron_number()
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
 
         var result = await new StorePatronPortraitUseCase(gateway).ExecuteAsync(
             new StorePatronPortraitRequest("2147483647", Standard, Thumbnail),
@@ -68,7 +68,7 @@ public sealed class StorePatronPortraitUseCaseTests
     [Fact]
     public async Task Reports_an_invalid_identifier_before_a_body_without_the_two_parts()
     {
-        var result = await new StorePatronPortraitUseCase(new FakePortraitStorageGateway()).ExecuteAsync(
+        var result = await new StorePatronPortraitUseCase(new FakeImageStorageGateway<PatronId>()).ExecuteAsync(
             new StorePatronPortraitRequest("x", null, null),
             TestContext.Current.CancellationToken);
 
@@ -78,13 +78,13 @@ public sealed class StorePatronPortraitUseCaseTests
     [Fact]
     public async Task Rejects_a_body_without_the_two_parts_without_calling_the_storage()
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
 
         var result = await new StorePatronPortraitUseCase(gateway).ExecuteAsync(
             new StorePatronPortraitRequest("42", null, null),
             TestContext.Current.CancellationToken);
 
-        AssertFailure(result.Error, PortraitErrorDefinitions.InvalidRequest);
+        AssertFailure(result.Error, RequestErrorDefinitions.InvalidRequest);
         Assert.Empty(gateway.Calls);
     }
 
@@ -103,7 +103,7 @@ public sealed class StorePatronPortraitUseCaseTests
     [MemberData(nameof(InvalidPhotos))]
     public async Task Rule_2_rejects_an_invalid_part_and_stores_nothing(byte[] standard, byte[] thumbnail)
     {
-        var gateway = new FakePortraitStorageGateway();
+        var gateway = new FakeImageStorageGateway<PatronId>();
 
         var result = await new StorePatronPortraitUseCase(gateway).ExecuteAsync(
             new StorePatronPortraitRequest("42", standard, thumbnail),
@@ -114,11 +114,11 @@ public sealed class StorePatronPortraitUseCaseTests
     }
 
     [Theory]
-    [InlineData(PortraitWriteOutcome.AuthenticationFailed)]
-    [InlineData(PortraitWriteOutcome.Unavailable)]
-    public async Task Stops_after_a_failed_standard_image_without_storing_the_thumbnail(PortraitWriteOutcome outcome)
+    [InlineData(FileWriteOutcome.AuthenticationFailed)]
+    [InlineData(FileWriteOutcome.Unavailable)]
+    public async Task Stops_after_a_failed_standard_image_without_storing_the_thumbnail(FileWriteOutcome outcome)
     {
-        var gateway = new FakePortraitStorageGateway().ThenWrite(outcome);
+        var gateway = new FakeImageStorageGateway<PatronId>().ThenWrite(outcome);
 
         var result = await new StorePatronPortraitUseCase(gateway).ExecuteAsync(
             new StorePatronPortraitRequest("42", Standard, Thumbnail),
@@ -129,11 +129,11 @@ public sealed class StorePatronPortraitUseCaseTests
     }
 
     [Theory]
-    [InlineData(PortraitWriteOutcome.AuthenticationFailed)]
-    [InlineData(PortraitWriteOutcome.Unavailable)]
-    public async Task Rule_4_reports_a_failed_thumbnail_after_the_standard_image_was_stored(PortraitWriteOutcome outcome)
+    [InlineData(FileWriteOutcome.AuthenticationFailed)]
+    [InlineData(FileWriteOutcome.Unavailable)]
+    public async Task Rule_4_reports_a_failed_thumbnail_after_the_standard_image_was_stored(FileWriteOutcome outcome)
     {
-        var gateway = new FakePortraitStorageGateway().ThenWrite(PortraitWriteOutcome.Succeeded, outcome);
+        var gateway = new FakeImageStorageGateway<PatronId>().ThenWrite(FileWriteOutcome.Succeeded, outcome);
 
         var result = await new StorePatronPortraitUseCase(gateway).ExecuteAsync(
             new StorePatronPortraitRequest("42", Standard, Thumbnail),
@@ -146,7 +146,7 @@ public sealed class StorePatronPortraitUseCaseTests
     [Fact]
     public async Task Rule_4_completes_the_change_when_the_same_request_is_sent_again_after_a_half_way_failure()
     {
-        var gateway = new FakePortraitStorageGateway().ThenWrite(PortraitWriteOutcome.Succeeded, PortraitWriteOutcome.Unavailable);
+        var gateway = new FakeImageStorageGateway<PatronId>().ThenWrite(FileWriteOutcome.Succeeded, FileWriteOutcome.Unavailable);
         var useCase = new StorePatronPortraitUseCase(gateway);
         var request = new StorePatronPortraitRequest("42", Standard, Thumbnail);
 
@@ -160,8 +160,8 @@ public sealed class StorePatronPortraitUseCaseTests
             gateway.Calls);
     }
 
-    private static ApplicationErrorDefinition ExpectedDefinition(PortraitWriteOutcome outcome) =>
-        outcome == PortraitWriteOutcome.AuthenticationFailed
+    private static ApplicationErrorDefinition ExpectedDefinition(FileWriteOutcome outcome) =>
+        outcome == FileWriteOutcome.AuthenticationFailed
             ? PortraitErrorDefinitions.StorageAuthenticationFailed
             : PortraitErrorDefinitions.StorageUnavailable;
 
@@ -169,7 +169,6 @@ public sealed class StorePatronPortraitUseCaseTests
     {
         Assert.NotNull(error);
         Assert.Same(expected, error.Definition);
-        Assert.Equal(StorePatronPortraitUseCase.Operation, error.Operation);
         Assert.Empty(error.Metadata);
     }
 }

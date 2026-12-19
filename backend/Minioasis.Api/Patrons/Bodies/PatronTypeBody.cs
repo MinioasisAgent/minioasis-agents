@@ -29,7 +29,6 @@ internal sealed record PatronTypeBody(
 {
     public static PatronTypeBody From(PatronTypeResponse response)
     {
-        ArgumentNullException.ThrowIfNull(response);
         return new PatronTypeBody(
             response.Id,
             response.Name,

@@ -22,32 +22,28 @@ internal static class PatronEndpoints
     }
 
     private static async Task<IResult> AddPatronAsync(
-        IAddPatronUseCase useCase,
+        AddPatronRequest request,
+        AddPatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonAddPatronRequestMapper.ReadAsync(context.Request, cancellationToken);
-        return mapper.Map(
+        CancellationToken cancellationToken) =>
+        mapper.Map(
             await useCase.ExecuteAsync(request, cancellationToken),
             context,
             PatronBody.From,
             StatusCodes.Status201Created);
-    }
 
     private static async Task<IResult> SearchPatronsAsync(
-        ISearchPatronsUseCase useCase,
+        SearchPatronsRequest request,
+        SearchPatronsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonSearchPatronsRequestMapper.ReadAsync(context.Request, cancellationToken);
-        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, PatronSearchResultBody.From);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, PatronSearchResultBody.From);
 
     private static async Task<IResult> GetPatronAsync(
         string id,
-        IGetPatronUseCase useCase,
+        GetPatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -58,28 +54,27 @@ internal static class PatronEndpoints
 
     private static async Task<IResult> UpdatePatronAsync(
         string id,
-        IUpdatePatronUseCase useCase,
+        AddPatronRequest fields,
+        UpdatePatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var fields = await JsonAddPatronRequestMapper.ReadAsync(context.Request, cancellationToken);
-        return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdatePatronRequest(id, fields), cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(await useCase.ExecuteAsync(new UpdatePatronRequest(id, fields), cancellationToken), context);
 
     private static async Task<IResult> TerminatePatronAsync(
         string id,
-        ITerminatePatronUseCase useCase,
+        TerminatePatronRequestBody body,
+        TerminatePatronUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonTerminatePatronRequestMapper.ReadAsync(id, context.Request, cancellationToken);
-        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, TerminationResultBody.From);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.Map(
+            await useCase.ExecuteAsync(new TerminatePatronRequest(id, body.Reason, body.Owed), cancellationToken),
+            context,
+            TerminationResultBody.From);
 
     private static async Task<IResult> ListPatronTypesAsync(
-        IListPatronTypesUseCase useCase,
+        ListPatronTypesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -89,27 +84,34 @@ internal static class PatronEndpoints
             types => types.Select(PatronTypeBody.From).ToList());
 
     private static async Task<IResult> AddPatronTypeAsync(
-        IAddPatronTypeUseCase useCase,
+        AddPatronTypeRequest request,
+        AddPatronTypeUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonPatronTypeRequestMapper.ReadAddAsync(context.Request, cancellationToken);
-        return mapper.Map(
+        CancellationToken cancellationToken) =>
+        mapper.Map(
             await useCase.ExecuteAsync(request, cancellationToken),
             context,
             PatronTypeBody.From,
             StatusCodes.Status201Created);
-    }
 
     private static async Task<IResult> SetPatronTypeLimitsAsync(
         string id,
-        ISetPatronTypeLimitsUseCase useCase,
+        PatronTypeLimitsRequestBody body,
+        SetPatronTypeLimitsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = await JsonPatronTypeRequestMapper.ReadSetLimitsAsync(id, context.Request, cancellationToken);
+        var request = new SetPatronTypeLimitsRequest(
+            id,
+            body.BookLimit,
+            body.LoanDays,
+            body.Renewals,
+            body.RenewalDays,
+            body.FinePerDay,
+            body.ReservationsAllowed,
+            body.PickupDays);
         return mapper.MapNoContent(await useCase.ExecuteAsync(request, cancellationToken), context);
     }
 }

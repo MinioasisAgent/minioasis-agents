@@ -1,5 +1,4 @@
 using Minioasis.Application.Items.Models;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -38,8 +37,8 @@ internal static class KohaTitles
     {
         var request = new AddTitleRequest
         {
-            Title = SubmittedField.Of(title),
-            MaterialTypeId = SubmittedField.Of(materialTypeId),
+            Title = title,
+            MaterialTypeId = materialTypeId,
             Isbn = Field(isbn),
             NoIsbn = isbn is null,
             ClassMark = Field(classMark),
@@ -47,8 +46,8 @@ internal static class KohaTitles
             PublisherId = Field(publisherId),
             SeriesId = Field(seriesId),
             Subject = Field(subject),
-            LanguageIds = languageIds is null ? SubmittedTextList.Absent : SubmittedTextList.Of(languageIds),
-            TagIds = tagIds is null ? SubmittedTextList.Absent : SubmittedTextList.Of(tagIds),
+            LanguageIds = languageIds is null ? null : languageIds,
+            TagIds = tagIds is null ? null : tagIds,
             Binding = Field(binding),
         };
         return NewTitle.TryCreate(request, out var created, out var error)
@@ -60,10 +59,10 @@ internal static class KohaTitles
         NewCopy.TryCreate(
             new AddCopyRequest("1")
             {
-                Barcode = SubmittedField.Of(barcode),
+                Barcode = barcode,
                 ShelfMark = Field(shelfMark),
                 SourceId = Field(sourceId),
-                Price = price is { } value ? SubmittedNumber.Of(value) : SubmittedNumber.Absent,
+                Price = price is { } value ? value : null,
             },
             out var copy,
             out var error)
@@ -90,18 +89,22 @@ internal static class KohaTitles
 
     /// <summary>
     /// The record as JSON, as the test Koha returned it to <c>getBiblio</c> with <c>Accept: application/json</c> on
-    /// 2026-12-12, shortened. <paramref name="timestamp"/> is the JSON value of <c>timestamp</c>.
+    /// 2026-12-12, shortened. <paramref name="timestamp"/> and <paramref name="creationDate"/> are the JSON values of
+    /// <c>timestamp</c> and <c>creation_date</c>.
     /// </summary>
-    public static HttpResponseMessage BiblioJson(string timestamp = "\"2026-12-11T10:59:04+08:00\"") =>
+    public static HttpResponseMessage BiblioJson(
+        string timestamp = "\"2026-12-11T10:59:04+08:00\"",
+        string creationDate = "\"2026-12-11\"") =>
         KohaResponses.Json(
             HttpStatusCode.OK,
-            $$"""{"author":"羅智成","biblio_id":42,"creation_date":"2026-12-11","item_type":"BK","timestamp":{{timestamp}},"title":"光之書"}""");
+            $$"""{"author":"羅智成","biblio_id":42,"creation_date":{{creationDate}},"item_type":"BK","timestamp":{{timestamp}},"title":"光之書"}""");
 
     /// <summary>
     /// An item as <c>getBiblioItems</c> returns it with <c>x-koha-embed: _status,checkout</c>, shortened.
     /// <paramref name="status"/>, <paramref name="checkouts"/>, <paramref name="lastCheckout"/>, <paramref name="price"/>,
-    /// and <paramref name="checkout"/> are the JSON values of <c>_status</c>, <c>checkouts_count</c>,
-    /// <c>last_checkout_date</c>, <c>replacement_price</c>, and <c>checkout</c>.
+    /// <paramref name="checkout"/>, <paramref name="acquisitionDate"/>, and <paramref name="timestamp"/> are the JSON
+    /// values of <c>_status</c>, <c>checkouts_count</c>, <c>last_checkout_date</c>, <c>replacement_price</c>,
+    /// <c>checkout</c>, <c>acquisition_date</c>, and <c>timestamp</c>.
     /// </summary>
     public static string CopyJson(
         int itemId,
@@ -112,9 +115,11 @@ internal static class KohaTitles
         string checkouts = "null",
         string lastCheckout = "null",
         string price = "null",
-        string checkout = "null") =>
+        string checkout = "null",
+        string acquisitionDate = "\"2026-11-23\"",
+        string timestamp = "\"2026-11-23T08:00:00+08:00\"") =>
         $$"""
-        {"item_id":{{itemId}},"biblio_id":42,"external_id":{{JsonText(barcode)}},"callnumber":{{JsonText(callNumber)}},"acquisition_source":{{JsonText(source)}},"_status":{{status}},"checkouts_count":{{checkouts}},"last_checkout_date":{{lastCheckout}},"replacement_price":{{price}},"checkout":{{checkout}},"damaged_status":0,"home_library_id":"TEST","timestamp":"2026-11-23T08:00:00+08:00"}
+        {"item_id":{{itemId}},"biblio_id":42,"external_id":{{JsonText(barcode)}},"callnumber":{{JsonText(callNumber)}},"acquisition_source":{{JsonText(source)}},"_status":{{status}},"checkouts_count":{{checkouts}},"last_checkout_date":{{lastCheckout}},"replacement_price":{{price}},"checkout":{{checkout}},"damaged_status":0,"home_library_id":"TEST","acquisition_date":{{acquisitionDate}},"timestamp":{{timestamp}}}
         """;
 
     /// <summary>
@@ -134,5 +139,5 @@ internal static class KohaTitles
 
     private static string JsonText(string? text) => text is null ? "null" : JsonSerializer.Serialize(text);
 
-    private static SubmittedField Field(string? text) => text is null ? SubmittedField.Absent : SubmittedField.Of(text);
+    private static string? Field(string? text) => text is null ? null : text;
 }

@@ -10,9 +10,7 @@ using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Responses;
-using Minioasis.Application.Patrons.Results;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -40,7 +38,7 @@ public sealed class LoanEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "itemId": "232", "bibliographicRecordId": "233", "barcode": "MO-0001", "title": "The Little Prince",
-                  "checkoutDate": "2026-12-09", "dueDate": "2099-12-23", "overdue": false, "renewals": 0, "lost": false }
+                  "checkoutDate": "2026-12-09T00:21:46+08:00", "dueDate": "2099-12-23", "overdue": false, "renewals": 0, "lost": false }
                 """),
             body), body?.ToJsonString());
         Assert.Equal(42, koha.LastPatronId!.Value);
@@ -52,11 +50,11 @@ public sealed class LoanEndpointsTests
     {
         var koha = new FakeLoanGateways
         {
-            Loans = ListPatronLoansGatewayResult.Listed(
+            Loans =
             [
                 FakeLoanGateways.Loan(232, "2020-01-01T09:00:00+08:00", "2020-01-15T23:59:00+08:00", barcode: null, title: null),
                 FakeLoanGateways.Loan(300, "2099-01-02T10:00:00+08:00", "2099-01-16T23:59:00+08:00", renewals: 2),
-            ]),
+            ],
         };
         await using var factory = HostWith(koha);
 
@@ -69,9 +67,9 @@ public sealed class LoanEndpointsTests
                 {
                   "loans": [
                     { "itemId": "300", "bibliographicRecordId": "301", "barcode": "MO-0001", "title": "The Little Prince",
-                      "checkoutDate": "2099-01-02", "dueDate": "2099-01-16", "overdue": false, "renewals": 2, "lost": false },
+                      "checkoutDate": "2099-01-02T10:00:00+08:00", "dueDate": "2099-01-16", "overdue": false, "renewals": 2, "lost": false },
                     { "itemId": "232", "bibliographicRecordId": "233", "barcode": null, "title": null,
-                      "checkoutDate": "2020-01-01", "dueDate": "2020-01-15", "overdue": true, "renewals": 0, "lost": false }
+                      "checkoutDate": "2020-01-01T09:00:00+08:00", "dueDate": "2020-01-15", "overdue": true, "renewals": 0, "lost": false }
                   ],
                   "renewalsAllowed": 2
                 }
@@ -84,25 +82,12 @@ public sealed class LoanEndpointsTests
     [Fact]
     public async Task Rule_021_10_lists_null_renewals_when_koha_holds_no_usable_number()
     {
-        await using var factory = HostWith(new FakeLoanGateways { RenewalsAllowed = GetRenewalsAllowedGatewayResult.Read(null) });
+        await using var factory = HostWith(new FakeLoanGateways { RenewalsAllowed = null });
 
         using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/loans", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("""{"loans":[],"renewalsAllowed":null}""", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-    }
-
-    [Theory]
-    [InlineData(GetRenewalsAllowedOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(GetRenewalsAllowedOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(GetRenewalsAllowedOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Rule_021_11_masks_each_koha_failure_of_the_renewal_rule_read(GetRenewalsAllowedOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeLoanGateways { RenewalsAllowed = GetRenewalsAllowedGatewayResult.Failed(outcome) });
-
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/loans", TestContext.Current.CancellationToken);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
     }
 
     [Fact]
@@ -116,19 +101,14 @@ public sealed class LoanEndpointsTests
         Assert.Equal("""{"loans":[],"renewalsAllowed":2}""", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    public static TheoryData<string, string?, string?> MalformedBodies => new()
+    public static TheoryData<string, string?, string?> RefusedBodies => new()
     {
-        { "no body", null, null },
-        { "array", """["MO-0001"]""", "application/json" },
-        { "not JSON", "barcode=MO-0001", "application/json" },
-        { "text/plain", """{"barcode":"MO-0001"}""", "text/plain" },
         { "barcode missing", """{"code":"MO-0001"}""", "application/json" },
         { "barcode null", """{"barcode":null}""", "application/json" },
-        { "barcode number", """{"barcode":1234}""", "application/json" },
     };
 
     [Theory]
-    [MemberData(nameof(MalformedBodies))]
+    [MemberData(nameof(RefusedBodies))]
     public async Task Returns_400_invalid_request_without_calling_koha(string name, string? body, string? contentType)
     {
         var koha = new FakeLoanGateways();
@@ -142,7 +122,7 @@ public sealed class LoanEndpointsTests
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/patrons/42/loans") { Content = content };
         using var response = await factory.CreateStaffClient().SendAsync(request, TestContext.Current.CancellationToken);
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "loans.invalid_request", "Invalid request", "The request must be a JSON object.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(koha.Calls == 0, name);
     }
 
@@ -188,8 +168,8 @@ public sealed class LoanEndpointsTests
     [Fact]
     public async Task Rule_007_2_returns_404_patron_not_found_for_either_route()
     {
-        await using var checkOut = HostWith(new FakeLoanGateways { Patron = GetPatronGatewayResult.Failed(GetPatronOutcome.NotFound) });
-        await using var list = HostWith(new FakeLoanGateways { Loans = ListPatronLoansGatewayResult.Failed(ListPatronLoansOutcome.PatronNotFound) });
+        await using var checkOut = HostWith(new FakeLoanGateways { Patron = null });
+        await using var list = HostWith(new FakeLoanGateways { Loans = null });
 
         using var checkedOut = await CheckOutAsync(checkOut, "42", """{"barcode":"MO-0001"}""");
         using var listed = await list.CreateStaffClient().GetAsync("/api/v1/patrons/42/loans", TestContext.Current.CancellationToken);
@@ -215,12 +195,12 @@ public sealed class LoanEndpointsTests
     {
         { CheckOutBookOutcome.AlreadyOnLoan, "loans.already_on_loan", "Already on loan", "This book is already on loan to this patron." },
         { CheckOutBookOutcome.PatronExpired, "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow." },
-        { CheckOutBookOutcome.PatronBlocked, "loans.patron_blocked", "Patron cannot borrow", "Koha does not allow this patron to borrow now, for example because of overdue books or a restriction." },
-        { CheckOutBookOutcome.PatronOwes, "loans.patron_owes", "Patron owes money", "This patron owes more than Koha allows for borrowing." },
+        { CheckOutBookOutcome.PatronBlocked, "loans.patron_blocked", "Patron cannot borrow", "This patron cannot borrow now, for example because of overdue books or a restriction." },
+        { CheckOutBookOutcome.PatronOwes, "loans.patron_owes", "Patron owes money", "This patron owes more than the library allows for borrowing." },
         { CheckOutBookOutcome.TooMany, "loans.too_many", "Book limit reached", "This patron already has as many books as the patron type allows." },
         { CheckOutBookOutcome.OnLoanToAnother, "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Record its return first." },
         { CheckOutBookOutcome.Reserved, "loans.reserved", "Reserved", "This book is reserved for another patron." },
-        { CheckOutBookOutcome.NotForLoan, "loans.not_for_loan", "Not for loan", "This book cannot be checked out: Koha marks it as not for loan, withdrawn, or lost." },
+        { CheckOutBookOutcome.NotForLoan, "loans.not_for_loan", "Not for loan", "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost." },
     };
 
     [Theory]
@@ -258,10 +238,10 @@ public sealed class LoanEndpointsTests
     {
         var koha = new FakeLoanGateways
         {
-            Patron = GetPatronGatewayResult.Found(new GetPatronResponse(
+            Patron = new GetPatronResponse(
                 "42", "1043", "Mei Ling", "Tan", null, "2026-12-04", "2027-12-04", "M3", PatronGender.Female,
                 null, null, null, null, null, null, null, null, null, null, Expired: false,
-                Termination: new PatronTermination(new DateOnly(2026, 11, 1), TerminationReason.RulesBroken))),
+                Termination: new PatronTermination(new DateOnly(2026, 11, 1), TerminationReason.RulesBroken)),
         };
         await using var factory = HostWith(koha);
 
@@ -283,7 +263,7 @@ public sealed class LoanEndpointsTests
             HttpStatusCode.Conflict,
             "loans.refused",
             "Loan refused",
-            "Koha does not allow this loan (AGE_RESTRICTION, BIBLIO_ALREADY_ISSUED). Tell the maintainer.");
+            "This loan is not allowed (AGE_RESTRICTION, BIBLIO_ALREADY_ISSUED). Tell the maintainer.");
     }
 
     [Fact]
@@ -298,35 +278,7 @@ public sealed class LoanEndpointsTests
             HttpStatusCode.Conflict,
             "loans.refused",
             "Loan refused",
-            "Koha does not allow this loan (no reason given). Tell the maintainer.");
-    }
-
-    [Theory]
-    [InlineData(CheckOutBookOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(CheckOutBookOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(CheckOutBookOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Rule_007_10_masks_each_koha_failure_of_the_loan_and_logs_the_operation(CheckOutBookOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeLoanGateways { CheckOut = CheckOutBookGatewayResult.Failed(outcome) });
-
-        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001"}""");
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("loans.check_out", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(ListPatronLoansOutcome.AuthenticationFailed, HttpStatusCode.InternalServerError)]
-    [InlineData(ListPatronLoansOutcome.InvalidResponse, HttpStatusCode.BadGateway)]
-    [InlineData(ListPatronLoansOutcome.Unavailable, HttpStatusCode.ServiceUnavailable)]
-    public async Task Rule_007_10_masks_each_koha_failure_of_the_list_and_logs_the_operation(ListPatronLoansOutcome outcome, HttpStatusCode status)
-    {
-        await using var factory = HostWith(new FakeLoanGateways { Loans = ListPatronLoansGatewayResult.Failed(outcome) });
-
-        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/42/loans", TestContext.Current.CancellationToken);
-
-        await ProblemAssert.IsMaskedAsync(response, status);
-        Assert.Contains(factory.Logs.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("loans.list", StringComparison.Ordinal));
+            "This loan is not allowed (no reason given). Tell the maintainer.");
     }
 
     [Fact]

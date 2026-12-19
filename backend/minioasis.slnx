@@ -7,4 +7,6 @@
   <Project Path="Minioasis.Files/Minioasis.Files.csproj" />
   <Project Path="Minioasis.Koha.Tests/Minioasis.Koha.Tests.csproj" />
   <Project Path="Minioasis.Koha/Minioasis.Koha.csproj" />
+  <Project Path="Minioasis.Telegram.Tests/Minioasis.Telegram.Tests.csproj" />
+  <Project Path="Minioasis.Telegram/Minioasis.Telegram.csproj" />
 </Solution>

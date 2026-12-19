@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Loans.Abstractions;
-using Minioasis.Application.Loans.Outcomes;
-using Minioasis.Application.Loans.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using Xunit;
@@ -19,10 +18,7 @@ public sealed class KohaGetRenewalsAllowedAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(HttpStatusCode.OK, Effective("\"10\"")));
 
-        var result = await ReadAsync(host, "M 3&");
-
-        Assert.True(result.IsRead);
-        Assert.Equal(10, result.RenewalsAllowed);
+        Assert.Equal(10, await ReadAsync(host, "M 3&"));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal("/api/v1/circulation_rules", request.Uri.AbsolutePath);
@@ -48,10 +44,7 @@ public sealed class KohaGetRenewalsAllowedAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(HttpStatusCode.OK, Effective(value)));
 
-        var result = await ReadAsync(host, "M3");
-
-        Assert.True(result.IsRead);
-        Assert.Equal(expected, result.RenewalsAllowed);
+        Assert.Equal(expected, await ReadAsync(host, "M3"));
     }
 
     [Fact]
@@ -59,10 +52,7 @@ public sealed class KohaGetRenewalsAllowedAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(HttpStatusCode.OK, """[{"context":{"patron_category_id":"*"}}]"""));
 
-        var result = await ReadAsync(host, "M3");
-
-        Assert.True(result.IsRead);
-        Assert.Null(result.RenewalsAllowed);
+        Assert.Null(await ReadAsync(host, "M3"));
     }
 
     [Theory]
@@ -75,59 +65,30 @@ public sealed class KohaGetRenewalsAllowedAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(HttpStatusCode.OK, json));
 
-        var result = await ReadAsync(host, "M3");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReadAsync(host, "M3"));
 
-        Assert.Equal(GetRenewalsAllowedOutcome.InvalidResponse, result.Outcome);
-        Assert.Null(result.RenewalsAllowed);
+        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError, GetRenewalsAllowedOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, GetRenewalsAllowedOutcome.Unavailable)]
-    [InlineData(HttpStatusCode.Forbidden, GetRenewalsAllowedOutcome.AuthenticationFailed)]
-    [InlineData(HttpStatusCode.BadRequest, GetRenewalsAllowedOutcome.InvalidResponse)]
-    public async Task Rule_021_11_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, GetRenewalsAllowedOutcome outcome)
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Rule_021_11_each_failed_answer_is_translated_as_in_brief_001(HttpStatusCode status, string code)
     {
         using var host = new KohaTestHost(api: Answer(status, """{"error":"Something went wrong"}"""));
 
-        var result = await ReadAsync(host, "M3");
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => ReadAsync(host, "M3"));
 
-        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(code, failure.Failure.Code);
         var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal((int)status, logged.Values["KohaStatus"]);
-    }
-
-    [Fact]
-    public async Task Rule_021_11_a_connection_failure_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        var result = await ReadAsync(host, "M3");
-
-        Assert.Equal(GetRenewalsAllowedOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Rule_021_11_the_deadline_expiring_is_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return KohaResponses.Json(HttpStatusCode.OK, Effective("\"2\""));
-        });
-
-        var pending = host.Resolve<IGetRenewalsAllowedGateway>().GetRenewalsAllowedAsync("M3", CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count >= 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(GetRenewalsAllowedOutcome.Unavailable, result.Outcome);
+        Assert.Contains($"status {(int)status}", logged.Message, StringComparison.Ordinal);
     }
 
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(HttpStatusCode status, string json) =>
         (_, _) => Task.FromResult(KohaResponses.Json(status, json));
 
-    private static Task<GetRenewalsAllowedGatewayResult> ReadAsync(KohaTestHost host, string patronTypeCode) =>
+    private static Task<int?> ReadAsync(KohaTestHost host, string patronTypeCode) =>
         host.Resolve<IGetRenewalsAllowedGateway>()
             .GetRenewalsAllowedAsync(patronTypeCode, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);

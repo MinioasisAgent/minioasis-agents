@@ -1,3 +1,4 @@
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Models;
@@ -112,7 +113,7 @@ public sealed class TitleAdvancedSearchTests
     [MemberData(nameof(InvalidRequests))]
     public void Refuses_a_value_that_the_contract_does_not_allow_as_an_invalid_request(string name, TitleAdvancedSearchRequest request)
     {
-        Assert.True(TitleAdvancedSearch.TryCreate(request, out _) == TitleErrorDefinitions.InvalidRequest, name);
+        Assert.True(TitleAdvancedSearch.TryCreate(request, out _) == RequestErrorDefinitions.InvalidRequest, name);
     }
 
     [Theory]

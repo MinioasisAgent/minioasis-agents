@@ -1,5 +1,4 @@
 using Minioasis.Application.Patrons.Requests;
-using Minioasis.Application.Shared.Requests;
 
 namespace Minioasis.Application.Tests.Patrons.TestDoubles;
 
@@ -11,41 +10,41 @@ internal static class PatronRequests
     /// <summary>A request in which every field, optional ones included, is valid.</summary>
     public static AddPatronRequest Valid() => new()
     {
-        FirstName = SubmittedField.Of("Mei Ling"),
-        LastName = SubmittedField.Of("Tan"),
-        ChineseName = SubmittedField.Of("陈美玲"),
-        PatronTypeId = SubmittedField.Of("M3"),
-        Gender = SubmittedField.Of("female"),
-        Ic = SubmittedField.Of("900101-01-1234"),
-        Mobile = SubmittedField.Of("012-345 6789"),
-        Email = SubmittedField.Of("meiling@example.com"),
-        AddressLine1 = SubmittedField.Of("12 Jalan Example"),
-        AddressLine2 = SubmittedField.Of("Taman Example"),
-        City = SubmittedField.Of("Kuala Lumpur"),
-        State = SubmittedField.Of("Wilayah Persekutuan"),
-        Postcode = SubmittedField.Of("50000"),
-        Country = SubmittedField.Of("Malaysia"),
-        Note = SubmittedField.Of("Prefers a phone call."),
+        FirstName = "Mei Ling",
+        LastName = "Tan",
+        ChineseName = "陈美玲",
+        PatronTypeId = "M3",
+        Gender = "female",
+        Ic = "900101-01-1234",
+        Mobile = "012-345 6789",
+        Email = "meiling@example.com",
+        AddressLine1 = "12 Jalan Example",
+        AddressLine2 = "Taman Example",
+        City = "Kuala Lumpur",
+        State = "Wilayah Persekutuan",
+        Postcode = "50000",
+        Country = "Malaysia",
+        Note = "Prefers a phone call.",
     };
 
     /// <summary>A valid request without any of the optional fields.</summary>
     public static AddPatronRequest RequiredOnly() => Valid() with
     {
-        ChineseName = SubmittedField.Absent,
-        Email = SubmittedField.Absent,
-        AddressLine1 = SubmittedField.Absent,
-        AddressLine2 = SubmittedField.Absent,
-        City = SubmittedField.Absent,
-        State = SubmittedField.Absent,
-        Postcode = SubmittedField.Absent,
-        Country = SubmittedField.Absent,
-        Note = SubmittedField.Absent,
+        ChineseName = null,
+        Email = null,
+        AddressLine1 = null,
+        AddressLine2 = null,
+        City = null,
+        State = null,
+        Postcode = null,
+        Country = null,
+        Note = null,
     };
 
     /// <summary>The valid request with one field replaced, by the name of its property.</summary>
-    public static AddPatronRequest With(string field, SubmittedField value) => With(Valid(), field, value);
+    public static AddPatronRequest With(string field, string? value) => With(Valid(), field, value);
 
-    public static AddPatronRequest With(AddPatronRequest request, string field, SubmittedField value) => field switch
+    public static AddPatronRequest With(AddPatronRequest request, string field, string? value) => field switch
     {
         nameof(AddPatronRequest.FirstName) => request with { FirstName = value },
         nameof(AddPatronRequest.LastName) => request with { LastName = value },

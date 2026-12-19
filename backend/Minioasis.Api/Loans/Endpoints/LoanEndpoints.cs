@@ -1,5 +1,5 @@
-using Minioasis.Api.Loans.Requests;
 using Minioasis.Api.Shared.Errors;
+using Minioasis.Api.Shared.Requests;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
 
@@ -16,7 +16,7 @@ internal static class LoanEndpoints
 
     private static async Task<IResult> ListPatronLoansAsync(
         string id,
-        IListPatronLoansUseCase useCase,
+        ListPatronLoansUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -24,16 +24,14 @@ internal static class LoanEndpoints
 
     private static async Task<IResult> CheckOutBookAsync(
         string id,
-        ICheckOutBookUseCase useCase,
+        BarcodeRequestBody body,
+        CheckOutBookUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonCheckOutBookRequestMapper.ReadAsync(id, context.Request, cancellationToken);
-        return mapper.Map(
-            await useCase.ExecuteAsync(request, cancellationToken),
+        CancellationToken cancellationToken) =>
+        mapper.Map(
+            await useCase.ExecuteAsync(new CheckOutBookRequest(id, body.Barcode), cancellationToken),
             context,
             loan => loan,
             StatusCodes.Status201Created);
-    }
 }

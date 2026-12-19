@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { RequiredMark, SaveBlockedLine } from "@/components/FormParts";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -94,10 +95,11 @@ type SectionNotice =
   | { kind: "below"; failure: Failure };
 
 /**
- * One section of the page "Catalogue lists" (brief 026, part 2, steps 2 to
- * 4, and brief 033, part 2): the search field "Name", the field and button
- * that add an entry, and the table of the entries that match, one page at a
- * time (FE-008), with "Rename" and "Remove" on each row.
+ * The list of the chosen tab of the page "Catalogue lists" (brief 026, part
+ * 2, steps 2 to 4, brief 033, part 2, and brief 035, step 4): the search
+ * field "Name", the field and button that add an entry, and the table of the
+ * entries that match, one page at a time (FE-008), with "Rename" and
+ * "Remove" on each row.
  */
 export function CatalogueListSection({
   list,
@@ -108,7 +110,6 @@ export function CatalogueListSection({
   entry: string;
 }) {
   const words = listWords[list];
-  const headingId = useId();
   const searchId = useId();
   const searchMessageId = `${searchId}-message`;
   const { text, setText, setPage, tryAgain, state, listArea } = useSearchList({
@@ -178,14 +179,7 @@ export function CatalogueListSection({
 
   let content;
   if (view.kind === "failed") {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <FailureAlert failure={view.failure} />
-        <Button variant="outline" onClick={tryAgain}>
-          Try again
-        </Button>
-      </div>
-    );
+    content = <LoadFailure failure={view.failure} onTryAgain={tryAgain} />;
   } else {
     // Before the first page arrives, the table shows its headings and no row.
     content = (
@@ -223,14 +217,9 @@ export function CatalogueListSection({
   }
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex min-w-0 flex-1 flex-col gap-4"
-    >
-      <h2 id={headingId} className="text-section-title">
-        {words.heading}
-      </h2>
-
+    // The tab names the list, so the section has no heading of its own
+    // (brief 035, step 4).
+    <section aria-label={words.heading} className="flex min-w-0 flex-col gap-4">
       <div role="search" className="flex flex-col gap-1.5">
         <Label htmlFor={searchId}>Name</Label>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

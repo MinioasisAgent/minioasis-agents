@@ -23,7 +23,7 @@ internal static class MembershipEndpoints
 
     private static async Task<IResult> ListUpgradeOptionsAsync(
         string id,
-        IListUpgradeOptionsUseCase useCase,
+        ListUpgradeOptionsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -31,18 +31,19 @@ internal static class MembershipEndpoints
 
     private static async Task<IResult> UpgradeMembershipAsync(
         string id,
-        IUpgradeMembershipUseCase useCase,
+        MembershipChangeRequestBody body,
+        UpgradeMembershipUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = await JsonChangeMembershipRequestMapper.ReadAsync(id, context.Request, cancellationToken);
+        var request = new ChangeMembershipRequest(id, body.PatronTypeId, body.Amount, body.ExpiryDate);
         return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, UpgradeResultBody.From);
     }
 
     private static async Task<IResult> ListRenewalOptionsAsync(
         string id,
-        IListRenewalOptionsUseCase useCase,
+        ListRenewalOptionsUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -50,12 +51,13 @@ internal static class MembershipEndpoints
 
     private static async Task<IResult> RenewMembershipAsync(
         string id,
-        IRenewMembershipUseCase useCase,
+        MembershipChangeRequestBody body,
+        RenewMembershipUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var request = await JsonChangeMembershipRequestMapper.ReadAsync(id, context.Request, cancellationToken);
+        var request = new ChangeMembershipRequest(id, body.PatronTypeId, body.Amount, body.ExpiryDate);
         return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context, RenewalResultBody.From);
     }
 }

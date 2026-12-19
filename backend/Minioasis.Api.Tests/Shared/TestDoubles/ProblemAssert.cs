@@ -38,6 +38,15 @@ internal static class ProblemAssert
         return body;
     }
 
+    /// <summary>The one answer to a body that is not in the form of the contract.</summary>
+    public static Task<JsonElement> IsInvalidRequestAsync(HttpResponseMessage response) =>
+        HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "invalid_request",
+            "Invalid request",
+            "The request is not in the form that Minioasis expects.");
+
     public static Task<JsonElement> IsMaskedAsync(HttpResponseMessage response, HttpStatusCode status) =>
         HasShapeAsync(response, status, "internal_error", "Internal error", detail: null);
 }

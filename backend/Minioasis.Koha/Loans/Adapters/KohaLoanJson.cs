@@ -63,9 +63,6 @@ internal static class KohaLoanJson
     /// </summary>
     public static CurrentLoan? Loan(IReadOnlyDictionary<string, JsonElement> checkout, KohaLoanItem item)
     {
-        ArgumentNullException.ThrowIfNull(checkout);
-        ArgumentNullException.ThrowIfNull(item);
-
         return PositiveNumber(checkout, "checkout_id") is { } number
             && LoanId.TryCreate(number, out var loanId)
             && DateTime(checkout, "checkout_date") is { } checkedOutAt
@@ -104,8 +101,6 @@ internal static class KohaLoanJson
     /// </summary>
     public static bool TryReadPrice(IReadOnlyDictionary<string, JsonElement> item, out decimal? price)
     {
-        ArgumentNullException.ThrowIfNull(item);
-
         price = null;
         if (!item.TryGetValue("replacement_price", out var value) || value.ValueKind == JsonValueKind.Null)
         {

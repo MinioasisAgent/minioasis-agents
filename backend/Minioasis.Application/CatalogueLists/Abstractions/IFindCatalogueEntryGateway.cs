@@ -1,5 +1,5 @@
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.Errors;
 
 namespace Minioasis.Application.CatalogueLists.Abstractions;
 
@@ -11,10 +11,10 @@ public interface IFindCatalogueEntryGateway
     /// <summary>
     /// Returns the entries of <paramref name="list"/> whose name the library system finds equal to
     /// <paramref name="name"/>. The library system's comparison may be looser than the rules of brief 026, so the
-    /// caller compares the names itself. Otherwise returns the outcome that prevented it. Cancellation by the caller
-    /// is thrown as <see cref="OperationCanceledException"/>.
+    /// caller compares the names itself. A failure of Koha is thrown as <see cref="KohaFailedException"/>, and
+    /// cancellation by the caller as <see cref="OperationCanceledException"/>.
     /// </summary>
-    Task<ListGatewayResult<CatalogueEntry>> FindCatalogueEntriesAsync(
+    Task<IReadOnlyList<CatalogueEntry>> FindCatalogueEntriesAsync(
         CatalogueList list,
         string name,
         CancellationToken cancellationToken);

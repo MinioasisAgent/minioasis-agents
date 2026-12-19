@@ -1,5 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { shownData, type Loaded } from "@/lib/load";
 import { formatCount } from "@/lib/paging";
 import {
   nextSearchList,
@@ -17,7 +18,6 @@ import type {
   PatronReservations,
   ReadyPatron,
   ReadyReservation,
-  ReadyReservationPage,
 } from "./answers";
 
 /**
@@ -32,7 +32,7 @@ export const checkReservationsSentence =
   "Check the reservations below before you try again.";
 export const moreTitlesMessage = "More titles match. Type more words.";
 export const readyIntro =
-  "Koha cancels a reservation in the night after its last day and gives the book to the next patron in the queue. Put back on the shelf any book on the pickup shelf that this list no longer shows. If a book is still listed after its last day, tell the maintainer.";
+  "A reservation ends in the night after its last day, and the book then goes to the next patron in the queue. Put back on the shelf any book on the pickup shelf that this list no longer shows. If a book is still listed after its last day, tell the maintainer.";
 export const noReadyMessage = "No books are ready for pickup.";
 
 /** "Find a title" shows the first 50 titles that match (brief 025, step 9). */
@@ -86,43 +86,16 @@ export function reservationRows(
 /**
  * The state of the table "Reservations". While a load runs, the table keeps
  * the rows of the last list that was loaded, so that it does not flicker
- * after each reservation; `reservations` is undefined before the first list
- * arrives, and after a failure.
+ * after each reservation.
  */
-export type ReservationsList =
-  | { state: "loading"; reservations: PatronReservation[] | undefined }
-  | { state: "loaded"; reservations: PatronReservation[] }
-  | { state: "failed"; failure: Failure };
-
-export type ReservationsEvent =
-  | { kind: "load-started" }
-  | { kind: "load-ended"; outcome: Outcome<PatronReservations> };
-
-export const loadingReservations: ReservationsList = {
-  state: "loading",
-  reservations: undefined,
-};
-
-export function nextReservations(
-  list: ReservationsList,
-  event: ReservationsEvent,
-): ReservationsList {
-  if (event.kind === "load-started") {
-    return {
-      state: "loading",
-      reservations: list.state === "failed" ? undefined : list.reservations,
-    };
-  }
-  return event.outcome.ok
-    ? { state: "loaded", reservations: event.outcome.data.reservations }
-    : { state: "failed", failure: event.outcome.failure };
-}
+export type ReservationsList = Loaded<PatronReservations>;
 
 /** "Reservations (N)" once a list has been loaded; "Reservations" before that, and after a failure. */
 export function reservationsHeading(list: ReservationsList): string {
-  return list.state === "failed" || list.reservations === undefined
+  const reservations = shownData(list)?.reservations;
+  return reservations === undefined
     ? "Reservations"
-    : `Reservations (${String(list.reservations.length)})`;
+    : `Reservations (${String(reservations.length)})`;
 }
 
 /** "Cancel" asks this first (step 4). */
@@ -261,54 +234,6 @@ export function foundTitlesLine(found: FoundTitles): string | undefined {
 /** "Total: 4 books" above the list of step 7. */
 export function readyTotalLine(total: number): string {
   return `Total: ${formatCount(total)} ${total === 1 ? "book" : "books"}`;
-}
-
-/** One page of "Ready for pickup", as the backend answered it. */
-export interface ReadyPage {
-  page: number;
-  pageSize: number;
-  total: number;
-  reservations: ReadyReservation[];
-}
-
-/**
- * The state of "Ready for pickup". While a load runs, the table keeps the
- * page that was loaded last; `shown` is undefined before the first page
- * arrives, and after a failure.
- */
-export type ReadyList =
-  | { state: "loading"; shown: ReadyPage | undefined }
-  | { state: "loaded"; shown: ReadyPage }
-  | { state: "failed"; failure: Failure };
-
-export type ReadyEvent =
-  | { kind: "load-started" }
-  | {
-      kind: "load-ended";
-      query: { page: number; pageSize: number };
-      outcome: Outcome<ReadyReservationPage>;
-    };
-
-export const loadingReady: ReadyList = { state: "loading", shown: undefined };
-
-export function nextReady(list: ReadyList, event: ReadyEvent): ReadyList {
-  if (event.kind === "load-started") {
-    return {
-      state: "loading",
-      shown: list.state === "failed" ? undefined : list.shown,
-    };
-  }
-  const { outcome, query } = event;
-  return outcome.ok
-    ? {
-        state: "loaded",
-        shown: {
-          ...query,
-          total: outcome.data.total,
-          reservations: outcome.data.reservations,
-        },
-      }
-    : { state: "failed", failure: outcome.failure };
 }
 
 /**

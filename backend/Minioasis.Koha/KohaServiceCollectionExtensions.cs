@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Fines.Abstractions;
+using Minioasis.Application.History.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Memberships.Abstractions;
@@ -16,6 +17,7 @@ using Minioasis.Koha.Authentication.Handlers;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.CatalogueLists.Adapters;
 using Minioasis.Koha.Fines.Adapters;
+using Minioasis.Koha.History.Adapters;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Memberships.Adapters;
@@ -40,9 +42,6 @@ public static class KohaServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddKohaIntegration(this IServiceCollection services, IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
-
         services.AddOptions<KohaOptions>()
             .Configure(options =>
             {
@@ -56,6 +55,7 @@ public static class KohaServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<KohaAccessTokenProvider>();
+        services.AddTransient<KohaFailureHandler>();
         services.AddTransient<KohaDeadlineHandler>();
         services.AddTransient<KohaBearerHandler>();
         services.AddTransient<KohaCharsetCorrectionHandler>();
@@ -70,6 +70,7 @@ public static class KohaServiceCollectionExtensions
 
         services.AddHttpClient(KohaClientNames.Api)
             .ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler)
+            .AddHttpMessageHandler<KohaFailureHandler>()
             .AddHttpMessageHandler<KohaDeadlineHandler>()
             .AddHttpMessageHandler<KohaBearerHandler>()
             .AddHttpMessageHandler<KohaCharsetCorrectionHandler>();
@@ -91,6 +92,7 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IRenewLoanGateway, KohaRenewLoanAdapter>();
         services.AddScoped<IReturnBookGateway, KohaReturnBookAdapter>();
         services.AddScoped<IListRecentReturnsGateway, KohaListRecentReturnsAdapter>();
+        services.AddScoped<IHistoryGateway, KohaHistoryAdapter>();
         services.AddScoped<IListMaterialTypesGateway, KohaListMaterialTypesAdapter>();
         services.AddScoped<IListLanguagesGateway, KohaListLanguagesAdapter>();
         services.AddScoped<IAddTitleGateway, KohaAddTitleAdapter>();
@@ -113,7 +115,6 @@ public static class KohaServiceCollectionExtensions
         services.AddScoped<IRenameCatalogueEntryGateway, KohaRenameCatalogueEntryAdapter>();
         services.AddScoped<IFindCatalogueEntryUseGateway, KohaCatalogueEntryUseAdapter>();
         services.AddScoped<IPatronAccountGateway, KohaPatronAccountAdapter>();
-        services.AddScoped<IFineEstimateGateway, KohaFineEstimateAdapter>();
         services.AddScoped<IListPatronReservationsGateway, KohaListPatronReservationsAdapter>();
         services.AddScoped<IPlaceReservationGateway, KohaPlaceReservationAdapter>();
         services.AddScoped<ICancelReservationGateway, KohaCancelReservationAdapter>();

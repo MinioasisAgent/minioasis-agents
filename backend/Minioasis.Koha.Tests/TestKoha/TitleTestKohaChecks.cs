@@ -1,7 +1,6 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Requests;
@@ -51,16 +50,16 @@ public sealed class TitleTestKohaChecks
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
         {
-            Title = SubmittedField.Of($" 光之書：測試 {unique} "),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
-            Isbn = SubmittedField.Of("957-08-1234-x"),
+            Title = $" 光之書：測試 {unique} ",
+            MaterialTypeId = MaterialType,
+            Isbn = "957-08-1234-x",
             NoIsbn = false,
-            ClassMark = SubmittedField.Of("851.486"),
-            Author = SubmittedField.Of("羅智成"),
-            PublisherId = SubmittedField.Of(publisherId),
-            Subject = SubmittedField.Of("現代詩"),
-            LanguageIds = SubmittedTextList.Of(["chi"]),
-            Binding = SubmittedField.Of("thread-bound"),
+            ClassMark = "851.486",
+            Author = "羅智成",
+            PublisherId = publisherId,
+            Subject = "現代詩",
+            LanguageIds = ["chi"],
+            Binding = "thread-bound",
         });
 
         var title = await GetTitleAsync(host, added);
@@ -72,7 +71,7 @@ public sealed class TitleTestKohaChecks
         Assert.Empty(title.Copies);
 
         // The titles list finds the new title by its unique part, with the ISBN as it was stored (brief 010).
-        var found = await host.Resolve<ISearchTitlesUseCase>()
+        var found = await host.Resolve<SearchTitlesUseCase>()
             .ExecuteAsync(new SearchTitlesRequest(unique, 1, 20), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(found.IsSuccess, found.Error?.Definition.Code);
@@ -99,21 +98,21 @@ public sealed class TitleTestKohaChecks
         var secondTagId = await vendors.CreateAsync(secondTag, "Tag");
 
         // Two languages of the test Koha, in an order other than the list's, so that the order chosen shows.
-        var listed = await host.Resolve<IListLanguagesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var listed = await host.Resolve<ListLanguagesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(listed.IsSuccess, listed.Error?.Definition.Code);
         Assert.True(listed.Value.Count >= 2, "The check needs two languages in the category LANG of the test Koha.");
         LanguageResponse[] languages = [listed.Value[1], listed.Value[0]];
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
         {
-            Title = SubmittedField.Of($"Minioasis test Koha check of brief 032, {unique}"),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
-            Isbn = SubmittedField.Of("9789570812345"),
+            Title = $"Minioasis test Koha check of brief 032, {unique}",
+            MaterialTypeId = MaterialType,
+            Isbn = "9789570812345",
             NoIsbn = true,
-            PublisherId = SubmittedField.Of(publisherId),
-            SeriesId = SubmittedField.Of(seriesId),
-            LanguageIds = SubmittedTextList.Of([.. languages.Select(language => language.Id)]),
-            TagIds = SubmittedTextList.Of([secondTagId, firstTagId]),
+            PublisherId = publisherId,
+            SeriesId = seriesId,
+            LanguageIds = [.. languages.Select(language => language.Id)],
+            TagIds = [secondTagId, firstTagId],
         });
 
         var title = await GetTitleAsync(host, added);
@@ -188,7 +187,7 @@ public sealed class TitleTestKohaChecks
 
         AssertError(await AddCopyAsync(host, absent, TestKohaTitles.UniqueBarcode()), TitleErrorDefinitions.NotFound);
         AssertError(
-            await host.Resolve<IGetTitleUseCase>().ExecuteAsync(new GetTitleRequest(absent), Cancellation).WaitAsync(CheckLimit, Cancellation),
+            await host.Resolve<GetTitleUseCase>().ExecuteAsync(new GetTitleRequest(absent), Cancellation).WaitAsync(CheckLimit, Cancellation),
             TitleErrorDefinitions.NotFound);
     }
 
@@ -209,7 +208,7 @@ public sealed class TitleTestKohaChecks
         returns.CheckedOut(copyId);
         var patron = await CreatePatronAsync(client, patrons);
 
-        var checkedOut = await host.Resolve<ICheckOutBookUseCase>()
+        var checkedOut = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -222,14 +221,14 @@ public sealed class TitleTestKohaChecks
 
     private static AddTitleRequest Minimal(string name) => new()
     {
-        Title = SubmittedField.Of($"Minioasis test Koha check of brief 013, {name}, {TestKohaTitles.UniqueBarcode()}"),
-        MaterialTypeId = SubmittedField.Of(MaterialType),
+        Title = $"Minioasis test Koha check of brief 013, {name}, {TestKohaTitles.UniqueBarcode()}",
+        MaterialTypeId = MaterialType,
         NoIsbn = true,
     };
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, AddTitleRequest request)
     {
-        var result = await host.Resolve<IAddTitleUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
+        var result = await host.Resolve<AddTitleUseCase>().ExecuteAsync(request, Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected a title, got {result.Error?.Definition.Code}.");
         titles.Created(result.Value.Id);
         return result.Value.Id;
@@ -237,7 +236,7 @@ public sealed class TitleTestKohaChecks
 
     private static async Task<TitleResponse> GetTitleAsync(TestKohaHost host, string titleId)
     {
-        var result = await host.Resolve<IGetTitleUseCase>()
+        var result = await host.Resolve<GetTitleUseCase>()
             .ExecuteAsync(new GetTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the title, got {result.Error?.Definition.Code}.");
@@ -245,12 +244,12 @@ public sealed class TitleTestKohaChecks
     }
 
     private static Task<ApplicationResult<CopyCreatedResponse>> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null) =>
-        host.Resolve<IAddCopyUseCase>()
+        host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(
                 new AddCopyRequest(titleId)
                 {
-                    Barcode = SubmittedField.Of(barcode),
-                    ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+                    Barcode = barcode,
+                    ShelfMark = shelfMark is null ? null : shelfMark,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);

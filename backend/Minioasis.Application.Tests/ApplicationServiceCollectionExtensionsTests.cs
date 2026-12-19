@@ -1,14 +1,17 @@
 using Microsoft.Extensions.DependencyInjection;
 using Minioasis.Application.CatalogueLists.UseCases;
 using Minioasis.Application.Covers.UseCases;
+using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.History.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
 using Minioasis.Application.Renewals.UseCases;
 using Minioasis.Application.Reservations.UseCases;
 using Minioasis.Application.Returns.UseCases;
-using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.UseCases;
 using Minioasis.Application.Titles.UseCases;
 using Xunit;
 
@@ -25,115 +28,197 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, service => service.ServiceType == typeof(IGetItemUseCase));
+        var descriptor = Assert.Single(services, service => service.ServiceType == typeof(GetItemUseCase));
         Assert.Equal(typeof(GetItemUseCase), descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
-    [InlineData(typeof(IAddPatronUseCase), typeof(AddPatronUseCase))]
-    [InlineData(typeof(IGetPatronUseCase), typeof(GetPatronUseCase))]
-    [InlineData(typeof(IUpdatePatronUseCase), typeof(UpdatePatronUseCase))]
-    [InlineData(typeof(IListPatronTypesUseCase), typeof(ListPatronTypesUseCase))]
-    [InlineData(typeof(IAddPatronTypeUseCase), typeof(AddPatronTypeUseCase))]
-    [InlineData(typeof(ISetPatronTypeLimitsUseCase), typeof(SetPatronTypeLimitsUseCase))]
-    public void Registers_each_patron_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(AddPatronUseCase))]
+    [InlineData(typeof(GetPatronUseCase))]
+    [InlineData(typeof(UpdatePatronUseCase))]
+    [InlineData(typeof(ListPatronTypesUseCase))]
+    [InlineData(typeof(AddPatronTypeUseCase))]
+    [InlineData(typeof(SetPatronTypeLimitsUseCase))]
+    [InlineData(typeof(TerminatePatronUseCase))]
+    [InlineData(typeof(SearchPatronsUseCase))]
+    public void Registers_each_patron_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
-        Assert.Equal(implementation, descriptor.ImplementationType);
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
-    [InlineData(typeof(ICheckOutBookUseCase), typeof(CheckOutBookUseCase))]
-    [InlineData(typeof(IListPatronLoansUseCase), typeof(ListPatronLoansUseCase))]
-    [InlineData(typeof(IRenewLoanUseCase), typeof(RenewLoanUseCase))]
-    [InlineData(typeof(IRenewLoanByBarcodeUseCase), typeof(RenewLoanUseCase))]
-    [InlineData(typeof(IReturnBookUseCase), typeof(ReturnBookUseCase))]
-    [InlineData(typeof(IListRecentReturnsUseCase), typeof(ListRecentReturnsUseCase))]
-    public void Registers_each_loan_renewal_and_return_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(CheckOutBookUseCase))]
+    [InlineData(typeof(ListPatronLoansUseCase))]
+    [InlineData(typeof(RenewLoanUseCase))]
+    [InlineData(typeof(RenewLoanByBarcodeUseCase))]
+    [InlineData(typeof(ReturnBookUseCase))]
+    [InlineData(typeof(ListRecentReturnsUseCase))]
+    public void Registers_each_loan_renewal_and_return_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
-        Assert.Equal(implementation, descriptor.ImplementationType);
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
-    [InlineData(typeof(ISearchCatalogueListUseCase), typeof(SearchCatalogueListUseCase))]
-    [InlineData(typeof(IAddCatalogueEntryUseCase), typeof(AddCatalogueEntryUseCase))]
-    [InlineData(typeof(IRenameCatalogueEntryUseCase), typeof(RenameCatalogueEntryUseCase))]
-    [InlineData(typeof(IDeleteCatalogueEntryUseCase), typeof(DeleteCatalogueEntryUseCase))]
-    public void Registers_each_catalogue_list_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(SearchCatalogueListUseCase))]
+    [InlineData(typeof(AddCatalogueEntryUseCase))]
+    [InlineData(typeof(RenameCatalogueEntryUseCase))]
+    [InlineData(typeof(DeleteCatalogueEntryUseCase))]
+    public void Registers_each_catalogue_list_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
-        Assert.Equal(implementation, descriptor.ImplementationType);
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
-    [InlineData(typeof(IListPatronReservationsUseCase), typeof(ListPatronReservationsUseCase))]
-    [InlineData(typeof(IPlaceReservationUseCase), typeof(PlaceReservationUseCase))]
-    [InlineData(typeof(ICancelReservationUseCase), typeof(CancelReservationUseCase))]
-    [InlineData(typeof(IListReadyReservationsUseCase), typeof(ListReadyReservationsUseCase))]
-    public void Registers_each_reservation_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(ListPatronReservationsUseCase))]
+    [InlineData(typeof(PlaceReservationUseCase))]
+    [InlineData(typeof(CancelReservationUseCase))]
+    [InlineData(typeof(ListReadyReservationsUseCase))]
+    public void Registers_each_reservation_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
-        Assert.Equal(implementation, descriptor.ImplementationType);
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
-    [InlineData(typeof(IStoreTitleCoverUseCase), typeof(StoreTitleCoverUseCase))]
-    [InlineData(typeof(IGetTitleCoverUseCase), typeof(GetTitleCoverUseCase))]
-    [InlineData(typeof(IDeleteTitleCoverUseCase), typeof(DeleteTitleCoverUseCase))]
-    public void Registers_each_cover_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(StoreTitleCoverUseCase))]
+    [InlineData(typeof(GetTitleCoverUseCase))]
+    [InlineData(typeof(DeleteTitleCoverUseCase))]
+    public void Registers_each_cover_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
-        Assert.Equal(implementation, descriptor.ImplementationType);
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
-    [InlineData(typeof(IStorePatronPortraitUseCase), typeof(StorePatronPortraitUseCase))]
-    [InlineData(typeof(IGetPatronPortraitUseCase), typeof(GetPatronPortraitUseCase))]
-    [InlineData(typeof(IDeletePatronPortraitUseCase), typeof(DeletePatronPortraitUseCase))]
-    public void Registers_each_portrait_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(StorePatronPortraitUseCase))]
+    [InlineData(typeof(GetPatronPortraitUseCase))]
+    [InlineData(typeof(DeletePatronPortraitUseCase))]
+    public void Registers_each_portrait_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
-        Assert.Equal(implementation, descriptor.ImplementationType);
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
-    [InlineData(typeof(IListMaterialTypesUseCase), typeof(ListMaterialTypesUseCase))]
-    [InlineData(typeof(IListLanguagesUseCase), typeof(ListLanguagesUseCase))]
-    [InlineData(typeof(IAddTitleUseCase), typeof(AddTitleUseCase))]
-    [InlineData(typeof(ISearchTitlesUseCase), typeof(SearchTitlesUseCase))]
-    [InlineData(typeof(IGetTitleUseCase), typeof(GetTitleUseCase))]
-    [InlineData(typeof(IAddCopyUseCase), typeof(AddCopyUseCase))]
-    [InlineData(typeof(IUpdateTitleUseCase), typeof(UpdateTitleUseCase))]
-    [InlineData(typeof(IDeleteTitleUseCase), typeof(DeleteTitleUseCase))]
-    [InlineData(typeof(IUpdateCopyUseCase), typeof(UpdateCopyUseCase))]
-    [InlineData(typeof(IDeleteCopyUseCase), typeof(DeleteCopyUseCase))]
-    public void Registers_each_title_use_case_per_request(Type service, Type implementation)
+    [InlineData(typeof(ListMaterialTypesUseCase))]
+    [InlineData(typeof(ListLanguagesUseCase))]
+    [InlineData(typeof(AddTitleUseCase))]
+    [InlineData(typeof(SearchTitlesUseCase))]
+    [InlineData(typeof(GetTitleUseCase))]
+    [InlineData(typeof(AddCopyUseCase))]
+    [InlineData(typeof(UpdateTitleUseCase))]
+    [InlineData(typeof(DeleteTitleUseCase))]
+    [InlineData(typeof(UpdateCopyUseCase))]
+    [InlineData(typeof(DeleteCopyUseCase))]
+    [InlineData(typeof(MarkCopyLostUseCase))]
+    [InlineData(typeof(MarkCopyFoundUseCase))]
+    public void Registers_each_title_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
 
-        var descriptor = Assert.Single(services, registered => registered.ServiceType == service);
-        Assert.Equal(implementation, descriptor.ImplementationType);
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
         Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(GetPatronFinesUseCase))]
+    [InlineData(typeof(ListPatronChargesUseCase))]
+    [InlineData(typeof(ListPatronCreditsUseCase))]
+    [InlineData(typeof(PayFinesUseCase))]
+    [InlineData(typeof(WaiveChargeUseCase))]
+    [InlineData(typeof(DeferChargeUseCase))]
+    [InlineData(typeof(UndeferChargeUseCase))]
+    public void Registers_each_fines_use_case_per_request(Type useCase)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(ListUpgradeOptionsUseCase))]
+    [InlineData(typeof(UpgradeMembershipUseCase))]
+    [InlineData(typeof(ListRenewalOptionsUseCase))]
+    [InlineData(typeof(RenewMembershipUseCase))]
+    public void Registers_each_membership_use_case_per_request(Type useCase)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+        Assert.Equal(useCase, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Fact]
+    public void Registers_the_history_use_case_per_request()
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, service => service.ServiceType == typeof(SearchHistoryUseCase));
+        Assert.Equal(typeof(SearchHistoryUseCase), descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData(typeof(PatronStanding))]
+    [InlineData(typeof(LoanRenewal))]
+    [InlineData(typeof(CopyLostStatusChange))]
+    [InlineData(typeof(FinesPatronReader))]
+    [InlineData(typeof(LostLoanReader))]
+    [InlineData(typeof(DeferralCleanup))]
+    [InlineData(typeof(DeferralChargeReader))]
+    [InlineData(typeof(MembershipReader))]
+    [InlineData(typeof(BookedTypeSwitch))]
+    public void Registers_each_step_that_use_cases_share_per_request(Type step)
+    {
+        var services = new ServiceCollection().AddApplication();
+
+        var descriptor = Assert.Single(services, registered => registered.ServiceType == step);
+        Assert.Equal(step, descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+    }
+
+    [Fact]
+    public void Registers_every_use_case_class_as_itself_per_request_and_nothing_as_a_use_case_interface()
+    {
+        var services = new ServiceCollection().AddApplication();
+        var useCases = typeof(ApplicationServiceCollectionExtensions).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.GetInterfaces().Any(IsUseCaseInterface))
+            .ToList();
+
+        Assert.NotEmpty(useCases);
+        Assert.All(useCases, useCase =>
+        {
+            var descriptor = Assert.Single(services, registered => registered.ServiceType == useCase);
+            Assert.Equal(useCase, descriptor.ImplementationType);
+            Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+        });
+        Assert.DoesNotContain(services, registered => IsUseCaseInterface(registered.ServiceType));
     }
 
     [Fact]
@@ -146,12 +231,8 @@ public sealed class ApplicationServiceCollectionExtensionsTests
         Assert.IsType<Loans.TestDoubles.FixedTimeProvider>(Assert.Single(withClock, service => service.ServiceType == typeof(TimeProvider)).ImplementationInstance);
     }
 
-    [Fact]
-    public void Registers_the_default_error_registry_once()
-    {
-        var services = new ServiceCollection().AddApplication();
-
-        var descriptor = Assert.Single(services, service => service.ServiceType == typeof(ApplicationErrorRegistry));
-        Assert.Same(ApplicationErrorRegistry.Default, descriptor.ImplementationInstance);
-    }
+    private static bool IsUseCaseInterface(Type type) =>
+        type.IsGenericType
+        && (type.GetGenericTypeDefinition() == typeof(IUseCase<,>)
+            || type.GetGenericTypeDefinition() == typeof(IUseCase<>));
 }

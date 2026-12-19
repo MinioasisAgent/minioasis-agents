@@ -11,6 +11,7 @@ import {
   type PatronDetailsValues,
   type PatronField,
 } from "./addPatronForm";
+import { dateTimeText } from "@/lib/dateTime";
 import type { PatronRecord, PatronType } from "./answers";
 import { dash, formatCardNumber } from "./display";
 
@@ -52,6 +53,8 @@ export interface PatronSummary {
   registrationDate: string;
   /** The expiry date in Koha, shown as "Expiration date" (brief 024, step 1). */
   expirationDate: string;
+  /** Koha's last change of the patron, `YYYY-MM-DD HH:mm` (brief 034, part 2, step 6). */
+  lastModified: string;
   patronType: string;
   /** The whole note, or a dash when there is none. */
   note: string;
@@ -69,6 +72,7 @@ export function patronSummary(
     name: name === "" ? dash : name,
     registrationDate: shown(record.dateEnrolled),
     expirationDate: shown(record.expiryDate),
+    lastModified: dateTimeText(record.lastModified),
     patronType:
       patronTypes.find((entry) => entry.id === record.patronTypeId)?.name ??
       shown(record.patronTypeId),

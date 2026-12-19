@@ -1,7 +1,6 @@
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Errors;
 using Minioasis.Application.Titles.Requests;
@@ -60,13 +59,13 @@ public sealed class TitleEditTestKohaChecks
 
         var updated = await UpdateTitleAsync(host, titleId, new AddTitleRequest
         {
-            Title = SubmittedField.Of($"光之書：新版 {unique}"),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
-            Isbn = SubmittedField.Of("957-08-1234-x"),
+            Title = $"光之書：新版 {unique}",
+            MaterialTypeId = MaterialType,
+            Isbn = "957-08-1234-x",
             NoIsbn = false,
-            Author = SubmittedField.Of("羅智成 編"),
-            Subject = SubmittedField.Of("詩"),
-            LanguageIds = SubmittedTextList.Of(["eng"]),
+            Author = "羅智成 編",
+            Subject = "詩",
+            LanguageIds = ["eng"],
         });
         Assert.True(updated.IsSuccess, updated.Error?.Definition.Code);
 
@@ -107,8 +106,8 @@ public sealed class TitleEditTestKohaChecks
 
         var updated = await UpdateTitleAsync(host, titleId, new AddTitleRequest
         {
-            Title = SubmittedField.Of($"Minioasis test Koha check of brief 014, item types, {unique}"),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
+            Title = $"Minioasis test Koha check of brief 014, item types, {unique}",
+            MaterialTypeId = MaterialType,
             NoIsbn = true,
         });
 
@@ -164,7 +163,7 @@ public sealed class TitleEditTestKohaChecks
         var copy = await AddCopyAsync(host, titleId, barcode);
         returns.CheckedOut(int.Parse(copy.Id, CultureInfo.InvariantCulture));
         var patron = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
-        var checkedOut = await host.Resolve<ICheckOutBookUseCase>()
+        var checkedOut = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(patron.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(checkedOut.IsSuccess, checkedOut.Error?.Definition.Code);
@@ -200,7 +199,7 @@ public sealed class TitleEditTestKohaChecks
         titles.Deleted(titleId);
 
         AssertError(
-            await host.Resolve<IGetTitleUseCase>().ExecuteAsync(new GetTitleRequest(titleId), Cancellation).WaitAsync(CheckLimit, Cancellation),
+            await host.Resolve<GetTitleUseCase>().ExecuteAsync(new GetTitleRequest(titleId), Cancellation).WaitAsync(CheckLimit, Cancellation),
             TitleErrorDefinitions.NotFound);
         AssertError(await DeleteTitleAsync(host, titleId), TitleErrorDefinitions.NotFound);
     }
@@ -223,12 +222,12 @@ public sealed class TitleEditTestKohaChecks
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, string name)
     {
-        var result = await host.Resolve<IAddTitleUseCase>()
+        var result = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(
                 new AddTitleRequest
                 {
-                    Title = SubmittedField.Of($"Minioasis test Koha check of brief 014, {name}, {TestKohaTitles.UniqueBarcode()}"),
-                    MaterialTypeId = SubmittedField.Of(MaterialType),
+                    Title = $"Minioasis test Koha check of brief 014, {name}, {TestKohaTitles.UniqueBarcode()}",
+                    MaterialTypeId = MaterialType,
                     NoIsbn = true,
                 },
                 Cancellation)
@@ -240,12 +239,12 @@ public sealed class TitleEditTestKohaChecks
 
     private static async Task<CopyCreatedResponse> AddCopyAsync(TestKohaHost host, string titleId, string barcode, string? shelfMark = null)
     {
-        var result = await host.Resolve<IAddCopyUseCase>()
+        var result = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(
                 new AddCopyRequest(titleId)
                 {
-                    Barcode = SubmittedField.Of(barcode),
-                    ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+                    Barcode = barcode,
+                    ShelfMark = shelfMark is null ? null : shelfMark,
                 },
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
@@ -255,7 +254,7 @@ public sealed class TitleEditTestKohaChecks
 
     private static async Task<TitleResponse> GetTitleAsync(TestKohaHost host, string titleId)
     {
-        var result = await host.Resolve<IGetTitleUseCase>()
+        var result = await host.Resolve<GetTitleUseCase>()
             .ExecuteAsync(new GetTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the title, got {result.Error?.Definition.Code}.");
@@ -263,12 +262,12 @@ public sealed class TitleEditTestKohaChecks
     }
 
     private static Task<ApplicationResult<TitleChangedResponse>> UpdateTitleAsync(TestKohaHost host, string titleId, AddTitleRequest fields) =>
-        host.Resolve<IUpdateTitleUseCase>()
+        host.Resolve<UpdateTitleUseCase>()
             .ExecuteAsync(new UpdateTitleRequest(titleId, fields), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static Task<ApplicationResult<TitleChangedResponse>> DeleteTitleAsync(TestKohaHost host, string titleId) =>
-        host.Resolve<IDeleteTitleUseCase>()
+        host.Resolve<DeleteTitleUseCase>()
             .ExecuteAsync(new DeleteTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -278,18 +277,18 @@ public sealed class TitleEditTestKohaChecks
         string copyId,
         string barcode,
         string? shelfMark = null) =>
-        host.Resolve<IUpdateCopyUseCase>()
+        host.Resolve<UpdateCopyUseCase>()
             .ExecuteAsync(
                 new UpdateCopyRequest(copyId, new AddCopyRequest(titleId)
                 {
-                    Barcode = SubmittedField.Of(barcode),
-                    ShelfMark = shelfMark is null ? SubmittedField.Absent : SubmittedField.Of(shelfMark),
+                    Barcode = barcode,
+                    ShelfMark = shelfMark is null ? null : shelfMark,
                 }),
                 Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static Task<ApplicationResult<CopyChangedResponse>> DeleteCopyAsync(TestKohaHost host, string titleId, string copyId) =>
-        host.Resolve<IDeleteCopyUseCase>()
+        host.Resolve<DeleteCopyUseCase>()
             .ExecuteAsync(new DeleteCopyRequest(titleId, copyId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 

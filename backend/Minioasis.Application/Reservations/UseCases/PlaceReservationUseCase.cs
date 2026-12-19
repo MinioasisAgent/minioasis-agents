@@ -1,7 +1,6 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Reservations.Abstractions;
 using Minioasis.Application.Reservations.Errors;
@@ -24,17 +23,15 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// (rule 4). Minioasis checks a copy on the shelf itself, because Koha's <c>POST /holds</c> ignores the rule
 /// <c>onshelfholds</c> (decision 3). The gateway then makes the one write, which is never repeated (part 5; EX-010).
 /// </remarks>
-internal sealed class PlaceReservationUseCase(
+public sealed class PlaceReservationUseCase(
     IGetPatronGateway patrons,
     PatronStanding standing,
-    IPlaceReservationGateway reservations) : IPlaceReservationUseCase
+    IPlaceReservationGateway reservations) : IUseCase<PlaceReservationRequest, PatronReservationResponse>
 {
     public async Task<ApplicationResult<PatronReservationResponse>> ExecuteAsync(
         PlaceReservationRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.PatronId, out var patronId))
         {
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
@@ -42,7 +39,7 @@ internal sealed class PlaceReservationUseCase(
 
         if (request.TitleId is null)
         {
-            return Failure(ReservationErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!TitleId.TryCreate(request.TitleId, out var titleId))
@@ -51,40 +48,26 @@ internal sealed class PlaceReservationUseCase(
         }
 
         var patron = await patrons.GetPatronAsync(patronId, cancellationToken);
-        if (!patron.IsFound)
+        if (patron is null)
         {
-            return patron.Outcome switch
-            {
-                GetPatronOutcome.NotFound => Failure(PatronErrorDefinitions.NotFound, ReservationRules.PatronMetadata(patronId)),
-                GetPatronOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-                GetPatronOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-                GetPatronOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {patron.Outcome}."),
-            };
+            return Failure(PatronErrorDefinitions.NotFound, ReservationRules.PatronMetadata(patronId));
         }
 
-        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron.Patron, cancellationToken);
+        var (refusal, refusalMetadata) = await standing.RefusalAsync(patronId, patron, cancellationToken);
         if (refusal is not null)
         {
             return Failure(refusal, refusalMetadata);
         }
 
-        if (patron.Patron.Expired)
+        if (patron.Expired)
         {
             return Failure(ReservationErrorDefinitions.PatronExpired);
         }
 
         var copies = await reservations.ListTitleCopiesAsync(titleId, cancellationToken);
-        if (!copies.IsListed)
+        if (copies is null)
         {
-            return copies.Outcome switch
-            {
-                ListTitleCopiesOutcome.TitleNotFound => Failure(ReservationErrorDefinitions.TitleNotFound),
-                ListTitleCopiesOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-                ListTitleCopiesOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-                ListTitleCopiesOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
-                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {copies.Outcome}."),
-            };
+            return Failure(ReservationErrorDefinitions.TitleNotFound);
         }
 
         if (!copies.Copies.Any(ReservationRules.CanBeLent))
@@ -93,17 +76,12 @@ internal sealed class PlaceReservationUseCase(
         }
 
         var titleReservations = await reservations.ListTitleReservationsAsync(titleId, cancellationToken);
-        if (!titleReservations.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(titleReservations.Outcome));
-        }
-
-        if (copies.Copies.Any(copy => ReservationRules.IsOnShelf(copy, titleReservations.Entries)))
+        if (copies.Copies.Any(copy => ReservationRules.IsOnShelf(copy, titleReservations)))
         {
             return Failure(ReservationErrorDefinitions.CopyOnShelf);
         }
 
-        if (titleReservations.Entries.Any(reservation => reservation.PatronId == patronId))
+        if (titleReservations.Any(reservation => reservation.PatronId == patronId))
         {
             return Failure(ReservationErrorDefinitions.AlreadyReserved);
         }
@@ -124,9 +102,6 @@ internal sealed class PlaceReservationUseCase(
             PlaceReservationOutcome.Refused => Failure(
                 ReservationErrorDefinitions.Refused,
                 new Dictionary<string, string> { ["reason"] = placed.Reason! }),
-            PlaceReservationOutcome.AuthenticationFailed => Failure(KohaErrorDefinitions.AuthenticationFailed),
-            PlaceReservationOutcome.InvalidResponse => Failure(KohaErrorDefinitions.InvalidResponse),
-            PlaceReservationOutcome.Unavailable => Failure(KohaErrorDefinitions.Unavailable),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {placed.Outcome}."),
         };
     }
@@ -137,5 +112,5 @@ internal sealed class PlaceReservationUseCase(
     private static ApplicationResult<PatronReservationResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronReservationResponse>.Failure(new ApplicationError(definition, ReservationOperationNames.Place, metadata));
+        ApplicationResult<PatronReservationResponse>.Failure(new ApplicationError(definition, metadata));
 }

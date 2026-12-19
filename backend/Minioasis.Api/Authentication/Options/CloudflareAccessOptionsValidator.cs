@@ -10,8 +10,6 @@ internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<Cloudf
 {
     public ValidateOptionsResult Validate(string? name, CloudflareAccessOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         var failures = new List<string>();
         if (string.IsNullOrWhiteSpace(options.TeamDomain))
         {

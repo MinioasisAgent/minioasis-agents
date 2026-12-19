@@ -2,25 +2,17 @@ import { describe, expect, test, vi } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { dash } from "@/patrons/display";
-import {
-  isBookReturn,
-  isRecentReturnPage,
-  type BookReturn,
-  type RecentReturn,
-} from "./answers";
+import type { BookReturn, RecentReturn } from "./answers";
 import {
   createReturnSender,
   formatDate,
   formatDateTime,
-  loadingReturns,
-  nextReturns,
   personText,
   reloadsReturns,
   reservationLine,
   returnedPanel,
   returnRows,
   returnView,
-  type ReturnsList,
 } from "./returns";
 
 const bookReturn: BookReturn = {
@@ -197,7 +189,7 @@ describe("the result panel", () => {
     problem(
       409,
       "Return refused",
-      "Koha did not return the book with barcode 30001. Tell the maintainer.",
+      "The book with barcode 30001 was not returned. Tell the maintainer.",
     ),
     problem(
       400,
@@ -316,90 +308,5 @@ describe("Recent returns", () => {
 
     expect(after[1]?.key).toBe(earlier[0]?.key);
     expect(after[0]?.key).not.toBe(earlier[0]?.key);
-  });
-
-  const query = { page: 2, pageSize: 20 };
-
-  test("a loaded page keeps its page number and size, for the # column and the paging line", () => {
-    expect(
-      nextReturns(loadingReturns, {
-        kind: "load-ended",
-        query,
-        outcome: { ok: true, data: { total: 57, returns: [recent] } },
-      }),
-    ).toEqual({
-      state: "loaded",
-      shown: { page: 2, pageSize: 20, total: 57, returns: [recent] },
-    });
-  });
-
-  test("a reload keeps the page shown until the new page arrives", () => {
-    const shown = { page: 2, pageSize: 20, total: 57, returns: [recent] };
-    const loaded: ReturnsList = { state: "loaded", shown };
-
-    expect(nextReturns(loaded, { kind: "load-started" })).toEqual({
-      state: "loading",
-      shown,
-    });
-    expect(
-      nextReturns(loaded, {
-        kind: "load-ended",
-        query: { page: 1, pageSize: 20 },
-        outcome: { ok: true, data: { total: 0, returns: [] } },
-      }),
-    ).toEqual({
-      state: "loaded",
-      shown: { page: 1, pageSize: 20, total: 0, returns: [] },
-    });
-  });
-
-  test("a failed load shows the failure, and Try again starts from an empty table", () => {
-    const failed = nextReturns(loadingReturns, {
-      kind: "load-ended",
-      query,
-      outcome: { ok: false, failure: noAnswer },
-    });
-
-    expect(failed).toEqual({ state: "failed", failure: noAnswer });
-    expect(nextReturns(failed, { kind: "load-started" })).toEqual(
-      loadingReturns,
-    );
-  });
-});
-
-describe("the shape of the answers", () => {
-  test("a return and a list of the contract's shape are usable", () => {
-    expect(
-      isBookReturn({
-        ...bookReturn,
-        reservation: {
-          setAside: true,
-          errorCode: null,
-          traceId: null,
-          reader: { id: "57", cardNumber: null, name: "Wang" },
-        },
-      }),
-    ).toBe(true);
-    expect(
-      isRecentReturnPage({
-        total: 2,
-        returns: [recent, { ...recent, patron: null }],
-      }),
-    ).toBe(true);
-    expect(isRecentReturnPage({ total: 0, returns: [] })).toBe(true);
-  });
-
-  test("an answer of another shape is not usable", () => {
-    expect(isBookReturn({ ...bookReturn, reservation: undefined })).toBe(false);
-    expect(isBookReturn({ ...bookReturn, barcode: null })).toBe(false);
-    expect(isRecentReturnPage([recent])).toBe(false);
-    expect(isRecentReturnPage({ returns: [] })).toBe(false);
-    expect(isRecentReturnPage({ total: "1", returns: [recent] })).toBe(false);
-    expect(
-      isRecentReturnPage({
-        total: 1,
-        returns: [{ ...recent, returnedAt: null }],
-      }),
-    ).toBe(false);
   });
 });

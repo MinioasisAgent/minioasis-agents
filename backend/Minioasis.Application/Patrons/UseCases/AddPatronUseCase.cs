@@ -15,10 +15,10 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// membership from the type's length (brief 028, rules 1 and 2), creates the patron, and records the payment of the
 /// enrolment fee when the patron type has one.
 /// </summary>
-internal sealed class AddPatronUseCase(
+public sealed class AddPatronUseCase(
     IListPatronCategoriesGateway categories,
     IAddPatronGateway patrons,
-    LibraryCalendar calendar) : IAddPatronUseCase
+    LibraryCalendar calendar) : IUseCase<AddPatronRequest, AddPatronResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
@@ -26,20 +26,13 @@ internal sealed class AddPatronUseCase(
         AddPatronRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!NewPatron.TryCreate(request, out var patron, out var invalid))
         {
             return Failure(invalid);
         }
 
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        if (!categoryList.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(categoryList.Outcome));
-        }
-
-        var patronType = PatronListRules.PatronTypes(categoryList.Entries)
+        var patronType = PatronListRules.PatronTypes(categoryList)
             .FirstOrDefault(category => string.Equals(category.Code, patron.PatronTypeId, StringComparison.Ordinal));
         if (patronType is null)
         {
@@ -75,12 +68,9 @@ internal sealed class AddPatronUseCase(
     private static ApplicationErrorDefinition ErrorOf(AddPatronOutcome outcome) => outcome switch
     {
         AddPatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
-        AddPatronOutcome.AuthenticationFailed => KohaErrorDefinitions.AuthenticationFailed,
-        AddPatronOutcome.InvalidResponse => KohaErrorDefinitions.InvalidResponse,
-        AddPatronOutcome.Unavailable => KohaErrorDefinitions.Unavailable,
         _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
     };
 
     private static ApplicationResult<AddPatronResponse> Failure(ApplicationErrorDefinition definition) =>
-        ApplicationResult<AddPatronResponse>.Failure(new ApplicationError(definition, PatronOperationNames.Add, NoMetadata));
+        ApplicationResult<AddPatronResponse>.Failure(new ApplicationError(definition, NoMetadata));
 }

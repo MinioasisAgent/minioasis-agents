@@ -29,8 +29,8 @@ internal static class TestStorage
             SecretAccessKey = secretAccessKey
         };
 
-    /// <summary>The cover adapter as the application creates it, with the given settings, clock, and connection.</summary>
-    public static S3CoverStorageAdapter Adapter(
+    /// <summary>The file layer alone, in the bucket <c>files-test</c>, with the given settings, clock, and connection.</summary>
+    public static TestFileStorage FileStorage(
         StorageOptions? options = null,
         TimeProvider? timeProvider = null,
         ILoggerProvider? logs = null,
@@ -38,7 +38,18 @@ internal static class TestStorage
         new(
             StorageClientFactory.Create(options ?? Options(), httpClientFactory),
             timeProvider ?? TimeProvider.System,
-            Loggers(logs).CreateLogger<S3CoverStorageAdapter>());
+            Loggers(logs).CreateLogger<TestFileStorage>());
+
+    /// <summary>The cover adapter as the application creates it, with the given settings, clock, and connection.</summary>
+    public static S3TitleCoverStorageAdapter Adapter(
+        StorageOptions? options = null,
+        TimeProvider? timeProvider = null,
+        ILoggerProvider? logs = null,
+        HttpClientFactory? httpClientFactory = null) =>
+        new(
+            StorageClientFactory.Create(options ?? Options(), httpClientFactory),
+            timeProvider ?? TimeProvider.System,
+            Loggers(logs).CreateLogger<S3TitleCoverStorageAdapter>());
 
     /// <summary>The portrait adapter as the application creates it, with the given settings, clock, and connection.</summary>
     public static S3PortraitStorageAdapter PortraitAdapter(
@@ -57,7 +68,7 @@ internal static class TestStorage
     /// <summary>
     /// Deletes the bucket (by default <c>catalogue</c>) and everything in it, so that the next call finds no bucket.
     /// </summary>
-    public static async Task RemoveBucketAsync(string bucketName = S3CoverStorageAdapter.BucketName)
+    public static async Task RemoveBucketAsync(string bucketName = S3TitleCoverStorageAdapter.BucketName)
     {
         using var client = Client();
         var token = TestContext.Current.CancellationToken;
@@ -79,15 +90,15 @@ internal static class TestStorage
     /// <summary>Creates the bucket <c>catalogue</c> if it does not exist yet.</summary>
     public static async Task EnsureBucketAsync()
     {
-        using var adapter = Adapter();
+        var adapter = Adapter();
         await adapter.CreateBucketAsync(TestContext.Current.CancellationToken);
     }
 
-    /// <summary>Creates the bucket <c>patrons</c> if it does not exist yet.</summary>
-    public static async Task EnsurePortraitBucketAsync()
+    /// <summary>Creates the bucket <c>files-test</c> if it does not exist yet.</summary>
+    public static async Task EnsureFileBucketAsync()
     {
-        using var adapter = PortraitAdapter();
-        await adapter.CreateBucketAsync(TestContext.Current.CancellationToken);
+        var storage = FileStorage();
+        await storage.CreateBucketAsync(TestContext.Current.CancellationToken);
     }
 
     private static ILoggerFactory Loggers(ILoggerProvider? logs) =>

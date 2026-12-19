@@ -24,10 +24,10 @@ namespace Minioasis.Application.Titles.UseCases;
 /// read fails, nothing is returned in part. The library system gives no total for its list of titles, so whether more
 /// titles follow is found by reading the first title of the next page (rule 4; EX-014).
 /// </remarks>
-internal sealed class SearchTitlesUseCase(
+public sealed class SearchTitlesUseCase(
     IListMaterialTypesGateway materialTypesGateway,
     ISearchCatalogueListGateway listGateway,
-    ISearchTitlesGateway searchGateway) : ISearchTitlesUseCase
+    ISearchTitlesGateway searchGateway) : IUseCase<SearchTitlesRequest, TitleSearchResponse>
 {
     /// <summary>The most entries of a list that one field uses (brief 032, decision 7).</summary>
     private const int MaximumListEntries = 100;
@@ -36,11 +36,9 @@ internal sealed class SearchTitlesUseCase(
         SearchTitlesRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (request.Text is null)
+        if (request.Text is null || request.Page is not { } pageNumber || request.PageSize is not { } pageSize)
         {
-            return Failure(TitleErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         TitleAdvancedSearch? advanced = null;
@@ -48,7 +46,7 @@ internal sealed class SearchTitlesUseCase(
         {
             if (request.Text.Trim().Length > 0)
             {
-                return Failure(TitleErrorDefinitions.InvalidRequest);
+                return Failure(RequestErrorDefinitions.InvalidRequest);
             }
 
             if (TitleAdvancedSearch.TryCreate(request.Advanced, out advanced) is { } error)
@@ -62,19 +60,14 @@ internal sealed class SearchTitlesUseCase(
             return Failure(TitleErrorDefinitions.InvalidSearch);
         }
 
-        if (!ListPage.TryCreate(request.Page, request.PageSize, out var page))
+        if (!ListPage.TryCreate(pageNumber, pageSize, out var page))
         {
             return Failure(TitleErrorDefinitions.InvalidPage);
         }
 
         if (advanced is { ListTexts.Count: > 0 })
         {
-            var (listEntries, listError) = await ListEntriesAsync(advanced, cancellationToken);
-            if (listError is not null)
-            {
-                return Failure(listError);
-            }
-
+            var listEntries = await ListEntriesAsync(advanced, cancellationToken);
             if (listEntries is null)
             {
                 return ApplicationResult<TitleSearchResponse>.Success(new TitleSearchResponse(false, []));
@@ -84,50 +77,32 @@ internal sealed class SearchTitlesUseCase(
         }
 
         var materialTypes = await materialTypesGateway.ListMaterialTypesAsync(cancellationToken);
-        if (!materialTypes.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(materialTypes.Outcome));
-        }
-
-        Task<ListGatewayResult<FoundTitle>> ReadAsync(ListPage pageToRead) =>
+        Task<IReadOnlyList<FoundTitle>> ReadAsync(ListPage pageToRead) =>
             advanced is { IsEmpty: false }
                 ? searchGateway.SearchTitlesAsync(advanced, pageToRead, cancellationToken)
                 : searchGateway.SearchTitlesAsync(search, pageToRead, cancellationToken);
 
         var found = await ReadAsync(page);
-        if (!found.IsListed)
-        {
-            return Failure(ListRules.ErrorOf(found.Outcome));
-        }
-
-        var hasMore = false;
-        if (found.Entries.Count >= page.Size && FirstTitleOfNextPage(page) is { } next)
-        {
-            var following = await ReadAsync(next);
-            if (!following.IsListed)
-            {
-                return Failure(ListRules.ErrorOf(following.Outcome));
-            }
-
-            hasMore = following.Entries.Count > 0;
-        }
+        var hasMore = found.Count >= page.Size
+            && FirstTitleOfNextPage(page) is { } next
+            && (await ReadAsync(next)).Count > 0;
 
         var names = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var materialType in materialTypes.Entries)
+        foreach (var materialType in materialTypes)
         {
             names.TryAdd(materialType.Code, materialType.Description);
         }
 
         return ApplicationResult<TitleSearchResponse>.Success(
-            new TitleSearchResponse(hasMore, [.. found.Entries.Select(title => ToResponse(title, names))]));
+            new TitleSearchResponse(hasMore, [.. found.Select(title => ToResponse(title, names))]));
     }
 
     /// <summary>
     /// Searches the list of each filled list field for the first <see cref="MaximumListEntries"/> entries, in name
-    /// order, whose name contains every word (brief 032, part 3). Returns the numbers for each field; <c>null</c>
-    /// numbers without an error when a field matches no entry; or the error of brief 001 when a search failed.
+    /// order, whose name contains every word (brief 032, part 3). Returns the numbers for each field, or <c>null</c>
+    /// when a field matches no entry.
     /// </summary>
-    private async Task<(IReadOnlyList<TitleListCondition>? Entries, ApplicationErrorDefinition? Error)> ListEntriesAsync(
+    private async Task<IReadOnlyList<TitleListCondition>?> ListEntriesAsync(
         TitleAdvancedSearch advanced,
         CancellationToken cancellationToken)
     {
@@ -145,20 +120,15 @@ internal sealed class SearchTitlesUseCase(
             }
 
             var found = await listGateway.SearchCatalogueListAsync(ListOf(text.Field), search, firstEntries, cancellationToken);
-            if (!found.IsListed)
-            {
-                return (null, ListRules.ErrorOf(found.Outcome));
-            }
-
             if (found.Entries.Count == 0)
             {
-                return (null, null);
+                return null;
             }
 
             conditions.Add(new TitleListCondition(text.Field, [.. found.Entries.Select(entry => entry.Id)]));
         }
 
-        return (conditions, null);
+        return conditions;
     }
 
     private static CatalogueList ListOf(TitleListField field) => field switch
@@ -199,5 +169,5 @@ internal sealed class SearchTitlesUseCase(
 
     private static ApplicationResult<TitleSearchResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<TitleSearchResponse>.Failure(
-            new ApplicationError(definition, TitleOperationNames.Search, TitleRules.NoMetadata));
+            new ApplicationError(definition, TitleRules.NoMetadata));
 }

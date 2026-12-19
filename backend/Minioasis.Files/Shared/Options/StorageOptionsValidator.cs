@@ -12,8 +12,6 @@ internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
 
     public ValidateOptionsResult Validate(string? name, StorageOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         var failures = new List<string>();
         if (string.IsNullOrWhiteSpace(options.Url))
         {

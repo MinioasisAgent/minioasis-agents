@@ -34,9 +34,9 @@ internal static class TitleRules
     /// <summary>
     /// Reads, in one read, the entries whose numbers are among <paramref name="values"/> (brief 032, part 3). A value
     /// that is not an entry's number, such as a name saved before brief 032, is left out, and no read is made when no
-    /// value is a number. Returns the entries by number, or the error of brief 001 when the read failed.
+    /// value is a number. Returns the entries by number.
     /// </summary>
-    public static async Task<(IReadOnlyDictionary<int, CatalogueEntryOfList>? Entries, ApplicationErrorDefinition? Error)> ReadCatalogueEntriesAsync(
+    public static async Task<IReadOnlyDictionary<int, CatalogueEntryOfList>> ReadCatalogueEntriesAsync(
         IReadCatalogueEntriesGateway gateway,
         IEnumerable<string?> values,
         CancellationToken cancellationToken)
@@ -51,21 +51,15 @@ internal static class TitleRules
         var entries = new Dictionary<int, CatalogueEntryOfList>();
         if (entryIds.Count == 0)
         {
-            return (entries, null);
+            return entries;
         }
 
-        var read = await gateway.ReadCatalogueEntriesAsync(entryIds, cancellationToken);
-        if (!read.IsListed)
-        {
-            return (null, ListRules.ErrorOf(read.Outcome));
-        }
-
-        foreach (var entry in read.Entries)
+        foreach (var entry in await gateway.ReadCatalogueEntriesAsync(entryIds, cancellationToken))
         {
             entries.TryAdd(entry.Id, entry);
         }
 
-        return (entries, null);
+        return entries;
     }
 
     /// <summary>
@@ -103,7 +97,7 @@ internal static class TitleRules
     /// Checks the publisher, the series, and each tag of <paramref name="title"/> against their own lists, in that
     /// order, with one read (brief 032, rule 3). For an edit, <paramref name="current"/> is the record's fields, and a
     /// value that the record holds now in the same place is accepted without the read. Returns the error of the first
-    /// value that is refused, the error of brief 001 when the read failed, or <c>null</c>.
+    /// value that is refused, or <c>null</c>.
     /// </summary>
     public static async Task<ApplicationErrorDefinition?> CheckListEntriesAsync(
         IReadCatalogueEntriesGateway gateway,
@@ -117,12 +111,7 @@ internal static class TitleRules
         [
             .. title.TagIds.Where(tag => current is null || !current.Tags.Any(held => IsHeld(tag, held))),
         ];
-        var (entries, error) = await ReadCatalogueEntriesAsync(gateway, [publisher, series, .. tags], cancellationToken);
-        if (entries is null)
-        {
-            return error;
-        }
-
+        var entries = await ReadCatalogueEntriesAsync(gateway, [publisher, series, .. tags], cancellationToken);
         if (publisher is not null && !IsEntryOf(entries, CatalogueList.Publishers, publisher, out _))
         {
             return TitleErrorDefinitions.InvalidPublisher;

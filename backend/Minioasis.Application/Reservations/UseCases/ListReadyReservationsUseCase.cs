@@ -13,27 +13,23 @@ namespace Minioasis.Application.Reservations.UseCases;
 /// Lists one page of the books ready for pickup (brief 023, part 2, step 7; part 3, rule 1). When Koha's read fails,
 /// nothing is returned in part.
 /// </summary>
-internal sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway gateway) : IListReadyReservationsUseCase
+public sealed class ListReadyReservationsUseCase(IListReadyReservationsGateway gateway) : IUseCase<ListReadyReservationsRequest, ReadyReservationsResponse>
 {
     public async Task<ApplicationResult<ReadyReservationsResponse>> ExecuteAsync(
         ListReadyReservationsRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!ListPage.TryParse(request.Page, request.PageSize, out var page))
         {
             return Failure(ReservationErrorDefinitions.InvalidPage);
         }
 
         var result = await gateway.ListReadyReservationsAsync(page, cancellationToken);
-        return result.IsListed
-            ? ApplicationResult<ReadyReservationsResponse>.Success(
-                new ReadyReservationsResponse(result.Total, [.. result.Reservations.Select(ReservationRules.ToResponse)]))
-            : Failure(ListRules.ErrorOf(result.Outcome));
+        return ApplicationResult<ReadyReservationsResponse>.Success(
+            new ReadyReservationsResponse(result.Total, [.. result.Entries.Select(ReservationRules.ToResponse)]));
     }
 
     private static ApplicationResult<ReadyReservationsResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<ReadyReservationsResponse>.Failure(
-            new ApplicationError(definition, ReservationOperationNames.ListReady, new Dictionary<string, string>()));
+            new ApplicationError(definition, new Dictionary<string, string>()));
 }

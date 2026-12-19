@@ -1,10 +1,11 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Portraits.Abstractions;
 using Minioasis.Application.Portraits.Errors;
 using Minioasis.Application.Portraits.Requests;
 using Minioasis.Application.Portraits.Responses;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Shared.UseCases;
 
 namespace Minioasis.Application.Portraits.UseCases;
 
@@ -12,17 +13,12 @@ namespace Minioasis.Application.Portraits.UseCases;
 /// Gets one image of a patron's portrait, with its bytes unchanged (brief 018, <c>getPatronPortraitStandard</c> and
 /// <c>getPatronPortraitThumbnail</c>).
 /// </summary>
-internal sealed class GetPatronPortraitUseCase(IPortraitStorageGateway gateway) : IGetPatronPortraitUseCase
+public sealed class GetPatronPortraitUseCase(IImageStorageGateway<PatronId> gateway) : IUseCase<GetPatronPortraitRequest, PatronPortraitImageResponse>
 {
-    /// <summary>The operation name that the log carries with every failure of this use case.</summary>
-    public const string Operation = "portraits.get";
-
     public async Task<ApplicationResult<PatronPortraitImageResponse>> ExecuteAsync(
         GetPatronPortraitRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (!PatronId.TryCreate(request.Id, out var patronId))
         {
             return Failure(PortraitErrorDefinitions.InvalidIdentifier, PortraitFailures.NoMetadata);
@@ -46,5 +42,5 @@ internal sealed class GetPatronPortraitUseCase(IPortraitStorageGateway gateway) 
     private static ApplicationResult<PatronPortraitImageResponse> Failure(
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string> metadata) =>
-        ApplicationResult<PatronPortraitImageResponse>.Failure(new ApplicationError(definition, Operation, metadata));
+        ApplicationResult<PatronPortraitImageResponse>.Failure(new ApplicationError(definition, metadata));
 }

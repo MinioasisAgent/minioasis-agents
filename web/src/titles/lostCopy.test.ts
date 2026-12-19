@@ -58,6 +58,8 @@ const copy = (id: string, barcode: string, status: string[]): Copy => ({
   status,
   checkoutCount: 0,
   lastCheckout: null,
+  dateAdded: null,
+  lastModified: null,
 });
 
 test("a copy neither checked out nor lost has Mark lost; a lost copy not checked out has Found; a copy on loan has neither (steps 2 and 3)", () => {
@@ -128,7 +130,7 @@ test("a change whose answer is lost has no answer", async () => {
   });
 });
 
-test("a success shows nothing under the list, a refusal its text, and a server failure or no usable answer the line about Koha (step 4)", () => {
+test("a success shows nothing under the list, a refusal its text, and a server failure or no usable answer the line that the change may not have been saved (step 4)", () => {
   const draw = (view: LostChangeView) =>
     renderToStaticMarkup(createElement(LostChangePanel, { view }));
 
@@ -148,8 +150,9 @@ test("a success shows nothing under the list, a refusal its text, and a server f
     expect(view).toEqual({ kind: "unknown", failure });
     const html = draw(view);
     expect(html).toContain(shown);
+    // The renderer writes the apostrophe as &#x27;.
     expect(html).toContain(
-      "The change may not have been saved. The table now shows the copy as Koha holds it.",
+      "The change may not have been saved. The table now shows the copy&#x27;s current status.",
     );
   }
 });

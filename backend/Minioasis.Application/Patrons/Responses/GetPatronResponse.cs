@@ -20,6 +20,10 @@ namespace Minioasis.Application.Patrons.Responses;
 /// <param name="Status">
 /// The patron's status, which <c>getPatron</c> calculates (brief 030, rule 2); null as the gateway returns the record.
 /// </param>
+/// <param name="LastModified">
+/// The library system's time of the record's last change, at the offset from UTC that it gave, or null when it holds
+/// none (brief 034, step 6).
+/// </param>
 public sealed record GetPatronResponse(
     string Id,
     string? CardNumber,
@@ -45,4 +49,5 @@ public sealed record GetPatronResponse(
     DateOnly? NextPatronTypeFrom = null,
     PatronTermination? Termination = null,
     IReadOnlyList<PatronDeferral>? Deferrals = null,
-    PatronStatus? Status = null);
+    PatronStatus? Status = null,
+    DateTimeOffset? LastModified = null);

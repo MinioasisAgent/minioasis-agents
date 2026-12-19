@@ -2,9 +2,8 @@ using Microsoft.Extensions.Logging;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Requests;
-using Minioasis.Application.Patrons.Results;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -140,7 +139,7 @@ public sealed class KohaSearchPatronsAdapterTests
 
         var result = await SearchAsync(host, "tan", []);
 
-        Assert.Equal([(true, 12.5m), (false, -2m)], result.Patrons!.Select(patron => (patron.Terminated, patron.Balance)));
+        Assert.Equal([(true, 12.5m), (false, -2m)], result.Entries.Select(patron => (patron.Terminated, patron.Balance)));
     }
 
     [Fact]
@@ -150,74 +149,47 @@ public sealed class KohaSearchPatronsAdapterTests
 
         var result = await SearchAsync(host, "tan", []);
 
-        Assert.True(result.IsListed);
         Assert.Equal(75, result.Total);
         Assert.Equal(
             [
                 new FoundPatron("51", "219", "Mei Ling", "Tan", "陈美玲", "900101011234", "012-345 6789", "M3", PatronGender.Female, "2026-12-05", "2027-12-04", Expired: false, "Pays in cash"),
                 new FoundPatron("52", null, null, null, null, null, null, "OLD", null, null, null, Expired: true, null),
             ],
-            result.Patrons);
+            result.Entries);
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, ListOutcome> KohaAnswers => new()
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> KohaAnswers => new()
     {
-        { "401 twice", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}""", KohaResponses.Utf8WithoutHyphen), ListOutcome.AuthenticationFailed },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error_code":"internal_server_error"}"""), ListOutcome.Unavailable },
-        { "503", () => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, """{"error":"Under maintenance"}"""), ListOutcome.Unavailable },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error_code":"invalid_query"}"""), ListOutcome.InvalidResponse },
-        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), ListOutcome.InvalidResponse },
-        { "200 object", () => Patrons("{}", "0"), ListOutcome.InvalidResponse },
-        { "200 no total", () => Patrons("[]"), ListOutcome.InvalidResponse },
-        { "200 total not a number", () => Patrons("[]", "many"), ListOutcome.InvalidResponse },
-        { "200 total twice", () => Patrons("[]", "1", "1"), ListOutcome.InvalidResponse },
-        { "200 total below the patrons", () => Patrons($"[{FullPatron}]", "0"), ListOutcome.InvalidResponse },
-        { "200 patron_id missing", () => Patrons("""[{"category_id":"M3","expired":false}]""", "1"), ListOutcome.InvalidResponse },
-        { "200 category_id missing", () => Patrons("""[{"patron_id":51,"expired":false}]""", "1"), ListOutcome.InvalidResponse },
-        { "200 expired missing", () => Patrons("""[{"patron_id":51,"category_id":"M3"}]""", "1"), ListOutcome.InvalidResponse },
-        { "200 unpaired surrogate", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":0,"surname":"\ud800"}]""", "1"), ListOutcome.InvalidResponse },
-        { "200 account_balance missing", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false}]""", "1"), ListOutcome.InvalidResponse },
-        { "200 account_balance text", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":"5"}]""", "1"), ListOutcome.InvalidResponse },
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error_code":"internal_server_error"}"""), "koha.unavailable" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"error_code":"invalid_query"}"""), "koha.invalid_response" },
+        { "200 not JSON", () => KohaResponses.Json(HttpStatusCode.OK, "<html></html>", "text/html"), "koha.invalid_response" },
+        { "200 object", () => Patrons("{}", "0"), "koha.invalid_response" },
+        { "200 no total", () => Patrons("[]"), "koha.invalid_response" },
+        { "200 total not a number", () => Patrons("[]", "many"), "koha.invalid_response" },
+        { "200 total twice", () => Patrons("[]", "1", "1"), "koha.invalid_response" },
+        { "200 total below the patrons", () => Patrons($"[{FullPatron}]", "0"), "koha.invalid_response" },
+        { "200 patron_id missing", () => Patrons("""[{"category_id":"M3","expired":false}]""", "1"), "koha.invalid_response" },
+        { "200 category_id missing", () => Patrons("""[{"patron_id":51,"expired":false}]""", "1"), "koha.invalid_response" },
+        { "200 expired missing", () => Patrons("""[{"patron_id":51,"category_id":"M3"}]""", "1"), "koha.invalid_response" },
+        { "200 unpaired surrogate", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":0,"surname":"\ud800"}]""", "1"), "koha.invalid_response" },
+        { "200 account_balance missing", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false}]""", "1"), "koha.invalid_response" },
+        { "200 account_balance text", () => Patrons("""[{"patron_id":51,"category_id":"M3","expired":false,"account_balance":"5"}]""", "1"), "koha.invalid_response" },
     };
 
     [Theory]
     [MemberData(nameof(KohaAnswers))]
-    public async Task Rule_016_7_and_006_7_translate_each_failure_answer_of_koha(string name, Func<HttpResponseMessage> answer, ListOutcome expected)
+    public async Task Rule_016_7_and_006_7_translate_each_failure_answer_of_koha(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var result = await SearchAsync(host, "tan", []);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SearchAsync(host, "tan", []));
 
-        Assert.True(expected == result.Outcome, $"{name}: expected {expected}, got {result.Outcome}.");
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-    }
-
-    [Fact]
-    public async Task Rule_006_7_reports_a_connection_failure_as_unavailable()
-    {
-        using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
-
-        var result = await SearchAsync(host, "tan", []);
-
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
-    }
-
-    [Fact]
-    public async Task Rule_006_7_reports_the_deadline_expiring_as_unavailable()
-    {
-        using var host = new KohaTestHost(api: async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return Patrons("[]", "0");
-        });
-
-        var pending = host.Resolve<ISearchPatronsGateway>().SearchPatronsAsync(Search("tan"), [], PatronOrder.ByName, Page(1, 20), CancellationToken.None);
-        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
-        host.Time.Advance(TimeSpan.FromSeconds(10));
-
-        var result = await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
     }
 
     /// <summary>
@@ -237,14 +209,15 @@ public sealed class KohaSearchPatronsAdapterTests
         using var found = new KohaTestHost(api: Answer(() => Patrons(Patron, "1")));
         using var failed = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.InternalServerError, "{}")));
 
-        Assert.True((await SearchAsync(found, "SearchZqx06", ["S1"])).IsListed);
-        Assert.Equal(ListOutcome.Unavailable, (await SearchAsync(failed, "SearchZqx06", ["S1"])).Outcome);
+        await SearchAsync(found, "SearchZqx06", ["S1"]);
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SearchAsync(failed, "SearchZqx06", ["S1"]));
 
         var text = string.Join('\n', found.Logs.Entries.Concat(failed.Logs.Entries).Select(entry => entry.AllText));
         Assert.Contains("/api/v1/patrons", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Zqx06", text, StringComparison.Ordinal);
         Assert.DoesNotContain("88123456789012", text, StringComparison.Ordinal);
         Assert.DoesNotContain("1999-01-02", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Zqx06", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -278,7 +251,7 @@ public sealed class KohaSearchPatronsAdapterTests
             .SearchPatronsAsync(search, ["S1"], PatronOrder.ByName, Page(2, 10), TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-        Assert.Equal((1, "51"), (result.Total, Assert.Single(result.Patrons!).Id));
+        Assert.Equal((1, "51"), (result.Total, Assert.Single(result.Entries).Id));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/patrons", request.Uri.AbsolutePath);
         Assert.Equal(["extended_attributes,account_balance"], request.Headers.GetValues("x-koha-embed"));
@@ -338,11 +311,12 @@ public sealed class KohaSearchPatronsAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.ServiceUnavailable, "{}")));
 
-        var result = await host.Resolve<ISearchPatronsGateway>()
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<ISearchPatronsGateway>()
             .SearchPatronsAsync(Advanced(new PatronAdvancedSearchRequest { AddressLine1 = "StreetZqx06" }), [], PatronOrder.ByName, Page(1, 20), TestContext.Current.CancellationToken)
-            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
 
-        Assert.Equal(ListOutcome.Unavailable, result.Outcome);
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
+        Assert.DoesNotContain("Zqx06", failure.Message, StringComparison.Ordinal);
         var text = string.Join('\n', host.Logs.Entries.Select(entry => entry.AllText));
         Assert.Contains("/api/v1/patrons", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Zqx06", text, StringComparison.Ordinal);
@@ -377,7 +351,7 @@ public sealed class KohaSearchPatronsAdapterTests
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
 
-    private static Task<SearchPatronsGatewayResult> SearchAsync(
+    private static Task<ListedPage<FoundPatron>> SearchAsync(
         KohaTestHost host,
         string text,
         string[] excluded,

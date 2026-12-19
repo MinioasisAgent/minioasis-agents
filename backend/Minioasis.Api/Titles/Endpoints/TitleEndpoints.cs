@@ -29,46 +29,42 @@ internal static class TitleEndpoints
     }
 
     private static async Task<IResult> ListMaterialTypesAsync(
-        IListMaterialTypesUseCase useCase,
+        ListMaterialTypesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
 
     private static async Task<IResult> ListLanguagesAsync(
-        IListLanguagesUseCase useCase,
+        ListLanguagesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.Map(await useCase.ExecuteAsync(cancellationToken), context);
 
     private static async Task<IResult> AddTitleAsync(
-        IAddTitleUseCase useCase,
+        AddTitleRequest request,
+        AddTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonTitleRequestMapper.ReadAddTitleAsync(context.Request, cancellationToken);
-        return mapper.Map(
+        CancellationToken cancellationToken) =>
+        mapper.Map(
             await useCase.ExecuteAsync(request, cancellationToken),
             context,
             created => created,
             StatusCodes.Status201Created);
-    }
 
     private static async Task<IResult> SearchTitlesAsync(
-        ISearchTitlesUseCase useCase,
+        SearchTitlesRequest request,
+        SearchTitlesUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonSearchTitlesRequestMapper.ReadAsync(context.Request, cancellationToken);
-        return mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.Map(await useCase.ExecuteAsync(request, cancellationToken), context);
 
     private static async Task<IResult> GetTitleAsync(
         string id,
-        IGetTitleUseCase useCase,
+        GetTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -76,33 +72,29 @@ internal static class TitleEndpoints
 
     private static async Task<IResult> AddCopyAsync(
         string id,
-        IAddCopyUseCase useCase,
+        CopyRequestBody body,
+        AddCopyUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var request = await JsonTitleRequestMapper.ReadAddCopyAsync(id, context.Request, cancellationToken);
-        return mapper.Map(
-            await useCase.ExecuteAsync(request, cancellationToken),
+        CancellationToken cancellationToken) =>
+        mapper.Map(
+            await useCase.ExecuteAsync(CopyRequest(id, body), cancellationToken),
             context,
             copy => copy,
             StatusCodes.Status201Created);
-    }
 
     private static async Task<IResult> UpdateTitleAsync(
         string id,
-        IUpdateTitleUseCase useCase,
+        AddTitleRequest fields,
+        UpdateTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var fields = await JsonTitleRequestMapper.ReadAddTitleAsync(context.Request, cancellationToken);
-        return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdateTitleRequest(id, fields), cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(await useCase.ExecuteAsync(new UpdateTitleRequest(id, fields), cancellationToken), context);
 
     private static async Task<IResult> DeleteTitleAsync(
         string id,
-        IDeleteTitleUseCase useCase,
+        DeleteTitleUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -111,19 +103,19 @@ internal static class TitleEndpoints
     private static async Task<IResult> UpdateCopyAsync(
         string id,
         string copyId,
-        IUpdateCopyUseCase useCase,
+        CopyRequestBody body,
+        UpdateCopyUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
-        CancellationToken cancellationToken)
-    {
-        var fields = await JsonTitleRequestMapper.ReadAddCopyAsync(id, context.Request, cancellationToken);
-        return mapper.MapNoContent(await useCase.ExecuteAsync(new UpdateCopyRequest(copyId, fields), cancellationToken), context);
-    }
+        CancellationToken cancellationToken) =>
+        mapper.MapNoContent(
+            await useCase.ExecuteAsync(new UpdateCopyRequest(copyId, CopyRequest(id, body)), cancellationToken),
+            context);
 
     private static async Task<IResult> DeleteCopyAsync(
         string id,
         string copyId,
-        IDeleteCopyUseCase useCase,
+        DeleteCopyUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -132,7 +124,7 @@ internal static class TitleEndpoints
     private static async Task<IResult> MarkCopyLostAsync(
         string id,
         string copyId,
-        IMarkCopyLostUseCase useCase,
+        MarkCopyLostUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -141,9 +133,18 @@ internal static class TitleEndpoints
     private static async Task<IResult> MarkCopyFoundAsync(
         string id,
         string copyId,
-        IMarkCopyFoundUseCase useCase,
+        MarkCopyFoundUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
         mapper.MapNoContent(await useCase.ExecuteAsync(new MarkCopyFoundRequest(id, copyId), cancellationToken), context);
+
+    private static AddCopyRequest CopyRequest(string id, CopyRequestBody body) =>
+        new(id)
+        {
+            Barcode = body.Barcode,
+            ShelfMark = body.ShelfMark,
+            SourceId = body.SourceId,
+            Price = body.Price
+        };
 }

@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import type { CatalogueList, ListValue } from "./answers";
 import {
   addView,
+  boxPlaceholder,
   boxChoices,
   boxPageSize,
   boxView,
@@ -200,7 +201,8 @@ function OpenList({
   } else if (view.kind === "failed") {
     after = (
       <div className="flex flex-col items-start gap-2 p-2">
-        <FailureAlert failure={view.failure} />
+        {/* "Try again" keeps the failure until the answer, so each answer is a new message (brief 040, step 5). */}
+        <FailureAlert failure={view.failure} message={view} />
         {view.canRetry && (
           <Button variant="outline" size="sm" onClick={onTryAgain}>
             Try again
@@ -360,6 +362,7 @@ export function CatalogueBox({
               entry.adding || entry.message !== undefined ? notesId : undefined,
             )}
             autoComplete="off"
+            placeholder={boxPlaceholder}
             className="h-full min-w-0 flex-1 bg-transparent py-1 pl-3 text-ellipsis text-foreground outline-none placeholder:text-muted-foreground"
           />
           {/* A long name is cut with an ellipsis instead of the mark. */}
@@ -467,6 +470,9 @@ export function CatalogueMultiBox({
                   : undefined,
               )}
               autoComplete="off"
+              // The grey text shows only while no tag is chosen (brief 035,
+              // step 6).
+              placeholder={values.length === 0 ? boxPlaceholder : undefined}
               className={chipsInputClassName}
             />
           </Combobox.Chips>

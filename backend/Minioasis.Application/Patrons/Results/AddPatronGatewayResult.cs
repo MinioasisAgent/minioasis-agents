@@ -30,7 +30,6 @@ public sealed class AddPatronGatewayResult
 
     public static AddPatronGatewayResult Added(AddedPatron patron)
     {
-        ArgumentNullException.ThrowIfNull(patron);
         return new AddPatronGatewayResult(AddPatronOutcome.Added, patron);
     }
 

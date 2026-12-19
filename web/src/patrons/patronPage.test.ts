@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { emptyForm, type PatronDetailsValues } from "./addPatronForm";
-import { isPatronRecord, type PatronRecord, type PatronType } from "./answers";
+import type { PatronRecord, PatronType } from "./answers";
 import {
   canSave,
   closeEditAnswer,
@@ -50,6 +50,7 @@ const record: PatronRecord = {
   expired: false,
   nextPatronTypeId: null,
   nextPatronTypeFrom: null,
+  lastModified: "2026-12-12T09:41:27+08:00",
 };
 
 const adult: PatronType = {
@@ -87,7 +88,7 @@ describe("the summary card (step 1)", () => {
     ).toBe("Patron");
   });
 
-  test("shows the card, the name, the registration and expiration dates, the patron type by name, and the note, without a group (brief 028, step 6)", () => {
+  test("shows the card, the name, the registration and expiration dates, the last change, the patron type by name, and the note, without a group (brief 028, step 6, and brief 034, step 6)", () => {
     expect(
       patronSummary({ ...record, note: "Prefers large print.\nCall first." }, [
         adult,
@@ -97,6 +98,7 @@ describe("the summary card (step 1)", () => {
       name: "Tan, Mei Ling 陈美玲",
       registrationDate: "2026-12-04",
       expirationDate: "2027-06-30",
+      lastModified: "2026-12-12 09:41",
       patronType: "Adult",
       note: "Prefers large print.\nCall first.",
     });
@@ -119,6 +121,7 @@ describe("the summary card (step 1)", () => {
         dateEnrolled: null,
         patronTypeId: null,
         note: "",
+        lastModified: null,
       },
       [adult],
     );
@@ -128,6 +131,7 @@ describe("the summary card (step 1)", () => {
       name: "—",
       registrationDate: "—",
       expirationDate: "2027-06-30",
+      lastModified: "—",
       patronType: "—",
       note: "—",
     });
@@ -135,24 +139,6 @@ describe("the summary card (step 1)", () => {
 
   test("a patron type that is not in its list is shown by its code", () => {
     expect(patronSummary(record, []).patronType).toBe("ADULT");
-  });
-
-  test("a record without Koha's expired value is no usable answer", () => {
-    expect(isPatronRecord(record)).toBe(true);
-    expect(isPatronRecord({ ...record, expired: true })).toBe(true);
-    const withoutExpired: Partial<PatronRecord> = { ...record };
-    delete withoutExpired.expired;
-    expect(isPatronRecord(withoutExpired)).toBe(false);
-    expect(isPatronRecord({ ...record, expired: "false" })).toBe(false);
-  });
-
-  test("a record without a usable status is no usable answer (brief 030)", () => {
-    const withoutStatus: Partial<PatronRecord> = { ...record };
-    delete withoutStatus.status;
-    expect(isPatronRecord(withoutStatus)).toBe(false);
-    expect(
-      isPatronRecord({ ...record, status: { ...record.status, state: "x" } }),
-    ).toBe(false);
   });
 });
 

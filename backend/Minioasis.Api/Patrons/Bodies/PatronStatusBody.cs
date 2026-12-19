@@ -16,7 +16,6 @@ internal sealed record PatronStatusBody(
 {
     public static PatronStatusBody From(PatronStatus status)
     {
-        ArgumentNullException.ThrowIfNull(status);
         return new PatronStatusBody(
             StateName(status.State),
             status.SuspendedBecause switch

@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-12-09
+# Last Updated: 2026-12-17
 
 # The backend's image: Minioasis.Api, published for Release. CI builds it
 # and publishes it to ghcr.io (.github/workflows/publish-images.yml), and
@@ -29,6 +29,11 @@ COPY --from=build /app .
 # that it lists, so that no other name in .env reaches the backend.
 ENV ASPNETCORE_URLS=http://127.0.0.1:5000 \
     ASPNETCORE_HTTP_PORTS=
+
+# The folder of the Telegram bot's SQLite file (brief 038), owned by the
+# image's non-root user. docker-compose.yml mounts the volume telegram-data
+# here, and Docker gives a new volume the folder's owner.
+RUN mkdir -p /var/lib/minioasis-telegram && chown $APP_UID /var/lib/minioasis-telegram
 
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Minioasis.Api.dll"]

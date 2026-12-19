@@ -1,12 +1,11 @@
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Outcomes;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Outcomes;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Patrons.UseCases;
@@ -59,18 +58,6 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, RequestWithout(field));
 
         Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
-        Assert.Empty(koha.Calls);
-    }
-
-    [Fact]
-    public async Task Behavior_004_05_answers_a_malformed_body_with_invalid_request_and_does_not_call_koha()
-    {
-        var koha = new FakePatronTypeKoha();
-
-        var result = await ExecuteAsync(koha, AddPatronTypeRequest.Malformed);
-
-        Assert.Equal("patron_types.invalid_request", result.Error!.Definition.Code);
         Assert.Empty(koha.Calls);
     }
 
@@ -98,7 +85,6 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: name));
 
         Assert.Equal("patron_types.name_taken", result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
         Assert.Equal(["categories"], koha.Calls);
     }
 
@@ -168,60 +154,23 @@ public sealed class AddPatronTypeUseCaseTests
         Assert.Equal("GOLD2", result.Value!.Id);
     }
 
-    public static TheoryData<ListOutcome, string> ReadFailures => new()
+    [Fact]
+    public async Task Behavior_004_10_a_failure_of_the_create_reaches_the_caller_and_the_rules_are_not_sent()
     {
-        { ListOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { ListOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { ListOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
+        var koha = new FakePatronTypeKoha { CreateFailure = KohaFailure.Unavailable() };
 
-    [Theory]
-    [MemberData(nameof(ReadFailures))]
-    public async Task Behavior_004_10_a_failure_of_the_read_gives_its_error_and_neither_write_is_sent(ListOutcome outcome, string code)
-    {
-        var koha = new FakePatronTypeKoha { Categories = ListGatewayResult<PatronCategory>.Failed(outcome) };
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, Request(name: "Gold")));
 
-        var result = await ExecuteAsync(koha, Request());
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
-        Assert.Equal(["categories"], koha.Calls);
-    }
-
-    public static TheoryData<PatronTypeWriteOutcome, string> WriteFailures => new()
-    {
-        { PatronTypeWriteOutcome.AuthenticationFailed, KohaErrorDefinitions.AuthenticationFailed.Code },
-        { PatronTypeWriteOutcome.InvalidResponse, KohaErrorDefinitions.InvalidResponse.Code },
-        { PatronTypeWriteOutcome.Unavailable, KohaErrorDefinitions.Unavailable.Code },
-    };
-
-    [Theory]
-    [MemberData(nameof(WriteFailures))]
-    public async Task Behavior_004_10_a_failure_of_the_create_gives_its_error_and_the_rules_are_not_sent(
-        PatronTypeWriteOutcome outcome,
-        string code)
-    {
-        var koha = new FakePatronTypeKoha { Created = outcome };
-
-        var result = await ExecuteAsync(koha, Request(name: "Gold"));
-
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
         Assert.Equal(["categories", "create GOLD"], koha.Calls);
     }
 
-    [Theory]
-    [MemberData(nameof(WriteFailures))]
-    public async Task Behavior_004_10_a_failure_of_the_rules_after_the_create_gives_its_error(
-        PatronTypeWriteOutcome outcome,
-        string code)
+    [Fact]
+    public async Task Behavior_004_10_a_failure_of_the_rules_after_the_create_reaches_the_caller()
     {
-        var koha = new FakePatronTypeKoha { Set = outcome };
+        var koha = new FakePatronTypeKoha { SetFailure = KohaFailure.Unavailable() };
 
-        var result = await ExecuteAsync(koha, Request(name: "Gold"));
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(koha, Request(name: "Gold")));
 
-        Assert.Equal(code, result.Error!.Definition.Code);
-        Assert.Equal("patron_types.add", result.Error.Operation);
         Assert.Equal(["categories", "create GOLD", "set GOLD"], koha.Calls);
     }
 
@@ -240,7 +189,18 @@ public sealed class AddPatronTypeUseCaseTests
         string? reservationsAllowed = "5",
         string? pickupDays = "3",
         string? deposit = "50") =>
-        new(name, bookLimit, enrolmentFee, membershipMonths, loanDays, renewals, renewalDays, finePerDay, reservationsAllowed, pickupDays, deposit);
+        new(
+            name,
+            Numbers.Read(bookLimit),
+            Numbers.Read(enrolmentFee),
+            Numbers.Read(membershipMonths),
+            Numbers.Read(loanDays),
+            Numbers.Read(renewals),
+            Numbers.Read(renewalDays),
+            Numbers.Read(finePerDay),
+            Numbers.Read(reservationsAllowed),
+            Numbers.Read(pickupDays),
+            Numbers.Read(deposit));
 
     private static AddPatronTypeRequest RequestWithout(PatronTypeField field) => field switch
     {

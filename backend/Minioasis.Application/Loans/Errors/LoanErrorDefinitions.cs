@@ -5,12 +5,8 @@ namespace Minioasis.Application.Loans.Errors;
 /// <summary>
 /// The errors of the loan capability that a client can act on (brief 007, part 3).
 /// </summary>
-[ErrorDefinitions]
 public static class LoanErrorDefinitions
 {
-    public static readonly ApplicationErrorDefinition InvalidRequest =
-        new("loans.invalid_request", ApplicationErrorCategory.Validation);
-
     public static readonly ApplicationErrorDefinition InvalidBarcode =
         new("loans.invalid_barcode", ApplicationErrorCategory.Validation);
 

@@ -3,9 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application;
-using Minioasis.Application.Covers.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Patrons.UseCases;
+using Minioasis.Application.Shared.Images;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
@@ -50,7 +51,7 @@ internal sealed class TestKohaHost : IDisposable
         collection.AddApplication();
         collection.AddSingleton(provider => new LibraryCalendar(provider.GetRequiredService<TimeProvider>(), LibraryTimeZone));
         collection.AddKohaIntegration(configuration);
-        collection.AddSingleton<ICoverStorageGateway, TestKohaCoverStorage>();
+        collection.AddSingleton<IImageStorageGateway<TitleId>, TestKohaCoverStorage>();
 
         var oauth = collection.AddHttpClient(KohaClientNames.OAuth).AddHttpMessageHandler(() => OAuth);
         if (rewriting is not null)
@@ -80,6 +81,13 @@ internal sealed class TestKohaHost : IDisposable
     /// <summary>Resolves a use case or a gateway from a new scope, as a request of Api would.</summary>
     public T Resolve<T>()
         where T : notnull => services.CreateScope().ServiceProvider.GetRequiredService<T>();
+
+    /// <summary>
+    /// Creates a use case from a new scope as <see cref="Resolve{T}"/> does, but with <paramref name="arguments"/> in
+    /// place of the registered services of their types, such as a clock that a check moves forward.
+    /// </summary>
+    public T Create<T>(params object[] arguments)
+        where T : notnull => ActivatorUtilities.CreateInstance<T>(services.CreateScope().ServiceProvider, arguments);
 
     /// <summary>An HTTP client for set-up and clean-up calls, with the application's handlers and the test's.</summary>
     public HttpClient CreateApiClient()

@@ -15,7 +15,4 @@ public enum DeleteCopyOutcome
 
     /// <summary>The library system refused the deletion for another reason.</summary>
     Refused,
-    AuthenticationFailed,
-    InvalidResponse,
-    Unavailable,
 }

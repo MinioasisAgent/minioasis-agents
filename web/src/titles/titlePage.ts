@@ -1,5 +1,6 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import type { Loaded } from "@/lib/load";
 import { formatAmount } from "@/fines/fines";
 import { formatCount } from "@/lib/paging";
 import type { ListValue } from "@/catalogueLists/answers";
@@ -7,62 +8,46 @@ import { listValueLabel } from "@/catalogueLists/catalogueBox";
 import { dash } from "@/patrons/display";
 import type { AddedCopy, Copy, TitleRecord } from "./answers";
 import { bindings } from "./titleForm";
-import { lastCheckoutText, lastModifiedText } from "./usage";
+import { dateTimeText } from "@/lib/dateTime";
+import { lastCheckoutText } from "./usage";
 import { titleFieldLabels } from "./labels";
 
 /**
  * What the title's page shows (brief 013, part 2, steps 10 and 11). The page
  * loads the title and its copies with one call. After a copy is added, it
- * loads them again and keeps the last title on screen meanwhile.
+ * loads them again and keeps the last title on screen meanwhile, and also
+ * when that load fails; the failure then shows under "Copies" with "Try
+ * again". `last` is the title of the last load that succeeded.
  */
-export type TitlePageState =
-  | { kind: "loading" }
+export type TitlePageView =
   | { kind: "not-found"; failure: Failure }
   | { kind: "failed"; failure: Failure }
   | {
-      kind: "loaded";
-      title: TitleRecord;
-      reloading: boolean;
-      /** The failure of the last reload, shown under "Copies" with "Try again". */
+      kind: "shown";
+      /** Undefined while the first load runs: the labels show with no value. */
+      title: TitleRecord | undefined;
+      loading: boolean;
       reloadFailure?: Failure;
     };
 
-export type TitlePageEvent =
-  | { kind: "load-started" }
-  | { kind: "load-ended"; outcome: Outcome<TitleRecord> };
-
-export const loadingTitlePage: TitlePageState = { kind: "loading" };
-
-function isNotFound(failure: Failure): boolean {
-  return failure.kind === "problem" && failure.code === "titles.not_found";
-}
-
-export function nextTitlePage(
-  state: TitlePageState,
-  event: TitlePageEvent,
-): TitlePageState {
-  if (event.kind === "load-started") {
-    return state.kind === "loaded"
-      ? { kind: "loaded", title: state.title, reloading: true }
-      : loadingTitlePage;
+export function titlePageView(
+  state: Loaded<TitleRecord>,
+  last: TitleRecord | undefined,
+): TitlePageView {
+  if (state.state !== "failed") {
+    return {
+      kind: "shown",
+      title: state.data ?? last,
+      loading: state.state === "loading",
+    };
   }
-
-  const { outcome } = event;
-  if (outcome.ok) {
-    return { kind: "loaded", title: outcome.data, reloading: false };
+  const { failure } = state;
+  if (failure.kind === "problem" && failure.code === "titles.not_found") {
+    return { kind: "not-found", failure };
   }
-  if (isNotFound(outcome.failure)) {
-    return { kind: "not-found", failure: outcome.failure };
-  }
-  // A reload that fails keeps the title and its copies on screen.
-  return state.kind === "loaded"
-    ? {
-        kind: "loaded",
-        title: state.title,
-        reloading: false,
-        reloadFailure: outcome.failure,
-      }
-    : { kind: "failed", failure: outcome.failure };
+  return last === undefined
+    ? { kind: "failed", failure }
+    : { kind: "shown", title: last, loading: false, reloadFailure: failure };
 }
 
 /** One row of the title's fields: a label and its value. A value that Koha does not hold is a dash. */
@@ -84,6 +69,8 @@ export const titleLabels = [
   titleFieldLabels.languages,
   titleFieldLabels.tags,
   titleFieldLabels.binding,
+  // Brief 034, part 2, step 6.
+  "Added",
   // Brief 027, part 2, step 2.
   "Last modified",
   "Checkouts",
@@ -123,7 +110,8 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
     shown(title.languages.map((language) => language.name).join(", ")),
     listValuesText(title.tags),
     bindingName(title.binding),
-    lastModifiedText(title.lastModified),
+    shown(title.dateAdded),
+    dateTimeText(title.lastModified),
     formatCount(title.checkoutCount),
     lastCheckoutText(title.lastCheckout),
   ];

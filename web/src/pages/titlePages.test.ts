@@ -148,9 +148,7 @@ test("no material types shows the message in place of the form; a failed list sh
     );
 
   const empty = draw({ kind: "empty" });
-  expect(empty).toContain(
-    "No material types are set up in Koha. Ask the maintainer.",
-  );
+  expect(empty).toContain("No material types are set up. Tell the maintainer.");
   expect(empty).not.toContain("<form");
 
   const failed = draw({ kind: "failed", failure: noAnswer });
@@ -200,7 +198,7 @@ test("the title's page draws its labels, cover box, copies, and Add a copy at on
   const html = page("/titles/42", "/titles/:id", createElement(TitlePage));
 
   expect(html).toContain(">Title</h1>");
-  expect(openingTags(html, "dt")).toHaveLength(14);
+  expect(openingTags(html, "dt")).toHaveLength(15);
   expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(html).toContain(">Copies</h2>");
   expect(html).toMatch(/<th\b[^>]*>#</);

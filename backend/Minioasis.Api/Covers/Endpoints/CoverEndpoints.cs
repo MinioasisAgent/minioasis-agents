@@ -1,9 +1,9 @@
 using Microsoft.Net.Http.Headers;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Api.Shared.Requests;
-using Minioasis.Application.Covers.Models;
 using Minioasis.Application.Covers.Requests;
 using Minioasis.Application.Covers.UseCases;
+using Minioasis.Application.Shared.Images;
 
 namespace Minioasis.Api.Covers.Endpoints;
 
@@ -25,7 +25,7 @@ internal static class CoverEndpoints
 
     private static async Task<IResult> StoreTitleCoverAsync(
         string id,
-        IStoreTitleCoverUseCase useCase,
+        StoreTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -37,19 +37,19 @@ internal static class CoverEndpoints
 
     private static Task<IResult> GetStandardAsync(
         string id,
-        IGetTitleCoverUseCase useCase,
+        GetTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        GetImageAsync(new GetTitleCoverRequest(id, CoverSize.Standard), useCase, mapper, context, cancellationToken);
+        GetImageAsync(new GetTitleCoverRequest(id, ImageSize.Standard), useCase, mapper, context, cancellationToken);
 
     private static Task<IResult> GetThumbnailAsync(
         string id,
-        IGetTitleCoverUseCase useCase,
+        GetTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        GetImageAsync(new GetTitleCoverRequest(id, CoverSize.Thumbnail), useCase, mapper, context, cancellationToken);
+        GetImageAsync(new GetTitleCoverRequest(id, ImageSize.Thumbnail), useCase, mapper, context, cancellationToken);
 
     /// <summary>
     /// Answers the stored bytes unchanged, with <c>Cache-Control: no-store</c>, so that a replaced photo never appears
@@ -57,7 +57,7 @@ internal static class CoverEndpoints
     /// </summary>
     private static async Task<IResult> GetImageAsync(
         GetTitleCoverRequest request,
-        IGetTitleCoverUseCase useCase,
+        GetTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>
@@ -72,7 +72,7 @@ internal static class CoverEndpoints
 
     private static async Task<IResult> DeleteTitleCoverAsync(
         string id,
-        IDeleteTitleCoverUseCase useCase,
+        DeleteTitleCoverUseCase useCase,
         ApplicationResultHttpMapper mapper,
         HttpContext context,
         CancellationToken cancellationToken) =>

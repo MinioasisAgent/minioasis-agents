@@ -1,7 +1,6 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Errors;
 using Minioasis.Application.CatalogueLists.Models;
-using Minioasis.Application.CatalogueLists.Outcomes;
 using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
 using Minioasis.Application.Shared.Errors;
@@ -16,58 +15,41 @@ namespace Minioasis.Application.CatalogueLists.UseCases;
 /// reads the entries of the list that have the same name, and creates the entry only when none of them has it (rules 2
 /// and 3). The entry is sent one time and never again (rule 7).
 /// </summary>
-internal sealed class AddCatalogueEntryUseCase(
+public sealed class AddCatalogueEntryUseCase(
     IFindCatalogueEntryGateway finder,
-    IAddCatalogueEntryGateway creator) : IAddCatalogueEntryUseCase
+    IAddCatalogueEntryGateway creator) : IUseCase<AddCatalogueEntryRequest, CatalogueEntryResponse>
 {
     public async Task<ApplicationResult<CatalogueEntryResponse>> ExecuteAsync(
         AddCatalogueEntryRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (request.Name is null)
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidRequest);
+            return Failure(RequestErrorDefinitions.InvalidRequest);
         }
 
         if (!CatalogueEntryName.TryCreate(request.Name, out var name))
         {
-            return Failure(request.List, CatalogueListErrorDefinitions.InvalidName);
+            return Failure(CatalogueListErrorDefinitions.InvalidName);
         }
 
         var sameName = await finder.FindCatalogueEntriesAsync(request.List, name, cancellationToken);
-        if (!sameName.IsListed)
-        {
-            return Failure(request.List, ListRules.ErrorOf(sameName.Outcome));
-        }
-
-        if (CatalogueListRules.Named(sameName.Entries, name) is not null)
+        if (CatalogueListRules.Named(sameName, name) is not null)
         {
             return Failure(
-                request.List,
                 CatalogueListErrorDefinitions.NameInUse,
                 new Dictionary<string, string> { ["name"] = name });
         }
 
-        var created = await creator.AddCatalogueEntryAsync(request.List, name, cancellationToken);
-        return created.Outcome switch
-        {
-            AddCatalogueEntryOutcome.Added => ApplicationResult<CatalogueEntryResponse>.Success(
-                new CatalogueEntryResponse(created.EntryId.ToString(CultureInfo.InvariantCulture), name)),
-            AddCatalogueEntryOutcome.AuthenticationFailed => Failure(request.List, KohaErrorDefinitions.AuthenticationFailed),
-            AddCatalogueEntryOutcome.InvalidResponse => Failure(request.List, KohaErrorDefinitions.InvalidResponse),
-            AddCatalogueEntryOutcome.Unavailable => Failure(request.List, KohaErrorDefinitions.Unavailable),
-            _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {created.Outcome}."),
-        };
+        var entryId = await creator.AddCatalogueEntryAsync(request.List, name, cancellationToken);
+        return ApplicationResult<CatalogueEntryResponse>.Success(
+            new CatalogueEntryResponse(entryId.ToString(CultureInfo.InvariantCulture), name));
     }
 
     private static ApplicationResult<CatalogueEntryResponse> Failure(
-        CatalogueList list,
         ApplicationErrorDefinition definition,
         IReadOnlyDictionary<string, string>? metadata = null) =>
         ApplicationResult<CatalogueEntryResponse>.Failure(new ApplicationError(
             definition,
-            CatalogueListOperationNames.Add(list),
             metadata ?? new Dictionary<string, string>()));
 }

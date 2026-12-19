@@ -19,8 +19,6 @@ internal static class StorageClientFactory
     /// <param name="httpClientFactory">Only for tests: the HTTP connection that the client uses.</param>
     public static AmazonS3Client Create(StorageOptions options, HttpClientFactory? httpClientFactory = null)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         var config = new AmazonS3Config
         {
             ServiceURL = options.Url,

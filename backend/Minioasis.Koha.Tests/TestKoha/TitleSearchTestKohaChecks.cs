@@ -9,10 +9,10 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 010, part 3, rules 1, 3, and 4, against the test Koha (TS-013). They run the use case of
-/// Application with the Koha integration, as Api does. Each check creates three titles whose titles start with
-/// "CHECK010 " and hold a part unique to the run, searches with that part, so that titles that other sessions add
-/// cannot change the result, and deletes the titles. They need the item type <c>TEST</c> (<c>koha-config.md</c>), and
+/// The checks of brief 010, part 3, rules 1, 3, and 4, and of brief 041, rules 1 and 2, against the test Koha (TS-013).
+/// They run the use case of Application with the Koha integration, as Api does. Each check creates three titles whose
+/// titles start with "CHECK010 " and hold a part unique to the run, searches with that part or with part of a copy's
+/// unique barcode, so that titles that other sessions add cannot change the result, and deletes the titles. They need the item type <c>TEST</c> (<c>koha-config.md</c>), and
 /// skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
@@ -84,6 +84,30 @@ public sealed class TitleSearchTestKohaChecks
         Assert.True(newest.HasMore);
     }
 
+    /// <summary>
+    /// Brief 041, rules 1 and 2: part of one copy's barcode, in lowercase, finds the title with both of its copies, alone
+    /// and together with a word of the title. Koha embeds only the matching copy for such a search (test Koha, 26.11,
+    /// 2026-12-19), so the copy count shows that the backend read the title again.
+    /// </summary>
+    [Fact]
+    public async Task Brief_041_rules_1_and_2_find_a_title_by_part_of_a_copy_barcode_with_all_its_copies()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        var (_, prince, _, _) = await CreateTitlesAsync(titles);
+        var barcode = (await titles.ItemsAsync(prince))[1].GetProperty("external_id").GetString()!;
+        // The barcode without its first character, in lowercase: a part of it, in another letter case.
+        var part = barcode[1..].ToLowerInvariant();
+
+        var byBarcode = Assert.Single((await SearchAsync(host, part, 1, 20)).Titles);
+        Assert.Equal((prince, 2), (byBarcode.Id, byBarcode.CopyCount));
+
+        var byTitleAndBarcode = Assert.Single((await SearchAsync(host, $"prince {part}", 1, 20)).Titles);
+        Assert.Equal((prince, 2), (byTitleAndBarcode.Id, byTitleAndBarcode.CopyCount));
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     /// <summary>
@@ -133,7 +157,7 @@ public sealed class TitleSearchTestKohaChecks
 
     private static async Task<TitleSearchResponse> SearchAsync(TestKohaHost host, string text, int page, int pageSize)
     {
-        ApplicationResult<TitleSearchResponse> result = await host.Resolve<ISearchTitlesUseCase>()
+        ApplicationResult<TitleSearchResponse> result = await host.Resolve<SearchTitlesUseCase>()
             .ExecuteAsync(new SearchTitlesRequest(text, page, pageSize), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected titles, got {result.Error?.Definition.Code}.");

@@ -3,10 +3,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Memberships.Models;
-using Minioasis.Application.Memberships.Outcomes;
-using Minioasis.Application.Memberships.Results;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
@@ -23,7 +20,7 @@ namespace Minioasis.Koha.Memberships.Adapters;
 /// <summary>
 /// Reads a patron's membership from Koha and makes the writes of brief 029 (rules 5, 7, and 9) and the deletion of the
 /// attribute <c>TERMINATED</c> of brief 030 (rule 8), and translates Koha's
-/// answers into outcomes (ER-010). Each write is sent one time and is never repeated (EX-010).
+/// answers (ER-010). An answer that cannot be used is thrown as a <c>KohaFailedException</c>. Each write is sent one time and is never repeated (EX-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by the generated client, as in the neighbouring adapters, so that each body
@@ -34,7 +31,7 @@ namespace Minioasis.Koha.Memberships.Adapters;
 /// keeps every property that a <c>PUT</c> leaves out, the extended attributes included (test Koha, 2026-12-13). No log
 /// line holds a value of the patron's record.
 /// </remarks>
-internal sealed partial class KohaMembershipAdapter(
+internal sealed class KohaMembershipAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaMembershipAdapter> logger) : IMembershipGateway
@@ -42,34 +39,29 @@ internal sealed partial class KohaMembershipAdapter(
     private const string DateFormat = "yyyy-MM-dd";
     private const string NotFound = "not_found";
 
-    public async Task<MembershipGatewayResult<StoredMembership>> ReadMembershipAsync(
+    public async Task<StoredMembership?> ReadMembershipAsync(
         PatronId patronId,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         using var exchange = await SendAsync(HttpMethod.Get, $"patrons/{patronId}", body: null, cancellationToken, embedAttributes: true);
         switch (exchange.Status)
         {
             case 200:
-                return ReadMembership(exchange.Answer, patronId) is { } membership
-                    ? MembershipGatewayResult<StoredMembership>.Done(membership)
-                    : MembershipGatewayResult<StoredMembership>.Failed(Failed("getPatron", patronId, KohaFailure.InvalidResponse, exchange.Status));
+                return ReadMembership(exchange.Answer, patronId)
+                    ?? throw KohaFailures.InvalidAnswer(logger, Operation("getPatron", patronId), exchange.Status);
             case 404 when ErrorCode(exchange.Answer) == NotFound:
-                return MembershipGatewayResult<StoredMembership>.Failed(MembershipGatewayOutcome.NotFound);
+                return null;
             default:
-                return MembershipGatewayResult<StoredMembership>.Failed(Failed("getPatron", patronId, exchange));
+                throw KohaFailures.Status(logger, Operation("getPatron", patronId), exchange.Status);
         }
     }
 
-    public async Task<MembershipGatewayResult<ChargeId>> ChargeAsync(
+    public async Task<ChargeId> ChargeAsync(
         PatronId patronId,
         MembershipCharge kind,
         decimal amount,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         var body = new JsonObject
         {
             ["amount"] = amount,
@@ -84,43 +76,38 @@ internal sealed partial class KohaMembershipAdapter(
         using var exchange = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/account/debits", body, cancellationToken);
         if (exchange.Status != 201)
         {
-            return MembershipGatewayResult<ChargeId>.Failed(Failed("addPatronDebit", patronId, exchange));
+            throw KohaFailures.Status(logger, Operation("addPatronDebit", patronId), exchange.Status);
         }
 
         // Without its number, the payment could not be set against the charge.
-        return KohaAccountLineId(exchange.Answer) is { } chargeId
-            ? MembershipGatewayResult<ChargeId>.Done(chargeId)
-            : MembershipGatewayResult<ChargeId>.Failed(Failed("addPatronDebit", patronId, KohaFailure.InvalidResponse, exchange.Status));
+        return KohaAccountLineId(exchange.Answer)
+            ?? throw KohaFailures.InvalidAnswer(logger, Operation("addPatronDebit", patronId), exchange.Status);
     }
 
-    public async Task<MembershipGatewayOutcome> BookPatronTypeAsync(
+    public async Task BookPatronTypeAsync(
         PatronId patronId,
         string patronTypeId,
         DateOnly from,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentException.ThrowIfNullOrEmpty(patronTypeId);
-
         var body = new JsonObject
         {
             ["type"] = KohaPatronAttributeTypes.NextType,
             ["value"] = KohaNextTypeValue.Format(patronTypeId, from),
         };
         using var exchange = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/extended_attributes", body, cancellationToken);
-        return exchange.Status == 201 ? MembershipGatewayOutcome.Done : Failed("addPatronAttribute", patronId, exchange);
+        if (exchange.Status != 201)
+        {
+            throw KohaFailures.Status(logger, Operation("addPatronAttribute", patronId), exchange.Status);
+        }
     }
 
-    public async Task<MembershipGatewayOutcome> UpdateMembershipAsync(
+    public async Task UpdateMembershipAsync(
         PatronId patronId,
         StoredMembership stored,
         MembershipUpdate update,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(stored);
-        ArgumentNullException.ThrowIfNull(update);
-
         var body = new JsonObject
         {
             ["surname"] = stored.Surname,
@@ -140,13 +127,14 @@ internal sealed partial class KohaMembershipAdapter(
         using var exchange = await SendAsync(HttpMethod.Put, $"patrons/{patronId}", body, cancellationToken);
 
         // Only the status counts: Koha has saved the change whatever its body holds.
-        return exchange.Status is 200 or 204 ? MembershipGatewayOutcome.Done : Failed("updatePatron", patronId, exchange);
+        if (exchange.Status is not (200 or 204))
+        {
+            throw KohaFailures.Status(logger, Operation("updatePatron", patronId), exchange.Status);
+        }
     }
 
-    public async Task<MembershipGatewayOutcome> RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
+    public async Task RemoveAttributeAsync(PatronId patronId, int attributeId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-
         using var exchange = await SendAsync(
             HttpMethod.Delete,
             $"patrons/{patronId}/extended_attributes/{attributeId.ToString(CultureInfo.InvariantCulture)}",
@@ -154,20 +142,18 @@ internal sealed partial class KohaMembershipAdapter(
             cancellationToken);
 
         // Koha answers 404 not_found for an attribute that is already gone, for example after another read removed it.
-        return exchange.Status == 204 || (exchange.Status == 404 && ErrorCode(exchange.Answer) == NotFound)
-            ? MembershipGatewayOutcome.Done
-            : Failed("deletePatronAttribute", patronId, exchange);
+        if (exchange.Status != 204 && !(exchange.Status == 404 && ErrorCode(exchange.Answer) == NotFound))
+        {
+            throw KohaFailures.Status(logger, Operation("deletePatronAttribute", patronId), exchange.Status);
+        }
     }
 
-    public async Task<MembershipGatewayOutcome> RecordPaymentAsync(
+    public async Task RecordPaymentAsync(
         PatronId patronId,
         ChargeId chargeId,
         decimal amount,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(patronId);
-        ArgumentNullException.ThrowIfNull(chargeId);
-
         var body = new JsonObject
         {
             ["credit_type"] = "PAYMENT",
@@ -176,13 +162,13 @@ internal sealed partial class KohaMembershipAdapter(
             ["library_id"] = options.Value.LibraryId,
         };
         using var exchange = await SendAsync(HttpMethod.Post, $"patrons/{patronId}/account/credits", body, cancellationToken);
-        return exchange.Status == 201 ? MembershipGatewayOutcome.Done : Failed("addPatronCredit", patronId, exchange);
+        if (exchange.Status != 201)
+        {
+            throw KohaFailures.Status(logger, Operation("addPatronCredit", patronId), exchange.Status);
+        }
     }
 
-    /// <summary>
-    /// Sends one request and reads the answer as JSON. A failure to get a token, a lost connection, and the deadline
-    /// become a failure without a status; a cancellation by the caller travels up (ER-009).
-    /// </summary>
+    /// <summary>Sends one request and reads the answer as JSON.</summary>
     private async Task<Exchange> SendAsync(
         HttpMethod method,
         string path,
@@ -202,23 +188,8 @@ internal sealed partial class KohaMembershipAdapter(
             request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         }
 
-        try
-        {
-            using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
-            return new Exchange((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken), Failure: null);
-        }
-        catch (KohaAuthenticationException)
-        {
-            return new Exchange(Status: null, Answer: null, KohaFailure.AuthenticationFailed);
-        }
-        catch (HttpRequestException)
-        {
-            return new Exchange(Status: null, Answer: null, KohaFailure.Unavailable);
-        }
-        catch (TimeoutException)
-        {
-            return new Exchange(Status: null, Answer: null, KohaFailure.Unavailable);
-        }
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        return new Exchange((int)response.StatusCode, await KohaJsonBody.ReadAsync(response, cancellationToken));
     }
 
     /// <summary>
@@ -361,27 +332,11 @@ internal sealed partial class KohaMembershipAdapter(
             ? ReadableJson.Text(ReadableJson.Properties(root), "error_code")
             : null;
 
-    private MembershipGatewayOutcome Failed(string operation, PatronId patronId, Exchange exchange) =>
-        Failed(operation, patronId, exchange.Failure ?? KohaStatusFailureMapper.ToFailure(exchange.Status!.Value), exchange.Status);
+    /// <summary>The Koha operation and the patron, as a failure names them; the patron's number is not personal data.</summary>
+    private static string Operation(string kohaOperation, PatronId patronId) => $"{kohaOperation} for patron {patronId}";
 
-    private MembershipGatewayOutcome Failed(string operation, PatronId patronId, KohaFailure failure, int? status)
-    {
-        LogFailure(operation, patronId.Value, KohaFailureErrorDefinitionMapper.ToErrorDefinition(failure).Code, status);
-        return failure switch
-        {
-            KohaFailure.AuthenticationFailed => MembershipGatewayOutcome.AuthenticationFailed,
-            KohaFailure.Unavailable => MembershipGatewayOutcome.Unavailable,
-            _ => MembershipGatewayOutcome.InvalidResponse,
-        };
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha {KohaOperation} failed in membership for patron {PatronId}: {ErrorCode}, Koha status {KohaStatus}.")]
-    private partial void LogFailure(string kohaOperation, int patronId, string errorCode, int? kohaStatus);
-
-    /// <summary>One answer of Koha: its status and its JSON, or the failure that left no answer.</summary>
-    private sealed record Exchange(int? Status, JsonDocument? Answer, KohaFailure? Failure) : IDisposable
+    /// <summary>One answer of Koha: its status and its JSON.</summary>
+    private sealed record Exchange(int Status, JsonDocument? Answer) : IDisposable
     {
         public void Dispose() => Answer?.Dispose();
     }

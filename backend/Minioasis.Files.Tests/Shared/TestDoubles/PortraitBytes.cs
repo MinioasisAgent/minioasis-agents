@@ -1,5 +1,6 @@
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Portraits.Models;
+using Minioasis.Application.Shared.Images;
 using Xunit;
 
 namespace Minioasis.Files.Tests.Shared.TestDoubles;
@@ -10,7 +11,7 @@ namespace Minioasis.Files.Tests.Shared.TestDoubles;
 /// </summary>
 internal static class PortraitBytes
 {
-    public static PortraitImage Image(PortraitSize size, int length, byte fill)
+    public static PortraitImage Image(ImageSize size, int length, byte fill)
     {
         var bytes = Enumerable.Range(0, length).Select(index => (byte)(fill + index)).ToArray();
         "RIFF"u8.CopyTo(bytes);

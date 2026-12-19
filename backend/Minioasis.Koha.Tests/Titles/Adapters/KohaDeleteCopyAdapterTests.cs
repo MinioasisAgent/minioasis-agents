@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Outcomes;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
@@ -40,15 +41,18 @@ public sealed class KohaDeleteCopyAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    /// <summary>A 409 that cannot be read, which is a refusal.</summary>
     public static TheoryData<string, Func<HttpResponseMessage>, DeleteCopyOutcome> KohaAnswers => new()
     {
         { "409 that cannot be read", () => KohaResponses.Json(HttpStatusCode.Conflict, "<html></html>", "text/html"), DeleteCopyOutcome.Refused },
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), DeleteCopyOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), DeleteCopyOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), DeleteCopyOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), DeleteCopyOutcome.Unavailable },
-        { "404", () => KohaResponses.ItemNotFound(), DeleteCopyOutcome.InvalidResponse },
-        { "200", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), DeleteCopyOutcome.InvalidResponse },
+    };
+
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> FailedAnswers => new()
+    {
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), "koha.unavailable" },
+        { "404", () => KohaResponses.ItemNotFound(), "koha.invalid_response" },
+        { "200", () => KohaResponses.Json(HttpStatusCode.OK, "{}"), "koha.invalid_response" },
     };
 
     [Theory]
@@ -66,12 +70,27 @@ public sealed class KohaDeleteCopyAdapterTests
         Assert.Single(host.Api.Requests);
     }
 
+    [Theory]
+    [MemberData(nameof(FailedAnswers))]
+    public async Task Rule_8_translates_each_failed_answer_and_sends_the_deletion_once(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => DeleteAsync(host));
+
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
+        Assert.Single(host.Api.Requests);
+    }
+
     [Fact]
     public async Task Rule_8_a_connection_failure_is_unavailable_and_is_not_sent_again()
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(DeleteCopyOutcome.Unavailable, await DeleteAsync(host));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => DeleteAsync(host))).Failure);
         Assert.Single(host.Api.Requests);
     }
 
@@ -88,7 +107,7 @@ public sealed class KohaDeleteCopyAdapterTests
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(DeleteCopyOutcome.Unavailable, await pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, (await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken))).Failure);
         Assert.Single(host.Api.Requests);
     }
 

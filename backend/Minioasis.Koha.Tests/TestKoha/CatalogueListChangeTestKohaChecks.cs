@@ -4,7 +4,6 @@ using Minioasis.Application.CatalogueLists.Requests;
 using Minioasis.Application.CatalogueLists.Responses;
 using Minioasis.Application.CatalogueLists.UseCases;
 using Minioasis.Application.Shared.Errors;
-using Minioasis.Application.Shared.Requests;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Titles.Requests;
 using Minioasis.Application.Titles.Responses;
@@ -98,7 +97,7 @@ public sealed class CatalogueListChangeTestKohaChecks
             titles,
             Title($"Minioasis test Koha check of brief 033, source, {unique}", publisherId: null, seriesId: null));
         var barcode = TestKohaTitles.UniqueBarcode();
-        var copy = await host.Resolve<IAddCopyUseCase>()
+        var copy = await host.Resolve<AddCopyUseCase>()
             .ExecuteAsync(CopyRequest(titleId, barcode, source.Id), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(copy.IsSuccess, copy.Error?.Definition.Code);
@@ -110,7 +109,7 @@ public sealed class CatalogueListChangeTestKohaChecks
         Assert.True(await vendors.ExistsAsync(source.Id));
 
         // Once the copy has no source, the source is removed.
-        var cleared = await host.Resolve<IUpdateCopyUseCase>()
+        var cleared = await host.Resolve<UpdateCopyUseCase>()
             .ExecuteAsync(new UpdateCopyRequest(copy.Value.Id, CopyRequest(titleId, barcode, sourceId: null)), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(cleared.IsSuccess, cleared.Error?.Definition.Code);
@@ -163,19 +162,19 @@ public sealed class CatalogueListChangeTestKohaChecks
     private static AddTitleRequest Title(string title, string? publisherId, string? seriesId, string[]? tagIds = null) =>
         new()
         {
-            Title = SubmittedField.Of(title),
-            MaterialTypeId = SubmittedField.Of(MaterialType),
+            Title = title,
+            MaterialTypeId = MaterialType,
             NoIsbn = true,
-            PublisherId = publisherId is null ? SubmittedField.Absent : SubmittedField.Of(publisherId),
-            SeriesId = seriesId is null ? SubmittedField.Absent : SubmittedField.Of(seriesId),
-            TagIds = SubmittedTextList.Of(tagIds ?? []),
+            PublisherId = publisherId is null ? null : publisherId,
+            SeriesId = seriesId is null ? null : seriesId,
+            TagIds = tagIds ?? [],
         };
 
     private static AddCopyRequest CopyRequest(string titleId, string barcode, string? sourceId) =>
         new(titleId)
         {
-            Barcode = SubmittedField.Of(barcode),
-            SourceId = sourceId is null ? SubmittedField.Absent : SubmittedField.Of(sourceId),
+            Barcode = barcode,
+            SourceId = sourceId is null ? null : sourceId,
         };
 
     private static async Task<CatalogueEntryResponse> AddAsync(
@@ -184,7 +183,7 @@ public sealed class CatalogueListChangeTestKohaChecks
         CatalogueList list,
         string name)
     {
-        var result = await host.Resolve<IAddCatalogueEntryUseCase>()
+        var result = await host.Resolve<AddCatalogueEntryUseCase>()
             .ExecuteAsync(new AddCatalogueEntryRequest(list, name), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected an entry, got {result.Error?.Definition.Code}.");
@@ -194,7 +193,7 @@ public sealed class CatalogueListChangeTestKohaChecks
 
     private static async Task<string> AddTitleAsync(TestKohaHost host, TestKohaTitles titles, AddTitleRequest request)
     {
-        var added = await host.Resolve<IAddTitleUseCase>()
+        var added = await host.Resolve<AddTitleUseCase>()
             .ExecuteAsync(request, Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(added.IsSuccess, $"Expected a title, got {added.Error?.Definition.Code}.");
@@ -203,13 +202,13 @@ public sealed class CatalogueListChangeTestKohaChecks
     }
 
     private static Task<ApplicationResult<TitleChangedResponse>> UpdateTitleAsync(TestKohaHost host, string titleId, AddTitleRequest fields) =>
-        host.Resolve<IUpdateTitleUseCase>()
+        host.Resolve<UpdateTitleUseCase>()
             .ExecuteAsync(new UpdateTitleRequest(titleId, fields), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static async Task<TitleResponse> GetTitleAsync(TestKohaHost host, string titleId)
     {
-        var result = await host.Resolve<IGetTitleUseCase>()
+        var result = await host.Resolve<GetTitleUseCase>()
             .ExecuteAsync(new GetTitleRequest(titleId), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected the title, got {result.Error?.Definition.Code}.");
@@ -218,7 +217,7 @@ public sealed class CatalogueListChangeTestKohaChecks
 
     private static async Task<CatalogueListPageResponse> SearchAsync(TestKohaHost host, CatalogueList list, string text)
     {
-        var result = await host.Resolve<ISearchCatalogueListUseCase>()
+        var result = await host.Resolve<SearchCatalogueListUseCase>()
             .ExecuteAsync(new SearchCatalogueListRequest(list, text, 1, 20), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected a page, got {result.Error?.Definition.Code}.");
@@ -230,7 +229,7 @@ public sealed class CatalogueListChangeTestKohaChecks
         CatalogueList list,
         string id,
         string name) =>
-        host.Resolve<IRenameCatalogueEntryUseCase>()
+        host.Resolve<RenameCatalogueEntryUseCase>()
             .ExecuteAsync(new RenameCatalogueEntryRequest(list, id, name), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
@@ -238,7 +237,7 @@ public sealed class CatalogueListChangeTestKohaChecks
         TestKohaHost host,
         CatalogueList list,
         string id) =>
-        host.Resolve<IDeleteCatalogueEntryUseCase>()
+        host.Resolve<DeleteCatalogueEntryUseCase>()
             .ExecuteAsync(new DeleteCatalogueEntryRequest(list, id), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 

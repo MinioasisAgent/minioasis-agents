@@ -1,8 +1,10 @@
+using Amazon.S3;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Minioasis.Application.Covers.Abstractions;
-using Minioasis.Application.Portraits.Abstractions;
+using Minioasis.Application.Patrons.Models;
+using Minioasis.Application.Shared.Images;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Files.Covers.Adapters;
 using Minioasis.Files.Portraits.Adapters;
 using Minioasis.Files.Shared.Options;
@@ -17,10 +19,10 @@ public sealed class FilesServiceCollectionExtensionsTests
     {
         using var services = BuildServices(ValidSettings());
 
-        var gateway = services.GetRequiredService<ICoverStorageGateway>();
+        var gateway = services.GetRequiredService<IImageStorageGateway<TitleId>>();
 
-        Assert.IsType<S3CoverStorageAdapter>(gateway);
-        Assert.Same(gateway, services.GetRequiredService<ICoverStorageGateway>());
+        Assert.IsType<S3TitleCoverStorageAdapter>(gateway);
+        Assert.Same(gateway, services.GetRequiredService<IImageStorageGateway<TitleId>>());
     }
 
     [Fact]
@@ -28,10 +30,21 @@ public sealed class FilesServiceCollectionExtensionsTests
     {
         using var services = BuildServices(ValidSettings());
 
-        var gateway = services.GetRequiredService<IPortraitStorageGateway>();
+        var gateway = services.GetRequiredService<IImageStorageGateway<PatronId>>();
 
         Assert.IsType<S3PortraitStorageAdapter>(gateway);
-        Assert.Same(gateway, services.GetRequiredService<IPortraitStorageGateway>());
+        Assert.Same(gateway, services.GetRequiredService<IImageStorageGateway<PatronId>>());
+    }
+
+    [Fact]
+    public void Registers_one_s3_client_for_the_application()
+    {
+        using var services = BuildServices(ValidSettings());
+
+        var client = services.GetRequiredService<IAmazonS3>();
+
+        Assert.IsType<AmazonS3Client>(client);
+        Assert.Same(client, services.GetRequiredService<IAmazonS3>());
     }
 
     [Fact]

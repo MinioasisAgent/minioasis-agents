@@ -1,5 +1,5 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
-using Minioasis.Application.CatalogueLists.Outcomes;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -15,9 +15,7 @@ public sealed class KohaRenameCatalogueEntryAdapterTests
     {
         using var host = new KohaTestHost(api: Answer(() => One(Vendor(12, "現代詩叢", "Series"))));
 
-        var outcome = await RenameAsync(host, "12", "現代詩叢");
-
-        Assert.Equal(RenameCatalogueEntryOutcome.Renamed, outcome);
+        Assert.True(await RenameAsync(host, "12", "現代詩叢"));
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
         Assert.Equal(new Uri("https://koha.test/api/v1/acquisitions/vendors/12"), request.Uri);
@@ -26,32 +24,41 @@ public sealed class KohaRenameCatalogueEntryAdapterTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "name": "現代詩叢" }"""), body), body?.ToJsonString());
     }
 
-    public static TheoryData<string, Func<HttpResponseMessage>, RenameCatalogueEntryOutcome> Answers => new()
+    public static TheoryData<string, Func<HttpResponseMessage>> NotFoundAnswers => new()
     {
-        { "404", NotFound, RenameCatalogueEntryOutcome.NotFound },
-        { "404 without a body", () => KohaResponses.Status(HttpStatusCode.NotFound), RenameCatalogueEntryOutcome.NotFound },
-        { "401", () => KohaResponses.Json(HttpStatusCode.Unauthorized, """{"error":"Invalid token"}"""), RenameCatalogueEntryOutcome.AuthenticationFailed },
-        { "403", () => KohaResponses.Json(HttpStatusCode.Forbidden, """{"error":"Forbidden"}"""), RenameCatalogueEntryOutcome.AuthenticationFailed },
-        { "429", () => KohaResponses.Status(HttpStatusCode.TooManyRequests), RenameCatalogueEntryOutcome.Unavailable },
-        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), RenameCatalogueEntryOutcome.Unavailable },
-        { "503", () => KohaResponses.Status(HttpStatusCode.ServiceUnavailable), RenameCatalogueEntryOutcome.Unavailable },
-        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"x","path":"/body/name"}]}"""), RenameCatalogueEntryOutcome.InvalidResponse },
-        { "204", () => KohaResponses.Status(HttpStatusCode.NoContent), RenameCatalogueEntryOutcome.InvalidResponse },
-        { "redirect", () => KohaResponses.Redirect(), RenameCatalogueEntryOutcome.InvalidResponse },
+        { "404", NotFound },
+        { "404 without a body", () => KohaResponses.Status(HttpStatusCode.NotFound) },
+    };
+
+    /// <summary>The answers that the adapter cannot use: one status of the shared translation, and each answer that only this adapter judges.</summary>
+    public static TheoryData<string, Func<HttpResponseMessage>, string> FailedAnswers => new()
+    {
+        { "500", () => KohaResponses.Json(HttpStatusCode.InternalServerError, """{"error":"x"}"""), "koha.unavailable" },
+        { "400", () => KohaResponses.Json(HttpStatusCode.BadRequest, """{"errors":[{"message":"x","path":"/body/name"}]}"""), "koha.invalid_response" },
     };
 
     [Theory]
-    [MemberData(nameof(Answers))]
-    public async Task Rule_4_translates_each_answer_and_sends_the_write_once(
-        string name,
-        Func<HttpResponseMessage> answer,
-        RenameCatalogueEntryOutcome expected)
+    [MemberData(nameof(NotFoundAnswers))]
+    public async Task Rule_4_a_404_is_no_such_entry_and_the_write_is_sent_once(string name, Func<HttpResponseMessage> answer)
     {
         using var host = new KohaTestHost(api: Answer(answer));
 
-        var outcome = await RenameAsync(host, "12", "A");
+        Assert.False(await RenameAsync(host, "12", "A"), name);
+        Assert.Single(host.Api.Requests);
+    }
 
-        Assert.True(expected == outcome, $"{name}: expected {expected}, got {outcome}.");
+    [Theory]
+    [MemberData(nameof(FailedAnswers))]
+    public async Task Rule_4_translates_each_failed_answer_and_sends_the_write_once(
+        string name,
+        Func<HttpResponseMessage> answer,
+        string code)
+    {
+        using var host = new KohaTestHost(api: Answer(answer));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => RenameAsync(host, "12", "A"));
+
+        Assert.True(code == failure.Failure.Code, $"{name}: expected {code}, got {failure.Failure.Code}.");
         Assert.Single(host.Api.Requests);
     }
 
@@ -60,11 +67,13 @@ public sealed class KohaRenameCatalogueEntryAdapterTests
     {
         using var host = new KohaTestHost(api: (_, _) => KohaResponses.ConnectionFailure());
 
-        Assert.Equal(RenameCatalogueEntryOutcome.Unavailable, await RenameAsync(host, "12", "A"));
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => RenameAsync(host, "12", "A"));
+
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
         Assert.Single(host.Api.Requests);
     }
 
-    private static Task<RenameCatalogueEntryOutcome> RenameAsync(KohaTestHost host, string id, string name) =>
+    private static Task<bool> RenameAsync(KohaTestHost host, string id, string name) =>
         host.Resolve<IRenameCatalogueEntryGateway>()
             .RenameCatalogueEntryAsync(Id(id), name, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
