@@ -258,7 +258,12 @@ export function FinesTab({
       ) : (
         <div className="flex flex-col gap-4">
           {warning !== undefined && (
-            <Alert role="status" variant="warning" className="max-w-2xl">
+            <Alert
+              role="status"
+              variant="warning"
+              className="max-w-2xl"
+              message={warning}
+            >
               <TriangleAlertIcon aria-hidden="true" />
               <AlertTitle>{warning}</AlertTitle>
             </Alert>
@@ -329,21 +334,29 @@ export function FinesTab({
   );
 }
 
-/** The line after a payment or waiver (steps 4 to 7). */
+/**
+ * The line after a payment or waiver (steps 4 to 7). It stays while staff
+ * pay or waive again, so each answer is a new message (brief 040, step 5).
+ */
 function AnswerPanel({ answer }: { answer: FinesAnswerView }) {
   switch (answer.kind) {
     case "done":
       return (
-        <Alert role="status" variant="success" className="max-w-2xl">
+        <Alert
+          role="status"
+          variant="success"
+          className="max-w-2xl"
+          message={answer}
+        >
           <CircleCheckIcon aria-hidden="true" />
           <AlertTitle>{answer.line}</AlertTitle>
         </Alert>
       );
     case "refused":
-      return <FailureAlert failure={answer.failure} />;
+      return <FailureAlert failure={answer.failure} message={answer} />;
     case "failed":
       return (
-        <FailureAlert failure={answer.failure}>
+        <FailureAlert failure={answer.failure} message={answer}>
           <AlertDescription>{answer.line}</AlertDescription>
         </FailureAlert>
       );
