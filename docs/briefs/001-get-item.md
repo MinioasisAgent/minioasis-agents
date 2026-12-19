@@ -44,7 +44,7 @@ Every error is Problem Details (`ER-005`): content type `application/problem+jso
 | Koha is unavailable | 503 | `internal_error` | "Internal error", no detail |
 | Unexpected failure | 500 | `internal_error` | "Internal error", no detail |
 
-**Internal codes, logged only:** `koha.authentication_failed`, `koha.invalid_response`, `koha.unavailable`, `system.unexpected`. The three `koha.*` codes are shared: every later capability that calls Koha uses the same three. The log line also names the operation, here `items.get`, so the code says what failed and the operation says where.
+**Internal codes, logged only:** `koha.authentication_failed`, `koha.invalid_response`, `koha.unavailable`, `system.unexpected`. The three `koha.*` codes are shared: every later capability that calls Koha uses the same three. The log line also names the route, here `HTTP: GET /api/v1/items/{id} => GetItemAsync`, so the code says what failed and the route says where.
 
 **How Koha's answers are translated** (`ER-010`), for `GET /items/{item_id}`:
 
