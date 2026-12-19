@@ -3,7 +3,7 @@
 
 # 041 — Find a title by a copy's barcode
 
-- **Status:** approved
+- **Status:** built
 - **Size:** small. The feature only reads from Koha, and a mistake shows a wrong list, which staff can load again.
 - **Changes data in Koha:** no
 - **Related:** It changes the simple search of brief 010 (part 2, step 2, and rule 1), which "Find a title" of brief 023 and `/search` of the Telegram bot (brief 038) also use. The advanced search of brief 025 keeps its own "Copy barcode" field.
