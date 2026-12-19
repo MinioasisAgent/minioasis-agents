@@ -17,15 +17,14 @@ internal static class LibraryCalendarExtensions
     /// </summary>
     public static IServiceCollection AddLibraryCalendar(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<LibraryTimeZoneOptions>()
+        services.AddOptionsWithValidateOnStart<LibraryTimeZoneOptions>()
             .Configure(options => options.TimeZone = configuration[LibraryTimeZoneOptions.TimeZoneSetting])
             .Validate(
                 options => !string.IsNullOrWhiteSpace(options.TimeZone),
                 $"{LibraryTimeZoneOptions.TimeZoneSetting} is missing or blank.")
             .Validate(
                 options => string.IsNullOrWhiteSpace(options.TimeZone) || TryFind(options.TimeZone, out _),
-                $"{LibraryTimeZoneOptions.TimeZoneSetting} must be an IANA time zone name, such as Asia/Kuala_Lumpur.")
-            .ValidateOnStart();
+                $"{LibraryTimeZoneOptions.TimeZoneSetting} must be an IANA time zone name, such as Asia/Kuala_Lumpur.");
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(provider =>

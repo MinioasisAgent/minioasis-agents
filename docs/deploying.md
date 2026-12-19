@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # Deploying Minioasis
 
@@ -132,7 +132,7 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | `MINIOASIS_KOHA_LIBRARY_ID` | The code of the library in Koha that new patrons belong to |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team domain from section 4 |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of this deployment's Access application, from section 4 |
-| `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one staff email, the same one that the Access application's policy admits |
+| `MINIOASIS_CLOUDFLARE_ACCESS_EMAILS` | One or more staff email addresses, separated by commas: the same addresses that the Access application's policy admits |
 | `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair with which the backend signs its requests to the storage, and which the storage accepts. Both containers read the same two values. |
 | `MINIOASIS_STORAGE_JWT_SECRET` | A secret that the storage needs to start. Minioasis does not use it otherwise. |
 | `MINIOASIS_STORAGE_DB_PASSWORD` | The password of the storage's database, which the storage and its database both read. Never change it after the first start: the database keeps the password that it was created with. |

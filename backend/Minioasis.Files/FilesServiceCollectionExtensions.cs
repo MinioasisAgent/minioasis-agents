@@ -24,15 +24,13 @@ public static class FilesServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddFileStorage(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<StorageOptions>()
+        services.AddOptionsWithValidateOnStart<StorageOptions, StorageOptionsValidator>()
             .Configure(options =>
             {
                 options.Url = configuration[StorageOptions.UrlSetting];
                 options.AccessKeyId = configuration[StorageOptions.AccessKeyIdSetting];
                 options.SecretAccessKey = configuration[StorageOptions.SecretAccessKeySetting];
-            })
-            .ValidateOnStart();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<StorageOptions>, StorageOptionsValidator>());
+            });
 
         services.TryAddSingleton(TimeProvider.System);
 

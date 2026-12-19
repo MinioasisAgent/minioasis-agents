@@ -48,8 +48,8 @@ internal static class StaffAccessExtensions
                 options.TeamDomain = configuration[CloudflareAccessOptions.TeamDomainSetting];
                 options.Audience = configuration[CloudflareAccessOptions.AudienceSetting];
                 options.Emails = (configuration[CloudflareAccessOptions.EmailSetting] ?? string.Empty)
-                .Split(",", StringSplitOptions.TrimEntries)
-                .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
             });
 
         services.TryAddSingleton(TimeProvider.System);
