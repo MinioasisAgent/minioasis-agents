@@ -3,7 +3,7 @@
 
 # 040 — A close button on every message panel
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature changes only the frontend's shared message panels. It adds no route, changes no data in Koha, and changes no rule of the backend.
 - **Changes data in Koha:** no
 - **Related:** It changes how every message panel of the earlier briefs can disappear. It changes no text, no step that leads to a panel, and no "Try again" button.
