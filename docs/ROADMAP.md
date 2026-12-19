@@ -49,7 +49,7 @@ The order below is a proposal. The maintainer decides it.
 | 036 | Reconciliation of late fines and suspension | `docs/briefs/036-reconcile-late-fines-and-suspension.md` | Rejected on 2026-12-15 and replaced by brief 037. The maintainer's decision of 2026-12-15. A patron is suspended when what they owe, together with the estimate for their late books not yet returned, reaches the deposit, so that a patron who keeps books long past their due date cannot borrow more. |
 | 037 | Nightly fines from Koha | `docs/briefs/037-nightly-fines.md` | The maintainer's decision of 2026-12-15. Koha's nightly job updates every late book's fine at 00:05, so that "Owes" includes books still at home and a patron is suspended on them. Minioasis stops calculating fines. It replaces brief 036, which is rejected. Built on 2026-12-15. |
 | 038 | Telegram bot for patrons | `docs/briefs/038-telegram-bot.md` | The maintainer's request of 2026-12-17. A rewrite of the old system's Telegram bot in C#, as a temporary stand-in for a public website: patrons see and renew their loans, see and place reservations, search the catalogue, and receive daily reminders. The chat links are kept in one SQLite file, not in Koha. Built on 2026-12-17. |
-| 040 | A close button on every message panel | `docs/briefs/040-close-messages.md` | The maintainer's request of 2026-12-19. Every message panel, red, yellow, or green, has a cross that closes it. Frontend only. |
+| 040 | A close button on every message panel | `docs/briefs/040-close-messages.md` | The maintainer's request of 2026-12-19. Every message panel, red, yellow, or green, has a cross that closes it. Frontend only. Built on 2026-12-19. |
 
 ## Ideas not yet scheduled
 
