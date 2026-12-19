@@ -634,7 +634,14 @@ export function PartlySavedPanel({
   total: number;
 }) {
   return (
-    <Alert role="status" variant="warning" className="max-w-2xl">
+    // Each save gives a new `title`, so a panel that staff closed shows again
+    // after "Save remaining copies" (brief 040, step 5).
+    <Alert
+      role="status"
+      variant="warning"
+      className="max-w-2xl"
+      message={title}
+    >
       <TriangleAlertIcon aria-hidden="true" />
       <AlertTitle>{partlySavedTitle}</AlertTitle>
       <AlertDescription>

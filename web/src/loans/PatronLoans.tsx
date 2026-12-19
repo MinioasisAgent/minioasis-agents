@@ -121,7 +121,7 @@ export function CheckOutBook({
   return (
     <div className="flex flex-col gap-4">
       {notice !== undefined && (
-        <Alert variant="warning" className="max-w-2xl">
+        <Alert variant="warning" className="max-w-2xl" message={notice}>
           <TriangleAlertIcon aria-hidden="true" />
           <AlertTitle>{notice}</AlertTitle>
         </Alert>
