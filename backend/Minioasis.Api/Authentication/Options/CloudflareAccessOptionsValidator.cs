@@ -4,7 +4,7 @@ namespace Minioasis.Api.Authentication.Options;
 
 /// <summary>
 /// Refuses settings that are missing, blank, or malformed (brief 002, part 3). A message names the setting and never
-/// its value. For a malformed email address, it names the entry's position in the list.
+/// its value. For malformed email addresses, it gives how many entries are malformed.
 /// </summary>
 internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<CloudflareAccessOptions>
 {
@@ -43,14 +43,18 @@ internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<Cloudf
             failures.Add($"{CloudflareAccessOptions.EmailSetting} is missing or blank.");
         }
 
-        for (var index = 0; index < options.Emails.Count; index++)
+        var malformed = options.Emails.Count(IsMalformedEmail);
+        if (malformed == 1)
         {
-            if (IsMalformedEmail(options.Emails[index]))
-            {
-                failures.Add(
-                    $"Entry {index + 1} of {CloudflareAccessOptions.EmailSetting} is not one email address: exactly one @ " +
-                    "with text on both sides, and no space.");
-            }
+            failures.Add(
+                $"{CloudflareAccessOptions.EmailSetting} holds 1 entry that is not one email address: exactly one @ " +
+                "with text on both sides, and no space.");
+        }
+        else if (malformed > 1)
+        {
+            failures.Add(
+                $"{CloudflareAccessOptions.EmailSetting} holds {malformed} entries that are not one email address: " +
+                "exactly one @ with text on both sides, and no space.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

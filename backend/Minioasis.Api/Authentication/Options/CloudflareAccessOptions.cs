@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Minioasis.Api.Authentication.Options;
 
 /// <summary>
@@ -24,8 +26,7 @@ internal sealed class CloudflareAccessOptions
         get; set;
     }
 
-    /// <summary>The staff emails in the order that the setting lists them, without empty entries.</summary>
-    public required IReadOnlyList<string> Emails
+    public required FrozenSet<string> Emails
     {
         get; set;
     }

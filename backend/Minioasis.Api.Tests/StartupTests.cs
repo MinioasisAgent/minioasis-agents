@@ -164,19 +164,20 @@ public sealed class StartupTests
     }
 
     [Theory]
-    [InlineData("staff", "staff", 1)]
-    [InlineData("@example.org", "@example.org", 1)]
-    [InlineData("staff@", "staff@", 1)]
-    [InlineData("a b@example.org", "a b@example.org", 1)]
-    [InlineData("staff@@example.org", "staff@@example.org", 1)]
-    [InlineData("staff@example@org", "staff@example@org", 1)]
-    [InlineData("a@example.org;b@example.org", "a@example.org", 1)]
-    [InlineData(StaffTokens.Email + ",someone", "someone", 2)]
-    [InlineData("someone.else@ , " + StaffTokens.Email, "someone.else@", 1)]
-    public async Task Behavior_002_14_refuses_to_start_with_a_malformed_staff_email_and_names_its_position_without_its_value(
+    [InlineData("staff", "staff", "1 entry that is")]
+    [InlineData("@example.org", "@example.org", "1 entry that is")]
+    [InlineData("staff@", "staff@", "1 entry that is")]
+    [InlineData("a b@example.org", "a b@example.org", "1 entry that is")]
+    [InlineData("staff@@example.org", "staff@@example.org", "1 entry that is")]
+    [InlineData("staff@example@org", "staff@example@org", "1 entry that is")]
+    [InlineData("a@example.org;b@example.org", "a@example.org", "1 entry that is")]
+    [InlineData(StaffTokens.Email + ",someone", "someone", "1 entry that is")]
+    [InlineData("someone.else@ , " + StaffTokens.Email, "someone.else@", "1 entry that is")]
+    [InlineData("someone.else@ , " + StaffTokens.Email + ", staff", "someone.else@", "2 entries that are")]
+    public async Task Behavior_002_14_refuses_to_start_with_a_malformed_staff_email_and_counts_it_without_its_value(
         string value,
         string malformed,
-        int position)
+        string count)
     {
         await using var factory = new ApiTestHostFactory(
             settings: new Dictionary<string, string?> { ["MINIOASIS_CLOUDFLARE_ACCESS_EMAILS"] = value });
@@ -185,7 +186,7 @@ public sealed class StartupTests
 
         var cause = Assert.Single(factory.Logs.Entries, entry => entry.Exception is OptionsValidationException).Exception!;
         Assert.Contains(
-            $"Entry {position} of MINIOASIS_CLOUDFLARE_ACCESS_EMAILS is not one email address",
+            $"MINIOASIS_CLOUDFLARE_ACCESS_EMAILS holds {count} not one email address",
             cause.Message,
             StringComparison.Ordinal);
         Assert.DoesNotContain(malformed, cause.Message, StringComparison.Ordinal);
