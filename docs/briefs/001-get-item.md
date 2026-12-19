@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # 001 — Get item
 
@@ -169,9 +169,9 @@ None.
 19. Every error response has the shape and content type of part 3, with `code` and `traceId`, and without `type` and `instance`.
 20. Each category gives its status: validation 400, not found 404, unusable dependency response 502, dependency unavailable 503, dependency authentication 500, unexpected 500.
 21. A 500, 502, or 503 has the title "Internal error", the code `internal_error`, and no `detail`, the same in Development and in Production, for a returned failure and for an unhandled exception.
-22. For each server failure, the log holds the internal error code and the operation name, or the exception, with the `traceId` that the response carries.
+22. For each server failure, the log holds the internal error code and the route, such as `HTTP: GET /api/v1/items/{id} => GetItemAsync`, or the exception, with the `traceId` that the response carries.
 23. An unknown path and `GET /api/v1/items/` return 404 `not_found`. `POST /api/v1/items/1` returns 405 `method_not_allowed` with the header `Allow: GET`. All are in the shape of behavior 19.
-24. The application refuses to start on each inconsistency that `ER-011` lists between the error registry and `errors.en.json`.
+24. A test in CI fails on each inconsistency that `ER-011` lists between the error definitions and `errors.en.json`.
 25. No log line and no response holds the client secret, an access token, or an `Authorization` header, on the success path and on each failure path of behaviors 12 and 6.
 
 **Added after the brief check**
@@ -181,7 +181,7 @@ None.
 
 ## 7. How it will be built
 
-Three layers, as `docs/best-practices/architecture.md` describes. Application holds the use case, the identifier, the gateway interface, the result and outcome types, and the error definitions with their registry. Api holds the endpoint, the one mapper from result to HTTP, the Problem Details factory, the exception handler, the message file, and the startup check. Koha holds the options, the token provider, the bearer and deadline handlers on two named HTTP clients (`EX-007`), the generated clients, and the adapter that translates Koha's answers.
+Three layers, as `AR-001` describes. Application holds the use case, the identifier, the gateway interface, the result and outcome types, and the error definitions with their registry. Api holds the endpoint, the one mapper from result to HTTP, the Problem Details factory, the exception handler, and the message file. Koha holds the options, the token provider, the bearer and deadline handlers on two named HTTP clients (`EX-007`), the generated clients, and the adapter that translates Koha's answers.
 
 | Project | Package | Version | Why |
 | --- | --- | --- | --- |
