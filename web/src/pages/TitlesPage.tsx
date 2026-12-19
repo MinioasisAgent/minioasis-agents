@@ -131,7 +131,7 @@ function TitlesList({ entry }: { entry: string }) {
           />
         ) : (
           <>
-            <Label htmlFor={inputId}>Title, author or ISBN</Label>
+            <Label htmlFor={inputId}>Title, author, ISBN or barcode</Label>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <div className="flex gap-2">
                 <Input

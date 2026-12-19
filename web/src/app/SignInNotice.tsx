@@ -1,8 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { signInRecovery } from "@/api/api";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
-/** Shows the notice of a 401 that did not reload the page (FE-004). */
+/**
+ * Shows the notice of a 401 that did not reload the page (FE-004), with
+ * "Reload page" below it, which stays when staff close the notice (brief 040,
+ * part 2, step 3).
+ */
 export function SignInNotice() {
   const notice = useSyncExternalStore(
     signInRecovery.subscribe,
@@ -14,16 +19,15 @@ export function SignInNotice() {
   }
 
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
-    >
-      <div>
-        <p className="text-label text-foreground">{notice.title}</p>
+    <div className="flex flex-col items-start gap-4">
+      <Alert message={notice}>
+        <AlertTitle>{notice.title}</AlertTitle>
         {notice.detail !== undefined && (
-          <p className="text-body text-muted-foreground">{notice.detail}</p>
+          <AlertDescription className="text-muted-foreground">
+            {notice.detail}
+          </AlertDescription>
         )}
-      </div>
+      </Alert>
       <Button
         variant="outline"
         onClick={() => {

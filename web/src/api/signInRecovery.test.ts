@@ -108,6 +108,20 @@ describe("a 401 on the first API call after that reload", () => {
     });
   });
 
+  test("each further 401 is a new notice with the same text, so that a closed notice shows again (brief 040, step 5)", async () => {
+    const { recovery } = await afterReload();
+    const listener = vi.fn();
+    recovery.subscribe(listener);
+
+    await recovery.observe(cloudflare401());
+    const first = recovery.getNotice();
+    await recovery.observe(cloudflare401());
+
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(recovery.getNotice()).not.toBe(first);
+    expect(recovery.getNotice()).toEqual(first);
+  });
+
   test("shows the title alone when the Problem Details has no detail", async () => {
     const { recovery } = await afterReload();
 

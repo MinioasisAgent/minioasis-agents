@@ -15,7 +15,7 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; ER-010).
+/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; brief 041; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, because Koha's contract gives the answer 200 of
@@ -36,18 +36,24 @@ internal sealed class KohaSearchTitlesAdapter(
     private const string Items = "items";
     private const string NewestFirstOrder = "-biblio_id";
 
-    public Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(
+    /// <summary>
+    /// Reads the page with the words of <paramref name="search"/>. A word can match a copy's barcode, and Koha then
+    /// embeds only the matching copy (test Koha, 26.11, 2026-12-19), so the titles of the page are read again by their
+    /// numbers, with every copy, whenever the text is not empty (brief 041, rule 2 and decision 3).
+    /// </summary>
+    public async Task<IReadOnlyList<FoundTitle>> SearchTitlesAsync(
         TitleSearch search,
         ListPage page,
         CancellationToken cancellationToken)
     {
         if (search.MatchesEveryTitle)
         {
-            return ReadAsync(query: null, page, cancellationToken);
+            return await ReadAsync(query: null, page, cancellationToken);
         }
 
-        // Brief 010, part 3, rule 1: every word must be contained in the title, the author, or the ISBN, and each word
-        // may be found in a different one of them. The ISBN is compared with the word without its hyphens.
+        // Brief 010, part 3, rule 1, and brief 041, rule 1: every word must be contained in the title, the author, the
+        // ISBN, or the barcode of one of the title's copies, and each word may be found in a different one of them. The
+        // ISBN is compared with the word without its hyphens, and the barcode with the word as typed.
         var words = new JsonArray();
         foreach (var word in search.Words)
         {
@@ -58,11 +64,14 @@ internal sealed class KohaSearchTitlesAdapter(
                     new JsonObject { ["title"] = KohaQuery.Contains(word.Text) },
                     new JsonObject { ["author"] = KohaQuery.Contains(word.Text) },
                     new JsonObject { ["isbn"] = KohaQuery.Contains(word.IsbnText) },
+                    new JsonObject { ["items.external_id"] = KohaQuery.Contains(word.Text) },
                 },
             });
         }
 
-        return ReadAsync(new JsonObject { ["-and"] = words }, page, cancellationToken);
+        return await WithEveryCopyAsync(
+            await ReadAsync(new JsonObject { ["-and"] = words }, page, cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>
@@ -109,7 +118,18 @@ internal sealed class KohaSearchTitlesAdapter(
         }
 
         var found = await ReadAsync(new JsonObject { ["-and"] = conditions }, page, cancellationToken);
-        if (!search.HasCopyConditions || found.Count == 0)
+        return search.HasCopyConditions ? await WithEveryCopyAsync(found, cancellationToken) : found;
+    }
+
+    /// <summary>
+    /// Reads the titles of <paramref name="found"/> again by their numbers, in the same order, each with every copy
+    /// (brief 025, rule 5; brief 041, rule 2). Nothing is read when no title was found.
+    /// </summary>
+    private async Task<IReadOnlyList<FoundTitle>> WithEveryCopyAsync(
+        IReadOnlyList<FoundTitle> found,
+        CancellationToken cancellationToken)
+    {
+        if (found.Count == 0)
         {
             return found;
         }
