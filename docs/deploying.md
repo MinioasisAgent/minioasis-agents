@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # Deploying Minioasis
 
@@ -132,7 +132,7 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | `MINIOASIS_KOHA_LIBRARY_ID` | The code of the library in Koha that new patrons belong to |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team domain from section 4 |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of this deployment's Access application, from section 4 |
-| `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one staff email, the same one that the Access application's policy admits |
+| `MINIOASIS_CLOUDFLARE_ACCESS_EMAILS` | One or more staff email addresses, separated by commas: the same addresses that the Access application's policy admits |
 | `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair with which the backend signs its requests to the storage, and which the storage accepts. Both containers read the same two values. |
 | `MINIOASIS_STORAGE_JWT_SECRET` | A secret that the storage needs to start. Minioasis does not use it otherwise. |
 | `MINIOASIS_STORAGE_DB_PASSWORD` | The password of the storage's database, which the storage and its database both read. Never change it after the first start: the database keeps the password that it was created with. |
@@ -201,6 +201,8 @@ The images are those of `master`'s newest commit that passed the Checks workflow
 A server set up before 2026-12-08 has no `MINIOASIS_IMAGE_OWNER` in its `.env`: add that line once (section 6) before the first `docker compose pull`, or every `docker compose` command stops with an error that names it. If its checkout is detached from an earlier `git switch --detach`, run `git switch master` once, so that `git pull` works.
 
 A server set up before brief 028 has no `MINIOASIS_TIME_ZONE` in its `.env`: add the line `MINIOASIS_TIME_ZONE=Asia/Kuala_Lumpur` once (section 6) before the first `docker compose up -d` with the new files, or every `docker compose` command stops with an error that names it. The backend also refuses to start when the value is not an IANA time zone name.
+
+A server whose `.env` still holds `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` must rename it once to `MINIOASIS_CLOUDFLARE_ACCESS_EMAILS` (section 6) before the first `docker compose up -d` with the new files, or every `docker compose` command stops with an error that names it. Several staff email addresses are separated by commas, such as `a@example.org,b@example.org`.
 
 Each CI build runs `docker build --pull`, which fetches the newest image under each base image's tag, so that the security fixes of that release line reach the next published images: the .NET SDK and the ASP.NET Core runtime 10.0 (`10.0`), Node.js 22 (`22-alpine`), and nginx 1.30 (`1.30-alpine`). A new major version of Node.js, a new minor version of .NET or nginx, and any new major version need a change to the Dockerfile. Docker on the server keeps the old images; `docker image prune` removes those that no container uses.
 

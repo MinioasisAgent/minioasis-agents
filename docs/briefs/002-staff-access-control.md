@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-19
 
 # 002 — Staff access control
 
@@ -9,7 +9,7 @@
 
 ## 1. Goal
 
-The API answers only a request that carries a token which Cloudflare Access issued for this application to the one staff member's email. Every other request is refused before any work is done, so that the API is no longer open to whoever can reach it.
+The API answers only a request that carries a token which Cloudflare Access issued for this application to one of the configured staff emails. Every other request is refused before any work is done, so that the API is no longer open to whoever can reach it.
 
 **The two boundaries.** Cloudflare Access is the first boundary. It protects the whole staff address: the frontend's HTML, CSS, JavaScript, and other static files, and every API route. No path is left out, so a person who is not signed in cannot even load the React application. The backend's own check of the token and of the email is the second boundary. It is independent of the first, and it stops a request that got past Cloudflare Access or never went through it. This brief builds the second boundary and states the first (`FE-004`, and `docs/transfer.md`, section 2).
 
@@ -20,7 +20,7 @@ This capability has no screen. The steps describe a client of the API.
 1. The staff member is signed in through Cloudflare Access with the Google account. The frontend calls `GET /api/v1/items/12` with the header `X-Requested-With: XMLHttpRequest`, as it does on every call (`FE-004`). Cloudflare adds the header `Cf-Access-Jwt-Assertion`, and nginx passes it on unchanged.
 2. The backend validates that token, and answers as brief 001 says.
 3. If the token is missing, expired, or not valid for this application, the client gets 401 "Sign-in required". Nothing else is done, and Koha is not called.  What the frontend does on a 401 is written in `FE-004`, not here.
-4. If the token is valid but its email is not the configured one, the client gets 403 "Access denied". The frontend shows it like any other error.
+4. If the token is valid but its email is not one of the configured ones, the client gets 403 "Access denied". The frontend shows it like any other error.
 5. If the token and the email are right but `X-Requested-With` is missing or has another value, the client gets 403 "Request refused". The Minioasis frontend never causes this. It is a request that another website made the browser send.
 6. If the backend holds no signing keys and cannot fetch them from Cloudflare, the client gets "Internal error" with a `traceId`, and the log holds the cause.
 7. Steps 3 to 6 apply to every path, including one that matches no route. A caller without a valid token never learns which routes exist.
@@ -32,7 +32,7 @@ No route is added. Every route, present and future, gets the four answers below.
 | Situation | HTTP status | Public code | Title / detail shown to staff |
 | --- | --- | --- | --- |
 | The token is missing or fails a check below | 401 | `unauthenticated` | "Sign-in required" / "Your sign-in could not be confirmed." With the header `WWW-Authenticate: CloudflareAccess`, exactly that value. |
-| The token is valid, and its email is not the configured one | 403 | `access_denied` | "Access denied" / "This account may not use Minioasis." |
+| The token is valid, and its email is not one of the configured ones | 403 | `access_denied` | "Access denied" / "This account may not use Minioasis." |
 | The token and the email are right, and `X-Requested-With` is not exactly `XMLHttpRequest` | 403 | `request_refused` | "Request refused" / "This request did not come from Minioasis." |
 | The backend holds no signing keys and cannot fetch them | 503 | `internal_error` | "Internal error", no detail (`ER-006`) |
 
@@ -46,7 +46,7 @@ All four are Problem Details in the shape of brief 001. The 401 never says which
 - its `type` is `app`;
 - it has an `exp`, and the time is before it. An `nbf`, when present, has passed. The allowed clock difference is 60 seconds.
 
-Then the email: the token's `email` must equal the configured email, compared without regard to letter case. A token without an `email`, such as a service token's, is refused with the 403.
+Then the email: the token's `email` must equal one of the configured emails, compared without regard to letter case. A token without an `email`, such as a service token's, is refused with the 403.
 
 **The keys.** The library fetches the keys from `<team domain>/cdn-cgi/access/certs` on the first request, holds them, and refreshes them by itself. This is what it does, and the brief accepts it as it is:
 
@@ -70,17 +70,17 @@ A fetch is one request with the 10 second limit and no retry. It fails when the 
 | --- | --- |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team's address at Cloudflare Access: an absolute `https` URL without a path, query, or fragment, for example `https://example.cloudflareaccess.com`. A trailing `/` and a port are accepted. A user name or password in the URL is refused. `http` is never accepted. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The application's audience tag, which Cloudflare shows for the Access application. |
-| `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one email address that may use Minioasis. It is set where the application runs and is never written in the repository. |
+| `MINIOASIS_CLOUDFLARE_ACCESS_EMAILS` | One or more staff email addresses that may use Minioasis, separated by commas, such as `a@example.org,b@example.org`. Spaces around an address and an empty entry are ignored. It is set where the application runs and is never written in the repository. |
 
-If any of the three is missing, blank, or malformed, the application refuses to start, names the setting, and shows no value. An email is malformed when it does not have exactly one `@` with text on both sides, or holds a space.
+If any of the three is missing, blank, or malformed, the application refuses to start and names the setting. It shows no value. When email addresses are malformed, it says how many entries are malformed and never shows an address. The email setting is blank when it holds no address. An email address is malformed when it does not have exactly one `@` with text on both sides, or holds a space.
 
 **Koha operations:** none.
 
 **Security**
 
-- **Who may call it:** only a caller with a token that Cloudflare Access issued for this application to the configured email.
+- **Who may call it:** only a caller with a token that Cloudflare Access issued for this application to one of the configured emails.
 - No patron data is involved.
-- **Logging.** A refused request logs the reason and the `traceId`. For a refused token, the library's own log lines may hold its issuer, its audience, its key name, and its times. No log line and no response ever holds a whole token, an `email` from a token, or the configured email. An accepted request logs nothing about the person. A failed key fetch is logged with its cause.
+- **Logging.** A refused request logs the reason and the `traceId`. For a refused token, the library's own log lines may hold its issuer, its audience, its key name, and its times. No log line and no response ever holds a whole token, an `email` from a token, or any of the configured emails. An accepted request logs nothing about the person. A failed key fetch is logged with its cause.
 
 ## 4. Decisions
 
@@ -92,7 +92,7 @@ If any of the three is missing, blank, or malformed, the application refuses to 
 | Cloudflare Access protects the whole staff address, the frontend's files included. It is the first boundary. The backend's own validation of the token and the email is the second, as defence in depth against a request that bypasses the first. | Nobody who is not signed in may load even the application. Neither boundary relies on the other. | 2026-11-25 |
 | Nginx passes the token on unchanged, and frontend code never touches it. | `FE-004`. | 2026-11-24 |
 | Nothing in the application's code exists only for a test setup. | "It shall not live in my repo." | 2026-11-25 |
-| The backend also checks that the token's email is exactly one configured email. The email is a setting, never in the repository. | Part of the second boundary: it holds even if the Access policy is wrong. | 2026-11-25 |
+| The backend also checks that the token's email is one of the configured emails. The emails are a setting, never in the repository. | Part of the second boundary: it holds even if the Access policy is wrong. | 2026-11-25. Amended 2026-12-19, the maintainer: one or more emails in place of exactly one |
 | Everything runs in Docker, except Koha. Both containers use the machine's network (`network_mode: host`), and the backend listens on the machine's `127.0.0.1:5000` only, through `ASPNETCORE_URLS`, which `docker-compose.yml` sets. `docker-compose.yml` passes the backend only the seven `MINIOASIS_*` names from `.env`, so another name in `.env`, such as `URLS` or `Kestrel__Endpoints__Http__Url`, does not reach the backend. No port is published. The backend's code does not check its listening address. | Brief 001 accepts plain `http` to Koha only for localhost, and inside a container on Docker's own network `localhost` is the container itself, so neither the backend's call to Koha nor a listener on localhost would work there. On the machine's network, `127.0.0.1` is the machine, so only the machine reaches the backend. The consequence is that the containers can reach every service that listens on the machine (`docs/deploying.md`, section 1). | 2026-11-25, the maintainer: everything in Docker except Koha. Amended 2026-12-05: the machine's network replaced "the Compose file publishes the backend's port on `127.0.0.1` only", proposed by the agent on 2026-12-05 and accepted by the maintainer with the pull request of the deployment files |
 | The library's log lines about a refused token may go into the log. | A refused token is meaningless. | 2026-11-25 |
 | On a 401 the frontend reloads the page by itself. | The person should not have to. | 2026-11-25 |
@@ -144,23 +144,23 @@ None.
 
 `[C]` marks a check against Cloudflare itself.
 
-1. A request with a valid token for the configured email gets the answer of brief 001: `GET /api/v1/items/12` returns 200.
+1. A request with a valid token for one of the configured emails gets the answer of brief 001: `GET /api/v1/items/12` returns 200.
 2. A request without `Cf-Access-Jwt-Assertion`, or with an empty one, returns 401 `unauthenticated` in the shape of part 3, with the header `WWW-Authenticate` equal to `CloudflareAccess` and nothing more. Koha is not called.
 3. Each of these tokens returns the same 401: not a JWT; signed with a key that is not published; a changed payload under the old signature; algorithm `none`; algorithm `HS256` signed with the public key as the secret; `iss` of another team; `aud` of another application, as a string and as a list; `type` `org`; no `type`; no `exp`; an `exp` more than 60 seconds ago; an `nbf` more than 60 seconds ahead.
 4. A token is accepted with `aud` as a string and as a list that holds the audience among others, with an `exp` that passed less than 60 seconds ago, and when the team domain setting ends in `/` or has upper case letters in its host while the token's `iss` has neither. With the setting `https://localhost:8443`, a token with the `iss` `https://localhost:8443` is accepted and one with `https://localhost` is refused.
 5. A valid token in the cookie `CF_Authorization` or in the `Authorization` header, without `Cf-Access-Jwt-Assertion`, returns 401.
-6. An otherwise valid token returns 403 `access_denied` when its `email` is another address, is the configured address with one more character, is empty, or is missing. Koha is not called.
-7. A token whose `email` differs from the configured one only in letter case is accepted.
+6. An otherwise valid token returns 403 `access_denied` when its `email` is another address, is a configured address with one more character, is empty, or is missing. Koha is not called.
+7. A token whose `email` differs from a configured one only in letter case is accepted.
 8. A token that fails a check of behavior 3 returns 401, not 403, whatever its `email`.
 9. An unknown path, and `POST /api/v1/items/1`, return 401 without a valid token, and brief 001's 404 and 405 with one.
 10. The keys are fetched from `<team domain>/cdn-cgi/access/certs`, with one `/` between the parts, on the first request and not at startup. A second request causes no second fetch.
 11. After the published keys change, the first request whose token is signed with the new key is accepted, without a restart, in the application as it is really configured. A token signed with the key that was withdrawn is then refused.
 12. While the keys cannot be fetched and none are held, every request returns a masked 503 with `internal_error`, with a valid token, an invalid token, and no token, and the log holds `access.keys_unavailable` with the response's `traceId`. This covers a connection failure, a status 500, a body that is not a key set, and a fetch that takes longer than 10 seconds. It also covers a key set that is empty or holds no `RS256` key. Once a fetch succeeds, a valid token is accepted. A request that is cancelled while it waits gets no 503.
 13. After a failed refresh, tokens signed with the keys already held are still accepted, and the log holds `access.keys_unavailable`.
-14. The application refuses to start, naming the setting and no value, when any of the three settings is missing or blank; when the team domain is relative, is `http` (`http://example.cloudflareaccess.com`, `http://localhost:8082`), or has a path, a query, a fragment, or a user name; and when the email is `staff`, `@example.org`, `staff@`, or `a b@example.org`. It starts with `https://example.cloudflareaccess.com`, with and without a trailing `/`, and with `https://localhost:8443`.
-15. No log line and no response holds a whole token, the payload part of a token, a token's `email`, or the configured email, on the accepted path and on each refused path of behaviors 2, 3, 6, and 17. No response holds the reason for a 401, in its body or in a header.
+14. The application refuses to start, naming the setting and no value, when any of the three settings is missing or blank, or the email setting holds only commas and spaces; when the team domain is relative, is `http` (`http://example.cloudflareaccess.com`, `http://localhost:8082`), or has a path, a query, a fragment, or a user name; and, naming the setting and how many entries are malformed but never an address, when an email address is `staff`, `@example.org`, `staff@`, or `a b@example.org`, alone or in a list with a valid address. It starts with `https://example.cloudflareaccess.com`, with and without a trailing `/`, and with `https://localhost:8443`.
+15. No log line and no response holds a whole token, the payload part of a token, a token's `email`, or any of the configured emails, on the accepted path and on each refused path of behaviors 2, 3, 6, and 17. No response holds the reason for a 401, in its body or in a header.
 16. A token that Cloudflare Access issued passes every check of behavior 3 against the keys fetched from Cloudflare: the answer is 403, because a service token has no email. The same token with one changed character returns 401. `[C]` The check gets its token from the test Koha's address with the service token of `TS-013`, and reads the team domain and the audience from that token. It belongs to the test Koha checks: it carries the same mark, is skipped when the variables are absent, and falls under the same rules for a merge (`docs/process.md`, sections 12 and 13).
-17. With a valid token for the configured email, a request without `X-Requested-With`, or with another value, returns 403 `request_refused`, for GET and for POST. Koha is not called.
+17. With a valid token for one of the configured emails, a request without `X-Requested-With`, or with another value, returns 403 `request_refused`, for GET and for POST. Koha is not called.
 18. Without a valid token the answer is 401, and with a wrong email it is 403 `access_denied`, whether or not `X-Requested-With` is there.
 
 ## 7. How it will be built
@@ -179,7 +179,7 @@ No other package. The tests create an RSA key in memory, answer the key fetch wi
 - `docs/process.md`, section 8: a second helper for the joint check stands in for Cloudflare Access, and adds a token it signed.
 - `docs/best-practices/external-systems.md`: its opening sentence, "Koha is the only external system today", gains Cloudflare's key address. No rule changes. The key fetch follows `EX-011`. It is shared, so it is not stopped by one caller's cancellation, which is how brief 001 already treats the Koha token.
 - `TS-013`: one sentence that lets a test Koha check read the public signing keys of the Cloudflare Access team in front of the test Koha.
-- `docs/transfer.md`, section 2: the Access application's settings. It covers the whole address with no path left out, its cookie is `HttpOnly`, it has no CORS settings, Google is the only sign-in method, and the policy admits the one email.
+- `docs/transfer.md`, section 2: the Access application's settings. It covers the whole address with no path left out, its cookie is `HttpOnly`, it has no CORS settings, Google is the only sign-in method, and the policy admits the staff emails.
 - `docs/ROADMAP.md`: the frontend foundation's contract file includes the 401, the two 403 answers, and the masked 503.
 
 The build also updates `docs/running.md` (the three settings, and how to call the API by hand) and `docs/STATE.md`.

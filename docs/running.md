@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # Running Minioasis
 
@@ -37,7 +37,7 @@ The API refuses to start when a setting is missing or malformed, and names the s
 | `MINIOASIS_KOHA_LIBRARY_ID` | The Koha library code that new patrons belong to. A wrong value makes every `POST /api/v1/patrons` answer 502. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN` | The team's `https` address at Cloudflare Access. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The audience tag of the Access application. |
-| `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` | The one email address that may use Minioasis. Never written in the repository. |
+| `MINIOASIS_CLOUDFLARE_ACCESS_EMAILS` | One or more staff email addresses that may use Minioasis, separated by commas, such as `a@example.org,b@example.org`. Never written in the repository. |
 | `MINIOASIS_STORAGE_URL` | The address of the file storage's S3 endpoint, such as `http://127.0.0.1:5100/s3`. `http` only for a loopback host, such as `localhost`, `127.0.0.1`, or `[::1]`. |
 | `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair that the storage accepts. |
 | `MINIOASIS_TIME_ZONE` | The library's time zone, as an IANA name, such as `Asia/Kuala_Lumpur`. The backend takes today's date in this time zone, for example for a new member's registration date (brief 028). A Windows time zone name is refused. |
