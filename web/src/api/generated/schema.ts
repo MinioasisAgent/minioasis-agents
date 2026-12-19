@@ -2794,7 +2794,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "patrons.invalid_search" | "patrons.invalid_page";
+                        code: "invalid_request" | "patrons.invalid_search" | "patrons.invalid_date_range" | "patrons.invalid_page";
                     };
                 };
             };
@@ -3665,7 +3665,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronType"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030). */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3, and for patron_types.invalid_reservations and patron_types.invalid_pickup_days in brief 023, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3684,7 +3684,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_deposit";
+                        code: "invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_reservations" | "patron_types.invalid_pickup_days" | "patron_types.invalid_deposit";
                     };
                 };
             };
@@ -3758,7 +3758,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3, and for patron_types.invalid_reservations and patron_types.invalid_pickup_days in brief 023, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3777,7 +3777,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "patron_types.invalid_book_limit" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day";
+                        code: "invalid_request" | "patron_types.invalid_book_limit" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_reservations" | "patron_types.invalid_pickup_days";
                     };
                 };
             };
@@ -5588,7 +5588,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "titles.invalid_search" | "titles.invalid_page";
+                        code: "invalid_request" | "titles.invalid_search" | "titles.invalid_date_range" | "titles.invalid_page";
                     };
                 };
             };

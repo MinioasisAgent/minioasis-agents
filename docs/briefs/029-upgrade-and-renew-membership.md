@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-19
 
 # 029 — Upgrade and renew a membership
 
@@ -51,7 +51,7 @@ Both POST requests hold `patronTypeId`, `amount`, and `expiryDate`: the amount a
 | The membership has expired (upgrade only) | 409 | `membership.expired` | "Membership expired" / "The membership has expired. Use Renew membership." |
 | Another type is booked (rule 8) | 409 | `membership.type_booked` | "Another type is booked" / "{type} is booked from {date}." |
 | The amount or the expiration date differs (rule 4) | 409 | `membership.changed` | "The membership has changed" / "The membership has changed. Check the new calculation." |
-| The body is not valid | 400 | `membership.invalid_request` | "Invalid request" / "The request must hold a patron type, an amount, and an expiration date." |
+| The body is not valid | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | The credit is larger than the new fee | 409 | `membership.credit_exceeds_fee` | "Upgrade not possible" / "The credit is larger than the fee of the new type." |
 | An unknown type, or one that is not usable | 400 | `patrons.invalid_patron_type`, `patrons.unusable_membership_length` | As in briefs 003 and 028 |
 

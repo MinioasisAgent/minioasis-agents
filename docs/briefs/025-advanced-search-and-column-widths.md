@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-19
 
 # 025 — Advanced search and fitted column widths
 
@@ -63,7 +63,7 @@ No route changes. The request schemas `PatronSearch` and `TitleSearch` each gain
 
 | Situation | Status | Code | Title / detail |
 | --- | --- | --- | --- |
-| `advanced` is not an object, a field has the wrong type, a date is not `YYYY-MM-DD`, a list value is not one that the contract names, or `advanced` is given with a text that is not empty | 400 | `patrons.invalid_request` or `titles.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| `advanced` is not an object, a field has the wrong type, a date is not `YYYY-MM-DD`, a list value is not one that the contract names, or `advanced` is given with a text that is not empty | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | A text field, without white space around it, is longer than 100 characters | 400 | `patrons.invalid_search` or `titles.invalid_search` | "Invalid search" / "Type at most 100 characters." |
 | A "from" date is after its "to" date | 400 | `patrons.invalid_date_range` or `titles.invalid_date_range` (new codes) | "Invalid search" / "The first date must not be after the second." |
 | Koha fails, times out, or cannot be reached | as brief 001 | as brief 001 | masked, with the trace identifier |

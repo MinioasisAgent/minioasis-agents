@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # 001 — Get item
 
@@ -44,7 +44,7 @@ Every error is Problem Details (`ER-005`): content type `application/problem+jso
 | Koha is unavailable | 503 | `internal_error` | "Internal error", no detail |
 | Unexpected failure | 500 | `internal_error` | "Internal error", no detail |
 
-**Internal codes, logged only:** `koha.authentication_failed`, `koha.invalid_response`, `koha.unavailable`, `system.unexpected`. The three `koha.*` codes are shared: every later capability that calls Koha uses the same three. The log line also names the operation, here `items.get`, so the code says what failed and the operation says where.
+**Internal codes, logged only:** `koha.authentication_failed`, `koha.invalid_response`, `koha.unavailable`, `system.unexpected`. The three `koha.*` codes are shared: every later capability that calls Koha uses the same three. The log line also names the route, here `HTTP: GET /api/v1/items/{id} => GetItemAsync`, so the code says what failed and the route says where.
 
 **How Koha's answers are translated** (`ER-010`), for `GET /items/{item_id}`:
 
@@ -61,7 +61,7 @@ Every error is Problem Details (`ER-005`): content type `application/problem+jso
 
 | Name | Value |
 | --- | --- |
-| `MINIOASIS_KOHA_BASE_URL` | The address of Koha: an absolute `https` URL without a path, query, or fragment, for example `https://koha.example.org`. `http` is accepted only when the host is a loopback host, such as `localhost`, `127.0.0.1`, or `[::1]`. A user name or password in the URL is refused. A trailing `/` is accepted. Minioasis adds `/api/v1` itself. |
+| `MINIOASIS_KOHA_BASE_URL` | The address of Koha: an absolute `https` URL without a path, query, or fragment, for example `https://koha.example.org`. `http` is accepted only when the host is a loopback host: `localhost`, `[::1]`, or any address from `127.0.0.1` to `127.255.255.255`. Each of these reaches only the same machine. A user name or password in the URL is refused. A trailing `/` is accepted. Minioasis adds `/api/v1` itself. |
 | `MINIOASIS_KOHA_CLIENT_ID` | The client identifier of the Koha service account. |
 | `MINIOASIS_KOHA_CLIENT_SECRET` | Its secret. |
 
@@ -162,16 +162,16 @@ None.
 15. A request other than GET is never sent again after a 401.
 16. Token request, item request, retry, and reading the body together take at most 10 seconds. When the deadline expires, the result is a dependency failure, not a cancellation.
 17. When the caller cancels, the work stops, no failure is returned or logged, and no error response is written.
-18. The application refuses to start, naming the setting and no value, for each of: a missing or blank setting (each of the three), a base URL that is relative, has a scheme other than `http` and `https`, is `http` with another host than the three of part 3 (`http://koha.internal`, `http://127.0.0.2`), holds a user name or password, or has a path, query, or fragment. It starts with `https://koha.example.org`, `https://koha.example.org/`, and `http://localhost:8081`.
+18. The application refuses to start, naming the setting and no value, for each of: a missing or blank setting (each of the three), a base URL that is relative, has a scheme other than `http` and `https`, is `http` with a host that is not a loopback host of part 3 (`http://koha.internal`, `http://localhost.library.test`), holds a user name or password, or has a path, query, or fragment. It starts with `https://koha.example.org`, `https://koha.example.org/`, `http://localhost:8081`, and `http://127.0.0.2`.
 
 **Error contract**
 
 19. Every error response has the shape and content type of part 3, with `code` and `traceId`, and without `type` and `instance`.
 20. Each category gives its status: validation 400, not found 404, unusable dependency response 502, dependency unavailable 503, dependency authentication 500, unexpected 500.
 21. A 500, 502, or 503 has the title "Internal error", the code `internal_error`, and no `detail`, the same in Development and in Production, for a returned failure and for an unhandled exception.
-22. For each server failure, the log holds the internal error code and the operation name, or the exception, with the `traceId` that the response carries.
+22. For each server failure, the log holds the internal error code and the route, such as `HTTP: GET /api/v1/items/{id} => GetItemAsync`, or the exception, with the `traceId` that the response carries.
 23. An unknown path and `GET /api/v1/items/` return 404 `not_found`. `POST /api/v1/items/1` returns 405 `method_not_allowed` with the header `Allow: GET`. All are in the shape of behavior 19.
-24. The application refuses to start on each inconsistency that `ER-011` lists between the error registry and `errors.en.json`.
+24. A test in CI fails on each inconsistency that `ER-011` lists between the error definitions and `errors.en.json`.
 25. No log line and no response holds the client secret, an access token, or an `Authorization` header, on the success path and on each failure path of behaviors 12 and 6.
 
 **Added after the brief check**
@@ -181,7 +181,7 @@ None.
 
 ## 7. How it will be built
 
-Three layers, as `docs/best-practices/architecture.md` describes. Application holds the use case, the identifier, the gateway interface, the result and outcome types, and the error definitions with their registry. Api holds the endpoint, the one mapper from result to HTTP, the Problem Details factory, the exception handler, the message file, and the startup check. Koha holds the options, the token provider, the bearer and deadline handlers on two named HTTP clients (`EX-007`), the generated clients, and the adapter that translates Koha's answers.
+Three layers, as `AR-001` describes. Application holds the use case, the identifier, the gateway interface, the result and outcome types, and the error definitions with their registry. Api holds the endpoint, the one mapper from result to HTTP, the Problem Details factory, the exception handler, and the message file. Koha holds the options, the token provider, the bearer and deadline handlers on two named HTTP clients (`EX-007`), the generated clients, and the adapter that translates Koha's answers.
 
 | Project | Package | Version | Why |
 | --- | --- | --- | --- |
