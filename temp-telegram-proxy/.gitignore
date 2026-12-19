@@ -1,0 +1,9 @@
+# Access: Level 2
+# Last Updated: 2026-12-18
+#
+# The certificates, the title ID file, and the reports stay on the production server.
+.env
+certs/
+titles.csv
+report-*.html
+__pycache__/
