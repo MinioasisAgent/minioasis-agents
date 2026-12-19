@@ -188,6 +188,18 @@ class ProxyTest(unittest.TestCase):
             time.sleep(0.02)
         self.assertEqual(3, self.fake.offsets[polls_before], "after a restart the proxy confirms what it stored")
 
+    def test_the_old_bot_gets_one_update_per_chat_in_each_answer_and_loses_none(self):
+        self.inject(message(1, 10, "/due"), message(2, 10, "/renew"), message(3, 20, "/due"),
+                    message(4, 10, "/reservation"), press(5, 30, "/biblioinfo.7"))
+        batches, offset = [], 0
+        for _ in range(10):  # telegrambots 4.3.1 asks again with the offset after the last update it received
+            if not (batch := self.updates(proxy.OLD, offset=offset)):
+                break
+            batches.append(batch)
+            offset = batch[-1]["update_id"] + 1
+        self.assertEqual([[1], [2, 3], [4, 5]], [[u["update_id"] for u in batch] for batch in batches])
+        self.assertEqual("/biblioinfo.7", batches[-1][-1]["callback_query"]["data"], "the old bot gets the original")
+
     def test_a_long_poll_returns_as_soon_as_an_update_arrives(self):
         result = {}
         worker = threading.Thread(target=lambda: result.update(updates=self.updates(proxy.OLD, timeout=10)))
@@ -206,7 +218,7 @@ class ProxyTest(unittest.TestCase):
         self.assertGreater(time.monotonic() - started, 0.9)
 
     def test_limit_and_allowed_updates(self):
-        edited = {"update_id": 2, "edited_message": message(2, 10, "x")["message"]}
+        edited = {"update_id": 2, "edited_message": message(2, 20, "x")["message"]}
         self.inject(message(1, 10, "/due"), edited, message(3, 30, "/renew"))
         self.assertEqual([1, 3], [u["update_id"] for u in self.updates(
             proxy.NEW, allowed_updates=["message", "callback_query"])])
@@ -240,7 +252,7 @@ class ProxyTest(unittest.TestCase):
         self.proxy.store.add_updates = fail_once
         with self.assertLogs("proxy", "WARNING") as logs:
             self.inject(message(1, 10, "/due"))
-        self.inject(message(2, 10, "/renew"))
+        self.inject(message(2, 20, "/renew"))
         self.assertEqual([1], failures)
         self.assertEqual([1, 2], [u["update_id"] for u in self.updates(proxy.OLD)])
         self.assertNotIn("disk is full", "".join(logs.output))
@@ -353,7 +365,7 @@ class ProxyTest(unittest.TestCase):
         self.call(proxy.NEW, "sendMessage", {"chat_id": 10, "text": "title", "reply_markup": {
             "inline_keyboard": [[{"text": "Reserve this book", "callback_data": "reserve:1007"}]]}})
         self.inject(press(1, 10, "/p^g^^g?>--1--prince"), press(2, 10, "/biblioinfo.99"), press(3, 20, "/biblioinfo.7"))
-        old = self.updates(proxy.OLD)
+        old = self.updates(proxy.OLD) + self.updates(proxy.OLD, offset=2)
         self.assertEqual(["/p^g^^g?>--1--prince", "/biblioinfo.99", "/biblioinfo.7"],
                          [u["callback_query"]["data"] for u in old])
         self.assertEqual([900, 900, 900], [u["callback_query"]["message"]["message_id"] for u in old])
@@ -366,7 +378,6 @@ class ProxyTest(unittest.TestCase):
 
     def test_the_new_bot_reads_a_press_only_after_it_answered_the_chats_earlier_update(self):
         self.inject(message(1, 10, "/search prince"), press(2, 10, "/p^g^^g?>--0--prince"), message(3, 20, "/due"))
-        self.assertEqual([1, 2, 3], [u["update_id"] for u in self.updates(proxy.OLD)])
         self.assertEqual([1], [u["update_id"] for u in self.updates(proxy.NEW)])
         search = {"inline_keyboard": [[{"text": "1", "callback_data": "title:1007"}]]}
         search_id = self.answer(proxy.NEW, 10, "results", reply_markup=search)["message_id"]
@@ -402,10 +413,11 @@ class ProxyTest(unittest.TestCase):
     def test_answers_are_linked_to_their_update_and_the_report_puts_them_side_by_side(self):
         self.inject(message(1, 10, "/search <b>prince</b>"), press(2, 10, "/biblioinfo.99"))
         self.updates(proxy.OLD)
+        self.answer(proxy.OLD, 10, "old search answer")
+        self.updates(proxy.OLD, offset=2)
+        self.answer(proxy.OLD, 10, "old answer")
         self.updates(proxy.NEW)
         self.updates(proxy.NEW, offset=2)
-        self.answer(proxy.OLD, 10, "old search answer")
-        self.answer(proxy.OLD, 10, "old answer")
         self.answer(proxy.NEW, 10, "new answer")
         self.answer(proxy.NEW, 30, "new reminder")
         self.proxy.store.run("UPDATE deliveries SET delivered_at = delivered_at - 61 WHERE bot = 'old'")
@@ -429,12 +441,13 @@ class ProxyTest(unittest.TestCase):
         yesterday = report.build_report(self.db, datetime.datetime.now(zone).date() - datetime.timedelta(days=1), zone)
         self.assertNotIn("old answer", yesterday)
 
-    def test_each_answer_is_linked_to_the_earliest_unanswered_update_of_the_chats_last_batch(self):
-        self.inject(message(1, 10, "hello"))
-        self.updates(proxy.OLD)
-        self.inject(message(2, 10, "/due"), message(3, 10, "/renew"))
-        self.updates(proxy.OLD, offset=2)
-        for text in ("due list", "renew list", "renew result"):
+    def test_each_answer_is_linked_to_the_chats_update_in_the_bots_last_answer(self):
+        self.inject(message(1, 10, "hello"), message(2, 10, "/due"), message(3, 10, "/renew"))
+        self.assertEqual([1], [u["update_id"] for u in self.updates(proxy.OLD)])
+        self.assertEqual([2], [u["update_id"] for u in self.updates(proxy.OLD, offset=2)])
+        self.answer(proxy.OLD, 10, "due list")
+        self.assertEqual([3], [u["update_id"] for u in self.updates(proxy.OLD, offset=3)])
+        for text in ("renew list", "renew result"):
             self.answer(proxy.OLD, 10, text)
         self.assertEqual([2, 3, 3], [row[2] for row in self.calls(proxy.OLD, 3)],
                          "the old bot ignores 'hello', so no answer is linked to it")

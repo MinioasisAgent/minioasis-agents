@@ -161,8 +161,7 @@ class Proxy:
                 if (left := deadline - time.monotonic()) <= 0:
                     break
                 self.arrived.wait(left)
-        if bot == NEW:
-            rows = one_per_chat(rows)
+        rows = one_per_chat(rows)
         now = time.time()
         delivered = []
         for update_id, raw in rows:
@@ -233,23 +232,18 @@ class Proxy:
     def record(self, bot, method, params, status, response):
         """Records one outgoing call, linked to the update it answers, if any.
 
-        The linked update is the earliest one of the chat's last getUpdates response to that bot, within LINK_SECONDS,
-        that has no answer yet from that bot. When each of them has one, it is the latest of them. A call with no update
-        within LINK_SECONDS, such as a reminder, is unprompted.
+        The linked update is the chat's update in the last getUpdates response to that bot, if that response was at
+        most LINK_SECONDS earlier; a response holds at most one update from each chat. A call with no such update,
+        such as a reminder, is unprompted.
         """
         now, chat_id = time.time(), to_int(params.get("chat_id"))
-        with self.store.lock:  # one step, so that two answers at once never both take the same unanswered update
-            batch = self.store.db.execute(
-                "SELECT update_id, EXISTS (SELECT 1 FROM calls WHERE bot = :bot AND update_id = d.update_id)"
-                " FROM deliveries d WHERE bot = :bot AND chat_id = :chat AND delivered_at = (SELECT max(delivered_at)"
-                "  FROM deliveries WHERE bot = :bot AND chat_id = :chat AND delivered_at >= :since)"
-                " ORDER BY update_id", {"bot": bot, "chat": chat_id, "since": now - LINK_SECONDS}).fetchall()
-            unanswered = [update_id for update_id, answered in batch if not answered]
-            linked = unanswered[0] if unanswered else batch[-1][0] if batch else None
-            self.store.db.execute("INSERT INTO calls (bot, method, chat_id, update_id, request, status, response, at)"
-                                  " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                                  (bot, method, chat_id, linked, json.dumps(params, ensure_ascii=False), status,
-                                   response, now))
+        latest = self.store.run(
+            "SELECT update_id FROM deliveries WHERE bot = ? AND chat_id = ? AND delivered_at >= ?"
+            " ORDER BY delivered_at DESC, update_id DESC LIMIT 1", (bot, chat_id, now - LINK_SECONDS))
+        self.store.run("INSERT INTO calls (bot, method, chat_id, update_id, request, status, response, at)"
+                       " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (bot, method, chat_id, latest[0][0] if latest else None, json.dumps(params, ensure_ascii=False),
+                        status, response, now))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -349,8 +343,9 @@ def read_params(query, content_type, body):
 
 
 def one_per_chat(rows):
-    """The leading rows up to the second update from one chat. The new bot reads a press only after it has answered
-    the chat's earlier update, so the press's message ID is swapped for the search list that this answer sent."""
+    """The leading rows up to the second update from one chat; the rest wait for the bot's next call. The new bot
+    thus reads a press only after it has answered the chat's earlier update, so the press's message ID is swapped
+    for the search list that this answer sent. For both bots, each answer is linked to exactly one update."""
     chats = set()
     for index, (update_id, raw) in enumerate(rows):
         chat = chat_of(json.loads(raw))

@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # Temporary Telegram proxy for the UAT week
 
@@ -32,6 +32,13 @@ The proxy has two endpoints, one for each bot. Each endpoint answers `getUpdates
 - **The old bot's endpoint** listens with TLS on port 443 inside the Docker network, with a certificate for `api.telegram.org` that the proxy's own certificate authority signed. It accepts only the real token. It forwards every other call to Telegram unchanged and gives Telegram's answer back to the old bot. When Telegram cannot be reached, it answers in Telegram's error format.
 - **The new bot's endpoint** listens with plain HTTP on port 8080, published on 127.0.0.1 only. It accepts only the made-up token. It never forwards a call: it records the call and answers with a made-up success that the new bot's Telegram library accepts.
 
+Each getUpdates answer, to either bot, holds at most one update from each chat. The answer stops just before the second update from any one chat. That update and every later one wait for the bot's next call. The proxy never skips an update, because a bot's next offset confirms every update below it, and a skipped update would be lost. This rule has two reasons:
+
+- The new bot must answer a chat's update before it reads the chat's next one, because of the message ID swap described below.
+- For both bots, each answer is linked to the one update of its chat in the bot's last getUpdates answer. So a message that a bot ignores, such as a greeting, never takes the answer to the next message.
+
+For the old bot, the rule costs no time that a patron could notice. Its library, telegrambots 4.3.1, asks for updates again as soon as it has queued the updates of the previous answer. It handles the queued updates one at a time, in order. So a held-back update reaches the old bot one round trip later. In a check with Docker on one machine, that took less than 70 milliseconds, while the old bot was still answering the update before it. The patron gets the answers in the same order as before.
+
 Before the proxy hands an update to the new bot, it translates the old bot's button data:
 
 | Old button data | New button data |
@@ -41,9 +48,9 @@ Before the proxy hands an update to the new bot, it translates the old bot's but
 | `/biblioinfo.<old title ID>` | `title:<Koha title ID>`, from the CSV file |
 | `/r^s^rv^?<old title ID>` | `reserve:<Koha title ID>`, from the CSV file |
 
-The new bot turns a page only when the button belongs to its own last search message. So, for every button press, the proxy also replaces the message ID with that of the last search list that the new bot sent to the chat: its last message with a `title:` button. The proxy does this when it delivers the press, so the new bot must have answered the chat's earlier updates by then. Each getUpdates answer to the new bot therefore holds at most one update from each chat, and the chat's next update waits for the new bot's next call. The old bot receives the updates as Telegram would send them. Button data that the proxy cannot map, such as a title that is not in the CSV file, reaches the new bot unchanged and is marked "not mapped" in the report. The stored update never changes, and the old bot always receives the original.
+The new bot turns a page only when the button belongs to its own last search message. So, for every button press, the proxy also replaces the message ID with that of the last search list that the new bot sent to the chat: its last message with a `title:` button. The proxy does this when it delivers the press. The new bot has answered the chat's earlier updates by then, because of the rule of one update per chat. Button data that the proxy cannot map, such as a title that is not in the CSV file, reaches the new bot unchanged and is marked "not mapped" in the report. The stored update never changes, and the old bot always receives the original.
 
-The proxy records every call that either bot sends, and it links each call to the update that the call answers. It looks at the updates from the same chat in the last getUpdates answer to that bot, if that answer was at most 60 seconds earlier. Of these, it picks the earliest that has no answer yet from that bot, or the latest when each one has an answer. A call with no such update is an unprompted message, such as a reminder.
+The proxy records every call that either bot sends, and it links each call to the update that the call answers: the chat's update in the last getUpdates answer to that bot, if that answer was at most 60 seconds earlier. A call with no such update is an unprompted message, such as a reminder.
 
 On the old bot's network, the alias `api.telegram.org` also points the proxy itself to the proxy. So the Compose file gives the proxy container Telegram's real address as a fixed host entry, `TELEGRAM_API_IP`.
 
@@ -114,8 +121,7 @@ When the old bot restarts, the proxy logs "old getupdates failed (BrokenPipeErro
 ## Known limitations
 
 - When a patron presses a page button on an older search list of the old bot, the new bot pages its latest search list instead. The report does not flag this.
-- When one getUpdates answer to the old bot holds several messages from one chat and the old bot ignores one of them, such as a greeting, the report can show the old bot's answer beside the ignored message instead of the message that it answers.
-- When a patron sends a message while the old bot is still answering the previous one, the report can show both answers beside the later message.
+- When a patron sends a message before the old bot has answered the previous one, the report can show the old bot's answers beside the later message. The same happens when the proxy stores several messages from one chat at once, for example while the old bot is stopped: the old bot fetches them one after another within milliseconds, before it answers the first one.
 
 ## Removal after cutover
 
