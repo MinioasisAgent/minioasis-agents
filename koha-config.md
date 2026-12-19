@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-15
+- **Last Updated:** 2026-12-19
 
 # Koha configuration
 
@@ -66,6 +66,8 @@ All rows are in Administration, Circulation and fine rules.
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
 | System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the patron who reserved it in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023 |
+| System preference `AllowHoldsOnDamagedItems` | Allow | A reserved copy that staff mark damaged at its return is still set aside for the patron who reserved it, and staff see both facts in one panel. With the preference off, Koha ignores a damaged copy for reservations, and the reservation stays pending without a word to staff. Koha's default is Allow. | Brief 044 |
+| System preference `itemBarcodeInputFilter` | Empty | A return with "Damaged" ticked first finds the copy by its barcode exactly as typed, while Koha's return applies this filter. With a filter, the two could find different copies, or none. | Brief 044 |
 | System preference `finesMode` | Calculate and charge | Koha charges overdue fines, at night and at the return, only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Briefs 022, 037 |
 | System preference `RenewAccruingItemWhenPaid` | Don't renew | With it on, Koha renews a late book as soon as a payment settles its growing fine, which brief 021, rule 4, forbids. | Brief 037 |
 | System preference `CalculateFinesOnReturn` | Do | At the return, Koha adds the fine of the return day to the fine that the nightly job has built up. | Briefs 022, 037 |
