@@ -30,7 +30,7 @@ The API does not change, and the backend does not change.
 
 ## 4. Decisions
 
-1. **Which panels have a cross.** tundx asked on 2026-12-19 for a cross on every error. Every panel has one: red, yellow, and green. PENDING: tundx's answer on the decision card of 2026-12-19; this is the recommended answer. Reason: every panel stays until staff leave the page, whatever its colour, and one rule is easier for staff to learn. Consequence: the cross belongs in the shared panel component, so that every present and future panel has it.
+1. **Which panels have a cross.** tundx asked on 2026-12-19 for a cross on every error. tundx chose on 2026-12-19, by decision card, that every panel has one: red, yellow, and green. Reason: every panel stays until staff leave the page, whatever its colour, and one rule is easier for staff to learn. Consequence: the cross belongs in the shared panel component, so that every present and future panel has it.
 2. **Field messages have no cross.** Decided by the agent that wrote this brief. A field message disappears as soon as staff correct the field, and it tells staff why the save button is disabled. Closing it would hide the reason while the problem stays.
 3. **Where the focus goes after a close** is the coder's choice, because it changes nothing outside the frontend. It must stay on the page, for example on the control that started the action or on the page's main heading.
 4. **No keyboard shortcut.** Escape is not bound to a panel, because in a dialog Escape already closes the dialog.
