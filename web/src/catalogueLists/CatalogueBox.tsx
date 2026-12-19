@@ -201,7 +201,8 @@ function OpenList({
   } else if (view.kind === "failed") {
     after = (
       <div className="flex flex-col items-start gap-2 p-2">
-        <FailureAlert failure={view.failure} />
+        {/* "Try again" keeps the failure until the answer, so each answer is a new message (brief 040, step 5). */}
+        <FailureAlert failure={view.failure} message={view} />
         {view.canRetry && (
           <Button variant="outline" size="sm" onClick={onTryAgain}>
             Try again

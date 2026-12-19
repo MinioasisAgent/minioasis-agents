@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-15
+- **Last Updated:** 2026-12-19
 
 # State
 
@@ -9,6 +9,7 @@ This file holds only what GitHub and Git cannot show. Work in progress is the li
 
 ## Current work
 
+- Brief 040, a close button on every message panel (`docs/briefs/040-close-messages.md`), is `built` (2026-12-19) and waits for the maintainer's transfer from the branch `ready/040-close-messages`, after every earlier `ready/` branch, because it changes the message panels of every earlier page. It changes no data in Koha, so the maintainer may skip manual acceptance. A panel that stays on screen between two outcomes must pass a new `message` to the shared `Alert` (`web/src/components/ui/alert.tsx`), or it stays closed after a repeated outcome; later features that add such a panel must do the same.
 - Brief 037, nightly fines from Koha (`docs/briefs/037-nightly-fines.md`), is `built` (2026-12-15) and waits for the maintainer's transfer from the branch `ready/037-nightly-fines`, right after `ready/035-staff-wording-lists-tabs-history-order`, because it changes the fines of briefs 022, 030, and 031. It changes how a payment is written to Koha, so manual acceptance is required. Before the transfer, the maintainer moves Koha's nightly job `fines.pl` to 00:05 in the library's time zone and checks `RenewAccruingItemWhenPaid`, `CalculateFinesOnReturn`, and `MaxFine` (`koha-config.md`). The test Koha cannot make a loan late, so the nightly job, a late copy shown as "Lost", and the fixed fine after a late return have not been seen there.
 - Brief 035, staff wording, catalogue list tabs, and history filters (`docs/briefs/035-staff-wording-lists-tabs-history-order.md`), is `built` (2026-12-14) and waits for the maintainer's transfer from the branch `ready/035-staff-wording-lists-tabs-history-order`, right after `ready/034-history-and-timestamps`, because it changes the history request that brief 034 added. It changes no data in Koha, so the maintainer may skip manual acceptance. On the test Koha, the test Koha checks of patron types, renewals, reservations, and patron search fail on `master` as well, because of the test Koha's data.
 - Brief 034, the history page and timestamps (`docs/briefs/034-history-and-timestamps.md`), is `built` (2026-12-13) and waits for the maintainer's transfer from the branch `ready/034-history-and-timestamps`, after `ready/033-rename-and-remove-list-entries`. It only reads from Koha, so the maintainer may skip manual acceptance. Before the transfer, production Koha needs `CataloguingLog`, `IssueLog`, `ReturnLog`, and `RenewalLog` turned on (`koha-config.md`); the history starts on the day they are on. On the test Koha, the default circulation rule has no value for `renewalsallowed`, so one of the two checks of `RenewalTestKohaChecks` fails, on `master` as well; the maintainer sets a number there to make it pass again.
