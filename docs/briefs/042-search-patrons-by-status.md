@@ -25,7 +25,7 @@ The simple search does not change.
 
 ## 3. The API and the rules
 
-No route changes. `PatronAdvancedSearch` gains the optional field `terminated`, a boolean or `null`. `true` means "only terminated patrons". `false`, `null`, and a missing field all mean "not filled". Any other value is answered with `patrons.invalid_request`, as for a `gender` that the contract does not name. There is no new error code. The build commits this field to `contracts/minioasis.openapi.json` first, as brief 015, decision 6, describes.
+No route changes. `PatronAdvancedSearch` gains the optional field `terminated`, a boolean or `null`. `true` means "only terminated patrons". `false`, `null`, and a missing field all mean "not filled". Any other value is answered with `invalid_request`, as for a `gender` that the contract does not name. There is no new error code. The build commits this field to `contracts/minioasis.openapi.json` first, as brief 015, decision 6, describes.
 
 **Koha calls, all reads:** the calls of brief 025, with one more condition in `q` when `terminated` is `true`.
 
