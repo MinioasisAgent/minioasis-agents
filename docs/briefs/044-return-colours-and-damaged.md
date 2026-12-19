@@ -24,8 +24,8 @@ When staff return a book, the result panel shows at a glance whether the return 
    | On time, and the copy is damaged | Yellow | "Returned" | "The copy is marked damaged." |
    | Late, whether or not the copy is damaged | Red | "Returned late" | "Late by {n} day(s)." Then, if the copy is damaged, "The copy is marked damaged." |
 
-   "Late by 1 day." and "Late by 3 days." show the singular and plural. The rows of the panel and the reservation line of brief 008, step 6, do not change. A refusal and a failure keep their red panels.
-4. **A copy that was already damaged.** A copy that Koha already holds as damaged shows the yellow or red panel with "The copy is marked damaged.", whether or not staff ticked the box. Staff then know that the damage was recorded before.
+   "Late by 1 day." and "Late by 3 days." show the singular and plural. The panel's other lines (brief 008, steps 5 and 6) do not change. A refusal and a failure stay red.
+4. **A copy that was already damaged.** A copy that Koha already holds as damaged shows the yellow or red panel with "The copy is marked damaged.", whether or not staff ticked the box.
 5. **"Damaged" on a book that is not on loan.** The panel shows "Not on loan" as brief 008, step 7, describes, and the copy is not marked damaged.
 6. **A failure after "Damaged" was ticked.** The masked failure of brief 008, step 8, is followed by: "The book may have been returned and marked damaged. Look for it in Recent returns. If it is not there, tick Damaged and scan it again." Without the tick, the sentence of brief 008 stays.
 7. **Recent returns.** A row whose book was returned late has the light red background that a late book has on the patron's page (brief 024, step 3). Other rows keep the normal background. The columns do not change.
@@ -41,7 +41,7 @@ When staff return a book, the result panel shows at a glance whether the return 
 
 The build commits these shapes to `contracts/minioasis.openapi.json` first, as brief 015, decision 6, describes:
 
-- `BookToReturn` gains `damaged`, an optional boolean. A missing value means `false`.
+- `BookToReturn` gains `damaged`, an optional boolean. A missing value means `false`. Any other value that is not a boolean gives 400 `invalid_request`, as a barcode that is not a string does.
 - `BookReturn` gains `daysLate`, an integer of 0 or more, and `damaged`, a boolean.
 - `RecentReturn` gains `daysLate`, an integer of 0 or more.
 
@@ -63,7 +63,7 @@ No patron data is added to any answer, and none is logged.
 4. **No write without a loan.** With `damaged` `true`, the backend returns 404 `returns.book_not_found` and writes nothing when no item has the barcode, and returns 409 `returns.not_on_loan` and writes nothing when the item is not on loan.
 5. **No needless write.** With `damaged` `true`, the backend does not write `damaged_status` when the copy's `damaged_status` is already other than 0. `markCopyRepaired` returns 204 and writes nothing when the copy's `damaged_status` is 0.
 6. **"Repaired" on a copy on loan.** `markCopyRepaired` clears the mark whether or not the copy is on loan, because Koha lends a damaged copy as any other.
-7. **The rules of brief 008 still apply** to the check-in itself and to the translation of its answer, unchanged.
+7. **The rules of brief 008 still apply** to the check-in and to the translation of its answer. Rule 4 amends brief 008, rule 2: a ticked box on a barcode that is unknown or not on loan sends no `POST /checkins`.
 
 **Test Koha checks (`TS-013`),** each deleting or undoing what it creates:
 
@@ -81,23 +81,22 @@ Evidence marked "test Koha" is from Koha 26.11 on 2026-12-19. Source references 
 | --- | --- | --- |
 | 1. "Damaged" marks the copy in Koha with `damaged_status` 1. | Charging the patron an amount, as the old system did. | tundx's choice. Charging for damage handles money and would need its own brief (`docs/ROADMAP.md`, "charges that staff type by hand"). Test Koha: `PUT /biblios/{id}/items/{item_id}` with only `damaged_status` 1 set `damaged_date` and kept every other field; `damaged_status` 0 set `damaged_date` to `null`. The title's page already shows "Damaged" in the copy's status (brief 027), and the advanced search already finds damaged copies (brief 025). |
 | 2. The copy is marked damaged before the return. | Returning first and marking afterwards. | If the second write fails, staff must be able to repeat the action. Marking first allows that: a second scan with the box ticked skips the mark (rule 5) and returns the book. Returning first would leave no way to repeat, because a second scan answers "Not on loan". |
-| 3. A damaged copy that someone reserved is still set aside for the reader. | Keeping a damaged copy back from the reservation. | Staff see both the reservation line and "The copy is marked damaged." in the same panel and can decide. It needs Koha's preference `AllowHoldsOnDamagedItems` on, which is Koha's default (`koha-config.md`). Test Koha (preference on): a reserved copy marked damaged and then returned gave `hold_found`, `was_returned`, and `hold_auto_filled`, and the reservation became waiting. With the preference off, Koha's `CheckReserves` ignores a damaged copy (`C4/Reserves.pm`), so the reservation would stay pending without a word to staff. |
-| 4. Koha lends a damaged copy without a question, and Minioasis does not stop it. | Refusing to lend a damaged copy. | Koha's `CanBookBeIssued` (`C4/Circulation.pm`) does not check `damaged`. A copy with a small defect can still be read. Staff press "Repaired" once it is fixed. |
+| 3. A damaged copy that someone reserved is still set aside for the reader (the author's decision). | Keeping a damaged copy back from the reservation. | A repairable copy can usually still be read. It needs Koha's preference `AllowHoldsOnDamagedItems` on (`koha-config.md`). Test Koha (preference on): a reserved copy marked damaged and then returned gave `hold_found`, `was_returned`, and `hold_auto_filled`, and the reservation became waiting. With the preference off, Koha's `CheckReserves` ignores a damaged copy without a message (`C4/Reserves.pm`), and the reservation stays pending unseen. Consequence: if staff send such a copy away for repair, the reservation stays ready for pickup and the patron is told so (briefs 023 and 038), until its last day. |
+| 4. Koha lends a damaged copy without a question, and Minioasis does not stop it (the author's decision). | Refusing to lend a damaged copy. | Koha's `CanBookBeIssued` (`C4/Circulation.pm`) does not check `damaged`. A copy with a small defect can still be read. Staff press "Repaired" once it is fixed. Until then, the copy's status shows "Damaged" and never "Available" (`Koha/Item.pm`, `_status`), also in the Telegram bot. |
 | 5. Lateness compares the exact times, and counts calendar days in the library's time zone. | Counting only open days. | It is the rule that marks a loan overdue on the patron's page (brief 007, rule 8). The fine, which counts open days, is still Koha's (brief 037). |
 | 6. The colour comes from the answer's `daysLate` and `damaged`; the frontend decides nothing else. | The frontend comparing dates. | The frontend holds no library rule (`CLAUDE.md`, section 1). |
 | 7. "Repaired" asks nothing. | A question, as for "Mark lost". | Staff press it with the repaired copy in their hand, as for "Found" (brief 031, decision 3). |
-| 8. A book that is beyond repair is not marked damaged. Staff mark it lost, while it is still on loan, as brief 039 describes, and do not return it. | A second check box "Beyond repair" on "Return books". | tundx's rule of 2026-12-19: the librarian judges whether a book can be repaired, and a horribly damaged book is treated as lost. Brief 039 already marks a copy on loan lost and charges the patron, so "Return books" needs no second path. |
+| 8. A book that is beyond repair is not marked damaged. Once brief 039 is built, staff mark it lost while it is still on loan, as that brief describes, and do not return it. | A second check box "Beyond repair" on "Return books". | tundx's rule of 2026-12-19: the librarian judges whether a book can be repaired, and a horribly damaged book is treated as lost. Brief 039 (a draft) marks a copy on loan lost and charges the patron, so "Return books" needs no second path. |
 
 **Not included:** charging a patron for damage; a book beyond repair (decision 8); marking a copy damaged anywhere other than "Return books"; the kinds of damage; withdrawn copies; a list of all damaged copies (the advanced search of brief 025 finds them). The brief needs no new package.
 
 ## 5. Failure and retry
 
 - **Without the tick,** a return fails and is repeated as brief 008, part 5, describes.
-- **The read fails** (Koha fails, times out, or cannot be reached): staff see the masked failure with the sentence of step 6, and nothing changed in Koha. Staff scan again with the box ticked.
-- **The mark fails:** Koha may or may not have marked the copy damaged, and the book is still on loan. Staff see the same masked failure. The book is not in Recent returns, so staff tick the box and scan again. The second attempt marks the copy, or skips the mark if it was recorded (rule 5), and returns the book.
+- **The read or the mark fails** (Koha fails, times out, or cannot be reached): the book is still on loan, and the copy may or may not be marked damaged. Staff see the masked failure with the sentence of step 6, do not find the book in Recent returns, tick the box, and scan again. The second attempt marks the copy, or skips the mark if it was recorded (rule 5), and returns the book.
 - **The return fails after the mark:** the copy is marked damaged, and the return may or may not be recorded (brief 008, part 5). If the book is in Recent returns, nothing is left to do. If it is not, staff tick the box and scan again, which skips the mark and returns the book. If staff scan again without the tick, the book is returned and the copy stays marked damaged.
 - **Koha refuses the return** (`checkin_blocked`) after the mark: the copy stays marked damaged and on loan, and staff tell the maintainer, as brief 008 describes.
-- **"Repaired" fails:** it is one write that Koha records or does not record. The table reloads and shows the copy as Koha holds it, and staff may press the button again.
+- **"Repaired" fails:** it is one write, which staff may repeat after the table reloads.
 
 ## Acceptance
 
