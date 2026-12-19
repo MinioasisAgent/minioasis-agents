@@ -164,17 +164,19 @@ public sealed class StartupTests
     }
 
     [Theory]
-    [InlineData("staff", "staff")]
-    [InlineData("@example.org", "@example.org")]
-    [InlineData("staff@", "staff@")]
-    [InlineData("a b@example.org", "a b@example.org")]
-    [InlineData("staff@@example.org", "staff@@example.org")]
-    [InlineData("staff@example@org", "staff@example@org")]
-    [InlineData(StaffTokens.Email + ",someone", "someone")]
-    [InlineData("someone.else@ , " + StaffTokens.Email, "someone.else@")]
-    public async Task Behavior_002_14_refuses_to_start_with_a_malformed_staff_email_and_names_only_that_entry(
+    [InlineData("staff", "staff", 1)]
+    [InlineData("@example.org", "@example.org", 1)]
+    [InlineData("staff@", "staff@", 1)]
+    [InlineData("a b@example.org", "a b@example.org", 1)]
+    [InlineData("staff@@example.org", "staff@@example.org", 1)]
+    [InlineData("staff@example@org", "staff@example@org", 1)]
+    [InlineData("a@example.org;b@example.org", "a@example.org", 1)]
+    [InlineData(StaffTokens.Email + ",someone", "someone", 2)]
+    [InlineData("someone.else@ , " + StaffTokens.Email, "someone.else@", 1)]
+    public async Task Behavior_002_14_refuses_to_start_with_a_malformed_staff_email_and_names_its_position_without_its_value(
         string value,
-        string malformed)
+        string malformed,
+        int position)
     {
         await using var factory = new ApiTestHostFactory(
             settings: new Dictionary<string, string?> { ["MINIOASIS_CLOUDFLARE_ACCESS_EMAILS"] = value });
@@ -182,7 +184,11 @@ public sealed class StartupTests
         Assert.ThrowsAny<Exception>(() => factory.Server);
 
         var cause = Assert.Single(factory.Logs.Entries, entry => entry.Exception is OptionsValidationException).Exception!;
-        Assert.Contains($"MINIOASIS_CLOUDFLARE_ACCESS_EMAILS holds \"{malformed}\",", cause.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            $"Entry {position} of MINIOASIS_CLOUDFLARE_ACCESS_EMAILS is not one email address",
+            cause.Message,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(malformed, cause.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(StaffTokens.Email, cause.Message, StringComparison.Ordinal);
     }
 

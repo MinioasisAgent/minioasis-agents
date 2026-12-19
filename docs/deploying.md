@@ -202,6 +202,8 @@ A server set up before 2026-12-08 has no `MINIOASIS_IMAGE_OWNER` in its `.env`: 
 
 A server set up before brief 028 has no `MINIOASIS_TIME_ZONE` in its `.env`: add the line `MINIOASIS_TIME_ZONE=Asia/Kuala_Lumpur` once (section 6) before the first `docker compose up -d` with the new files, or every `docker compose` command stops with an error that names it. The backend also refuses to start when the value is not an IANA time zone name.
 
+A server whose `.env` still holds `MINIOASIS_CLOUDFLARE_ACCESS_EMAIL` must rename it once to `MINIOASIS_CLOUDFLARE_ACCESS_EMAILS` (section 6) before the first `docker compose up -d` with the new files, or every `docker compose` command stops with an error that names it. Several staff email addresses are separated by commas, such as `a@example.org,b@example.org`.
+
 Each CI build runs `docker build --pull`, which fetches the newest image under each base image's tag, so that the security fixes of that release line reach the next published images: the .NET SDK and the ASP.NET Core runtime 10.0 (`10.0`), Node.js 22 (`22-alpine`), and nginx 1.30 (`1.30-alpine`). A new major version of Node.js, a new minor version of .NET or nginx, and any new major version need a change to the Dockerfile. Docker on the server keeps the old images; `docker image prune` removes those that no container uses.
 
 **Read the logs.** Each service writes its log to Docker:

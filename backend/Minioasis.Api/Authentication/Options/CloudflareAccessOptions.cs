@@ -1,11 +1,8 @@
-using System.Collections.Frozen;
-
 namespace Minioasis.Api.Authentication.Options;
 
 /// <summary>
 /// The Cloudflare Access application in front of Minioasis and the staff emails, read from the three
-/// MINIOASIS_CLOUDFLARE_ACCESS_* settings (brief 002, part 3). The values are never logged, except a malformed email
-/// address, which the startup check names.
+/// MINIOASIS_CLOUDFLARE_ACCESS_* settings (brief 002, part 3). The values are never logged.
 /// </summary>
 internal sealed class CloudflareAccessOptions
 {
@@ -27,7 +24,8 @@ internal sealed class CloudflareAccessOptions
         get; set;
     }
 
-    public required FrozenSet<string> Emails
+    /// <summary>The staff emails in the order that the setting lists them, without empty entries.</summary>
+    public required IReadOnlyList<string> Emails
     {
         get; set;
     }

@@ -45,7 +45,7 @@ internal sealed class StaffAccessHandler(
         }
 
         var emails = authentication.Principal.FindAll("email").ToList();
-        if (emails.Count != 1 || !options.Value.Emails.Contains(emails[0].Value))
+        if (emails.Count != 1 || !options.Value.Emails.Contains(emails[0].Value, StringComparer.OrdinalIgnoreCase))
         {
             await RefuseAsync(context, HttpErrorDefinitions.AccessDenied);
             return;

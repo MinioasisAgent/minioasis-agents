@@ -72,7 +72,7 @@ A fetch is one request with the 10 second limit and no retry. It fails when the 
 | `MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE` | The application's audience tag, which Cloudflare shows for the Access application. |
 | `MINIOASIS_CLOUDFLARE_ACCESS_EMAILS` | One or more staff email addresses that may use Minioasis, separated by commas, such as `a@example.org,b@example.org`. Spaces around an address and an empty entry are ignored. It is set where the application runs and is never written in the repository. |
 
-If any of the three is missing, blank, or malformed, the application refuses to start and names the setting. It shows no value, except a malformed email address, which it names. The email setting is blank when it holds no address. An email address is malformed when it does not have exactly one `@` with text on both sides, or holds a space.
+If any of the three is missing, blank, or malformed, the application refuses to start and names the setting. It shows no value. For a malformed email address, it names the address's position in the list. The email setting is blank when it holds no address. An email address is malformed when it does not have exactly one `@` with text on both sides, or holds a space.
 
 **Koha operations:** none.
 
@@ -144,23 +144,23 @@ None.
 
 `[C]` marks a check against Cloudflare itself.
 
-1. A request with a valid token for the configured email gets the answer of brief 001: `GET /api/v1/items/12` returns 200.
+1. A request with a valid token for one of the configured emails gets the answer of brief 001: `GET /api/v1/items/12` returns 200.
 2. A request without `Cf-Access-Jwt-Assertion`, or with an empty one, returns 401 `unauthenticated` in the shape of part 3, with the header `WWW-Authenticate` equal to `CloudflareAccess` and nothing more. Koha is not called.
 3. Each of these tokens returns the same 401: not a JWT; signed with a key that is not published; a changed payload under the old signature; algorithm `none`; algorithm `HS256` signed with the public key as the secret; `iss` of another team; `aud` of another application, as a string and as a list; `type` `org`; no `type`; no `exp`; an `exp` more than 60 seconds ago; an `nbf` more than 60 seconds ahead.
 4. A token is accepted with `aud` as a string and as a list that holds the audience among others, with an `exp` that passed less than 60 seconds ago, and when the team domain setting ends in `/` or has upper case letters in its host while the token's `iss` has neither. With the setting `https://localhost:8443`, a token with the `iss` `https://localhost:8443` is accepted and one with `https://localhost` is refused.
 5. A valid token in the cookie `CF_Authorization` or in the `Authorization` header, without `Cf-Access-Jwt-Assertion`, returns 401.
-6. An otherwise valid token returns 403 `access_denied` when its `email` is another address, is the configured address with one more character, is empty, or is missing. Koha is not called.
-7. A token whose `email` differs from the configured one only in letter case is accepted.
+6. An otherwise valid token returns 403 `access_denied` when its `email` is another address, is a configured address with one more character, is empty, or is missing. Koha is not called.
+7. A token whose `email` differs from a configured one only in letter case is accepted.
 8. A token that fails a check of behavior 3 returns 401, not 403, whatever its `email`.
 9. An unknown path, and `POST /api/v1/items/1`, return 401 without a valid token, and brief 001's 404 and 405 with one.
 10. The keys are fetched from `<team domain>/cdn-cgi/access/certs`, with one `/` between the parts, on the first request and not at startup. A second request causes no second fetch.
 11. After the published keys change, the first request whose token is signed with the new key is accepted, without a restart, in the application as it is really configured. A token signed with the key that was withdrawn is then refused.
 12. While the keys cannot be fetched and none are held, every request returns a masked 503 with `internal_error`, with a valid token, an invalid token, and no token, and the log holds `access.keys_unavailable` with the response's `traceId`. This covers a connection failure, a status 500, a body that is not a key set, and a fetch that takes longer than 10 seconds. It also covers a key set that is empty or holds no `RS256` key. Once a fetch succeeds, a valid token is accepted. A request that is cancelled while it waits gets no 503.
 13. After a failed refresh, tokens signed with the keys already held are still accepted, and the log holds `access.keys_unavailable`.
-14. The application refuses to start, naming the setting and no value, when any of the three settings is missing or blank, or the email setting holds only commas and spaces; when the team domain is relative, is `http` (`http://example.cloudflareaccess.com`, `http://localhost:8082`), or has a path, a query, a fragment, or a user name; and, naming the setting and the malformed address only, when an email address is `staff`, `@example.org`, `staff@`, or `a b@example.org`, alone or in a list with a valid address. It starts with `https://example.cloudflareaccess.com`, with and without a trailing `/`, and with `https://localhost:8443`.
-15. No log line and no response holds a whole token, the payload part of a token, a token's `email`, or the configured email, on the accepted path and on each refused path of behaviors 2, 3, 6, and 17. No response holds the reason for a 401, in its body or in a header.
+14. The application refuses to start, naming the setting and no value, when any of the three settings is missing or blank, or the email setting holds only commas and spaces; when the team domain is relative, is `http` (`http://example.cloudflareaccess.com`, `http://localhost:8082`), or has a path, a query, a fragment, or a user name; and, naming the setting and the position of the malformed address, when an email address is `staff`, `@example.org`, `staff@`, or `a b@example.org`, alone or in a list with a valid address. It starts with `https://example.cloudflareaccess.com`, with and without a trailing `/`, and with `https://localhost:8443`.
+15. No log line and no response holds a whole token, the payload part of a token, a token's `email`, or any of the configured emails, on the accepted path and on each refused path of behaviors 2, 3, 6, and 17. No response holds the reason for a 401, in its body or in a header.
 16. A token that Cloudflare Access issued passes every check of behavior 3 against the keys fetched from Cloudflare: the answer is 403, because a service token has no email. The same token with one changed character returns 401. `[C]` The check gets its token from the test Koha's address with the service token of `TS-013`, and reads the team domain and the audience from that token. It belongs to the test Koha checks: it carries the same mark, is skipped when the variables are absent, and falls under the same rules for a merge (`docs/process.md`, sections 12 and 13).
-17. With a valid token for the configured email, a request without `X-Requested-With`, or with another value, returns 403 `request_refused`, for GET and for POST. Koha is not called.
+17. With a valid token for one of the configured emails, a request without `X-Requested-With`, or with another value, returns 403 `request_refused`, for GET and for POST. Koha is not called.
 18. Without a valid token the answer is 401, and with a wrong email it is 403 `access_denied`, whether or not `X-Requested-With` is there.
 
 ## 7. How it will be built
@@ -179,7 +179,7 @@ No other package. The tests create an RSA key in memory, answer the key fetch wi
 - `docs/process.md`, section 8: a second helper for the joint check stands in for Cloudflare Access, and adds a token it signed.
 - `docs/best-practices/external-systems.md`: its opening sentence, "Koha is the only external system today", gains Cloudflare's key address. No rule changes. The key fetch follows `EX-011`. It is shared, so it is not stopped by one caller's cancellation, which is how brief 001 already treats the Koha token.
 - `TS-013`: one sentence that lets a test Koha check read the public signing keys of the Cloudflare Access team in front of the test Koha.
-- `docs/transfer.md`, section 2: the Access application's settings. It covers the whole address with no path left out, its cookie is `HttpOnly`, it has no CORS settings, Google is the only sign-in method, and the policy admits the one email.
+- `docs/transfer.md`, section 2: the Access application's settings. It covers the whole address with no path left out, its cookie is `HttpOnly`, it has no CORS settings, Google is the only sign-in method, and the policy admits the staff emails.
 - `docs/ROADMAP.md`: the frontend foundation's contract file includes the 401, the two 403 answers, and the masked 503.
 
 The build also updates `docs/running.md` (the three settings, and how to call the API by hand) and `docs/STATE.md`.
