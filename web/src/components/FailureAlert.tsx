@@ -9,6 +9,7 @@ export function FailureAlert({
   children,
   ref,
   tabIndex,
+  message,
 }: {
   failure: Failure;
   children?: ReactNode;
@@ -16,11 +17,18 @@ export function FailureAlert({
   ref?: Ref<HTMLDivElement>;
   /** -1 lets a page focus the panel without adding it to the tab order. */
   tabIndex?: number;
+  /** What makes the failure a new message, for a page that does not draw the panel anew for each outcome (see `Alert`). */
+  message?: unknown;
 }) {
   const { title, detail, traceId } = failureText(failure);
 
   return (
-    <Alert ref={ref} tabIndex={tabIndex} variant="destructive">
+    <Alert
+      ref={ref}
+      tabIndex={tabIndex}
+      variant="destructive"
+      message={message}
+    >
       <CircleAlertIcon aria-hidden="true" />
       <AlertTitle>{title}</AlertTitle>
       {detail !== undefined && <AlertDescription>{detail}</AlertDescription>}

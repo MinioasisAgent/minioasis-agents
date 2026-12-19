@@ -7,8 +7,8 @@ Its files (standin-cert.pem, standin-key.pem) go to STANDIN_WORK_DIR, or to a ne
 temporary folder whose path it prints; never into the repository. While the file
 `no-token` exists in that folder, it adds no token, so the backend answers 401 (to try
 the sign-in rule of FE-004).
-Environment: STANDIN_AUDIENCE and STANDIN_EMAIL must equal the backend's
-MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE and MINIOASIS_CLOUDFLARE_ACCESS_EMAIL.
+Environment: STANDIN_AUDIENCE must equal the backend's MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE,
+and STANDIN_EMAIL must be one of the addresses in MINIOASIS_CLOUDFLARE_ACCESS_EMAILS.
 The backend must trust standin-cert.pem (SSL_CERT_FILE). See README.md in this folder.
 Usage: python3 -I access_standin.py"""
 import base64, datetime, json, os, ssl, sys, tempfile, threading, time, http.client

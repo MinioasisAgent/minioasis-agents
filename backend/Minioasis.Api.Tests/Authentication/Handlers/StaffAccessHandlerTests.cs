@@ -24,6 +24,8 @@ public sealed class StaffAccessHandlerTests
 {
     private const string UnauthenticatedTitle = "Sign-in required";
     private const string UnauthenticatedDetail = "Your sign-in could not be confirmed.";
+    private const string SecondEmail = "second.person@example.org";
+    private const string StaffEmails = StaffTokens.Email + "," + SecondEmail;
 
     /// <summary>
     /// The tokens of behavior 3, by name. Each test builds its token when it runs: the theory data is read in another
@@ -230,11 +232,44 @@ public sealed class StaffAccessHandlerTests
     {
         await using var factory = HostWith(
             FoundGateway(),
-            settings: new Dictionary<string, string?> { ["MINIOASIS_CLOUDFLARE_ACCESS_EMAIL"] = "Staff@Example.ORG" });
+            settings: new Dictionary<string, string?> { ["MINIOASIS_CLOUDFLARE_ACCESS_EMAILS"] = "Staff@Example.ORG" });
 
         using var response = await AccessRequest.SendAsync(factory, StaffTokens.Create());
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(StaffEmails, StaffTokens.Email)]
+    [InlineData(StaffEmails, SecondEmail)]
+    [InlineData("Staff@Example.org,Second.Person@Example.ORG", "SECOND.person@example.org")]
+    [InlineData(" staff@example.org , second.person@example.org ,", StaffTokens.Email)]
+    [InlineData(" staff@example.org , second.person@example.org ,", SecondEmail)]
+    public async Task Behavior_07_each_email_of_a_list_is_accepted_without_regard_to_letter_case(string configured, string email)
+    {
+        await using var factory = HostWith(
+            FoundGateway(),
+            settings: new Dictionary<string, string?> { ["MINIOASIS_CLOUDFLARE_ACCESS_EMAILS"] = configured });
+
+        using var response = await AccessRequest.SendAsync(factory, TokenWithEmail(email));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("other.person@example.org")]
+    [InlineData(StaffEmails)]
+    public async Task Behavior_06_an_email_that_is_not_in_the_list_returns_403_access_denied_and_koha_is_not_called(string email)
+    {
+        var gateway = FoundGateway();
+        await using var factory = HostWith(
+            gateway,
+            settings: new Dictionary<string, string?> { ["MINIOASIS_CLOUDFLARE_ACCESS_EMAILS"] = StaffEmails });
+
+        using var response = await AccessRequest.SendAsync(factory, TokenWithEmail(email));
+
+        await AssertAccessDeniedAsync(response);
+        Assert.Equal(0, gateway.Calls);
     }
 
     [Theory]
