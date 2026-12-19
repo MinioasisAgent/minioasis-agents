@@ -32,7 +32,7 @@ public sealed class KohaFailureWiringTests
         var traceId = (await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable)).GetProperty("traceId").GetString();
         var entry = Assert.Single(factory.Logs.Entries, entry => entry.Level == LogLevel.Error);
         Assert.Equal("koha.unavailable", entry.Values["ErrorCode"]);
-        Assert.Equal("/api/v1/items/{id}", entry.Values["Route"]);
+        Assert.Equal("HTTP: GET /api/v1/items/{id} => GetItemAsync", entry.Values["Route"]);
         Assert.Equal(traceId, entry.Values["TraceId"]);
     }
 

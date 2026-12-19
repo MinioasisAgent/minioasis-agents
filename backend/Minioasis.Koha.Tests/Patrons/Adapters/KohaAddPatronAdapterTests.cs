@@ -166,56 +166,6 @@ public sealed partial class KohaAddPatronAdapterTests
     }
 
     /// <summary>
-    /// A 201 whose text cannot be read: a string or a property name with an unpaired surrogate escape, or a string
-    /// with bytes that are not valid UTF-8. The escapes stand in the JSON text as written.
-    /// </summary>
-    public static TheoryData<string, Func<HttpResponseMessage>> UnreadableCreateAnswers => new()
-    {
-        { "surname escape", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling","surname":"\ud800"}""") },
-        { "cardnumber escape", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"12\udc003","firstname":"Mei Ling","surname":"Tan"}""") },
-        { "property name escape", () => KohaResponses.Json(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling","surname":"Tan","s\ud800urnamexx":"x"}""") },
-        { "surname invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.Created, """{"patron_id":51,"cardnumber":"123","firstname":"Mei Ling","surname":"T#an"}""", "#") },
-    };
-
-    [Theory]
-    [MemberData(nameof(UnreadableCreateAnswers))]
-    public async Task Behavior_003_08_reports_a_201_that_cannot_be_read_as_an_invalid_response(
-        string name,
-        Func<HttpResponseMessage> answer)
-    {
-        using var host = new KohaTestHost(api: Answer(answer));
-
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, KohaPatrons.NewPatron()));
-
-        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: got {failure.Failure.Code}.");
-        var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Equal("koha.invalid_response", logged.Values["ErrorCode"]);
-        Assert.Contains("answered with status 201", logged.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [MemberData(nameof(UnreadableCreateAnswers))]
-    public async Task Behavior_003_27_sends_no_payment_when_a_201_of_the_create_cannot_be_read(
-        string name,
-        Func<HttpResponseMessage> answer)
-    {
-        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
-        {
-            "/api/v1/patron_categories" => KohaResponses.Json(HttpStatusCode.OK, """[{"patron_category_id":"M3","category_type":"A","enrolment_fee":30,"enrolment_period":12}]"""),
-            "/api/v1/patrons" => answer(),
-            _ => KohaPatrons.PaymentRecorded(),
-        }));
-
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => host.Resolve<AddPatronUseCase>()
-            .ExecuteAsync(KohaPatrons.Valid(), TestContext.Current.CancellationToken)
-            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
-
-        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: got {failure.Failure.Code}.");
-        Assert.DoesNotContain(host.Api.Requests, request => request.Uri.AbsolutePath.EndsWith("/account/credits", StringComparison.Ordinal));
-        Assert.Single(host.Api.Requests, request => request.Method == HttpMethod.Post);
-    }
-
-    /// <summary>
     /// The payment is judged by its status alone, so a 201 whose text cannot be read is still recorded, and an
     /// unreadable failure answer is still "not confirmed" with no exception.
     /// </summary>

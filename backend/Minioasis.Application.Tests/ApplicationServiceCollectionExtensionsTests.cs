@@ -193,7 +193,6 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(DeferralCleanup))]
     [InlineData(typeof(DeferralChargeReader))]
     [InlineData(typeof(MembershipReader))]
-    [InlineData(typeof(BookedTypeSwitch))]
     public void Registers_each_step_that_use_cases_share_per_request(Type step)
     {
         var services = new ServiceCollection().AddApplication();

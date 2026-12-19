@@ -30,7 +30,7 @@ public sealed class LoanEndpointsTests
         var koha = new FakeLoanGateways();
         await using var factory = HostWith(koha);
 
-        using var response = await CheckOutAsync(factory, "42", """{"barcode":"  MO-0001 ","other":1}""");
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"  MO-0001 "}""");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);

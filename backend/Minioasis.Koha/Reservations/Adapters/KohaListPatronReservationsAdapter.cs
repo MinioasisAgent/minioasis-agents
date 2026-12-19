@@ -44,7 +44,7 @@ internal sealed class KohaListPatronReservationsAdapter(
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
         if (status == 200)
         {
-            return ReadHolds(answer) ?? throw KohaFailures.InvalidAnswer(logger, Operation, status);
+            return KohaHoldJson.ReadHolds(answer) ?? throw KohaFailures.InvalidAnswer(logger, Operation, status);
         }
 
         if (status == 404 && KohaLoanJson.IsNotFound(answer))
@@ -53,27 +53,5 @@ internal sealed class KohaListPatronReservationsAdapter(
         }
 
         throw KohaFailures.Status(logger, Operation, status);
-    }
-
-    /// <summary>A JSON array of holds that <see cref="KohaHoldJson.ReadHold"/> can read; anything else is <c>null</c>.</summary>
-    private static List<StoredReservation>? ReadHolds(JsonDocument? answer)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } holds)
-        {
-            return null;
-        }
-
-        var reservations = new List<StoredReservation>();
-        foreach (var hold in holds.EnumerateArray())
-        {
-            if (KohaHoldJson.ReadHold(hold) is not { } reservation)
-            {
-                return null;
-            }
-
-            reservations.Add(reservation);
-        }
-
-        return reservations;
     }
 }

@@ -60,10 +60,15 @@ public static class KohaServiceCollectionExtensions
         services.AddTransient<KohaBearerHandler>();
         services.AddTransient<KohaCharsetCorrectionHandler>();
 
+        // The Basic credentials are Base64 of "identifier:secret" in UTF-8, as curl builds them (brief 001, part 4).
         services.AddHttpClient(KohaClientNames.OAuth)
             .ConfigureHttpClient((provider, client) =>
-                client.DefaultRequestHeaders.Authorization = BasicCredentials(
-                    provider.GetRequiredService<IOptions<KohaOptions>>().Value))
+            {
+                var options = provider.GetRequiredService<IOptions<KohaOptions>>().Value;
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                    "Basic",
+                    Convert.ToBase64String(Encoding.UTF8.GetBytes($"{options.ClientId}:{options.ClientSecret}")));
+            })
             .ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler)
             .AddHttpMessageHandler<KohaDeadlineHandler>()
             .AddHttpMessageHandler<KohaCharsetCorrectionHandler>();
@@ -128,10 +133,4 @@ public static class KohaServiceCollectionExtensions
     /// Redirects are not followed: a redirect means that the base URL is wrong, and following it would hide that.
     /// </summary>
     private static SocketsHttpHandler CreatePrimaryHandler() => new() { AllowAutoRedirect = false };
-
-    /// <summary>
-    /// Base64 of <c>identifier:secret</c> in UTF-8, as curl builds it (brief 001, part 4).
-    /// </summary>
-    private static AuthenticationHeaderValue BasicCredentials(KohaOptions options) =>
-        new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{options.ClientId}:{options.ClientSecret}")));
 }

@@ -1,5 +1,4 @@
 using Minioasis.Application.Titles.Models;
-using Minioasis.Koha.Shared.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -135,7 +134,17 @@ internal static class KohaMarcTitleRecord
                     SetLanguages(fields, place, title.LanguageIds);
                     continue;
                 case TagsTag:
-                    SetTags(fields, place, title.TagIds);
+                    // Every 690 field is removed, and one is added for each tag, in order (brief 032, rule 4).
+                    foreach (var wrapper in fields.OfType<JsonObject>().Where(wrapper => wrapper.ContainsKey(place.Tag)).ToList())
+                    {
+                        fields.Remove(wrapper);
+                    }
+
+                    foreach (var tagId in title.TagIds)
+                    {
+                        InsertField(fields, place, [('a', tagId)]);
+                    }
+
                     continue;
             }
 
@@ -158,7 +167,7 @@ internal static class KohaMarcTitleRecord
     public static StoredTitle? Read(JsonElement record)
     {
         if (record.ValueKind != JsonValueKind.Object
-            || !ReadableJson.Properties(record).TryGetValue("fields", out var fields)
+            || !record.TryGetProperty("fields", out var fields)
             || fields.ValueKind != JsonValueKind.Array)
         {
             return null;
@@ -172,19 +181,19 @@ internal static class KohaMarcTitleRecord
                 return null;
             }
 
-            foreach (var (tag, content) in ReadableJson.Properties(field))
+            foreach (var property in field.EnumerateObject())
             {
-                if (!Places.Any(place => place.Tag == tag))
+                if (!Places.Any(place => place.Tag == property.Name))
                 {
                     continue;
                 }
 
-                if (ReadSubfields(content) is not { } subfields)
+                if (ReadSubfields(property.Value) is not { } subfields)
                 {
                     return null;
                 }
 
-                found.Add((tag, subfields));
+                found.Add((property.Name, subfields));
             }
         }
 
@@ -232,7 +241,7 @@ internal static class KohaMarcTitleRecord
     private static List<(string Code, string Text)>? ReadSubfields(JsonElement content)
     {
         if (content.ValueKind != JsonValueKind.Object
-            || !ReadableJson.Properties(content).TryGetValue("subfields", out var subfields)
+            || !content.TryGetProperty("subfields", out var subfields)
             || subfields.ValueKind != JsonValueKind.Array)
         {
             return null;
@@ -246,14 +255,14 @@ internal static class KohaMarcTitleRecord
                 return null;
             }
 
-            foreach (var (code, value) in ReadableJson.Properties(subfield))
+            foreach (var property in subfield.EnumerateObject())
             {
-                if (ReadableJson.Text(value) is not { } text)
+                if (property.Value.ValueKind != JsonValueKind.String)
                 {
                     return null;
                 }
 
-                read.Add((code, text));
+                read.Add((property.Name, property.Value.GetString()!));
             }
         }
 
@@ -369,23 +378,6 @@ internal static class KohaMarcTitleRecord
         if (subfields.Count == 0 && fields.OfType<JsonObject>().FirstOrDefault(wrapper => ReferenceEquals(wrapper[place.Tag], holder)) is { } emptied)
         {
             fields.Remove(emptied);
-        }
-    }
-
-    /// <summary>
-    /// Removes every <c>690</c> field and adds one for each tag, in order, placed in the order of the tags (brief 032,
-    /// rule 4).
-    /// </summary>
-    private static void SetTags(JsonArray fields, FieldPlace place, IReadOnlyList<string> tagIds)
-    {
-        foreach (var wrapper in fields.OfType<JsonObject>().Where(wrapper => wrapper.ContainsKey(place.Tag)).ToList())
-        {
-            fields.Remove(wrapper);
-        }
-
-        foreach (var tagId in tagIds)
-        {
-            InsertField(fields, place, [('a', tagId)]);
         }
     }
 

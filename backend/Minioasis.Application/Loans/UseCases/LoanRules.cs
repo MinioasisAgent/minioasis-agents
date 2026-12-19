@@ -23,7 +23,9 @@ internal static class LoanRules
             loan.Barcode,
             loan.Title,
             loan.CheckedOutAt,
-            CalendarDate(loan.DueAt),
+            // Rule 7: the calendar date at the due date-time's own offset from UTC, which is Koha's time zone,
+            // without conversion.
+            DateOnly.FromDateTime(loan.DueAt.DateTime),
             IsOverdue(loan, now),
             loan.Renewals,
             lost);
@@ -44,10 +46,4 @@ internal static class LoanRules
         loans
             .OrderByDescending(loan => loan.CheckedOutAt)
             .ThenBy(loan => loan.ItemId.Value);
-
-    /// <summary>
-    /// The calendar date of a date-time at its own offset from UTC, which is Koha's time zone, without conversion
-    /// (rule 7).
-    /// </summary>
-    private static DateOnly CalendarDate(DateTimeOffset dateTime) => DateOnly.FromDateTime(dateTime.DateTime);
 }

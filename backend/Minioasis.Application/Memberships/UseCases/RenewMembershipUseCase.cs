@@ -72,9 +72,15 @@ public sealed class RenewMembershipUseCase(
         }
 
         var typeChangesOn = term.TypeChangesOn(newType.Code);
+
+        // A booking is written only for a membership that does not restart, a type that is not the current one, and when
+        // none is stored.
+        var needsBooking = !term.Restarts
+            && term.Membership.Booking is null
+            && !string.Equals(newType.Code, term.Membership.CategoryCode, StringComparison.Ordinal);
         var plan = new RenewalPlan(
             fee,
-            term.NeedsBooking(newType.Code) ? new BookedType(newType.Code, term.Start) : null,
+            needsBooking ? new BookedType(newType.Code, term.Start) : null,
             new MembershipUpdate(term.Restarts ? newType.Code : membership.CategoryCode, newMembership.ExpiryDate, term.Today),
             term.Restarts || typeChangesOn is null ? null : new BookedType(newType.Code, typeChangesOn.Value));
         return await WriteAsync(patronId, membership, plan, cancellationToken);

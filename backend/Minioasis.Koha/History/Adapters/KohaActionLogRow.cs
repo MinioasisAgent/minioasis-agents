@@ -1,14 +1,12 @@
 using Minioasis.Application.History.Models;
 using Minioasis.Koha.Loans.Adapters;
-using Minioasis.Koha.Shared.Json;
 using System.Globalization;
 using System.Text.Json;
 
 namespace Minioasis.Koha.History.Adapters;
 
 /// <summary>
-/// Reads one row of Koha's log, <c>action_logs</c>, as an event (brief 034, part 3, "Which log rows are events"). Every
-/// read goes through <see cref="ReadableJson"/>, so no read throws.
+/// Reads one row of Koha's log, <c>action_logs</c>, as an event (brief 034, part 3, "Which log rows are events").
 /// </summary>
 /// <remarks>
 /// The shapes are those of the test Koha (26.11, 2026-12-13): a row's <c>timestamp</c> is RFC 3339 with Koha's offset,
@@ -28,22 +26,16 @@ internal static class KohaActionLogRow
     /// </summary>
     public static LoggedEvent? Read(JsonElement row)
     {
-        if (row.ValueKind != JsonValueKind.Object)
+        if (row.ValueKind != JsonValueKind.Object || KohaLoanJson.DateTime(row, "timestamp") is not { } at)
         {
             return null;
         }
 
-        var properties = ReadableJson.Properties(row);
-        if (KohaLoanJson.DateTime(properties, "timestamp") is not { } at)
-        {
-            return null;
-        }
-
-        var module = ReadableJson.Text(properties, "module")?.ToUpperInvariant();
-        var action = ReadableJson.Text(properties, "action")?.ToUpperInvariant();
-        var info = ReadableJson.Text(properties, "info") ?? string.Empty;
-        var number = properties.TryGetValue("object", out var target) ? PositiveNumber(target) : null;
-        var diff = ReadableJson.Text(properties, "diff");
+        var module = Text(row, "module")?.ToUpperInvariant();
+        var action = Text(row, "action")?.ToUpperInvariant();
+        var info = Text(row, "info") ?? string.Empty;
+        var number = row.TryGetProperty("object", out var target) ? PositiveNumber(target) : null;
+        var diff = Text(row, "diff");
         return (module, action) switch
         {
             ("CIRCULATION", "ISSUE") => new LoggedEvent(at, HistoryEventKind.CheckedOut, CopyNumber: CirculationCopy(info), PatronNumber: number),
@@ -74,7 +66,7 @@ internal static class KohaActionLogRow
         }
 
         return WithObject(info, root =>
-            ReadableJson.Properties(root).TryGetValue("itemnumber", out var item) ? PositiveNumber(item) : null);
+            root.TryGetProperty("itemnumber", out var item) ? PositiveNumber(item) : null);
     }
 
     /// <summary>
@@ -82,7 +74,7 @@ internal static class KohaActionLogRow
     /// </summary>
     private static LoggedEvent RemovedCopy(DateTimeOffset at, int? copyNumber, string? diff)
     {
-        var barcode = Removed(diff, "barcode") is { } value ? ReadableJson.Text(value) : null;
+        var barcode = Removed(diff, "barcode") is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
         var titleNumber = Removed(diff, "biblionumber") is { } title ? PositiveNumber(title) : null;
         return new LoggedEvent(
             at,
@@ -99,7 +91,7 @@ internal static class KohaActionLogRow
     private static string? RemovedTitle(string? diff)
     {
         if (Removed(diff, "_marc") is not { ValueKind: JsonValueKind.Object } record
-            || !ReadableJson.Properties(record).TryGetValue("fields", out var fields)
+            || !record.TryGetProperty("fields", out var fields)
             || fields.ValueKind != JsonValueKind.Array)
         {
             return null;
@@ -108,13 +100,13 @@ internal static class KohaActionLogRow
         foreach (var field in fields.EnumerateArray())
         {
             if (field.ValueKind != JsonValueKind.Object
-                || !ReadableJson.Properties(field).TryGetValue("245", out var content))
+                || !field.TryGetProperty("245", out var content))
             {
                 continue;
             }
 
             if (content.ValueKind != JsonValueKind.Object
-                || !ReadableJson.Properties(content).TryGetValue("subfields", out var subfields)
+                || !content.TryGetProperty("subfields", out var subfields)
                 || subfields.ValueKind != JsonValueKind.Array)
             {
                 return null;
@@ -122,7 +114,7 @@ internal static class KohaActionLogRow
 
             return subfields.EnumerateArray()
                 .Where(subfield => subfield.ValueKind == JsonValueKind.Object)
-                .Select(subfield => ReadableJson.Text(ReadableJson.Properties(subfield), "a"))
+                .Select(subfield => Text(subfield, "a"))
                 .FirstOrDefault(text => text is not null) is { Length: > 0 } title
                 ? title
                 : null;
@@ -139,7 +131,7 @@ internal static class KohaActionLogRow
     {
         var lost = WithObject(diff, root =>
             Change(root, "itemlost") is { } change
-            && ReadableJson.Properties(change).TryGetValue("N", out var value)
+            && change.TryGetProperty("N", out var value)
                 ? WholeNumber(value)
                 : null);
         return lost switch
@@ -153,15 +145,15 @@ internal static class KohaActionLogRow
     /// <summary>The value <c>R</c> of the removed column <paramref name="name"/> in a <c>diff</c>, cloned, or <c>null</c>.</summary>
     private static JsonElement? Removed(string? diff, string name) =>
         WithObject<JsonElement?>(diff, root =>
-            Change(root, name) is { } change && ReadableJson.Properties(change).TryGetValue("R", out var value)
+            Change(root, name) is { } change && change.TryGetProperty("R", out var value)
                 ? value.Clone()
                 : null);
 
     /// <summary>The change of the column <paramref name="name"/> under <c>D</c> of a <c>diff</c>, or <c>null</c>.</summary>
     private static JsonElement? Change(JsonElement root, string name) =>
-        ReadableJson.Properties(root).TryGetValue("D", out var changes)
+        root.TryGetProperty("D", out var changes)
         && changes.ValueKind == JsonValueKind.Object
-        && ReadableJson.Properties(changes).TryGetValue(name, out var change)
+        && changes.TryGetProperty(name, out var change)
         && change.ValueKind == JsonValueKind.Object
             ? change
             : null;
@@ -192,9 +184,12 @@ internal static class KohaActionLogRow
     private static int? WholeNumber(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Number when value.TryGetInt32(out var number) && number >= 0 => number,
-        JsonValueKind.String when int.TryParse(ReadableJson.Text(value), NumberStyles.None, CultureInfo.InvariantCulture, out var number) => number,
+        JsonValueKind.String when int.TryParse(value.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) => number,
         _ => null,
     };
 
     private static int? PositiveNumber(JsonElement value) => WholeNumber(value) is > 0 and var number ? number : null;
+
+    private static string? Text(JsonElement json, string name) =>
+        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
