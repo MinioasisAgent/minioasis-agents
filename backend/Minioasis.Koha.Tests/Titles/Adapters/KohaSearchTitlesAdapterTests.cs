@@ -38,7 +38,7 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
-    public async Task Rule_1_every_word_must_be_in_the_title_the_author_or_the_isbn_without_its_hyphens()
+    public async Task Rule_1_and_brief_041_rule_1_every_word_must_be_in_the_title_the_author_the_isbn_without_its_hyphens_or_a_barcode_as_typed()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
 
@@ -50,8 +50,12 @@ public sealed class KohaSearchTitlesAdapterTests
             JsonNode.DeepEquals(
                 JsonNode.Parse("""
                     { "-and": [
-                      { "-or": [ { "title": { "-like": "%Prince%" } }, { "author": { "-like": "%Prince%" } }, { "isbn": { "-like": "%Prince%" } } ] },
-                      { "-or": [ { "title": { "-like": "%978-0-15%" } }, { "author": { "-like": "%978-0-15%" } }, { "isbn": { "-like": "%978015%" } } ] }
+                      { "-or": [
+                        { "title": { "-like": "%Prince%" } }, { "author": { "-like": "%Prince%" } },
+                        { "isbn": { "-like": "%Prince%" } }, { "items.external_id": { "-like": "%Prince%" } } ] },
+                      { "-or": [
+                        { "title": { "-like": "%978-0-15%" } }, { "author": { "-like": "%978-0-15%" } },
+                        { "isbn": { "-like": "%978015%" } }, { "items.external_id": { "-like": "%978-0-15%" } } ] }
                     ] }
                     """),
                 JsonNode.Parse(query["q"])),
@@ -68,6 +72,62 @@ public sealed class KohaSearchTitlesAdapterTests
         var word = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!["-and"]![0]!["-or"]!;
         Assert.Equal(@"%5\%\_\\%", word[0]!["title"]!["-like"]!.GetValue<string>());
         Assert.Equal(@"%5\%\_\\%", word[2]!["isbn"]!["-like"]!.GetValue<string>());
+        Assert.Equal(@"%5\%\_\\%", word[3]!["items.external_id"]!["-like"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Brief_041_rule_2_with_text_reads_the_titles_of_the_page_again_by_number_with_every_copy()
+    {
+        const string Matching = """
+            [ {"biblio_id":352,"items":[{"item_id":8,"external_id":"B2"}]},
+              {"biblio_id":90,"items":[]} ]
+            """;
+        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(
+            request.RequestUri!.Query.Contains("-in", StringComparison.Ordinal)
+                ? KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)
+                : KohaResponses.Json(HttpStatusCode.OK, Matching)));
+
+        var result = await SearchAsync(host, "b2", Page(3, 2));
+
+        Assert.Equal([352, 90], result.Select(title => title.Id.Value));
+        Assert.Equal([2, 0], result.Select(title => title.Copies.Count));
+        Assert.Equal(2, host.Api.Requests.Count);
+        var first = Query(host.Api.Requests[0].Uri);
+        Assert.Equal(("3", "2"), (first["_page"], first["_per_page"]));
+        Assert.Contains("items.external_id", first["q"], StringComparison.Ordinal);
+        var second = Query(host.Api.Requests[1].Uri);
+        Assert.Equal(("1", "2", "-biblio_id"), (second["_page"], second["_per_page"], second["_order_by"]));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "biblio_id": { "-in": [352, 90] } }"""), JsonNode.Parse(second["q"])), second["q"]);
+        Assert.Equal(["items"], host.Api.Requests[1].Headers.GetValues("x-koha-embed"));
+    }
+
+    [Fact]
+    public async Task Brief_041_rule_2_reads_once_when_the_text_is_empty()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
+
+        var result = await SearchAsync(host, "   ", Page(1, 2));
+
+        Assert.Equal([352, 90], result.Select(title => title.Id.Value));
+        Assert.DoesNotContain("q", Query(Assert.Single(host.Api.Requests).Uri).Keys);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Brief_041_rule_2_a_failure_of_either_read_is_the_failure(int failingRead)
+    {
+        var reads = 0;
+        using var host = new KohaTestHost(api: (_, _) => Task.FromResult(
+            Interlocked.Increment(ref reads) == failingRead
+                ? KohaResponses.Json(HttpStatusCode.ServiceUnavailable, "{}")
+                : KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":352,"items":[]}]""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => SearchAsync(host, "MOT0012", Page(1, 20)));
+
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
+        Assert.Equal(failingRead, host.Api.Requests.Count);
+        Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
     }
 
     [Fact]
