@@ -1597,7 +1597,7 @@ export interface components {
         };
         /** @description A title search for one page (brief 010, part 3; brief 025 adds advanced). */
         TitleSearch: {
-            /** @description What staff typed: words of a title, an author, or an ISBN. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
+            /** @description What staff typed: words of a title, an author, an ISBN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
             text: string;
             /** @description The page number, counted from 1. */
             page: number;

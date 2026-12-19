@@ -64,6 +64,7 @@ The maintainer orders these. None is approved.
 - **Part payments** (deferred from brief 022). The maintainer chose on 2026-12-11 that staff take only the whole amount owed.
 - **Stable identification of member data.** The maintainer decided on 2026-12-09 that Minioasis identifies every piece of data that belongs to a member by Koha's patron number, and never by the member's IC. This includes the member's portrait, which `Minioasis.Files` stores. The reason is that the IC is personal data that staff can change (brief 009, edit a member), so it must not name anything that is stored. The consequence is that a change of IC never requires renaming a stored file or updating a reference in another system.
 - **Remove a patron's portrait when the patron is deleted** (deferred from brief 018). A portrait is personal data, and it stays in the storage when Koha deletes its patron. Minioasis cannot delete a patron yet, so this is planned with that feature.
+- **A second scan replaces the first in the titles search** (noted in the check of brief 041). After a scan, the search field keeps the barcode, so a second scan is added to it and finds nothing until staff empty the field. The field could select its text after each search, so that the next scan replaces it.
 - **A health endpoint,** for container and infrastructure monitoring.
 - **Item lookup by barcode,** and item status, availability, and location. Deferred from brief 001.
 - **Circulation and catalogue workflows,** for example reservations (holds).
