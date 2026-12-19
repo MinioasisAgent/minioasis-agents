@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-11-23
+- **Last Updated:** 2026-12-18
 
 # 001 — Get item
 
@@ -53,7 +53,7 @@ Every error is Problem Details (`ER-005`): content type `application/problem+jso
 | 200 with `item_id` and `biblio_id` both positive | Found | 200 |
 | 404 whose JSON body has `error_code` equal to `not_found` | Not found | 404 |
 | A token cannot be obtained, for any reason of `EX-013`; 401 again after the one retry; 403 | Authentication failed | 500 |
-| 429; any 5xx; a connection failure; a response that is cut off; the deadline expires while the item is requested | Unavailable | 503 |
+| 429; any 5xx; a connection failure; a response that is cut off; the deadline expires while the item is requested or while the request waits for the token | Unavailable | 503 |
 | Any 3xx. Redirects are not followed. | Invalid response | 502 |
 | Any other status, including a 404 without that `error_code`; a 200 whose body cannot be read; a 200 without a positive `item_id` and `biblio_id` | Invalid response | 502 |
 
@@ -78,7 +78,7 @@ If any of the three is missing, blank, or malformed, the application refuses to 
 
 - **Who may call it: anyone who can reach the API.** Staff sign-in does not exist yet, and this brief sets no listening address. The maintainer's design is that the API listens on localhost only and validates the Cloudflare Access token that the user interface forwards; that is the next brief (part 5).
 - No patron data is read, returned, or logged.
-- The log may hold the trace identifier, internal error codes, HTTP status codes, the `error` word of a Koha token response (`access_denied` for a wrong secret and `unauthorized_client` for an unknown client identifier, on the test Koha, 26.05), logged only when it is at most 64 characters, and the Koha client identifier. It never holds the client secret, an access token, or an `Authorization` header (`ER-008`).
+- The log may hold the trace identifier, internal error codes, HTTP status codes, the `error` word of a Koha token response (`access_denied` for a wrong secret and `unauthorized_client` for an unknown client identifier, on the test Koha, 26.05), and the Koha client identifier. It never holds the client secret, an access token, or an `Authorization` header (`ER-008`).
 
 ## 4. Decisions
 
@@ -156,7 +156,7 @@ None.
 9. A token response is rejected unless the token is not blank, `expires_in` is positive, and `token_type` is `Bearer` in any letter case.
 10. A token is reused until 60 seconds before it expires, and a new one is requested after that.
 11. Callers that need a token at the same moment share one token request. When one of them cancels, the others still get the token. The shared request is itself bounded by the deadline of behavior 16.
-12. Each failure to get a token is an authentication failure: status 403 with `access_denied` `[K]`, status 500, a connection failure, a timeout, an unreadable body, a response that behavior 9 rejects, the deadline expiring while the token is requested.
+12. Each failure of the token request is an authentication failure: status 403 with `access_denied` `[K]`, status 500, a connection failure, a timeout, an unreadable body, a response that behavior 9 rejects. When the deadline of behavior 16 expires while the item request waits for the token, the outcome is Unavailable, as for every other expired deadline.
 13. The token request does not pass through the handler that attaches tokens, and it is never retried.
 14. After a 401 on a GET, the cached token is discarded, a new one is requested, and the request is sent once more. A second 401 is returned. `[K]`
 15. A request other than GET is never sent again after a 401.
