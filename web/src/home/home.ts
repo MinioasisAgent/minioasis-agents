@@ -142,10 +142,10 @@ export function seeAllText(total: number): string {
 }
 
 /**
- * The text that "Find a patron" or "Find a title" hands to its list, or
- * `undefined` when the field is empty or holds only white space, which opens
- * nothing (part 3, rule 3). The text goes as staff typed it, as it would in
- * the list's own field.
+ * The text that "Find a title" hands to its list, or `undefined` when the
+ * field is empty or holds only white space, which opens nothing (part 3,
+ * rule 3). The text goes as staff typed it, as it would in the list's own
+ * field. "Find a patron" searches by card number instead (brief 047).
  */
 export function findText(text: string): string | undefined {
   return text.trim() === "" ? undefined : text;
