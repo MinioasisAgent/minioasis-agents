@@ -100,7 +100,7 @@ services:
   # SERVICE_KEY and ANON_KEY stay unset, because an invalid SERVICE_KEY makes
   # every S3 request fail with 403.
   storage:
-    image: supabase/storage-api:v1.106.0
+    image: supabase/storage-api:v1.106.7
     networks:
       - storage
     ports:

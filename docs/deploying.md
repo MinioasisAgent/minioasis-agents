@@ -13,7 +13,7 @@ How the maintainer deploys Minioasis on a server with Docker Compose. The same f
 | --- | --- | --- | --- |
 | `backend` | Minioasis.Api on the ASP.NET Core 10 runtime, run as the image's non-root user `app` | `127.0.0.1:5000` | `backend/Dockerfile` |
 | `web` | nginx 1.30, which serves the frontend's built files and passes `/api/` to the backend (`FE-004`) | `127.0.0.1:8090` | `web/Dockerfile`, with `web/nginx/minioasis.conf` |
-| `storage` | Supabase's storage service, `supabase/storage-api:v1.106.0`, alone, without the rest of Supabase. It keeps the files in the volume `storage-files`. | `127.0.0.1:5100`, which Docker publishes from the container's port 5000 | Not built: the image is pulled from Docker Hub |
+| `storage` | Supabase's storage service, `supabase/storage-api:v1.106.7`, alone, without the rest of Supabase. It keeps the files in the volume `storage-files`. | `127.0.0.1:5100`, which Docker publishes from the container's port 5000 | Not built: the image is pulled from Docker Hub |
 | `storage-db` | Postgres 17, `postgres:17`, the storage's own database, which maps the stored objects to the file names on disk. It keeps its data in the volume `storage-db-data`. | No port outside its Docker network | Not built: the image is pulled from Docker Hub |
 
 Koha runs on the same machine, outside Docker. Cloudflare Tunnel, which already runs on the machine, passes each request for the deployment's web address to nginx, after Cloudflare Access has signed the staff member in.
