@@ -10454,6 +10454,13 @@
               ],
               "format": "date",
               "description": "The last expiry date that matches, included. Not before expiryDateFrom."
+            },
+            "terminated": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "true matches only the terminated patrons, which have the attribute TERMINATED (brief 042). false, null, and a missing value are not filled: the search then finds patrons of every status."
             }
           }
         },

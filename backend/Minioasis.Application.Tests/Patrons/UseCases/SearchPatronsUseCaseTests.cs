@@ -221,6 +221,21 @@ public sealed class SearchPatronsUseCaseTests
         Assert.Equal(PatronOrder.NewestFirst, search.LastOrder);
     }
 
+    [Fact]
+    public async Task Brief_042_rule_2_a_search_with_only_terminated_goes_to_koha_as_an_advanced_search_by_name()
+    {
+        var search = new FakeSearchPatronsGateway(new ListedPage<FoundPatron>(0, []));
+
+        var result = await new SearchPatronsUseCase(new FakeListPatronCategoriesGateway(Categories), search).ExecuteAsync(
+            new SearchPatronsRequest("", 1, 20, new PatronAdvancedSearchRequest { Terminated = true }),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(search.LastSearch);
+        Assert.True(search.LastAdvancedSearch!.Terminated);
+        Assert.Equal(PatronOrder.ByName, search.LastOrder);
+    }
+
     [Theory]
     [InlineData("A12")]
     [InlineData("000")]

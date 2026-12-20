@@ -1427,6 +1427,8 @@ export interface components {
              * @description The last expiry date that matches, included. Not before expiryDateFrom.
              */
             expiryDateTo?: string | null;
+            /** @description true matches only the terminated patrons, which have the attribute TERMINATED (brief 042). false, null, and a missing value are not filled: the search then finds patrons of every status. */
+            terminated?: boolean | null;
         };
         /** @description One page of the result of a patron search (briefs 006 and 016, part 3). */
         PatronSearchResult: {
