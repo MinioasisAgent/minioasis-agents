@@ -143,7 +143,8 @@ export type TitleFieldChange = <Field extends TitleField>(
 ) => void;
 
 /**
- * The fields of the title, in the order of brief 032, part 2, step 1. While
+ * The fields of the title, in the order of brief 032, part 2, step 1, with
+ * ISSN after ISBN and its tick box (brief 048, part 2, step 1). While
  * the form waits for an answer, every field keeps its normal look: a text
  * field and a box are read-only, and a change of a list or of the tick box
  * is ignored by `onChange` (FE-007). Publisher, Series, and Tags are chosen
@@ -175,7 +176,7 @@ export function TitleFields({
   const { controlId, marks, fieldBox } = kit;
 
   const textField = (
-    field: "title" | "classMark" | "author" | "subject",
+    field: "title" | "issn" | "classMark" | "author" | "subject",
     label: string,
     required = false,
     className = "",
@@ -295,6 +296,8 @@ export function TitleFields({
         </>,
         "col-span-2",
       )}
+      {/* The tick box does not affect the ISSN (brief 048, part 2, step 1). */}
+      {textField("issn", titleFieldLabels.issn)}
       {textField("classMark", titleFieldLabels.classMark)}
       {textField("author", titleFieldLabels.author)}
       {fieldBox(

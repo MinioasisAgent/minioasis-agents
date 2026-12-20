@@ -44,7 +44,11 @@ describe("the request (brief 025, part 3)", () => {
     expect(
       titleSearchRequest({
         text: "",
-        form: { dateAddedFrom: "2026-01-01", copyStatus: "" },
+        form: {
+          dateAddedFrom: "2026-01-01",
+          issn: "0376-4583",
+          copyStatus: "",
+        },
         page: 1,
         pageSize: 50,
       }),
@@ -52,7 +56,8 @@ describe("the request (brief 025, part 3)", () => {
       text: "",
       page: 1,
       pageSize: 50,
-      advanced: { dateAddedFrom: "2026-01-01" },
+      // Brief 048, part 2, step 5: the ISSN box is sent as advanced.issn.
+      advanced: { dateAddedFrom: "2026-01-01", issn: "0376-4583" },
     });
   });
 
@@ -114,6 +119,8 @@ describe("the boxes (step 6)", () => {
       "Title",
       "Author",
       "ISBN",
+      // Brief 048, part 2, step 5.
+      "ISSN",
       "Publisher",
       // Brief 032, part 2, step 8.
       "Series",

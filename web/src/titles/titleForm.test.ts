@@ -12,6 +12,7 @@ import {
   emptyTitleForm,
   isbnMessage,
   isbnRequiredMessage,
+  issnMessage,
   comparableTitleValues,
   newCopyRequest,
   newTitleRequest,
@@ -92,6 +93,38 @@ test("the ISBN is required unless the book has none, and then it is not checked 
   );
   expect(titleFormProblems({ ...valid, isbn: "", noIsbn: true })).toEqual({});
   expect(titleFormProblems({ ...valid, isbn: "12", noIsbn: true })).toEqual({});
+});
+
+test.each(["", "   ", "0376-4583", "03764583", " 0317 847x ", "2049-363X"])(
+  "the ISSN %j is accepted (brief 048, rule 1)",
+  (issn) => {
+    expect(titleFormProblems({ ...valid, issn })).toEqual({});
+  },
+);
+
+test.each([
+  "0376-458",
+  "0376-45831",
+  "X376-4583",
+  "0376-458Y",
+  "0376_4583",
+  "-",
+])("the ISSN %j is refused (brief 048, rule 1)", (issn) => {
+  expect(titleFormProblems({ ...valid, issn })).toEqual({
+    issn: issnMessage,
+  });
+});
+
+test("the ISSN is checked whether or not 'This book has no ISBN' is ticked (brief 048, part 2, steps 1 and 2)", () => {
+  expect(issnMessage).toBe(
+    "Type the ISSN as 8 digits, such as 0376-4583. The last may be X.",
+  );
+  expect(
+    titleFormProblems({ ...valid, isbn: "", noIsbn: true, issn: "12" }),
+  ).toEqual({ issn: issnMessage });
+  expect(
+    titleFormProblems({ ...valid, isbn: "", noIsbn: true, issn: "0376-4583" }),
+  ).toEqual({});
 });
 
 test("a class mark is three digits, optionally followed by a point and 1 to 8 digits (rule 4)", () => {
@@ -237,7 +270,9 @@ test("a row that holds only a source is ignored, and is neither checked nor sent
 });
 
 test("the request leaves out the optional fields that are empty", () => {
-  expect(newTitleRequest({ ...valid, author: " ", binding: "" })).toEqual({
+  expect(
+    newTitleRequest({ ...valid, issn: " ", author: " ", binding: "" }),
+  ).toEqual({
     title: "光之書",
     materialTypeId: "BK",
     isbn: "9789570812345",
@@ -249,6 +284,7 @@ test("the request leaves out the optional fields that are empty", () => {
     newTitleRequest({
       ...valid,
       isbn: "978-957-08-1234-5",
+      issn: "0376 4583",
       classMark: "851.486",
       author: "羅智成",
       publisher: linking,
@@ -263,6 +299,7 @@ test("the request leaves out the optional fields that are empty", () => {
     materialTypeId: "BK",
     isbn: "978-957-08-1234-5",
     noIsbn: false,
+    issn: "0376 4583",
     classMark: "851.486",
     author: "羅智成",
     publisherId: "7",
@@ -278,6 +315,12 @@ test("with no ISBN ticked, the request sends noIsbn and no ISBN (brief 032, part
   const request = newTitleRequest({ ...valid, isbn: "", noIsbn: true });
   expect(request.noIsbn).toBe(true);
   expect(request).not.toHaveProperty("isbn");
+});
+
+test("with no ISBN ticked, the request still sends the ISSN (brief 048, part 2, step 1)", () => {
+  expect(
+    newTitleRequest({ ...valid, isbn: "", noIsbn: true, issn: "0376-4583" }),
+  ).toMatchObject({ noIsbn: true, issn: "0376-4583" });
 });
 
 test("a value of a list keeps its id, so that a value that is not in the list is sent back as it is (brief 032, part 2, step 7)", () => {
@@ -311,6 +354,7 @@ const problem = (status: number, code: string): Failure => ({
 
 test("a refused field takes the focus, and other failures leave it to the panel (brief 003, part 2, step 5)", () => {
   expect(titleFieldOfFailure(problem(400, "titles.invalid_isbn"))).toBe("isbn");
+  expect(titleFieldOfFailure(problem(400, "titles.invalid_issn"))).toBe("issn");
   expect(titleFieldOfFailure(problem(400, "titles.invalid_language"))).toBe(
     "languageIds",
   );

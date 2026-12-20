@@ -79,6 +79,7 @@ export function formValuesOfTitle(title: TitleRecord): TitleFormValues {
     materialTypeId: text(title.materialType?.id),
     isbn: text(title.isbn),
     noIsbn: text(title.isbn).trim() === "",
+    issn: text(title.issn),
     classMark: text(title.classMark),
     author: text(title.author),
     publisher: title.publisher,

@@ -46,6 +46,7 @@ const record: TitleRecord = {
   title: "光之書",
   materialType: book,
   isbn: "9789570812345",
+  issn: "0376-4583",
   classMark: null,
   author: "羅智成",
   publisher: null,
@@ -101,6 +102,7 @@ test("the form is filled in with the title's values, and a value that Koha does 
     title: "光之書",
     materialTypeId: "BK",
     isbn: "9789570812345",
+    issn: "0376-4583",
     classMark: "",
     author: "羅智成",
     publisher: null,
@@ -117,12 +119,14 @@ test("the form is filled in with the title's values, and a value that Koha does 
       ...record,
       title: null,
       materialType: null,
+      issn: null,
       languages: [],
       binding: null,
     }),
   ).toMatchObject({
     title: "",
     materialTypeId: "",
+    issn: "",
     languageIds: [],
     binding: "",
   });
@@ -135,6 +139,20 @@ test("a title without an ISBN opens with 'This book has no ISBN' ticked, and its
     expect(titleFormProblems(values)).toEqual({});
     expect(newTitleRequest(values)).toMatchObject({ noIsbn: true });
   }
+});
+
+test("a title with an ISSN and no ISBN keeps its ISSN, and saving sends it back (brief 048, part 2, step 1)", () => {
+  const values = formValuesOfTitle({ ...record, isbn: null });
+  expect(values).toMatchObject({ noIsbn: true, issn: "0376-4583" });
+  expect(newTitleRequest(values)).toMatchObject({
+    noIsbn: true,
+    issn: "0376-4583",
+  });
+});
+
+test("an ISSN that staff empty is left out of the request, which removes it (brief 048, rule 3)", () => {
+  const request = newTitleRequest({ ...formValuesOfTitle(record), issn: " " });
+  expect(request).not.toHaveProperty("issn");
 });
 
 test("the form holds the title's publisher, series, tags, and languages in their order, and sends them back by id (brief 032, part 2, step 7)", () => {
