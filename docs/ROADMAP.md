@@ -55,6 +55,7 @@ The order below is a proposal. The maintainer decides it.
 | 042 | Search for terminated patrons | `docs/briefs/042-search-patrons-by-status.md` | The maintainer's request of 2026-12-19. The advanced search of the patrons list gains the checkbox "Terminated", so that staff can find a patron who has left or was removed. |
 | 043 | The home page | `docs/briefs/043-home-page.md` | The maintainer's request of 2026-12-19. Staff find a patron, return a book, and find a title from the home page, and see today's checkouts and returns, the books ready for pickup, and the patrons they opened last. It uses only existing routes. |
 | 044 | Return colours and the "Damaged" box | `docs/briefs/044-return-colours-and-damaged.md` | The maintainer's request of 2026-12-19. The panel of a return is green when it is in order, red when the book is late, and yellow when the copy is damaged. Staff tick "Damaged" to mark a repairable copy damaged, and press "Repaired" on the title's page when it is fixed. Built on 2026-12-20. |
+| 047 | Home page: the "Damaged" box, and opening the one matching patron | `docs/briefs/047-home-damaged-and-patron-jump.md` | The maintainer's request of 2026-12-20. The home card "Return a book" gains the "Damaged" box of "Return books". "Find a patron" opens the patron's page when a card number or the search finds exactly one patron, and the Patrons list otherwise. |
 
 ## Ideas not yet scheduled
 
