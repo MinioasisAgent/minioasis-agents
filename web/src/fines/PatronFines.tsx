@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { shownData } from "@/lib/load";
+import { useHolds } from "@/lib/holds";
 import { useLoad, usePagedLoad } from "@/lib/useLoad";
 import { useWindowPageSize } from "@/lib/useWindowPageSize";
 import {
@@ -45,7 +46,6 @@ import {
   finesAnswerView,
   finesSummary,
   formatAmount,
-  holdAfterFailureMs,
   noticeAmountOfCharges,
   noticeAmountOfFines,
   notReturnedPart,
@@ -96,16 +96,8 @@ export function usePatronFines(
   );
   const { state: fines, reload } = useLoad(load);
   const [answer, setAnswer] = useState<FinesAnswerView | undefined>();
-  const [held, setHeld] = useState(false);
+  const holds = useHolds<"fines">();
   const [tables, setTables] = useState(0);
-  const holdTimer = useRef<number | undefined>(undefined);
-
-  useEffect(
-    () => () => {
-      window.clearTimeout(holdTimer.current);
-    },
-    [],
-  );
 
   function reloadAll() {
     reload();
@@ -117,16 +109,19 @@ export function usePatronFines(
     reloadAll();
     onAnswered();
     if (view.kind === "failed") {
-      setHeld(true);
-      window.clearTimeout(holdTimer.current);
-      holdTimer.current = window.setTimeout(() => {
-        setHeld(false);
-        reloadAll();
-      }, holdAfterFailureMs);
+      holds.hold("fines", reloadAll);
     }
   }
 
-  return { fines, reload, answer, held, tables, answered, changed: reloadAll };
+  return {
+    fines,
+    reload,
+    answer,
+    held: holds.held.has("fines"),
+    tables,
+    answered,
+    changed: reloadAll,
+  };
 }
 
 /**

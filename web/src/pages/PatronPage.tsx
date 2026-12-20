@@ -26,6 +26,7 @@ import {
   finesSummaryRows,
   usePatronFines,
 } from "@/fines/PatronFines";
+import { useLostLoans } from "@/loans/LostLoans";
 import { BooksOnLoan, CheckOutBook, usePatronLoans } from "@/loans/PatronLoans";
 import { RenewBook, useRenewals, type Renewals } from "@/loans/Renewals";
 import { nextPatronTypeValue } from "@/membership/membership";
@@ -199,6 +200,12 @@ function PatronView({
     setRefresh((count) => count + 1);
   });
   const renewals = useRenewals(id, loans.reload);
+  // After "Lost", the table, "Owes", and the status load again (brief 039,
+  // part 2, steps 3 and 6): the patron may be suspended now (brief 030).
+  const lost = useLostLoans(id, loans.reload, () => {
+    fines.changed();
+    setRefresh((count) => count + 1);
+  });
   const lineId = useId();
 
   useEffect(() => {
@@ -458,6 +465,7 @@ function PatronView({
           list={loans.list}
           onTryAgain={loans.reload}
           renewals={renewals}
+          lost={lost}
         />
       </PatronActions>
     </div>
