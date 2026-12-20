@@ -135,8 +135,14 @@ function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
 }
 
-/** The column Title: the title, which opens the title's page while Koha still holds it (step 2). */
-export function titleCell(event: HistoryEvent): LinkCell {
+/**
+ * The column Title: the title, which opens the title's page while Koha still
+ * holds it (step 2). The home page's tables use it too (brief 043, part 2,
+ * steps 4 and 5).
+ */
+export function titleCell(
+  event: Pick<HistoryEvent, "titleId" | "title">,
+): LinkCell {
   return {
     link: event.titleId === null ? undefined : titlePath(event.titleId),
     text: shown(event.title),
@@ -146,7 +152,8 @@ export function titleCell(event: HistoryEvent): LinkCell {
 /**
  * The column Patron: "{card number} {last name}, {first name}", with the card
  * number shown with at least four digits, which opens the patron's page
- * (step 2). The backend sends the name as "{last name}, {first name}".
+ * (step 2). The backend sends the name as "{last name}, {first name}". The
+ * home page's tables use it too (brief 043, part 2, steps 4 and 5).
  */
 export function patronCell(patron: HistoryPatron | null): LinkCell {
   if (patron === null) {

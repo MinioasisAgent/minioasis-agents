@@ -15,7 +15,7 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 025, part 3, and the search checks of brief 032, against the test Koha (TS-013). They run the use cases of Application with the Koha
+/// The checks of brief 025, part 3, the search checks of brief 032, and the check of brief 042, against the test Koha (TS-013). They run the use cases of Application with the Koha
 /// integration, as Api does, search with values unique to the run, so that records of other sessions cannot change the
 /// result, and delete what they create. They need the patron type <c>FREE</c> and the item type <c>TEST</c>
 /// (<c>koha-config.md</c>), and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are
@@ -64,6 +64,41 @@ public sealed class AdvancedSearchTestKohaChecks
         var byIc = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { Ic = $"x9 ma{unique[..6]} {unique[6..].ToLowerInvariant()}" });
         Assert.Equal(Id(enrolled), Assert.Single(byIc.Patrons).Id);
         Assert.Empty((await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { Ic = $"MA{unique} ZZ" })).Patrons);
+    }
+
+    /// <summary>
+    /// Brief 042, rules 1 and 2: of two patrons with the last name of the run, the first is terminated with the use case
+    /// of brief 030. The last name with Terminated finds only the first, and without it finds both. Terminated beside the
+    /// IC, which is also an extended attribute, still finds the first (decision 3).
+    /// </summary>
+    [Fact]
+    public async Task Brief_042_rules_1_and_2_terminated_finds_only_the_terminated_patron()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        var unique = TestKohaPatrons.Unique();
+        var lastName = $"MOADV{unique}";
+        var address = $"1 Jalan TRM{unique}";
+
+        var terminated = await CreatePatronAsync(client, patrons, unique, "Ann", address, "2026-12-05", $"MT{unique}");
+        var active = await CreatePatronAsync(client, patrons, unique, "Ben", address, "2026-12-05", ic: null);
+        var termination = await host.Resolve<TerminatePatronUseCase>()
+            .ExecuteAsync(new TerminatePatronRequest(Id(terminated), "rules_broken", 0m), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(termination.IsSuccess, $"Expected a termination, got {termination.Error?.Definition.Code}.");
+
+        var only = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { LastName = lastName, Terminated = true });
+        Assert.Equal(1, only.Total);
+        Assert.Equal(Id(terminated), Assert.Single(only.Patrons).Id);
+
+        var both = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { LastName = lastName });
+        Assert.Equal(2, both.Total);
+        Assert.Equal([Id(terminated), Id(active)], both.Patrons.Select(patron => patron.Id));
+
+        var byIc = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { Ic = $"MT{unique}", Terminated = true });
+        Assert.Equal(Id(terminated), Assert.Single(byIc.Patrons).Id);
     }
 
     /// <summary>

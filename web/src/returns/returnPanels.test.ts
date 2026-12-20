@@ -1,11 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import {
-  ReturnBooksPage,
-  ReturnedAlert,
-  ReturnsTable,
-} from "@/pages/ReturnBooksPage";
+import { ReturnBooksPage, ReturnsTable } from "@/pages/ReturnBooksPage";
+import { ReturnedAlert } from "./ReturnForm";
 import type { BookReturn, RecentReturn } from "./answers";
 
 /** Brief 044, part 2: what Return books draws for the Damaged box, the panel colours, and late rows. */

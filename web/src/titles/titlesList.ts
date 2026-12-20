@@ -22,6 +22,9 @@ import { lastCheckoutText } from "./usage";
 
 export const orderLine =
   "Newest first, so a title that was just added is at the top.";
+/** The label of the list's field, which "Find a title" on the home page follows (brief 043, part 2, step 2). */
+export const titleSearchLabel = "Title, author, ISBN or barcode";
+
 export const noMatchMessage = "No title matches this search.";
 export const noTitlesMessage = "No titles yet.";
 

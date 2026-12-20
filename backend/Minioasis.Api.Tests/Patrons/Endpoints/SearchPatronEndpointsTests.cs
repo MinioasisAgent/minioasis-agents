@@ -192,7 +192,8 @@ public sealed class SearchPatronEndpointsTests
               "cardNumber":"0219","firstName":"mei","lastName":"tan","chineseName":"美玲","ic":"9001","mobile":"345",
               "email":"tan@","addressLine1":"Jalan","addressLine2":"Taman","city":"Ipoh","state":"Perak","postcode":"301",
               "country":"Malaysia","note":"cash","patronTypeId":"FREE","gender":"female",
-              "dateEnrolledFrom":"2026-01-01","dateEnrolledTo":"2026-12-31","expiryDateFrom":null,"expiryDateTo":"2027-06-30"}}
+              "dateEnrolledFrom":"2026-01-01","dateEnrolledTo":"2026-12-31","expiryDateFrom":null,"expiryDateTo":"2027-06-30",
+              "terminated":true}}
             """);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -205,6 +206,7 @@ public sealed class SearchPatronEndpointsTests
         Assert.Equal(("FREE", PatronGender.Female), (search.PatronTypeId, search.Gender));
         Assert.Equal((new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)), (search.DateEnrolled.From!.Value, search.DateEnrolled.To!.Value));
         Assert.Equal(((DateOnly?)null, (DateOnly?)new DateOnly(2027, 6, 30)), (search.ExpiryDate.From, search.ExpiryDate.To));
+        Assert.True(search.Terminated);
         Assert.Equal((PatronOrder.ByName, 2, 10), (koha.LastOrder, koha.LastPage!.Number, koha.LastPage.Size));
     }
 
@@ -221,12 +223,29 @@ public sealed class SearchPatronEndpointsTests
         Assert.Null(koha.LastAdvancedSearch);
     }
 
+    [Theory]
+    [InlineData("false")]
+    [InlineData("null")]
+    public async Task Brief_042_terminated_false_or_null_is_not_filled(string terminated)
+    {
+        var koha = new FakePatronGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, $$$"""{"text":"","page":1,"pageSize":20,"advanced":{"terminated":{{{terminated}}}}}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(koha.LastAdvancedSearch);
+        Assert.True(koha.LastSearch!.MatchesEveryPatron);
+    }
+
     public static TheoryData<string, string> RefusedAdvancedBodies => new()
     {
         { "a field the contract does not name", """{"text":"","page":1,"pageSize":20,"advanced":{"surname":"tan"}}""" },
         { "a date that is not YYYY-MM-DD", """{"text":"","page":1,"pageSize":20,"advanced":{"dateEnrolledFrom":"1/12/2026"}}""" },
         { "a gender outside the contract", """{"text":"","page":1,"pageSize":20,"advanced":{"gender":"F"}}""" },
         { "advanced with a text", """{"text":"tan","page":1,"pageSize":20,"advanced":{"city":"Ipoh"}}""" },
+        { "terminated as a string", """{"text":"","page":1,"pageSize":20,"advanced":{"terminated":"true"}}""" },
+        { "terminated as a number", """{"text":"","page":1,"pageSize":20,"advanced":{"terminated":1}}""" },
     };
 
     [Theory]

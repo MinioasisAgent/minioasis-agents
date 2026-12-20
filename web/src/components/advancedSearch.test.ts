@@ -2,8 +2,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import type { Failure } from "@/api/failure";
+import { listMemory } from "@/lib/searchList";
+import {
+  emptySearchQuery,
+  nextSearchQuery,
+  type AdvancedForm,
+  type SearchQueryEvent,
+} from "@/lib/searchQuery";
 import { patronSearchRequest, patronBoxes } from "@/patrons/patronSearch";
-import { patronsView } from "@/patrons/patronsList";
+import { orderLine, patronsView } from "@/patrons/patronsList";
 import { titleSearchRequest, titleBoxes } from "@/titles/titleSearch";
 import { titlesView } from "@/titles/titlesList";
 import { AdvancedSearchForm, type AdvancedBox } from "./AdvancedSearchForm";
@@ -77,6 +84,8 @@ describe("the boxes (step 6)", () => {
       "Gender",
       "Registration date",
       "Expiration date",
+      // Brief 042, part 2, step 1.
+      "Terminated",
     ]);
   });
 
@@ -195,5 +204,114 @@ describe("a refusal and a failure (step 7)", () => {
     expect(html).toContain(">Copy barcode</label>");
     // Material type offers only the empty choice until its list arrives.
     expect(html).toMatch(/-materialTypeId"><option[^>]*>—<\/option><\/select>/);
+  });
+});
+
+describe("the checkbox Terminated (brief 042, part 2)", () => {
+  const tick: SearchQueryEvent = {
+    kind: "box-changed",
+    box: "terminated",
+    value: "true",
+  };
+  const untick: SearchQueryEvent = { ...tick, value: "" };
+  const run = (events: SearchQueryEvent[]) =>
+    events.reduce(nextSearchQuery, emptySearchQuery);
+  const request = (form: AdvancedForm, page = 1) =>
+    patronSearchRequest({ text: "", form, page, pageSize: 20 });
+  const renderForm = (form: AdvancedForm) =>
+    renderToStaticMarkup(
+      createElement(AdvancedSearchForm, {
+        boxes: patronBoxes(undefined),
+        form,
+        refusal: undefined,
+        listsFailure: undefined,
+        onListsTryAgain: () => undefined,
+        onBoxChange: () => undefined,
+        onSearch: () => undefined,
+        onClear: () => undefined,
+        onSimpleSearch: () => undefined,
+      }),
+    );
+  const checkbox =
+    /<label[^>]*><input type="checkbox"[^>]*\/>Terminated<\/label>/;
+  const tickedBox =
+    /<label[^>]*><input type="checkbox"[^>]*checked=""[^>]*\/>Terminated<\/label>/;
+
+  test("is not ticked when the form opens (step 1)", () => {
+    const html = renderForm(run([{ kind: "advanced-opened" }]).form);
+
+    expect(html).toMatch(checkbox);
+    expect(html).not.toMatch(tickedBox);
+  });
+
+  test("ticked, it is sent as true with the other filled boxes (step 2)", () => {
+    const searched = run([
+      { kind: "advanced-opened" },
+      tick,
+      { kind: "box-changed", box: "city", value: " Ipoh " },
+      { kind: "submitted" },
+    ]);
+
+    expect(request(searched.applied.form ?? {}).advanced).toEqual({
+      city: "Ipoh",
+      terminated: true,
+    });
+  });
+
+  test("unticked, it adds no condition (step 3)", () => {
+    const searched = run([
+      { kind: "advanced-opened" },
+      tick,
+      { kind: "box-changed", box: "city", value: "Ipoh" },
+      untick,
+      { kind: "submitted" },
+    ]);
+
+    expect(request(searched.applied.form ?? {}).advanced).toEqual({
+      city: "Ipoh",
+    });
+    expect(request({}).advanced).toEqual({});
+  });
+
+  test("a search with only the tick is a search for something, in name order (rule 2)", () => {
+    const form = run([{ kind: "advanced-opened" }, tick, { kind: "submitted" }])
+      .applied.form;
+
+    expect(request(form ?? {}).advanced).toEqual({ terminated: true });
+    expect(orderLine({ text: "", form, page: 1, pageSize: 20 })).toMatch(
+      /^In name order\./,
+    );
+  });
+
+  test("Clear removes the tick with the other boxes (step 3)", () => {
+    const cleared = run([
+      { kind: "advanced-opened" },
+      tick,
+      { kind: "box-changed", box: "city", value: "Ipoh" },
+      { kind: "submitted" },
+      { kind: "cleared" },
+    ]);
+
+    expect(cleared.form).toEqual({});
+    expect(request(cleared.applied.form ?? {}).advanced).toEqual({});
+    expect(renderForm(cleared.form)).not.toMatch(tickedBox);
+  });
+
+  test("Back from a patron's page shows the same tick and the same page (step 4)", () => {
+    const memory = listMemory<never>();
+    const query = run([
+      { kind: "advanced-opened" },
+      tick,
+      { kind: "submitted" },
+      { kind: "page", page: 2 },
+    ]);
+    memory.remember({ entry: "first", query, list: undefined });
+
+    const recalled = memory.recall("first")?.query;
+    expect(recalled).toEqual(query);
+    expect(renderForm(recalled?.form ?? {})).toMatch(tickedBox);
+    expect(
+      request(recalled?.applied.form ?? {}, recalled?.applied.page),
+    ).toMatchObject({ page: 2, advanced: { terminated: true } });
   });
 });

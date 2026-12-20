@@ -27,3 +27,11 @@ export function dateOfDateTime(value: string | null): string {
   }
   return dateTimeParts.exec(value)?.[1] ?? value;
 }
+
+/** The time of a date-time, `HH:mm`, as written in the value, or a dash when Koha holds none (brief 043, part 2, step 4). */
+export function timeOfDateTime(value: string | null): string {
+  if (value === null) {
+    return dash;
+  }
+  return dateTimeParts.exec(value)?.[2] ?? value;
+}
