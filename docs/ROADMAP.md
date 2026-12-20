@@ -56,6 +56,7 @@ The order below is a proposal. The maintainer decides it.
 | 043 | The home page | `docs/briefs/043-home-page.md` | The maintainer's request of 2026-12-19. Staff find a patron, return a book, and find a title from the home page, and see today's checkouts and returns, the books ready for pickup, and the patrons they opened last. It uses only existing routes. |
 | 044 | Return colours and the "Damaged" box | `docs/briefs/044-return-colours-and-damaged.md` | The maintainer's request of 2026-12-19. The panel of a return is green when it is in order, red when the book is late, and yellow when the copy is damaged. Staff tick "Damaged" to mark a repairable copy damaged, and press "Repaired" on the title's page when it is fixed. Built on 2026-12-20. |
 | 047 | Home page: "Check in" with the "Damaged" box, and "Find a patron" by card number | `docs/briefs/047-home-damaged-and-patron-jump.md` | The maintainer's request of 2026-12-20. The home card "Check in" gains the "Damaged" box of "Return books". "Find a patron" on the home page accepts only a card number, ignores leading zeros, and opens that patron's page. Built on 2026-12-20. |
+| 048 | ISSN on titles | `docs/briefs/048-issn.md` | The maintainer's request of 2026-12-20. Staff record a title's optional ISSN on Add title and Edit title, see it on the title's page, and find the title by it in the simple and the advanced search of the titles list. |
 
 ## Ideas not yet scheduled
 
