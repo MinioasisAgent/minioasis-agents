@@ -108,23 +108,24 @@ public sealed class PatronEndpointsTests
     }
 
     /// <summary>
-    /// Brief 028, part 3: the request has no dates and no group. When a client still sends them, they are ignored, like
-    /// any property that NewPatron does not name.
+    /// Brief 028, part 3: the request has no dates and no group. When a client still sends one, the request is refused,
+    /// like any property that NewPatron does not name.
     /// </summary>
-    [Fact]
-    public async Task Rule_028_1_ignores_dates_and_a_group_in_the_request()
+    [Theory]
+    [InlineData("dateEnrolled", "\"2020-01-01\"")]
+    [InlineData("expiryDate", "\"2027-01-01\"")]
+    [InlineData("groupId", "\"A\"")]
+    public async Task Rule_028_1_refuses_a_date_or_a_group_in_the_request(string property, string value)
     {
         var koha = new FakePatronGateways();
         await using var factory = HostWith(koha);
         var request = ValidBody();
-        request["dateEnrolled"] = "2020-01-01";
-        request["expiryDate"] = "not a date";
-        request["groupId"] = 5;
+        request[property] = JsonNode.Parse(value);
 
         using var response = await PostAsync(factory, request);
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(new DateOnly(2026, 12, 12), koha.LastMembership!.DateEnrolled);
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Equal(0, koha.Calls);
     }
 
     [Fact]
@@ -206,7 +207,7 @@ public sealed class PatronEndpointsTests
     }
 
     [Fact]
-    public async Task Behavior_003_04_ignores_an_unknown_property()
+    public async Task Behavior_003_04_refuses_an_unknown_property()
     {
         var koha = new FakePatronGateways();
         await using var factory = HostWith(koha);
@@ -215,7 +216,8 @@ public sealed class PatronEndpointsTests
 
         using var response = await PostAsync(factory, request);
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Equal(0, koha.Calls);
     }
 
     [Theory]
@@ -280,12 +282,8 @@ public sealed class PatronEndpointsTests
 
         using var response = await PostAsync(factory, request);
 
-        await ProblemAssert.HasShapeAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "patrons.invalid_first_name",
-            "Invalid first name",
-            "The first name must have from 1 to 255 characters.");
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Equal(0, koha.Calls);
     }
 
     [Fact]

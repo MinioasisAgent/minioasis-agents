@@ -117,7 +117,7 @@ public sealed class PatronTypeEndpointsTests
     }
 
     [Fact]
-    public async Task Behavior_004_05_ignores_an_unknown_property()
+    public async Task Behavior_004_05_refuses_an_unknown_property()
     {
         var koha = new FakePatronTypeGateways();
         await using var factory = HostWith(koha);
@@ -126,7 +126,8 @@ public sealed class PatronTypeEndpointsTests
 
         using var response = await PostAsync(factory, body);
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Empty(koha.Calls);
     }
 
     /// <summary>
@@ -382,7 +383,7 @@ public sealed class PatronTypeEndpointsTests
     [Theory]
     [InlineData("""{"name":"Another","enrolmentFee":5}""")]
     [InlineData("""{"name":5,"enrolmentFee":"abc","membershipMonths":-1,"foo":"bar"}""")]
-    public async Task Behavior_004_13_ignores_name_enrolment_fee_and_other_properties_in_a_valid_body(string extra)
+    public async Task Behavior_004_13_refuses_name_enrolment_fee_and_other_properties_in_a_valid_body(string extra)
     {
         var koha = new FakePatronTypeGateways();
         await using var factory = HostWith(koha);
@@ -394,11 +395,8 @@ public sealed class PatronTypeEndpointsTests
 
         using var response = await PutAsync(factory, GoldLimitsRoute, body);
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
-        Assert.Equal(
-            (3, 21, 2, 14, 0.5m),
-            (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Empty(koha.Calls);
     }
 
     [Theory]

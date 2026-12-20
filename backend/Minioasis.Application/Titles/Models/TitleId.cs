@@ -26,7 +26,9 @@ public sealed record TitleId
     /// </summary>
     public static bool TryCreate(string? text, [NotNullWhen(true)] out TitleId? titleId)
     {
-        titleId = IsDigitsWithoutLeadingZero(text)
+        titleId = !string.IsNullOrEmpty(text)
+            && text[0] != '0'
+            && text.All(char.IsAsciiDigit)
             && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
                 ? new TitleId(value)
                 : null;
@@ -41,7 +43,4 @@ public sealed record TitleId
     }
 
     public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
-
-    private static bool IsDigitsWithoutLeadingZero([NotNullWhen(true)] string? text) =>
-        !string.IsNullOrEmpty(text) && text[0] != '0' && text.All(char.IsAsciiDigit);
 }

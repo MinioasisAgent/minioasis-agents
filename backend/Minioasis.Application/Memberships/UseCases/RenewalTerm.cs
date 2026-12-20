@@ -38,10 +38,4 @@ internal sealed record RenewalTerm(StoredMembership Membership, DateOnly Today, 
 
         return string.Equals(patronTypeId, Membership.CategoryCode, StringComparison.Ordinal) ? null : Start;
     }
-
-    /// <summary>A booking is written only for a membership that does not restart, a type that is not the current one, and when none is stored.</summary>
-    public bool NeedsBooking(string patronTypeId) =>
-        !Restarts
-        && Membership.Booking is null
-        && !string.Equals(patronTypeId, Membership.CategoryCode, StringComparison.Ordinal);
 }

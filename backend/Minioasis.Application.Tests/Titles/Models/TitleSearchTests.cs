@@ -13,7 +13,7 @@ public sealed class TitleSearchTests
 
         Assert.False(search.MatchesEveryTitle);
         Assert.Equal(
-            [new("Little", "Little"), new("PRINCE", "PRINCE"), new TitleSearchWord("978-0-15", "978015")],
+            [new("Little", "Little"), new("PRINCE", "PRINCE"), new TitleSearch.Word("978-0-15", "978015")],
             search.Words);
     }
 
@@ -22,7 +22,7 @@ public sealed class TitleSearchTests
     {
         Assert.True(TitleSearch.TryCreate("--", out var search));
 
-        Assert.Equal([new TitleSearchWord("--", "")], search.Words);
+        Assert.Equal([new TitleSearch.Word("--", "")], search.Words);
     }
 
     [Theory]

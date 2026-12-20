@@ -4,6 +4,7 @@ using Minioasis.Application.Titles.Abstractions;
 using Minioasis.Application.Titles.Models;
 using Minioasis.Koha.Generated.Biblios;
 using Minioasis.Koha.Generated.Biblios.Contracts;
+using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
@@ -42,7 +43,7 @@ internal sealed class KohaUpdateTitleAdapter(
         using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        if (status == 404 && HasNotFoundCode(answer))
+        if (status == 404 && KohaLoanJson.IsNotFound(answer))
         {
             return null;
         }
@@ -146,11 +147,6 @@ internal sealed class KohaUpdateTitleAdapter(
 
     private Uri BiblioUri(TitleId titleId) =>
         new(options.Value.ApiBaseAddress, "biblios/" + titleId.Value.ToString(CultureInfo.InvariantCulture));
-
-    /// <summary>A 404 is "not found" only when its body has <c>error_code</c> <c>not_found</c> (brief 001, part 3).</summary>
-    private static bool HasNotFoundCode(JsonDocument? answer) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && ReadableJson.Text(ReadableJson.Properties(root), "error_code") == "not_found";
 
     private static string Operation(string kohaOperation, TitleId titleId) =>
         $"{kohaOperation} in titles.update for title {titleId}";

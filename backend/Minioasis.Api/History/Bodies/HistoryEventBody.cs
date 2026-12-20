@@ -17,21 +17,20 @@ internal sealed record HistoryEventBody(
 {
     public static HistoryEventBody From(HistoryEventResponse response)
     {
-        return new HistoryEventBody(response.At, KindOf(response.Kind), response.TitleId, response.Title, response.Barcode, response.Patron);
+        // The value of kind in the contract.
+        var kind = response.Kind switch
+        {
+            HistoryEventKind.CheckedOut => "checkedOut",
+            HistoryEventKind.Returned => "returned",
+            HistoryEventKind.Renewed => "renewed",
+            HistoryEventKind.TitleAdded => "titleAdded",
+            HistoryEventKind.CopyAdded => "copyAdded",
+            HistoryEventKind.MarkedLost => "markedLost",
+            HistoryEventKind.MarkedFound => "markedFound",
+            HistoryEventKind.CopyRemoved => "copyRemoved",
+            HistoryEventKind.TitleRemoved => "titleRemoved",
+            _ => throw new ArgumentOutOfRangeException(nameof(response), response.Kind, "No such event."),
+        };
+        return new HistoryEventBody(response.At, kind, response.TitleId, response.Title, response.Barcode, response.Patron);
     }
-
-    /// <summary>The value of <c>kind</c> in the contract.</summary>
-    private static string KindOf(HistoryEventKind kind) => kind switch
-    {
-        HistoryEventKind.CheckedOut => "checkedOut",
-        HistoryEventKind.Returned => "returned",
-        HistoryEventKind.Renewed => "renewed",
-        HistoryEventKind.TitleAdded => "titleAdded",
-        HistoryEventKind.CopyAdded => "copyAdded",
-        HistoryEventKind.MarkedLost => "markedLost",
-        HistoryEventKind.MarkedFound => "markedFound",
-        HistoryEventKind.CopyRemoved => "copyRemoved",
-        HistoryEventKind.TitleRemoved => "titleRemoved",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No such event."),
-    };
 }

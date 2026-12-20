@@ -15,8 +15,8 @@ internal static class ReturnRules
     public static ReturnPersonResponse? ToResponse(ReturnPatron? patron) =>
         patron is null
             ? null
-            : new ReturnPersonResponse(patron.Id.ToString(), patron.CardNumber, Name(patron.FirstName, patron.LastName));
-
-    private static string Name(string? firstName, string? lastName) =>
-        string.Join(' ', new[] { firstName, lastName }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            : new ReturnPersonResponse(
+                patron.Id.ToString(),
+                patron.CardNumber,
+                string.Join(' ', new[] { patron.FirstName, patron.LastName }.Where(part => !string.IsNullOrWhiteSpace(part))));
 }

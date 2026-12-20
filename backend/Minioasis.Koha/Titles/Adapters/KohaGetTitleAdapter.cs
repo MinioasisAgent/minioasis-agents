@@ -70,7 +70,10 @@ internal sealed class KohaGetTitleAdapter(
                 return IsNotFound(status, answer) ? null : throw KohaFailures.Status(logger, GetBiblio, status);
             }
 
-            if (!TryReadTimes(answer, out dateAdded, out lastModified))
+            // Brief 034, decision 4.
+            if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } record
+                || !KohaTitleJson.TryReadDate(record, "creation_date", out dateAdded)
+                || !KohaTitleJson.TryReadTimestamp(record, out lastModified))
             {
                 throw KohaFailures.InvalidAnswer(logger, GetBiblio, status);
             }
@@ -96,8 +99,7 @@ internal sealed class KohaGetTitleAdapter(
     /// </summary>
     private static bool IsNotFound(int status, JsonDocument? answer) =>
         status == 404
-        && answer?.RootElement is { ValueKind: JsonValueKind.Object } root
-        && ReadableJson.Text(ReadableJson.Properties(root), "error_code") == "not_found";
+        && KohaLoanJson.IsNotFound(answer);
 
     /// <summary>Koha's status code and its answer as JSON, or <c>null</c> as the answer when it is not JSON.</summary>
     private async Task<(int Status, JsonDocument? Answer)> GetAsync(
@@ -119,19 +121,6 @@ internal sealed class KohaGetTitleAdapter(
     }
 
     /// <summary>
-    /// The <c>creation_date</c> and the <c>timestamp</c> of a JSON object, as <see cref="KohaTitleJson.TryReadDate"/>
-    /// and <see cref="KohaTitleJson.TryReadTimestamp"/> read them (brief 034, decision 4).
-    /// </summary>
-    private static bool TryReadTimes(JsonDocument? answer, out DateOnly? dateAdded, out DateTimeOffset? lastModified)
-    {
-        dateAdded = null;
-        lastModified = null;
-        return answer?.RootElement is { ValueKind: JsonValueKind.Object } biblio
-            && KohaTitleJson.TryReadDate(ReadableJson.Properties(biblio), "creation_date", out dateAdded)
-            && KohaTitleJson.TryReadTimestamp(ReadableJson.Properties(biblio), out lastModified);
-    }
-
-    /// <summary>
     /// Every item of the title, or <c>null</c> when the answer is not a JSON array of items. An item is an object with a
     /// positive <c>item_id</c>; <c>external_id</c>, <c>callnumber</c>, and <c>acquisition_source</c> are each a string,
     /// <c>null</c>, or missing; the price, the status, the checkouts, and the loan are read as
@@ -150,25 +139,20 @@ internal sealed class KohaGetTitleAdapter(
         var copies = new List<CopyWithCirculation>();
         foreach (var item in items.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var properties = ReadableJson.Properties(item);
-            if (!properties.TryGetValue("item_id", out var itemId)
+            if (item.ValueKind != JsonValueKind.Object
+                || !item.TryGetProperty("item_id", out var itemId)
                 || itemId.ValueKind != JsonValueKind.Number
                 || !itemId.TryGetInt32(out var id)
                 || id <= 0
-                || !TryOptionalText(properties, "external_id", out var barcode)
-                || !TryOptionalText(properties, "callnumber", out var shelfMark)
-                || !TryOptionalText(properties, "acquisition_source", out var source)
-                || !KohaLoanJson.TryReadPrice(properties, out var price)
-                || KohaTitleJson.ReadStatus(properties) is not { } status
-                || !KohaTitleJson.TryReadCheckouts(properties, out var checkouts)
-                || !KohaTitleJson.TryReadLoan(properties, out var loan)
-                || !KohaTitleJson.TryReadDate(properties, "acquisition_date", out var dateAdded)
-                || !KohaTitleJson.TryReadTimestamp(properties, out var lastModified))
+                || !TryOptionalText(item, "external_id", out var barcode)
+                || !TryOptionalText(item, "callnumber", out var shelfMark)
+                || !TryOptionalText(item, "acquisition_source", out var source)
+                || !KohaLoanJson.TryReadPrice(item, out var price)
+                || KohaTitleJson.ReadStatus(item) is not { } status
+                || !KohaTitleJson.TryReadCheckouts(item, out var checkouts)
+                || !KohaTitleJson.TryReadLoan(item, out var loan)
+                || !KohaTitleJson.TryReadDate(item, "acquisition_date", out var dateAdded)
+                || !KohaTitleJson.TryReadTimestamp(item, out var lastModified))
             {
                 return null;
             }
@@ -185,16 +169,21 @@ internal sealed class KohaGetTitleAdapter(
         return copies;
     }
 
-    /// <summary>A string, <c>null</c>, or a missing property. A string that cannot be read as text is not valid.</summary>
-    private static bool TryOptionalText(IReadOnlyDictionary<string, JsonElement> properties, string name, out string? value)
+    /// <summary>A string, <c>null</c>, or a missing property. Any other value is not valid.</summary>
+    private static bool TryOptionalText(JsonElement properties, string name, out string? value)
     {
         value = null;
-        if (!properties.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null)
+        if (!properties.TryGetProperty(name, out var element) || element.ValueKind == JsonValueKind.Null)
         {
             return true;
         }
 
-        value = ReadableJson.Text(element);
-        return value is not null;
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        value = element.GetString();
+        return true;
     }
 }

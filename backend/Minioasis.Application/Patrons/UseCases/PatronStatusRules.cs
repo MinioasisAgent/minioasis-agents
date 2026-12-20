@@ -1,5 +1,4 @@
 using Minioasis.Application.Patrons.Models;
-using System.Globalization;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
@@ -31,12 +30,4 @@ internal static class PatronStatusRules
             TerminatedOn: null,
             TerminationReason: null);
     }
-
-    /// <summary>The values of the placeholders of <c>patrons.owes_deposit</c>: both amounts with two decimal places.</summary>
-    public static IReadOnlyDictionary<string, string> OwesDepositMetadata(PatronStatus status) =>
-        new Dictionary<string, string>
-        {
-            ["owed"] = status.Owed.ToString("0.00", CultureInfo.InvariantCulture),
-            ["deposit"] = status.Deposit.ToString("0.00", CultureInfo.InvariantCulture),
-        };
 }

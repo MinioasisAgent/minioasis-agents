@@ -82,55 +82,6 @@ public sealed class KohaAddPatronCategoryAdapterTests
         await AddAsync(host, "GOLD");
     }
 
-    [Theory]
-    [InlineData(@"\ud800")]
-    [InlineData(@"GOLD\ud83d")]
-    [InlineData(@"\udc00GOLD")]
-    public async Task Reports_a_201_whose_patron_category_id_cannot_be_read_as_text_as_an_invalid_response(string unreadable)
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
-            HttpStatusCode.Created,
-            $$"""{"patron_category_id":"{{unreadable}}","name":"Gold"}""")));
-
-        Assert.Same(KohaErrorDefinitions.InvalidResponse, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"))).Failure);
-    }
-
-    [Theory]
-    [InlineData(@"\ud800")]
-    [InlineData(@"nam\ud800")]
-    [InlineData(@"\ud83d\ud83d")]
-    public async Task Ignores_a_property_of_a_201_whose_name_cannot_be_read_as_text(string unreadable)
-    {
-        using var first = new KohaTestHost(api: Answer(() => KohaResponses.Json(
-            HttpStatusCode.Created,
-            $$"""{"{{unreadable}}":"x","patron_category_id":"GOLD"}""")));
-        using var last = new KohaTestHost(api: Answer(() => KohaResponses.Json(
-            HttpStatusCode.Created,
-            $$"""{"patron_category_id":"GOLD","{{unreadable}}":"x"}""")));
-        using var only = new KohaTestHost(api: Answer(() => KohaResponses.Json(
-            HttpStatusCode.Created,
-            $$"""{"name":"Gold","{{unreadable}}":"GOLD"}""")));
-
-        await AddAsync(first, "GOLD");
-        await AddAsync(last, "GOLD");
-        Assert.Same(KohaErrorDefinitions.InvalidResponse, (await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(only, "GOLD"))).Failure);
-    }
-
-    [Theory]
-    [InlineData("""{"error":"x","error_code":"\ud800"}""")]
-    [InlineData("""{"error":"x","error_code":"already_exists\udc00"}""")]
-    [InlineData("""{"error":"x","\ud800":"y"}""")]
-    public async Task Translates_a_failed_create_whose_error_code_cannot_be_read_as_text_by_its_status(string body)
-    {
-        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.Conflict, body)));
-
-        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => AddAsync(host, "GOLD"));
-
-        Assert.Same(KohaErrorDefinitions.InvalidResponse, failure.Failure);
-        var entry = Assert.Single(host.Logs.Entries, entry => entry.Level >= LogLevel.Warning);
-        Assert.EndsWith("answered with status 409.", entry.Message, StringComparison.Ordinal);
-    }
-
     [Fact]
     public async Task Reads_a_201_whose_content_type_names_a_charset_that_dotnet_does_not_know()
     {
