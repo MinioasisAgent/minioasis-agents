@@ -67,7 +67,7 @@ describe("part 3, rule 1: today is the staff computer's date, YYYY-MM-DD", () =>
   });
 });
 
-describe("part 3, rule 3: an empty Find a patron or Find a title opens nothing", () => {
+describe("part 3, rule 3: an empty Find a title opens nothing", () => {
   test.each(["", " ", "\t \n"])("%j opens nothing", (text) => {
     expect(findText(text)).toBeUndefined();
   });

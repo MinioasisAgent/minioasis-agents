@@ -3,7 +3,7 @@
 
 # 047 — Home page: "Check in" with the "Damaged" box, and "Find a patron" by card number
 
-- **Status:** draft
+- **Status:** built
 - **Size:** normal. The "Damaged" box lets the home page mark a copy damaged in Koha, so the feature is not small. It is not risky, because it adds no new write: the return with "Damaged" is brief 044's, unchanged, and the patron search only reads.
 - **Changes data in Koha:** yes, through the existing return of brief 044 only.
 - **Related briefs:** This brief changes brief 043 (the home page). It also extends brief 044, whose "Not included" line kept the "Damaged" box to "Return books". It uses the patron search of briefs 006 and 025. If brief 046 is accepted, its wording ("check in" for "return") applies to every text that this brief quotes, except the card's title, which this brief sets.
