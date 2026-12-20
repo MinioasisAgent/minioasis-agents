@@ -322,6 +322,43 @@ public sealed class TitleEditEndpointsTests
         await ProblemAssert.HasShapeAsync(response, HttpStatusCode.NotFound, "titles.copy_not_found", "Copy not found", "No copy was found with identifier 17.");
     }
 
+    [Fact]
+    public async Task Rule_044_5_marks_a_damaged_copy_repaired_answers_204_and_both_route_values_reach_koha()
+    {
+        var host = new Gateways();
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42/copies/17/damaged");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["isCopyDamaged 42 17", "clearCopyDamaged 42 17"], host.Edit.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_044_5_a_copy_that_is_not_damaged_answers_204_and_nothing_is_written()
+    {
+        var host = new Gateways();
+        host.Edit.CopyDamaged = false;
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42/copies/17/damaged");
+
+        await AssertNoContentAsync(response);
+        Assert.Equal(["isCopyDamaged 42 17"], host.Edit.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_044_a_copy_that_the_title_does_not_have_answers_404_with_its_number()
+    {
+        var host = new Gateways();
+        host.Edit.CopyDamaged = null;
+        await using var factory = HostWith(host);
+
+        using var response = await SendAsync(factory, HttpMethod.Delete, "/api/v1/titles/42/copies/17/damaged");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.NotFound, "titles.copy_not_found", "Copy not found", "No copy was found with identifier 17.");
+    }
+
     public static TheoryData<string, string, string> InvalidNumbers => new()
     {
         { "PUT", "/api/v1/titles/042", "titles.invalid_identifier" },
@@ -331,6 +368,8 @@ public sealed class TitleEditEndpointsTests
         { "PUT", "/api/v1/titles/42/copies/017", "titles.invalid_copy_identifier" },
         { "POST", "/api/v1/titles/x/copies/17/lost", "titles.invalid_identifier" },
         { "DELETE", "/api/v1/titles/42/copies/0/lost", "titles.invalid_copy_identifier" },
+        { "DELETE", "/api/v1/titles/x/copies/17/damaged", "titles.invalid_identifier" },
+        { "DELETE", "/api/v1/titles/42/copies/017/damaged", "titles.invalid_copy_identifier" },
     };
 
     [Theory]
@@ -366,8 +405,9 @@ public sealed class TitleEditEndpointsTests
         using var deletedCopy = await client.DeleteAsync("/api/v1/titles/42/copies/17", cancellation);
         using var lost = await client.PostAsync("/api/v1/titles/42/copies/17/lost", null, cancellation);
         using var found = await client.DeleteAsync("/api/v1/titles/42/copies/17/lost", cancellation);
+        using var repaired = await client.DeleteAsync("/api/v1/titles/42/copies/17/damaged", cancellation);
 
-        Assert.All([updated, deleted, copy, deletedCopy, lost, found], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        Assert.All([updated, deleted, copy, deletedCopy, lost, found, repaired], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
         Assert.Empty(host.Calls);
     }
 
@@ -382,6 +422,7 @@ public sealed class TitleEditEndpointsTests
             services.RemoveAll<IDeleteCopyGateway>();
             services.RemoveAll<IGetItemGateway>();
             services.RemoveAll<ICopyLostGateway>();
+            services.RemoveAll<ICopyDamagedGateway>();
             services.RemoveAll<IImageStorageGateway<TitleId>>();
             services.RemoveAll<IReadCatalogueEntriesGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(host.Lists);
@@ -392,6 +433,7 @@ public sealed class TitleEditEndpointsTests
             services.AddSingleton<IDeleteCopyGateway>(host.Edit);
             services.AddSingleton<IGetItemGateway>(host.Edit);
             services.AddSingleton<ICopyLostGateway>(host.Edit);
+            services.AddSingleton<ICopyDamagedGateway>(host.Edit);
             services.AddSingleton<IImageStorageGateway<TitleId>>(host.Covers);
             services.AddSingleton<IReadCatalogueEntriesGateway>(host.Lists);
         });

@@ -712,6 +712,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/titles/{id}/copies/{copyId}/damaged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Mark a damaged copy as repaired
+         * @description Brief 044. Reads the title's items to find the copy, then sets the item's damaged_status to 0 in Koha, whether or not the copy is on loan (rule 6). A copy that is not damaged gets 204, and nothing is written (rule 5). The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.
+         */
+        delete: operations["markCopyRepaired"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/titles/{id}/cover": {
         parameters: {
             query?: never;
@@ -811,7 +831,7 @@ export interface paths {
         put?: never;
         /**
          * Return a book by its barcode
-         * @description Brief 008. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill).
+         * @description Briefs 008 and 044. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill). With damaged true, the backend first reads the item by its barcode, refuses a barcode that is unknown (404 returns.book_not_found) or not on loan (409 returns.not_on_loan) without any write, marks the copy damaged when it is not damaged yet, and then sends the check-in.
          */
         post: operations["returnBook"];
         delete?: never;
@@ -1463,6 +1483,11 @@ export interface components {
         BookToReturn: {
             /** @description The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters. */
             barcode: string;
+            /**
+             * @description Brief 044. true when staff ticked Damaged: the backend marks the copy damaged in Koha before it returns the book, and only when the book is on loan (rules 3, 4, and 5). A missing value means false. A value that is not a boolean gives 400 invalid_request.
+             * @default false
+             */
+            damaged: boolean;
         };
         /** @description A patron or a reader in a return (brief 008). */
         ReturnPerson: {
@@ -1475,6 +1500,8 @@ export interface components {
         };
         /** @description One returned loan (brief 008). */
         RecentReturn: {
+            /** @description Brief 044, rule 1. 0 when the return was not after the due date and time. Otherwise the number of calendar days from the library's date of the due date to the library's date of the return, and at least 1. */
+            daysLate: number;
             /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). null when Koha no longer holds the title. */
             bibliographicRecordId: string | null;
             /** @description The item's barcode as Koha holds it. null when Koha no longer holds the book. */
@@ -1496,6 +1523,10 @@ export interface components {
         };
         /** @description The return that returnBook recorded (brief 008). */
         BookReturn: {
+            /** @description Brief 044, rule 1. 0 when the return was not after the due date and time. Otherwise the number of calendar days from the library's date of the due date to the library's date of the return, and at least 1. */
+            daysLate: number;
+            /** @description Brief 044, rule 2. true when the item that Koha embeds in its check-in answer has a damaged_status other than 0. */
+            damaged: boolean;
             /** @description Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). */
             bibliographicRecordId: string;
             /** @description The item's barcode as Koha holds it. */
@@ -6637,6 +6668,89 @@ export interface operations {
                         status: 409;
                         /** @constant */
                         code: "titles.copy_on_loan";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    markCopyRepaired: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.
+                 * @example 17
+                 */
+                copyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy is not damaged in Koha. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid copy identifier",
+                     *       "detail": "The copy identifier must be a valid positive identifier.",
+                     *       "code": "titles.invalid_copy_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "titles.invalid_identifier" | "titles.invalid_copy_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Koha has no such title, or the title has no copy with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Copy not found",
+                     *       "detail": "No copy was found with identifier 17.",
+                     *       "code": "titles.copy_not_found",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @constant */
+                        code: "titles.copy_not_found";
                     };
                 };
             };

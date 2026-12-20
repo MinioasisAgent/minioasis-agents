@@ -7,8 +7,11 @@ namespace Minioasis.Application.Patrons.UseCases;
 public sealed class LibraryCalendar(TimeProvider timeProvider, TimeZoneInfo timeZone)
 {
     /// <summary>The calendar date in the library's time zone at this moment.</summary>
-    public DateOnly Today() =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), timeZone).DateTime);
+    public DateOnly Today() => DateOf(timeProvider.GetUtcNow());
+
+    /// <summary>The calendar date in the library's time zone at <paramref name="moment"/> (brief 044, rule 1).</summary>
+    public DateOnly DateOf(DateTimeOffset moment) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, timeZone).DateTime);
 
     /// <summary>
     /// The first moment of <paramref name="date"/> in the library's time zone, at that zone's offset from UTC then

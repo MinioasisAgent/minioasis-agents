@@ -132,6 +132,18 @@ export function markCopyLost(
   );
 }
 
+/** Clears the damaged mark of the copy `copyId` (brief 044, part 2, step 8). A copy that is not damaged changes nothing. */
+export function markCopyRepaired(
+  titleId: string,
+  copyId: string,
+): Promise<Outcome<undefined>> {
+  return settle(() =>
+    api.DELETE("/api/v1/titles/{id}/copies/{copyId}/damaged", {
+      params: { path: { id: titleId, copyId } },
+    }),
+  );
+}
+
 /** Marks the lost copy `copyId` as found (brief 031, part 2, step 3). Marking a copy that is not lost changes nothing. */
 export function markCopyFound(
   titleId: string,

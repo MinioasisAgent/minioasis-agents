@@ -136,6 +136,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(DeleteCopyUseCase))]
     [InlineData(typeof(MarkCopyLostUseCase))]
     [InlineData(typeof(MarkCopyFoundUseCase))]
+    [InlineData(typeof(MarkCopyRepairedUseCase))]
     public void Registers_each_title_use_case_per_request(Type useCase)
     {
         var services = new ServiceCollection().AddApplication();
