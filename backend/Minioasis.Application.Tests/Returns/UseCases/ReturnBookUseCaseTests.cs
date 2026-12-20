@@ -1,3 +1,4 @@
+using Minioasis.Application.Items.Models;
 using Minioasis.Application.Returns.Errors;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
@@ -7,7 +8,9 @@ using Minioasis.Application.Returns.Results;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Returns.TestDoubles;
+using Minioasis.Application.Titles.Models;
 using Xunit;
 
 namespace Minioasis.Application.Tests.Returns.UseCases;
@@ -71,6 +74,8 @@ public sealed class ReturnBookUseCaseTests
                 "The Little Prince",
                 ReturnRecords.At("2026-12-08T10:15:00+08:00"),
                 ReturnRecords.At("2026-12-20T23:59:00+08:00"),
+                DaysLate: 0,
+                Damaged: false,
                 new ReturnPersonResponse("42", "1043", "Mei Ling Tan"),
                 Reservation: null),
             result.Value);
@@ -161,11 +166,185 @@ public sealed class ReturnBookUseCaseTests
         Assert.Equal("30001", result.Error!.Metadata["barcode"]);
     }
 
+    /// <summary>
+    /// The return time, the due time, and the days late of brief 044, rule 1, in the library's time zone of
+    /// <see cref="LibraryCalendars"/>, Kuala Lumpur (UTC+8).
+    /// </summary>
+    public static TheoryData<string, string, int> Lateness => new()
+    {
+        // Before the due time, and exactly at it, is on time.
+        { "2026-12-08T10:15:00+08:00", "2026-12-20T23:59:00+08:00", 0 },
+        { "2026-12-20T23:59:00+08:00", "2026-12-20T23:59:00+08:00", 0 },
+        { "2026-12-20T15:59:00+00:00", "2026-12-20T23:59:00+08:00", 0 },
+        // After the due time on the same library date is late by 1 day.
+        { "2026-12-20T15:00:00+08:00", "2026-12-20T10:00:00+08:00", 1 },
+        { "2026-12-20T23:59:01+08:00", "2026-12-20T23:59:00+08:00", 1 },
+        // The next library date, and three library dates later.
+        { "2026-12-21T00:10:00+08:00", "2026-12-20T23:59:00+08:00", 1 },
+        { "2026-12-23T09:00:00+08:00", "2026-12-20T23:59:00+08:00", 3 },
+        // The dates are the library's, not UTC's: in UTC, these are 2 days apart.
+        { "2026-12-22T16:30:00+00:00", "2026-12-20T15:59:00+00:00", 3 },
+        // The dates are the library's, not those at the offset that Koha wrote.
+        { "2026-12-22T17:00:00+00:00", "2026-12-20T23:59:00+08:00", 3 },
+    };
+
+    [Theory]
+    [MemberData(nameof(Lateness))]
+    public async Task Rule_044_1_a_return_is_late_by_the_library_dates_from_its_due_date_to_its_return(
+        string returnedAt,
+        string dueAt,
+        int daysLate)
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book(returnedAt: returnedAt, dueAt: dueAt)));
+
+        var result = await ExecuteAsync(gateway, "30001");
+
+        Assert.Equal(daysLate, result.Value!.DaysLate);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rule_044_2_the_answer_is_damaged_as_koha_holds_the_returned_copy(bool damaged)
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book(damaged: damaged)));
+
+        var result = await ExecuteAsync(gateway, "30001");
+
+        Assert.Equal(damaged, result.Value!.Damaged);
+    }
+
+    [Fact]
+    public async Task Rule_044_3_with_damaged_the_copy_is_found_then_marked_damaged_then_returned_each_once()
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book(damaged: true)))
+        {
+            Copy = Copy(onLoan: true, damaged: false),
+        };
+
+        var result = await ExecuteAsync(gateway, " 30001 ", damaged: true);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Damaged);
+        Assert.Equal(["find", "mark 12 17", "return"], gateway.Log);
+        Assert.Equal("30001", gateway.LastBarcode!.Value);
+    }
+
+    [Fact]
+    public async Task Rule_044_3_when_the_mark_fails_the_book_is_not_returned_and_nothing_is_repeated()
+    {
+        var failure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha timed out.");
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book()))
+        {
+            Copy = Copy(onLoan: true, damaged: false),
+            MarkFailure = failure,
+        };
+
+        var thrown = await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(gateway, "30001", damaged: true));
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(["find", "mark 12 17"], gateway.Log);
+    }
+
+    [Theory]
+    [InlineData(ReturnBookOutcome.NotOnLoan)]
+    [InlineData(ReturnBookOutcome.Refused)]
+    public async Task Rule_044_3_and_7_a_return_that_koha_refuses_after_the_mark_is_answered_as_brief_008_says(ReturnBookOutcome outcome)
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Failed(outcome))
+        {
+            Copy = Copy(onLoan: true, damaged: false),
+        };
+
+        var result = await ExecuteAsync(gateway, "30001", damaged: true);
+
+        AssertError(result, outcome == ReturnBookOutcome.NotOnLoan ? ReturnErrorDefinitions.NotOnLoan : ReturnErrorDefinitions.Refused);
+        Assert.Equal(["find", "mark 12 17", "return"], gateway.Log);
+    }
+
+    [Fact]
+    public async Task Rule_044_4_with_damaged_an_unknown_barcode_is_not_found_and_nothing_is_written()
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book())) { Copy = null };
+
+        var result = await ExecuteAsync(gateway, " 30001 ", damaged: true);
+
+        AssertError(result, ReturnErrorDefinitions.BookNotFound);
+        Assert.Equal("30001", result.Error!.Metadata["barcode"]);
+        Assert.Equal(["find"], gateway.Log);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rule_044_4_with_damaged_a_copy_not_on_loan_is_not_on_loan_and_nothing_is_written(bool damaged)
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book()))
+        {
+            Copy = Copy(onLoan: false, damaged),
+        };
+
+        var result = await ExecuteAsync(gateway, " 30001 ", damaged: true);
+
+        AssertError(result, ReturnErrorDefinitions.NotOnLoan);
+        Assert.Equal("30001", result.Error!.Metadata["barcode"]);
+        Assert.Equal(["find"], gateway.Log);
+    }
+
+    [Fact]
+    public async Task Rule_044_5_with_damaged_a_copy_already_damaged_is_not_marked_again_and_is_returned()
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book(damaged: true)))
+        {
+            Copy = Copy(onLoan: true, damaged: true),
+        };
+
+        var result = await ExecuteAsync(gateway, "30001", damaged: true);
+
+        Assert.True(result.Value!.Damaged);
+        Assert.Equal(["find", "return"], gateway.Log);
+    }
+
+    [Fact]
+    public async Task Rule_044_7_without_damaged_only_the_return_is_sent()
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book()))
+        {
+            Copy = Copy(onLoan: true, damaged: false),
+        };
+
+        var result = await ExecuteAsync(gateway, "30001", damaged: false);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["return"], gateway.Log);
+    }
+
+    [Fact]
+    public async Task Rule_044_7_with_damaged_an_invalid_barcode_is_refused_without_calling_koha()
+    {
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book()))
+        {
+            Copy = Copy(onLoan: true, damaged: false),
+        };
+
+        var result = await ExecuteAsync(gateway, " ", damaged: true);
+
+        AssertError(result, ReturnErrorDefinitions.InvalidBarcode);
+        Assert.Empty(gateway.Log);
+    }
+
+    private static CopyToReturn Copy(bool onLoan, bool damaged) =>
+        new(
+            TitleId.TryCreate(12, out var titleId) ? titleId : throw new InvalidOperationException(),
+            ItemId.TryCreate(17, out var itemId) ? itemId : throw new InvalidOperationException(),
+            onLoan,
+            damaged);
+
     private static void AssertError(ApplicationResult<BookReturnResponse> result, ApplicationErrorDefinition expected) =>
         Assert.True(
             !result.IsSuccess && ReferenceEquals(expected, result.Error.Definition),
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
-    private static Task<ApplicationResult<BookReturnResponse>> ExecuteAsync(FakeReturnBookGateway gateway, string? barcode) =>
-        new ReturnBookUseCase(gateway).ExecuteAsync(new ReturnBookRequest(barcode), TestContext.Current.CancellationToken);
+    private static Task<ApplicationResult<BookReturnResponse>> ExecuteAsync(FakeReturnBookGateway gateway, string? barcode, bool damaged = false) =>
+        new ReturnBookUseCase(gateway, LibraryCalendars.On()).ExecuteAsync(new ReturnBookRequest(barcode, damaged), TestContext.Current.CancellationToken);
 }

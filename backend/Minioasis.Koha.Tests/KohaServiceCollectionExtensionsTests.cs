@@ -130,6 +130,15 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void Resolves_the_copy_damaged_gateway_to_its_koha_adapter()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaCopyDamagedAdapter>(scope.ServiceProvider.GetRequiredService<ICopyDamagedGateway>());
+    }
+
+    [Fact]
     public void Resolves_the_two_renewal_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();

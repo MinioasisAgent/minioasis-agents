@@ -13,6 +13,8 @@ internal sealed record BookReturnBody(
     string? Title,
     DateTimeOffset ReturnedAt,
     DateTimeOffset DueDate,
+    int DaysLate,
+    bool Damaged,
     ReturnPersonResponse? Patron,
     ReservationBody? Reservation)
 {
@@ -24,6 +26,8 @@ internal sealed record BookReturnBody(
             response.Title,
             response.ReturnedAt,
             response.DueDate,
+            response.DaysLate,
+            response.Damaged,
             response.Patron,
             response.Reservation is null ? null : ReservationBody.From(response.Reservation, traceId));
     }

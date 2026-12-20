@@ -37,12 +37,93 @@ public sealed class ReturnEndpointsTests
             JsonNode.Parse("""
                 { "bibliographicRecordId": "12", "barcode": "30001", "title": "The Little Prince",
                   "returnedAt": "2026-12-08T10:15:00+08:00", "dueDate": "2026-12-20T23:59:00+08:00",
+                  "daysLate": 0, "damaged": false,
                   "patron": { "id": "42", "cardNumber": "1043", "name": "Mei Ling Tan" },
                   "reservation": null }
                 """),
             body), body?.ToJsonString());
         Assert.Equal("mo-30001", koha.LastBarcode!.Value);
-        Assert.Equal(1, koha.Calls);
+        Assert.Equal(["return"], koha.Log);
+    }
+
+    [Fact]
+    public async Task Rules_044_1_to_3_with_damaged_true_the_copy_is_marked_then_returned_and_the_answer_is_late_and_damaged()
+    {
+        var koha = new FakeReturnGateways
+        {
+            // Due on 20 December at 23:59 in Kuala Lumpur, the library's time zone of the test host; returned on the 23rd.
+            Return = ReturnBookGatewayResult.Returned(FakeReturnGateways.Book(null, returnedAt: "2026-12-23T09:00:00+08:00", damaged: true)),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await ReturnAsync(factory, """{"barcode":"30001","damaged":true}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        Assert.Equal((3, true), (body["daysLate"]!.GetValue<int>(), body["damaged"]!.GetValue<bool>()));
+        Assert.Equal(["find", "mark 12 17", "return"], koha.Log);
+    }
+
+    [Theory]
+    [InlineData("""{"barcode":"30001","damaged":false}""")]
+    [InlineData("""{"barcode":"30001"}""")]
+    public async Task Rule_044_7_with_damaged_false_or_missing_only_the_return_is_sent(string body)
+    {
+        var koha = new FakeReturnGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await ReturnAsync(factory, body);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["return"], koha.Log);
+    }
+
+    [Fact]
+    public async Task Rule_044_4_with_damaged_true_a_copy_not_on_loan_answers_409_not_on_loan_and_nothing_is_written()
+    {
+        var koha = new FakeReturnGateways();
+        koha.Copy = koha.Copy! with
+        {
+            OnLoan = false
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await ReturnAsync(factory, """{"barcode":"30001","damaged":true}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "returns.not_on_loan", "Not on loan", "The book with barcode 30001 is not on loan.");
+        Assert.Equal(["find"], koha.Log);
+    }
+
+    [Fact]
+    public async Task Rule_044_4_with_damaged_true_an_unknown_barcode_answers_404_book_not_found_and_nothing_is_written()
+    {
+        var koha = new FakeReturnGateways { Copy = null };
+        await using var factory = HostWith(koha);
+
+        using var response = await ReturnAsync(factory, """{"barcode":"30001","damaged":true}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.NotFound, "returns.book_not_found", "Book not found", "No book has the barcode 30001.");
+        Assert.Equal(["find"], koha.Log);
+    }
+
+    [Fact]
+    public async Task Rule_044_1_each_recent_return_has_its_days_late()
+    {
+        var koha = new FakeReturnGateways
+        {
+            Recent = new ListedPage<ReturnedLoan>(
+            2,
+            [
+                new(12, "30001", "T", FakeReturnGateways.At("2026-12-21T00:30:00+08:00"), FakeReturnGateways.At("2026-12-20T23:59:00+08:00"), null),
+                new(12, "30002", "T", FakeReturnGateways.At("2026-12-20T23:59:00+08:00"), FakeReturnGateways.At("2026-12-20T23:59:00+08:00"), null),
+            ]),
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/returns?page=1&pageSize=20", TestContext.Current.CancellationToken);
+
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        Assert.Equal([1, 0], body["returns"]!.AsArray().Select(entry => entry!["daysLate"]!.GetValue<int>()));
     }
 
     [Fact]
@@ -125,10 +206,10 @@ public sealed class ReturnEndpointsTests
                 { "total": 47, "returns": [
                   { "bibliographicRecordId": "12", "barcode": "30001", "title": "The Little Prince",
                     "returnedAt": "2026-12-08T10:15:00+08:00", "dueDate": "2026-12-20T23:59:00+08:00",
-                    "patron": { "id": "42", "cardNumber": null, "name": "Tan" } },
+                    "daysLate": 0, "patron": { "id": "42", "cardNumber": null, "name": "Tan" } },
                   { "bibliographicRecordId": null, "barcode": null, "title": null,
                     "returnedAt": "2026-12-07T09:00:00+00:00", "dueDate": "2026-12-19T23:59:00+00:00",
-                    "patron": null }
+                    "daysLate": 0, "patron": null }
                 ] }
                 """),
             body), body?.ToJsonString());
@@ -175,6 +256,9 @@ public sealed class ReturnEndpointsTests
     {
         { "barcode missing", """{"code":"30001"}""", "application/json" },
         { "barcode null", """{"barcode":null}""", "application/json" },
+        { "damaged text", """{"barcode":"30001","damaged":"true"}""", "application/json" },
+        { "damaged number", """{"barcode":"30001","damaged":1}""", "application/json" },
+        { "damaged null", """{"barcode":"30001","damaged":null}""", "application/json" },
     };
 
     [Theory]

@@ -10,7 +10,8 @@ namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
 /// The gateways that editing and removing titles and copies use (brief 014), answering with what the test sets and
-/// recording each call, and the gateway of marking a copy as lost or found (brief 031). The two lists come from <see cref="FakeTitleGateways"/>.
+/// recording each call, the gateway of marking a copy as lost or found (brief 031), and the gateway of marking a copy as
+/// repaired (brief 044). The two lists come from <see cref="FakeTitleGateways"/>.
 /// </summary>
 internal sealed class FakeTitleEditGateways :
     IUpdateTitleGateway,
@@ -18,7 +19,8 @@ internal sealed class FakeTitleEditGateways :
     IUpdateCopyGateway,
     IDeleteCopyGateway,
     IGetItemGateway,
-    ICopyLostGateway
+    ICopyLostGateway,
+    ICopyDamagedGateway
 {
     private readonly ConcurrentQueue<string> calls = new();
 
@@ -40,6 +42,9 @@ internal sealed class FakeTitleEditGateways :
 
     /// <summary>The status that the read returns; <c>null</c> is a copy that Koha does not have.</summary>
     public IReadOnlyList<string>? CopyStatus { get; set; } = ["available"];
+
+    /// <summary>Whether the copy is damaged; <c>null</c> is a copy that Koha does not have.</summary>
+    public bool? CopyDamaged { get; set; } = true;
 
     /// <summary>Every call with the numbers it was given, in order; empty when Koha was not called.</summary>
     public IReadOnlyList<string> Calls => [.. calls];
@@ -131,6 +136,18 @@ internal sealed class FakeTitleEditGateways :
     public Task<bool> SetCopyLostAsync(TitleId titleId, ItemId copyId, bool lost, CancellationToken cancellationToken)
     {
         calls.Enqueue($"setCopyLost {titleId} {copyId} {(lost ? "lost" : "found")}");
+        return Task.FromResult(true);
+    }
+
+    public Task<bool?> IsCopyDamagedAsync(TitleId titleId, ItemId copyId, CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"isCopyDamaged {titleId} {copyId}");
+        return Task.FromResult(CopyDamaged);
+    }
+
+    public Task<bool> ClearCopyDamagedAsync(TitleId titleId, ItemId copyId, CancellationToken cancellationToken)
+    {
+        calls.Enqueue($"clearCopyDamaged {titleId} {copyId}");
         return Task.FromResult(true);
     }
 }

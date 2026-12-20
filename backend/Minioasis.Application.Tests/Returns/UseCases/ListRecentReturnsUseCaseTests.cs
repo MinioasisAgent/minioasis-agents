@@ -5,6 +5,7 @@ using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Models;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Tests.Patrons.TestDoubles;
 using Minioasis.Application.Tests.Returns.TestDoubles;
 using System.Globalization;
 using Xunit;
@@ -32,8 +33,25 @@ public sealed class ListRecentReturnsUseCaseTests
                 "The Little Prince",
                 ReturnRecords.At("2026-12-08T10:15:00+08:00"),
                 ReturnRecords.At("2026-12-20T23:59:00+08:00"),
+                0,
                 new ReturnPersonResponse("42", "1043", "Mei Ling Tan")),
             result.Value.Returns[0]);
+    }
+
+    [Theory]
+    [MemberData(nameof(ReturnBookUseCaseTests.Lateness), MemberType = typeof(ReturnBookUseCaseTests))]
+    public async Task Rule_044_1_each_return_is_late_by_the_library_dates_from_its_due_date_to_its_return(
+        string returnedAt,
+        string dueAt,
+        int daysLate)
+    {
+        var gateway = new FakeListRecentReturnsGateway(new ListedPage<ReturnedLoan>(
+            2,
+            [ReturnRecords.Loan("1", returnedAt: returnedAt, dueAt: dueAt), ReturnRecords.Loan("2")]));
+
+        var result = await ExecuteAsync(gateway, "1", "20");
+
+        Assert.Equal([daysLate, 0], result.Value!.Returns.Select(entry => entry.DaysLate));
     }
 
     [Theory]
@@ -84,7 +102,7 @@ public sealed class ListRecentReturnsUseCaseTests
         FakeListRecentReturnsGateway gateway,
         string? page,
         string? pageSize) =>
-        new ListRecentReturnsUseCase(gateway).ExecuteAsync(
+        new ListRecentReturnsUseCase(gateway, LibraryCalendars.On()).ExecuteAsync(
             new ListRecentReturnsRequest(page, pageSize),
             TestContext.Current.CancellationToken);
 }
