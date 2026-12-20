@@ -3,12 +3,16 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import { Link, useNavigate } from "react-router";
 import { BookPlusIcon, UserPlusIcon } from "lucide-react";
+import type { Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import { FailureAlert } from "@/components/FailureAlert";
 import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -17,6 +21,13 @@ import { Input } from "@/components/ui/input";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { HistoryPage } from "@/history/answers";
 import { searchHistory } from "@/history/historyApi";
+import {
+  createPatronFinder,
+  findPatronHint,
+  findPatronPlaceholder,
+  noPatronMessage,
+  notDigitsMessage,
+} from "@/home/findPatron";
 import {
   countSearch,
   countText,
@@ -42,8 +53,7 @@ import {
 } from "@/home/recentPatrons";
 import { shownData, type Loaded } from "@/lib/load";
 import { useLoad } from "@/lib/useLoad";
-import { loadPatron } from "@/patrons/patronApi";
-import { patronSearchLabel, patronsMemory } from "@/patrons/patronsList";
+import { loadPatron, searchPatrons } from "@/patrons/patronApi";
 import { thumbnailHeight, thumbnailWidth } from "@/photos/thumbnailSize";
 import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
 import type { ReadyReservationPage } from "@/reservations/answers";
@@ -116,7 +126,7 @@ function readyTotal(ready: Loaded<ReadyReservationPage>): Loaded<number> {
 
 /**
  * The home page, `/` (brief 043, part 2): the boxes "Find a patron",
- * "Return a book", and "Find a title", today's counts, today's events at the
+ * "Check in", and "Find a title", today's counts, today's events at the
  * desk, the books ready for pickup, and the patrons opened recently. Each
  * card loads and fails on its own, and the three boxes always work (step 7).
  */
@@ -162,7 +172,7 @@ export function HomePage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <FindPatronBox />
-        <HomeCard title="Return a book">
+        <HomeCard title="Check in">
           <ReturnForm place="home" onAnswer={reloadAfterReturn} />
         </HomeCard>
         <FindTitleBox />
@@ -226,20 +236,18 @@ function HomeCard({
 }
 
 /**
- * A box that opens a list with the typed text (step 2). Enter opens the list;
- * an empty field opens nothing (part 3, rule 3).
+ * "Find a title", a box that opens the Titles list with the typed text (step
+ * 2). Enter opens the list; an empty field opens nothing (part 3, rule 3).
  */
 function FindBox({
   title,
   placeholder,
   hint,
-  autoFocus,
   onFind,
 }: {
   title: string;
   placeholder: string;
   hint: string;
-  autoFocus: boolean;
   onFind: (text: string) => void;
 }) {
   const hintId = useId();
@@ -261,7 +269,6 @@ function FindBox({
       >
         <Input
           type="text"
-          autoFocus={autoFocus}
           autoComplete="off"
           placeholder={placeholder}
           aria-label={title}
@@ -280,26 +287,125 @@ function FindBox({
 }
 
 /**
- * "Find a patron": the Patrons list opens with the text in its field, which
- * the navigation state hands over without putting it into the address (brief
- * 006, and part 4).
+ * What "Find a patron" shows under its field (brief 047, part 2, steps 7, 8,
+ * 10, and 11). A found patron opens their page and shows nothing.
+ */
+type FindPatronView =
+  | { kind: "none" }
+  | { kind: "not-digits" }
+  | { kind: "searching" }
+  | { kind: "no-patron" }
+  | { kind: "failed"; failure: Failure };
+
+/**
+ * "Find a patron" (brief 047, part 2, steps 5 to 11): Enter opens the page
+ * of the patron with the typed card number. The card number goes only in
+ * the request body, never in the address.
  */
 function FindPatronBox() {
+  const title = "Find a patron";
   const navigate = useNavigate();
+  const hintId = useId();
+  const messageId = useId();
+  const [text, setText] = useState("");
+  const [view, setView] = useState<FindPatronView>({ kind: "none" });
+  // One finder for the page's life: it ignores a press while a search runs (rule 6).
+  const [find] = useState(() => createPatronFinder(searchPatrons));
+  // The search that runs, which stops when staff leave the home page (rule 6).
+  const running = useRef<AbortController>(undefined);
+  useEffect(
+    () => () => {
+      running.current?.abort();
+    },
+    [],
+  );
+
+  async function submit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const controller = new AbortController();
+    const pressed = find(text, controller.signal);
+    if (pressed.kind === "not-digits") {
+      setView({ kind: "not-digits" });
+    }
+    if (pressed.kind !== "sent") {
+      return;
+    }
+
+    running.current = controller;
+    setView({ kind: "searching" });
+    const answer = await pressed.answer;
+    switch (answer.kind) {
+      case "left":
+        return;
+      case "found":
+        void navigate(`/patrons/${encodeURIComponent(answer.patronId)}`);
+        return;
+      case "no-patron":
+        setView({ kind: "no-patron" });
+        return;
+      case "failed":
+        setView({ kind: "failed", failure: answer.failure });
+        return;
+    }
+  }
+
+  const message =
+    view.kind === "not-digits"
+      ? notDigitsMessage
+      : view.kind === "no-patron"
+        ? noPatronMessage
+        : undefined;
+
   return (
-    <FindBox
-      title="Find a patron"
-      placeholder={patronSearchLabel}
-      hint="Opens the Patrons list with the patrons that match."
-      autoFocus
-      onFind={(text) => {
-        void navigate("/patrons", { state: patronsMemory.handOver(text) });
-      }}
-    />
+    <HomeCard title={title}>
+      <form
+        role="search"
+        aria-label={title}
+        noValidate
+        onSubmit={(event) => {
+          void submit(event);
+        }}
+        className="flex flex-col gap-1.5"
+      >
+        <Input
+          type="text"
+          autoFocus
+          autoComplete="off"
+          placeholder={findPatronPlaceholder}
+          aria-label={title}
+          aria-describedby={
+            message === undefined ? hintId : `${messageId} ${hintId}`
+          }
+          aria-invalid={message !== undefined || undefined}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            // The messages of steps 7 and 10 go as soon as staff change the text.
+            if (message !== undefined) {
+              setView({ kind: "none" });
+            }
+          }}
+        />
+        {message !== undefined && (
+          <p id={messageId} className="text-small text-destructive">
+            {message}
+          </p>
+        )}
+        {view.kind === "searching" && (
+          <p role="status" className="text-small text-muted-foreground">
+            Searching…
+          </p>
+        )}
+        <p id={hintId} className="text-small text-muted-foreground">
+          {findPatronHint}
+        </p>
+      </form>
+      {view.kind === "failed" && <FailureAlert failure={view.failure} />}
+    </HomeCard>
   );
 }
 
-/** "Find a title": the Titles list opens with the text in its field, as "Find a patron" does. */
+/** "Find a title": the Titles list opens with the text in its field, which the navigation state hands over without putting it into the address. */
 function FindTitleBox() {
   const navigate = useNavigate();
   return (
@@ -307,7 +413,6 @@ function FindTitleBox() {
       title="Find a title"
       placeholder={titleSearchLabel}
       hint="Opens the Titles list with the titles that match."
-      autoFocus={false}
       onFind={(text) => {
         void navigate("/titles", { state: titlesMemory.handOver(text) });
       }}

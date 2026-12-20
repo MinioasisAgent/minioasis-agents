@@ -15,22 +15,23 @@ import { returnBook } from "./returnApi";
 import {
   createReturnSender,
   damagedAfterPress,
-  mayHaveBeenReturnedHomeSentence,
   returnedPanel,
   type ReturnedTone,
+  type ReturnPlace,
   type ReturnView,
 } from "./returns";
 
 /**
  * The return form and its result panel (brief 008, part 2, steps 3 to 9),
- * on two pages:
+ * on two pages. Both have the box "Damaged" (brief 044, part 2, steps 1 and
+ * 2, and brief 047, part 2, step 2).
  *
- * - `returnBooks`: the page "Return books", with the label "Barcode", the
- *   focus when the page opens, and the box "Damaged" (brief 044, part 2,
- *   steps 1 and 2).
- * - `home`: the card "Return a book" of the home page (brief 043, part 2,
- *   step 2), with the placeholder "Scan a barcode", no focus when the page
- *   opens, no box "Damaged", and its own sentence after a server failure.
+ * - `returnBooks`: the page "Return books", with the label "Barcode" and the
+ *   focus when the page opens.
+ * - `home`: the card "Check in" of the home page (brief 043, part 2, step 2,
+ *   and brief 047, part 2, step 1), with the placeholder "Scan a barcode",
+ *   no focus when the page opens, and its own sentences after a server
+ *   failure.
  *
  * `onAnswer` receives each answer, so that the page reloads what it shows.
  */
@@ -38,7 +39,7 @@ export function ReturnForm({
   place,
   onAnswer,
 }: {
-  place: "returnBooks" | "home";
+  place: ReturnPlace;
   onAnswer: (view: ReturnView) => void;
 }) {
   const onReturnBooks = place === "returnBooks";
@@ -51,12 +52,7 @@ export function ReturnForm({
   const [returning, setReturning] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   // One sender for the page's life: it ignores a press while a return runs (step 4).
-  const [press] = useState(() =>
-    createReturnSender(
-      returnBook,
-      onReturnBooks ? undefined : mayHaveBeenReturnedHomeSentence,
-    ),
-  );
+  const [press] = useState(() => createReturnSender(returnBook, place));
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,7 +83,7 @@ export function ReturnForm({
     <>
       <form
         noValidate
-        aria-label="Return a book"
+        aria-label={onReturnBooks ? "Return a book" : "Check in"}
         onSubmit={(event) => {
           void submit(event);
         }}
@@ -118,21 +114,20 @@ export function ReturnForm({
           />
           <Button type="submit">Return</Button>
           {/* Brief 044, part 2, step 1. A toggle gives the focus back to
-              Barcode, so that the next scan goes there. */}
-          {onReturnBooks && (
-            <label className="flex items-center gap-2 text-body">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={damaged}
-                onChange={(event) => {
-                  setDamaged(event.target.checked);
-                  input.current?.focus();
-                }}
-              />
-              Damaged
-            </label>
-          )}
+              Barcode, so that the next scan goes there. The row wraps, so
+              that the box moves to the next line in a narrow card. */}
+          <label className="flex items-center gap-2 text-body">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={damaged}
+              onChange={(event) => {
+                setDamaged(event.target.checked);
+                input.current?.focus();
+              }}
+            />
+            Damaged
+          </label>
         </div>
         {empty && (
           <p id={messageId} className="text-small text-destructive">
