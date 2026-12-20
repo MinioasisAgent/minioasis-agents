@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-13
+- **Last Updated:** 2026-12-19
 
 # 034 — History page and timestamps
 
@@ -36,7 +36,7 @@ Staff see what happened in the library, newest first: loans, returns, renewals, 
 
 | Situation | Status | Code | Title / detail |
 | --- | --- | --- | --- |
-| The body is not a JSON object, or a field is missing or has the wrong type. | 400 | `history.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The body is not a JSON object, or a field is missing or has the wrong type. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | Rule 1 | 400 | `history.invalid_page` | "Invalid page" / "The page must be at least 1, and the page size from 1 to 100." |
 | Rule 2 | 400 | `history.invalid_date_range` | "Invalid dates" / "The "from" date must not be after the "to" date." |
 | Koha fails, times out, or cannot be reached. | as brief 001 | masked | |

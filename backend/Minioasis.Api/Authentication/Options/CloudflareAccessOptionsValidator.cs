@@ -15,7 +15,18 @@ internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<Cloudf
         {
             failures.Add($"{CloudflareAccessOptions.TeamDomainSetting} is missing or blank.");
         }
-        else if (!IsValidTeamDomain(options.TeamDomain))
+        // Uri.UserInfo is empty both without a user-info part and with an empty one, as in https://@host, so the text is
+        // also checked for @. A valid team domain has no path, query, or fragment, so it can hold an @ only in a
+        // user-info part.
+        else if (!Uri.TryCreate(options.TeamDomain, UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps
+            || uri.UserInfo.Length != 0
+            || options.TeamDomain.Contains('@', StringComparison.Ordinal)
+            || uri.AbsolutePath != "/"
+            || uri.Query.Length != 0
+            || uri.Fragment.Length != 0
+            || options.TeamDomain.Contains('?', StringComparison.Ordinal)
+            || options.TeamDomain.Contains('#', StringComparison.Ordinal))
         {
             failures.Add(
                 $"{CloudflareAccessOptions.TeamDomainSetting} must be an absolute https URL without a user name, " +
@@ -31,7 +42,10 @@ internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<Cloudf
         {
             failures.Add($"{CloudflareAccessOptions.EmailSetting} is missing or blank.");
         }
-        else if (!IsValidEmail(options.Email))
+        else if (options.Email.Count(character => character == '@') != 1
+            || options.Email[0] == '@'
+            || options.Email[^1] == '@'
+            || options.Email.Any(char.IsWhiteSpace))
         {
             failures.Add(
                 $"{CloudflareAccessOptions.EmailSetting} must be one email address: exactly one @ with text on both " +
@@ -39,30 +53,5 @@ internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<Cloudf
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
-    }
-
-    /// <remarks>
-    /// <see cref="Uri.UserInfo"/> is empty both without a user-info part and with an empty one, as in
-    /// <c>https://@host</c>, so the text is also checked for <c>@</c>. A valid team domain has no path, query, or
-    /// fragment, so it can hold an <c>@</c> only in a user-info part.
-    /// </remarks>
-    private static bool IsValidTeamDomain(string text) =>
-        Uri.TryCreate(text, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps
-        && uri.UserInfo.Length == 0
-        && !text.Contains('@', StringComparison.Ordinal)
-        && uri.AbsolutePath == "/"
-        && uri.Query.Length == 0
-        && uri.Fragment.Length == 0
-        && !text.Contains('?', StringComparison.Ordinal)
-        && !text.Contains('#', StringComparison.Ordinal);
-
-    private static bool IsValidEmail(string text)
-    {
-        var at = text.IndexOf('@', StringComparison.Ordinal);
-        return at > 0
-            && at < text.Length - 1
-            && text.IndexOf('@', at + 1) < 0
-            && !text.Any(char.IsWhiteSpace);
     }
 }

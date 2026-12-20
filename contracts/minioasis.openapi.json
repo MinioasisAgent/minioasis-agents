@@ -684,6 +684,7 @@
                             "enum": [
                               "invalid_request",
                               "patrons.invalid_search",
+                              "patrons.invalid_date_range",
                               "patrons.invalid_page"
                             ]
                           }
@@ -1989,7 +1990,7 @@
             }
           },
           "400": {
-            "description": "A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030).",
+            "description": "A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3, and for patron_types.invalid_reservations and patron_types.invalid_pickup_days in brief 023, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2015,6 +2016,8 @@
                             "patron_types.invalid_renewals",
                             "patron_types.invalid_renewal_days",
                             "patron_types.invalid_fine_per_day",
+                            "patron_types.invalid_reservations",
+                            "patron_types.invalid_pickup_days",
                             "patron_types.invalid_deposit"
                           ]
                         }
@@ -2127,7 +2130,7 @@
             "description": "The seven limits are set in Koha. There is no body."
           },
           "400": {
-            "description": "A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3.",
+            "description": "A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3, and for patron_types.invalid_reservations and patron_types.invalid_pickup_days in brief 023, part 3.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2149,7 +2152,9 @@
                             "patron_types.invalid_loan_days",
                             "patron_types.invalid_renewals",
                             "patron_types.invalid_renewal_days",
-                            "patron_types.invalid_fine_per_day"
+                            "patron_types.invalid_fine_per_day",
+                            "patron_types.invalid_reservations",
+                            "patron_types.invalid_pickup_days"
                           ]
                         }
                       }
@@ -4791,6 +4796,7 @@
                           "enum": [
                             "invalid_request",
                             "titles.invalid_search",
+                            "titles.invalid_date_range",
                             "titles.invalid_page"
                           ]
                         }
@@ -9517,7 +9523,8 @@
       },
       "NewPatron": {
         "type": "object",
-        "description": "The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. Brief 028: the backend sets the registration date to today and the expiration date from the patron type; the request has no dates and no group.",
+        "additionalProperties": false,
+        "description": "The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except gender is a text field. A property that this schema does not name makes the request invalid (400 invalid_request). An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. Brief 028: the backend sets the registration date to today and the expiration date from the patron type; the request has no dates and no group.",
         "required": [
           "firstName",
           "lastName",
@@ -9851,7 +9858,8 @@
       },
       "NewPatronType": {
         "type": "object",
-        "description": "The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
+        "additionalProperties": false,
+        "description": "The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name makes the request invalid (400 invalid_request).",
         "required": [
           "name",
           "bookLimit",
@@ -9917,7 +9925,8 @@
       },
       "PatronTypeLimits": {
         "type": "object",
-        "description": "The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored.",
+        "additionalProperties": false,
+        "description": "The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name makes the request invalid (400 invalid_request).",
         "required": [
           "bookLimit",
           "loanDays",
@@ -9960,6 +9969,7 @@
       },
         "PatronSearch": {
           "type": "object",
+          "additionalProperties": false,
           "description": "A patron search for one page (briefs 006 and 016, part 3; brief 025 adds advanced).",
           "required": [
             "text",
@@ -10308,6 +10318,7 @@
       },
       "BookToReturn": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["barcode"],
         "properties": {
           "barcode": {
@@ -10467,6 +10478,7 @@
       },
       "NewLoan": {
         "type": "object",
+        "additionalProperties": false,
         "description": "A loan to make (brief 007, part 3).",
         "required": [
           "barcode"
@@ -10605,6 +10617,7 @@
       },
       "NewTitle": {
         "type": "object",
+        "additionalProperties": false,
         "description": "A title to add or change (brief 013, part 3, rules 2 to 5; brief 014, rules 2 and 3; brief 032, part 3, rules 1 to 3). Text is trimmed of white space. An optional property that is missing, null, or empty after trimming is not sent to Koha by addTitle, and removes the value in updateTitle.",
         "required": [
           "title",
@@ -10710,6 +10723,7 @@
       },
       "TitleSearch": {
         "type": "object",
+        "additionalProperties": false,
         "description": "A title search for one page (brief 010, part 3; brief 025 adds advanced).",
         "required": [
           "text",
@@ -11105,6 +11119,7 @@
       },
       "NewCopy": {
         "type": "object",
+        "additionalProperties": false,
         "description": "A copy to add or change (brief 013, part 3, rule 6; brief 032, rule 3). Text is trimmed of white space.",
         "required": [
           "barcode"
@@ -11278,6 +11293,7 @@
       },
       "HistorySearch": {
         "type": "object",
+        "additionalProperties": false,
         "description": "A search of the history for one page (brief 034, part 3, and brief 035, part 3).",
         "required": [
           "events",
@@ -11462,6 +11478,7 @@
       },
       "CatalogueListSearch": {
         "type": "object",
+        "additionalProperties": false,
         "description": "A search of the publisher, source, series, or tag list for one page (brief 026, part 3, rule 1; brief 032).",
         "required": [
           "text",
@@ -11528,6 +11545,7 @@
       },
       "NewCatalogueEntry": {
         "type": "object",
+        "additionalProperties": false,
         "description": "An entry to add to the publisher list or the source list (brief 026, part 3, rules 2 and 3).",
         "required": [
           "name"
@@ -11770,6 +11788,7 @@
       },
       "NewReservation": {
         "type": "object",
+        "additionalProperties": false,
         "description": "A reservation to place (brief 023, part 3).",
         "required": ["titleId"],
         "properties": {
@@ -11932,6 +11951,7 @@
       },
       "PatronUpdate": {
         "type": "object",
+        "additionalProperties": false,
         "description": "The editable fields of a patron (brief 028, part 3). The patron type, the registration date, and the expiration date change only through upgradeMembership and renewMembership (brief 029).",
         "required": ["firstName", "lastName", "gender", "ic", "mobile"],
         "properties": {

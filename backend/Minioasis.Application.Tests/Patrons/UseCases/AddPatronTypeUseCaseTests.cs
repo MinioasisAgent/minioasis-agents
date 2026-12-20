@@ -76,6 +76,9 @@ public sealed class AddPatronTypeUseCaseTests
     [InlineData("Gold", "gOLD")]
     [InlineData("Gold", "  Gold  ")]
     [InlineData("  Gold ", "Gold")]
+    [InlineData("3-book patron", "3-BOOK PATRON")]
+    [InlineData("3-book patron", "\u00A03-book patron\t")]
+    [InlineData("ÄPFEL", "äpfel")]
     public async Task Behavior_004_08_answers_409_for_a_name_that_a_patron_type_already_has_and_sends_nothing_after_the_read(
         string existing,
         string name)
@@ -86,6 +89,22 @@ public sealed class AddPatronTypeUseCaseTests
 
         Assert.Equal("patron_types.name_taken", result.Error!.Definition.Code);
         Assert.Equal(["categories"], koha.Calls);
+    }
+
+    [Theory]
+    [InlineData("3-book patrons")]
+    [InlineData("3 book patron")]
+    [InlineData("3-book  patron")]
+    [InlineData("Gold")]
+    public async Task Behavior_004_08_accepts_a_name_that_differs_otherwise(string name)
+    {
+        var koha = new FakePatronTypeKoha(
+            new PatronCategory("ADULT", "Adult", 0m, IsStaff: false),
+            new PatronCategory("BOOK3", "3-book patron", 0m, IsStaff: false));
+
+        var result = await ExecuteAsync(koha, Request(name: name));
+
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
@@ -116,10 +135,20 @@ public sealed class AddPatronTypeUseCaseTests
     {
         { "3-book patron", [], "3BOOKPATRO" },
         { "Gold", [], "GOLD" },
+        { "gold", [], "GOLD" },
         { "会员", [], "TYPE" },
+        { "- - -", [], "TYPE" },
+        { "Ünïcødé 2", [], "NCD2" },
+        { "a1b2c3d4e5f6", [], "A1B2C3D4E5" },
+        { "Adult (12 months)", [], "ADULT12MON" },
         { "Gold", ["GOLD"], "GOLD2" },
         { "Gold", ["gold", "GOLD2"], "GOLD3" },
+        { "Gold", ["Gold", "gOLD2", "GoLd3"], "GOLD4" },
         { "3-book patron", ["3BOOKPATRO"], "3BOOKPATR2" },
+        { "3-book patron", ["3bookpatro"], "3BOOKPATR2" },
+        { "会员", ["TYPE"], "TYPE2" },
+        { "Gold", ["GOLD2", "SILVER"], "GOLD" },
+        { "Gold", ["GOLDEN", "OLD"], "GOLD" },
         { "Gold", ["GOLD", "GOLD2", "GOLD3", "GOLD4", "GOLD5", "GOLD6", "GOLD7", "GOLD8", "GOLD9"], "GOLD10" },
         {
             "3-book patron",
@@ -142,6 +171,19 @@ public sealed class AddPatronTypeUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(expected, result.Value.Id);
         Assert.Equal(["categories", $"create {expected}", $"set {expected}"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Behavior_004_09_cuts_the_first_code_so_that_a_three_digit_number_still_fits_in_10_characters()
+    {
+        var taken = new List<string> { "3BOOKPATRO" };
+        taken.AddRange(Enumerable.Range(2, 8).Select(number => $"3BOOKPATR{number}"));
+        taken.AddRange(Enumerable.Range(10, 90).Select(number => $"3BOOKPAT{number}"));
+        var koha = new FakePatronTypeKoha([.. taken.Select(code => new PatronCategory(code, $"Type {code}", 0m, IsStaff: false))]);
+
+        var result = await ExecuteAsync(koha, Request(name: "3-book patron"));
+
+        Assert.Equal("3BOOKPA100", result.Value!.Id);
     }
 
     [Fact]

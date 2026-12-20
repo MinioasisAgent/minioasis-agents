@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-19
 
 # 013 — Add a title and its copies
 
@@ -43,7 +43,7 @@ A **title** is one edition of a book or other work; Koha calls it a bibliographi
 
 | Situation | Status | Code | Title | Detail |
 | --- | --- | --- | --- | --- |
-| The body is not a JSON object, or a property has the wrong JSON type. | 400 | `titles.invalid_request` | Invalid request | The request must be a JSON object. |
+| The body is not a JSON object, or a property has the wrong JSON type. | 400 | `invalid_request` | Invalid request | The request is not in the form that Minioasis expects. |
 | Rule 2, title | 400 | `titles.invalid_title` | Invalid title | The title must have from 1 to 255 characters. |
 | Rule 5, material type | 400 | `titles.invalid_material_type` | Invalid material type | Choose a material type from the list. |
 | Rule 3 | 400 | `titles.invalid_isbn` | Invalid ISBN | The ISBN must have 13 digits, or 10 characters of which the last may be X. |

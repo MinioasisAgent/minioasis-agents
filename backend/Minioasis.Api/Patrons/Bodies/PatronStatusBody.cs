@@ -28,7 +28,13 @@ internal sealed record PatronStatusBody(
             status.Owed,
             status.Deposit,
             status.TerminatedOn,
-            ReasonName(status.TerminationReason));
+            status.TerminationReason switch
+            {
+                null => null,
+                Application.Patrons.Models.TerminationReason.DepositWithdrawn => "deposit_withdrawn",
+                Application.Patrons.Models.TerminationReason.RulesBroken => "rules_broken",
+                _ => throw new ArgumentOutOfRangeException(nameof(status), status.TerminationReason, "No such reason."),
+            });
     }
 
     public static string StateName(PatronState state) => state switch
@@ -37,13 +43,5 @@ internal sealed record PatronStatusBody(
         PatronState.Suspended => "suspended",
         PatronState.Terminated => "terminated",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "No such state."),
-    };
-
-    private static string? ReasonName(Application.Patrons.Models.TerminationReason? reason) => reason switch
-    {
-        null => null,
-        Application.Patrons.Models.TerminationReason.DepositWithdrawn => "deposit_withdrawn",
-        Application.Patrons.Models.TerminationReason.RulesBroken => "rules_broken",
-        _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "No such reason."),
     };
 }

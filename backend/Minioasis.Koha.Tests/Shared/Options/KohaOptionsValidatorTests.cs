@@ -13,6 +13,7 @@ public sealed class KohaOptionsValidatorTests
     [InlineData("https://koha.example.org:8443")]
     [InlineData("http://localhost:8081")]
     [InlineData("http://127.0.0.1")]
+    [InlineData("http://127.0.0.2")]
     [InlineData("http://[::1]:8080/")]
     public void Accepts_a_valid_base_url(string baseUrl)
     {
@@ -27,7 +28,6 @@ public sealed class KohaOptionsValidatorTests
     [InlineData("ftp://opac.library.test", "opac.library.test")]
     [InlineData("file:///etc/staff", "/etc/staff")]
     [InlineData("http://opac.internal", "opac.internal")]
-    [InlineData("http://127.0.0.2", "127.0.0.2")]
     [InlineData("http://localhost.library.test", "localhost.library.test")]
     [InlineData("https://staff:hunter2@opac.library.test", "hunter2")]
     [InlineData("https://staff@opac.library.test", "staff@")]

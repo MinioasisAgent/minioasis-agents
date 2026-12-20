@@ -1,4 +1,3 @@
-using Minioasis.Koha.Authentication.Exceptions;
 using Minioasis.Koha.Authentication.Providers;
 using System.Net;
 using System.Net.Http.Headers;
@@ -8,7 +7,8 @@ namespace Minioasis.Koha.Authentication.Handlers;
 /// <summary>
 /// Attaches the access token. After a 401 the token is discarded, so that the next request gets a new one (brief 003,
 /// behavior 11). Only a GET is then sent once more with a new token (EX-009); no other method is ever sent again
-/// (EX-010).
+/// (EX-010). A wait for a token that is cancelled passes up unchanged, so that the deadline handler above reports
+/// the end of the deadline as Koha being unavailable and the caller leaving as a cancellation (EX-011, ER-009).
 /// </summary>
 internal sealed class KohaBearerHandler(KohaAccessTokenProvider tokens) : DelegatingHandler
 {
@@ -16,7 +16,7 @@ internal sealed class KohaBearerHandler(KohaAccessTokenProvider tokens) : Delega
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        var token = await GetTokenAsync(cancellationToken);
+        var token = await tokens.GetAsync(cancellationToken);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await base.SendAsync(request, cancellationToken);
@@ -32,25 +32,8 @@ internal sealed class KohaBearerHandler(KohaAccessTokenProvider tokens) : Delega
         }
 
         response.Dispose();
-        var retry = CreateRetry(request, await GetTokenAsync(cancellationToken));
+        var retry = CreateRetry(request, await tokens.GetAsync(cancellationToken));
         return await base.SendAsync(retry, cancellationToken);
-    }
-
-    /// <summary>
-    /// Waits for a token. A wait that is cancelled, when the deadline expires or the caller leaves, means no token
-    /// was obtained in time, which is an authentication failure (EX-013). The deadline handler above reports it as a
-    /// cancellation when the caller left.
-    /// </summary>
-    private async Task<string> GetTokenAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await tokens.GetAsync(cancellationToken);
-        }
-        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
-        {
-            throw new KohaAuthenticationException("No Koha token was obtained before the request was cancelled.", exception);
-        }
     }
 
     private static HttpRequestMessage CreateRetry(HttpRequestMessage original, string token)

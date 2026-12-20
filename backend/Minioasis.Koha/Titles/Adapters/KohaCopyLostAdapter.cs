@@ -103,13 +103,8 @@ internal sealed class KohaCopyLostAdapter(
 
         foreach (var item in items.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                return false;
-            }
-
-            var properties = ReadableJson.Properties(item);
-            if (!properties.TryGetValue("item_id", out var itemId)
+            if (item.ValueKind != JsonValueKind.Object
+                || !item.TryGetProperty("item_id", out var itemId)
                 || itemId.ValueKind != JsonValueKind.Number
                 || !itemId.TryGetInt32(out var id)
                 || id <= 0)
@@ -119,7 +114,7 @@ internal sealed class KohaCopyLostAdapter(
 
             if (id == copyId.Value)
             {
-                copyStatus = KohaTitleJson.ReadStatus(properties);
+                copyStatus = KohaTitleJson.ReadStatus(item);
                 return copyStatus is not null;
             }
         }

@@ -9,7 +9,7 @@ namespace Minioasis.Koha.Tests.Shared.Failures;
 /// The one translation of a status that an adapter does not use (brief 001, part 3; brief 003, part 3), which every
 /// adapter shares through <see cref="KohaFailures.Status"/>.
 /// </summary>
-public sealed class KohaStatusFailureMapperTests
+public sealed class KohaFailuresTests
 {
     public static TheoryData<int, string> Statuses => new()
     {
@@ -41,7 +41,7 @@ public sealed class KohaStatusFailureMapperTests
     [MemberData(nameof(Statuses))]
     public void Translates_each_status_into_its_failure(int status, string code)
     {
-        Assert.Equal(code, KohaStatusFailureMapper.ToFailure(status).Code);
+        Assert.Equal(code, KohaFailures.ToFailure(status).Code);
     }
 
     [Fact]

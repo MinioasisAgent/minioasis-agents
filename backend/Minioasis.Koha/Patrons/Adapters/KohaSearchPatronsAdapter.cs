@@ -48,14 +48,48 @@ internal sealed class KohaSearchPatronsAdapter(
         CancellationToken cancellationToken)
     {
         var query = new JsonObject();
-        if (!search.MatchesEveryPatron)
+        if (search.MatchesEveryPatron)
         {
-            query["-or"] = Ways(search);
+            return ReadAsync(query, excludedCategoryCodes, order, page, cancellationToken);
         }
 
+        // The four ways of a match, of which a patron must match one.
+        var ways = new JsonArray();
+        if (search.CardNumber is { } cardNumber)
+        {
+            ways.Add(new JsonObject { ["me.cardnumber"] = cardNumber });
+        }
+
+        if (search.Ic is { } ic)
+        {
+            ways.Add(new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = ic });
+        }
+
+        ways.Add(new JsonObject { ["me.phone"] = KohaQuery.Contains(search.Text) });
+        var words = new JsonArray();
+        foreach (var word in search.NameWords)
+        {
+            words.Add(new JsonObject
+            {
+                ["-or"] = new JsonArray
+                {
+                    new JsonObject { ["me.firstname"] = KohaQuery.Contains(word) },
+                    new JsonObject { ["me.surname"] = KohaQuery.Contains(word) },
+                    new JsonObject { ["me.other_name"] = KohaQuery.Contains(word) },
+                },
+            });
+        }
+
+        ways.Add(new JsonObject { ["-and"] = words });
+        query["-or"] = ways;
         return ReadAsync(query, excludedCategoryCodes, order, page, cancellationToken);
     }
 
+    /// <summary>
+    /// The conditions of brief 025, part 3, rules 1 and 2, one for each filled field and one for each word of a text
+    /// field, all of which a patron must meet. The IC is the patron attribute <c>IC</c>: each word is one object with the
+    /// attribute's code, so that every word must be in the same IC (test Koha, 26.11, 2026-12-12).
+    /// </summary>
     public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronAdvancedSearch search,
         IReadOnlyCollection<string> excludedCategoryCodes,
@@ -63,7 +97,43 @@ internal sealed class KohaSearchPatronsAdapter(
         ListPage page,
         CancellationToken cancellationToken)
     {
-        return ReadAsync(new JsonObject { ["-and"] = Conditions(search) }, excludedCategoryCodes, order, page, cancellationToken);
+        var conditions = new JsonArray();
+        if (search.CardNumber is { } cardNumber)
+        {
+            conditions.Add(new JsonObject { ["me.cardnumber"] = cardNumber });
+        }
+
+        foreach (var text in search.Texts)
+        {
+            foreach (var word in text.Words)
+            {
+                conditions.Add(text.Field == PatronTextField.Ic
+                    ? new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = KohaQuery.Contains(word) }
+                    : new JsonObject { [Column(text.Field)] = KohaQuery.Contains(word) });
+            }
+        }
+
+        if (search.PatronTypeId is { } patronTypeId)
+        {
+            conditions.Add(new JsonObject { ["me.category_id"] = patronTypeId });
+        }
+
+        if (search.Gender is { } gender)
+        {
+            conditions.Add(new JsonObject { ["me.gender"] = gender == PatronGender.Male ? "M" : "F" });
+        }
+
+        if (search.DateEnrolled.IsFilled)
+        {
+            conditions.Add(new JsonObject { ["me.date_enrolled"] = KohaQuery.Between(search.DateEnrolled) });
+        }
+
+        if (search.ExpiryDate.IsFilled)
+        {
+            conditions.Add(new JsonObject { ["me.expiry_date"] = KohaQuery.Between(search.ExpiryDate) });
+        }
+
+        return ReadAsync(new JsonObject { ["-and"] = conditions }, excludedCategoryCodes, order, page, cancellationToken);
     }
 
     /// <summary>
@@ -115,52 +185,6 @@ internal sealed class KohaSearchPatronsAdapter(
             : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
 
-    /// <summary>
-    /// The conditions of brief 025, part 3, rules 1 and 2, one for each filled field and one for each word of a text
-    /// field, all of which a patron must meet. The IC is the patron attribute <c>IC</c>: each word is one object with the
-    /// attribute's code, so that every word must be in the same IC (test Koha, 26.11, 2026-12-12).
-    /// </summary>
-    private static JsonArray Conditions(PatronAdvancedSearch search)
-    {
-        var conditions = new JsonArray();
-        if (search.CardNumber is { } cardNumber)
-        {
-            conditions.Add(new JsonObject { ["me.cardnumber"] = cardNumber });
-        }
-
-        foreach (var text in search.Texts)
-        {
-            foreach (var word in text.Words)
-            {
-                conditions.Add(text.Field == PatronTextField.Ic
-                    ? new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = KohaQuery.Contains(word) }
-                    : new JsonObject { [Column(text.Field)] = KohaQuery.Contains(word) });
-            }
-        }
-
-        if (search.PatronTypeId is { } patronTypeId)
-        {
-            conditions.Add(new JsonObject { ["me.category_id"] = patronTypeId });
-        }
-
-        if (search.Gender is { } gender)
-        {
-            conditions.Add(new JsonObject { ["me.gender"] = gender == PatronGender.Male ? "M" : "F" });
-        }
-
-        if (search.DateEnrolled.IsFilled)
-        {
-            conditions.Add(new JsonObject { ["me.date_enrolled"] = KohaQuery.Between(search.DateEnrolled) });
-        }
-
-        if (search.ExpiryDate.IsFilled)
-        {
-            conditions.Add(new JsonObject { ["me.expiry_date"] = KohaQuery.Between(search.ExpiryDate) });
-        }
-
-        return conditions;
-    }
-
     /// <summary>The column of Koha's patron that a text field searches, named with <c>me.</c> because of the embed.</summary>
     private static string Column(PatronTextField field) => field switch
     {
@@ -179,43 +203,10 @@ internal sealed class KohaSearchPatronsAdapter(
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, "A field without a column."),
     };
 
-    /// <summary>The four ways of a match, of which a patron must match one.</summary>
-    private static JsonArray Ways(PatronSearch search)
-    {
-        var ways = new JsonArray();
-        if (search.CardNumber is { } cardNumber)
-        {
-            ways.Add(new JsonObject { ["me.cardnumber"] = cardNumber });
-        }
-
-        if (search.Ic is { } ic)
-        {
-            ways.Add(new JsonObject { ["extended_attributes.code"] = KohaPatronAttributeTypes.Ic, ["extended_attributes.attribute"] = ic });
-        }
-
-        ways.Add(new JsonObject { ["me.phone"] = KohaQuery.Contains(search.Text) });
-        var words = new JsonArray();
-        foreach (var word in search.NameWords)
-        {
-            words.Add(new JsonObject
-            {
-                ["-or"] = new JsonArray
-                {
-                    new JsonObject { ["me.firstname"] = KohaQuery.Contains(word) },
-                    new JsonObject { ["me.surname"] = KohaQuery.Contains(word) },
-                    new JsonObject { ["me.other_name"] = KohaQuery.Contains(word) },
-                },
-            });
-        }
-
-        ways.Add(new JsonObject { ["-and"] = words });
-        return ways;
-    }
-
     /// <summary>
     /// A JSON array of patrons, each with a <c>patron_id</c> above 0, a <c>category_id</c> that is a string that is not
     /// empty, a boolean <c>expired</c>, and an <c>account_balance</c> that is a number or <c>null</c>, which is 0. The gender is read as <see cref="KohaPatronJson.Gender"/> does. Every
-    /// other field is passed on when it is a string that is not empty and as <c>null</c> otherwise. Anything else, or a string that cannot be read, is an invalid response (<c>null</c>).
+    /// other field is passed on when it is a string that is not empty and as <c>null</c> otherwise. Anything else is an invalid response (<c>null</c>).
     /// </summary>
     private static List<FoundPatron>? ReadPatrons(JsonDocument? document)
     {
@@ -224,61 +215,42 @@ internal sealed class KohaSearchPatronsAdapter(
             return null;
         }
 
-        try
+        var patrons = new List<FoundPatron>();
+        foreach (var patron in array.EnumerateArray())
         {
-            var patrons = new List<FoundPatron>();
-            foreach (var patron in array.EnumerateArray())
+            if (patron.ValueKind != JsonValueKind.Object
+                || !patron.TryGetProperty("patron_id", out var patronId)
+                || patronId.ValueKind != JsonValueKind.Number
+                || !patronId.TryGetInt32(out var number)
+                || number <= 0
+                || KohaPatronJson.Text(patron, "category_id") is not { } categoryCode
+                || !patron.TryGetProperty("expired", out var expired)
+                || expired.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                || !patron.TryGetProperty(AccountBalance, out var balance)
+                || balance.ValueKind is not (JsonValueKind.Null or JsonValueKind.Number)
+                || (balance.ValueKind == JsonValueKind.Number && !balance.TryGetDecimal(out _)))
             {
-                if (patron.ValueKind != JsonValueKind.Object
-                    || !patron.TryGetProperty("patron_id", out var patronId)
-                    || patronId.ValueKind != JsonValueKind.Number
-                    || !patronId.TryGetInt32(out var number)
-                    || number <= 0
-                    || KohaPatronJson.Text(patron, "category_id") is not { } categoryCode
-                    || !patron.TryGetProperty("expired", out var expired)
-                    || expired.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
-                    || !TryReadBalance(patron, out var balance))
-                {
-                    return null;
-                }
-
-                patrons.Add(new FoundPatron(
-                    number.ToString(CultureInfo.InvariantCulture),
-                    CardNumber: KohaPatronJson.Text(patron, "cardnumber"),
-                    FirstName: KohaPatronJson.Text(patron, "firstname"),
-                    LastName: KohaPatronJson.Text(patron, "surname"),
-                    ChineseName: KohaPatronJson.Text(patron, "other_name"),
-                    Ic: KohaPatronJson.Ic(patron),
-                    Mobile: KohaPatronJson.Text(patron, "phone"),
-                    CategoryCode: categoryCode,
-                    Gender: KohaPatronJson.Gender(patron),
-                    DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
-                    ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
-                    Expired: expired.GetBoolean(),
-                    Note: KohaPatronJson.Text(patron, "staff_notes"),
-                    Terminated: KohaPatronJson.IsTerminated(patron),
-                    Balance: balance));
+                return null;
             }
 
-            return patrons;
+            patrons.Add(new FoundPatron(
+                number.ToString(CultureInfo.InvariantCulture),
+                CardNumber: KohaPatronJson.Text(patron, "cardnumber"),
+                FirstName: KohaPatronJson.Text(patron, "firstname"),
+                LastName: KohaPatronJson.Text(patron, "surname"),
+                ChineseName: KohaPatronJson.Text(patron, "other_name"),
+                Ic: KohaPatronJson.Ic(patron),
+                Mobile: KohaPatronJson.Text(patron, "phone"),
+                CategoryCode: categoryCode,
+                Gender: KohaPatronJson.Gender(patron),
+                DateEnrolled: KohaPatronJson.Text(patron, "date_enrolled"),
+                ExpiryDate: KohaPatronJson.Text(patron, "expiry_date"),
+                Expired: expired.GetBoolean(),
+                Note: KohaPatronJson.Text(patron, "staff_notes"),
+                Terminated: KohaPatronJson.Termination(patron) is not null,
+                Balance: balance.ValueKind == JsonValueKind.Number ? balance.GetDecimal() : 0m));
         }
-        catch (InvalidOperationException)
-        {
-            // System.Text.Json throws InvalidOperationException when a property name or a string value holds an
-            // unpaired surrogate escape such as \ud800, or bytes that are not valid UTF-8.
-            return null;
-        }
-    }
 
-    private static bool TryReadBalance(JsonElement patron, out decimal balance)
-    {
-        balance = 0m;
-        if (!patron.TryGetProperty(AccountBalance, out var value))
-        {
-            return false;
-        }
-
-        return value.ValueKind == JsonValueKind.Null
-            || (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out balance));
+        return patrons;
     }
 }

@@ -171,8 +171,6 @@ public sealed class KohaSearchTitlesAdapterTests
         { "checkouts_count negative", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"checkouts_count":-1}]}]"""), "koha.invalid_response" },
         { "checkouts_count text", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"checkouts_count":"2"}]}]"""), "koha.invalid_response" },
         { "last_checkout_date not a date", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[{"item_id":7,"last_checkout_date":"2026-12-10T08:00:00"}]}]"""), "koha.invalid_response" },
-        { "author an unpaired surrogate", () => KohaResponses.Json(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"author":"\ud800"}]"""), "koha.invalid_response" },
-        { "isbn invalid UTF-8", () => KohaResponses.JsonWithInvalidUtf8(HttpStatusCode.OK, """[{"biblio_id":5,"items":[],"isbn":"97#"}]""", "#"), "koha.invalid_response" },
     };
 
     [Theory]

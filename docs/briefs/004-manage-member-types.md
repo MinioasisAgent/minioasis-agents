@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-19
 
 # 004 — Manage member types
 
@@ -41,11 +41,11 @@ The requests, the response fields, and their types are written only in the contr
 - **`POST /api/v1/member-types`** takes the eight values of the form and answers with the new member type, in the shape of an entry of the list. The `id` of the answer is the code that Minioasis derived. The name is the name of the request without the white space around it. The seven other values are the values of the request. No value of the answer is taken from Koha's answers.
 - **`PUT /api/v1/member-types/{id}/limits`** takes the code of a member type in the address and the five limits in the body, and answers without a body. It sets all five each time.
 
-**What makes a field valid.** Minioasis first removes the white space around the name, as brief 003, part 3, defines white space and a character. A number is a JSON number. A string that holds a number, such as `"3"`, is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction: `3`, `3.0`, and `3e0` are valid, and `3.5` is not. An amount is a JSON number whose value is a whole multiple of 0.01: `10.5`, `10.50`, `10.500`, and `1e2` are valid, and `1.005` is not. Minioasis checks the fields in the order of the table, without a call to Koha, and answers with the first failure. A field with the wrong JSON type, and a field that is missing or `null`, is not valid. A property of the body that the contract does not name is ignored.
+**What makes a field valid.** Minioasis first removes the white space around the name, as brief 003, part 3, defines white space and a character. A number is a JSON number. A string that holds a number, such as `"3"`, is not valid: it has the wrong JSON type. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction: `3`, `3.0`, and `3e0` are valid, and `3.5` is not. An amount is a JSON number whose value is a whole multiple of 0.01: `10.5`, `10.50`, `10.500`, and `1e2` are valid, and `1.005` is not. Minioasis checks the fields in the order of the table, without a call to Koha, and answers with the first failure. A field that is missing or `null` is not valid, and gets the code of its row. A field with the wrong JSON type gets 400 `invalid_request`. A property of the body that the contract does not name makes the request invalid: the backend answers 400 `invalid_request`.
 
 | Field | Valid when | Public code when not | In `addMemberType` | In `setMemberTypeLimits` |
 | --- | --- | --- | --- | --- |
-| The body | The content type is `application/json`, and the body is a JSON object. | `member_types.invalid_request` | yes | yes |
+| The body | The content type is `application/json`, and the body is a JSON object. | `invalid_request` | yes | yes |
 | Name | 1 to 50 characters | `member_types.invalid_name` | yes | no |
 | Book limit | a whole number from 1 to 99 | `member_types.invalid_book_limit` | yes | yes |
 | Enrolment fee | an amount from 0 to 9999.99 | `member_types.invalid_enrolment_fee` | yes | no |
@@ -68,7 +68,7 @@ Each call to Koha has its own deadline of 10 seconds (brief 001). An add makes t
 
 | Situation | HTTP status | Public code | Title / detail shown to staff |
 | --- | --- | --- | --- |
-| The content type is not `application/json`, or the body is not a JSON object | 400 | `member_types.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The content type is not `application/json`, or the body is not a JSON object | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | Name | 400 | `member_types.invalid_name` | "Invalid name" / "The name must have from 1 to 50 characters." |
 | Book limit | 400 | `member_types.invalid_book_limit` | "Invalid book limit" / "The book limit must be a whole number from 1 to 99." |
 | Enrolment fee | 400 | `member_types.invalid_enrolment_fee` | "Invalid enrolment fee" / "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places." |
@@ -85,7 +85,7 @@ Each call to Koha has its own deadline of 10 seconds (brief 001). An add makes t
 
 The answers of brief 002 (401, the two 403 answers, and its 503) and the 404 and 405 of brief 001 apply to the three routes unchanged. The 409 uses the error category "Conflict" that brief 003 adds to `ER-004`.
 
-**Internal codes, logged only:** the three `koha.*` codes and `system.unexpected` of brief 001. The operation names in the log are `member_types.add`, `member_types.set_limits`, and `members.list_types` (brief 003).
+**Internal codes, logged only:** the three `koha.*` codes and `system.unexpected` of brief 001. The log line of a failure names the route of the request, as brief 001, behavior 22, says.
 
 **Koha operations**
 
@@ -133,7 +133,7 @@ The answers of brief 002 (401, the two 403 answers, and its 503) and the 404 and
 - **Who may call it:** only the staff member of brief 002. Every signed-in staff member may add and change member types (the maintainer, part 4). Nothing is added.
 - **Koha's service account** needs, beyond brief 003: `parameters: manage_patron_categories` for the create, and `parameters: manage_circ_rules` together with `parameters: manage_circ_rules_from_any_libraries` for the rules (Koha's source at `v26.11.00`, `Koha/REST/V1/CirculationRules.pm`, `set_rules`: rules for all libraries need the second permission). The account is a superlibrarian (brief 003), so it has them.
 - **Patron data returned:** none. A member type holds no data about a person.
-- **Logging.** A log line may hold the trace identifier, the operation name, Koha's status, Koha's `error_code`, the name of the field that was not valid, and the code of the member type. It holds no token and no credential.
+- **Logging.** A log line may hold the trace identifier, the route, Koha's status, Koha's `error_code`, the name of the field that was not valid, and the code of the member type. It holds no token and no credential.
 
 ## 4. Decisions
 
@@ -212,7 +212,7 @@ None.
 **Add**
 
 4. A valid request returns 201 with the new member type: the derived code, the name without the white space around it, and the seven other values of the request, also when Koha's answer to the create holds another name or fee. Koha receives `POST /patron_categories` with exactly the five fields of part 3, and then `PUT /circulation_rules` with the context and exactly the seven rules of part 3. The test names `lengthunit` `days`, `chargeperiod` `1`, and `category_type` `A`.
-5. Each invalid field returns 400 with the code of its row, and Koha is not called. The test names, for every field: missing, `null`, and a value of the wrong JSON type. For the name: an empty string, three spaces, and 51 characters. For each whole number: `1.5`, the string `"3"`, one below the minimum, and one above the maximum; `3.0` and `3e0` are valid. For each amount: `-0.01`, `1.005`, and one cent above the maximum; `0`, `10`, `10.50`, `10.500`, and `1e2` are valid. For the body: no body, `[]`, text that is not JSON, and the content type `text/plain`. An unknown property `foo` in a valid body is ignored.
+5. Each invalid field returns 400 with the code of its row, and Koha is not called. The test names, for every field: missing and `null`. For the name: an empty string, three spaces, and 51 characters. For each whole number: `1.5`, one below the minimum, and one above the maximum; `3.0` and `3e0` are valid. For each amount: `-0.01`, `1.005`, and one cent above the maximum; `0`, `10`, `10.50`, `10.500`, and `1e2` are valid. A value of the wrong JSON type, such as the string `"3"`, an unknown property `foo` in a valid body, no body, `[]`, text that is not JSON, and the content type `text/plain` each return 400 `invalid_request`.
 6. When two fields are not valid, the answer names the one that is earlier in the table of part 3: a book limit of 0 together with loan days of 0 returns `member_types.invalid_book_limit`.
 7. White space around the name is removed before it is checked and sent: `"  3-book member  "` is sent to Koha as `3-book member`.
 8. A name that a member type already has returns 409 `member_types.name_taken`, and nothing is sent to Koha after the read. The test names: the same name, the same name in another letter case, and the same name with spaces around it. A category of the type "Staff" with the same name does not count. A category without a name in Koha and with the code `GOLD` makes the name `gold` taken.
@@ -223,13 +223,13 @@ None.
 **Change**
 
 12. A valid request for an existing member type returns 204, and Koha receives `PUT /circulation_rules` with the context and exactly the seven rules. Koha then holds the seven values for the category, and a second identical request leaves them unchanged. `[K]`
-13. Each invalid field returns 400 with the code of its row, in the order of the table, and Koha is not called. The cases of behavior 5 apply to the five fields. A body that also holds `name` or `enrolmentFee` is valid, and those properties are ignored.
+13. Each invalid field returns 400 with the code of its row, in the order of the table, and Koha is not called. The cases of behavior 5 apply to the five fields. A body that also holds `name` or `enrolmentFee` returns 400 `invalid_request`, because the contract does not name them in this request.
 14. An id that no member type has returns 404 `member_types.not_found`, and the rules are not sent. The test names: an unknown code, the code of a category of the type "Staff", and a code that differs from an existing one only in letter case.
 15. Each failure answer of Koha gives the status of its row, as in behavior 10, for the read of the categories and for the rules.
 
 **Logging**
 
-16. No log line of the three operations holds a token or a credential. The log line of a failure holds the operation name of part 3.
+16. No log line of the three operations holds a token or a credential. The log line of a failure holds the route of the request.
 
 **Add member**
 
@@ -237,7 +237,7 @@ None.
 
 ## 7. How it will be built
 
-Three layers, as `docs/best-practices/architecture.md` describes, in the feature folder `Members` that brief 003 creates, because a member type is part of that feature. Application holds the two new use cases, the change to the list use case, the field rules, the derivation of the code, and the error definitions. Api holds the two new endpoints and the new messages in `errors.en.json`. Koha holds the new focused contract with its generated client, the regenerated client of patron categories, and the adapters that translate Koha's answers. This brief is built after brief 003 is built. Between the two builds, the API contract describes more than the backend has. In that time the two new routes do not exist, and `listMemberTypes`, as brief 003 builds it, answers `null` for each of the six new values and makes its one request to Koha for the patron categories. The contract allows `null` for each of the six, so the frontend of brief 003 works with either backend. `docs/STATE.md` says the same.
+Three layers, as `AR-001` describes, in the feature folder `Members` that brief 003 creates, because a member type is part of that feature. Application holds the two new use cases, the change to the list use case, the field rules, the derivation of the code, and the error definitions. Api holds the two new endpoints and the new messages in `errors.en.json`. Koha holds the new focused contract with its generated client, the regenerated client of patron categories, and the adapters that translate Koha's answers. This brief is built after brief 003 is built. Between the two builds, the API contract describes more than the backend has. In that time the two new routes do not exist, and `listMemberTypes`, as brief 003 builds it, answers `null` for each of the six new values and makes its one request to Koha for the patron categories. The contract allows `null` for each of the six, so the frontend of brief 003 works with either backend. `docs/STATE.md` says the same.
 
 Three points need handwritten code beside the generated clients (the reviewer's throwaway run of NSwag 14.7.1 with the repository's `nswag.json` on 2026-12-04 showed the second and the third):
 

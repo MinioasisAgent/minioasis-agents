@@ -38,7 +38,13 @@ public sealed class TerminatePatronUseCase(
             return Failure(PatronErrorDefinitions.InvalidIdentifier);
         }
 
-        if (ReasonOf(request.Reason) is not { } reason
+        TerminationReason? givenReason = request.Reason switch
+        {
+            "deposit_withdrawn" => TerminationReason.DepositWithdrawn,
+            "rules_broken" => TerminationReason.RulesBroken,
+            _ => null,
+        };
+        if (givenReason is not { } reason
             || request.Owed is not (>= 0m and var shownOwed)
             || FinesRules.Round(shownOwed) != shownOwed)
         {
@@ -95,13 +101,6 @@ public sealed class TerminatePatronUseCase(
 
         return Answer(TerminationPayment.Recorded, paymentFailed: false);
     }
-
-    private static TerminationReason? ReasonOf(string? reason) => reason switch
-    {
-        "deposit_withdrawn" => TerminationReason.DepositWithdrawn,
-        "rules_broken" => TerminationReason.RulesBroken,
-        _ => null,
-    };
 
     /// <summary><c>patrons.loans_or_reservations</c> while the patron has a loan or a reservation, or "not found".</summary>
     private async Task<ApplicationErrorDefinition?> LoansOrReservationsAsync(PatronId patronId, CancellationToken cancellationToken)

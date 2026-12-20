@@ -20,7 +20,7 @@ internal static class KohaRuleNumber
     {
         if (value.ValueKind == JsonValueKind.String)
         {
-            return ReadableJson.Text(value) is { Length: >= 1 and <= 9 } text && text.All(char.IsAsciiDigit)
+            return value.GetString() is { Length: >= 1 and <= 9 } text && text.All(char.IsAsciiDigit)
                 ? int.Parse(text, NumberStyles.None, CultureInfo.InvariantCulture)
                 : null;
         }
