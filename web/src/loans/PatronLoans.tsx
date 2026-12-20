@@ -20,6 +20,12 @@ import { useOwesNotice } from "@/fines/PatronFines";
 import { shownData } from "@/lib/load";
 import { useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
+import {
+  LostLoanAbove,
+  LostLoanBelow,
+  LostLoanQuestion,
+  type LostLoans,
+} from "./LostLoans";
 import { RenewalMessagesView, type Renewals } from "./Renewals";
 import { renewAllButtonText, rowButtonText } from "./renewals";
 import { checkOutBook, loadPatronLoans } from "./loanApi";
@@ -185,16 +191,20 @@ export function CheckOutBook({
  * (brief 007, part 2, step 8). The loan limit bounds the list, so it is shown
  * whole (FE-008, brief 017, part 2, step 11). Above it show the messages of
  * the latest renewal; beside its heading is "Renew all", and each row has
- * "Renew" (brief 021, part 2, steps 2 and 3).
+ * "Renew" (brief 021, part 2, steps 2 and 3). After "Renew", each row has
+ * "Lost", whose success line shows above the table and whose other messages
+ * show under it (brief 039, part 2, steps 1 to 6).
  */
 export function BooksOnLoan({
   list,
   onTryAgain,
   renewals,
+  lost,
 }: {
   list: LoansList;
   onTryAgain: () => void;
   renewals: Renewals;
+  lost: LostLoans;
 }) {
   const headingId = useId();
   const shown = shownData(list);
@@ -212,6 +222,7 @@ export function BooksOnLoan({
         rows={loanRows(loans ?? [], shown?.renewalsAllowed ?? null)}
         busy={list.state === "loading"}
         renewals={renewals}
+        lost={lost}
       />
     );
   }
@@ -236,15 +247,18 @@ export function BooksOnLoan({
             </Button>
           )}
         </div>
+        <LostLoanAbove view={lost.view} />
         {content}
+        <LostLoanBelow lost={lost} />
       </section>
+      <LostLoanQuestion lost={lost} />
     </>
   );
 }
 
 /**
  * The columns of "Books on loan", each as wide as its content (FE-009). The
- * last column, without a heading, holds "Renew".
+ * last column, without a heading, holds "Renew" and "Lost".
  */
 const loanColumns: TableColumn[] = [
   { key: "number", header: "#", className: "text-right" },
@@ -262,10 +276,12 @@ function LoansTable({
   rows,
   busy,
   renewals,
+  lost,
 }: {
   rows: LoanRow[];
   busy: boolean;
   renewals: Renewals;
+  lost: LostLoans;
 }) {
   return (
     <ResizableTable
@@ -305,15 +321,29 @@ function LoansTable({
               )}
             </TableCell>
             <TableCell>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  renewals.renewRow(row.loan);
-                }}
-              >
-                {rowButtonText(renewals.busy, row.key)}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    renewals.renewRow(row.loan);
+                  }}
+                >
+                  {rowButtonText(renewals.busy, row.key)}
+                </Button>
+                {/* Hidden for one minute after a failure (brief 039, part 2, step 6). */}
+                {!lost.held.has(row.key) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      lost.press(row.loan);
+                    }}
+                  >
+                    Lost
+                  </Button>
+                )}
+              </div>
             </TableCell>
           </TableRow>
         ))}

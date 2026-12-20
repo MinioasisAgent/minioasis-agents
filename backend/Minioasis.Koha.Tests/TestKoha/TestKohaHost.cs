@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minioasis.Application;
 using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Shared.Images;
 using Minioasis.Application.Titles.Models;
@@ -24,6 +25,9 @@ internal sealed class TestKohaHost : IDisposable
     /// The library of the test Koha's service account, which the checks of brief 001 also use for their items.
     /// </summary>
     public const string LibraryId = "TEST";
+
+    /// <summary>The multiple of a lost book's price in these checks, as <c>MINIOASIS_LOST_BOOK_PRICE_MULTIPLE</c> names it in Api.</summary>
+    public const string LostBookPriceMultiple = "2";
 
     /// <summary>The library's time zone in these checks, as <c>MINIOASIS_TIME_ZONE</c> names it in Api.</summary>
     public static readonly TimeZoneInfo LibraryTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kuala_Lumpur");
@@ -50,6 +54,7 @@ internal sealed class TestKohaHost : IDisposable
         collection.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
         collection.AddApplication();
         collection.AddSingleton(provider => new LibraryCalendar(provider.GetRequiredService<TimeProvider>(), LibraryTimeZone));
+        collection.AddSingleton(LostBookCharge.TryCreate(LostBookPriceMultiple, out var lostCharge) ? lostCharge : throw new InvalidOperationException());
         collection.AddKohaIntegration(configuration);
         collection.AddSingleton<IImageStorageGateway<TitleId>, TestKohaCoverStorage>();
 

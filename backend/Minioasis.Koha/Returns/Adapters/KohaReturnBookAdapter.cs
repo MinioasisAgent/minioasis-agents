@@ -1,17 +1,20 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Minioasis.Application.Items.Models;
 using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
 using Minioasis.Application.Shared.Errors;
+using Minioasis.Application.Titles.Models;
 using Minioasis.Koha.Loans.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Shared.Failures;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Json;
 using Minioasis.Koha.Shared.Options;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -21,7 +24,8 @@ namespace Minioasis.Koha.Returns.Adapters;
 
 /// <summary>
 /// Returns a book in Koha with one <c>addCheckin</c> request, which is sent exactly once (brief 008, part 3, rule 2;
-/// EX-010), and translates Koha's answer (rule 3; ER-010).
+/// EX-010), and translates Koha's answer (rule 3; ER-010). For a return with "Damaged" ticked, it also finds the copy
+/// with <c>listItems</c> and marks it damaged with <c>updateBiblioItem</c> (brief 044, part 3).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, for three reasons. A generated <c>addCheckin</c>
@@ -29,7 +33,9 @@ namespace Minioasis.Koha.Returns.Adapters;
 /// the embedded objects as untyped. And a generated body would send every property with its default value, where rule 2
 /// allows only <c>external_id</c>. The path, the method, the header, and the fields come from <c>addCheckin</c> in
 /// <c>contracts/checkins.openapi.json</c> (EX-001). A log line may hold the barcode, and never a patron's name or card
-/// number (part 3, "Patron data").
+/// number (part 3, "Patron data"). The write of the damaged mark is built here too, because a generated
+/// <c>updateBiblioItem</c> would send every property of its item type, where brief 044 allows only
+/// <c>damaged_status</c>.
 /// </remarks>
 internal sealed class KohaReturnBookAdapter(
     IHttpClientFactory httpClientFactory,
@@ -37,6 +43,7 @@ internal sealed class KohaReturnBookAdapter(
     ILogger<KohaReturnBookAdapter> logger) : IReturnBookGateway
 {
     private const string Operation = "addCheckin in returns.return";
+    private const string FindOperation = "listItems in returns.return";
     private const string Embed = "checkout.patron,item.biblio,hold.patron";
     private const string NotIssued = "not_issued";
     private const string HoldFound = "hold_found";
@@ -97,6 +104,52 @@ internal sealed class KohaReturnBookAdapter(
     }
 
     /// <summary>
+    /// Finds the copy by its exact barcode, as checking out a book does. The copy's title number comes from the embedded
+    /// <c>biblio</c>, so an item without it cannot be used. No log line holds the barcode.
+    /// </summary>
+    public async Task<CopyToReturn?> FindCopyAsync(Barcode barcode, CancellationToken cancellationToken)
+    {
+        var item = await KohaItemByBarcode.FindAsync(
+            httpClientFactory.CreateClient(KohaClientNames.Api),
+            options.Value.ApiBaseAddress,
+            barcode,
+            logger,
+            FindOperation,
+            cancellationToken);
+        if (item is null)
+        {
+            return null;
+        }
+
+        return item.BibliographicRecordId is { } biblioId && TitleId.TryCreate(biblioId, out var titleId)
+            ? new CopyToReturn(titleId, item.ItemId, item.OnLoan, item.Damaged)
+            : throw KohaFailures.InvalidAnswer(logger, FindOperation, 200);
+    }
+
+    /// <summary>
+    /// Sends only <c>damaged_status</c> 1, one time and never again (brief 044, rule 3; EX-010). Koha then sets
+    /// <c>damaged_date</c> and keeps every other value of the item (test Koha, 26.11, 2026-12-19; brief 044, decision
+    /// 1). Any answer other than 200 is a failure.
+    /// </summary>
+    public async Task MarkCopyDamagedAsync(TitleId titleId, ItemId itemId, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject { ["damaged_status"] = 1 };
+        var path = string.Create(CultureInfo.InvariantCulture, $"biblios/{titleId.Value}/items/{itemId.Value}");
+        using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(options.Value.ApiBaseAddress, path))
+        {
+            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        using var response = await httpClientFactory.CreateClient(KohaClientNames.Api).SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        if (status != 200)
+        {
+            throw KohaFailures.Status(logger, $"updateBiblioItem in returns.return for title {titleId}, copy {itemId}", status);
+        }
+    }
+
+    /// <summary>
     /// The return from Koha's 200, or <c>null</c> when the answer lacks what rule 3 requires: a positive
     /// <c>checkout_id</c>, the embedded <c>checkout</c> with its <c>checkin_date</c> and <c>due_date</c>, and the
     /// embedded <c>item</c> with its barcode and the number of its title.
@@ -123,7 +176,8 @@ internal sealed class KohaReturnBookAdapter(
             returnedAt,
             dueAt,
             KohaReturnJson.ReadPatron(checkout, "patron"),
-            ReadReservation(root));
+            ReadReservation(root),
+            item.Damaged);
     }
 
     /// <summary>

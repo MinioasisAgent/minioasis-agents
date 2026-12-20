@@ -25,6 +25,7 @@ const loan = (itemId: string, title: string, barcode: string): Loan => ({
   overdue: false,
   renewals: 0,
   lost: false,
+  lostCharge: 50,
 });
 
 const prince = loan("1", "The Little Prince", "MO-0001");

@@ -1,3 +1,4 @@
+using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Returns.Abstractions;
 using Minioasis.Application.Returns.Errors;
 using Minioasis.Application.Returns.Requests;
@@ -11,10 +12,10 @@ using System.Globalization;
 namespace Minioasis.Application.Returns.UseCases;
 
 /// <summary>
-/// Lists one page of the recent returns (brief 008, part 3, rules 5 to 7; brief 016, part 3, rule 6). When Koha's
-/// read fails, nothing is returned in part.
+/// Lists one page of the recent returns (brief 008, part 3, rules 5 to 7; brief 016, part 3, rule 6), each with the
+/// days by which it was late (brief 044, rule 1). When Koha's read fails, nothing is returned in part.
 /// </summary>
-public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) : IUseCase<ListRecentReturnsRequest, RecentReturnsResponse>
+public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway, LibraryCalendar calendar) : IUseCase<ListRecentReturnsRequest, RecentReturnsResponse>
 {
     public async Task<ApplicationResult<RecentReturnsResponse>> ExecuteAsync(
         ListRecentReturnsRequest request,
@@ -35,6 +36,7 @@ public sealed class ListRecentReturnsUseCase(IListRecentReturnsGateway gateway) 
                     loan.Title,
                     loan.ReturnedAt,
                     loan.DueAt,
+                    ReturnRules.DaysLate(loan.ReturnedAt, loan.DueAt, calendar),
                     ReturnRules.ToResponse(loan.Patron))),
             ]));
     }

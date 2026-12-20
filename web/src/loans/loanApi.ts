@@ -2,7 +2,7 @@ import { api } from "@/api/api";
 import { settle, type Outcome } from "@/api/settle";
 import type { Loan, PatronLoans } from "./answers";
 
-/** The calls of briefs 007 and 021, through the one API client (FE-005). */
+/** The calls of briefs 007, 021, and 039, through the one API client (FE-005). */
 
 export function loadPatronLoans(
   id: string,
@@ -56,6 +56,24 @@ export function renewLoanByBarcode(
     api.POST("/api/v1/patrons/{id}/renewals", {
       params: { path: { id } },
       body: { barcode },
+    }),
+  );
+}
+
+/**
+ * Marks the patron's loan of one item lost (brief 039, part 2, step 3). It
+ * takes no abort signal, so navigating inside Minioasis does not abort it.
+ * Closing or reloading the tab does abort it, and the backend then stops its
+ * three writes to Koha, possibly half-way. `useLostLoans` therefore renders
+ * `LeaveGuard` while the request runs.
+ */
+export function markLoanLost(
+  id: string,
+  itemId: string,
+): Promise<Outcome<undefined>> {
+  return settle(() =>
+    api.POST("/api/v1/patrons/{id}/loans/{itemId}/lost", {
+      params: { path: { id, itemId } },
     }),
   );
 }

@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 
 # 044 — Return colours and the "Damaged" box
 
-- **Status:** draft
+- **Status:** built
 - **Size:** normal. The feature writes to Koha, so it is not small. It is not risky, because the two writes (mark the copy damaged, then return it) can be repeated safely when the second one fails, and the feature handles no money.
 - **Changes data in Koha:** yes
 - **Related:** It changes "Return books" (briefs 008 and 016) and the copies table of the title's page (briefs 014, 027, and 031). The library's date is the one of brief 028.

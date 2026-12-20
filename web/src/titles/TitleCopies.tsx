@@ -37,7 +37,13 @@ import {
   markLostQuestion,
   type LostChangeView,
 } from "./lostCopy";
-import { addCopy, deleteCopy, markCopyFound, markCopyLost } from "./titleApi";
+import {
+  addCopy,
+  deleteCopy,
+  markCopyFound,
+  markCopyLost,
+  markCopyRepaired,
+} from "./titleApi";
 import {
   addCopyView,
   copyCell,
@@ -53,6 +59,22 @@ import {
 } from "./titleForm";
 
 export const noCopiesText = "No copies yet.";
+
+/** The changes of a copy's status that the buttons of its row send. */
+type StatusChange = "mark-lost" | "found" | "repaired";
+
+const statusChangeCalls = {
+  "mark-lost": markCopyLost,
+  found: markCopyFound,
+  repaired: markCopyRepaired,
+} satisfies Record<StatusChange, unknown>;
+
+/** The line under the list while a change waits for its answer. */
+const statusChangeLines: Record<StatusChange, string> = {
+  "mark-lost": "Marking the copy as lost…",
+  found: "Marking the copy as found…",
+  repaired: "Marking the copy as repaired…",
+};
 
 /**
  * The columns of the title's copies, each as wide as its content (FE-009).
@@ -85,8 +107,9 @@ const copyColumns: TableColumn[] = [
  * The section "Copies" of the title's page: the form "Add a copy" and, below
  * it, the list of copies (brief 013, part 2, step 10, and brief 019, part 2,
  * step 11). Each row has "Edit"
- * and "Remove" (brief 014, part 2, steps 4 and 5), and "Mark lost" or "Found"
- * (brief 031, part 2, steps 2 to 4). `copies` is `undefined` until the title
+ * and "Remove" (brief 014, part 2, steps 4 and 5), "Mark lost" or "Found"
+ * (brief 031, part 2, steps 2 to 4), and "Repaired" (brief 044, part 2,
+ * step 8). `copies` is `undefined` until the title
  * has loaded.
  */
 export function TitleCopies({
@@ -114,28 +137,25 @@ export function TitleCopies({
   const [lostChange, setLostChange] = useState<LostChangeView>({
     kind: "none",
   });
-  // What is being sent, while "Mark lost" or "Found" waits for its answer.
-  const [changingLost, setChangingLost] = useState<
-    "mark-lost" | "found" | undefined
-  >();
+  // What is being sent, while "Mark lost", "Found", or "Repaired" waits for
+  // its answer.
+  const [changingLost, setChangingLost] = useState<StatusChange | undefined>();
   // Set at once, so that one press is one request (FE-007).
   const changingLostNow = useRef(false);
 
   /**
-   * Marks the copy lost or found (brief 031, part 2, steps 2 to 4). After
-   * every answer the list reloads, so that it shows the copy as Koha holds it.
+   * Marks the copy lost, found (brief 031, part 2, steps 2 to 4), or
+   * repaired (brief 044, part 2, step 8). After every answer the list
+   * reloads, so that it shows the copy as Koha holds it.
    */
-  async function changeLost(copy: Copy, change: "mark-lost" | "found") {
+  async function changeLost(copy: Copy, change: StatusChange) {
     if (changingLostNow.current) {
       return;
     }
     changingLostNow.current = true;
     setChangingLost(change);
     setLostChange({ kind: "none" });
-    const outcome =
-      change === "mark-lost"
-        ? await markCopyLost(titleId, copy.id)
-        : await markCopyFound(titleId, copy.id);
+    const outcome = await statusChangeCalls[change](titleId, copy.id);
     changingLostNow.current = false;
     setChangingLost(undefined);
     setLostChange(lostChangeView(outcome));
@@ -191,6 +211,7 @@ export function TitleCopies({
                 }
               }}
               onFound={() => void changeLost(copy, "found")}
+              onRepaired={() => void changeLost(copy, "repaired")}
             />
           ))}
         </TableBody>
@@ -216,9 +237,7 @@ export function TitleCopies({
       {/* Under the list (brief 031, part 2, step 4). */}
       {changingLost !== undefined && (
         <p role="status" className="text-muted-foreground">
-          {changingLost === "mark-lost"
-            ? "Marking the copy as lost…"
-            : "Marking the copy as found…"}
+          {statusChangeLines[changingLost]}
         </p>
       )}
       <LostChangePanel view={lostChange} />
@@ -314,7 +333,7 @@ export function CopyRemovalPanel({ view }: { view: CopyRemovalView }) {
   }
 }
 
-/** What the last "Mark lost" or "Found" left under the list (brief 031, part 2, step 4). */
+/** What the last "Mark lost", "Found" (brief 031, part 2, step 4), or "Repaired" (brief 044, part 2, step 8) left under the list. */
 export function LostChangePanel({ view }: { view: LostChangeView }) {
   switch (view.kind) {
     case "none":

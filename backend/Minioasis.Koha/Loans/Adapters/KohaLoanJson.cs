@@ -24,7 +24,9 @@ internal static class KohaLoanJson
     /// An item with a positive <c>item_id</c>. The barcode is its <c>external_id</c>; the title and the number of the
     /// title come from the embedded <c>biblio</c>, and are <c>null</c> when Koha embeds none. A barcode or a title that
     /// is missing, empty, or not a string is <c>null</c>. The price is read as <see cref="TryReadPrice"/> reads it.
-    /// Anything that is not such an item is <c>null</c>.
+    /// The item is on loan when its <c>checked_out_date</c> is a string, and damaged when its <c>damaged_status</c> is a
+    /// number other than 0 (brief 044, rule 2); Koha writes <c>null</c> and 0 for an item that is neither. Anything that
+    /// is not such an item is <c>null</c>.
     /// </summary>
     public static KohaLoanItem? ReadItem(JsonElement item)
     {
@@ -46,7 +48,10 @@ internal static class KohaLoanJson
             hasBiblio ? PositiveNumber(biblio, "biblio_id") : null,
             TextOrNull(item, "external_id"),
             hasBiblio ? TextOrNull(biblio, "title") : null,
-            price);
+            price,
+            item.TryGetProperty("checked_out_date", out var checkedOut) && checkedOut.ValueKind == JsonValueKind.String,
+            item.TryGetProperty("damaged_status", out var damaged) && damaged.ValueKind == JsonValueKind.Number
+                && !(damaged.TryGetDecimal(out var damagedStatus) && damagedStatus == 0));
     }
 
     /// <summary>

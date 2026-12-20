@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
+using System.Globalization;
 using Xunit;
 
 namespace Minioasis.Api.Tests;
@@ -79,6 +81,38 @@ public sealed class StartupTests
 
         var cause = Assert.Single(factory.Logs.Entries, entry => entry.Exception is OptionsValidationException).Exception!;
         Assert.Contains("MINIOASIS_TIME_ZONE", cause.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("0.5")]
+    [InlineData("10.5")]
+    [InlineData("1.255")]
+    [InlineData("two")]
+    public async Task Rule_039_6_refuses_to_start_without_a_valid_lost_book_price_multiple_and_names_the_setting(string? value)
+    {
+        await using var factory = new ApiTestHostFactory(
+            settings: new Dictionary<string, string?> { ["MINIOASIS_LOST_BOOK_PRICE_MULTIPLE"] = value });
+
+        Assert.ThrowsAny<Exception>(() => factory.Server);
+
+        var cause = Assert.Single(factory.Logs.Entries, entry => entry.Exception is OptionsValidationException).Exception!;
+        Assert.Contains("MINIOASIS_LOST_BOOK_PRICE_MULTIPLE", cause.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("1.25")]
+    [InlineData("10")]
+    public async Task Rule_039_6_the_loans_read_the_multiple_of_the_setting(string value)
+    {
+        await using var factory = new ApiTestHostFactory(
+            settings: new Dictionary<string, string?> { ["MINIOASIS_LOST_BOOK_PRICE_MULTIPLE"] = value });
+
+        var charge = factory.Services.GetRequiredService<LostBookCharge>();
+
+        Assert.Equal(decimal.Parse(value, CultureInfo.InvariantCulture), charge.Multiple);
     }
 
     /// <summary>

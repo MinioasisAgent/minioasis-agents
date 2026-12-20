@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 
 # 039 — Mark a book on loan lost, and a smaller cover box
 
-- **Status:** draft
+- **Status:** built
 - **Size:** risky. The feature charges the patron money, and it makes three writes to Koha that can stop half-way.
 - **Changes data in Koha:** yes
 - **Related:** brief 031 (a copy on the shelf marked lost; its decision 4 left out a copy on loan), briefs 022 and 037 (charges and fines), brief 030 (suspension), brief 023 (reservations), brief 026 (the cover box).
@@ -88,6 +88,7 @@ Evidence marked "test Koha" is from Koha 26.11 on 2026-12-19. Source references 
 - **Write A fails or gets no usable response.** The loan still exists. After one minute staff press "Lost" again, and rule 5 charges only if Koha holds no charge yet.
 - **Write B fails or gets no usable response.** Koha may or may not have ended the loan. If the book is still in "Books on loan", staff press "Lost" again, and rule 5 skips the charge. If it is gone, only write C may be missing. If Koha keeps refusing the return, staff waive the "Lost book" charge on the Fines tab and tell the maintainer. A waived charge still counts for rule 5, so a later "Lost" on the same loan charges nothing.
 - **Write C fails or gets no usable response.** The loan has ended and the patron owes the charge, but the copy may not show "Lost". Staff press "Mark lost" on the title's page (brief 031), as step 6 says.
+- **Staff close or reload the page while "Mark lost" runs.** The page first asks "Copy {barcode} is still being marked lost. Leave this page?" when staff go to another page of Minioasis, and the browser asks with its own words when staff close or reload the tab. If staff leave anyway, the browser abandons the request, and the backend stops where it is (`EX-012`): the patron may owe the charge and the loan may have ended, while the copy does not show "Lost". Staff then open the patron's page. If the book is still in "Books on loan", they press "Lost" again, and rule 5 skips the charge. If it is gone, they open the title's page and, if the copy does not show "Lost", press "Mark lost" there. The maintainer chose on 2026-12-20 to name this case instead of letting the backend finish the writes after the browser has left.
 - **The copy is never marked lost before the charge and the return,** so a half-done sequence never leaves a lost copy on loan.
 
 ## Acceptance

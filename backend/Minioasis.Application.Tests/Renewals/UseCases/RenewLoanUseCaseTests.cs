@@ -27,12 +27,28 @@ public sealed class RenewLoanUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2027, 1, 8), Overdue: false, Renewals: 2, Lost: false),
+            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2027, 1, 8), Overdue: false, Renewals: 2, Lost: false, LostCharge: null),
             result.Value);
         Assert.Equal(5232, koha.Renewal.LastLoanId!.Value);
         Assert.Equal(42, koha.Loans.LastPatronId!.Value);
         Assert.Equal(1, koha.Renewal.Calls);
         Assert.Equal(0, koha.Items.Calls);
+    }
+
+    [Fact]
+    public async Task Brief_039_the_renewed_loan_carries_the_lost_charge_of_its_copys_price()
+    {
+        var koha = new RenewalKoha
+        {
+            Loans = new FakeListPatronLoansGateway(
+            [
+                LoanRecords.Loan(232, "2026-12-09T00:21:46+08:00", "2026-12-25T23:59:00+08:00", renewals: 1, price: 12.5m),
+            ]),
+        };
+
+        var result = await koha.RenewAsync("42", "232");
+
+        Assert.Equal(25m, result.Value!.LostCharge);
     }
 
     [Theory]

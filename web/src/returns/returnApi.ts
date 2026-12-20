@@ -19,8 +19,14 @@ export function loadRecentReturns(
  * that the browser abandons may still return the book in Koha, and the page
  * could not tell staff. So the request always runs to its end, even when
  * staff leave the page; Recent returns then shows the outcome (brief 008,
- * part 5).
+ * part 5). `damaged` is the state of the box Damaged (brief 044, part 2,
+ * step 2).
  */
-export function returnBook(barcode: string): Promise<Outcome<BookReturn>> {
-  return settle(() => api.POST("/api/v1/returns", { body: { barcode } }));
+export function returnBook(
+  barcode: string,
+  damaged: boolean,
+): Promise<Outcome<BookReturn>> {
+  return settle(() =>
+    api.POST("/api/v1/returns", { body: { barcode, damaged } }),
+  );
 }

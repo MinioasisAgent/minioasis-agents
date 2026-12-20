@@ -3,7 +3,7 @@
   "info": {
     "title": "Minioasis API",
     "version": "1",
-    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements: get item (docs/briefs/001-get-item.md), staff access control (docs/briefs/002-staff-access-control.md), add patron (docs/briefs/003-add-member.md), which is not built yet, manage patron types (docs/briefs/004-manage-member-types.md), which is not built yet, lend a book (docs/briefs/007-lend-a-book.md), which is not built yet, edit patron (docs/briefs/009-edit-member.md), which is not built yet, the cover photo of a title (docs/briefs/012-cover-photo.md), add a title and its copies (docs/briefs/013-add-title.md), which is not built yet, edit a title and edit or remove a copy (docs/briefs/014-edit-title.md), which is not built yet, and a patron's portrait (docs/briefs/018-patron-portrait.md).\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be the configured one (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow. A route that takes a JSON body answers 400 with the code invalid_request, title \"Invalid request\" and detail \"The request is not in the form that Minioasis expects.\", when the content type is not application/json, the body is missing or is not a JSON object, or a field has the wrong JSON type; this is checked before any field rule and without a call to Koha.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
+    "description": "The API contract between the Minioasis backend and frontend (docs/process.md, section 2). It describes only what the backend implements. The briefs in docs/briefs/ define each feature, and docs/ROADMAP.md lists them.\n\nEvery request, on every path, documented here or not, is checked before routing, in this order: the backend must hold Cloudflare's signing keys (otherwise 503), the header Cf-Access-Jwt-Assertion must hold a valid Cloudflare Access token (otherwise 401 unauthenticated), the token's email must be one of the configured emails (otherwise 403 access_denied), and the header X-Requested-With must be exactly XMLHttpRequest (otherwise 403 request_refused). Cloudflare Access adds Cf-Access-Jwt-Assertion and nginx passes it on; the frontend never sends or reads a token (FE-004). Only a request that passes every check is routed. Then a path that matches no route gets 404 with the code not_found, and a route called with a method it does not support gets 405 with the code method_not_allowed and the header Allow. A route that takes a JSON body answers 400 with the code invalid_request, title \"Invalid request\" and detail \"The request is not in the form that Minioasis expects.\", when the content type is not application/json, the body is missing or is not a JSON object, or a field has the wrong JSON type; this is checked before any field rule and without a call to Koha.\n\nEvery error that the application's code answers is Problem Details (RFC 9457) with the content type application/problem+json and the two extensions code and traceId, and without type and instance (ER-005). Every 500, 502, and 503 is masked: the title is \"Internal error\", the code is internal_error, and there is no detail (ER-006). The web server, Kestrel, answers some requests before any of the application's code runs, and such an answer is not Problem Details and may have no body: an address that holds U+0000, such as /api/v1/items/%00, gets 400 without a body or a content type, and a request line longer than Kestrel's limit of 8 KB gets 414."
   },
   "paths": {
     "/api/v1/items/{id}": {
@@ -1221,6 +1221,175 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/patrons/{id}/loans/{itemId}/lost": {
+      "post": {
+        "operationId": "markLoanLost",
+        "summary": "Mark a patron's loan of one book as lost",
+        "description": "Brief 039. Reads the patron, the patron's current loans, the copy's price, the title's holds, and the patron's LOST debits of this loan. Then it makes three writes to Koha, in this order, each sent one time and never repeated: a LOST debit of the loan's lostCharge (write A), the return of the copy (write B), and the copy's lost_status 1 (write C). Write A is skipped when the patron already has a LOST debit of this loan, so a repeat after a failure does not charge twice. Any answer to a write other than its success status stops the sequence and gives the masked failure of brief 001 (brief 039, part 5). The request has no body.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha item number of the loan (Loan.itemId), valid under the rule for getItem's id. Otherwise the answer is 400 with the code lost.invalid_identifier, without a call to Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "232"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The patron owes the loan's lostCharge as a LOST debit, the loan has ended, and the copy is lost in Koha."
+          },
+          "400": {
+            "description": "The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. lost.invalid_identifier: the itemId is not a valid Koha item number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.invalid_identifier",
+                            "lost.invalid_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid item identifier",
+                  "detail": "The item identifier must be a valid positive identifier.",
+                  "code": "lost.invalid_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "patrons.not_found: Koha has no patron with this number. lost.not_on_loan: the patron has no current loan of this item (brief 039, rule 2). Nothing is written.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": [
+                            "patrons.not_found",
+                            "lost.not_on_loan"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Not on loan",
+                  "detail": "This book is not on loan to this patron.",
+                  "code": "lost.not_on_loan",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing is written. lost.no_price: the copy has no price above 0 (brief 039, rule 3). lost.reserved: the title has a reservation that waits for a copy, a hold whose status is null and that is not suspended (brief 039, rule 4); its detail is \"Another patron is waiting for a copy of this title, so this book cannot be marked lost now. Tell the maintainer.\"",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "lost.no_price",
+                            "lost.reserved"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 409,
+                  "title": "No price",
+                  "detail": "This copy has no price. Add its price on the title's page first.",
+                  "code": "lost.no_price",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/ServerFailure"
@@ -6188,6 +6357,133 @@
         }
       }
     },
+    "/api/v1/titles/{id}/copies/{copyId}/damaged": {
+      "delete": {
+        "operationId": "markCopyRepaired",
+        "summary": "Mark a damaged copy as repaired",
+        "description": "Brief 044. Reads the title's items to find the copy, then sets the item's damaged_status to 0 in Koha, whether or not the copy is on loan (rule 6). A copy that is not damaged gets 204, and nothing is written (rule 5). The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "copyId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "17"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The copy is not damaged in Koha."
+          },
+          "400": {
+            "description": "An id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_identifier",
+                            "titles.invalid_copy_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid copy identifier",
+                  "detail": "The copy identifier must be a valid positive identifier.",
+                  "code": "titles.invalid_copy_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no such title, or the title has no copy with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.copy_not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Copy not found",
+                  "detail": "No copy was found with identifier 17.",
+                  "code": "titles.copy_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/titles/{id}/cover": {
       "put": {
         "operationId": "putTitleCover",
@@ -6864,7 +7160,7 @@
       "post": {
         "operationId": "returnBook",
         "summary": "Return a book by its barcode",
-        "description": "Brief 008. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill).",
+        "description": "Briefs 008 and 044. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill). With damaged true, the backend first reads the item by its barcode, refuses a barcode that is unknown (404 returns.book_not_found) or not on loan (409 returns.not_on_loan) without any write, marks the copy damaged when it is not damaged yet, and then sends the check-in.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -9345,7 +9641,7 @@
         "name": "X-Requested-With",
         "in": "header",
         "required": true,
-        "description": "Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004).",
+        "description": "Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004).",
         "schema": {
           "type": "string",
           "const": "XMLHttpRequest"
@@ -9397,7 +9693,7 @@
         }
       },
       "Forbidden": {
-        "description": "Brief 002. With the code access_denied, the token is valid and its email is not the configured one; the title is \"Access denied\" and the detail \"This account may not use Minioasis.\". With the code request_refused, the token and the email are right and X-Requested-With is not exactly XMLHttpRequest; the title is \"Request refused\" and the detail \"This request did not come from Minioasis.\".",
+        "description": "Brief 002. With the code access_denied, the token is valid and its email is not one of the configured emails; the title is \"Access denied\" and the detail \"This account may not use Minioasis.\". With the code request_refused, the token and the email are right and X-Requested-With is not exactly XMLHttpRequest; the title is \"Request refused\" and the detail \"This request did not come from Minioasis.\".",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -10324,6 +10620,11 @@
           "barcode": {
             "type": "string",
             "description": "The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters."
+          },
+          "damaged": {
+            "type": "boolean",
+            "default": false,
+            "description": "Brief 044. true when staff ticked Damaged: the backend marks the copy damaged in Koha before it returns the book, and only when the book is on loan (rules 3, 4, and 5). A missing value means false. A value that is not a boolean gives 400 invalid_request."
           }
         }
       },
@@ -10349,8 +10650,13 @@
       "RecentReturn": {
         "type": "object",
         "description": "One returned loan (brief 008).",
-        "required": ["barcode", "title", "returnedAt", "dueDate", "patron", "bibliographicRecordId"],
+        "required": ["barcode", "title", "returnedAt", "dueDate", "daysLate", "patron", "bibliographicRecordId"],
         "properties": {
+          "daysLate": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Brief 044, rule 1. 0 when the return was not after the due date and time. Otherwise the number of calendar days from the library's date of the due date to the library's date of the return, and at least 1."
+          },
           "bibliographicRecordId": {
             "type": ["string", "null"],
             "description": "Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). null when Koha no longer holds the title."
@@ -10394,11 +10700,22 @@
           "title",
           "returnedAt",
           "dueDate",
+          "daysLate",
+          "damaged",
           "patron",
           "reservation",
           "bibliographicRecordId"
         ],
         "properties": {
+          "daysLate": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Brief 044, rule 1. 0 when the return was not after the due date and time. Otherwise the number of calendar days from the library's date of the due date to the library's date of the return, and at least 1."
+          },
+          "damaged": {
+            "type": "boolean",
+            "description": "Brief 044, rule 2. true when the item that Koha embeds in its check-in answer has a damaged_status other than 0."
+          },
           "bibliographicRecordId": {
             "type": "string",
             "description": "Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001)."
@@ -10502,7 +10819,8 @@
           "dueDate",
           "overdue",
           "renewals",
-          "lost"
+          "lost",
+          "lostCharge"
         ],
         "properties": {
           "itemId": {
@@ -10552,6 +10870,13 @@
           "lost": {
             "type": "boolean",
             "description": "True when the copy counts as lost: its price is above 0, and the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above that price (brief 037, rule 4). Nothing is written to Koha."
+          },
+          "lostCharge": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "What the patron owes when staff mark this loan lost (brief 039, part 3): the copy's price (Koha's replacement_price, brief 031, rule 1) times the server setting MINIOASIS_LOST_BOOK_PRICE_MULTIPLE, rounded to two decimals; null when the copy has no price. A late fine of the loan is owed on top of it."
           }
         }
       },

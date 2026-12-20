@@ -4,6 +4,8 @@ using Minioasis.Application.Returns.Responses;
 using Minioasis.Application.Returns.UseCases;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
+using Minioasis.Application.Titles.Requests;
+using Minioasis.Application.Titles.UseCases;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -15,8 +17,9 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The checks of brief 008 against the test Koha (TS-013), for rules 2 to 6: the return of a book on loan, a book that
 /// is not on loan with its <c>last_seen_date</c> unchanged, an unknown barcode, a reserved book that Koha sets aside
-/// (<c>HoldsAutoFill</c> on, <c>koha-config.md</c>), and the list of recent returns with a loan whose
-/// patron was deleted. They run the use cases of Application with the Koha integration, as Api does. Each check
+/// (<c>HoldsAutoFill</c> on, <c>koha-config.md</c>), and the list of recent returns with a loan whose patron was
+/// deleted. Also the checks of brief 044, rules 2 to 6: the "Damaged" box and "Repaired". They run the use cases of
+/// Application with the Koha integration, as Api does. Each check
 /// creates its own patrons of the patron type <c>FREE</c>, its own items, and its own reservation, and deletes them.
 /// They skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
@@ -138,7 +141,118 @@ public sealed class ReturnTestKohaChecks
         Assert.Equal("W", await holds.StatusAsync());
     }
 
+    /// <summary>
+    /// Brief 044, rules 2, 3, 5, and 6: a book on loan returned with "Damaged" ticked is marked damaged before the
+    /// check-in, and the answer is damaged. A second return of the damaged copy does not mark it again. "Repaired" then
+    /// clears the mark of the copy while it is on loan, and a second "Repaired" writes nothing.
+    /// </summary>
+    [Fact]
+    public async Task Rules_044_2_3_5_and_6_a_damaged_return_marks_the_copy_first_and_repaired_clears_the_mark()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
+        await using var returns = new TestKohaReturns(client);
+        returns.CheckedOut(record.ItemId);
+        var (patronId, _) = await CreatePatronAsync(client, patrons);
+        await CheckOutAsync(client, record.ItemId, patronId);
+
+        // Rules 2 and 3: the mark, then the check-in, each sent once; Koha sets damaged_date.
+        var before = host.Api.Exchanges.Count;
+        var returned = await ReturnAsync(host, record.Barcode, damaged: true);
+        Assert.True(returned.IsSuccess, $"Expected the return, got {returned.Error?.Definition.Code}.");
+        Assert.True(returned.Value.Damaged);
+        Assert.Equal(0, returned.Value.DaysLate);
+        Assert.Equal(
+            [$"PUT /biblios/{record.BiblioId}/items/{record.ItemId}", "POST /checkins"],
+            WritesSince(host, before));
+        var item = await ItemAsync(client, record.ItemId);
+        Assert.Equal(1, item.GetProperty("damaged_status").GetInt32());
+        Assert.Equal(JsonValueKind.String, item.GetProperty("damaged_date").ValueKind);
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("checked_out_date").ValueKind);
+
+        // Rule 5: Koha lends the damaged copy (decision 4); its second return with "Damaged" ticked sends no mark.
+        await CheckOutAsync(client, record.ItemId, patronId);
+        before = host.Api.Exchanges.Count;
+        returned = await ReturnAsync(host, record.Barcode, damaged: true);
+        Assert.True(returned.IsSuccess, $"Expected the return, got {returned.Error?.Definition.Code}.");
+        Assert.True(returned.Value.Damaged);
+        Assert.Equal(["POST /checkins"], WritesSince(host, before));
+
+        // Rule 6: "Repaired" clears the mark of a copy on loan, and Koha sets damaged_date to null.
+        await CheckOutAsync(client, record.ItemId, patronId);
+        before = host.Api.Exchanges.Count;
+        var repaired = await RepairedAsync(host, record.BiblioId, record.ItemId);
+        Assert.True(repaired.IsSuccess, $"Expected the copy repaired, got {repaired.Error?.Definition.Code}.");
+        Assert.Equal([$"PUT /biblios/{record.BiblioId}/items/{record.ItemId}"], WritesSince(host, before));
+        item = await ItemAsync(client, record.ItemId);
+        Assert.Equal(0, item.GetProperty("damaged_status").GetInt32());
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("damaged_date").ValueKind);
+        Assert.Equal(JsonValueKind.String, item.GetProperty("checked_out_date").ValueKind);
+
+        // Rule 5: "Repaired" on a copy that is not damaged writes nothing.
+        before = host.Api.Exchanges.Count;
+        repaired = await RepairedAsync(host, record.BiblioId, record.ItemId);
+        Assert.True(repaired.IsSuccess, $"Expected success, got {repaired.Error?.Definition.Code}.");
+        Assert.Empty(WritesSince(host, before));
+
+        // Without "Damaged", the return is unchanged: one check-in, and the answer is not damaged.
+        before = host.Api.Exchanges.Count;
+        returned = await ReturnAsync(host, record.Barcode);
+        Assert.True(returned.IsSuccess, $"Expected the return, got {returned.Error?.Definition.Code}.");
+        Assert.False(returned.Value.Damaged);
+        Assert.Equal(["POST /checkins"], WritesSince(host, before));
+    }
+
+    /// <summary>
+    /// Brief 044, rule 4: with "Damaged" ticked, a book that is not on loan is "not on loan" and an unknown barcode is
+    /// "book not found", and nothing is written; the copy's damaged_status stays 0.
+    /// </summary>
+    [Fact]
+    public async Task Rule_044_4_with_damaged_a_book_not_on_loan_and_an_unknown_barcode_write_nothing()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var record = await TestKohaRecord.CreateAsync(client, Cancellation);
+
+        var before = host.Api.Exchanges.Count;
+        AssertError(await ReturnAsync(host, record.Barcode, damaged: true), ReturnErrorDefinitions.NotOnLoan);
+        AssertError(await ReturnAsync(host, $"MOABSENT{TestKohaPatrons.Unique()}", damaged: true), ReturnErrorDefinitions.BookNotFound);
+
+        Assert.Empty(WritesSince(host, before));
+        Assert.Equal(0, (await ItemAsync(client, record.ItemId)).GetProperty("damaged_status").GetInt32());
+    }
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// The requests other than GET after the first <paramref name="start"/> exchanges, as "METHOD path" under the API's
+    /// base. The checks' own calls go through the same recording, so a check counts from just before the call it judges.
+    /// </summary>
+    private static List<string> WritesSince(TestKohaHost host, int start) =>
+        [
+            .. host.Api.Exchanges.Skip(start)
+                .Where(exchange => exchange.Method != HttpMethod.Get)
+                .Select(exchange => $"{exchange.Method} {exchange.Uri.AbsolutePath[(exchange.Uri.AbsolutePath.IndexOf("/api/v1", StringComparison.Ordinal) + "/api/v1".Length)..]}"),
+        ];
+
+    private static Task<ApplicationResult<Application.Titles.Responses.CopyChangedResponse>> RepairedAsync(TestKohaHost host, int titleId, int copyId) =>
+        host.Resolve<MarkCopyRepairedUseCase>()
+            .ExecuteAsync(
+                new MarkCopyRepairedRequest(titleId.ToString(CultureInfo.InvariantCulture), copyId.ToString(CultureInfo.InvariantCulture)),
+                Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+
+    /// <summary>The item as Koha holds it, read with <c>getItem</c> without the application.</summary>
+    private static async Task<JsonElement> ItemAsync(HttpClient client, int itemId)
+    {
+        using var response = await client.GetAsync($"items/{itemId}", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+    }
 
     private static int Checkins(TestKohaHost host) =>
         host.Api.Exchanges.Count(exchange => exchange.Method == HttpMethod.Post && exchange.Uri.AbsolutePath.EndsWith("/checkins", StringComparison.Ordinal));
@@ -149,9 +263,9 @@ public sealed class ReturnTestKohaChecks
             !result.IsSuccess && ReferenceEquals(expected, result.Error.Definition),
             $"Expected {expected.Code}, got {(result.IsSuccess ? "success" : result.Error.Definition.Code)}.");
 
-    private static Task<ApplicationResult<BookReturnResponse>> ReturnAsync(TestKohaHost host, string barcode) =>
+    private static Task<ApplicationResult<BookReturnResponse>> ReturnAsync(TestKohaHost host, string barcode, bool damaged = false) =>
         host.Resolve<ReturnBookUseCase>()
-            .ExecuteAsync(new ReturnBookRequest(barcode), Cancellation)
+            .ExecuteAsync(new ReturnBookRequest(barcode, damaged), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
 
     private static async Task<RecentReturnsResponse> ListAsync(TestKohaHost host, int page = 1, int pageSize = 20)

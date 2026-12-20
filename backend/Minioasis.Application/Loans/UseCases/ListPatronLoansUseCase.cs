@@ -15,7 +15,8 @@ namespace Minioasis.Application.Loans.UseCases;
 
 /// <summary>
 /// Lists a patron's current loans (brief 007, part 3, rules 7 to 10) with the number of renewals that the patron's type
-/// allows (brief 021, rule 10), and whether each copy counts as lost (brief 037, rule 4). When any of Koha's reads
+/// allows (brief 021, rule 10), whether each copy counts as lost (brief 037, rule 4), and what the patron owes when staff
+/// mark it lost (brief 039, part 3). When any of Koha's reads
 /// fails, nothing is returned in part.
 /// </summary>
 /// <remarks>
@@ -27,6 +28,7 @@ public sealed class ListPatronLoansUseCase(
     IGetRenewalsAllowedGateway renewalsGateway,
     IListPatronLoansGateway loansGateway,
     LostLoanReader lostLoans,
+    LostBookCharge lostCharge,
     TimeProvider timeProvider) : IUseCase<ListPatronLoansRequest, PatronLoansResponse>
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
@@ -62,7 +64,7 @@ public sealed class ListPatronLoansUseCase(
             [.. loans.Where(loan => loan.Price > 0 && LoanRules.IsOverdue(loan, now)).Select(loan => (loan.LoanId.Value, loan.Price))],
             cancellationToken);
         return ApplicationResult<PatronLoansResponse>.Success(new PatronLoansResponse(
-            [.. LoanRules.Ordered(loans).Select(loan => LoanRules.ToResponse(loan, now, lost.Contains(loan.LoanId.Value)))],
+            [.. LoanRules.Ordered(loans).Select(loan => LoanRules.ToResponse(loan, now, lost.Contains(loan.LoanId.Value), lostCharge))],
             renewalsAllowed));
     }
 

@@ -1,10 +1,12 @@
 using Microsoft.Extensions.Logging;
 using Minioasis.Application.Returns.Abstractions;
+using Minioasis.Application.Returns.Models;
 using Minioasis.Application.Returns.Outcomes;
 using Minioasis.Application.Returns.Results;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Koha.Tests.Returns.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
+using Minioasis.Koha.Tests.Titles.TestDoubles;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -297,6 +299,140 @@ public sealed class KohaReturnBookAdapterTests
             Assert.DoesNotContain(KohaReturns.PatronCardNumber, entry.AllText, StringComparison.Ordinal);
         });
     }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("0", false)]
+    [InlineData("1", true)]
+    [InlineData("2", true)]
+    public async Task Rule_044_2_the_return_is_damaged_when_the_embedded_item_has_a_damaged_status_other_than_0(string? damagedStatus, bool damaged)
+    {
+        var checkin = KohaReturns.Checkin();
+        if (damagedStatus is not null)
+        {
+            checkin["item"]!["damaged_status"] = JsonNode.Parse(damagedStatus);
+        }
+
+        using var host = new KohaTestHost(api: Answer(() => KohaReturns.Ok(checkin.DeepClone())));
+
+        var result = await ReturnAsync(host, "MO-0001");
+
+        Assert.Equal(damaged, result.Book!.Damaged);
+    }
+
+    public static TheoryData<string, string, bool, bool> FoundCopies => new()
+    {
+        { "on loan, not damaged", """{"checked_out_date":"2026-12-09","damaged_status":0}""", true, false },
+        { "on loan, damaged", """{"checked_out_date":"2026-12-09","damaged_status":1}""", true, true },
+        { "not on loan, not damaged", """{"checked_out_date":null,"damaged_status":0}""", false, false },
+        { "not on loan, damaged", """{"checked_out_date":null,"damaged_status":2}""", false, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(FoundCopies))]
+    public async Task Rule_044_4_and_5_the_copy_is_found_by_its_exact_barcode_with_its_title_its_loan_and_its_damage(
+        string name,
+        string fields,
+        bool onLoan,
+        bool damaged)
+    {
+        var item = KohaReturns.Item();
+        foreach (var field in JsonNode.Parse(fields)!.AsObject())
+        {
+            item[field.Key] = field.Value?.DeepClone();
+        }
+
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, new JsonArray(item.DeepClone()).ToJsonString())));
+
+        var copy = await FindAsync(host, "MO 0001+&");
+
+        Assert.True(copy is not null, name);
+        Assert.Equal((233, 232, onLoan, damaged), (copy.TitleId.Value, copy.ItemId.Value, copy.OnLoan, copy.Damaged));
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("/api/v1/items", request.Uri.AbsolutePath);
+        Assert.Equal("?external_id=MO%200001%2B%26&_match=exact", request.Uri.Query);
+        Assert.Equal(["biblio"], request.Headers.GetValues("x-koha-embed"));
+    }
+
+    [Fact]
+    public async Task Rule_044_4_no_item_with_the_barcode_is_no_copy()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        Assert.Null(await FindAsync(host, "MO-0001"));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{}", "koha.unavailable")]
+    [InlineData(HttpStatusCode.OK, "{}", "koha.invalid_response")]
+    [InlineData(HttpStatusCode.OK, """[{"item_id":232,"external_id":"MO-0001","biblio":null}]""", "koha.invalid_response")]
+    public async Task Rule_044_4_a_failed_or_unusable_answer_to_the_find_is_a_failure(HttpStatusCode status, string json, string code)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, json)));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => FindAsync(host, "MO-0001"));
+
+        Assert.Equal(code, failure.Failure.Code);
+    }
+
+    [Fact]
+    public async Task Rule_044_3_the_mark_is_one_put_with_only_damaged_status_1()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, KohaReturns.Item().ToJsonString())));
+
+        await MarkAsync(host);
+
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Put, request.Method);
+        Assert.Equal(new Uri("https://koha.test/api/v1/biblios/233/items/232"), request.Uri);
+        Assert.Equal("application/json", request.MediaType);
+        var body = JsonNode.Parse(request.Body!);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "damaged_status": 1 }"""), body), body?.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.NotFound, "koha.invalid_response")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Rule_044_3_a_failed_mark_is_a_failure_and_is_sent_once(HttpStatusCode status, string code)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"x"}""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => MarkAsync(host));
+
+        Assert.Equal(code, failure.Failure.Code);
+        Assert.Single(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Rule_044_3_a_mark_that_passes_the_deadline_is_unavailable_and_not_sent_again()
+    {
+        using var host = new KohaTestHost(api: async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return KohaResponses.Json(HttpStatusCode.OK, "{}");
+        });
+
+        var pending = host.Resolve<IReturnBookGateway>()
+            .MarkCopyDamagedAsync(KohaTitles.Id(233), KohaTitles.CopyId(232), CancellationToken.None);
+        await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => pending.WaitAsync(Wait.Limit, TestContext.Current.CancellationToken));
+        Assert.Same(KohaErrorDefinitions.Unavailable, failure.Failure);
+        Assert.Single(host.Api.Requests);
+    }
+
+    private static Task<CopyToReturn?> FindAsync(KohaTestHost host, string barcode) =>
+        host.Resolve<IReturnBookGateway>()
+            .FindCopyAsync(KohaReturns.Barcode(barcode), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+    private static Task MarkAsync(KohaTestHost host) =>
+        host.Resolve<IReturnBookGateway>()
+            .MarkCopyDamagedAsync(KohaTitles.Id(233), KohaTitles.CopyId(232), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static string RemovedFromCheckin(string name)
     {
