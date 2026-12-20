@@ -5,7 +5,6 @@ using Minioasis.Koha.Generated.OAuth;
 using Minioasis.Koha.Generated.OAuth.Contracts;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
-using System.Text.Json;
 
 namespace Minioasis.Koha.Authentication.Providers;
 
@@ -25,8 +24,6 @@ internal sealed partial class KohaAccessTokenProvider(
     TimeProvider timeProvider,
     ILogger<KohaAccessTokenProvider> logger)
 {
-    private const int MaximumLoggedErrorLength = 64;
-
     private static readonly TimeSpan RenewalMargin = TimeSpan.FromSeconds(60);
 
     private readonly Lock gate = new();
@@ -93,7 +90,7 @@ internal sealed partial class KohaAccessTokenProvider(
         }
         catch (KohaServiceException exception)
         {
-            LogTokenRefused(exception.StatusCode, LoggableError(exception), options.Value.ClientId);
+            LogTokenRefused(exception.StatusCode, (exception as KohaServiceException<Error>)?.Result.Error1, options.Value.ClientId);
             throw new KohaAuthenticationException("Koha refused the token request.", exception);
         }
         catch (Exception exception)
@@ -121,38 +118,6 @@ internal sealed partial class KohaAccessTokenProvider(
         !string.IsNullOrWhiteSpace(response.Access_token)
         && response.Expires_in > 0
         && string.Equals(response.Token_type, "Bearer", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The <c>error</c> word of Koha's answer, when it is at most 64 characters of the set that RFC 6749,
-    /// section 5.2, allows for an error code. Anything else is not logged.
-    /// </summary>
-    private static string? LoggableError(KohaServiceException exception)
-    {
-        var error = exception is KohaServiceException<Error> typed ? typed.Result.Error1 : ReadError(exception.Response);
-        return error is { Length: > 0 and <= MaximumLoggedErrorLength } && error.All(IsErrorCodeCharacter)
-            ? error
-            : null;
-    }
-
-    private static string? ReadError(string? body)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(body ?? string.Empty);
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("error", out var error)
-                && error.ValueKind == JsonValueKind.String
-                    ? error.GetString()
-                    : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static bool IsErrorCodeCharacter(char character) =>
-        character is >= '\x20' and <= '\x7E' and not '"' and not '\\';
 
     [LoggerMessage(
         Level = LogLevel.Error,
