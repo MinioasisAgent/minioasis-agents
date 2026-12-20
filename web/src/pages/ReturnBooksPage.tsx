@@ -5,7 +5,11 @@ import {
   type RefObject,
   type SyntheticEvent,
 } from "react";
-import { CircleCheckIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
@@ -17,6 +21,7 @@ import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { CoverThumbnail } from "@/covers/CoverThumbnail";
 import { thumbnailRowHeight } from "@/photos/thumbnailSize";
+import { cn } from "@/lib/utils";
 import { formatCount, rowNumber } from "@/lib/paging";
 import { shownData, type Loaded } from "@/lib/load";
 import { usePagedLoad, type Paged } from "@/lib/useLoad";
@@ -26,11 +31,12 @@ import type { BookReturn, RecentReturnPage } from "@/returns/answers";
 import { loadRecentReturns, returnBook } from "@/returns/returnApi";
 import {
   createReturnSender,
-  mayHaveBeenReturnedSentence,
+  damagedAfterPress,
   noReturnsMessage,
   reloadsReturns,
   returnedPanel,
   returnRows,
+  type ReturnedTone,
   type ReturnView,
 } from "@/returns/returns";
 
@@ -90,6 +96,7 @@ function ReturnForm({ onReturnsChanged }: { onReturnsChanged: () => void }) {
   const inputId = useId();
   const messageId = `${inputId}-message`;
   const [barcode, setBarcode] = useState("");
+  const [damaged, setDamaged] = useState(false);
   const [empty, setEmpty] = useState(false);
   const [view, setView] = useState<ReturnView>({ kind: "none" });
   const [returning, setReturning] = useState(false);
@@ -99,7 +106,8 @@ function ReturnForm({ onReturnsChanged }: { onReturnsChanged: () => void }) {
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const pressed = press(barcode);
+    const pressed = press(barcode, damaged);
+    setDamaged(damagedAfterPress(pressed, damaged));
     if (pressed.kind === "ignored") {
       return;
     }
@@ -155,6 +163,20 @@ function ReturnForm({ onReturnsChanged }: { onReturnsChanged: () => void }) {
             aria-describedby={empty ? messageId : undefined}
           />
           <Button type="submit">Return</Button>
+          {/* Brief 044, part 2, step 1. A toggle gives the focus back to
+              Barcode, so that the next scan goes there. */}
+          <label className="flex items-center gap-2 text-body">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={damaged}
+              onChange={(event) => {
+                setDamaged(event.target.checked);
+                input.current?.focus();
+              }}
+            />
+            Damaged
+          </label>
         </div>
         {empty && (
           <p id={messageId} className="text-small text-destructive">
@@ -174,21 +196,34 @@ function ReturnForm({ onReturnsChanged }: { onReturnsChanged: () => void }) {
       {view.kind === "refused" && <FailureAlert failure={view.failure} />}
       {view.kind === "failed" && (
         <FailureAlert failure={view.failure}>
-          <AlertDescription>{mayHaveBeenReturnedSentence}</AlertDescription>
+          <AlertDescription>{view.sentence}</AlertDescription>
         </FailureAlert>
       )}
     </>
   );
 }
 
-/** The panel "Returned" (steps 5 and 6). */
-function ReturnedAlert({ bookReturn }: { bookReturn: BookReturn }) {
-  const { rows, reservation } = returnedPanel(bookReturn);
+/** The colour and icon of each tone of the panel (brief 044, part 2, step 3). */
+const toneLooks = {
+  "on-time": { variant: "success", Icon: CircleCheckIcon },
+  damaged: { variant: "warning", Icon: TriangleAlertIcon },
+  late: { variant: "destructive", Icon: CircleAlertIcon },
+} as const satisfies Record<ReturnedTone, unknown>;
+
+/** The panel "Returned" (brief 008, steps 5 and 6, and brief 044, part 2, steps 3 and 4). */
+export function ReturnedAlert({ bookReturn }: { bookReturn: BookReturn }) {
+  const { tone, heading, notes, rows, reservation } = returnedPanel(bookReturn);
+  const { variant, Icon } = toneLooks[tone];
 
   return (
-    <Alert role="status" variant="success" className="max-w-xl">
-      <CircleCheckIcon aria-hidden="true" />
-      <AlertTitle>Returned</AlertTitle>
+    <Alert role="status" variant={variant} className="max-w-xl">
+      <Icon aria-hidden="true" />
+      <AlertTitle>{heading}</AlertTitle>
+      {notes.map((note) => (
+        <AlertDescription key={note} className="font-bold">
+          {note}
+        </AlertDescription>
+      ))}
       <AlertDescription>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
           {rows.map((row) => (
@@ -266,7 +301,7 @@ function RecentReturns({
   );
 }
 
-function ReturnsTable({
+export function ReturnsTable({
   shown,
   busy,
 }: {
@@ -282,7 +317,15 @@ function ReturnsTable({
       <TableBody>
         {shown !== undefined &&
           returnRows(shown.returns).map((row, index) => (
-            <TableRow key={row.key}>
+            <TableRow
+              key={row.key}
+              className={cn(
+                // The row of a book returned late is light red, as a late
+                // book is on the patron's page (brief 044, part 2, step 7,
+                // and brief 024, step 3).
+                row.late && "bg-destructive/10 hover:bg-destructive/15",
+              )}
+            >
               <TableCell className="text-right text-muted-foreground tabular-nums">
                 {rowNumber(shown, index)}
               </TableCell>

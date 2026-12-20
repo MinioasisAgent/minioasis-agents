@@ -24,7 +24,7 @@ import {
   copyEditView,
   type CopyEditView,
 } from "./editTitle";
-import { lostButtonOf } from "./lostCopy";
+import { hasRepairedButton, lostButtonOf } from "./lostCopy";
 import { updateCopy } from "./titleApi";
 import { copyCell, priceCell, priceFieldValue, sourceCell } from "./titlePage";
 import { copyStatusText, lastCheckoutText } from "./usage";
@@ -77,8 +77,9 @@ export function copyEditEnter(field: CopyField): "move-to-shelf-mark" | "save" {
 
 /**
  * One row of the list "Copies" (brief 013, part 2, step 10), with "Edit" and
- * "Remove" (brief 014, part 2, steps 4 and 5), and "Mark lost" or "Found"
- * (brief 031, part 2, steps 2 and 3). "Edit" turns the row into
+ * "Remove" (brief 014, part 2, steps 4 and 5), "Mark lost" or "Found"
+ * (brief 031, part 2, steps 2 and 3), and "Repaired" (brief 044, part 2,
+ * step 8). "Edit" turns the row into
  * Barcode and Shelf mark fields, the Source box (brief 026, part 2,
  * step 8), and the Price field (brief 031, part 2, step 1) with "Save" and
  * "Cancel", which follow FE-007
@@ -94,6 +95,7 @@ export function CopyListRow({
   onRemove,
   onMarkLost,
   onFound,
+  onRepaired,
 }: {
   /** The row's number in the list, shown under "#" (brief 019, part 2, step 11). */
   number: number;
@@ -107,6 +109,8 @@ export function CopyListRow({
   onMarkLost: () => void;
   /** Called when staff choose "Found", which asks nothing (brief 031, decision 3). */
   onFound: () => void;
+  /** Called when staff choose "Repaired", which asks nothing (brief 044, decision 7). */
+  onRepaired: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   // The copy's values when the edit started, and what staff typed since.
@@ -251,6 +255,16 @@ export function CopyListRow({
                 onClick={onFound}
               >
                 Found
+              </Button>
+            )}
+            {hasRepairedButton(copy.status) && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Repaired: copy ${copyCell(copy.barcode)}`}
+                onClick={onRepaired}
+              >
+                Repaired
               </Button>
             )}
             <Button

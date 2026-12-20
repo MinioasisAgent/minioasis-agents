@@ -5,7 +5,12 @@ import { dash } from "@/patrons/display";
 import type { BookReturn, RecentReturn } from "./answers";
 import {
   createReturnSender,
+  damagedAfterPress,
   formatDate,
+  lateByLine,
+  markedDamagedLine,
+  mayHaveBeenReturnedDamagedSentence,
+  mayHaveBeenReturnedSentence,
   formatDateTime,
   personText,
   reloadsReturns,
@@ -23,6 +28,8 @@ const bookReturn: BookReturn = {
   dueDate: "2026-12-20T23:59:00+08:00",
   patron: { id: "42", cardNumber: "43", name: "Mei Ling Tan" },
   reservation: null,
+  daysLate: 0,
+  damaged: false,
 };
 
 const recent: RecentReturn = {
@@ -32,6 +39,7 @@ const recent: RecentReturn = {
   returnedAt: "2026-12-08T10:15:00+08:00",
   dueDate: "2026-12-20T23:59:00+08:00",
   patron: { id: "42", cardNumber: "1043", name: "Mei Ling Tan" },
+  daysLate: 0,
 };
 
 const problem = (status: number, title: string, detail: string): Failure => ({
@@ -45,14 +53,16 @@ const problem = (status: number, title: string, detail: string): Failure => ({
 /** A send whose answers the test resolves by hand. */
 function controlledSend() {
   const sent: string[] = [];
+  const damagedSent: boolean[] = [];
   const answers: ((outcome: Outcome<BookReturn>) => void)[] = [];
-  const send = vi.fn((barcode: string) => {
+  const send = vi.fn((barcode: string, damaged: boolean) => {
     sent.push(barcode);
+    damagedSent.push(damaged);
     return new Promise<Outcome<BookReturn>>((resolve) => {
       answers.push(resolve);
     });
   });
-  return { send, sent, answers };
+  return { send, sent, damagedSent, answers };
 }
 
 describe("a press of Enter or Return", () => {
@@ -62,7 +72,7 @@ describe("a press of Enter or Return", () => {
       const { send } = controlledSend();
       const press = createReturnSender(send);
 
-      expect(press(text).kind).toBe("empty");
+      expect(press(text, false).kind).toBe("empty");
       expect(send).not.toHaveBeenCalled();
     },
   );
@@ -71,7 +81,7 @@ describe("a press of Enter or Return", () => {
     const { send, sent } = controlledSend();
     const press = createReturnSender(send);
 
-    expect(press(" 30001 ").kind).toBe("sent");
+    expect(press(" 30001 ", false).kind).toBe("sent");
     expect(sent).toEqual([" 30001 "]);
   });
 
@@ -79,16 +89,16 @@ describe("a press of Enter or Return", () => {
     const { send, sent, answers } = controlledSend();
     const press = createReturnSender(send);
 
-    const first = press("30001");
-    expect(press("30002").kind).toBe("ignored");
-    expect(press("").kind).toBe("ignored");
+    const first = press("30001", false);
+    expect(press("30002", false).kind).toBe("ignored");
+    expect(press("", false).kind).toBe("ignored");
     expect(sent).toEqual(["30001"]);
 
     answers[0]?.({ ok: true, data: bookReturn });
     if (first.kind !== "sent") throw new Error("not sent");
     await first.answer;
 
-    expect(press("30002").kind).toBe("sent");
+    expect(press("30002", false).kind).toBe("sent");
     expect(sent).toEqual(["30001", "30002"]);
   });
 
@@ -96,23 +106,26 @@ describe("a press of Enter or Return", () => {
     const { send, sent, answers } = controlledSend();
     const press = createReturnSender(send);
 
-    const first = press("30001");
+    const first = press("30001", false);
     answers[0]?.({ ok: false, failure: noAnswer });
     if (first.kind !== "sent") throw new Error("not sent");
     expect((await first.answer).kind).toBe("failed");
 
-    expect(press("30001").kind).toBe("sent");
+    expect(press("30001", false).kind).toBe("sent");
     expect(sent).toEqual(["30001", "30001"]);
   });
 });
 
 describe("the result panel", () => {
   test("a return shows the title, barcode, patron, and due date, and reloads the list", () => {
-    const view = returnView({ ok: true, data: bookReturn });
+    const view = returnView({ ok: true, data: bookReturn }, false);
 
     expect(view.kind).toBe("returned");
     expect(reloadsReturns(view)).toBe(true);
     expect(returnedPanel(bookReturn, "Asia/Kuala_Lumpur")).toEqual({
+      tone: "on-time",
+      heading: "Returned",
+      notes: [],
       rows: [
         { label: "Title", value: "The Little Prince" },
         { label: "Barcode", value: "30001" },
@@ -199,7 +212,7 @@ describe("the result panel", () => {
   ])(
     "$title shows the title and detail and does not reload the list",
     (failure) => {
-      const view = returnView({ ok: false, failure });
+      const view = returnView({ ok: false, failure }, false);
 
       expect(view).toEqual({ kind: "refused", failure });
       expect(reloadsReturns(view)).toBe(false);
@@ -213,9 +226,13 @@ describe("the result panel", () => {
   ])(
     "a server failure ($kind) may have returned the book, so the list reloads",
     (failure) => {
-      const view = returnView({ ok: false, failure });
+      const view = returnView({ ok: false, failure }, false);
 
-      expect(view).toEqual({ kind: "failed", failure });
+      expect(view).toEqual({
+        kind: "failed",
+        failure,
+        sentence: mayHaveBeenReturnedSentence,
+      });
       expect(reloadsReturns(view)).toBe(true);
     },
   );
@@ -264,6 +281,7 @@ describe("Recent returns", () => {
         barcode: "30001",
         patron: "Mei Ling Tan (1043)",
         dueDate: "2026-12-20",
+        late: false,
       },
     ]);
   });
@@ -308,5 +326,149 @@ describe("Recent returns", () => {
 
     expect(after[1]?.key).toBe(earlier[0]?.key);
     expect(after[0]?.key).not.toBe(earlier[0]?.key);
+  });
+});
+
+describe("the Damaged box (brief 044, part 2, steps 2 and 6)", () => {
+  test("a press sends the barcode with the state of the box", () => {
+    const { send, sent, damagedSent, answers } = controlledSend();
+    const press = createReturnSender(send);
+
+    press("30001", true);
+    answers[0]?.({ ok: true, data: bookReturn });
+
+    expect(sent).toEqual(["30001"]);
+    expect(damagedSent).toEqual([true]);
+  });
+
+  test("the box unticks after every return that is sent, and keeps its state when nothing is sent", () => {
+    const { send } = controlledSend();
+    const press = createReturnSender(send);
+
+    const empty = press(" ", true);
+    expect(empty.kind).toBe("empty");
+    expect(damagedAfterPress(empty, true)).toBe(true);
+
+    const sent = press("30001", true);
+    expect(sent.kind).toBe("sent");
+    expect(damagedAfterPress(sent, true)).toBe(false);
+
+    // A press while the return runs sends nothing, so staff's tick for the
+    // next book stays.
+    const ignored = press("30002", true);
+    expect(ignored.kind).toBe("ignored");
+    expect(damagedAfterPress(ignored, true)).toBe(true);
+  });
+
+  test.each<[string, Outcome<BookReturn>]>([
+    ["a return", { ok: true, data: bookReturn }],
+    [
+      "a refusal",
+      {
+        ok: false,
+        failure: problem(409, "Not on loan", "The book is not on loan."),
+      },
+    ],
+    ["a failure", { ok: false, failure: noAnswer }],
+  ])("the box unticks after %s", async (_, outcome) => {
+    const { send, answers } = controlledSend();
+    const press = createReturnSender(send);
+
+    const pressed = press("30001", true);
+    answers[0]?.(outcome);
+    if (pressed.kind !== "sent") throw new Error("not sent");
+    await pressed.answer;
+
+    expect(damagedAfterPress(pressed, true)).toBe(false);
+  });
+
+  test.each<Failure>([
+    { kind: "internal", status: 502, traceId: "00-abc-01-00" },
+    noAnswer,
+  ])(
+    "a failure ($kind) after Damaged was ticked says that the book may have been returned and marked damaged",
+    async (failure) => {
+      const { send, answers } = controlledSend();
+      const press = createReturnSender(send);
+
+      const pressed = press("30001", true);
+      answers[0]?.({ ok: false, failure });
+      if (pressed.kind !== "sent") throw new Error("not sent");
+
+      expect(await pressed.answer).toEqual({
+        kind: "failed",
+        failure,
+        sentence: mayHaveBeenReturnedDamagedSentence,
+      });
+      expect(mayHaveBeenReturnedDamagedSentence).toBe(
+        "The book may have been returned and marked damaged. Look for it in Recent returns. If it is not there, tick Damaged and scan it again.",
+      );
+    },
+  );
+
+  test("a failure without the tick keeps the sentence of brief 008", () => {
+    expect(returnView({ ok: false, failure: noAnswer }, false)).toEqual({
+      kind: "failed",
+      failure: noAnswer,
+      sentence: mayHaveBeenReturnedSentence,
+    });
+  });
+
+  test("a refusal after Damaged was ticked adds no sentence", () => {
+    const failure = problem(409, "Not on loan", "The book is not on loan.");
+
+    expect(returnView({ ok: false, failure }, true)).toEqual({
+      kind: "refused",
+      failure,
+    });
+  });
+});
+
+describe("the colour of the panel Returned (brief 044, part 2, steps 3 and 4)", () => {
+  test.each([
+    [0, false, "on-time", "Returned", []],
+    [0, true, "damaged", "Returned", ["The copy is marked damaged."]],
+    [1, false, "late", "Returned late", ["Late by 1 day."]],
+    [
+      3,
+      true,
+      "late",
+      "Returned late",
+      ["Late by 3 days.", "The copy is marked damaged."],
+    ],
+  ])(
+    "daysLate %i and damaged %s give the tone %s, the heading %s, and the lines %j",
+    (daysLate, damaged, tone, heading, notes) => {
+      const panel = returnedPanel(
+        { ...bookReturn, daysLate, damaged },
+        "Asia/Kuala_Lumpur",
+      );
+
+      expect(panel).toMatchObject({ tone, heading, notes });
+      // The panel's other lines do not change.
+      expect(panel.rows).toEqual(
+        returnedPanel(bookReturn, "Asia/Kuala_Lumpur").rows,
+      );
+    },
+  );
+
+  test("the extra lines read as the brief says", () => {
+    expect(lateByLine(1)).toBe("Late by 1 day.");
+    expect(lateByLine(2)).toBe("Late by 2 days.");
+    expect(markedDamagedLine).toBe("The copy is marked damaged.");
+  });
+});
+
+describe("late rows of Recent returns (brief 044, part 2, step 7)", () => {
+  test("only a return with daysLate above 0 is late", () => {
+    const rows = returnRows(
+      [
+        { ...recent, daysLate: 2 },
+        { ...recent, daysLate: 0 },
+      ],
+      "UTC",
+    );
+
+    expect(rows.map((row) => row.late)).toEqual([true, false]);
   });
 });

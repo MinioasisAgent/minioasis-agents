@@ -18,6 +18,18 @@ import type {
 export const mayHaveBeenReturnedSentence =
   "The book may have been returned. Look for it in Recent returns. If it is not there, scan it again.";
 
+/** The sentence after a failure when Damaged was ticked (brief 044, part 2, step 6). */
+export const mayHaveBeenReturnedDamagedSentence =
+  "The book may have been returned and marked damaged. Look for it in Recent returns. If it is not there, tick Damaged and scan it again.";
+
+/** The line of a return whose copy is damaged (brief 044, part 2, steps 3 and 4). */
+export const markedDamagedLine = "The copy is marked damaged.";
+
+/** "Late by 1 day." or "Late by {n} days." (brief 044, part 2, step 3). */
+export function lateByLine(daysLate: number): string {
+  return `Late by ${String(daysLate)} ${daysLate === 1 ? "day" : "days"}.`;
+}
+
 export const noReturnsMessage = "No returns yet.";
 
 /**
@@ -122,17 +134,50 @@ export interface PanelRow {
   value: string;
 }
 
-/** The panel "Returned" (steps 5 and 6). */
+/**
+ * The colour of the panel "Returned" (brief 044, part 2, step 3): green for
+ * a return on time of a copy that is not damaged, yellow for a return on time
+ * of a damaged copy, and red for a late return.
+ */
+export type ReturnedTone = "on-time" | "damaged" | "late";
+
+/** The panel "Returned" (brief 008, steps 5 and 6, and brief 044, part 2, steps 3 and 4). */
 export interface ReturnedPanel {
+  tone: ReturnedTone;
+  heading: "Returned" | "Returned late";
+  /** The extra lines under the heading, in order. */
+  notes: string[];
   rows: PanelRow[];
   reservation: ReservationLine | undefined;
 }
 
+/**
+ * The panel follows only the answer's `daysLate` and `damaged`: the backend
+ * decides whether a return is late and whether the copy is damaged (brief
+ * 044, decision 6).
+ */
 export function returnedPanel(
   bookReturn: BookReturn,
   timeZone?: string,
 ): ReturnedPanel {
+  const late = bookReturn.daysLate > 0;
+  const notes: string[] = [];
+  if (late) {
+    notes.push(lateByLine(bookReturn.daysLate));
+  }
+  if (bookReturn.damaged) {
+    notes.push(markedDamagedLine);
+  }
+  let tone: ReturnedTone = "on-time";
+  if (late) {
+    tone = "late";
+  } else if (bookReturn.damaged) {
+    tone = "damaged";
+  }
   return {
+    tone,
+    heading: late ? "Returned late" : "Returned",
+    notes,
     rows: [
       { label: "Title", value: shown(bookReturn.title) },
       { label: "Barcode", value: shown(bookReturn.barcode) },
@@ -150,21 +195,32 @@ export function returnedPanel(
  * - `refused`: a Problem Details answer that says nothing was returned, such
  *   as "Not on loan", "Book not found", and "Return refused" (step 7).
  * - `failed`: a server failure or no usable answer, after which the book may
- *   have been returned (step 8).
+ *   have been returned (step 8); `sentence` follows the failure (brief 044,
+ *   part 2, step 6).
  */
 export type ReturnView =
   | { kind: "none" }
   | { kind: "returned"; bookReturn: BookReturn }
   | { kind: "refused"; failure: Failure }
-  | { kind: "failed"; failure: Failure };
+  | { kind: "failed"; failure: Failure; sentence: string };
 
-export function returnView(outcome: Outcome<BookReturn>): ReturnView {
+/** `damaged` is whether Damaged was ticked when the return was sent (brief 044, part 2, step 6). */
+export function returnView(
+  outcome: Outcome<BookReturn>,
+  damaged: boolean,
+): ReturnView {
   if (outcome.ok) {
     return { kind: "returned", bookReturn: outcome.data };
   }
   const { failure } = outcome;
   return isServerFailureOrNoAnswer(failure)
-    ? { kind: "failed", failure }
+    ? {
+        kind: "failed",
+        failure,
+        sentence: damaged
+          ? mayHaveBeenReturnedDamagedSentence
+          : mayHaveBeenReturnedSentence,
+      }
     : { kind: "refused", failure };
 }
 
@@ -176,8 +232,10 @@ export function reloadsReturns(view: ReturnView): boolean {
 /**
  * What one press of Enter or "Return" does (steps 3 and 4):
  * - `ignored`: a request still runs, so nothing is sent.
- * - `empty`: the box is empty or holds only spaces, so nothing is sent.
- * - `sent`: the barcode was sent; `answer` is what the panel shows.
+ * - `empty`: the box is empty or holds only spaces, so nothing is sent, and
+ *   Damaged keeps its state (brief 044, part 2, step 2).
+ * - `sent`: the barcode and the state of Damaged were sent; `answer` is what
+ *   the panel shows. Damaged then unticks itself, whatever the answer.
  */
 export type Press =
   | { kind: "ignored" }
@@ -189,10 +247,10 @@ export type Press =
  * that a second Enter before the answer arrives sends nothing (step 4).
  */
 export function createReturnSender(
-  send: (barcode: string) => Promise<Outcome<BookReturn>>,
-): (barcode: string) => Press {
+  send: (barcode: string, damaged: boolean) => Promise<Outcome<BookReturn>>,
+): (barcode: string, damaged: boolean) => Press {
   let running = false;
-  return (barcode) => {
+  return (barcode, damaged) => {
     if (running) {
       return { kind: "ignored" };
     }
@@ -201,12 +259,21 @@ export function createReturnSender(
     }
     running = true;
     // settle() turns every failure into an outcome, so the answer always arrives.
-    const answer = send(barcode).then((outcome) => {
+    const answer = send(barcode, damaged).then((outcome) => {
       running = false;
-      return returnView(outcome);
+      return returnView(outcome, damaged);
     });
     return { kind: "sent", answer };
   };
+}
+
+/**
+ * The state of Damaged after a press: unticked after every return that is
+ * sent, whatever its answer, so that the mark never carries over to the next
+ * book; unchanged when nothing is sent (brief 044, part 2, step 2).
+ */
+export function damagedAfterPress(press: Press, damaged: boolean): boolean {
+  return press.kind === "sent" ? false : damaged;
 }
 
 /** One row of Recent returns, with every value as staff see it (step 2). */
@@ -219,6 +286,8 @@ export interface ReturnRow {
   barcode: string;
   patron: string;
   dueDate: string;
+  /** Whether the book was returned late, so that its row is light red (brief 044, part 2, step 7). */
+  late: boolean;
 }
 
 /**
@@ -259,5 +328,6 @@ function returnRow(
     barcode: shown(recent.barcode),
     patron: personText(recent.patron),
     dueDate: formatDate(recent.dueDate, timeZone),
+    late: recent.daysLate > 0,
   };
 }
