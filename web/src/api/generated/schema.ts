@@ -3061,7 +3061,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Membership expired",
-                     *       "detail": "This patron's membership has expired, so the patron cannot borrow.",
+                     *       "detail": "This patron's membership has expired, so the patron cannot check out books.",
                      *       "code": "loans.patron_expired",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
@@ -6446,7 +6446,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Copy on loan",
-                     *       "detail": "This copy is on loan. Return it first.",
+                     *       "detail": "This copy is on loan. Check it in first.",
                      *       "code": "titles.copy_on_loan",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
@@ -6552,7 +6552,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Copy on loan",
-                     *       "detail": "This copy is on loan. Return it first.",
+                     *       "detail": "This copy is on loan. Check it in first.",
                      *       "code": "titles.copy_on_loan",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
@@ -6658,7 +6658,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Copy on loan",
-                     *       "detail": "This copy is on loan. Return it first.",
+                     *       "detail": "This copy is on loan. Check it in first.",
                      *       "code": "titles.copy_on_loan",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
@@ -7312,7 +7312,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Return refused", detail "The book with barcode {barcode} was not returned. Tell the maintainer.". The book stays on loan (brief 008, part 5). */
+            /** @description returns.not_on_loan: the book is not on loan, and nothing changed in Koha. returns.refused: Koha refused the return, or asked for a confirmation that Minioasis does not give; title "Check-in refused", detail "The book with barcode {barcode} was not checked in. Tell the maintainer.". The book stays on loan (brief 008, part 5). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7710,7 +7710,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.nothing_owed: payable is 0, with the detail "This patron has nothing to pay now. Fines of books not yet returned are paid after the return." fines.amount_changed: payable, in cents, is not the amount sent, with the detail "The amount to pay is now {payable}. Check the charges and pay again." fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
+            /** @description Nothing is recorded. fines.nothing_owed: payable is 0, with the detail "This patron has nothing to pay now. Fines of books not yet checked in are paid after they are checked in." fines.amount_changed: payable, in cents, is not the amount sent, with the detail "The amount to pay is now {payable}. Check the charges and pay again." fines.unapplied_credit: the patron has credit that Koha has not set against a charge. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7816,7 +7816,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. fines.book_not_returned: the charge is the fine of a book still on loan (brief 037, rule 3), with the title "Book not returned" and the detail "This fine is still growing, because the book has not been returned. Waive it after the return." */
+            /** @description Nothing is recorded. fines.already_settled: the charge owes nothing. fines.unapplied_credit: the patron has credit that Koha has not set against a charge. fines.book_not_returned: the charge is the fine of a book still on loan (brief 037, rule 3), with the title "Book not checked in" and the detail "This fine is still growing, because the book has not been checked in. Waive it after it is checked in." */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8046,7 +8046,7 @@ export interface operations {
                      * @example {
                      *       "status": 409,
                      *       "title": "Copy on the shelf",
-                     *       "detail": "A copy of this title is on the shelf. Lend that copy instead.",
+                     *       "detail": "A copy of this title is on the shelf. Check out that copy instead.",
                      *       "code": "reservations.copy_on_shelf",
                      *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                      *     }
