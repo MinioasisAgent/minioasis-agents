@@ -55,7 +55,7 @@ The order below is a proposal. The maintainer decides it.
 | 042 | Search for terminated patrons | `docs/briefs/042-search-patrons-by-status.md` | The maintainer's request of 2026-12-19. The advanced search of the patrons list gains the checkbox "Terminated", so that staff can find a patron who has left or was removed. |
 | 043 | The home page | `docs/briefs/043-home-page.md` | The maintainer's request of 2026-12-19. Staff find a patron, return a book, and find a title from the home page, and see today's checkouts and returns, the books ready for pickup, and the patrons they opened last. It uses only existing routes. |
 | 044 | Return colours and the "Damaged" box | `docs/briefs/044-return-colours-and-damaged.md` | The maintainer's request of 2026-12-19. The panel of a return is green when it is in order, red when the book is late, and yellow when the copy is damaged. Staff tick "Damaged" to mark a repairable copy damaged, and press "Repaired" on the title's page when it is fixed. Built on 2026-12-20. |
-| 045 | Lend a reserved book anyway | `docs/briefs/045-lend-a-reserved-book.md` | The maintainer's request of 2026-12-20. In special cases, staff lend a book that another patron reserved to a borrower who wants to keep it longer. The other patron stays first in the queue. |
+| 045 | Check out a reserved book anyway | `docs/briefs/045-check-out-a-reserved-book.md` | The maintainer's request of 2026-12-20. In special cases, staff check out a book that another patron reserved to a borrower who wants to keep it longer. The other patron stays first in the queue. |
 
 ## Ideas not yet scheduled
 
