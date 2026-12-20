@@ -1,12 +1,12 @@
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
-using Minioasis.Application.Patrons.Policies;
 using Minioasis.Application.Patrons.Requests;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
+using System.Globalization;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
@@ -26,6 +26,9 @@ public sealed class AddPatronTypeUseCase(
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
 
+    /// <summary>The length of Koha's category code, which the code never exceeds.</summary>
+    private const int MaximumCodeLength = 10;
+
     public async Task<ApplicationResult<PatronTypeResponse>> ExecuteAsync(
         AddPatronTypeRequest request,
         CancellationToken cancellationToken)
@@ -35,15 +38,30 @@ public sealed class AddPatronTypeUseCase(
             return Failure(PatronTypeRules.ErrorOf(invalidField));
         }
 
+        // Step 1: a name is taken when it equals the name of a patron type, as the list of patron types shows it (brief
+        // 003), after the white space around each is removed and without regard to letter case. NewPatronType has
+        // already removed the white space around the new name.
         var categoryList = await categories.ListPatronCategoriesAsync(cancellationToken);
-        var patronTypeNames = PatronListRules.PatronTypes(categoryList)
-            .Select(category => ListRules.NameOrCode(category.Name, category.Code));
-        if (PatronTypeNamePolicy.IsTaken(patronType.Name, patronTypeNames))
+        if (PatronListRules.PatronTypes(categoryList)
+            .Select(category => ListRules.NameOrCode(category.Name, category.Code))
+            .Any(existing => string.Equals(existing.Trim(), patronType.Name, StringComparison.OrdinalIgnoreCase)))
         {
             return Failure(PatronTypeErrorDefinitions.NameTaken);
         }
 
-        var code = PatronTypeCodePolicy.Derive(patronType.Name, categoryList.Select(category => category.Code));
+        // Step 2: the code is the first 10 ASCII letters and digits of the name, in upper case, or TYPE without any.
+        // When a category of any type has that code, without regard to letter case, the code is the first of the
+        // numbers 2, 3, 4, and so on, appended to the start of the first code so that it has at most 10 characters,
+        // that no category has.
+        var taken = categoryList.Select(category => category.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var letters = new string([.. patronType.Name.Where(char.IsAsciiLetterOrDigit).Take(MaximumCodeLength).Select(char.ToUpperInvariant)]);
+        var first = letters.Length == 0 ? "TYPE" : letters;
+        var code = first;
+        for (var number = 2; taken.Contains(code); number++)
+        {
+            var suffix = number.ToString(CultureInfo.InvariantCulture);
+            code = first[..Math.Min(first.Length, MaximumCodeLength - suffix.Length)] + suffix;
+        }
 
         await patronCategories.AddPatronCategoryAsync(code, patronType, cancellationToken);
         await limits.SetPatronTypeLimitsAsync(code, patronType.Limits, cancellationToken);

@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-14
+- **Last Updated:** 2026-12-19
 
 # 035 — Staff wording, catalogue list tabs, and history filters
 
@@ -73,7 +73,7 @@ No route changes. `searchHistory` (brief 034) loses `event` and gains `events` a
 - `events` is a list of 0 to 8 values, each one of `checkedOut`, `returned`, `renewed`, `titleAdded`, `copyAdded`, `lostOrFound`, `copyRemoved`, and `titleRemoved`. An empty list means every event.
 - `order` is `newestFirst` or `oldestFirst`.
 
-A missing field, a value outside these, or more than 8 values gives `history.invalid_request`, as brief 034 describes. The build commits this change to `contracts/minioasis.openapi.json` first, with the new texts of part 1, as brief 015, decision 6, describes.
+A missing field, a value outside these, or more than 8 values gives `invalid_request`, as brief 034 describes. The build commits this change to `contracts/minioasis.openapi.json` first, with the new texts of part 1, as brief 015, decision 6, describes.
 
 **Koha calls,** all reads, as brief 034 describes, with these changes: `q` joins the conditions of the chosen events with "or", and `_order_by` is `-action_id` for `newestFirst` and `+action_id` for `oldestFirst`.
 

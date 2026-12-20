@@ -24,8 +24,8 @@ public sealed class TitleEndpointsTests
 {
     private const string CompleteTitle = """
         { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-5", "noIsbn": false, "classMark": "851.486",
-          "author": "羅智成", "publisher": "聯經", "publisherId": "5", "seriesId": "31", "subject": "現代詩",
-          "languageIds": ["chi", "eng"], "tagIds": ["41", "40"], "binding": "paperback", "other": 1 }
+          "author": "羅智成", "publisherId": "5", "seriesId": "31", "subject": "現代詩",
+          "languageIds": ["chi", "eng"], "tagIds": ["41", "40"], "binding": "paperback" }
         """;
 
     [Fact]
@@ -307,7 +307,7 @@ public sealed class TitleEndpointsTests
         using var response = await PostAsync(
             factory,
             "/api/v1/titles/42/copies",
-            """{"barcode":" B000123 ","shelfMark":" 851.486 8563:2 ","sourceId":" 8 ","price":45.90,"other":1}""");
+            """{"barcode":" B000123 ","shelfMark":" 851.486 8563:2 ","sourceId":" 8 ","price":45.90}""");
 
         await AssertJsonAsync(
             response,

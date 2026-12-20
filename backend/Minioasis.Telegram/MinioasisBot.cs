@@ -190,7 +190,15 @@ internal sealed class MinioasisBot(
             }
             else if (update.CallbackQuery is { Data: { } data, Message: { } buttonMessage } query)
             {
-                await AnswerButtonAsync(query.Id, cancellationToken);
+                try
+                {
+                    await bot.AnswerCallbackQuery(query.Id, cancellationToken: cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger.LogWarning(exception, "Telegram did not accept the answer to a button press.");
+                }
+
                 await HandleButtonAsync(buttonMessage.Chat.Id, buttonMessage.Id, data, cancellationToken);
             }
         }
@@ -245,7 +253,14 @@ internal sealed class MinioasisBot(
                         : await ReplyAsync(chatId, patron.FailureText!, patron.FailureCode!, cancellationToken),
                     "/renew" => await RenewAsync(services, chatId, chat.PatronId, cancellationToken),
                     "/reservation" => await ReservationsAsync(services, chatId, chat.PatronId, cancellationToken),
-                    "/settings" => await ReplyAsync(chatId, Settings(chat.Reminder), "answered", cancellationToken),
+                    "/settings" => await ReplyAsync(
+                        chatId,
+                        $"Daily loan reminder: {(chat.Reminder ? "ON" : "OFF")}\n"
+                            + "\n"
+                            + "/reminder_on : switch the reminder on\n"
+                            + "/reminder_off : switch the reminder off",
+                        "answered",
+                        cancellationToken),
                     _ => await SetReminderAsync(chatId, command == "/reminder_on", cancellationToken),
                 };
                 break;
@@ -341,7 +356,11 @@ internal sealed class MinioasisBot(
         }
 
         var shown = CardNumber(cardNumber);
-        var patron = search.Value.Patrons.FirstOrDefault(found => IsRegistrationMatch(found, parts[1], parts[2]));
+        var mobileDigits = Digits(parts[2]);
+        var patron = search.Value.Patrons.FirstOrDefault(found => NumberOf(found.CardNumber) is { } patronCard
+            && patronCard == cardNumber
+            && mobileDigits.Length > 0
+            && Digits(found.Mobile ?? string.Empty) == mobileDigits);
         if (patron is null || !int.TryParse(patron.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var patronId))
         {
             return (await ReplyAsync(chatId, RegistrationFailed, "registration_failed", cancellationToken), shown);
@@ -358,16 +377,6 @@ internal sealed class MinioasisBot(
         }
 
         return (await ReplyAsync(chatId, RegistrationSuccessful, "registered", cancellationToken), shown);
-    }
-
-    /// <summary>Rule 1 for one patron that the search by card number found.</summary>
-    internal static bool IsRegistrationMatch(PatronSummaryResponse patron, string cardNumber, string mobile)
-    {
-        var digits = Digits(mobile);
-        return NumberOf(patron.CardNumber) is { } patronCard
-            && patronCard == NumberOf(cardNumber)
-            && digits.Length > 0
-            && Digits(patron.Mobile ?? string.Empty) == digits;
     }
 
     /// <summary>
@@ -539,12 +548,6 @@ internal sealed class MinioasisBot(
         await chats.SetReminderAsync(chatId, reminder, cancellationToken);
         return await ReplyAsync(chatId, reminder ? ReminderOn : ReminderOff, reminder ? "reminder_on" : "reminder_off", cancellationToken);
     }
-
-    private static string Settings(bool reminder) =>
-        $"Daily loan reminder: {(reminder ? "ON" : "OFF")}\n"
-        + "\n"
-        + "/reminder_on : switch the reminder on\n"
-        + "/reminder_off : switch the reminder off";
 
     /// <summary>Answers a search with its first page, and keeps the search words for the page buttons (step 7).</summary>
     private async Task<string> SearchAsync(
@@ -837,34 +840,27 @@ internal sealed class MinioasisBot(
                 continue;
             }
 
-            if (LoanReminderText(loans.Value.Loans, today, reminderDays) is { } text)
+            // The reminder holds the loans that are overdue or due within the reminder days, and is not sent without one.
+            var due = loans.Value.Loans.Where(loan => loan.Overdue || loan.DueDate <= today.AddDays(reminderDays)).ToList();
+            if (due.Count == 0)
             {
-                foreach (var chat in patron)
-                {
-                    await RemindAsync(chat.ChatId, null, "loans", text, cancellationToken);
-                }
+                continue;
+            }
+
+            var text = new StringBuilder();
+            for (var index = 0; index < due.Count; index++)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{index + 1}. <b>{Escape(due[index].Title)}</b>\n")
+                    .Append(CultureInfo.InvariantCulture, $"    Due: {Date(due[index].DueDate)}")
+                    .Append(due[index].Overdue ? " (overdue)\n" : "\n");
+            }
+
+            var message = text.Append('\n').Append(LoanReminderNote).ToString();
+            foreach (var chat in patron)
+            {
+                await RemindAsync(chat.ChatId, null, "loans", message, cancellationToken);
             }
         }
-    }
-
-    /// <summary>The loan reminder, or <c>null</c> when no loan is overdue or due within <paramref name="days"/> days.</summary>
-    internal static string? LoanReminderText(IReadOnlyList<LoanResponse> loans, DateOnly today, int days)
-    {
-        var due = loans.Where(loan => loan.Overdue || loan.DueDate <= today.AddDays(days)).ToList();
-        if (due.Count == 0)
-        {
-            return null;
-        }
-
-        var text = new StringBuilder();
-        for (var index = 0; index < due.Count; index++)
-        {
-            text.Append(CultureInfo.InvariantCulture, $"{index + 1}. <b>{Escape(due[index].Title)}</b>\n")
-                .Append(CultureInfo.InvariantCulture, $"    Due: {Date(due[index].DueDate)}")
-                .Append(due[index].Overdue ? " (overdue)\n" : "\n");
-        }
-
-        return text.Append('\n').Append(LoanReminderNote).ToString();
     }
 
     /// <summary>To each chat of a patron with a reservation ready for collection, one message for each reservation.</summary>
@@ -981,18 +977,6 @@ internal sealed class MinioasisBot(
         {
             logger.LogWarning(exception, "Telegram did not accept a message for chat {ChatId}.", chatId);
             return null;
-        }
-    }
-
-    private async Task AnswerButtonAsync(string queryId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await bot.AnswerCallbackQuery(queryId, cancellationToken: cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogWarning(exception, "Telegram did not accept the answer to a button press.");
         }
     }
 

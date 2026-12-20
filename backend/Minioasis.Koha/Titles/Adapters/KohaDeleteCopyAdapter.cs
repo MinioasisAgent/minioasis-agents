@@ -19,7 +19,7 @@ namespace Minioasis.Koha.Titles.Adapters;
 /// <c>error_code</c>. Koha's contract names the reasons <c>book_on_loan</c> and <c>book_reserved</c>, but Koha sends
 /// <c>checked_out</c>, <c>found_hold</c>, <c>last_item_for_hold</c>, and <c>item_has_holds</c> (brief 014, part 4).
 /// </remarks>
-internal sealed partial class KohaDeleteCopyAdapter(
+internal sealed class KohaDeleteCopyAdapter(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     ILogger<KohaDeleteCopyAdapter> logger) : IDeleteCopyGateway
@@ -38,33 +38,25 @@ internal sealed partial class KohaDeleteCopyAdapter(
         }
         catch (KohaServiceException exception) when (exception.StatusCode == 409)
         {
-            return Refusal(exception, copyId);
+            // Rule 6: the reason of Koha's 409. A reason that rule 6 does not name is logged.
+            var outcome = (exception as KohaServiceException<Error>)?.Result?.Error_code switch
+            {
+                "checked_out" => DeleteCopyOutcome.OnLoan,
+                "found_hold" or "last_item_for_hold" or "item_has_holds" => DeleteCopyOutcome.Reserved,
+                _ => DeleteCopyOutcome.Refused,
+            };
+            if (outcome == DeleteCopyOutcome.Refused)
+            {
+                logger.LogWarning(
+                    "Koha deleteItem refused in titles.delete_copy for copy {CopyId} for a reason that rule 6 does not name, Koha status 409.",
+                    copyId.Value);
+            }
+
+            return outcome;
         }
         catch (KohaServiceException exception)
         {
             throw KohaFailures.Status(logger, $"deleteItem in titles.delete_copy for copy {copyId}", exception.StatusCode);
         }
     }
-
-    /// <summary>Rule 6: the reason of Koha's 409. A reason that rule 6 does not name is logged.</summary>
-    private DeleteCopyOutcome Refusal(KohaServiceException exception, ItemId copyId)
-    {
-        var outcome = (exception as KohaServiceException<Error>)?.Result?.Error_code switch
-        {
-            "checked_out" => DeleteCopyOutcome.OnLoan,
-            "found_hold" or "last_item_for_hold" or "item_has_holds" => DeleteCopyOutcome.Reserved,
-            _ => DeleteCopyOutcome.Refused,
-        };
-        if (outcome == DeleteCopyOutcome.Refused)
-        {
-            LogRefused(copyId.Value);
-        }
-
-        return outcome;
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha deleteItem refused in titles.delete_copy for copy {CopyId} for a reason that rule 6 does not name, Koha status 409.")]
-    private partial void LogRefused(int copyId);
 }

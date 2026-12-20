@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-19
 
 # 010 — Titles list
 
@@ -45,7 +45,7 @@ Staff see every title in one paged list, newest first, and find a title by typin
 
 | Situation | Status | Code | Title / detail |
 | --- | --- | --- | --- |
-| The body is not a JSON object, or a field is missing or has the wrong type | 400 | `titles.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The body is not a JSON object, or a field is missing or has the wrong type | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | The text, without white space around it, is longer than 100 characters | 400 | `titles.invalid_search` | "Invalid search" / "Type at most 100 characters." |
 | `page` or `pageSize` is not a whole number, `page` is less than 1, or `pageSize` is outside 1 to 100 | 400 | `titles.invalid_page` | "Invalid page" / "The page must be at least 1, and the page size from 1 to 100." |
 | Koha fails, times out, or cannot be reached | as brief 001 | as brief 001 | masked, with the trace identifier |

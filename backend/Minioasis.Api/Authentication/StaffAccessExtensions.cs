@@ -56,9 +56,30 @@ internal static class StaffAccessExtensions
         services.AddSingleton<CloudflareAccessKeySetProvider>();
         services.AddHttpClient(CloudflareAccessKeySetProvider.ClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
-        services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(CreateKeyManager);
 
-        AddAuthenticationWithoutDataProtection(services).AddJwtBearer(AuthenticationScheme);
+        // The library's configuration manager over Cloudflare's key address. "Last known good" is off, so a key that the
+        // newest fetch no longer holds is refused at once.
+        services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(provider =>
+        {
+            var keySet = provider.GetRequiredService<CloudflareAccessKeySetProvider>();
+            return new ConfigurationManager<OpenIdConnectConfiguration>(
+                provider.GetRequiredService<IOptions<CloudflareAccessOptions>>().Value.KeySetAddress,
+                keySet,
+                keySet)
+            {
+                UseLastKnownGoodConfiguration = false,
+            };
+        });
+
+        // What AddAuthentication() registers, less Data Protection, which nothing here uses: the JWT bearer handler
+        // protects no data. With it, every host start loads a key ring, and on a machine without one writes a key to the
+        // user profile and logs a warning. The handler's settings come only from ConfigureTokenHandler: the
+        // configuration section Authentication is not read, so no setting but the three of brief 002 changes how a token
+        // is validated.
+        services.AddAuthenticationCore();
+        services.AddWebEncoders();
+        services.TryAddSingleton<IAuthenticationConfigurationProvider, NoAuthenticationConfiguration>();
+        new AuthenticationBuilder(services).AddJwtBearer(AuthenticationScheme);
         services.AddOptions<JwtBearerOptions>(AuthenticationScheme)
             .Configure<IOptions<CloudflareAccessOptions>, IConfigurationManager<OpenIdConnectConfiguration>>(ConfigureTokenHandler);
         return services;
@@ -72,37 +93,6 @@ internal static class StaffAccessExtensions
     /// </remarks>
     public static IApplicationBuilder UseStaffAccess(this IApplicationBuilder app) =>
         app.UseMiddleware<StaffAccessHandler>().UseAuthentication();
-
-    /// <summary>
-    /// What <c>AddAuthentication()</c> registers, less Data Protection, which nothing here uses: the JWT bearer handler
-    /// protects no data. With it, every host start loads a key ring, and on a machine without one writes a key to the
-    /// user profile and logs a warning. The handler's settings come only from <see cref="ConfigureTokenHandler"/>:
-    /// the configuration section <c>Authentication</c> is not read, so no setting but the three of brief 002 changes
-    /// how a token is validated.
-    /// </summary>
-    private static AuthenticationBuilder AddAuthenticationWithoutDataProtection(IServiceCollection services)
-    {
-        services.AddAuthenticationCore();
-        services.AddWebEncoders();
-        services.TryAddSingleton<IAuthenticationConfigurationProvider, NoAuthenticationConfiguration>();
-        return new AuthenticationBuilder(services);
-    }
-
-    /// <summary>
-    /// The library's configuration manager over Cloudflare's key address. "Last known good" is off, so a key that the
-    /// newest fetch no longer holds is refused at once.
-    /// </summary>
-    private static ConfigurationManager<OpenIdConnectConfiguration> CreateKeyManager(IServiceProvider provider)
-    {
-        var keySet = provider.GetRequiredService<CloudflareAccessKeySetProvider>();
-        return new ConfigurationManager<OpenIdConnectConfiguration>(
-            provider.GetRequiredService<IOptions<CloudflareAccessOptions>>().Value.KeySetAddress,
-            keySet,
-            keySet)
-        {
-            UseLastKnownGoodConfiguration = false,
-        };
-    }
 
     private static void ConfigureTokenHandler(
         JwtBearerOptions jwt,
@@ -127,40 +117,35 @@ internal static class StaffAccessExtensions
         };
         jwt.Events = new JwtBearerEvents
         {
-            OnMessageReceived = ReadTokenHeader,
-            OnTokenValidated = RequireApplicationToken,
+            // The token is read from TokenHeader only. Without exactly one value there, the result is "no token", so that
+            // the handler does not look in Authorization instead.
+            OnMessageReceived = context =>
+            {
+                var values = context.Request.Headers[TokenHeader];
+                if (values.Count == 1 && !string.IsNullOrEmpty(values[0]))
+                {
+                    context.Token = values[0];
+                }
+                else
+                {
+                    context.NoResult();
+                }
+
+                return Task.CompletedTask;
+            },
+
+            // Every token but an application token, such as Cloudflare's global session token, is refused.
+            OnTokenValidated = context =>
+            {
+                var types = context.Principal?.FindAll(TypeClaim).ToList() ?? [];
+                if (types.Count != 1 || !string.Equals(types[0].Value, ApplicationTokenType, StringComparison.Ordinal))
+                {
+                    context.Fail("The token is not an application token.");
+                }
+
+                return Task.CompletedTask;
+            },
         };
-    }
-
-    /// <summary>
-    /// Reads the token from <see cref="TokenHeader"/> only. Without exactly one value there, the result is "no token",
-    /// so that the handler does not look in <c>Authorization</c> instead.
-    /// </summary>
-    private static Task ReadTokenHeader(MessageReceivedContext context)
-    {
-        var values = context.Request.Headers[TokenHeader];
-        if (values.Count == 1 && !string.IsNullOrEmpty(values[0]))
-        {
-            context.Token = values[0];
-        }
-        else
-        {
-            context.NoResult();
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <summary>Refuses every token but an application token, such as Cloudflare's global session token.</summary>
-    private static Task RequireApplicationToken(TokenValidatedContext context)
-    {
-        var types = context.Principal?.FindAll(TypeClaim).ToList() ?? [];
-        if (types.Count != 1 || !string.Equals(types[0].Value, ApplicationTokenType, StringComparison.Ordinal))
-        {
-            context.Fail("The token is not an application token.");
-        }
-
-        return Task.CompletedTask;
     }
 
     /// <summary>An empty authentication configuration, so that no scheme takes settings from configuration.</summary>

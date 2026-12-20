@@ -5,7 +5,6 @@ using Minioasis.Koha.Generated.OAuth;
 using Minioasis.Koha.Generated.OAuth.Contracts;
 using Minioasis.Koha.Shared.Http;
 using Minioasis.Koha.Shared.Options;
-using System.Text.Json;
 
 namespace Minioasis.Koha.Authentication.Providers;
 
@@ -19,14 +18,12 @@ namespace Minioasis.Koha.Authentication.Providers;
 /// caller that leaves does not cancel it for the others. The deadline handler on the OAuth client bounds that request
 /// (EX-011, CD-006). A token request is never retried.
 /// </remarks>
-internal sealed partial class KohaAccessTokenProvider(
+internal sealed class KohaAccessTokenProvider(
     IHttpClientFactory httpClientFactory,
     IOptions<KohaOptions> options,
     TimeProvider timeProvider,
     ILogger<KohaAccessTokenProvider> logger)
 {
-    private const int MaximumLoggedErrorLength = 64;
-
     private static readonly TimeSpan RenewalMargin = TimeSpan.FromSeconds(60);
 
     private readonly Lock gate = new();
@@ -44,7 +41,7 @@ internal sealed partial class KohaAccessTokenProvider(
         Task<CachedToken> pending;
         lock (gate)
         {
-            if (cached is not null && IsUsable(cached))
+            if (cached is not null && cached.ExpiresAt - timeProvider.GetUtcNow() > RenewalMargin)
             {
                 return cached.Value;
             }
@@ -76,8 +73,6 @@ internal sealed partial class KohaAccessTokenProvider(
         }
     }
 
-    private bool IsUsable(CachedToken token) => token.ExpiresAt - timeProvider.GetUtcNow() > RenewalMargin;
-
     private async Task<CachedToken> RequestTokenAsync()
     {
         var requestedAt = timeProvider.GetUtcNow();
@@ -93,18 +88,30 @@ internal sealed partial class KohaAccessTokenProvider(
         }
         catch (KohaServiceException exception)
         {
-            LogTokenRefused(exception.StatusCode, LoggableError(exception), options.Value.ClientId);
+            logger.LogError(
+                "Koha refused the token request with status {StatusCode} and error {OAuthError} for client {ClientId}.",
+                exception.StatusCode,
+                (exception as KohaServiceException<Error>)?.Result.Error1,
+                options.Value.ClientId);
             throw new KohaAuthenticationException("Koha refused the token request.", exception);
         }
         catch (Exception exception)
         {
-            LogTokenRequestFailed(exception.GetType().Name, (exception as HttpRequestException)?.HttpRequestError, options.Value.ClientId);
+            logger.LogError(
+                "The Koha token request failed with {FailureType} ({HttpRequestError}) for client {ClientId}.",
+                exception.GetType().Name,
+                (exception as HttpRequestException)?.HttpRequestError,
+                options.Value.ClientId);
             throw new KohaAuthenticationException("The Koha token request failed.", exception);
         }
 
-        if (!IsValid(response))
+        if (string.IsNullOrWhiteSpace(response.Access_token)
+            || response.Expires_in <= 0
+            || !string.Equals(response.Token_type, "Bearer", StringComparison.OrdinalIgnoreCase))
         {
-            LogTokenRejected(options.Value.ClientId);
+            logger.LogError(
+                "Koha answered the token request for client {ClientId} with a token that is blank, expired, or not Bearer.",
+                options.Value.ClientId);
             throw new KohaAuthenticationException("Koha answered the token request with an unusable token.");
         }
 
@@ -116,58 +123,6 @@ internal sealed partial class KohaAccessTokenProvider(
 
         return token;
     }
-
-    private static bool IsValid(Response response) =>
-        !string.IsNullOrWhiteSpace(response.Access_token)
-        && response.Expires_in > 0
-        && string.Equals(response.Token_type, "Bearer", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The <c>error</c> word of Koha's answer, when it is at most 64 characters of the set that RFC 6749,
-    /// section 5.2, allows for an error code. Anything else is not logged.
-    /// </summary>
-    private static string? LoggableError(KohaServiceException exception)
-    {
-        var error = exception is KohaServiceException<Error> typed ? typed.Result.Error1 : ReadError(exception.Response);
-        return error is { Length: > 0 and <= MaximumLoggedErrorLength } && error.All(IsErrorCodeCharacter)
-            ? error
-            : null;
-    }
-
-    private static string? ReadError(string? body)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(body ?? string.Empty);
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("error", out var error)
-                && error.ValueKind == JsonValueKind.String
-                    ? error.GetString()
-                    : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static bool IsErrorCodeCharacter(char character) =>
-        character is >= '\x20' and <= '\x7E' and not '"' and not '\\';
-
-    [LoggerMessage(
-        Level = LogLevel.Error,
-        Message = "Koha refused the token request with status {StatusCode} and error {OAuthError} for client {ClientId}.")]
-    private partial void LogTokenRefused(int statusCode, string? oAuthError, string? clientId);
-
-    [LoggerMessage(
-        Level = LogLevel.Error,
-        Message = "The Koha token request failed with {FailureType} ({HttpRequestError}) for client {ClientId}.")]
-    private partial void LogTokenRequestFailed(string failureType, HttpRequestError? httpRequestError, string? clientId);
-
-    [LoggerMessage(
-        Level = LogLevel.Error,
-        Message = "Koha answered the token request for client {ClientId} with a token that is blank, expired, or not Bearer.")]
-    private partial void LogTokenRejected(string? clientId);
 
     private sealed record CachedToken(string Value, DateTimeOffset ExpiresAt);
 }

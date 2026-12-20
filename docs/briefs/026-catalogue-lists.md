@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-19
 
 # 026 — Catalogue lists, the source of a copy, and the cover photo layout
 
@@ -39,7 +39,7 @@ The search operations receive `CatalogueListSearch`, with `text`, `page`, and `p
 
 | Situation | Status | Code | Title / detail |
 | --- | --- | --- | --- |
-| The body is not a JSON object, or a field is missing or has the wrong type. | 400 | `catalogue_lists.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The body is not a JSON object, or a field is missing or has the wrong type. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | Rule 1, search text | 400 | `catalogue_lists.invalid_search` | "Invalid search" / "Type at most 100 characters." |
 | Rule 1, page | 400 | `catalogue_lists.invalid_page` | "Invalid page" / "The page must be at least 1, and the page size from 1 to 100." |
 | Rule 2 | 400 | `catalogue_lists.invalid_name` | "Invalid name" / "The name must have from 1 to 255 characters." |
