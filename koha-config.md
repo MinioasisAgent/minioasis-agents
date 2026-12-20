@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 
 # Koha configuration
 
@@ -74,8 +74,8 @@ All rows are in Administration, Circulation and fine rules.
 | System preference `RenewAccruingItemWhenPaid` | Don't renew | With it on, Koha renews a late book as soon as a payment settles its growing fine, which brief 021, rule 4, forbids. | Brief 037 |
 | System preference `CalculateFinesOnReturn` | Do | At the return, Koha adds the fine of the return day to the fine that the nightly job has built up. | Briefs 022, 037 |
 | System preference `MaxFine` | Empty | With a value below a copy's price, Koha's fine for that copy would stop below the price, and the copy would never count as lost (brief 037, rule 4). | Brief 037 |
-| System preference `finesCalendar` | Use the calendar (`noFinesWhenClosed`) | The maintainer decided that a closed day costs no fine. | Brief 022 |
-| The library's closed days (Tools, Calendar) | The weekly closing days and every holiday, entered by the maintainer | Koha moves due dates and skips fines only on the days that the calendar marks closed. Minioasis cannot change the calendar (`limitation.md`). | Briefs 007, 021, 022 |
+| System preference `finesCalendar` | Ignore the calendar (`ignoreCalendar`) | The maintainer decided on 2026-12-20 that every calendar day after the due date costs a fine, a closed day included. A book due on 1 January and returned on 3 January costs 2 days, even when 2 January is a holiday. | Briefs 022, 037 |
+| The library's closed days (Tools, Calendar) | The weekly closing days and every holiday, entered by the maintainer | Koha moves a due date only off the days that the calendar marks closed. Minioasis cannot change the calendar (`limitation.md`). | Briefs 007, 021, 022 |
 | Loans already due on a new holiday (Tools, Batch extend due dates) | After adding a holiday, the maintainer moves every loan due from its first to its last day to the first open day after it: "Due date from" and "Due date to" are the holiday's first and last day, and "Hard due date" is the first open day after it. | The maintainer decided that a due date never falls on a holiday, also for a book lent before the holiday was added. Koha does not move an existing due date when the calendar changes, and Minioasis cannot change a due date without a renewal. | Briefs 007, 021 |
 | Koha's nightly job `fines.pl` | Runs every day at 00:05, in the time zone that `MINIOASIS_TIME_ZONE` names. The maintainer removes the line `koha-foreach --chdir --enabled /usr/share/koha/bin/cronjobs/fines.pl` from `/etc/cron.daily/koha-common`, where Koha's Debian package runs it in the early morning, and runs the same command at 00:05 from a file in `/etc/cron.d`. | The maintainer decided on 2026-12-15 that Koha updates every late book's fine each night, so that "Owes" includes the fines of books still at home for the whole day, and a patron is suspended on them (brief 030). | Brief 037 |
 | System preference `ReservesMaxPickUpDelay` | 3 | The days that a book ready for pickup waits, for a patron type without its own pickup days. | Brief 023 |
