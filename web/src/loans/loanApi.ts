@@ -61,10 +61,11 @@ export function renewLoanByBarcode(
 }
 
 /**
- * Marks the patron's loan of one item lost (brief 039, part 2, step 3). Like
- * the loan request, it takes no abort signal: the backend's writes may still
- * reach Koha after the browser abandons the request, so it always runs to its
- * end.
+ * Marks the patron's loan of one item lost (brief 039, part 2, step 3). It
+ * takes no abort signal, so navigating inside Minioasis does not abort it.
+ * Closing or reloading the tab does abort it, and the backend then stops its
+ * three writes to Koha, possibly half-way. `useLostLoans` therefore renders
+ * `LeaveGuard` while the request runs.
  */
 export function markLoanLost(
   id: string,

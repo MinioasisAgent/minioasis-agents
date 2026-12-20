@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,7 @@ import type { Loan } from "./answers";
 import { markLoanLost } from "./loanApi";
 import {
   holdsLostButton,
+  leaveWhileMarkingLostQuestion,
   lostLoanView,
   lostPress,
   markingLostLine,
@@ -23,6 +25,7 @@ import {
   noLostLoanView,
   noPriceLine,
   reloadsAfterLost,
+  sendGuarded,
   type LostLoanView,
 } from "./lostLoans";
 
@@ -37,6 +40,8 @@ export interface LostLoans {
   view: LostLoanView;
   /** True while the request runs. */
   running: boolean;
+  /** What `LeaveGuard` asks while the request runs, and `undefined` otherwise. */
+  leaveQuestion: string | undefined;
   asking: Asking | undefined;
   /** The item ids of the rows whose "Lost" is hidden for one minute (step 6). */
   held: ReadonlySet<string>;
@@ -63,7 +68,7 @@ export function useLostLoans(
 ): LostLoans {
   const [view, setView] = useState<LostLoanView>(noLostLoanView);
   const [asking, setAsking] = useState<Asking | undefined>();
-  const [running, setRunning] = useState(false);
+  const [leaveQuestion, setLeaveQuestion] = useState<string | undefined>();
   // Set at once, before React renders, so that one press is one request.
   const runningNow = useRef(false);
   const holds = useHolds<string>();
@@ -78,11 +83,13 @@ export function useLostLoans(
       return;
     }
     runningNow.current = true;
-    setRunning(true);
     setView(noLostLoanView);
-    const outcome = await markLoanLost(patronId, loan.itemId);
+    const outcome = await sendGuarded(
+      leaveWhileMarkingLostQuestion(loan.barcode),
+      () => markLoanLost(patronId, loan.itemId),
+      setLeaveQuestion,
+    );
     runningNow.current = false;
-    setRunning(false);
     const next = lostLoanView(loan.barcode, charge, outcome);
     setView(next);
     if (reloadsAfterLost(next) === "all") {
@@ -97,7 +104,8 @@ export function useLostLoans(
 
   return {
     view,
-    running,
+    running: leaveQuestion !== undefined,
+    leaveQuestion,
     asking,
     held: holds.held,
     press: (loan) => {
@@ -137,11 +145,18 @@ export function LostLoanAbove({ view }: { view: LostLoanView }) {
   );
 }
 
-/** What shows under the table: the status line while the request runs, and the messages of steps 4 to 6. */
+/**
+ * What shows under the table: the status line while the request runs, and the
+ * messages of steps 4 to 6. While the request runs, `LeaveGuard` also asks
+ * before staff leave the page.
+ */
 export function LostLoanBelow({ lost }: { lost: LostLoans }) {
   const { view } = lost;
   return (
     <>
+      {lost.leaveQuestion !== undefined && (
+        <LeaveGuard question={lost.leaveQuestion} />
+      )}
       {lost.running && (
         <p role="status" className="text-muted-foreground">
           {markingLostLine}

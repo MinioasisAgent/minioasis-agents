@@ -1,12 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { noAnswer, type Failure } from "@/api/failure";
 import { dash } from "@/patrons/display";
+import type { Outcome } from "@/api/settle";
 import type { Loan } from "./answers";
 import {
   holdsLostButton,
+  leaveWhileMarkingLostQuestion,
   lostLoanView,
   lostPress,
   reloadsAfterLost,
+  sendGuarded,
 } from "./lostLoans";
 
 const loan: Loan = {
@@ -107,6 +110,51 @@ describe("the answer to Mark lost", () => {
       expect(view).toEqual({ kind: "failed", failure });
       expect(reloadsAfterLost(view)).toBe("all");
       expect(holdsLostButton(view)).toBe(true);
+    },
+  );
+});
+
+describe("the leave guard while Mark lost runs", () => {
+  test("asks about the copy by its barcode", () => {
+    expect(leaveWhileMarkingLostQuestion("MO-0001")).toBe(
+      "Copy MO-0001 is still being marked lost. Leave this page?",
+    );
+  });
+
+  test("shows a dash for a barcode that Koha does not hold", () => {
+    expect(leaveWhileMarkingLostQuestion(null)).toBe(
+      `Copy ${dash} is still being marked lost. Leave this page?`,
+    );
+  });
+
+  test.each<[string, Outcome<undefined>]>([
+    ["a success", { ok: true, data: undefined }],
+    ["a refusal", { ok: false, failure: problem(409, "lost.reserved") }],
+    ["a server failure", { ok: false, failure: noAnswer }],
+  ])(
+    "is shown while the request runs, and gone after %s",
+    async (_, outcome) => {
+      let answer: (outcome: Outcome<undefined>) => void = () => undefined;
+      const sent = new Promise<Outcome<undefined>>((resolve) => {
+        answer = resolve;
+      });
+      const guards: (string | undefined)[] = [];
+
+      const settled = sendGuarded(
+        "Leave?",
+        () => sent,
+        (question) => {
+          guards.push(question);
+        },
+      );
+      await Promise.resolve();
+
+      expect(guards).toEqual(["Leave?"]);
+
+      answer(outcome);
+
+      await expect(settled).resolves.toBe(outcome);
+      expect(guards).toEqual(["Leave?", undefined]);
     },
   );
 });

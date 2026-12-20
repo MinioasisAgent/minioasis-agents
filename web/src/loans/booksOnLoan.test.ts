@@ -38,6 +38,7 @@ const renewals: Renewals = {
 const lost: LostLoans = {
   view: noLostLoanView,
   running: false,
+  leaveQuestion: undefined,
   asking: undefined,
   held: new Set(),
   press: () => undefined,

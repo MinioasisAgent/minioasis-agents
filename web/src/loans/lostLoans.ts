@@ -16,6 +16,31 @@ export const noPriceLine =
 /** The status line under the table while the request runs. Brief 031 shows the same line for the same action. */
 export const markingLostLine = "Marking the copy as lost…";
 
+/**
+ * What `LeaveGuard` asks while "Mark lost" runs. Closing or reloading the tab
+ * then can stop the backend's three writes half-way, and navigating inside
+ * Minioasis hides the answer, so staff are asked first.
+ */
+export function leaveWhileMarkingLostQuestion(barcode: string | null): string {
+  return `Copy ${shown(barcode)} is still being marked lost. Leave this page?`;
+}
+
+/**
+ * Sends "Mark lost" with the leave guard up: `guard` receives `question`
+ * before the request starts and `undefined` as soon as it settles, whatever
+ * the outcome.
+ */
+export async function sendGuarded(
+  question: string,
+  send: () => Promise<Outcome<undefined>>,
+  guard: (question: string | undefined) => void,
+): Promise<Outcome<undefined>> {
+  guard(question);
+  const outcome = await send();
+  guard(undefined);
+  return outcome;
+}
+
 /** The sentence that follows a server failure or no usable answer (step 6). */
 export const mayHaveStoppedHalfWayText =
   "The change may have stopped half-way. Wait one minute. If the book is still in Books on loan, press Lost again. If it is gone, open the title's page and check that the copy shows Lost; if it does not, press Mark lost there.";
