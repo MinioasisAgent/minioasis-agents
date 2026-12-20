@@ -3,7 +3,7 @@
 
 # 043 — The home page
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The page returns books, which writes to Koha, so it is not small. It is not risky, because the page adds no new write: the return is brief 008's, unchanged, and the only other write is brief 029's switch of a booked patron type, which every read of a patron already makes.
 - **Changes data in Koha:** yes, through two existing writes only: the return of brief 008, and the switch of a booked patron type that `getPatron` makes (brief 029, rule 9).
 - **Related briefs:** 008 (return books), 010 and 025 (the titles list), 016 and 025 (the patrons list), 023 (ready for pickup), 034 and 035 (history).

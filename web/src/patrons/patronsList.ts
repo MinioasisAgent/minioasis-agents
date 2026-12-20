@@ -16,6 +16,9 @@ import { dash, formatGender } from "./display";
  * type's name, and each patron's status are all the backend's.
  */
 
+/** The label of the list's field, which "Find a patron" on the home page repeats (brief 043, part 2, step 2). */
+export const patronSearchLabel = "Card number, name, IC or mobile";
+
 export const noMatchMessage = "No patron matches this search.";
 export const noPatronsMessage = "No patrons yet.";
 

@@ -8,6 +8,7 @@ import {
 import { useLocation, useNavigate, useParams } from "react-router";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { localStorageSource, rememberLoadedPatron } from "@/home/recentPatrons";
 import { LoadFailure } from "@/components/LoadFailure";
 import { LeaveGuard } from "@/components/LeaveGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -214,9 +215,14 @@ function PatronView({
       loadPatron(id, controller.signal),
       loadPatronTypeList(controller.signal),
     ]).then(([patron, patronTypes]) => {
-      if (!controller.signal.aborted) {
-        setRecord(editPageState(patron, patronTypes));
+      if (controller.signal.aborted) {
+        return;
       }
+      const next = editPageState(patron, patronTypes);
+      setRecord(next);
+      // The home page lists the patrons whose page loaded last (brief 043,
+      // part 3, rule 2).
+      rememberLoadedPatron(localStorageSource, next);
     });
     return () => {
       controller.abort();

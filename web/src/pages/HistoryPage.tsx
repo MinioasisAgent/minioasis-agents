@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
 import { ChoicesBox } from "@/components/ChoicesBox";
+import { LinkedText } from "@/components/LinkedText";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -26,7 +26,6 @@ import {
   orderChoices,
   sameFilters,
   type HistoryFilters,
-  type LinkCell,
 } from "@/history/history";
 import type { HistoryPage as HistoryAnswer } from "@/history/answers";
 import { isRefusal, shownData } from "@/lib/load";
@@ -50,9 +49,6 @@ const historyColumns: TableColumn[] = [
   { key: "barcode", header: "Barcode" },
   { key: "patron", header: "Patron" },
 ];
-
-const linkClassName =
-  "font-medium text-brand underline-offset-4 hover:underline";
 
 /**
  * The page "History", `/history` (brief 034, part 2, steps 1 to 5, and brief
@@ -223,16 +219,6 @@ export function HistoryPage() {
 
       <div ref={listArea}>{content}</div>
     </div>
-  );
-}
-
-function LinkedText({ cell }: { cell: LinkCell }) {
-  return cell.link === undefined ? (
-    cell.text
-  ) : (
-    <Link to={cell.link} className={linkClassName}>
-      {cell.text}
-    </Link>
   );
 }
 

@@ -40,6 +40,18 @@ export const emptySearchQuery: SearchQuery = {
   applied: { text: "", form: undefined, page: 1 },
 };
 
+/**
+ * The simple field holding `text`, with the list of that text, as if staff
+ * had typed it and the typing delay were over (brief 043, part 2, step 2).
+ */
+export function typedSearchQuery(text: string): SearchQuery {
+  return {
+    ...emptySearchQuery,
+    text,
+    applied: { text, form: undefined, page: 1 },
+  };
+}
+
 export type SearchQueryEvent =
   /** Staff change the simple field. */
   | { kind: "typed"; text: string }

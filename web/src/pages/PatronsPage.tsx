@@ -21,6 +21,7 @@ import {
   noMatchMessage,
   noPatronsMessage,
   orderLine,
+  patronSearchLabel,
   patronsMemory,
   patronsView,
   totalText,
@@ -61,11 +62,25 @@ async function loadPatronsPage(search: Search, signal: AbortSignal) {
  * older entry shows that entry's remembered list (step 9).
  */
 export function PatronsPage() {
-  const entry = useLocation().key;
-  return <PatronsList key={entry} entry={entry} />;
+  const location = useLocation();
+  // The navigation state is the browser's, so its type is not known.
+  const navigationState: unknown = location.state;
+  return (
+    <PatronsList
+      key={location.key}
+      entry={location.key}
+      navigationState={navigationState}
+    />
+  );
 }
 
-function PatronsList({ entry }: { entry: string }) {
+function PatronsList({
+  entry,
+  navigationState,
+}: {
+  entry: string;
+  navigationState: unknown;
+}) {
   const inputId = useId();
   const messageId = `${inputId}-message`;
   // The list follows the typing in the field (step 3) or the form's "Search"
@@ -74,6 +89,7 @@ function PatronsList({ entry }: { entry: string }) {
   // step 8).
   const { query, change, setPage, tryAgain, state, listArea } = useSearchList({
     entry,
+    navigationState,
     memory: patronsMemory,
     rowHeight,
     load: loadPatronsPage,
@@ -138,7 +154,7 @@ function PatronsList({ entry }: { entry: string }) {
           />
         ) : (
           <>
-            <Label htmlFor={inputId}>Card number, name, IC or mobile</Label>
+            <Label htmlFor={inputId}>{patronSearchLabel}</Label>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <div className="flex gap-2">
                 <Input

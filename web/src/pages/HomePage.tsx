@@ -1,3 +1,590 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { Link, useNavigate } from "react-router";
+import { BookPlusIcon, UserPlusIcon } from "lucide-react";
+import type { Outcome } from "@/api/settle";
+import { LinkedText } from "@/components/LinkedText";
+import { LoadFailure } from "@/components/LoadFailure";
+import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
+import type { HistoryPage } from "@/history/answers";
+import { searchHistory } from "@/history/historyApi";
+import {
+  countSearch,
+  countText,
+  deskRows,
+  deskSearch,
+  findText,
+  longDateText,
+  nothingYetTodayMessage,
+  readyHomeRows,
+  readyRowCount,
+  seeAllText,
+  todayText,
+  type CountedEvent,
+} from "@/home/home";
+import {
+  forgetRecentPatron,
+  localStorageSource,
+  noRecentPatronsMessage,
+  notAvailableText,
+  readRecentPatrons,
+  recentPatronView,
+  type RecentPatronView,
+} from "@/home/recentPatrons";
+import { shownData, type Loaded } from "@/lib/load";
+import { useLoad } from "@/lib/useLoad";
+import { loadPatron } from "@/patrons/patronApi";
+import { patronSearchLabel, patronsMemory } from "@/patrons/patronsList";
+import { thumbnailHeight, thumbnailWidth } from "@/photos/thumbnailSize";
+import { PortraitThumbnail } from "@/portraits/PortraitThumbnail";
+import type { ReadyReservationPage } from "@/reservations/answers";
+import { loadReadyReservations } from "@/reservations/reservationApi";
+import { noReadyMessage } from "@/reservations/reservations";
+import { ReturnForm } from "@/returns/ReturnForm";
+import { titleSearchLabel, titlesMemory } from "@/titles/titlesList";
+
+const linkClassName =
+  "font-medium text-brand underline-offset-4 hover:underline";
+
+/** The columns of "Today at the desk", each as wide as its content (FE-009). */
+const deskColumns: TableColumn[] = [
+  { key: "time", header: "Time" },
+  { key: "event", header: "Event" },
+  { key: "title", header: "Title" },
+  { key: "patron", header: "Patron" },
+];
+
+/** The columns of the card "Ready for pickup", each as wide as its content (FE-009). */
+const readyColumns: TableColumn[] = [
+  { key: "title", header: "Title" },
+  { key: "patron", header: "Patron" },
+  { key: "mobile", header: "Mobile" },
+  { key: "pickUpBy", header: "Pick up by" },
+];
+
+/**
+ * Today's count of one event: the total of a history search for one row.
+ * Today is read at each load, so that a reload after midnight counts the
+ * new day (part 3, rule 1).
+ */
+async function loadCount(
+  event: CountedEvent,
+  signal: AbortSignal,
+): Promise<Outcome<number>> {
+  const outcome = await searchHistory(
+    countSearch(event, todayText(new Date())),
+    signal,
+  );
+  return outcome.ok ? { ok: true, data: outcome.data.total } : outcome;
+}
+
+function loadCheckedOut(signal: AbortSignal) {
+  return loadCount("checkedOut", signal);
+}
+
+function loadReturned(signal: AbortSignal) {
+  return loadCount("returned", signal);
+}
+
+function loadDesk(signal: AbortSignal) {
+  return searchHistory(deskSearch(todayText(new Date())), signal);
+}
+
+function loadReady(signal: AbortSignal) {
+  return loadReadyReservations({ page: 1, pageSize: readyRowCount }, signal);
+}
+
+/** The total of the books ready for pickup, from the request that also fills the card's table (step 7). */
+function readyTotal(ready: Loaded<ReadyReservationPage>): Loaded<number> {
+  if (ready.state === "failed") {
+    return ready;
+  }
+  if (ready.state === "loaded") {
+    return { state: "loaded", data: ready.data.total };
+  }
+  return { state: "loading", data: ready.data?.total };
+}
+
+/**
+ * The home page, `/` (brief 043, part 2): the boxes "Find a patron",
+ * "Return a book", and "Find a title", today's counts, today's events at the
+ * desk, the books ready for pickup, and the patrons opened recently. Each
+ * card loads and fails on its own, and the three boxes always work (step 7).
+ */
 export function HomePage() {
-  return <h1 className="text-page-title">Home</h1>;
+  // The date under the heading is the day the page opened (step 1).
+  const [openedOn] = useState(() => new Date());
+  const checkedOut = useLoad(loadCheckedOut);
+  const returned = useLoad(loadReturned);
+  const desk = useLoad(loadDesk);
+  const ready = useLoad(loadReady);
+
+  function reloadAfterReturn() {
+    // After any answer, the counts and the tables load again (step 2).
+    checkedOut.reload();
+    returned.reload();
+    desk.reload();
+    ready.reload();
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-page-title">Home</h1>
+          <p className="text-body text-muted-foreground">
+            {longDateText(openedOn)}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link to="/patrons/new" className={buttonVariants()}>
+            <UserPlusIcon aria-hidden="true" />
+            Add patron
+          </Link>
+          <Link
+            to="/titles/new"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <BookPlusIcon aria-hidden="true" />
+            Add title
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <FindPatronBox />
+        <HomeCard title="Return a book">
+          <ReturnForm place="home" onAnswer={reloadAfterReturn} />
+        </HomeCard>
+        <FindTitleBox />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <CountCard
+          label="Checked out today"
+          count={checkedOut.state}
+          onTryAgain={checkedOut.reload}
+        />
+        <CountCard
+          label="Returned today"
+          count={returned.state}
+          onTryAgain={returned.reload}
+        />
+        <CountCard
+          label="Ready for pickup"
+          count={readyTotal(ready.state)}
+          onTryAgain={ready.reload}
+          to="/ready-for-pickup"
+        />
+      </div>
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <DeskCard desk={desk.state} onTryAgain={desk.reload} />
+        <div className="flex flex-col gap-4">
+          <ReadyCard ready={ready.state} onTryAgain={ready.reload} />
+          <RecentPatronsCard />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A card of the home page, with its heading and, at its right, an optional link. */
+function HomeCard({
+  title,
+  link,
+  children,
+}: {
+  title: string;
+  link?: ReactNode;
+  children: ReactNode;
+}) {
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+    >
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id={headingId} className="text-card-title">
+          {title}
+        </h2>
+        {link}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * A box that opens a list with the typed text (step 2). Enter opens the list;
+ * an empty field opens nothing (part 3, rule 3).
+ */
+function FindBox({
+  title,
+  placeholder,
+  hint,
+  autoFocus,
+  onFind,
+}: {
+  title: string;
+  placeholder: string;
+  hint: string;
+  autoFocus: boolean;
+  onFind: (text: string) => void;
+}) {
+  const hintId = useId();
+  const [text, setText] = useState("");
+
+  return (
+    <HomeCard title={title}>
+      <form
+        role="search"
+        aria-label={title}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const found = findText(text);
+          if (found !== undefined) {
+            onFind(found);
+          }
+        }}
+        className="flex flex-col gap-1.5"
+      >
+        <Input
+          type="text"
+          autoFocus={autoFocus}
+          autoComplete="off"
+          placeholder={placeholder}
+          aria-label={title}
+          aria-describedby={hintId}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+        <p id={hintId} className="text-small text-muted-foreground">
+          {hint}
+        </p>
+      </form>
+    </HomeCard>
+  );
+}
+
+/**
+ * "Find a patron": the Patrons list opens with the text in its field, which
+ * the navigation state hands over without putting it into the address (brief
+ * 006, and part 4).
+ */
+function FindPatronBox() {
+  const navigate = useNavigate();
+  return (
+    <FindBox
+      title="Find a patron"
+      placeholder={patronSearchLabel}
+      hint="Opens the Patrons list with the patrons that match."
+      autoFocus
+      onFind={(text) => {
+        void navigate("/patrons", { state: patronsMemory.handOver(text) });
+      }}
+    />
+  );
+}
+
+/** "Find a title": the Titles list opens with the text in its field, as "Find a patron" does. */
+function FindTitleBox() {
+  const navigate = useNavigate();
+  return (
+    <FindBox
+      title="Find a title"
+      placeholder={titleSearchLabel}
+      hint="Opens the Titles list with the titles that match."
+      autoFocus={false}
+      onFind={(text) => {
+        void navigate("/titles", { state: titlesMemory.handOver(text) });
+      }}
+    />
+  );
+}
+
+/**
+ * One count of step 3: a dash while it loads, the number, or "Not available"
+ * with "Try again", which reloads this count only. With `to`, the whole card
+ * opens that page: the label's link covers the card, and "Try again" sits
+ * above it.
+ */
+function CountCard({
+  label,
+  count,
+  onTryAgain,
+  to,
+}: {
+  label: string;
+  count: Loaded<number>;
+  onTryAgain: () => void;
+  to?: string;
+}) {
+  return (
+    <div className="relative flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-xs has-[a:hover]:bg-accent">
+      {to === undefined ? (
+        <p className="text-label text-muted-foreground">{label}</p>
+      ) : (
+        <Link
+          to={to}
+          className="text-label text-muted-foreground after:absolute after:inset-0 after:rounded-xl"
+        >
+          {label}
+        </Link>
+      )}
+      <p
+        className="text-stat tabular-nums"
+        aria-busy={count.state === "loading"}
+      >
+        {countText(count)}
+      </p>
+      {count.state === "failed" && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="relative self-start"
+          onClick={onTryAgain}
+        >
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** "Today at the desk" (step 4): today's checkouts, returns, and renewals, newest first, at most 8. */
+function DeskCard({
+  desk,
+  onTryAgain,
+}: {
+  desk: Loaded<HistoryPage>;
+  onTryAgain: () => void;
+}) {
+  const shown = shownData(desk);
+
+  let content;
+  if (desk.state === "failed") {
+    content = <LoadFailure failure={desk.failure} onTryAgain={onTryAgain} />;
+  } else if (shown !== undefined && shown.events.length === 0) {
+    content = <p className="text-body">{nothingYetTodayMessage}</p>;
+  } else {
+    // Before the first answer, the table shows its headings and no row.
+    content = (
+      <ResizableTable
+        storageKey="homeToday"
+        columns={deskColumns}
+        framed={false}
+        aria-busy={desk.state === "loading" || undefined}
+      >
+        <TableBody>
+          {shown !== undefined &&
+            deskRows(shown.events).map((row) => (
+              <TableRow key={row.key}>
+                <TableCell className="tabular-nums">{row.time}</TableCell>
+                <TableCell>{row.event}</TableCell>
+                <TableCell>
+                  <LinkedText cell={row.title} />
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  <LinkedText cell={row.patron} />
+                </TableCell>
+              </TableRow>
+            ))}
+        </TableBody>
+      </ResizableTable>
+    );
+  }
+
+  return (
+    <HomeCard
+      title="Today at the desk"
+      link={
+        <Link to="/history" className={linkClassName}>
+          Open History
+        </Link>
+      }
+    >
+      {content}
+    </HomeCard>
+  );
+}
+
+/** "Ready for pickup" (step 5): the first 5 books of the page "Ready for pickup", in its order. */
+function ReadyCard({
+  ready,
+  onTryAgain,
+}: {
+  ready: Loaded<ReadyReservationPage>;
+  onTryAgain: () => void;
+}) {
+  const shown = shownData(ready);
+
+  let content;
+  if (ready.state === "failed") {
+    content = <LoadFailure failure={ready.failure} onTryAgain={onTryAgain} />;
+  } else if (shown !== undefined && shown.total === 0) {
+    content = <p className="text-body">{noReadyMessage}</p>;
+  } else {
+    content = (
+      <ResizableTable
+        storageKey="homeReady"
+        columns={readyColumns}
+        framed={false}
+        aria-busy={ready.state === "loading" || undefined}
+      >
+        <TableBody>
+          {shown !== undefined &&
+            readyHomeRows(shown.reservations).map((row) => (
+              <TableRow key={row.key}>
+                <TableCell>
+                  <LinkedText cell={row.title} />
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  <LinkedText cell={row.patron} />
+                </TableCell>
+                <TableCell className="tabular-nums">{row.mobile}</TableCell>
+                <TableCell className="tabular-nums">{row.pickUpBy}</TableCell>
+              </TableRow>
+            ))}
+        </TableBody>
+      </ResizableTable>
+    );
+  }
+
+  return (
+    <HomeCard
+      title="Ready for pickup"
+      link={
+        shown !== undefined && (
+          <Link to="/ready-for-pickup" className={linkClassName}>
+            {seeAllText(shown.total)}
+          </Link>
+        )
+      }
+    >
+      {content}
+    </HomeCard>
+  );
+}
+
+/**
+ * "Patrons you opened recently" (step 6, and part 3, rule 2). The IDs are
+ * read once, when the page opens. A patron whom the backend no longer has
+ * leaves the list without a message.
+ */
+function RecentPatronsCard() {
+  const [ids] = useState(() => readRecentPatrons(localStorageSource) ?? []);
+  const [gone, setGone] = useState<readonly string[]>([]);
+  const shownIds = ids.filter((id) => !gone.includes(id));
+  const forget = useCallback((id: string) => {
+    forgetRecentPatron(localStorageSource, id);
+    setGone((current) => [...current, id]);
+  }, []);
+
+  return (
+    <HomeCard title="Patrons you opened recently">
+      {shownIds.length === 0 ? (
+        <p className="text-body">{noRecentPatronsMessage}</p>
+      ) : (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-4">
+          {shownIds.map((id) => (
+            <RecentPatronEntry key={id} id={id} onGone={forget} />
+          ))}
+        </ul>
+      )}
+    </HomeCard>
+  );
+}
+
+function RecentPatronEntry({
+  id,
+  onGone,
+}: {
+  id: string;
+  onGone: (id: string) => void;
+}) {
+  const load = useMemo(
+    () => (signal: AbortSignal) => loadPatron(id, signal),
+    [id],
+  );
+  const { state, reload } = useLoad(load);
+  let view: RecentPatronView | undefined;
+  if (state.state === "failed") {
+    view = recentPatronView({ ok: false, failure: state.failure });
+  } else if (state.data !== undefined) {
+    view = recentPatronView({ ok: true, data: state.data });
+  }
+  const isGone = view?.kind === "gone";
+
+  useEffect(() => {
+    if (isGone) {
+      onGone(id);
+    }
+  }, [isGone, id, onGone]);
+
+  if (view?.kind === "gone") {
+    return null;
+  }
+
+  const path = `/patrons/${encodeURIComponent(id)}`;
+  return (
+    <li className="flex min-w-0 flex-col gap-1">
+      <Link to={path} className="flex min-w-0 flex-col gap-1">
+        {view?.kind === "patron" ? (
+          <PortraitThumbnail patronId={id} />
+        ) : (
+          <EmptyTile text={view === undefined ? "" : notAvailableText} />
+        )}
+        {view?.kind === "patron" && (
+          <>
+            <span
+              className="truncate text-body font-medium text-brand"
+              title={view.name}
+            >
+              {view.name}
+            </span>
+            <span className="truncate text-small text-muted-foreground tabular-nums">
+              {view.card}
+            </span>
+          </>
+        )}
+      </Link>
+      {view?.kind === "unavailable" && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={reload}
+        >
+          Try again
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/** A grey tile of a thumbnail's size, while the patron loads, or with "Not available". */
+function EmptyTile({ text }: { text: string }) {
+  return (
+    <div
+      className="flex items-center justify-center rounded-sm border border-border bg-muted px-1.5 text-center text-small text-muted-foreground"
+      style={{ width: thumbnailWidth, height: thumbnailHeight }}
+    >
+      {text}
+    </div>
+  );
 }
