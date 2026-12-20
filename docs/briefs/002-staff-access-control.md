@@ -177,7 +177,7 @@ No other package. The tests create an RSA key in memory, answer the key fetch wi
 
 - `FE-004`: it states the two boundaries, and that Cloudflare Access protects the whole address. The two sentences that wait for this brief become statements. The backend answers 401 in Problem Details, requires `X-Requested-With` on every call, and on a 401 the frontend reloads the page one time.
 - `docs/process.md`, section 8: a second helper for the joint check stands in for Cloudflare Access, and adds a token it signed.
-- `docs/best-practices/external-systems.md`: its opening sentence, "Koha is the only external system today", gains Cloudflare's key address. No rule changes. The key fetch follows `EX-011`. It is shared, so it is not stopped by one caller's cancellation, which is how brief 001 already treats the Koha token.
+- `docs/best-practices/backend/external-systems/INDEX.md`: its opening sentence, "Koha is the only external system today", gains Cloudflare's key address. No rule changes. The key fetch follows `EX-011`. It is shared, so it is not stopped by one caller's cancellation, which is how brief 001 already treats the Koha token.
 - `TS-013`: one sentence that lets a test Koha check read the public signing keys of the Cloudflare Access team in front of the test Koha.
 - `docs/transfer.md`, section 2: the Access application's settings. It covers the whole address with no path left out, its cookie is `HttpOnly`, it has no CORS settings, Google is the only sign-in method, and the policy admits the staff emails.
 - `docs/ROADMAP.md`: the frontend foundation's contract file includes the 401, the two 403 answers, and the masked 503.

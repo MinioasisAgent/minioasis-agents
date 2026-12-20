@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # 012 — Cover photo of a title
 
@@ -36,7 +36,7 @@ Staff can add, replace, and remove one cover photo for each title, so that they 
 | Situation | Status | Code | Title and detail |
 | --- | --- | --- | --- |
 | `{id}` is not valid (rule 1). | 400 | `covers.invalid_identifier` | "Invalid title identifier" and "The title identifier must be a valid positive identifier." |
-| The PUT body does not hold exactly the parts `standard` and `thumbnail`. | 400 | `covers.invalid_request` | "Invalid request" and "The request must hold the parts standard and thumbnail." |
+| The PUT body does not hold exactly the parts `standard` and `thumbnail`. | 400 | `invalid_request` | "Invalid request" and "The request is not in the form that Minioasis expects." |
 | A part breaks rule 2. | 400 | `covers.invalid_photo` | "Invalid photo" and "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail." |
 | GET: the title has no cover of this size. | 404 | `covers.not_found` | "No cover photo" and "Title {id} has no cover photo." |
 | The storage rejects the backend's credentials. | 500 | `internal_error` | Masked (brief 001, `ER-004`). |
