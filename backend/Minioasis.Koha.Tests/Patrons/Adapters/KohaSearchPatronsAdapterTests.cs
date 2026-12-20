@@ -220,7 +220,7 @@ public sealed class KohaSearchPatronsAdapterTests
     }
 
     [Fact]
-    public async Task Rules_025_1_to_3_join_every_filled_field_with_and_beside_the_excluded_staff_categories()
+    public async Task Rules_025_1_to_3_join_every_filled_field_and_the_excluded_staff_categories_with_and()
     {
         using var host = new KohaTestHost(api: Answer(() => Patrons($"[{FullPatron}]", "1")));
         var search = Advanced(new PatronAdvancedSearchRequest
@@ -244,6 +244,7 @@ public sealed class KohaSearchPatronsAdapterTests
             DateEnrolledFrom = "2026-01-01",
             DateEnrolledTo = "2026-12-31",
             ExpiryDateTo = "2027-06-30",
+            Terminated = true,
         });
 
         var result = await host.Resolve<ISearchPatronsGateway>()
@@ -281,9 +282,10 @@ public sealed class KohaSearchPatronsAdapterTests
                         { "me.category_id": "FREE" },
                         { "me.gender": "M" },
                         { "me.date_enrolled": { ">=": "2026-01-01", "<=": "2026-12-31" } },
-                        { "me.expiry_date": { "<=": "2027-06-30" } }
-                      ],
-                      "me.category_id": { "-not_in": [ "S1" ] }
+                        { "me.expiry_date": { "<=": "2027-06-30" } },
+                        { "extended_attributes.code": { "=": "TERMINATED" } },
+                        { "me.category_id": { "-not_in": [ "S1" ] } }
+                      ]
                     }
                     """),
                 JsonNode.Parse(query["q"])),
@@ -303,6 +305,36 @@ public sealed class KohaSearchPatronsAdapterTests
 
         var query = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!;
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "-and": [ { "me.gender": "{{letter}}" } ] }"""), query), query.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Brief_042_rules_1_and_2_terminated_alone_sends_only_the_condition_on_the_attribute_terminated()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
+
+        await host.Resolve<ISearchPatronsGateway>()
+            .SearchPatronsAsync(Advanced(new PatronAdvancedSearchRequest { Terminated = true }), [], PatronOrder.ByName, Page(1, 20), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+        var query = Query(Assert.Single(host.Api.Requests).Uri);
+        var q = JsonNode.Parse(query["q"])!;
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse("""{ "-and": [ { "extended_attributes.code": { "=": "TERMINATED" } } ] }"""), q),
+            q.ToJsonString());
+        Assert.Equal("+me.surname,+me.firstname,+me.patron_id", query["_order_by"]);
+    }
+
+    [Fact]
+    public async Task Brief_042_terminated_false_adds_no_condition()
+    {
+        using var host = new KohaTestHost(api: Answer(() => Patrons("[]", "0")));
+
+        await host.Resolve<ISearchPatronsGateway>()
+            .SearchPatronsAsync(Advanced(new PatronAdvancedSearchRequest { City = "Ipoh", Terminated = false }), [], PatronOrder.ByName, Page(1, 20), TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
+
+        var q = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "-and": [ { "me.city": { "-like": "%Ipoh%" } } ] }"""), q), q.ToJsonString());
     }
 
     [Fact]

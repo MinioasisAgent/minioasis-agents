@@ -88,7 +88,11 @@ internal sealed class KohaSearchPatronsAdapter(
     /// <summary>
     /// The conditions of brief 025, part 3, rules 1 and 2, one for each filled field and one for each word of a text
     /// field, all of which a patron must meet. The IC is the patron attribute <c>IC</c>: each word is one object with the
-    /// attribute's code, so that every word must be in the same IC (test Koha, 26.11, 2026-12-12).
+    /// attribute's code, so that every word must be in the same IC (test Koha, 26.11, 2026-12-12). A terminated patron is
+    /// one with the attribute <c>TERMINATED</c> (brief 042, rule 1). Its code is compared with <c>=</c>, because a plain
+    /// string matched no patron (brief 042, decision 3). The excluded categories are the last condition of <c>-and</c>, not
+    /// a key beside it: with the key beside it, the IC and <c>TERMINATED</c> together found the patron in only some of
+    /// the answers to the same request (test Koha, 26.11, 2026-12-20).
     /// </summary>
     public Task<ListedPage<FoundPatron>> SearchPatronsAsync(
         PatronAdvancedSearch search,
@@ -133,12 +137,23 @@ internal sealed class KohaSearchPatronsAdapter(
             conditions.Add(new JsonObject { ["me.expiry_date"] = KohaQuery.Between(search.ExpiryDate) });
         }
 
-        return ReadAsync(new JsonObject { ["-and"] = conditions }, excludedCategoryCodes, order, page, cancellationToken);
+        if (search.Terminated)
+        {
+            conditions.Add(new JsonObject { ["extended_attributes.code"] = new JsonObject { ["="] = KohaPatronAttributeTypes.Terminated } });
+        }
+
+        if (excludedCategoryCodes.Count > 0)
+        {
+            conditions.Add(new JsonObject { ["me.category_id"] = NotIn(excludedCategoryCodes) });
+        }
+
+        return ReadAsync(new JsonObject { ["-and"] = conditions }, [], order, page, cancellationToken);
     }
 
     /// <summary>
-    /// Reads one page with <paramref name="query"/>, to which it adds the excluded categories with <c>-not_in</c>
-    /// (brief 006, rule 3). An empty query is not sent.
+    /// Reads one page with <paramref name="query"/>, to which it adds the excluded categories with <c>-not_in</c> as a
+    /// key (brief 006, rule 3). The advanced search passes none, because it adds them to its <c>-and</c>. An empty query
+    /// is not sent.
     /// </summary>
     private async Task<ListedPage<FoundPatron>> ReadAsync(
         JsonObject query,
@@ -149,10 +164,7 @@ internal sealed class KohaSearchPatronsAdapter(
     {
         if (excludedCategoryCodes.Count > 0)
         {
-            query["me.category_id"] = new JsonObject
-            {
-                ["-not_in"] = new JsonArray([.. excludedCategoryCodes.Select(code => JsonValue.Create(code))]),
-            };
+            query["me.category_id"] = NotIn(excludedCategoryCodes);
         }
 
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
@@ -184,6 +196,12 @@ internal sealed class KohaSearchPatronsAdapter(
             ? new ListedPage<FoundPatron>(total, patrons)
             : throw KohaFailures.InvalidAnswer(logger, Operation, status);
     }
+
+    /// <summary>The condition that leaves out the patrons of the excluded categories (brief 006, rule 3).</summary>
+    private static JsonObject NotIn(IReadOnlyCollection<string> excludedCategoryCodes) => new()
+    {
+        ["-not_in"] = new JsonArray([.. excludedCategoryCodes.Select(code => JsonValue.Create(code))]),
+    };
 
     /// <summary>The column of Koha's patron that a text field searches, named with <c>me.</c> because of the embed.</summary>
     private static string Column(PatronTextField field) => field switch

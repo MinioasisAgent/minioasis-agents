@@ -35,6 +35,7 @@ public sealed class PatronAdvancedSearchTests
             DateEnrolledTo = "2026-12-31",
             ExpiryDateFrom = "2027-01-01",
             ExpiryDateTo = " 2027-01-01 ",
+            Terminated = true,
         });
 
         Assert.Equal("219", search.CardNumber);
@@ -58,6 +59,7 @@ public sealed class PatronAdvancedSearchTests
         Assert.Equal(("FREE", PatronGender.Female), (search.PatronTypeId, search.Gender));
         Assert.Equal(new SearchDateRange(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)), search.DateEnrolled);
         Assert.Equal(new SearchDateRange(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 1)), search.ExpiryDate);
+        Assert.True(search.Terminated);
         Assert.False(search.IsEmpty);
     }
 
@@ -73,6 +75,7 @@ public sealed class PatronAdvancedSearchTests
             Gender = "",
             DateEnrolledFrom = " ",
             ExpiryDateTo = "",
+            Terminated = null,
         });
 
         Assert.True(search.IsEmpty);
@@ -121,6 +124,24 @@ public sealed class PatronAdvancedSearchTests
     public void A_gender_is_male_or_female(string gender, PatronGender expected)
     {
         Assert.Equal(expected, Create(new PatronAdvancedSearchRequest { Gender = gender }).Gender);
+    }
+
+    [Fact]
+    public void Brief_042_rule_2_terminated_true_alone_is_not_an_empty_search()
+    {
+        var search = Create(new PatronAdvancedSearchRequest { Terminated = true });
+
+        Assert.True(search.Terminated);
+        Assert.False(search.IsEmpty);
+    }
+
+    [Fact]
+    public void Brief_042_terminated_false_is_not_filled()
+    {
+        var search = Create(new PatronAdvancedSearchRequest { Terminated = false });
+
+        Assert.False(search.Terminated);
+        Assert.True(search.IsEmpty);
     }
 
     [Fact]
