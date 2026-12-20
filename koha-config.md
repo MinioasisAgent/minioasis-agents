@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 
 # Koha configuration
 
@@ -11,6 +11,12 @@ In production Koha, the maintainer changes `AllFinesNeedOverride`, `noissueschar
 
 "System preference" means Administration, System preferences, in Koha's staff interface. The project uses Koha 26.11.
 
+## Installation
+
+| What is needed | Value | Why | Needed by |
+| --- | --- | --- | --- |
+| Optional data in Koha's web installer (MARC 21) | Tick only "MARC 21 matching rules". The maintainer may also tick the default authorised values, for the maintainer's own work in Koha's screens. Leave every other option unticked. | Minioasis uses none of the optional data. Koha uses the matching rules when it imports a file of title records, which Minioasis never does. The sample patron categories would appear to staff as patron types, and the sample currency is USD. | Brief 004 |
+
 ## Access
 
 | What is needed | Value | Why | Needed by |
@@ -18,7 +24,7 @@ In production Koha, the maintainer changes `AllFinesNeedOverride`, `noissueschar
 | System preference `RESTOAuth2ClientCredentials` | Enable | Minioasis signs in to Koha's REST API with the OAuth 2.0 client credentials grant. | Every feature |
 | The service account (Patrons) | One patron record that only Minioasis uses, with the permission "superlibrarian" | Every call to Koha runs with this account's permissions, and a superlibrarian has every permission that a feature needs. | Every feature |
 | The service account's API key (the patron's page, More, Manage API keys) | One active key. Its client ID and secret are the values of `MINIOASIS_KOHA_CLIENT_ID` and `MINIOASIS_KOHA_CLIENT_SECRET`. | They are the credentials of the client credentials grant. They are secrets and are never written in the repository. | Every feature |
-| The service account's patron category | A category of the type "Staff" | Minioasis leaves categories of the type "Staff" out of the patron types, so the service account's own category is never offered to staff. | Brief 003 |
+| Every patron who is not a library patron, such as the administrator patron that Koha's web installer creates and the service account | A patron category of the type "Staff", and a card number that is not only digits, such as `ADMIN` | Minioasis leaves categories of the type "Staff" out of the patron types, and their patrons out of every patron search, so staff never see these accounts. The present patrons keep card numbers of 1 to 4 digits when they are imported, and Koha refuses a second patron with the same card number, so an account with a card number in digits could block the import of a patron. | Briefs 003, 006, 047 |
 | The library (Administration, Libraries) | The library that `MINIOASIS_KOHA_LIBRARY_ID` names. It is the service account's library, and its "Pickup location" is "Yes". | Every new patron and copy belongs to it, and every payment is recorded at it. Koha lists only the patron categories and languages that this library may use. Reservations are picked up there, and Koha refuses a pickup library that is not a pickup location. | Briefs 003, 013, 022, 023 |
 
 ## Patrons
@@ -53,9 +59,10 @@ All rows are in Administration, Circulation and fine rules.
 
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
-| The rules of a patron type | Set only in Minioasis. No rule for a single library and no rule for a single item type. | Minioasis sets and shows a type's rules for all libraries and all item types. A narrower rule overrides them in Koha without showing in Minioasis, and a rule for one item type stops the book limit from being a total. | Brief 004 |
+| The rules of a patron type | Set only in Minioasis. No rule for a single item type. | Minioasis sets and shows a type's rules for all libraries and all item types. A rule for one item type can override them in Koha without showing in Minioasis, and it stops the book limit from being a total. | Brief 004 |
+| Rules for a single library | None, at any level, including in Koha's web installer | Koha prefers a rule that names the library to every rule for all libraries, even when the library's rule is for all patron categories. Such a rule would therefore override the rules that Minioasis sets for every patron type, without showing in Minioasis. | Brief 004 |
 | "Total current checkouts allowed" | Empty at every level | Koha refuses a loan when a patron's loans reach this number, whatever the type's book limit is. Minioasis can neither set nor show it. | Brief 004 |
-| The default rule (all libraries, all patron categories, all item types) | It exists, with "Current checkouts allowed", a loan period in days, "Holds allowed (total)" 5, "Holds per record (count)" 1, and "Holds pickup period (day)" empty | Koha applies it to a patron type whose limits show "Not set" in Minioasis. Without "Current checkouts allowed" or "Holds allowed (total)", a patron of such a type cannot borrow or reserve. Its fine grace period, hard due date, and "No renewal before" apply to every type, because Minioasis does not set them. Its overdue fines cap is empty, because with a cap below a copy's price the copy would never count as lost. | Briefs 004, 022, 023, 037 |
+| The default rule (all libraries, all patron categories, all item types) | It exists, with "Current checkouts allowed", a loan period in days, "Holds allowed (total)" 5, "Holds per record (count)" 1, and "Holds pickup period (day)" empty. When Koha's web installer asks for the first circulation rule, the maintainer creates this rule, with library "All", patron category "All", and item type "All". | Koha applies it to a patron type whose limits show "Not set" in Minioasis. Without "Current checkouts allowed" or "Holds allowed (total)", a patron of such a type cannot borrow or reserve. Its fine grace period, hard due date, and "No renewal before" apply to every type, because Minioasis does not set them. Its overdue fines cap is empty, because with a cap below a copy's price the copy would never count as lost. | Briefs 004, 022, 023, 037 |
 | "Cap fine at replacement price" in the default rule | Ticked | Koha then charges a late book's fine up to the copy's price and no more, and Minioasis counts the copy as lost when the fine reaches the price (brief 037, rule 4). Minioasis does not set this rule for a patron type, so the default rule applies to every type. | Briefs 031, 037 |
 | System preference `useDefaultReplacementCost` | Don't use | With it on, Koha caps the fine of a copy without a price at its item type's default cost, and the copy would then never count as lost in Minioasis, which knows only the copy's own price. | Brief 031 |
 | "Default lost item fee refund on return policy" | "Refund lost item charge (only if unpaid)" | When staff mark a lost book found, Koha removes what the patron still owes for it and keeps any money already paid. Koha's default, "Refund lost item charge", would turn money already paid into credit, which stops staff from taking payments in Minioasis (brief 022, step 13). | Brief 039 |
@@ -94,6 +101,7 @@ All rows are in Administration, Circulation and fine rules.
 | Item types (Administration, Item types) | One item type for each material type, such as Book and Magazine. The maintainer adds a new one here when the library needs it. | Staff choose a title's material type from this list. With none, staff cannot add a title. Koha's REST API can only read item types, so Minioasis cannot add or rename one (the maintainer's decision of 2026-12-13). | Brief 013 |
 | Authorised value category `LANG` (Administration, Authorized values) | Only the languages that the library holds, each with its MARC language code as the value, such as `chi` with the description "Chinese" | Staff choose a title's language from this list. Koha installs about 490 languages, so the maintainer deletes those that the library does not need. | Brief 013 |
 | Vendors of the types `Publisher`, `Source`, `Series`, and `Tag` (Acquisitions, Vendors) | Staff keep them on the page "Catalogue lists". The maintainer does not edit them in Koha. | Minioasis keeps these four lists as Koha vendors, and titles and copies hold a vendor's number. A vendor of another type never appears in Minioasis. | Briefs 026, 032, 033 |
+| Koha's own mappings in the default framework (Administration, Koha to MARC mapping) | Unchanged: `245 $a` to `biblio.title`, `100 $a` to `biblio.author`, `020 $a` to `biblioitems.isbn`, `022 $a` to `biblioitems.issn`, `264 $b` to `biblioitems.publishercode`, `490 $a` to `biblio.seriestitle`, and `942 $c` to `biblioitems.itemtype` | Minioasis finds titles by the title, author, ISBN, ISSN, publisher, series, and material type that Koha copies from these places into its columns. Without a mapping, a search by that field finds nothing. | Briefs 010, 025, 032, 048 |
 | Koha to MARC mapping (Administration, Koha to MARC mapping), default framework | `biblioitems.collectiontitle` mapped to `690 $a` | Titles hold their tags in `690 $a`, which no column of Koha holds by default. With the mapping, Koha copies the tags into `collection_title`, where Minioasis can find the titles that use a tag. Without it, a search by tag finds nothing, and a tag in use can be removed. | Briefs 032, 033 |
 
 ## History
