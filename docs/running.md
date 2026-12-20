@@ -141,3 +141,24 @@ Run every `npm` command from `web/`. Versions are only in `web/package.json` and
 | Regenerate the API types after a contract change | `npm run generate:api`, then commit the contract and `web/src/api/generated/` together |
 
 In development every API call gets 401, because nothing adds a Cloudflare Access token. To use screens that call the API, run the helpers in `tools/browser-check/`.
+
+## Updating dependencies to their latest patches
+
+A patch release changes only the last part of a version number, such as 10.0.15 to 10.0.16. It fixes bugs and security problems and does not change how the package is used, so a patch update that passes every check is Level 1 (`CLAUDE.md`, section 4). A change of the first part is a major upgrade, which is Level 2. Work on a new branch from a fresh `master`.
+
+**Backend.** Run these from `backend/`.
+
+1. Run `dotnet list package --outdated --highest-patch`. It lists, for each project, every package that has a newer patch, with that patch in the column "Latest".
+2. In `backend/`, replace each old version with the version in "Latest", in every `.csproj` file that names the package. A find-and-replace across the folder in your editor does this in one step for each package.
+3. Run `dotnet list package --vulnerable --include-transitive`. If a project lists a package with a known vulnerability, run `dotnet package update --vulnerable --project <project folder>` for that project. When the vulnerable package is not one that a `.csproj` names, this adds a reference that lifts it to the fixed version; add a comment above it that says why, as `Minioasis.Api/Minioasis.Api.csproj` does.
+4. Check the tool in `dotnet-tools.json` by hand: its latest versions are listed on its NuGet page. Change the version only to a later patch.
+
+**Frontend.** Run these from `web/`.
+
+1. Run `npx npm-check-updates --target patch -u`. It writes the latest patch of every package into `package.json` and lists what it changed.
+2. Run `npm install`. It updates `package-lock.json`.
+3. Run `npm audit`. If it reports a problem, run `npm audit fix`, which updates only the lock file. Never run `npm audit fix --force`, because it can make a major upgrade.
+
+**Docker images.** Only `supabase/storage-api` in `docker-compose.yml` names a full version. Look up its tags on Docker Hub and change `v1.106.<n>` to the highest `v1.106.<n>`. The other images name only a major or minor version, such as `node:22-alpine` or `nginx:1.30-alpine`, so each build already takes their latest patch.
+
+**Check, then open a pull request.** From the repository's root, run `bash scripts/preflight.sh` (Docker must be running, for the throwaway storage). From `web/`, run every check in the table under "Frontend". Commit with a title such as `chore: update dependencies to their latest patches`, and open a pull request. CI runs the same checks again.
