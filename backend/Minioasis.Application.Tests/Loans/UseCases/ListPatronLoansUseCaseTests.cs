@@ -53,7 +53,7 @@ public sealed class ListPatronLoansUseCaseTests
         var result = await ExecuteAsync(gateway, "42");
 
         Assert.Equal(
-            new LoanResponse("232", "1232", null, null, DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0, Lost: false),
+            new LoanResponse("232", "1232", null, null, DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0, Lost: false, LostCharge: null),
             Assert.Single(result.Value!.Loans));
     }
 
@@ -227,6 +227,21 @@ public sealed class ListPatronLoansUseCaseTests
         Assert.Empty(accounts.Calls);
     }
 
+    [Fact]
+    public async Task Brief_039_each_loan_carries_its_lost_charge_the_price_times_the_multiple_or_null_without_a_price()
+    {
+        var gateway = new FakeListPatronLoansGateway(
+        [
+            LoanRecords.Loan(1, "2026-12-03T10:00:00+08:00", "2026-12-23T23:59:00+08:00", price: 45.9m),
+            LoanRecords.Loan(2, "2026-12-02T10:00:00+08:00", "2026-12-23T23:59:00+08:00", price: 10.03m),
+            LoanRecords.Loan(3, "2026-12-01T10:00:00+08:00", "2026-12-23T23:59:00+08:00", price: null),
+        ]);
+
+        var result = await ExecuteAsync(gateway, "42", lostCharge: LostBookCharges.Of("1.5"));
+
+        Assert.Equal([68.85m, 15.05m, null], result.Value!.Loans.Select(loan => loan.LostCharge));
+    }
+
     private static IReadOnlyList<AccountCharge> Fines(params AccountCharge[] fines) =>
         fines;
 
@@ -237,12 +252,14 @@ public sealed class ListPatronLoansUseCaseTests
         string id,
         FakeGetPatronGateway? patrons = null,
         FakeGetRenewalsAllowedGateway? renewals = null,
-        FakePatronAccountGateway? accounts = null) =>
+        FakePatronAccountGateway? accounts = null,
+        LostBookCharge? lostCharge = null) =>
         new ListPatronLoansUseCase(
                 patrons ?? new FakeGetPatronGateway(LoanRecords.Patron()),
                 renewals ?? new FakeGetRenewalsAllowedGateway(2),
                 loans,
                 new LostLoanReader(accounts ?? new FakePatronAccountGateway()),
+                lostCharge ?? LostBookCharges.Of(),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new ListPatronLoansRequest(id), TestContext.Current.CancellationToken);
 }

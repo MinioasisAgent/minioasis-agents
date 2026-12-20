@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Minioasis.Application;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using System.Text.Json;
 using Xunit;
@@ -91,6 +92,7 @@ public sealed class TelegramServiceCollectionExtensionsTests : IDisposable
             [TelegramServiceCollectionExtensions.DatabasePathSetting] = Path.Combine(folder, "telegram.db"),
         });
         builder.Services.AddApplication();
+        builder.Services.AddSingleton(LostBookCharge.TryCreate("2", out var lostCharge) ? lostCharge : throw new InvalidOperationException());
         builder.Services.AddSingleton(provider => new LibraryCalendar(
             provider.GetRequiredService<TimeProvider>(),
             TimeZoneInfo.FindSystemTimeZoneById("Asia/Kuala_Lumpur")));

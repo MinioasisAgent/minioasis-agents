@@ -27,6 +27,7 @@ public sealed class CheckOutBookUseCase(
     IGetPatronGateway patronGateway,
     PatronStanding standing,
     ICheckOutBookGateway checkOutGateway,
+    LostBookCharge lostCharge,
     TimeProvider timeProvider) : IUseCase<CheckOutBookRequest, LoanResponse>
 {
     private const string ReasonSeparator = ", ";
@@ -66,7 +67,7 @@ public sealed class CheckOutBookUseCase(
         if (result.IsCheckedOut)
         {
             // A new loan is not late, so its copy does not count as lost (brief 037, rule 4).
-            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow(), lost: false));
+            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(result.Loan, timeProvider.GetUtcNow(), lost: false, lostCharge));
         }
 
         return result.Outcome switch

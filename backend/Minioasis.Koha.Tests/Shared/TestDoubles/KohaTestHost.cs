@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Minioasis.Application;
 using Minioasis.Application.Items.Abstractions;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.Shared.Http;
@@ -18,6 +19,9 @@ internal sealed class KohaTestHost : IDisposable
     public const string ClientId = "test-client";
     public const string ClientSecret = "test-secret-value";
     public const string LibraryId = "MAIN";
+
+    /// <summary>The multiple of a lost book's price, as <c>MINIOASIS_LOST_BOOK_PRICE_MULTIPLE</c> names it in Api.</summary>
+    public const string LostBookPriceMultiple = "2";
 
     private readonly ServiceProvider services;
 
@@ -46,6 +50,7 @@ internal sealed class KohaTestHost : IDisposable
         collection.AddSingleton<TimeProvider>(Time);
         collection.AddApplication();
         collection.AddSingleton(new LibraryCalendar(Time, TimeZoneInfo.Utc));
+        collection.AddSingleton(LostBookCharge.TryCreate(LostBookPriceMultiple, out var lostCharge) ? lostCharge : throw new InvalidOperationException());
         collection.AddKohaIntegration(configuration);
         collection.AddHttpClient(KohaClientNames.OAuth).ConfigurePrimaryHttpMessageHandler(() => OAuth);
         collection.AddHttpClient(KohaClientNames.Api).ConfigurePrimaryHttpMessageHandler(() => Api);

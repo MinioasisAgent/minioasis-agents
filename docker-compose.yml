@@ -1,5 +1,5 @@
 # Access: Level 2
-# Last Updated: 2026-12-17
+# Last Updated: 2026-12-20
 
 # The deployment of Minioasis: the backend and the frontend's nginx, pulled as
 # the images that CI published from master (.github/workflows/publish-images.yml),
@@ -61,6 +61,7 @@ services:
       MINIOASIS_STORAGE_ACCESS_KEY_ID: ${MINIOASIS_STORAGE_ACCESS_KEY_ID:?}
       MINIOASIS_STORAGE_SECRET_ACCESS_KEY: ${MINIOASIS_STORAGE_SECRET_ACCESS_KEY:?}
       MINIOASIS_TIME_ZONE: ${MINIOASIS_TIME_ZONE:?}
+      MINIOASIS_LOST_BOOK_PRICE_MULTIPLE: ${MINIOASIS_LOST_BOOK_PRICE_MULTIPLE:?}
       # The patrons' Telegram bot (brief 038), which the backend starts only
       # when MINIOASIS_TELEGRAM_BOT_TOKEN is set. `:-` passes an empty value
       # when a name is missing in .env, so these three names are optional.

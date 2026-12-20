@@ -38,7 +38,7 @@ public sealed class LoanEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "itemId": "232", "bibliographicRecordId": "233", "barcode": "MO-0001", "title": "The Little Prince",
-                  "checkoutDate": "2026-12-09T00:21:46+08:00", "dueDate": "2099-12-23", "overdue": false, "renewals": 0, "lost": false }
+                  "checkoutDate": "2026-12-09T00:21:46+08:00", "dueDate": "2099-12-23", "overdue": false, "renewals": 0, "lost": false, "lostCharge": null }
                 """),
             body), body?.ToJsonString());
         Assert.Equal(42, koha.LastPatronId!.Value);
@@ -46,14 +46,14 @@ public sealed class LoanEndpointsTests
     }
 
     [Fact]
-    public async Task Lists_the_loans_in_order_with_null_for_a_missing_barcode_or_title_and_overdue_from_the_backend()
+    public async Task Lists_the_loans_in_order_with_null_for_a_missing_barcode_or_title_and_overdue_and_the_lost_charge_from_the_backend()
     {
         var koha = new FakeLoanGateways
         {
             Loans =
             [
                 FakeLoanGateways.Loan(232, "2020-01-01T09:00:00+08:00", "2020-01-15T23:59:00+08:00", barcode: null, title: null),
-                FakeLoanGateways.Loan(300, "2099-01-02T10:00:00+08:00", "2099-01-16T23:59:00+08:00", renewals: 2),
+                FakeLoanGateways.Loan(300, "2099-01-02T10:00:00+08:00", "2099-01-16T23:59:00+08:00", renewals: 2, price: 45.9m),
             ],
         };
         await using var factory = HostWith(koha);
@@ -67,9 +67,9 @@ public sealed class LoanEndpointsTests
                 {
                   "loans": [
                     { "itemId": "300", "bibliographicRecordId": "301", "barcode": "MO-0001", "title": "The Little Prince",
-                      "checkoutDate": "2099-01-02T10:00:00+08:00", "dueDate": "2099-01-16", "overdue": false, "renewals": 2, "lost": false },
+                      "checkoutDate": "2099-01-02T10:00:00+08:00", "dueDate": "2099-01-16", "overdue": false, "renewals": 2, "lost": false, "lostCharge": 91.8 },
                     { "itemId": "232", "bibliographicRecordId": "233", "barcode": null, "title": null,
-                      "checkoutDate": "2020-01-01T09:00:00+08:00", "dueDate": "2020-01-15", "overdue": true, "renewals": 0, "lost": false }
+                      "checkoutDate": "2020-01-01T09:00:00+08:00", "dueDate": "2020-01-15", "overdue": true, "renewals": 0, "lost": false, "lostCharge": null }
                   ],
                   "renewalsAllowed": 2
                 }

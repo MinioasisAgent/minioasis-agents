@@ -5,6 +5,7 @@ using Minioasis.Application;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Fines.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
+using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
@@ -49,6 +50,7 @@ public sealed class MinioasisBotTests : IDisposable
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton(calendar);
+        services.AddSingleton(LostBookCharge.TryCreate("2", out var lostCharge) ? lostCharge : throw new InvalidOperationException());
         services.AddApplication();
         services.AddSingleton<IListPatronCategoriesGateway>(koha);
         services.AddSingleton<ISearchPatronsGateway>(koha);
