@@ -24,7 +24,8 @@ namespace Minioasis.Api.Tests.Titles.Endpoints;
 public sealed class TitleEditEndpointsTests
 {
     private const string Title = """
-        { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-5", "noIsbn": false, "binding": "paperback" }
+        { "title": " 光之書 ", "materialTypeId": "BK", "isbn": "978-957-08-1234-5", "noIsbn": false, "issn": "03764583",
+          "binding": "paperback" }
         """;
 
     [Fact]
@@ -39,12 +40,15 @@ public sealed class TitleEditEndpointsTests
         Assert.Equal(
             ["readTitleRecord 42", "updateTitle 42", "listCopyMaterialTypes 42", "setCopyMaterialType 42 17 BK"],
             host.Edit.Calls);
-        Assert.Equal(("光之書", "9789570812345", "paperback"), (host.Edit.SentTitle!.Title, host.Edit.SentTitle.Isbn, host.Edit.SentTitle.Binding));
+        Assert.Equal(
+            ("光之書", "9789570812345", "0376-4583", "paperback"),
+            (host.Edit.SentTitle!.Title, host.Edit.SentTitle.Isbn, host.Edit.SentTitle.Issn, host.Edit.SentTitle.Binding));
     }
 
     [Theory]
     [InlineData("""{"title":" ","materialTypeId":"BK","noIsbn":true}""", "titles.invalid_title", "Invalid title", "The title must have from 1 to 255 characters.")]
     [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false,"isbn":"12"}""", "titles.invalid_isbn", "Invalid ISBN", "The ISBN must have 13 digits, or 10 characters of which the last may be X.")]
+    [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":true,"issn":"0376-458Y"}""", "titles.invalid_issn", "Invalid ISSN", "Type the ISSN as 8 digits, such as 0376-4583. The last may be X.")]
     [InlineData("""{"title":"x","materialTypeId":"BK","noIsbn":false}""", "titles.isbn_required", "ISBN required", "Type the ISBN, or tick \"This book has no ISBN\".")]
     [InlineData("""{"title":"x","materialTypeId":"BK"}""", "invalid_request", "Invalid request", "The request is not in the form that Minioasis expects.")]
     public async Task Rule_2_an_invalid_body_answers_400_with_its_text_without_calling_koha(string body, string code, string title, string detail)

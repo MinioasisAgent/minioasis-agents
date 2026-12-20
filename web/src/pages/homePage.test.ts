@@ -62,8 +62,8 @@ test("the cursor starts in Find a patron, and not in Check in (brief 043, step 2
   expect(inputs(html).filter((tag) => /autofocus/i.test(tag))).toHaveLength(1);
 });
 
-test("Find a title follows the Titles list's own field, which includes the barcode (step 2, and brief 041)", () => {
-  expect(titleSearchLabel).toBe("Title, author, ISBN or barcode");
+test("Find a title follows the Titles list's own field, which includes the barcode and the ISSN (step 2, brief 041, and brief 048)", () => {
+  expect(titleSearchLabel).toBe("Title, author, ISBN, ISSN or barcode");
 });
 
 test("Find a patron asks for a card number and says that it opens the patron's page (brief 047, step 5)", () => {

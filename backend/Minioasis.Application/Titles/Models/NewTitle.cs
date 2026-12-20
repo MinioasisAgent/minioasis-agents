@@ -6,8 +6,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
-/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, and brief 032, rules 1 to 3, that needs
-/// no call to the library system has passed. Whether the material type and the languages exist, and whether the
+/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, brief 032, rules 1 to 3, and brief 048,
+/// rule 1, that needs no call to the library system has passed. Whether the material type and the languages exist, and whether the
 /// publisher, the series, and the tags are entries of their lists, is checked afterwards, against the library system
 /// (brief 032, part 3).
 /// </summary>
@@ -40,6 +40,12 @@ public sealed class NewTitle
     /// The ISBN without spaces and hyphens, with an upper-case X, or null when the book has none (brief 032, rule 1).
     /// </summary>
     public string? Isbn
+    {
+        get; private init;
+    }
+
+    /// <summary>The ISSN in its stored form, such as <c>0376-4583</c>, or null when the title has none (brief 048, rule 1).</summary>
+    public string? Issn
     {
         get; private init;
     }
@@ -142,6 +148,14 @@ public sealed class NewTitle
             }
         }
 
+        // Brief 048, rule 1: the ISSN is optional and does not depend on noIsbn.
+        string? issn = null;
+        if (TextFields.Optional(request.Issn) is { } typedIssn && !IssnFormat.TryStoredForm(typedIssn, out issn))
+        {
+            error = TitleErrorDefinitions.InvalidIssn;
+            return false;
+        }
+
         var classMark = TextFields.Optional(request.ClassMark);
         if (classMark is not null && !IsClassMark(classMark))
         {
@@ -189,6 +203,7 @@ public sealed class NewTitle
             Title = titleText,
             MaterialTypeId = materialTypeId,
             Isbn = isbn,
+            Issn = issn,
             ClassMark = classMark,
             Author = author,
             PublisherId = publisherId,

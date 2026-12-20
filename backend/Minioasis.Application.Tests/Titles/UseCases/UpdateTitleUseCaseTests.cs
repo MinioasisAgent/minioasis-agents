@@ -35,7 +35,9 @@ public sealed class UpdateTitleUseCaseTests
             koha.Calls);
         Assert.Equal(42, koha.RequestedTitleId!.Value);
         Assert.Same(record, koha.UpdatedRecord);
-        Assert.Equal(("光之書", "9789570812345", "paperback"), (koha.SentTitle!.Title, koha.SentTitle.Isbn, koha.SentTitle.Binding));
+        Assert.Equal(
+            ("光之書", "9789570812345", "0376-4583", "paperback"),
+            (koha.SentTitle!.Title, koha.SentTitle.Isbn, koha.SentTitle.Issn, koha.SentTitle.Binding));
     }
 
     [Fact]

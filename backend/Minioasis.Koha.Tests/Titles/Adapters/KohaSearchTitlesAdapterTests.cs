@@ -38,11 +38,11 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
-    public async Task Rule_1_and_brief_041_rule_1_every_word_must_be_in_the_title_the_author_the_isbn_without_its_hyphens_or_a_barcode_as_typed()
+    public async Task Rule_1_brief_041_rule_1_and_brief_048_rule_5_every_word_must_be_in_the_title_the_author_the_isbn_without_hyphens_the_issn_or_a_barcode_as_typed()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
 
-        await SearchAsync(host, " Prince  978-0-15 ", Page(1, 20));
+        await SearchAsync(host, " Prince  978-0-15 03764583 ", Page(1, 20));
 
         var query = Query(Assert.Single(host.Api.Requests).Uri);
         Assert.Equal(("1", "20", "-biblio_id"), (query["_page"], query["_per_page"], query["_order_by"]));
@@ -52,10 +52,16 @@ public sealed class KohaSearchTitlesAdapterTests
                     { "-and": [
                       { "-or": [
                         { "title": { "-like": "%Prince%" } }, { "author": { "-like": "%Prince%" } },
-                        { "isbn": { "-like": "%Prince%" } }, { "items.external_id": { "-like": "%Prince%" } } ] },
+                        { "isbn": { "-like": "%Prince%" } }, { "issn": { "-like": "%Prince%" } },
+                        { "items.external_id": { "-like": "%Prince%" } } ] },
                       { "-or": [
                         { "title": { "-like": "%978-0-15%" } }, { "author": { "-like": "%978-0-15%" } },
-                        { "isbn": { "-like": "%978015%" } }, { "items.external_id": { "-like": "%978-0-15%" } } ] }
+                        { "isbn": { "-like": "%978015%" } }, { "issn": { "-like": "%978-0-15%" } },
+                        { "items.external_id": { "-like": "%978-0-15%" } } ] },
+                      { "-or": [
+                        { "title": { "-like": "%03764583%" } }, { "author": { "-like": "%03764583%" } },
+                        { "isbn": { "-like": "%03764583%" } }, { "issn": { "-like": "%0376-4583%" } },
+                        { "items.external_id": { "-like": "%03764583%" } } ] }
                     ] }
                     """),
                 JsonNode.Parse(query["q"])),
@@ -72,7 +78,8 @@ public sealed class KohaSearchTitlesAdapterTests
         var word = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!["-and"]![0]!["-or"]!;
         Assert.Equal(@"%5\%\_\\%", word[0]!["title"]!["-like"]!.GetValue<string>());
         Assert.Equal(@"%5\%\_\\%", word[2]!["isbn"]!["-like"]!.GetValue<string>());
-        Assert.Equal(@"%5\%\_\\%", word[3]!["items.external_id"]!["-like"]!.GetValue<string>());
+        Assert.Equal(@"%5\%\_\\%", word[3]!["issn"]!["-like"]!.GetValue<string>());
+        Assert.Equal(@"%5\%\_\\%", word[4]!["items.external_id"]!["-like"]!.GetValue<string>());
     }
 
     [Fact]
@@ -189,7 +196,7 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
-    public async Task Rules_025_1_and_2_join_every_filled_field_of_the_title_with_and_in_one_read()
+    public async Task Rules_025_1_and_2_and_048_5_join_every_filled_field_of_the_title_with_and_in_one_read()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
         var search = Advanced(new TitleAdvancedSearchRequest
@@ -197,6 +204,7 @@ public sealed class KohaSearchTitlesAdapterTests
             Title = "little prince",
             Author = "Saint",
             Isbn = "978-0",
+            Issn = "0376458x 458",
             Publisher = "50%",
             MaterialTypeId = "BK",
             DateAddedFrom = "2026-12-01",
@@ -218,6 +226,8 @@ public sealed class KohaSearchTitlesAdapterTests
                       { "title": { "-like": "%prince%" } },
                       { "author": { "-like": "%Saint%" } },
                       { "isbn": { "-like": "%9780%" } },
+                      { "issn": { "-like": "%0376-458X%" } },
+                      { "issn": { "-like": "%458%" } },
                       { "publisher": { "-in": ["12", "5"] } },
                       { "item_type": "BK" },
                       { "creation_date": { ">=": "2026-12-01" } }

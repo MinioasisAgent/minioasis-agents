@@ -82,6 +82,7 @@ public sealed class KohaUpdateTitleAdapterTests
             title: "光之書",
             materialTypeId: "BK",
             isbn: "9789570812345",
+            issn: "0376458x",
             classMark: "851.486",
             author: "羅智成",
             publisherId: "12",
@@ -96,6 +97,7 @@ public sealed class KohaUpdateTitleAdapterTests
             {"leader":"00301nam a22001457a 4500","fields":[
               {"001":"42"},
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"hardcover"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"0376-458X"}]}},
               {"041":{"ind1":" ","ind2":" ","subfields":[{"a":"chi"}]}},
               {"084":{"ind1":" ","ind2":" ","subfields":[{"a":"851.486"},{"2":"ncsclt"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"羅智成"}]}},
@@ -170,6 +172,62 @@ public sealed class KohaUpdateTitleAdapterTests
               {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
             ]}
             """,
+            Assert.Single(host.Api.Requests).Body);
+    }
+
+    [Fact]
+    public async Task Brief_048_rule_3_a_value_replaces_the_first_022_a_and_keeps_the_other_subfields()
+    {
+        using var host = new KohaTestHost(api: Answer(Saved));
+        const string WithIssn = """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"022":{"ind1":"0","ind2":" ","subfields":[{"a":"1111-1111"},{"l":"2222-2222"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"3333-3333"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """;
+
+        await UpdateAsync(host, WithIssn, KohaTitles.Title(title: "Old", issn: "0376 4583"));
+
+        AssertRecord(
+            """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"022":{"ind1":"0","ind2":" ","subfields":[{"a":"0376-4583"},{"l":"2222-2222"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"3333-3333"}]}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """,
+            Assert.Single(host.Api.Requests).Body);
+    }
+
+    [Theory]
+    [InlineData("""[{"a":"0376-4583"}]""", "")]
+    [InlineData("""[{"a":"0376-4583"},{"l":"2222-2222"}]""", """{"022":{"ind1":" ","ind2":" ","subfields":[{"l":"2222-2222"}]}},""")]
+    public async Task Brief_048_rule_3_an_empty_issn_removes_022_a_and_the_field_when_no_subfield_is_left(string subfields, string kept)
+    {
+        using var host = new KohaTestHost(api: Answer(Saved));
+        var withIssn = """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":SUBFIELDS}},
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """.Replace("SUBFIELDS", subfields, StringComparison.Ordinal);
+
+        await UpdateAsync(host, withIssn, KohaTitles.Title(title: "Old", binding: "paperback"));
+
+        AssertRecord(
+            """
+            {"leader":"00301nam a22001457a 4500","fields":[
+              {"020":{"ind1":" ","ind2":" ","subfields":[{"q":"paperback"}]}},
+              KEPT
+              {"245":{"ind1":"1","ind2":"0","subfields":[{"a":"Old"}]}},
+              {"942":{"ind1":" ","ind2":" ","subfields":[{"c":"BK"}]}}
+            ]}
+            """.Replace("KEPT", kept, StringComparison.Ordinal),
             Assert.Single(host.Api.Requests).Body);
     }
 

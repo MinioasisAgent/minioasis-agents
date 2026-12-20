@@ -30,7 +30,8 @@ public sealed class TitleAdvancedSearch
 
     /// <summary>
     /// The filled text fields, in the order of <see cref="TitleTextField"/>. The words of the ISBN are without their
-    /// hyphens (U+002D), because brief 013 stores an ISBN without them (brief 010, rule 1).
+    /// hyphens (U+002D), because brief 013 stores an ISBN without them (brief 010, rule 1). A word of the ISSN that is a
+    /// whole ISSN is in its stored form, as <see cref="TitleSearch.IssnSearchText"/> writes it (brief 048, rule 5).
     /// </summary>
     public IReadOnlyList<SearchTextCondition<TitleTextField>> Texts
     {
@@ -114,6 +115,7 @@ public sealed class TitleAdvancedSearch
             (TitleTextField.Title, AdvancedSearchInput.Filled(request.Title)),
             (TitleTextField.Author, AdvancedSearchInput.Filled(request.Author)),
             (TitleTextField.Isbn, AdvancedSearchInput.Filled(request.Isbn)),
+            (TitleTextField.Issn, AdvancedSearchInput.Filled(request.Issn)),
             (TitleTextField.CopyBarcode, AdvancedSearchInput.Filled(request.CopyBarcode)),
             (TitleTextField.CopyShelfMark, AdvancedSearchInput.Filled(request.CopyShelfMark)),
         };
@@ -154,8 +156,11 @@ public sealed class TitleAdvancedSearch
         return new TitleAdvancedSearch(Texts, ListTexts, listEntries, MaterialTypeId, DateAdded, CopyStatus);
     }
 
-    private static string[] Words(TitleTextField field, string text) =>
-        field == TitleTextField.Isbn
-            ? [.. AdvancedSearchInput.Words(text).Select(word => word.Replace("-", string.Empty, StringComparison.Ordinal))]
-            : AdvancedSearchInput.Words(text);
+    private static string[] Words(TitleTextField field, string text) => field switch
+    {
+        TitleTextField.Isbn =>
+            [.. AdvancedSearchInput.Words(text).Select(word => word.Replace("-", string.Empty, StringComparison.Ordinal))],
+        TitleTextField.Issn => [.. AdvancedSearchInput.Words(text).Select(TitleSearch.IssnSearchText)],
+        _ => AdvancedSearchInput.Words(text),
+    };
 }

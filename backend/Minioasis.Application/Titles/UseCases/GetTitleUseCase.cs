@@ -63,6 +63,7 @@ public sealed class GetTitleUseCase(
                 ? new MaterialTypeResponse(materialTypeId, NameOf(materialTypeList, materialTypeId))
                 : null,
             Isbn = title.Isbn,
+            Issn = title.Issn,
             ClassMark = title.ClassMark,
             Author = title.Author,
             Publisher = title.Publisher is { } publisher

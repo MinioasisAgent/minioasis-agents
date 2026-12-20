@@ -10,6 +10,7 @@ public enum TitleTextField
     Title = 1,
     Author,
     Isbn,
+    Issn,
     CopyBarcode,
     CopyShelfMark,
 }

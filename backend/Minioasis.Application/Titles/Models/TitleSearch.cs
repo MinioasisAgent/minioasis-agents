@@ -16,7 +16,10 @@ public sealed class TitleSearch
         Words =
         [
             .. text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                .Select(word => new Word(word, word.Replace("-", string.Empty, StringComparison.Ordinal))),
+                .Select(word => new Word(
+                    word,
+                    word.Replace("-", string.Empty, StringComparison.Ordinal),
+                    IssnSearchText(word))),
         ];
     }
 
@@ -41,14 +44,23 @@ public sealed class TitleSearch
     }
 
     /// <summary>
-    /// One word of a title search (brief 010, part 3, rule 1; brief 041, rule 1). A title matches the word when its
-    /// title, its author, or the barcode of one of its copies contains <see cref="Text"/>, or its ISBN contains
-    /// <see cref="IsbnText"/>, without regard to letter case.
+    /// The word that a title's ISSN is compared with (brief 048, rule 5): a word that, without hyphens, is seven digits
+    /// followed by a digit, X, or x, in the stored form of an ISSN, such as <c>0376-4583</c>, and any other word as typed.
+    /// A word holds no white space, so removing spaces and hyphens, as the stored form does, removes only hyphens.
+    /// </summary>
+    internal static string IssnSearchText(string word) =>
+        IssnFormat.TryStoredForm(word, out var stored) ? stored : word;
+
+    /// <summary>
+    /// One word of a title search (brief 010, part 3, rule 1; brief 041, rule 1; brief 048, rule 5). A title matches the
+    /// word when its title, its author, or the barcode of one of its copies contains <see cref="Text"/>, its ISBN
+    /// contains <see cref="IsbnText"/>, or its ISSN contains <see cref="IssnText"/>, without regard to letter case.
     /// </summary>
     /// <param name="Text">The word as staff typed it, which the title, the author, and the barcode are compared with.</param>
     /// <param name="IsbnText">
     /// The word without its hyphens (U+002D), because brief 013 stores an ISBN without them. It is empty when the word is
     /// only hyphens, and every ISBN then contains it.
     /// </param>
-    public sealed record Word(string Text, string IsbnText);
+    /// <param name="IssnText">The word as <see cref="IssnSearchText"/> writes it.</param>
+    public sealed record Word(string Text, string IsbnText, string IssnText);
 }

@@ -53,6 +53,8 @@ export interface TitleFormValues {
   isbn: string;
   /** Whether "This book has no ISBN" is ticked (brief 032, part 2, step 2). */
   noIsbn: boolean;
+  /** The ISSN, which "This book has no ISBN" does not affect (brief 048, part 2, step 1). */
+  issn: string;
   classMark: string;
   author: string;
   publisher: ListValue | null;
@@ -89,6 +91,7 @@ export const titleFieldOrder: readonly TitleField[] = [
   "materialTypeId",
   "isbn",
   "noIsbn",
+  "issn",
   "classMark",
   "author",
   "publisher",
@@ -116,6 +119,7 @@ export function comparableTitleValues(
     materialTypeId: values.materialTypeId,
     isbn: values.isbn,
     noIsbn: values.noIsbn,
+    issn: values.issn,
     classMark: values.classMark,
     author: values.author,
     publisher: values.publisher?.id ?? "",
@@ -141,6 +145,8 @@ export const isbnRequiredMessage =
   'Type the ISBN, or tick "This book has no ISBN".';
 export const isbnMessage =
   "The ISBN must have 13 digits, or 10 characters of which the last may be X.";
+export const issnMessage =
+  "Type the ISSN as 8 digits, such as 0376-4583. The last may be X.";
 export const classMarkMessage =
   "The class mark must be three digits, optionally followed by a point and up to 8 digits.";
 export const authorMessage = "The author must have at most 255 characters.";
@@ -173,6 +179,7 @@ export function emptyTitleForm(): TitleFormValues {
     materialTypeId: "",
     isbn: "",
     noIsbn: false,
+    issn: "",
     classMark: "",
     author: "",
     publisher: null,
@@ -277,6 +284,14 @@ export function titleFormProblems(
     }
   }
 
+  // Brief 048, rule 1: the ISSN is optional, so a field that is empty after
+  // trimming is valid. Otherwise spaces and hyphens are removed, as in the
+  // backend, so a lone hyphen is refused. The check digit is not tested.
+  const issn = values.issn.trim();
+  if (issn !== "" && !/^[0-9]{7}[0-9Xx]$/.test(issn.replace(/[ -]/g, ""))) {
+    problems.issn = issnMessage;
+  }
+
   // Rule 4: the syntax of the New Classification Scheme for Chinese Libraries.
   const classMark = values.classMark.trim();
   if (classMark !== "" && !/^[0-9]{3}(?:\.[0-9]{1,8})?$/.test(classMark)) {
@@ -366,7 +381,7 @@ export function newTitleRequest(values: TitleFormValues): NewTitle {
   if (!values.noIsbn && values.isbn.trim() !== "") {
     request.isbn = values.isbn;
   }
-  for (const field of ["classMark", "author", "subject"] as const) {
+  for (const field of ["issn", "classMark", "author", "subject"] as const) {
     if (values[field].trim() !== "") {
       request[field] = values[field];
     }
@@ -426,6 +441,7 @@ const fieldOfCode: Readonly<Record<string, TitleField>> = {
   "titles.invalid_material_type": "materialTypeId",
   "titles.isbn_required": "isbn",
   "titles.invalid_isbn": "isbn",
+  "titles.invalid_issn": "issn",
   "titles.invalid_class_mark": "classMark",
   "titles.invalid_author": "author",
   "titles.invalid_publisher": "publisher",

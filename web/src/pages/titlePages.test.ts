@@ -80,12 +80,14 @@ test("the add title page draws the whole form and one copy row at once, without 
   const html = page("/titles/new", "/titles/new", createElement(AddTitlePage));
 
   expect(html).toContain(">Add title</h1>");
-  // The fields in the order of brief 032, part 2, step 1.
+  // The fields in the order of brief 032, part 2, step 1, with ISSN after
+  // ISBN (brief 048, part 2, step 1).
   let previous = -1;
   for (const label of [
     "Title",
     "Material type",
     "ISBN",
+    "ISSN",
     "Class mark",
     "Author",
     "Publisher",
@@ -107,6 +109,11 @@ test("the add title page draws the whole form and one copy row at once, without 
   expect(html).toMatch(/<label\b[^>]*>ISBN<span[^>]*>\*<\/span><\/label>/);
   expect(html).toMatch(
     /<input\b[^>]*type="checkbox"[^>]*>This book has no ISBN<\/label>/,
+  );
+  // ISSN follows the tick box and is not required (brief 048, part 2,
+  // step 1).
+  expect(html.indexOf("This book has no ISBN</label>")).toBeLessThan(
+    html.search(/<label\b[^>]*>ISSN<\/label>/),
   );
   expect(html).toContain("Cover photo");
   expect(button(html, "Add cover photo")).not.toBe("");
@@ -198,7 +205,8 @@ test("the title's page draws its labels, cover box, copies, and Add a copy at on
   const html = page("/titles/42", "/titles/:id", createElement(TitlePage));
 
   expect(html).toContain(">Title</h1>");
-  expect(openingTags(html, "dt")).toHaveLength(15);
+  // Brief 048, part 2, step 3, adds ISSN to the 15 labels.
+  expect(openingTags(html, "dt")).toHaveLength(16);
   expect(html).not.toMatch(/<dd\b[^>]*>[^<]/);
   expect(html).toContain(">Copies</h2>");
   expect(html).toMatch(/<th\b[^>]*>#</);
