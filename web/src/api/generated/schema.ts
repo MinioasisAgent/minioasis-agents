@@ -1628,6 +1628,8 @@ export interface components {
             isbn?: string | null;
             /** @description true when the book has no ISBN (brief 032, rule 1). */
             noIsbn: boolean;
+            /** @description Optional (brief 048, rule 1). The backend trims white space, removes spaces and hyphens, and turns a lower-case x into X. What remains must be seven digits followed by a digit or X; otherwise the backend returns 400 with the code titles.invalid_issn. The check digit is not tested. The backend writes it to 022 $a as the first four characters, a hyphen, and the last four, such as 0376-4583. Missing, null, or empty after trimming means none; addTitle then writes no ISSN, and updateTitle removes 022 $a, and the field 022 when no subfield is left (brief 048, rule 3). This property is independent of noIsbn. */
+            issn?: string | null;
             /** @description Three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits (New Classification Scheme for Chinese Libraries, syntax only). */
             classMark?: string | null;
             /** @description At most 255 characters. */
@@ -1652,7 +1654,7 @@ export interface components {
         };
         /** @description A title search for one page (brief 010, part 3; brief 025 adds advanced). */
         TitleSearch: {
-            /** @description What staff typed: words of a title, an author, an ISBN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
+            /** @description What staff typed: words of a title, an author, an ISBN, an ISSN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
             text: string;
             /** @description The page number, counted from 1. */
             page: number;
@@ -1669,6 +1671,8 @@ export interface components {
             author?: string | null;
             /** @description The ISBN; hyphens in a word are ignored (brief 010, rule 1). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
             isbn?: string | null;
+            /** @description The ISSN (brief 048, rule 5). Every word, at white space, must be contained in this field, without regard to letter case. A word that, without hyphens, is seven digits followed by a digit, X, or x is first written in the stored form, such as 0376-4583; any other word is compared as typed. White space around it is removed; the rest may have at most 100 characters. */
+            issn?: string | null;
             /** @description The publisher: a title matches when its publisher is an entry of the publisher list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
             publisher?: string | null;
             /** @description The series: a title matches when its series is an entry of the series list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
@@ -1742,6 +1746,8 @@ export interface components {
             materialType: components["schemas"]["MaterialType"] | null;
             /** @description 020 $a. */
             isbn: string | null;
+            /** @description The first 022 $a, as the record holds it (brief 048, rule 4). */
+            issn: string | null;
             /** @description 084 $a. */
             classMark: string | null;
             /** @description 100 $a. */
@@ -5651,7 +5657,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleCreated"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. invalid_request means that the content type is not application/json, the body is not a JSON object, a property, or an element of languageIds or tagIds, has the wrong JSON type, or noIsbn is missing or null. An element of languageIds or tagIds that is null gives titles.invalid_language or titles.invalid_tag. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title "ISBN required", detail "Type the ISBN, or tick "This book has no ISBN"." (brief 032, rule 1). languageIds with more than 10 ids or an id twice gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type and each language exist; both comparisons are exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026); titles.invalid_series, title "Invalid series", detail "Choose a series from the list."; titles.invalid_tag, title "Invalid tag", detail "Choose each tag from the list, once." (brief 032). */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. invalid_request means that the content type is not application/json, the body is not a JSON object, a property, or an element of languageIds or tagIds, has the wrong JSON type, or noIsbn is missing or null. An element of languageIds or tagIds that is null gives titles.invalid_language or titles.invalid_tag. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title "ISBN required", detail "Type the ISBN, or tick "This book has no ISBN"." (brief 032, rule 1). titles.invalid_issn: the ISSN is not valid under the rule of NewTitle.issn; title "Invalid ISSN", detail "Type the ISSN as 8 digits, such as 0376-4583. The last may be X." (brief 048, rule 1). languageIds with more than 10 ids or an id twice gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type and each language exist; both comparisons are exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026); titles.invalid_series, title "Invalid series", detail "Choose a series from the list."; titles.invalid_tag, title "Invalid tag", detail "Choose each tag from the list, once." (brief 032). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5670,7 +5676,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
+                        code: "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_issn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };
@@ -5704,7 +5710,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, or its ISBN, without regard to letter case; hyphens in a word are ignored for the ISBN. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end. */
+            /** @description The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, its ISBN, its ISSN, or the barcode of one of its copies, without regard to letter case (brief 041, rule 1; brief 048, rule 5); hyphens in a word are ignored for the ISBN, and a word that, without hyphens, is seven digits followed by a digit, X, or x is written in the stored form of an ISSN, such as 0376-4583, for the ISSN only. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5981,7 +5987,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
+                        code: "titles.invalid_identifier" | "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_issn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };

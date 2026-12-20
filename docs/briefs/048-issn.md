@@ -3,7 +3,7 @@
 
 # 048 — ISSN on titles
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** normal. The feature writes the ISSN into a title's record in Koha, so it is not small. It is not risky, because the ISSN travels in the one write that Add title and Edit title already send, which either records the whole title or records nothing.
 - **Changes data in Koha:** yes
 - **Related briefs:** This brief changes brief 013 (rules 3 and 7), brief 014 (rule 3), brief 032 (part 2, step 1), and briefs 010 and 041 (the simple search of the titles list).
