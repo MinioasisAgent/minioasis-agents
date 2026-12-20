@@ -6357,6 +6357,133 @@
         }
       }
     },
+    "/api/v1/titles/{id}/copies/{copyId}/damaged": {
+      "delete": {
+        "operationId": "markCopyRepaired",
+        "summary": "Mark a damaged copy as repaired",
+        "description": "Brief 044. Reads the title's items to find the copy, then sets the item's damaged_status to 0 in Koha, whether or not the copy is on loan (rule 6). A copy that is not damaged gets 204, and nothing is written (rule 5). The write is sent to Koha one time and is never repeated; Koha's 404 on the write gives 404 titles.copy_not_found.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestedWith"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the title (the biblionumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "42"
+          },
+          {
+            "name": "copyId",
+            "in": "path",
+            "required": true,
+            "description": "The Koha number of the copy (the itemnumber), valid under the rule for getItem's id. Otherwise the backend returns 400 with the code titles.invalid_copy_identifier and does not call Koha.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "17"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The copy is not damaged in Koha."
+          },
+          "400": {
+            "description": "An id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 400
+                        },
+                        "code": {
+                          "enum": [
+                            "titles.invalid_identifier",
+                            "titles.invalid_copy_identifier"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 400,
+                  "title": "Invalid copy identifier",
+                  "detail": "The copy identifier must be a valid positive identifier.",
+                  "code": "titles.invalid_copy_identifier",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Koha has no such title, or the title has no copy with this number.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "const": "titles.copy_not_found"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Copy not found",
+                  "detail": "No copy was found with identifier 17.",
+                  "code": "titles.copy_not_found",
+                  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerFailure"
+          }
+        }
+      }
+    },
     "/api/v1/titles/{id}/cover": {
       "put": {
         "operationId": "putTitleCover",
@@ -7033,7 +7160,7 @@
       "post": {
         "operationId": "returnBook",
         "summary": "Return a book by its barcode",
-        "description": "Brief 008. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill).",
+        "description": "Briefs 008 and 044. Sends one check-in to Koha, never twice, and never confirms anything on staff's behalf. When the book is reserved, Koha sets it aside for the reader in the same check-in (koha-config.md, HoldsAutoFill). With damaged true, the backend first reads the item by its barcode, refuses a barcode that is unknown (404 returns.book_not_found) or not on loan (409 returns.not_on_loan) without any write, marks the copy damaged when it is not damaged yet, and then sends the check-in.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -10493,6 +10620,11 @@
           "barcode": {
             "type": "string",
             "description": "The scanned barcode. White space around it is removed; the rest must have from 1 to 32 characters."
+          },
+          "damaged": {
+            "type": "boolean",
+            "default": false,
+            "description": "Brief 044. true when staff ticked Damaged: the backend marks the copy damaged in Koha before it returns the book, and only when the book is on loan (rules 3, 4, and 5). A missing value means false. A value that is not a boolean gives 400 invalid_request."
           }
         }
       },
@@ -10518,8 +10650,13 @@
       "RecentReturn": {
         "type": "object",
         "description": "One returned loan (brief 008).",
-        "required": ["barcode", "title", "returnedAt", "dueDate", "patron", "bibliographicRecordId"],
+        "required": ["barcode", "title", "returnedAt", "dueDate", "daysLate", "patron", "bibliographicRecordId"],
         "properties": {
+          "daysLate": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Brief 044, rule 1. 0 when the return was not after the due date and time. Otherwise the number of calendar days from the library's date of the due date to the library's date of the return, and at least 1."
+          },
           "bibliographicRecordId": {
             "type": ["string", "null"],
             "description": "Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001). null when Koha no longer holds the title."
@@ -10563,11 +10700,22 @@
           "title",
           "returnedAt",
           "dueDate",
+          "daysLate",
+          "damaged",
           "patron",
           "reservation",
           "bibliographicRecordId"
         ],
         "properties": {
+          "daysLate": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Brief 044, rule 1. 0 when the return was not after the due date and time. Otherwise the number of calendar days from the library's date of the due date to the library's date of the return, and at least 1."
+          },
+          "damaged": {
+            "type": "boolean",
+            "description": "Brief 044, rule 2. true when the item that Koha embeds in its check-in answer has a damaged_status other than 0."
+          },
           "bibliographicRecordId": {
             "type": "string",
             "description": "Koha's biblio_id of the book's title, as a decimal string (as in Item, brief 001)."
