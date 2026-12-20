@@ -3,7 +3,7 @@
 
 # Running Minioasis
 
-The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, the tests of the file storage need a throwaway storage running, and the backend refuses to start without eleven settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
+The exact commands to build, test, and run Minioasis on a development machine. This file exists because these commands are not obvious from the code: the Koha client generator needs a variable on every run, the test Koha needs its machine started and its own variables, the tests of the file storage need a throwaway storage running, and the backend refuses to start without twelve settings. Without one place for them, every session would work them out again. How to deploy on a server is in `docs/deploying.md`.
 
 ## Prerequisites
 
@@ -22,9 +22,11 @@ Run every `dotnet` command from `backend/`.
 | Run every check (restore, formatting, tests, publish build) | `bash scripts/preflight.sh`, from the repository root. It starts the throwaway storage before the tests and stops it after them. |
 | Build | `dotnet build minioasis.slnx` |
 | Test | `dotnet test minioasis.slnx`, with the throwaway storage running (below) |
-| Start the API | `dotnet run --project Minioasis.Api` |
+| Start the API | `dotnet run --project Minioasis.Api --no-launch-profile` (below) |
 
 Each test run warns that `VSTEST_ARTIFACTS_DIRECTORY` was not found and that `Microsoft.NET.Test.Sdk` may be outdated. The warning is harmless; do not downgrade the package to silence it.
+
+`--no-launch-profile` makes the API listen on `http://localhost:5000`, the address to which `npm run dev` passes `/api/` and which the example under "Calling the API by hand" uses. Without it, `dotnet run` uses the profile for an IDE in `Minioasis.Api/Properties/launchSettings.json`: the API then listens on `https://localhost:64579` and `http://localhost:64580`, runs in the Development environment, and opens a browser.
 
 ### Settings
 

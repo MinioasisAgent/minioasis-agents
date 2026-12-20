@@ -2291,7 +2291,7 @@ export interface components {
                 };
             };
         };
-        /** @description Brief 002. With the code access_denied, the token is valid and its email is not the configured one; the title is "Access denied" and the detail "This account may not use Minioasis.". With the code request_refused, the token and the email are right and X-Requested-With is not exactly XMLHttpRequest; the title is "Request refused" and the detail "This request did not come from Minioasis.". */
+        /** @description Brief 002. With the code access_denied, the token is valid and its email is not one of the configured emails; the title is "Access denied" and the detail "This account may not use Minioasis.". With the code request_refused, the token and the email are right and X-Requested-With is not exactly XMLHttpRequest; the title is "Request refused" and the detail "This request did not come from Minioasis.". */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -2333,7 +2333,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+        /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
         RequestedWith: "XMLHttpRequest";
     };
     requestBodies: never;
@@ -2346,7 +2346,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -2434,7 +2434,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -2541,7 +2541,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -2656,7 +2656,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -2779,7 +2779,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -2862,7 +2862,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -2959,7 +2959,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3083,7 +3083,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3203,7 +3203,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3309,7 +3309,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3433,7 +3433,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3502,7 +3502,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3556,7 +3556,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3636,7 +3636,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3716,7 +3716,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -3774,7 +3774,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -3881,7 +3881,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -3997,7 +3997,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -4037,7 +4037,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -4077,7 +4077,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -4166,7 +4166,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -4239,7 +4239,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -4357,7 +4357,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -4458,7 +4458,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -4547,7 +4547,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -4620,7 +4620,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -4738,7 +4738,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -4839,7 +4839,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -4928,7 +4928,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -5001,7 +5001,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -5119,7 +5119,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -5220,7 +5220,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -5309,7 +5309,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -5382,7 +5382,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -5500,7 +5500,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -5601,7 +5601,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -5683,7 +5683,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -5762,7 +5762,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -5913,7 +5913,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6017,7 +6017,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6118,7 +6118,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6245,7 +6245,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6362,7 +6362,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6468,7 +6468,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6574,7 +6574,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6680,7 +6680,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6763,7 +6763,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6832,7 +6832,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6886,7 +6886,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -6966,7 +6966,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -7046,7 +7046,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -7145,7 +7145,7 @@ export interface operations {
                 pageSize: number;
             };
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -7214,7 +7214,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -7344,7 +7344,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -7437,7 +7437,7 @@ export interface operations {
                 pageSize: number;
             };
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -7539,7 +7539,7 @@ export interface operations {
                 pageSize: number;
             };
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -7632,7 +7632,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -7742,7 +7742,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -7848,7 +7848,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -7944,7 +7944,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8068,7 +8068,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8179,7 +8179,7 @@ export interface operations {
                 pageSize: number;
             };
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path?: never;
@@ -8251,7 +8251,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8331,7 +8331,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8438,7 +8438,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8518,7 +8518,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8625,7 +8625,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8731,7 +8731,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
@@ -8837,7 +8837,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for a configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
                 "X-Requested-With": components["parameters"]["RequestedWith"];
             };
             path: {
