@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 
 # Koha configuration
 
@@ -67,7 +67,7 @@ All rows are in Administration, Circulation and fine rules.
 
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
-| System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the patron who reserved it in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023 |
+| System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the patron who reserved it in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023, 045 |
 | System preference `AllowHoldsOnDamagedItems` | Allow | A reserved copy that staff mark damaged at its return is still set aside for the patron who reserved it, and staff see both facts in one panel. With the preference off, Koha ignores a damaged copy for reservations, and the reservation stays pending without a word to staff. Koha's default is Allow. | Brief 044 |
 | System preference `itemBarcodeInputFilter` | Empty | A return with "Damaged" ticked first finds the copy by its barcode exactly as typed, while Koha's return applies this filter. With a filter, the two could find different copies, or none. | Brief 044 |
 | System preference `finesMode` | Calculate and charge | Koha charges overdue fines, at night and at the return, only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Briefs 022, 037 |
@@ -78,13 +78,10 @@ All rows are in Administration, Circulation and fine rules.
 | The library's closed days (Tools, Calendar) | The weekly closing days and every holiday, entered by the maintainer | Koha moves due dates and skips fines only on the days that the calendar marks closed. Minioasis cannot change the calendar (`limitation.md`). | Briefs 007, 021, 022 |
 | Loans already due on a new holiday (Tools, Batch extend due dates) | After adding a holiday, the maintainer moves every loan due from its first to its last day to the first open day after it: "Due date from" and "Due date to" are the holiday's first and last day, and "Hard due date" is the first open day after it. | The maintainer decided that a due date never falls on a holiday, also for a book lent before the holiday was added. Koha does not move an existing due date when the calendar changes, and Minioasis cannot change a due date without a renewal. | Briefs 007, 021 |
 | Koha's nightly job `fines.pl` | Runs every day at 00:05, in the time zone that `MINIOASIS_TIME_ZONE` names. The maintainer removes the line `koha-foreach --chdir --enabled /usr/share/koha/bin/cronjobs/fines.pl` from `/etc/cron.daily/koha-common`, where Koha's Debian package runs it in the early morning, and runs the same command at 00:05 from a file in `/etc/cron.d`. | The maintainer decided on 2026-12-15 that Koha updates every late book's fine each night, so that "Owes" includes the fines of books still at home for the whole day, and a patron is suspended on them (brief 030). | Brief 037 |
-| System preference `ReservesMaxPickUpDelay` | 3 | The days that a book ready for pickup waits, for a patron type without its own pickup days. | Brief 023 |
-| System preference `ExpireReservesMaxPickUpDelay` | Allow | Koha's nightly job cancels a reservation that is not collected in time. | Brief 023 |
-| System preference `ExpireReservesAutoFill` | Do | When the nightly job cancels such a reservation, Koha sets the book aside for the next patron in the queue. | Brief 023 |
-| System preference `ExpireReservesMaxPickUpDelayCharge` | 0 | A patron who does not collect a book is not charged. | Brief 023 |
+| System preference `ReservesMaxPickUpDelay` | 3 | The days after which a book that is ready for pickup turns red on "Ready for pickup", for a patron type without its own pickup days. | Briefs 023, 045 |
+| System preference `ExpireReservesMaxPickUpDelay` | Don't allow | A book that is ready for pickup waits until staff cancel its reservation on "Ready for pickup", because some patrons need more time to collect. With the preference on, Koha's nightly job would cancel the reservation after its last day without asking staff. | Brief 045 |
 | System preference `maxreserves`, and "Holds allowed (daily)" in the default rule | Not lower than the highest reservation limit of a patron type | Otherwise Koha refuses a reservation that Minioasis allows. | Brief 023 |
 | "Maximum total holds allowed (count)" in the default policy for each patron category | Empty | Otherwise Koha refuses a reservation at that number, whatever the type's reservation limit in Minioasis is. | Brief 023 |
-| Koha's nightly job `cancel_expired_holds.pl` | Runs every day. The daily cron of Koha's Debian package runs it. | Without it, a reservation ready for pickup is never cancelled. Whether the test Koha's server runs it is not known. | Brief 023 |
 
 ## Catalogue
 
