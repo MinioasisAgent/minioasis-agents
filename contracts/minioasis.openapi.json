@@ -10727,7 +10727,7 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "What staff typed: words of a title, an author, or an ISBN. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title."
+            "description": "What staff typed: words of a title, an author, an ISBN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title."
           },
           "page": {
             "type": "integer",

@@ -10,7 +10,7 @@ namespace Minioasis.Api.Authentication.Handlers;
 
 /// <summary>
 /// The backend's own boundary in front of routing (brief 002): every request, on every path, must carry a Cloudflare
-/// Access token for the configured email, and <c>X-Requested-With: XMLHttpRequest</c>. The checks run in the order of
+/// Access token for a configured email, and <c>X-Requested-With: XMLHttpRequest</c>. The checks run in the order of
 /// part 3: the signing keys, the token, the email, the header. Only then does routing see the request.
 /// </summary>
 internal sealed class StaffAccessHandler(
