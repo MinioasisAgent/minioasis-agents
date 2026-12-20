@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-19
 
 # 006 — Find member
 
@@ -35,7 +35,7 @@ The request is a JSON object with one field, `text`. The answer holds `total`, t
 
 | Situation | HTTP status | Public code | Title / detail shown to staff |
 | --- | --- | --- | --- |
-| The content type is not `application/json`, the body is not a JSON object, or `text` is missing or not a string | 400 | `members.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The content type is not `application/json`, the body is not a JSON object, or `text` is missing or not a string | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | The text, without the white space around it, is empty or longer than 100 characters | 400 | `members.invalid_search` | "Invalid search" / "Type from 1 to 100 characters." |
 | Koha fails, times out, or cannot be reached | as brief 001 | as brief 001 | as brief 001 (masked, with the trace identifier) |
 

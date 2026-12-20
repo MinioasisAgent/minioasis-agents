@@ -46,7 +46,7 @@ public sealed class HistoryEndpointsTests
         };
         await using var factory = HostWith(koha);
 
-        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":"2026-12-01","to":"2026-12-13","page":2,"pageSize":9,"other":1}""");
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":"2026-12-01","to":"2026-12-13","page":2,"pageSize":9}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);

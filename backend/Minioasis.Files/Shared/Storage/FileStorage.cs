@@ -20,7 +20,7 @@ namespace Minioasis.Files.Shared.Storage;
 /// (ER-008). The S3 client is shared with the other storages, so the dependency injection container, not this
 /// class, disposes of it.
 /// </remarks>
-internal abstract partial class FileStorage(IAmazonS3 client, string bucketName, TimeProvider timeProvider, ILogger logger)
+internal abstract class FileStorage(IAmazonS3 client, string bucketName, TimeProvider timeProvider, ILogger logger)
 {
     private const string NoSuchBucket = "NoSuchBucket";
     private const string NoSuchKey = "NoSuchKey";
@@ -194,7 +194,9 @@ internal abstract partial class FileStorage(IAmazonS3 client, string bucketName,
     {
         var status = (exception as AmazonServiceException)?.StatusCode;
         var outcome = status == HttpStatusCode.Forbidden ? authenticationFailed : unavailable;
-        LogFailure(
+        logger.LogWarning(
+            "The storage call to {Operation} a file in the bucket {Bucket} failed: {Failure}, " +
+                "status {StatusCode}, error code {ErrorCode}, exception {ExceptionType}, connection error {HttpRequestError}.",
             operation,
             bucketName,
             outcome,
@@ -204,17 +206,4 @@ internal abstract partial class FileStorage(IAmazonS3 client, string bucketName,
             (exception as HttpRequestException)?.HttpRequestError);
         return outcome;
     }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "The storage call to {Operation} a file in the bucket {Bucket} failed: {Failure}, " +
-            "status {StatusCode}, error code {ErrorCode}, exception {ExceptionType}, connection error {HttpRequestError}.")]
-    private partial void LogFailure(
-        string operation,
-        string bucket,
-        Enum failure,
-        int? statusCode,
-        string? errorCode,
-        string exceptionType,
-        HttpRequestError? httpRequestError);
 }

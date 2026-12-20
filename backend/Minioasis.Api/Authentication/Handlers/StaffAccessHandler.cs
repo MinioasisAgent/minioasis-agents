@@ -5,7 +5,6 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Minioasis.Api.Authentication.Options;
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application.Shared.Errors;
-using System.Security.Claims;
 
 namespace Minioasis.Api.Authentication.Handlers;
 
@@ -14,7 +13,7 @@ namespace Minioasis.Api.Authentication.Handlers;
 /// Access token for the configured email, and <c>X-Requested-With: XMLHttpRequest</c>. The checks run in the order of
 /// part 3: the signing keys, the token, the email, the header. Only then does routing see the request.
 /// </summary>
-internal sealed partial class StaffAccessHandler(
+internal sealed class StaffAccessHandler(
     RequestDelegate next,
     IConfigurationManager<OpenIdConnectConfiguration> signingKeys,
     IOptions<CloudflareAccessOptions> options,
@@ -29,7 +28,12 @@ internal sealed partial class StaffAccessHandler(
     {
         if (!await HoldsSigningKeysAsync(context))
         {
-            await AnswerKeysUnavailableAsync(context);
+            // The masked 503 of a server failure (ER-006), with the internal code logged beside the trace identifier (ER-007).
+            var failure = AccessErrorDefinitions.KeysUnavailable;
+            logger.LogError("Access failure {ErrorCode}. TraceId: {TraceId}", failure.Code, ProblemResponseFactory.TraceIdOf(context));
+            await ProblemResponseFactory
+                .CreateMasked(ProblemResponseFactory.StatusFor(failure.Category), context)
+                .ExecuteAsync(context);
             return;
         }
 
@@ -41,13 +45,15 @@ internal sealed partial class StaffAccessHandler(
             return;
         }
 
-        if (!HasConfiguredEmail(authentication.Principal))
+        var emails = authentication.Principal.FindAll(EmailClaim).ToList();
+        if (emails.Count != 1 || !string.Equals(emails[0].Value, options.Value.Email, StringComparison.OrdinalIgnoreCase))
         {
             await RefuseAsync(context, HttpErrorDefinitions.AccessDenied);
             return;
         }
 
-        if (!CameFromMinioasis(context.Request))
+        var requestedWith = context.Request.Headers[RequestedWithHeader];
+        if (requestedWith.Count != 1 || !string.Equals(requestedWith[0], RequestedWithValue, StringComparison.Ordinal))
         {
             await RefuseAsync(context, HttpErrorDefinitions.RequestRefused);
             return;
@@ -78,38 +84,9 @@ internal sealed partial class StaffAccessHandler(
         }
     }
 
-    private bool HasConfiguredEmail(ClaimsPrincipal principal)
-    {
-        var emails = principal.FindAll(EmailClaim).ToList();
-        return emails.Count == 1
-            && string.Equals(emails[0].Value, options.Value.Email, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool CameFromMinioasis(HttpRequest request)
-    {
-        var values = request.Headers[RequestedWithHeader];
-        return values.Count == 1 && string.Equals(values[0], RequestedWithValue, StringComparison.Ordinal);
-    }
-
-    /// <summary>The masked 503 of a server failure (ER-006), with the internal code logged beside the trace identifier (ER-007).</summary>
-    private Task AnswerKeysUnavailableAsync(HttpContext context)
-    {
-        var failure = AccessErrorDefinitions.KeysUnavailable;
-        LogKeysUnavailable(failure.Code, ProblemResponseFactory.TraceIdOf(context));
-        return ProblemResponseFactory
-            .CreateMasked(ProblemResponseFactory.StatusFor(failure.Category), context)
-            .ExecuteAsync(context);
-    }
-
     private Task RefuseAsync(HttpContext context, HttpErrorDefinition refusal)
     {
-        LogRefused(refusal.Code, ProblemResponseFactory.TraceIdOf(context));
+        logger.LogWarning("Request refused with {ErrorCode}. TraceId: {TraceId}", refusal.Code, ProblemResponseFactory.TraceIdOf(context));
         return problems.Create(refusal, context).ExecuteAsync(context);
     }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Access failure {ErrorCode}. TraceId: {TraceId}")]
-    private partial void LogKeysUnavailable(string errorCode, string traceId);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Request refused with {ErrorCode}. TraceId: {TraceId}")]
-    private partial void LogRefused(string errorCode, string traceId);
 }

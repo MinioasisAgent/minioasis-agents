@@ -50,27 +50,22 @@ internal sealed class KohaListLanguagesAdapter(
                 _per_page: EveryEntry,
                 q: null,
                 cancellationToken);
-            return ToResult(values);
+            var entries = new List<CatalogueValue>();
+            foreach (var value in values)
+            {
+                if (value is null || string.IsNullOrEmpty(value.Value))
+                {
+                    throw KohaFailures.InvalidAnswer(logger, Operation, 200);
+                }
+
+                entries.Add(new CatalogueValue(value.Value, value.Description));
+            }
+
+            return entries;
         }
         catch (KohaServiceException exception)
         {
             throw KohaFailures.Status(logger, Operation, exception.StatusCode);
         }
-    }
-
-    private List<CatalogueValue> ToResult(IEnumerable<Authorised_value?> values)
-    {
-        var entries = new List<CatalogueValue>();
-        foreach (var value in values)
-        {
-            if (value is null || string.IsNullOrEmpty(value.Value))
-            {
-                throw KohaFailures.InvalidAnswer(logger, Operation, 200);
-            }
-
-            entries.Add(new CatalogueValue(value.Value, value.Description));
-        }
-
-        return entries;
     }
 }

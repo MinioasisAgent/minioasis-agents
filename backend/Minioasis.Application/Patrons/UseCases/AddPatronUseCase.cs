@@ -48,7 +48,11 @@ public sealed class AddPatronUseCase(
         var created = await patrons.AddPatronAsync(patron, membership, cancellationToken);
         if (!created.IsAdded)
         {
-            return Failure(ErrorOf(created.Outcome));
+            return Failure(created.Outcome switch
+            {
+                AddPatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
+                _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {created.Outcome}."),
+            });
         }
 
         var payment = patronType.EnrolmentFee > 0
@@ -64,12 +68,6 @@ public sealed class AddPatronUseCase(
             payment,
             patronType.DepositOrZero));
     }
-
-    private static ApplicationErrorDefinition ErrorOf(AddPatronOutcome outcome) => outcome switch
-    {
-        AddPatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
-        _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
-    };
 
     private static ApplicationResult<AddPatronResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<AddPatronResponse>.Failure(new ApplicationError(definition, NoMetadata));

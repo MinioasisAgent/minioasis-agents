@@ -1130,7 +1130,7 @@ export interface components {
             /** @description An opaque identifier that the server log repeats. */
             traceId: string;
         };
-        /** @description The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except gender is a text field. A property that this schema does not name is ignored. An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. Brief 028: the backend sets the registration date to today and the expiration date from the patron type; the request has no dates and no group. */
+        /** @description The fields of the add patron form (brief 003, part 3). The rules below are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property except gender is a text field. A property that this schema does not name makes the request invalid (400 invalid_request). An optional text field that is absent, null, or empty after its white space is removed counts as absent. White space is every character with the Unicode property White_Space. A character is one UTF-16 code unit. Brief 028: the backend sets the registration date to today and the expiration date from the patron type; the request has no dates and no group. */
         NewPatron: {
             /** @description 1 to 255 characters. White space around the value is removed before it is checked. */
             firstName: string;
@@ -1274,7 +1274,7 @@ export interface components {
              */
             lastModified: string | null;
         };
-        /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
+        /** @description The fields of the add patron type form. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name makes the request invalid (400 invalid_request). */
         NewPatronType: {
             /** @description 1 to 50 characters. White space around the value is removed before it is checked. */
             name: string;
@@ -1302,7 +1302,7 @@ export interface components {
             /** @description The deposit, a whole amount. Sent to Koha as no_issues_charge, which Koha stores as an integer (brief 030, rule 1). */
             deposit: number;
         };
-        /** @description The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name is ignored. */
+        /** @description The seven limits of a patron type that can be changed. The rules of brief 004, part 3, are checked by the backend, in the order of the properties, and are not expressed as schema keywords, so that the backend stays their one owner. Every property is required. A number is a JSON number, and a string that holds a number is not valid. Both kinds of number are judged by their exact decimal value, not by how they are written. A whole number is a JSON number whose value has no fraction, so 3, 3.0, and 3e0 are valid and 3.5 is not. An amount is a JSON number whose value is a whole multiple of 0.01, so 10.5, 10.500, and 1e2 are valid and 1.005 is not. A property that this schema does not name makes the request invalid (400 invalid_request). */
         PatronTypeLimits: {
             /** @description A whole number from 1 to 99. */
             bookLimit: number;
@@ -2794,7 +2794,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "patrons.invalid_search" | "patrons.invalid_page";
+                        code: "invalid_request" | "patrons.invalid_search" | "patrons.invalid_date_range" | "patrons.invalid_page";
                     };
                 };
             };
@@ -3665,7 +3665,7 @@ export interface operations {
                     "application/json": components["schemas"]["PatronType"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030). */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewPatronType, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3, and for patron_types.invalid_reservations and patron_types.invalid_pickup_days in brief 023, part 3. patron_types.invalid_deposit: the deposit is not a whole number from 0 to 99999 (brief 030). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3684,7 +3684,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_deposit";
+                        code: "invalid_request" | "patron_types.invalid_name" | "patron_types.invalid_book_limit" | "patron_types.invalid_enrolment_fee" | "patron_types.invalid_membership_months" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_reservations" | "patron_types.invalid_pickup_days" | "patron_types.invalid_deposit";
                     };
                 };
             };
@@ -3758,7 +3758,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3. */
+            /** @description A field is not valid. The fields are checked in the order of the properties of PatronTypeLimits, without a call to Koha, and the code names the first one that is not valid; invalid_request means that the content type is not application/json, the body is not a JSON object, or a field has the wrong JSON type. Each title and detail is in brief 004, part 3, and for patron_types.invalid_reservations and patron_types.invalid_pickup_days in brief 023, part 3. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3777,7 +3777,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "patron_types.invalid_book_limit" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day";
+                        code: "invalid_request" | "patron_types.invalid_book_limit" | "patron_types.invalid_loan_days" | "patron_types.invalid_renewals" | "patron_types.invalid_renewal_days" | "patron_types.invalid_fine_per_day" | "patron_types.invalid_reservations" | "patron_types.invalid_pickup_days";
                     };
                 };
             };
@@ -5588,7 +5588,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "titles.invalid_search" | "titles.invalid_page";
+                        code: "invalid_request" | "titles.invalid_search" | "titles.invalid_date_range" | "titles.invalid_page";
                     };
                 };
             };

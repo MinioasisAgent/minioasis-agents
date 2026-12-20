@@ -61,7 +61,10 @@ internal sealed partial class KohaPlaceReservationAdapter(
 
     /// <summary>
     /// <c>GET /biblios/{biblio_id}/items</c> with the title embedded and Koha's paging turned off. A 404 whose
-    /// <c>error_code</c> is <c>not_found</c> is a title that Koha does not have, and gives <c>null</c> (rule 3).
+    /// <c>error_code</c> is <c>not_found</c> is a title that Koha does not have, and gives <c>null</c> (rule 3). Each
+    /// item needs a positive <c>item_id</c>, and <c>lost_status</c>, <c>withdrawn</c>, and <c>not_for_loan_status</c>
+    /// as whole numbers; anything else is an invalid response, so that no copy is left out. A copy is checked out when
+    /// its <c>checked_out_date</c> is a string. The title is that of the first embedded <c>biblio</c>.
     /// </summary>
     public async Task<TitleCopies?> ListTitleCopiesAsync(TitleId titleId, CancellationToken cancellationToken)
     {
@@ -70,14 +73,41 @@ internal sealed partial class KohaPlaceReservationAdapter(
         using var response = await Client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        if (status == 200)
+        if (status == 404 && KohaLoanJson.IsNotFound(answer))
         {
-            return ReadCopies(answer) ?? throw KohaFailures.InvalidAnswer(logger, GetBiblioItems, status);
+            return null;
         }
 
-        return status == 404 && KohaLoanJson.IsNotFound(answer)
-            ? null
-            : throw KohaFailures.Status(logger, GetBiblioItems, status);
+        if (status != 200)
+        {
+            throw KohaFailures.Status(logger, GetBiblioItems, status);
+        }
+
+        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } items)
+        {
+            throw KohaFailures.InvalidAnswer(logger, GetBiblioItems, status);
+        }
+
+        string? title = null;
+        var copies = new List<TitleCopy>();
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object
+                || KohaHoldJson.PositiveNumber(item, "item_id") is not { } number
+                || !ItemId.TryCreate(number, out var itemId)
+                || WholeNumber(item, "lost_status") is not { } lost
+                || WholeNumber(item, "withdrawn") is not { } withdrawn
+                || WholeNumber(item, "not_for_loan_status") is not { } notForLoan)
+            {
+                throw KohaFailures.InvalidAnswer(logger, GetBiblioItems, status);
+            }
+
+            title ??= KohaHoldJson.Embedded(item, "biblio") is { } biblio ? KohaHoldJson.TextOrNull(biblio, "title") : null;
+            var checkedOut = item.TryGetProperty("checked_out_date", out var date) && date.ValueKind == JsonValueKind.String;
+            copies.Add(new TitleCopy(itemId, lost, withdrawn, notForLoan, checkedOut));
+        }
+
+        return new TitleCopies(title, copies);
     }
 
     /// <summary><c>GET /holds?biblio_id={id}</c> with Koha's paging turned off: every current hold of the title (rule 4).</summary>
@@ -92,7 +122,7 @@ internal sealed partial class KohaPlaceReservationAdapter(
         }
 
         using var answer = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        return ReadHolds(answer) ?? throw KohaFailures.InvalidAnswer(logger, ListHolds, status);
+        return KohaHoldJson.ReadHolds(answer) ?? throw KohaFailures.InvalidAnswer(logger, ListHolds, status);
     }
 
     /// <summary>
@@ -120,9 +150,16 @@ internal sealed partial class KohaPlaceReservationAdapter(
         switch (status)
         {
             case 201:
-                return answer?.RootElement is { } root && KohaHoldJson.ReadHold(root) is { } reservation
-                    ? PlaceReservationGatewayResult.Placed(reservation)
-                    : throw PlacedWithoutUsableAnswer(titleId);
+                if (answer?.RootElement is { } root && KohaHoldJson.ReadHold(root) is { } reservation)
+                {
+                    return PlaceReservationGatewayResult.Placed(reservation);
+                }
+
+                logger.LogWarning(
+                    "Koha addHold answered 201 for title {TitleId} in reservations.place, but the answer holds no usable hold. " +
+                        "The reservation is placed.",
+                    titleId.Value);
+                throw KohaFailures.InvalidAnswer(logger, AddHold, 201);
             case 409 when Text(answer, "error_code") is { Length: > 0 } code:
                 return Refusal(code);
             case 403 when Text(answer, "error") is { } error && RefusalReason().Match(error) is { Success: true } match:
@@ -147,87 +184,19 @@ internal sealed partial class KohaPlaceReservationAdapter(
             ? PlaceReservationGatewayResult.Failed(outcome)
             : PlaceReservationGatewayResult.Refused(code);
 
-    /// <summary>
-    /// A JSON array of items, each with a positive <c>item_id</c>, and with <c>lost_status</c>, <c>withdrawn</c>, and
-    /// <c>not_for_loan_status</c> as whole numbers. A copy is checked out when its <c>checked_out_date</c> is a string.
-    /// The title is that of the first embedded <c>biblio</c>. Anything else is <c>null</c>: no copy is left out.
-    /// </summary>
-    private static TitleCopies? ReadCopies(JsonDocument? answer)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } items)
-        {
-            return null;
-        }
-
-        string? title = null;
-        var copies = new List<TitleCopy>();
-        foreach (var item in items.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            var properties = ReadableJson.Properties(item);
-            if (KohaHoldJson.PositiveNumber(properties, "item_id") is not { } number
-                || !ItemId.TryCreate(number, out var itemId)
-                || WholeNumber(properties, "lost_status") is not { } lost
-                || WholeNumber(properties, "withdrawn") is not { } withdrawn
-                || WholeNumber(properties, "not_for_loan_status") is not { } notForLoan)
-            {
-                return null;
-            }
-
-            title ??= KohaHoldJson.Embedded(properties, "biblio") is { } biblio ? KohaHoldJson.TextOrNull(biblio, "title") : null;
-            copies.Add(new TitleCopy(itemId, lost, withdrawn, notForLoan, ReadableJson.Text(properties, "checked_out_date") is not null));
-        }
-
-        return new TitleCopies(title, copies);
-    }
-
-    /// <summary>A JSON array of holds that <see cref="KohaHoldJson.ReadHold"/> can read; anything else is <c>null</c>.</summary>
-    private static List<StoredReservation>? ReadHolds(JsonDocument? answer)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Array } holds)
-        {
-            return null;
-        }
-
-        var reservations = new List<StoredReservation>();
-        foreach (var hold in holds.EnumerateArray())
-        {
-            if (KohaHoldJson.ReadHold(hold) is not { } reservation)
-            {
-                return null;
-            }
-
-            reservations.Add(reservation);
-        }
-
-        return reservations;
-    }
-
-    private static int? WholeNumber(IReadOnlyDictionary<string, JsonElement> properties, string name) =>
-        properties.TryGetValue(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+    private static int? WholeNumber(JsonElement properties, string name) =>
+        properties.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
             ? number
             : null;
 
     private static string? Text(JsonDocument? answer, string name) =>
-        answer?.RootElement is { ValueKind: JsonValueKind.Object } root ? ReadableJson.Text(ReadableJson.Properties(root), name) : null;
-
-    private KohaFailedException PlacedWithoutUsableAnswer(TitleId titleId)
-    {
-        LogPlacedWithoutUsableAnswer(titleId.Value);
-        return KohaFailures.InvalidAnswer(logger, AddHold, 201);
-    }
+        answer?.RootElement is { ValueKind: JsonValueKind.Object } root
+        && root.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     /// <summary>Koha's error text of a refused hold, such as "Hold cannot be placed. Reason: tooManyReserves" (test Koha, 26.11, 2026-12-11).</summary>
     [GeneratedRegex(@"Reason: (\S+)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex RefusalReason();
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addHold answered 201 for title {TitleId} in reservations.place, but the answer holds no usable hold. " +
-            "The reservation is placed.")]
-    private partial void LogPlacedWithoutUsableAnswer(int titleId);
 }

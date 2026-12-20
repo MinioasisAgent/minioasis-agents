@@ -51,7 +51,8 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
             || request.Order is null
             || request.Page is not { } pageNumber
             || request.PageSize is not { } pageSize
-            || !TryReadEvents(request.Events, out var events)
+            || request.Events.Count > MaximumEvents
+            || request.Events.Any(text => text is null || !Filters.ContainsKey(text))
             || !Orders.TryGetValue(request.Order, out var order)
             || !TryReadDate(request.From, out var from)
             || !TryReadDate(request.To, out var to))
@@ -69,7 +70,15 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
             return Failure(HistoryErrorDefinitions.InvalidDateRange);
         }
 
-        var log = await gateway.ReadLogAsync(new HistoryQuery(events, order, Since(from), Before(to)), page, cancellationToken);
+        // The chosen events are each taken once (rule 1), in the order of HistoryEventFilter; none chooses every event.
+        IReadOnlyList<HistoryEventFilter> events = [.. request.Events.Select(text => Filters[text!]).Distinct().Order()];
+
+        // Rule 2: the start of from and the start of the day after to, in the library's time zone. The first and the
+        // last day that a date can name set no limit, because no event lies beyond them and the moment may not be one
+        // that can be written.
+        DateTimeOffset? since = from is { } first && first > DateOnly.MinValue ? calendar.StartOf(first) : null;
+        DateTimeOffset? before = to is { } last && last < DateOnly.MaxValue ? calendar.StartOf(last.AddDays(1)) : null;
+        var log = await gateway.ReadLogAsync(new HistoryQuery(events, order, since, before), page, cancellationToken);
         var entries = log.Entries;
         var copies = await ReadAsync(
             entries.Where(entry => entry.Kind != HistoryEventKind.CopyRemoved).Select(entry => entry.CopyNumber),
@@ -95,35 +104,6 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
     }
 
     /// <summary>
-    /// Whether <paramref name="texts"/> holds at most <see cref="MaximumEvents"/> values, each one of the contract's
-    /// values of <c>events</c>. The chosen events are each taken once (rule 1), in the order of
-    /// <see cref="HistoryEventFilter"/>; none chooses every event.
-    /// </summary>
-    private static bool TryReadEvents(IReadOnlyList<string?> texts, out IReadOnlyList<HistoryEventFilter> events)
-    {
-        events = [];
-        if (texts.Count > MaximumEvents)
-        {
-            return false;
-        }
-
-        var chosen = new List<HistoryEventFilter>();
-
-        foreach (var text in texts)
-        {
-            if (text is null || !Filters.TryGetValue(text, out var filter))
-            {
-                return false;
-            }
-
-            chosen.Add(filter);
-        }
-
-        events = [.. chosen.Distinct().Order()];
-        return true;
-    }
-
-    /// <summary>
     /// Whether <paramref name="text"/> is <c>null</c>, which is no date, or a date <c>YYYY-MM-DD</c>.
     /// </summary>
     private static bool TryReadDate(string? text, out DateOnly? date)
@@ -142,20 +122,6 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         date = value;
         return true;
     }
-
-    /// <summary>
-    /// The start of <paramref name="from"/> in the library's time zone (rule 2). The first day that a date can name
-    /// sets no first moment, because no event lies before it and its start may not be a moment that can be written.
-    /// </summary>
-    private DateTimeOffset? Since(DateOnly? from) =>
-        from is { } day && day > DateOnly.MinValue ? calendar.StartOf(day) : null;
-
-    /// <summary>
-    /// The end of <paramref name="to"/> in the library's time zone, which is the start of the next day (rule 2). The last
-    /// day that a date can name sets no end.
-    /// </summary>
-    private DateTimeOffset? Before(DateOnly? to) =>
-        to is { } day && day < DateOnly.MaxValue ? calendar.StartOf(day.AddDays(1)) : null;
 
     /// <summary>
     /// The number of the title that an event names (rule 4): an added title's own number, the title number in the
@@ -185,23 +151,18 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
             : null;
         var title = TitleNumberOf(entry, copies) is { } titleNumber ? titles.GetValueOrDefault(titleNumber) : null;
         var patron = entry.PatronNumber is { } patronNumber ? patrons.GetValueOrDefault(patronNumber) : null;
+
+        // "{last name}, {first name}", or the one of them that the library system holds, or null when it holds neither
+        // (brief 034, step 2). A part that holds only white space is not held.
+        var parts = new[] { patron?.LastName, patron?.FirstName }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
+        var name = parts.Count == 0 ? null : string.Join(", ", parts);
         return new HistoryEventResponse(
             entry.At,
             entry.Kind,
             title?.Number.ToString(CultureInfo.InvariantCulture),
             entry.Kind == HistoryEventKind.TitleRemoved ? entry.RemovedTitle : title?.Title,
             entry.Kind == HistoryEventKind.CopyRemoved ? entry.RemovedBarcode : copy?.Barcode,
-            patron is null ? null : new HistoryPatronResponse(patron.Number.ToString(CultureInfo.InvariantCulture), patron.CardNumber, Name(patron)));
-    }
-
-    /// <summary>
-    /// "{last name}, {first name}", or the one of them that the library system holds, or <c>null</c> when it holds
-    /// neither (brief 034, step 2). A part that holds only white space is not held.
-    /// </summary>
-    private static string? Name(HistoryPerson patron)
-    {
-        var parts = new[] { patron.LastName, patron.FirstName }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
-        return parts.Count == 0 ? null : string.Join(", ", parts);
+            patron is null ? null : new HistoryPatronResponse(patron.Number.ToString(CultureInfo.InvariantCulture), patron.CardNumber, name));
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-19
 
 # 021 — Renew a loan
 
@@ -42,7 +42,7 @@ Staff renew in three ways (tundx, 2026-12-11). All three show their messages abo
 | --- | --- | --- | --- |
 | The patron id is not valid. | 400 | `patrons.invalid_identifier` | As in brief 003. |
 | The item id is not a valid Koha item number (brief 001, part 3). | 400 | `renewals.invalid_identifier` | "Invalid item identifier" / "The item identifier must be a valid positive identifier." |
-| The body is not a JSON object with a string `barcode`, or the content type is not `application/json`. | 400 | `renewals.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The body is not a JSON object with a string `barcode`, or the content type is not `application/json`. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | The trimmed barcode is empty or longer than 32 characters. | 400 | `renewals.invalid_barcode` | "Invalid barcode" / "Scan or type a barcode of 1 to 32 characters." |
 | Koha has no patron with that number. | 404 | `patrons.not_found` | As in brief 003. |
 | No item has the barcode. | 404 | `renewals.book_not_found` | "Book not found" / "No book has the barcode {barcode}." |
@@ -66,7 +66,7 @@ Staff renew in three ways (tundx, 2026-12-11). All three show their messages abo
 
 **Rules the backend enforces:**
 
-1. The item id must be valid by brief 001, part 3; otherwise the response is `renewals.invalid_identifier`. The barcode is trimmed and checked by brief 007, rule 1, with the codes `renewals.invalid_barcode` and `renewals.invalid_request`. In both cases Koha is not called.
+1. The item id must be valid by brief 001, part 3; otherwise the response is `renewals.invalid_identifier`. The barcode is trimmed and checked by brief 007, rule 1, with the codes `renewals.invalid_barcode` and `invalid_request`. In both cases Koha is not called.
 2. The backend reads the patron first. If Koha has none, the response is `patrons.not_found`. If Koha's `expired` value for the patron is true, the response is `renewals.patron_expired`, and nothing is written.
 3. The barcode is matched exactly, as in brief 007, rule 3. If no item has it, the response is `renewals.book_not_found`.
 4. The backend refuses an overdue loan (brief 007, rule 8) with `renewals.overdue`, and nothing is written.

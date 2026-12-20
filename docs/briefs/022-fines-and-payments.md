@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-19
 
 # 022 — Fines and payments
 
@@ -52,7 +52,7 @@ Brief 003, part 2, step 4, changes: when the payment of the enrolment fee was no
 | The patron id is not valid. | 400 | `patrons.invalid_identifier` | As in brief 003. |
 | The charge id is not a valid Koha number (brief 001, part 3). | 400 | `fines.invalid_identifier` | "Invalid charge identifier" / "The charge identifier must be a valid positive identifier." |
 | `page` or `pageSize` is not valid. | 400 | `fines.invalid_page` | As `patrons.invalid_page` of brief 016. |
-| The body of `payFines` is not a JSON object with a number `amount` above 0 and with at most two decimal places, or the content type is not `application/json`. | 400 | `fines.invalid_request` | "Invalid request" / "The request must be a JSON object with the amount to pay." |
+| The body of `payFines` is not a JSON object with a number `amount` above 0 and with at most two decimal places, or the content type is not `application/json`. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | Koha has no such patron, or the patron is the service account. | 404 | `patrons.not_found` | As in brief 003. |
 | The patron has no charge with this number. | 404 | `fines.charge_not_found` | "Charge not found" / "This patron has no such charge." |
 | The patron owes nothing. | 409 | `fines.nothing_owed` | "Nothing owed" / "This patron owes nothing." |

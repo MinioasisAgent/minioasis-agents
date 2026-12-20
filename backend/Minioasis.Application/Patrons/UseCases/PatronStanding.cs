@@ -4,6 +4,7 @@ using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
 using Minioasis.Application.Shared.Errors;
+using System.Globalization;
 
 namespace Minioasis.Application.Patrons.UseCases;
 
@@ -56,7 +57,11 @@ public sealed class PatronStanding(IListPatronCategoriesGateway categories, IPat
 
         var status = await ReadStatusAsync(patronId, patron, cancellationToken);
         return status.OwesDeposit
-            ? (PatronErrorDefinitions.OwesDeposit, PatronStatusRules.OwesDepositMetadata(status))
+            ? (PatronErrorDefinitions.OwesDeposit, new Dictionary<string, string>
+            {
+                ["owed"] = status.Owed.ToString("0.00", CultureInfo.InvariantCulture),
+                ["deposit"] = status.Deposit.ToString("0.00", CultureInfo.InvariantCulture),
+            })
             : (null, NoMetadata);
     }
 }

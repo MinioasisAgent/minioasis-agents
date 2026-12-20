@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-19
 
 # 012 — Cover photo of a title
 
@@ -36,7 +36,7 @@ Staff can add, replace, and remove one cover photo for each title, so that they 
 | Situation | Status | Code | Title and detail |
 | --- | --- | --- | --- |
 | `{id}` is not valid (rule 1). | 400 | `covers.invalid_identifier` | "Invalid title identifier" and "The title identifier must be a valid positive identifier." |
-| The PUT body does not hold exactly the parts `standard` and `thumbnail`. | 400 | `covers.invalid_request` | "Invalid request" and "The request must hold the parts standard and thumbnail." |
+| The PUT body does not hold exactly the parts `standard` and `thumbnail`. | 400 | `invalid_request` | "Invalid request" and "The request is not in the form that Minioasis expects." |
 | A part breaks rule 2. | 400 | `covers.invalid_photo` | "Invalid photo" and "The photo must be a WebP image: at most 200 KB for standard and 20 KB for thumbnail." |
 | GET: the title has no cover of this size. | 404 | `covers.not_found` | "No cover photo" and "Title {id} has no cover photo." |
 | The storage rejects the backend's credentials. | 500 | `internal_error` | Masked (brief 001, `ER-004`). |
@@ -60,7 +60,7 @@ tundx made decisions 2, 3, 6, 7, 9, and 10 on 2026-12-09, including the image si
 1. **Minioasis stores the covers.** Koha 26.11's API has no route that uploads or deletes a cover, and staff never open Koha. Consequence: Minioasis now owns storage, and this pull request updates `CLAUDE.md`, section 1.
 2. **Ports and adapters.** `Minioasis.Application` declares a gateway for storing, reading, and deleting a cover. A new project, `Minioasis.Files`, implements it over S3 with the package `AWSSDK.S3` and holds every S3 type, setting, key, and exception. `Minioasis.Api` registers it. Reason: the provider can be replaced without changing business rules, if the new one supports S3 and the files are migrated. Consequence: `AR-001` and `AR-002` name the fourth project. `Minioasis.Files` holds only what covers need.
 3. **Self-hosted Supabase Storage, reduced to its storage service and its own Postgres database.** The complete Supabase stack was rejected as too heavy. A trial on 2026-12-09 showed that `supabase/storage-api:v1.106.0` with `postgres:17` works without the rest of Supabase. Through its S3 endpoint, `AWSSDK.S3` 4.1.4.1 created a bucket and stored, read, replaced, and deleted objects. The two containers used about 190 MB of memory. Supabase's image transformation, which a future public website may use, is not used now.
-4. **Only the backend reaches the storage, at `http://127.0.0.1:5100/s3`.** The storage containers have their own Docker network and publish one port, on `127.0.0.1:5100`, because the backend already uses port 5000, the storage's default. Nothing outside the server can reach the storage or its database. Plain `http` is accepted only for `127.0.0.1`, as for Koha (brief 001).
+4. **Only the backend reaches the storage, at `http://127.0.0.1:5100/s3`.** The storage containers have their own Docker network and publish one port, on `127.0.0.1:5100`, because the backend already uses port 5000, the storage's default. Nothing outside the server can reach the storage or its database. Plain `http` is accepted only for a loopback host, such as `localhost`, `127.0.0.1`, or `[::1]`, as for Koha (brief 001).
 5. **The frontend loads covers through its API client**, not with an `<img>` element, because brief 002 rejects every request without `X-Requested-With` and an `<img>` element cannot send it. Brief 002 is unchanged.
 6. **The browser creates both images when staff upload, and the storage keeps them permanently.** Reason: no image is transformed when it is read, so performance is predictable, and the backend needs no image package. The backend only checks the WebP signature and the size. Consequence: staff must use Chrome, Edge, or Firefox, because Safari cannot create WebP images.
 7. **One cover per title, named by the Koha `biblionumber`; nothing is written to Koha.** If tundx deletes a title in Koha, its cover stays in the storage, unused. Migrating the old system's photos is tundx's own later work.

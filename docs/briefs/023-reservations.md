@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-19
 
 # 023 — Reservations
 
@@ -52,7 +52,7 @@ Step 10 changes `listPatronTypes`, `addPatronType`, and `setPatronTypeLimits`. `
 | --- | --- | --- | --- |
 | The patron id is not valid. | 400 | `patrons.invalid_identifier` | As in brief 003. |
 | The title id or reservation id is not a valid Koha number (brief 001, part 3). | 400 | `reservations.invalid_identifier` | "Invalid identifier" / "The identifier must be a valid positive identifier." |
-| The body is not a JSON object with a string `titleId`. | 400 | `reservations.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The body is not a JSON object with a string `titleId`. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | `page` or `pageSize` is missing or out of range. | 400 | `reservations.invalid_page` | As `returns.invalid_page` (brief 016). |
 | Reservations is not a whole number from 0 to 99. | 400 | `patron_types.invalid_reservations` | "Invalid reservations" / "The reservations must be a whole number from 0 to 99." |
 | Pickup days is not a whole number from 1 to 99. | 400 | `patron_types.invalid_pickup_days` | "Invalid pickup days" / "The pickup days must be a whole number from 1 to 99." |

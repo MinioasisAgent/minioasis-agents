@@ -7,7 +7,7 @@ internal static class ApiErrorContractExtensions
     /// <summary>Registers the components of the API error contract.</summary>
     public static IServiceCollection AddApiErrorContract(this IServiceCollection services)
     {
-        services.AddSingleton(_ => ErrorMessageCatalog.LoadEmbedded());
+        services.AddSingleton(ErrorMessageCatalog.LoadEmbedded());
         services.AddSingleton<ProblemResponseFactory>();
         services.AddSingleton<ApplicationResultHttpMapper>();
         services.AddSingleton<UnhandledExceptionHandler>();

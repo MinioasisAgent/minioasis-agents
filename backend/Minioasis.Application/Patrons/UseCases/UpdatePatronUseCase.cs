@@ -53,15 +53,15 @@ public sealed class UpdatePatronUseCase(
         var updated = await patrons.UpdatePatronAsync(patronId, details, stored, cancellationToken);
         return updated == UpdatePatronOutcome.Updated
             ? ApplicationResult<UpdatePatronResponse>.Success(new UpdatePatronResponse(patronId.ToString()))
-            : Failure(ErrorOf(updated), patronId);
+            : Failure(
+                updated switch
+                {
+                    UpdatePatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
+                    UpdatePatronOutcome.NotFound => PatronErrorDefinitions.NotFound,
+                    _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {updated}."),
+                },
+                patronId);
     }
-
-    private static ApplicationErrorDefinition ErrorOf(UpdatePatronOutcome outcome) => outcome switch
-    {
-        UpdatePatronOutcome.IcAlreadyRegistered => PatronErrorDefinitions.IcAlreadyRegistered,
-        UpdatePatronOutcome.NotFound => PatronErrorDefinitions.NotFound,
-        _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {outcome}."),
-    };
 
     private static ApplicationResult<UpdatePatronResponse> Failure(ApplicationErrorDefinition definition) =>
         ApplicationResult<UpdatePatronResponse>.Failure(new ApplicationError(definition, NoMetadata));

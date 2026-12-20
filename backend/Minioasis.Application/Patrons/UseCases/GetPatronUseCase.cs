@@ -1,4 +1,5 @@
-using Minioasis.Application.Memberships.UseCases;
+using Minioasis.Application.Memberships.Abstractions;
+using Minioasis.Application.Memberships.Models;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
@@ -19,7 +20,7 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// </summary>
 public sealed class GetPatronUseCase(
     IGetPatronGateway gateway,
-    BookedTypeSwitch bookedTypes,
+    IMembershipGateway memberships,
     PatronStanding standing,
     LibraryCalendar calendar) : IUseCase<GetPatronRequest, GetPatronResponse>
 {
@@ -48,15 +49,48 @@ public sealed class GetPatronUseCase(
         });
     }
 
+    /// <summary>
+    /// Switches the patron to the booked patron type once its day has come (brief 029, rule 9, and decision 3): reads the
+    /// membership and, when its booking starts today or earlier, writes the booked category and then removes the
+    /// booking, the second only after the first succeeded. A failure of Koha in any of these steps does not fail the read
+    /// of the patron: the gateway logs it, and the next read of the patron tries again. After a write, the record is read
+    /// again; when that read fails, the answer is the record that was read first.
+    /// </summary>
     private async Task<GetPatronResponse> SwitchBookedTypeAsync(
         PatronId patronId,
         GetPatronResponse patron,
         CancellationToken cancellationToken)
     {
         var today = calendar.Today();
-        if (patron.NextPatronTypeFrom is not { } from || from > today || !await bookedTypes.SwitchAsync(patronId, today, cancellationToken))
+        if (patron.NextPatronTypeFrom is not { } from || from > today)
         {
             return patron;
+        }
+
+        StoredMembership? read;
+        try
+        {
+            read = await memberships.ReadMembershipAsync(patronId, cancellationToken);
+        }
+        catch (KohaFailedException)
+        {
+            return patron;
+        }
+
+        if (read?.Booking is not { } booking || booking.From > today)
+        {
+            return patron;
+        }
+
+        try
+        {
+            var update = new MembershipUpdate(booking.PatronTypeId, ExpiryDate: null, DateRenewed: null);
+            await memberships.UpdateMembershipAsync(patronId, read, update, cancellationToken);
+            await memberships.RemoveAttributeAsync(patronId, booking.Id, cancellationToken);
+        }
+        catch (KohaFailedException)
+        {
+            // The gateway has logged the failure, and the next read of the patron tries again.
         }
 
         try
@@ -65,7 +99,6 @@ public sealed class GetPatronUseCase(
         }
         catch (KohaFailedException)
         {
-            // Rule 9: when the second read fails, the answer is the record that was read first.
             return patron;
         }
     }

@@ -81,7 +81,10 @@ internal sealed partial class KohaCheckOutBookAdapter(
 
     /// <summary>
     /// <c>GET /checkouts/availability</c> (rule 4). Returns <c>null</c> when Koha names no blocker and no confirmation,
-    /// and otherwise the refusal. Koha's warnings are ignored.
+    /// and otherwise the refusal. Koha's warnings are ignored. The codes are the keys of <c>blockers</c> and
+    /// <c>confirms</c> that are codes; an answer that is not an object whose <c>blockers</c> and <c>confirms</c> are
+    /// objects is an invalid response. The first row of <see cref="RefusalTable"/> with one of the codes gives the
+    /// outcome, and codes of no row are a refusal with every code.
     /// </summary>
     private async Task<CheckOutBookGatewayResult?> CheckAvailabilityAsync(
         HttpClient client,
@@ -102,12 +105,36 @@ internal sealed partial class KohaCheckOutBookAdapter(
         }
 
         using var availability = await KohaJsonBody.ReadAsync(response, cancellationToken);
-        if (Codes(availability) is not { } codes)
+        if (availability?.RootElement is not { ValueKind: JsonValueKind.Object } root)
         {
             throw KohaFailures.InvalidAnswer(logger, Availability, status);
         }
 
-        return codes.Count == 0 ? null : Refusal(codes);
+        var codes = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in (string[])["blockers", "confirms"])
+        {
+            if (!root.TryGetProperty(name, out var issues) || issues.ValueKind != JsonValueKind.Object)
+            {
+                throw KohaFailures.InvalidAnswer(logger, Availability, status);
+            }
+
+            codes.UnionWith(issues.EnumerateObject().Select(issue => issue.Name).Where(IsCode));
+        }
+
+        if (codes.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var (outcome, rowCodes) in RefusalTable)
+        {
+            if (rowCodes.Any(codes.Contains))
+            {
+                return CheckOutBookGatewayResult.Failed(outcome);
+            }
+        }
+
+        return CheckOutBookGatewayResult.Refused([.. codes]);
     }
 
     /// <summary>
@@ -133,9 +160,17 @@ internal sealed partial class KohaCheckOutBookAdapter(
         switch (status)
         {
             case 201:
-                return ReadLoan(answer, item) is { } loan
-                    ? CheckOutBookGatewayResult.CheckedOut(loan)
-                    : throw CheckedOutWithoutUsableAnswer(patronId, item);
+                if (answer?.RootElement is { ValueKind: JsonValueKind.Object } checkout && KohaLoanJson.Loan(checkout, item) is { } loan)
+                {
+                    return CheckOutBookGatewayResult.CheckedOut(loan);
+                }
+
+                logger.LogWarning(
+                    "Koha addCheckout answered 201 for item {ItemId} and patron {PatronId} in loans.check_out, but the answer " +
+                        "holds no usable checkout. The book is checked out.",
+                    item.ItemId.Value,
+                    patronId.Value);
+                throw KohaFailures.InvalidAnswer(logger, AddCheckout, 201);
             case 409 or 412:
                 return CheckOutBookGatewayResult.Refused([]);
             case 403 when NotAuthorizedCodes(answer) is { } codes:
@@ -146,54 +181,15 @@ internal sealed partial class KohaCheckOutBookAdapter(
     }
 
     /// <summary>
-    /// The codes of Koha's availability answer: the keys of <c>blockers</c> and <c>confirms</c> that are codes, sorted.
-    /// <c>null</c> when the answer is not an object whose <c>blockers</c> and <c>confirms</c> are objects.
-    /// </summary>
-    private static List<string>? Codes(JsonDocument? availability)
-    {
-        if (availability?.RootElement is not { ValueKind: JsonValueKind.Object } root)
-        {
-            return null;
-        }
-
-        var properties = ReadableJson.Properties(root);
-        var codes = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in (string[])["blockers", "confirms"])
-        {
-            if (!properties.TryGetValue(name, out var issues) || issues.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            codes.UnionWith(ReadableJson.Properties(issues).Keys.Where(IsCode));
-        }
-
-        return [.. codes];
-    }
-
-    /// <summary>The outcome of the first row of the table that holds one of the codes, or a refusal with every code.</summary>
-    private static CheckOutBookGatewayResult Refusal(IReadOnlyList<string> codes)
-    {
-        foreach (var (outcome, rowCodes) in RefusalTable)
-        {
-            if (rowCodes.Any(codes.Contains))
-            {
-                return CheckOutBookGatewayResult.Failed(outcome);
-            }
-        }
-
-        return CheckOutBookGatewayResult.Refused(codes);
-    }
-
-    /// <summary>
     /// The codes in the parentheses of the error text "Checkout not authorized (…)", sorted, or <c>null</c> when the
     /// answer has another error text, such as Koha's own refusal of the service account.
     /// </summary>
     private static List<string>? NotAuthorizedCodes(JsonDocument? answer)
     {
         if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } root
-            || ReadableJson.Text(ReadableJson.Properties(root), "error") is not { } error
-            || NotAuthorized().Match(error) is not { Success: true } match)
+            || !root.TryGetProperty("error", out var error)
+            || error.ValueKind != JsonValueKind.String
+            || NotAuthorized().Match(error.GetString()!) is not { Success: true } match)
         {
             return null;
         }
@@ -211,29 +207,6 @@ internal sealed partial class KohaCheckOutBookAdapter(
     /// </summary>
     private static bool IsCode(string key) => key.Length > 0 && key.All(character => character is (>= 'A' and <= 'Z') or '_');
 
-    /// <summary>The new loan from Koha's 201: the item as it was found, with Koha's checkout number, date-times, and renewals.</summary>
-    private static CurrentLoan? ReadLoan(JsonDocument? answer, KohaLoanItem item)
-    {
-        if (answer?.RootElement is not { ValueKind: JsonValueKind.Object } checkout)
-        {
-            return null;
-        }
-
-        return KohaLoanJson.Loan(ReadableJson.Properties(checkout), item);
-    }
-
-    private KohaFailedException CheckedOutWithoutUsableAnswer(PatronId patronId, KohaLoanItem item)
-    {
-        LogCheckedOutWithoutUsableAnswer(item.ItemId.Value, patronId.Value);
-        return KohaFailures.InvalidAnswer(logger, AddCheckout, 201);
-    }
-
     [GeneratedRegex(@"^Checkout not authorized \((.*)\)$", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex NotAuthorized();
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Koha addCheckout answered 201 for item {ItemId} and patron {PatronId} in loans.check_out, but the answer " +
-            "holds no usable checkout. The book is checked out.")]
-    private partial void LogCheckedOutWithoutUsableAnswer(int itemId, int patronId);
 }

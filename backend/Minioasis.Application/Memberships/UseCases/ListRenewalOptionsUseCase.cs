@@ -45,7 +45,11 @@ public sealed class ListRenewalOptionsUseCase(MembershipReader reader, LibraryCa
                     entry.Membership!.ExpiryDate,
                     MembershipRules.Round(entry.Type.EnrolmentFee),
                     term.TypeChangesOn(entry.Type.Code),
-                    MembershipRules.RenewalDepositDifference(context.CurrentType, entry.Type, membership.IsTerminated))),
+                    // Brief 030, rule 9: the deposit to collect, above 0, or to hand back, below 0; a terminated
+                    // patron pays the whole deposit again.
+                    membership.IsTerminated
+                        ? entry.Type.DepositOrZero
+                        : entry.Type.DepositOrZero - context.CurrentType.DepositOrZero)),
         ];
         return ApplicationResult<RenewalOptionsResponse>.Success(new RenewalOptionsResponse(
             membership.Booking?.PatronTypeId ?? membership.CategoryCode,

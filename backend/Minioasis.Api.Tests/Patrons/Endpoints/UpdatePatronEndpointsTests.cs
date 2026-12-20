@@ -55,6 +55,29 @@ public sealed class UpdatePatronEndpointsTests
         Assert.Null(patron.Note);
     }
 
+    [Fact]
+    public async Task Every_field_of_the_body_reaches_the_gateway_in_its_own_place()
+    {
+        var koha = new FakePatronGateways { Stored = new StoredPatron("M3", "MAIN", null, null, null, []) };
+        await using var factory = HostWith(koha);
+
+        using var response = await PutAsync(factory, "42", DistinctiveBody());
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var patron = koha.LastUpdate!.Value.Details;
+        Assert.Equal(
+            [
+                "Zqx18FirstName", "Zqx18LastName", "Zqx18陈美玲", "Female", "ZQX18IC907315", "Zqx18 Mobile 6127",
+                "zqx18.email@zqx18.example", "Zqx18 Address One", "Zqx18 Address Two", "Zqx18City", "Zqx18State",
+                "Zqx18Postcode", "Zqx18Country", "Zqx18 Note",
+            ],
+            [
+                patron.FirstName, patron.LastName, patron.ChineseName, patron.Gender.ToString(), patron.Ic, patron.Mobile,
+                patron.Email, patron.AddressLine1, patron.AddressLine2, patron.City, patron.State,
+                patron.Postcode, patron.Country, patron.Note,
+            ]);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("01")]
@@ -113,25 +136,26 @@ public sealed class UpdatePatronEndpointsTests
     }
 
     /// <summary>
-    /// Rule 4 of brief 028: an edit changes no patron type, date, or group, whatever the body holds. The stored record that
-    /// the gateway read is the one the change is built from.
+    /// Rule 4 of brief 028: an edit changes no patron type, date, or group. The contract's <c>PatronUpdate</c> names none
+    /// of them, so a body that holds one is refused like any property that the contract does not name, and the happy path
+    /// of rule 5 of brief 009 shows that the stored record the gateway read is the one the change is built from.
     /// </summary>
-    [Fact]
-    public async Task Rule_028_4_ignores_a_patron_type_dates_and_a_group_in_the_body_and_sends_the_stored_record()
+    [Theory]
+    [InlineData("patronTypeId")]
+    [InlineData("dateEnrolled")]
+    [InlineData("expiryDate")]
+    [InlineData("groupId")]
+    public async Task Rule_028_4_refuses_a_patron_type_a_date_or_a_group_in_the_body_without_calling_koha(string property)
     {
-        var stored = new StoredPatron("M3", "MAIN", "2019-01-01", "2020-12-30", "Family", [new PatronAttribute("NEXT_TYPE", "FEE")]);
-        var koha = new FakePatronGateways { Stored = stored };
+        var koha = new FakePatronGateways();
         await using var factory = HostWith(koha);
         var body = ValidBody();
-        body["patronTypeId"] = "NOPE";
-        body["dateEnrolled"] = "2026-12-04";
-        body["expiryDate"] = "2027-12-04";
-        body["groupId"] = "NOPE";
+        body[property] = "NOPE";
 
         using var response = await PutAsync(factory, "42", body);
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Same(stored, koha.LastUpdate!.Value.Stored);
+        await ProblemAssert.IsInvalidRequestAsync(response);
+        Assert.Equal(0, koha.Calls);
     }
 
     public static TheoryData<string, StoredPatron?, UpdatePatronOutcome> NotFoundCases => new()
