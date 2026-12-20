@@ -20,8 +20,20 @@ internal sealed class FakeReturnBookGateway(ReturnBookGatewayResult result) : IR
         get; set;
     }
 
+    /// <summary>When set, <see cref="FindCopyAsync"/> throws it, as a failure of Koha.</summary>
+    public Exception? FindFailure
+    {
+        get; set;
+    }
+
     /// <summary>When set, <see cref="MarkCopyDamagedAsync"/> throws it, as a failure of Koha.</summary>
     public Exception? MarkFailure
+    {
+        get; set;
+    }
+
+    /// <summary>When set, <see cref="ReturnBookAsync"/> throws it, as a failure of Koha.</summary>
+    public Exception? ReturnFailure
     {
         get; set;
     }
@@ -41,14 +53,14 @@ internal sealed class FakeReturnBookGateway(ReturnBookGatewayResult result) : IR
     {
         calls.Add("return");
         LastBarcode = barcode;
-        return Task.FromResult(result);
+        return ReturnFailure is null ? Task.FromResult(result) : Task.FromException<ReturnBookGatewayResult>(ReturnFailure);
     }
 
     public Task<CopyToReturn?> FindCopyAsync(Barcode barcode, CancellationToken cancellationToken)
     {
         calls.Add("find");
         LastBarcode = barcode;
-        return Task.FromResult(Copy);
+        return FindFailure is null ? Task.FromResult(Copy) : Task.FromException<CopyToReturn?>(FindFailure);
     }
 
     public Task MarkCopyDamagedAsync(TitleId titleId, ItemId itemId, CancellationToken cancellationToken)

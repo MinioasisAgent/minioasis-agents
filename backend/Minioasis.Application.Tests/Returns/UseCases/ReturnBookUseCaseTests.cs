@@ -246,6 +246,38 @@ public sealed class ReturnBookUseCaseTests
         Assert.Equal(["find", "mark 12 17"], gateway.Log);
     }
 
+    [Fact]
+    public async Task Part_044_5_when_the_read_fails_nothing_is_written_and_the_failure_reaches_staff()
+    {
+        var failure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha timed out.");
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book()))
+        {
+            Copy = Copy(onLoan: true, damaged: false),
+            FindFailure = failure,
+        };
+
+        var thrown = await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(gateway, "30001", damaged: true));
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(["find"], gateway.Log);
+    }
+
+    [Fact]
+    public async Task Part_044_5_and_rule_3_when_the_return_fails_after_the_mark_it_is_not_retried()
+    {
+        var failure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha timed out.");
+        var gateway = new FakeReturnBookGateway(ReturnBookGatewayResult.Returned(ReturnRecords.Book()))
+        {
+            Copy = Copy(onLoan: true, damaged: false),
+            ReturnFailure = failure,
+        };
+
+        var thrown = await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(gateway, "30001", damaged: true));
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(["find", "mark 12 17", "return"], gateway.Log);
+    }
+
     [Theory]
     [InlineData(ReturnBookOutcome.NotOnLoan)]
     [InlineData(ReturnBookOutcome.Refused)]
