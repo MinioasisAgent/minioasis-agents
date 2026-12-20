@@ -132,6 +132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/patrons/{id}/loans/{itemId}/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a patron's loan of one book as lost
+         * @description Brief 039. Reads the patron, the patron's current loans, the copy's price, the title's holds, and the patron's LOST debits of this loan. Then it makes three writes to Koha, in this order, each sent one time and never repeated: a LOST debit of the loan's lostCharge (write A), the return of the copy (write B), and the copy's lost_status 1 (write C). Write A is skipped when the patron already has a LOST debit of this loan, so a repeat after a failure does not charge twice. Any answer to a write other than its success status stops the sequence and gives the masked failure of brief 001 (brief 039, part 5). The request has no body.
+         */
+        post: operations["markLoanLost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/patrons/{id}/renewals": {
         parameters: {
             query?: never;
@@ -1542,6 +1562,8 @@ export interface components {
             renewals: number;
             /** @description True when the copy counts as lost: its price is above 0, and the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above that price (brief 037, rule 4). Nothing is written to Koha. */
             lost: boolean;
+            /** @description What the patron owes when staff mark this loan lost (brief 039, part 3): the copy's price (Koha's replacement_price, brief 031, rule 1) times the server setting MINIOASIS_LOST_BOOK_PRICE_MULTIPLE, rounded to two decimals; null when the copy has no price. A late fine of the loan is owed on top of it. */
+            lostCharge: number | null;
         };
         /** @description A patron's current loans (brief 007, part 3). */
         PatronLoans: {
@@ -3138,6 +3160,112 @@ export interface operations {
                         status: 409;
                         /** @enum {unknown} */
                         code: "renewals.patron_expired" | "renewals.limit_reached" | "renewals.reserved" | "renewals.overdue" | "renewals.patron_blocked" | "renewals.patron_owes" | "renewals.too_soon" | "renewals.refused" | "patrons.terminated" | "patrons.owes_deposit";
+                    };
+                };
+            };
+            500: components["responses"]["ServerFailure"];
+            502: components["responses"]["ServerFailure"];
+            503: components["responses"]["ServerFailure"];
+        };
+    };
+    markLoanLost: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every request, on every method (brief 002). Without it, or with another value, a request that carries a valid token for the configured email gets 403 request_refused. It also makes Cloudflare Access answer an ended sign-in with 401 instead of a redirect (FE-004). */
+                "X-Requested-With": components["parameters"]["RequestedWith"];
+            };
+            path: {
+                /**
+                 * @description The Koha patron number, valid by the same rule as getPatron's id. Otherwise the answer is 400 with the code patrons.invalid_identifier, without a call to Koha.
+                 * @example 42
+                 */
+                id: string;
+                /**
+                 * @description The Koha item number of the loan (Loan.itemId), valid under the rule for getItem's id. Otherwise the answer is 400 with the code lost.invalid_identifier, without a call to Koha.
+                 * @example 232
+                 */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The patron owes the loan's lostCharge as a LOST debit, the loan has ended, and the copy is lost in Koha. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, checked without a call to Koha. patrons.invalid_identifier: the id is not a valid Koha patron number. lost.invalid_identifier: the itemId is not a valid Koha item number. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "title": "Invalid item identifier",
+                     *       "detail": "The item identifier must be a valid positive identifier.",
+                     *       "code": "lost.invalid_identifier",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 400;
+                        /** @enum {unknown} */
+                        code: "patrons.invalid_identifier" | "lost.invalid_identifier";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description patrons.not_found: Koha has no patron with this number. lost.not_on_loan: the patron has no current loan of this item (brief 039, rule 2). Nothing is written. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Not on loan",
+                     *       "detail": "This book is not on loan to this patron.",
+                     *       "code": "lost.not_on_loan",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "patrons.not_found" | "lost.not_on_loan";
+                    };
+                };
+            };
+            /** @description Nothing is written. lost.no_price: the copy has no price above 0 (brief 039, rule 3). lost.reserved: the title has a reservation that waits for a copy, a hold whose status is null and that is not suspended (brief 039, rule 4); its detail is "Another patron is waiting for a copy of this title, so this book cannot be marked lost now. Tell the maintainer." */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 409,
+                     *       "title": "No price",
+                     *       "detail": "This copy has no price. Add its price on the title's page first.",
+                     *       "code": "lost.no_price",
+                     *       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {unknown} */
+                        code: "lost.no_price" | "lost.reserved";
                     };
                 };
             };
