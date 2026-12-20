@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-19
 
 # 018 — A patron's portrait
 
@@ -38,7 +38,7 @@ Staff can give a patron an optional portrait when they add the patron, and add, 
 | Situation | Status | Code | Title and detail |
 | --- | --- | --- | --- |
 | `{id}` is not valid (rule 1). | 400 | `portraits.invalid_identifier` | "Invalid patron identifier" and "The patron identifier must be a valid positive identifier." |
-| The PUT body does not hold exactly the parts `standard` and `thumbnail`. | 400 | `portraits.invalid_request` | "Invalid request" and "The request must hold the parts standard and thumbnail." |
+| The PUT body does not hold exactly the parts `standard` and `thumbnail`. | 400 | `invalid_request` | "Invalid request" and "The request is not in the form that Minioasis expects." |
 | A part breaks rule 2. | 400 | `portraits.invalid_photo` | "Invalid photo" and "The photo must be a WebP image: at most 100 KB for standard and 10 KB for thumbnail." |
 | GET: the patron has no portrait of this size. | 404 | `portraits.not_found` | "No portrait" and "Patron {id} has no portrait." |
 | The storage fails, as brief 012 lists. | 500 or 503 | `internal_error` | Masked (brief 001). |

@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-15
+- **Last Updated:** 2026-12-19
 
 # Koha configuration
 
@@ -58,6 +58,8 @@ All rows are in Administration, Circulation and fine rules.
 | The default rule (all libraries, all patron categories, all item types) | It exists, with "Current checkouts allowed", a loan period in days, "Holds allowed (total)" 5, "Holds per record (count)" 1, and "Holds pickup period (day)" empty | Koha applies it to a patron type whose limits show "Not set" in Minioasis. Without "Current checkouts allowed" or "Holds allowed (total)", a patron of such a type cannot borrow or reserve. Its fine grace period, hard due date, and "No renewal before" apply to every type, because Minioasis does not set them. Its overdue fines cap is empty, because with a cap below a copy's price the copy would never count as lost. | Briefs 004, 022, 023, 037 |
 | "Cap fine at replacement price" in the default rule | Ticked | Koha then charges a late book's fine up to the copy's price and no more, and Minioasis counts the copy as lost when the fine reaches the price (brief 037, rule 4). Minioasis does not set this rule for a patron type, so the default rule applies to every type. | Briefs 031, 037 |
 | System preference `useDefaultReplacementCost` | Don't use | With it on, Koha caps the fine of a copy without a price at its item type's default cost, and the copy would then never count as lost in Minioasis, which knows only the copy's own price. | Brief 031 |
+| "Default lost item fee refund on return policy" | "Refund lost item charge (only if unpaid)" | When staff mark a lost book found, Koha removes what the patron still owes for it and keeps any money already paid. Koha's default, "Refund lost item charge", would turn money already paid into credit, which stops staff from taking payments in Minioasis (brief 022, step 13). | Brief 039 |
+| System preference `NoRefundOnLostReturnedItemsAge` | Empty | With a number of days, Koha keeps the whole charge of a book that turns up after that many days, and an unpaid charge would stay owed. | Brief 039 |
 | System preference `useDaysMode` | Use the calendar to push the due date to the next open day (`Datedue`) | The maintainer decided on 2026-12-15 that a due date never falls on a closed day, at check-out and at renewal. The value "Use the calendar to skip days the library is closed" (`Calendar`) would instead make every loan longer by each closed day inside it. | Briefs 007, 021 |
 | The fine amount of each patron type | Never changed once set | Koha charges the rate that applies on the day of the return, so a change would alter the fine of every book on loan. Minioasis therefore locks it. | Brief 028 |
 
@@ -66,6 +68,8 @@ All rows are in Administration, Circulation and fine rules.
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
 | System preference `HoldsAutoFill` | Do | When a returned book is reserved, Koha sets it aside for the patron who reserved it in the same return, and Minioasis tells staff whom it is for. With the preference off, the reservation stays pending. | Briefs 008, 023 |
+| System preference `AllowHoldsOnDamagedItems` | Allow | A reserved copy that staff mark damaged at its return is still set aside for the patron who reserved it, and staff see both facts in one panel. With the preference off, Koha ignores a damaged copy for reservations, and the reservation stays pending without a word to staff. Koha's default is Allow. | Brief 044 |
+| System preference `itemBarcodeInputFilter` | Empty | A return with "Damaged" ticked first finds the copy by its barcode exactly as typed, while Koha's return applies this filter. With a filter, the two could find different copies, or none. | Brief 044 |
 | System preference `finesMode` | Calculate and charge | Koha charges overdue fines, at night and at the return, only in this mode. With it off, no overdue fine is charged, and a type's fine per day has no effect. | Briefs 022, 037 |
 | System preference `RenewAccruingItemWhenPaid` | Don't renew | With it on, Koha renews a late book as soon as a payment settles its growing fine, which brief 021, rule 4, forbids. | Brief 037 |
 | System preference `CalculateFinesOnReturn` | Do | At the return, Koha adds the fine of the return day to the fine that the nightly job has built up. | Briefs 022, 037 |
@@ -96,7 +100,7 @@ All rows are in Administration, Circulation and fine rules.
 
 | What is needed | Value | Why | Needed by |
 | --- | --- | --- | --- |
-| System preferences `CataloguingLog`, `IssueLog`, `ReturnLog`, and `RenewalLog` | Log | Koha writes a row of its log for each change of a title or copy, each loan, each return, and each renewal. The page "History" shows these rows. On the test Koha, `RenewalLog` is off. | Brief 034 |
+| System preferences `CataloguingLog`, `IssueLog`, `ReturnLog`, and `RenewalLog` | Log | Koha writes a row of its log for each change of a title or copy, each loan, each return, and each renewal. The page "History" shows these rows. | Brief 034 |
 
 ## Koha's server
 

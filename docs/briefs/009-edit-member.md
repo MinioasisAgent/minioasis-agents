@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-19
 
 # 009 — Edit member
 
@@ -42,7 +42,7 @@ The body is the `NewMember` schema of `addMember`. The `id` is the Koha patron n
 3. `GET /patrons/{patron_id}` (read)
 4. `PUT /patrons/{patron_id}` (`updatePatron`, write; the coder adds it to `contracts/patrons.openapi.json` under `EX-002`)
 
-**Logging:** as brief 003. No field of the request or record is logged. The operation name is `members.update`.
+**Logging:** as brief 003. No field of the request or record is logged. The log line of a failure names the route of the request, as brief 001, behavior 22, says.
 
 **Rules the backend enforces:**
 
