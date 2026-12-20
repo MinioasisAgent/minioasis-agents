@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-19
 
 # 003 — Add member
 
@@ -79,7 +79,7 @@ The requests, the response fields, and their types are written only in the contr
 
 | Field | Valid when | Public code when not |
 | --- | --- | --- |
-| The body | The content type is `application/json`, and the body is a JSON object. | `members.invalid_request` |
+| The body | The content type is `application/json`, and the body is a JSON object. | `invalid_request` |
 | First name | 1 to 255 characters | `members.invalid_first_name` |
 | Last name | 1 to 255 characters | `members.invalid_last_name` |
 | Chinese name | absent, or 1 to 255 characters | `members.invalid_chinese_name` |
@@ -94,7 +94,7 @@ The requests, the response fields, and their types are written only in the contr
 | Address: the two lines, the city, the state, the postcode, and the country | each absent, or 1 to 255 characters; the postcode 1 to 32 characters | `members.invalid_address` |
 | Note | absent, or 1 to 1000 characters, none of which is `<` or `>` | `members.invalid_note` |
 
-A field with the wrong JSON type, and a required field that is missing or `null`, is not valid. A property of the body that the contract does not name makes the request invalid: the backend answers 400 `invalid_request`.
+A required field that is missing or `null` is not valid, and gets the code of its row. A field with the wrong JSON type, such as a number as the first name, gets 400 `invalid_request`. A property of the body that the contract does not name makes the request invalid: the backend answers 400 `invalid_request`.
 
 Only when every field has passed these checks does Minioasis call Koha. It reads the member types, and answers `members.invalid_member_type` when no entry has exactly that code. It then reads the groups, and answers `members.invalid_group` when no entry has exactly that code. Both comparisons are exact and distinguish letter case. Then it creates the patron. When the patron was created and the fee of the member type is more than 0, it records the payment of the fee, as "The payment of the enrolment fee" below describes. Each of the four calls to Koha has its own deadline of 10 seconds (brief 001), so an add can take about 40 seconds.
 
@@ -102,7 +102,7 @@ Only when every field has passed these checks does Minioasis call Koha. It reads
 
 | Situation | HTTP status | Public code | Title / detail shown to staff |
 | --- | --- | --- | --- |
-| The content type is not `application/json`, or the body is not a JSON object | 400 | `members.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The content type is not `application/json`, or the body is not a JSON object | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | First name | 400 | `members.invalid_first_name` | "Invalid first name" / "The first name must have from 1 to 255 characters." |
 | Last name | 400 | `members.invalid_last_name` | "Invalid last name" / "The last name must have from 1 to 255 characters." |
 | Chinese name | 400 | `members.invalid_chinese_name` | "Invalid Chinese name" / "The Chinese name must have at most 255 characters." |
@@ -125,9 +125,9 @@ Only when every field has passed these checks does Minioasis call Koha. It reads
 
 The answers of brief 002 (401, the two 403 answers, and its 503) and the 404 and 405 of brief 001 apply to the four routes unchanged. The two list routes have only the three masked failures of their own.
 
-**The 409 is a new error category.** `ER-004` has no status for a request that is valid and cannot be carried out in the record's present state. This pull request adds the row "Conflict: the request is valid and cannot be carried out in the present state of the records", with the status 409, to `ER-004` in `docs/best-practices/errors.md`.
+**The 409 is a new error category.** `ER-004` has no status for a request that is valid and cannot be carried out in the record's present state. This pull request adds the row "Conflict: the request is valid and cannot be carried out in the present state of the records", with the status 409, to `ER-004`.
 
-**Internal codes, logged only:** the three `koha.*` codes and `system.unexpected` of brief 001. The operation names in the log are `members.add`, `members.get`, `members.list_types`, and `members.list_groups`.
+**Internal codes, logged only:** the three `koha.*` codes and `system.unexpected` of brief 001. The log line of a failure names the route of the request, as brief 001, behavior 22, says.
 
 **How Koha's answers are translated** (`ER-010`), for `POST /patrons`:
 
@@ -199,7 +199,7 @@ The body of the create holds these fields and no other. Minioasis sends no `card
 - **Who may call it:** only the staff member of brief 002. Nothing is added.
 - **Koha's service account** is a superlibrarian, the maintainer's decision (part 4). It therefore has the permissions that these operations need: `borrowers: edit_borrowers` for the create, `updatecharges: remaining_permissions` for the payment, `borrowers: list_borrowers` or `edit_borrowers` for the read, and `catalogue` for the lists. Minioasis itself calls only the operations that briefs list. The consequence of a superlibrarian account is that leaked Koha credentials give full control of Koha, where four permissions would have been enough for this brief. The credentials therefore need the care that brief 001 describes all the more.
 - **Patron data returned:** `addMember` returns the new member's Koha number, card number, and names. `getMember` returns one member's whole record, including the IC, the mobile number, the email, the address, and the note. This is the first route that returns such data, and it returns it only for the Koha number that staff ask for. No route lists or searches members.
-- **Logging.** No log line holds any field of an add request or of a member's record: no name, IC, card number, mobile number, email, address, note, or date. No log line holds the text of Koha's `error` property, because Koha's message about an attribute that is not unique can repeat the IC. A log line may hold the trace identifier, the operation name, Koha's status, Koha's `error_code`, the name of the field that was not valid, and the patron's Koha number.
+- **Logging.** No log line holds any field of an add request or of a member's record: no name, IC, card number, mobile number, email, address, note, or date. No log line holds the text of Koha's `error` property, because Koha's message about an attribute that is not unique can repeat the IC. A log line may hold the trace identifier, the route, Koha's status, Koha's `error_code`, the name of the field that was not valid, and the patron's Koha number.
 
 ## 4. Decisions
 
@@ -256,8 +256,8 @@ The body of the create holds these fields and no other. Minioasis sends no `card
 | The card number in the API is Koha's value, and the frontend adds the zeros. | The backend pads it. | The maintainer: the zeros are only presentation. Showing a value is the frontend's own logic (`FE-006`). |
 | Minioasis sends no `x-koha-override`. Koha's own preferences decide whether a welcome email is sent. | Always suppress the welcome email. | Koha's source, `add`: the email is sent only when the preference `AutoEmailNewUser` is on and the patron has an email address. That is the maintainer's setting in Koha, and Minioasis has no reason to override it. |
 | The create request is sent one time. It is never sent again, not after a 401 and not after a timeout. After a 401 on it, the cached token is discarded, so that the next request gets a new one. | Retry after a 401, as for a GET. Or keep the token after a 401 on a write, as the code does today. | `EX-010`. Today `KohaBearerHandler` discards the token only after a 401 on a GET, so a token that Koha has revoked would fail every create until a GET happened. |
-| The two list requests are sent without a request body, and their focused contracts leave the body out. This pull request amends `EX-002` to allow that for a GET operation. | An exception to `EX-002` for each contract. Or send the body `{}`, as the official contract allows. | 118 of the 193 GET operations of the official contract carry such a body, so an exception would be needed again and again, and `docs/best-practices/README.md` says to change the rule then. RFC 9110, section 9.3.1: content in a GET request has no defined meaning, and a proxy may reject the request. Test Koha, 26.11, 2026-12-04: both lists answered 200 without a body, and 400 with the body `null`, which the generated client would send. |
-| A request whose content type is not `application/json` is answered 400 `members.invalid_request`. | 415. | The contract then needs no further status, and staff never see this failure, because the frontend always sends JSON. |
+| The two list requests are sent without a request body, and their focused contracts leave the body out. This pull request amends `EX-002` to allow that for a GET operation. | An exception to `EX-002` for each contract. Or send the body `{}`, as the official contract allows. | 118 of the 193 GET operations of the official contract carry such a body, so an exception would be needed again and again, and the rulebook says to change the rule then. RFC 9110, section 9.3.1: content in a GET request has no defined meaning, and a proxy may reject the request. Test Koha, 26.11, 2026-12-04: both lists answered 200 without a body, and 400 with the body `null`, which the generated client would send. |
+| A request whose content type is not `application/json` is answered 400 `invalid_request`. | 415. | The contract then needs no further status, and staff never see this failure, because the frontend always sends JSON. |
 | The two lists are read with `_per_page=-1`, which returns every entry. | Koha's default page of 20. | A library with more than 20 groups would lose some without a sign. Test Koha, 26.11, 2026-12-04: both requests answered 200 with `_per_page=-1`. |
 | The routes, the public codes, and the text of part 3. "Member" is the word in the API and on the screen, and "patron" is Koha's word. | None. | The wording is the agent's, for the maintainer to accept with this brief (`ER-003`). |
 
@@ -293,7 +293,7 @@ None.
 1. A valid request with every field, for a member type whose fee is 0, returns 201 with the new member's Koha number, card number, first name, and last name, the enrolment fee 0, and the state `none`. Koha then holds a patron with each field as the mapping of part 3 says, and a card number that Koha generated. `[K]`
 2. A valid request without the optional fields returns 201, and the request to Koha holds none of `other_name`, `email`, `address`, `address2`, `city`, `state`, `postal_code`, `country`, and `staff_notes`.
 3. The request to Koha always has the header `x-confirm-not-duplicate: 1`, the `library_id` of the setting, a `userid` of `mo-` and 32 hexadecimal digits that differs between two requests, and no `x-koha-override`. Its body holds no field other than those of the mapping of part 3: the test names `cardnumber`, `autorenew_checkouts`, and `check_previous_checkout`.
-4. Each invalid field returns 400 with the code of its row in part 3, and Koha is not called. The test names, for each required text field: missing, `null`, a number, an empty string, three spaces, and one character more than the maximum. For each optional field, each part of the address included: a number, and one character more than the maximum; an optional field that is missing, `null`, or three spaces is absent, not invalid. For the dates: `2026-02-30`, `04/12/2026`, and an Expiry Date equal to Date Enrolled. For the gender: `M` and `other`. For the IC: `900101-01-123!` and 33 letters. For the email: `a`, `@a`, `a@`, `a@b@c`, and `a b@c`. For the IC also: a non-breaking space inside it. For the note: `5 > 3` and `a<b`. For the postcode: 33 characters. An unknown property `foo` in a valid body returns 400 `invalid_request`. For the body: no body, `[]`, text that is not JSON, and the content type `text/plain`.
+4. Each invalid field returns 400 with the code of its row in part 3, and Koha is not called. The test names, for each required text field: missing, `null`, an empty string, three spaces, and one character more than the maximum. For each optional field, each part of the address included: one character more than the maximum; an optional field that is missing, `null`, or three spaces is absent, not invalid. For the dates: `2026-02-30`, `04/12/2026`, and an Expiry Date equal to Date Enrolled. For the gender: `M` and `other`. For the IC: `900101-01-123!` and 33 letters. For the email: `a`, `@a`, `a@`, `a@b@c`, and `a b@c`. For the IC also: a non-breaking space inside it. For the note: `5 > 3` and `a<b`. For the postcode: 33 characters. A number in a text field, an unknown property `foo` in a valid body, no body, `[]`, text that is not JSON, and the content type `text/plain` each return 400 `invalid_request`.
 5. When two fields are not valid, the answer names the one that is earlier in the table of part 3. An unknown member type together with the gender `x` returns `members.invalid_gender`, and Koha is not called.
 6. White space around each text field is removed before the field is checked and sent: the first name `"  Mei Ling  "` is sent to Koha as `Mei Ling`, and a member type with a space on each side is found in Koha's list. The gender `" male "` and the date `" 2026-12-04"` return 400. The IC `900101-01-1234` and the IC `s 1234567 a` are sent to Koha as `900101011234` and `S1234567A`.
 7. A member type that is not in Koha's list returns 400 `members.invalid_member_type`, and the groups are not read. A group that is not in Koha's list returns 400 `members.invalid_group`. A code that differs from Koha's only in letter case is not in the list. In every case `POST /patrons` is not sent.
@@ -312,8 +312,8 @@ None.
 **Configuration, errors, and logging**
 
 16. The backend refuses to start when `MINIOASIS_KOHA_LIBRARY_ID` is missing, empty, or longer than 10 characters.
-17. The category "Conflict" gives 409, in the shape of brief 001, behavior 19. The backend refuses to start when a definition of this category has no message (`ER-011`).
-18. No log line holds a value of any request field, a value of a member's record other than the Koha number, or the text of Koha's `error` property, on the success paths of behaviors 1, 21, and 25 and on each failure path of behaviors 4, 8, 9, 24, and 27. The log line of a failure holds the operation name of part 3.
+17. The category "Conflict" gives 409, in the shape of brief 001, behavior 19. The test of `ER-011` fails in CI when a definition of this category has no message.
+18. No log line holds a value of any request field, a value of a member's record other than the Koha number, or the text of Koha's `error` property, on the success paths of behaviors 1, 21, and 25 and on each failure path of behaviors 4, 8, 9, 24, and 27. The log line of a failure holds the route of the request.
 
 **The lists, continued**
 
@@ -335,7 +335,7 @@ None.
 
 ## 7. How it will be built
 
-Three layers, as `docs/best-practices/architecture.md` describes, in a new feature folder `Members` in each project. Application holds the four use cases, the field rules, the gateway interfaces, the result and outcome types, the error definitions, and the new category. Api holds the four endpoints, the 409 row in the one mapper, and the new messages in `errors.en.json`. Koha holds the three focused contracts, their generated clients, the adapters that translate Koha's answers, and the new setting with its startup check.
+Three layers, as `AR-001` describes, in a new feature folder `Members` in each project. Application holds the four use cases, the field rules, the gateway interfaces, the result and outcome types, the error definitions, and the new category. Api holds the four endpoints, the 409 row in the one mapper, and the new messages in `errors.en.json`. Koha holds the three focused contracts, their generated clients, the adapters that translate Koha's answers, and the new setting with its startup check.
 
 `KohaBearerHandler` changes as behavior 11 says.
 
@@ -346,7 +346,7 @@ Six points need handwritten code beside the generated clients. A spike with NSwa
 - **The answers that hold a patron.** The generated create method returns an untyped object, and the test Koha's answer holds `"self_renewal_available": 0` where Koha's contract says boolean, so a read into the generated type fails. The adapters read only the fields that part 3 names from the answer of the create and of the read.
 - **The header `x-koha-embed`.** `backend/nswag.json` excludes it, because NSwag 14.7.1 generates code for it that does not compile. The adapter adds the header to the read request itself.
 - **The answer of the payment.** The adapter reads only the status of Koha's answer to the payment request, and no property of its body, so that a property whose type differs from Koha's contract cannot turn a recorded payment into one that is not confirmed. If the generated client cannot be used in that way, the coder stops and reports, as `docs/process.md`, section 6, says.
-- **The order of the checks.** Api reports a field with the wrong JSON type to Application as a field that is not valid, so that Application alone applies the order of part 3 (`CD-002`).
+- **The order of the checks.** Api refuses a field with the wrong JSON type itself, with `invalid_request`, before Application checks the fields in the order of part 3 (`ER-004`).
 
 | Component and project | Package | Version (backend only) | Why |
 | --- | --- | --- | --- |

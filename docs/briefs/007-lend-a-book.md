@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-19
 
 # 007 — Lend a book
 
@@ -40,7 +40,7 @@ Staff lend a book by scanning its barcode on the member's page, and see there ev
 | --- | --- | --- | --- |
 | The member id is not a valid Koha patron number. | 400 | `members.invalid_identifier` | As in brief 003. |
 | Koha has no patron with that number. | 404 | `members.not_found` | As in brief 003. |
-| The body is not a JSON object with a string `barcode`, or the content type is not `application/json`. | 400 | `loans.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The body is not a JSON object with a string `barcode`, or the content type is not `application/json`. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | The trimmed barcode is empty or longer than 32 characters. | 400 | `loans.invalid_barcode` | "Invalid barcode" / "Scan or type a barcode of 1 to 32 characters." |
 | No item has the barcode. | 404 | `loans.item_not_found` | "Book not found" / "No book has the barcode {barcode}." |
 | The book is already on loan to this member. | 409 | `loans.already_on_loan` | "Already on loan" / "This book is already on loan to this member." |

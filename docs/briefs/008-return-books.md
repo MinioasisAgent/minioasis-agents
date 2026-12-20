@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-09
+- **Last Updated:** 2026-12-19
 
 # 008 — Return books
 
@@ -37,7 +37,7 @@ Card numbers and failures are shown as brief 003, part 2, steps 8 and 9, describ
 
 | Situation | Status | Code | Title / detail |
 | --- | --- | --- | --- |
-| The body is not a JSON object, or `barcode` is missing or is not a string. | 400 | `returns.invalid_request` | "Invalid request" / "The request must be a JSON object." |
+| The body is not a JSON object, or `barcode` is missing or is not a string. | 400 | `invalid_request` | "Invalid request" / "The request is not in the form that Minioasis expects." |
 | After trimming, the barcode is empty or longer than 32 characters. | 400 | `returns.invalid_barcode` | "Invalid barcode" / "The barcode must have from 1 to 32 characters." |
 | No item has this barcode. | 404 | `returns.book_not_found` | "Book not found" / "No book has the barcode {barcode}." |
 | The book is not on loan. | 409 | `returns.not_on_loan` | "Not on loan" / "The book with barcode {barcode} is not on loan." |
