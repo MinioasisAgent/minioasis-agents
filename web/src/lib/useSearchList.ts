@@ -16,6 +16,7 @@ import {
 } from "./searchList";
 import {
   emptySearchQuery,
+  typedSearchQuery,
   type SearchQuery,
   type SearchQueryEvent,
 } from "./searchQuery";
@@ -38,16 +39,22 @@ import { useWindowPageSize } from "./useWindowPageSize";
  * - `tryAgain` repeats the last request.
  * - Back to the history entry `entry` shows the remembered field or form,
  *   page, and rows again without a request.
+ * - A list opened with the navigation state `navigationState` that hands it
+ *   a text (`ListMemory.handOver`) starts with that text in the field and
+ *   its list, as if staff had typed it (brief 043, part 2, step 2).
  *
  * `load` and `memory` must be the same on every render.
  */
 export function useSearchList<List extends Search>({
   entry,
+  navigationState,
   memory,
   rowHeight,
   load,
 }: {
   entry: string;
+  /** The history entry's navigation state, for a list that another page can open with a text. */
+  navigationState?: unknown;
   memory: ListMemory<List>;
   rowHeight: number;
   load: (search: Search, signal: AbortSignal) => Promise<SearchListView<List>>;
@@ -63,7 +70,13 @@ export function useSearchList<List extends Search>({
   listArea: RefObject<HTMLDivElement | null>;
 } {
   const [initial] = useState(() => memory.recall(entry));
-  const [query, change] = useSearchQuery(initial?.query ?? emptySearchQuery);
+  const [handedText] = useState(() => memory.handedOver(navigationState));
+  const [query, change] = useSearchQuery(
+    initial?.query ??
+      (handedText === undefined
+        ? emptySearchQuery
+        : typedSearchQuery(handedText)),
+  );
   const [pageSize, setPageSize] = useState(initial?.list?.pageSize);
   // Each "Try again" has its own number, which repeats the last request.
   const [attempt, setAttempt] = useState(0);

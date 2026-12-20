@@ -104,15 +104,43 @@ export interface ListMemory<List> {
   remember: (remembered: RememberedList<List>) => void;
   /** The list to show again on the history entry `entry`, if the page showed one there. */
   recall: (entry: string) => RememberedList<List> | undefined;
+  /**
+   * Keeps a text that another page hands to the list, such as "Find a
+   * patron" on the home page (brief 043, part 2, step 2), and returns the
+   * navigation state to open the list with. The state holds only a number,
+   * so that the text stays out of the address, the browser's history, and
+   * its storage, as a text typed in the list does.
+   */
+  handOver: (text: string) => ListHandOver;
+  /** The text handed over with the navigation state `state`, if it is the last text handed over. */
+  handedOver: (state: unknown) => string | undefined;
+}
+
+/** The navigation state that opens a list with a text handed over. */
+export interface ListHandOver {
+  listHandOver: number;
 }
 
 /** A memory for the last list of one page. */
 export function listMemory<List>(): ListMemory<List> {
   let remembered: RememberedList<List> | undefined;
+  let handed: { number: number; text: string } | undefined;
   return {
     remember: (list) => {
       remembered = list;
     },
     recall: (entry) => (remembered?.entry === entry ? remembered : undefined),
+    handOver: (text) => {
+      handed = { number: (handed?.number ?? 0) + 1, text };
+      return { listHandOver: handed.number };
+    },
+    handedOver: (state) =>
+      handed !== undefined &&
+      typeof state === "object" &&
+      state !== null &&
+      "listHandOver" in state &&
+      state.listHandOver === handed.number
+        ? handed.text
+        : undefined,
   };
 }

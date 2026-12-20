@@ -18,6 +18,13 @@ import type {
 export const mayHaveBeenReturnedSentence =
   "The book may have been returned. Look for it in Recent returns. If it is not there, scan it again.";
 
+/**
+ * The sentence after a server failure on the home page, whose card has no
+ * list of recent returns (brief 043, part 2, step 2).
+ */
+export const mayHaveBeenReturnedHomeSentence =
+  "The book may have been returned. Look for it in Recent returns on the page Return books. If it is not there, scan it again.";
+
 /** The sentence after a failure when Damaged was ticked (brief 044, part 2, step 6). */
 export const mayHaveBeenReturnedDamagedSentence =
   "The book may have been returned and marked damaged. Look for it in Recent returns. If it is not there, tick Damaged and scan it again.";
@@ -204,10 +211,15 @@ export type ReturnView =
   | { kind: "refused"; failure: Failure }
   | { kind: "failed"; failure: Failure; sentence: string };
 
-/** `damaged` is whether Damaged was ticked when the return was sent (brief 044, part 2, step 6). */
+/**
+ * `damaged` is whether Damaged was ticked when the return was sent (brief
+ * 044, part 2, step 6). `failedSentence`, when given, replaces the sentence
+ * after a server failure, as the home page does (brief 043, part 2, step 2).
+ */
 export function returnView(
   outcome: Outcome<BookReturn>,
   damaged: boolean,
+  failedSentence?: string,
 ): ReturnView {
   if (outcome.ok) {
     return { kind: "returned", bookReturn: outcome.data };
@@ -217,9 +229,11 @@ export function returnView(
     ? {
         kind: "failed",
         failure,
-        sentence: damaged
-          ? mayHaveBeenReturnedDamagedSentence
-          : mayHaveBeenReturnedSentence,
+        sentence:
+          failedSentence ??
+          (damaged
+            ? mayHaveBeenReturnedDamagedSentence
+            : mayHaveBeenReturnedSentence),
       }
     : { kind: "refused", failure };
 }
@@ -245,9 +259,11 @@ export type Press =
 /**
  * Sends returns one at a time. The decision is made at once, at the press, so
  * that a second Enter before the answer arrives sends nothing (step 4).
+ * `failedSentence` is passed to `returnView`.
  */
 export function createReturnSender(
   send: (barcode: string, damaged: boolean) => Promise<Outcome<BookReturn>>,
+  failedSentence?: string,
 ): (barcode: string, damaged: boolean) => Press {
   let running = false;
   return (barcode, damaged) => {
@@ -261,7 +277,7 @@ export function createReturnSender(
     // settle() turns every failure into an outcome, so the answer always arrives.
     const answer = send(barcode, damaged).then((outcome) => {
       running = false;
-      return returnView(outcome, damaged);
+      return returnView(outcome, damaged, failedSentence);
     });
     return { kind: "sent", answer };
   };
