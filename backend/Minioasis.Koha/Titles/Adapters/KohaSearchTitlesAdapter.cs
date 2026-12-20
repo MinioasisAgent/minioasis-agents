@@ -15,7 +15,7 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; brief 041; ER-010).
+/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; brief 041; brief 048, rule 5; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, because Koha's contract gives the answer 200 of
@@ -51,9 +51,11 @@ internal sealed class KohaSearchTitlesAdapter(
             return await ReadAsync(query: null, page, cancellationToken);
         }
 
-        // Brief 010, part 3, rule 1, and brief 041, rule 1: every word must be contained in the title, the author, the
-        // ISBN, or the barcode of one of the title's copies, and each word may be found in a different one of them. The
-        // ISBN is compared with the word without its hyphens, and the barcode with the word as typed.
+        // Brief 010, part 3, rule 1, brief 041, rule 1, and brief 048, rule 5: every word must be contained in the title,
+        // the author, the ISBN, the ISSN, or the barcode of one of the title's copies, and each word may be found in a
+        // different one of them. The ISBN is compared with the word without its hyphens, the ISSN with the word in the
+        // stored form when it is a whole ISSN, and the barcode with the word as typed. Koha compares the ISSN without
+        // regard to letter case (test Koha, 26.11, 2026-12-20).
         var words = new JsonArray();
         foreach (var word in search.Words)
         {
@@ -64,6 +66,7 @@ internal sealed class KohaSearchTitlesAdapter(
                     new JsonObject { ["title"] = KohaQuery.Contains(word.Text) },
                     new JsonObject { ["author"] = KohaQuery.Contains(word.Text) },
                     new JsonObject { ["isbn"] = KohaQuery.Contains(word.IsbnText) },
+                    new JsonObject { ["issn"] = KohaQuery.Contains(word.IssnText) },
                     new JsonObject { ["items.external_id"] = KohaQuery.Contains(word.Text) },
                 },
             });
@@ -201,6 +204,7 @@ internal sealed class KohaSearchTitlesAdapter(
         TitleTextField.Title => "title",
         TitleTextField.Author => "author",
         TitleTextField.Isbn => "isbn",
+        TitleTextField.Issn => "issn",
         TitleTextField.CopyBarcode => "items.external_id",
         TitleTextField.CopyShelfMark => "items.callnumber",
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, "A field without a column."),

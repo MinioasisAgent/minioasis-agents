@@ -165,6 +165,7 @@ public sealed class NewTitleTests
             Title = Long,
             Isbn = "123",
             NoIsbn = false,
+            Issn = "1234",
             ClassMark = "85",
             Author = Long,
             PublisherId = "not a number",
@@ -181,6 +182,7 @@ public sealed class NewTitleTests
             (TitleErrorDefinitions.InvalidMaterialType, request => request with { MaterialTypeId = "BK" }),
             (TitleErrorDefinitions.InvalidIsbn, request => request with { Isbn = null }),
             (TitleErrorDefinitions.IsbnRequired, request => request with { NoIsbn = true }),
+            (TitleErrorDefinitions.InvalidIssn, request => request with { Issn = null }),
             (TitleErrorDefinitions.InvalidClassMark, request => request with { ClassMark = null }),
             (TitleErrorDefinitions.InvalidAuthor, request => request with { Author = null }),
             (TitleErrorDefinitions.InvalidSubject, request => request with { Subject = null }),
@@ -234,6 +236,69 @@ public sealed class NewTitleTests
         {
             Isbn = isbn,
             NoIsbn = false,
+        }));
+    }
+
+    [Theory]
+    [InlineData("0376-4583", "0376-4583")]
+    [InlineData("03764583", "0376-4583")]
+    [InlineData(" 0376 4583 ", "0376-4583")]
+    [InlineData("0-3-7-6-4-5-8-3", "0376-4583")]
+    [InlineData("0376-458x", "0376-458X")]
+    [InlineData("0376458X", "0376-458X")]
+    [InlineData("00000000", "0000-0000")]
+    [InlineData("0376-4584", "0376-4584")]
+    public void Rule_048_1_stores_the_issn_as_four_characters_a_hyphen_and_four_and_does_not_test_the_check_digit(string issn, string stored)
+    {
+        Assert.Equal(stored, Valid(TitleRequests.Minimal with
+        {
+            Issn = issn
+        }).Issn);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t ")]
+    public void Rule_048_1_an_issn_that_is_missing_null_or_empty_after_trimming_is_none(string? issn)
+    {
+        Assert.Null(Valid(TitleRequests.Minimal with
+        {
+            Issn = issn
+        }).Issn);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Rule_048_1_the_issn_does_not_depend_on_the_no_isbn_mark(bool noIsbn)
+    {
+        var title = Valid(TitleRequests.Minimal with
+        {
+            Isbn = "9789570812345",
+            NoIsbn = noIsbn,
+            Issn = "0376-4583",
+        });
+
+        Assert.Equal("0376-4583", title.Issn);
+    }
+
+    [Theory]
+    [InlineData("0376458")]
+    [InlineData("037645831")]
+    [InlineData("0376-458Y")]
+    [InlineData("X376-4583")]
+    [InlineData("037x-4583")]
+    [InlineData("0376.4583")]
+    [InlineData("0376\t4583")]
+    [InlineData("0376-458١")]
+    [InlineData("9789570812345")]
+    [InlineData("--")]
+    public void Rule_048_1_refuses_any_other_issn(string issn)
+    {
+        Assert.Same(TitleErrorDefinitions.InvalidIssn, ErrorOf(TitleRequests.Minimal with
+        {
+            Issn = issn
         }));
     }
 

@@ -4,7 +4,7 @@ namespace Minioasis.Application.Titles.Errors;
 
 /// <summary>
 /// The errors of the title capability that a client can act on (brief 010, part 3; brief 013, part 3; brief 014, part 3;
-/// brief 026, part 3; brief 031, part 3; brief 032, part 3).
+/// brief 026, part 3; brief 031, part 3; brief 032, part 3; brief 048, part 3).
 /// </summary>
 public static class TitleErrorDefinitions
 {
@@ -30,6 +30,10 @@ public static class TitleErrorDefinitions
 
     public static readonly ApplicationErrorDefinition InvalidIsbn =
         new("titles.invalid_isbn", ApplicationErrorCategory.Validation);
+
+    /// <summary>An ISSN that breaks brief 048, rule 1.</summary>
+    public static readonly ApplicationErrorDefinition InvalidIssn =
+        new("titles.invalid_issn", ApplicationErrorCategory.Validation);
 
     public static readonly ApplicationErrorDefinition InvalidClassMark =
         new("titles.invalid_class_mark", ApplicationErrorCategory.Validation);

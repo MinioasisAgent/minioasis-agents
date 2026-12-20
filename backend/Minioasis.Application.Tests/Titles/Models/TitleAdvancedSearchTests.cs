@@ -18,6 +18,7 @@ public sealed class TitleAdvancedSearchTests
             Title = " little  Prince ",
             Author = "Saint",
             Isbn = "978-0 15601",
+            Issn = "0376-458x",
             Publisher = "Harcourt",
             Series = " Little  Poets ",
             Tag = "拼音",
@@ -35,6 +36,7 @@ public sealed class TitleAdvancedSearchTests
                 (TitleTextField.Title, "little|Prince"),
                 (TitleTextField.Author, "Saint"),
                 (TitleTextField.Isbn, "9780|15601"),
+                (TitleTextField.Issn, "0376-458X"),
                 (TitleTextField.CopyBarcode, "000123"),
                 (TitleTextField.CopyShelfMark, "823|SAI"),
             ],
@@ -76,6 +78,7 @@ public sealed class TitleAdvancedSearchTests
     [InlineData(nameof(TitleAdvancedSearchRequest.Title), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Author), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Isbn), false)]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Issn), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Publisher), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Series), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Tag), false)]
@@ -90,6 +93,16 @@ public sealed class TitleAdvancedSearchTests
 
         Assert.Equal(copy, search.HasCopyConditions);
         Assert.False(search.IsEmpty);
+    }
+
+    [Fact]
+    public void Rule_048_5_the_issn_box_writes_each_whole_issn_in_the_stored_form_and_keeps_any_other_word_as_typed()
+    {
+        var search = Create(new TitleAdvancedSearchRequest { Issn = " 03764583 0376-4583 0376458x 0376 4583- 037-64583-1 " });
+
+        Assert.Equal(
+            ["0376-4583", "0376-4583", "0376-458X", "0376", "4583-", "037-64583-1"],
+            Assert.Single(search.Texts).Words);
     }
 
     [Fact]
@@ -119,6 +132,7 @@ public sealed class TitleAdvancedSearchTests
     [Theory]
     [InlineData(nameof(TitleAdvancedSearchRequest.Title))]
     [InlineData(nameof(TitleAdvancedSearchRequest.Isbn))]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Issn))]
     [InlineData(nameof(TitleAdvancedSearchRequest.CopySource))]
     [InlineData(nameof(TitleAdvancedSearchRequest.Series))]
     [InlineData(nameof(TitleAdvancedSearchRequest.Tag))]

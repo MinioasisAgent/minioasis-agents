@@ -13,7 +13,7 @@ public sealed class TitleSearchTests
 
         Assert.False(search.MatchesEveryTitle);
         Assert.Equal(
-            [new("Little", "Little"), new("PRINCE", "PRINCE"), new TitleSearch.Word("978-0-15", "978015")],
+            [new("Little", "Little", "Little"), new("PRINCE", "PRINCE", "PRINCE"), new TitleSearch.Word("978-0-15", "978015", "978-0-15")],
             search.Words);
     }
 
@@ -22,7 +22,34 @@ public sealed class TitleSearchTests
     {
         Assert.True(TitleSearch.TryCreate("--", out var search));
 
-        Assert.Equal([new TitleSearch.Word("--", "")], search.Words);
+        Assert.Equal([new TitleSearch.Word("--", "", "--")], search.Words);
+    }
+
+    [Theory]
+    [InlineData("03764583", "0376-4583")]
+    [InlineData("0376-4583", "0376-4583")]
+    [InlineData("0376458x", "0376-458X")]
+    [InlineData("0376-458X", "0376-458X")]
+    [InlineData("-0376-45-83-", "0376-4583")]
+    public void Rule_048_5_a_whole_issn_is_compared_with_the_issn_in_the_stored_form(string word, string issnText)
+    {
+        Assert.True(TitleSearch.TryCreate(word, out var search));
+
+        Assert.Equal(new TitleSearch.Word(word, word.Replace("-", "", StringComparison.Ordinal), issnText), Assert.Single(search.Words));
+    }
+
+    [Theory]
+    [InlineData("0376")]
+    [InlineData("376-4583")]
+    [InlineData("037645831")]
+    [InlineData("0376458Y")]
+    [InlineData("X3764583")]
+    [InlineData("9780156012195")]
+    public void Rule_048_5_any_other_word_is_compared_with_the_issn_as_typed(string word)
+    {
+        Assert.True(TitleSearch.TryCreate(word, out var search));
+
+        Assert.Equal(word, Assert.Single(search.Words).IssnText);
     }
 
     [Theory]

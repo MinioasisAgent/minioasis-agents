@@ -62,7 +62,7 @@ public sealed class SearchTitleEndpointsTests
             body), body?.ToJsonString());
         Assert.Equal(["listMaterialTypes", "searchTitles", "searchTitles"], koha.Calls);
         var searches = koha.Searches.ToArray();
-        Assert.Equal([new("little", "little"), new TitleSearch.Word("978-0", "9780")], searches[0].Search.Words);
+        Assert.Equal([new("little", "little", "little"), new TitleSearch.Word("978-0", "9780", "978-0")], searches[0].Search.Words);
         Assert.Equal([(3, 2), (7, 1)], searches.Select(call => (call.Page.Number, call.Page.Size)));
     }
 
@@ -142,14 +142,14 @@ public sealed class SearchTitleEndpointsTests
     }
 
     [Fact]
-    public async Task Briefs_025_and_032_every_field_of_advanced_reaches_the_advanced_search_of_koha()
+    public async Task Briefs_025_032_and_048_every_field_of_advanced_reaches_the_advanced_search_of_koha()
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, """
             {"text":"","page":1,"pageSize":20,"advanced":{
-              "title":"prince","author":"saint","isbn":"978-0","publisher":"聯","series":"詩","tag":"o","materialTypeId":"BK",
+              "title":"prince","author":"saint","isbn":"978-0","issn":"03764583","publisher":"聯","series":"詩","tag":"o","materialTypeId":"BK",
               "dateAddedFrom":"2026-12-01","dateAddedTo":null,"copyBarcode":"B2","copyShelfMark":"823","copySource":"fair",
               "copyStatus":"not_for_loan"}}
             """);
@@ -160,7 +160,7 @@ public sealed class SearchTitleEndpointsTests
             ["searchList Publishers 聯", "searchList Series 詩", "searchList Tags o", "searchList Sources fair", "listMaterialTypes", "searchTitlesAdvanced"],
             koha.Calls);
         var search = Assert.Single(koha.AdvancedSearches).Search;
-        Assert.Equal(["prince", "saint", "9780", "B2", "823"], search.Texts.Select(text => Assert.Single(text.Words)));
+        Assert.Equal(["prince", "saint", "9780", "0376-4583", "B2", "823"], search.Texts.Select(text => Assert.Single(text.Words)));
         Assert.Equal(["5", "31", "41", "8"], search.ListEntries.Select(list => string.Join(',', list.EntryIds)));
         Assert.Equal(("BK", (DateOnly?)new DateOnly(2026, 12, 1), (DateOnly?)null), (search.MaterialTypeId, search.DateAdded.From, search.DateAdded.To));
         Assert.Equal(CopyStatusFilter.NotForLoan, search.CopyStatus);
