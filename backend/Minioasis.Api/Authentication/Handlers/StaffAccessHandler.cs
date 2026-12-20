@@ -10,7 +10,7 @@ namespace Minioasis.Api.Authentication.Handlers;
 
 /// <summary>
 /// The backend's own boundary in front of routing (brief 002): every request, on every path, must carry a Cloudflare
-/// Access token for the configured email, and <c>X-Requested-With: XMLHttpRequest</c>. The checks run in the order of
+/// Access token for a configured email, and <c>X-Requested-With: XMLHttpRequest</c>. The checks run in the order of
 /// part 3: the signing keys, the token, the email, the header. Only then does routing see the request.
 /// </summary>
 internal sealed class StaffAccessHandler(
@@ -22,7 +22,6 @@ internal sealed class StaffAccessHandler(
 {
     private const string RequestedWithHeader = "X-Requested-With";
     private const string RequestedWithValue = "XMLHttpRequest";
-    private const string EmailClaim = "email";
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -45,8 +44,8 @@ internal sealed class StaffAccessHandler(
             return;
         }
 
-        var emails = authentication.Principal.FindAll(EmailClaim).ToList();
-        if (emails.Count != 1 || !string.Equals(emails[0].Value, options.Value.Email, StringComparison.OrdinalIgnoreCase))
+        var emails = authentication.Principal.FindAll("email").ToList();
+        if (emails.Count != 1 || !options.Value.Emails.Contains(emails[0].Value))
         {
             await RefuseAsync(context, HttpErrorDefinitions.AccessDenied);
             return;

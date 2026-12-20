@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using Minioasis.Api.Authentication.Handlers;
 using Minioasis.Api.Authentication.Options;
 using Minioasis.Api.Authentication.Providers;
+using System.Collections.Frozen;
 
 namespace Minioasis.Api.Authentication;
 
@@ -41,16 +42,15 @@ internal static class StaffAccessExtensions
     /// </summary>
     public static IServiceCollection AddStaffAccess(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<CloudflareAccessOptions>()
+        services.AddOptionsWithValidateOnStart<CloudflareAccessOptions, CloudflareAccessOptionsValidator>()
             .Configure(options =>
             {
                 options.TeamDomain = configuration[CloudflareAccessOptions.TeamDomainSetting];
                 options.Audience = configuration[CloudflareAccessOptions.AudienceSetting];
-                options.Email = configuration[CloudflareAccessOptions.EmailSetting];
-            })
-            .ValidateOnStart();
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IValidateOptions<CloudflareAccessOptions>, CloudflareAccessOptionsValidator>());
+                options.Emails = (configuration[CloudflareAccessOptions.EmailSetting] ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+            });
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<CloudflareAccessKeySetProvider>();

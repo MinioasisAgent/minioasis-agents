@@ -37,10 +37,10 @@ services:
   backend:
     image: ghcr.io/${MINIOASIS_IMAGE_OWNER:?}/minioasis-backend:latest
     network_mode: host
-    # Of the names in .env, the container receives only those named here. Ten
+    # Of the names in .env, the container receives only those named here. Eleven
     # MINIOASIS_* settings take their values from .env, which Compose reads to
     # fill in each ${NAME}, and `:?` stops Compose with an error when a name is
-    # missing or empty in .env (.env.example, docs/running.md). The eleventh,
+    # missing or empty in .env (.env.example, docs/running.md). The twelfth,
     # MINIOASIS_STORAGE_URL, is fixed here, because the storage's address is
     # fixed in this file.
     # Compose passes no other name from .env to the container, so a name such
@@ -56,7 +56,7 @@ services:
       MINIOASIS_KOHA_LIBRARY_ID: ${MINIOASIS_KOHA_LIBRARY_ID:?}
       MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN: ${MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN:?}
       MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE: ${MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE:?}
-      MINIOASIS_CLOUDFLARE_ACCESS_EMAIL: ${MINIOASIS_CLOUDFLARE_ACCESS_EMAIL:?}
+      MINIOASIS_CLOUDFLARE_ACCESS_EMAILS: ${MINIOASIS_CLOUDFLARE_ACCESS_EMAILS:?}
       MINIOASIS_STORAGE_URL: http://127.0.0.1:5100/s3
       MINIOASIS_STORAGE_ACCESS_KEY_ID: ${MINIOASIS_STORAGE_ACCESS_KEY_ID:?}
       MINIOASIS_STORAGE_SECRET_ACCESS_KEY: ${MINIOASIS_STORAGE_SECRET_ACCESS_KEY:?}

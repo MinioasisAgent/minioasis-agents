@@ -12,10 +12,7 @@ internal sealed class ErrorMessageCatalog
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { AllowDuplicateProperties = false };
 
-    private ErrorMessageCatalog(IReadOnlyDictionary<string, ErrorMessage> messages)
-    {
-        Messages = messages;
-    }
+    private ErrorMessageCatalog(IReadOnlyDictionary<string, ErrorMessage> messages) => Messages = messages;
 
     /// <summary>Every message, by error code.</summary>
     public IReadOnlyDictionary<string, ErrorMessage> Messages

@@ -16,7 +16,7 @@ internal sealed class RoutingFailureHandler(ProblemResponseFactory problems)
     {
         if (context.Response.StatusCode == StatusCodes.Status415UnsupportedMediaType)
         {
-            await problems.CreateInvalidRequest(context).ExecuteAsync(context);
+            await problems.CreateInvalidRequest(context).ExecuteAsync(context); // return 400 Bad Request
             return;
         }
 

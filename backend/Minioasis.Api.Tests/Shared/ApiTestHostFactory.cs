@@ -35,7 +35,7 @@ internal sealed class ApiTestHostFactory(
         ["MINIOASIS_KOHA_LIBRARY_ID"] = "MAIN",
         ["MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN"] = StaffTokens.TeamDomain,
         ["MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE"] = StaffTokens.Audience,
-        ["MINIOASIS_CLOUDFLARE_ACCESS_EMAIL"] = StaffTokens.Email,
+        ["MINIOASIS_CLOUDFLARE_ACCESS_EMAILS"] = StaffTokens.Email,
         ["MINIOASIS_STORAGE_URL"] = "https://storage.test/s3",
         ["MINIOASIS_STORAGE_ACCESS_KEY_ID"] = "test-storage-key-id",
         ["MINIOASIS_STORAGE_SECRET_ACCESS_KEY"] = "test-storage-secret",

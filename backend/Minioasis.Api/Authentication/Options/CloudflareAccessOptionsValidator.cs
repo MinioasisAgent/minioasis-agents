@@ -4,7 +4,7 @@ namespace Minioasis.Api.Authentication.Options;
 
 /// <summary>
 /// Refuses settings that are missing, blank, or malformed (brief 002, part 3). A message names the setting and never
-/// its value.
+/// its value. For malformed email addresses, it gives how many entries are malformed.
 /// </summary>
 internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<CloudflareAccessOptions>
 {
@@ -38,20 +38,31 @@ internal sealed class CloudflareAccessOptionsValidator : IValidateOptions<Cloudf
             failures.Add($"{CloudflareAccessOptions.AudienceSetting} is missing or blank.");
         }
 
-        if (string.IsNullOrWhiteSpace(options.Email))
+        if (options.Emails.Count == 0)
         {
             failures.Add($"{CloudflareAccessOptions.EmailSetting} is missing or blank.");
         }
-        else if (options.Email.Count(character => character == '@') != 1
-            || options.Email[0] == '@'
-            || options.Email[^1] == '@'
-            || options.Email.Any(char.IsWhiteSpace))
+
+        var malformed = options.Emails.Count(IsMalformedEmail);
+        if (malformed == 1)
         {
             failures.Add(
-                $"{CloudflareAccessOptions.EmailSetting} must be one email address: exactly one @ with text on both " +
-                "sides, and no space.");
+                $"{CloudflareAccessOptions.EmailSetting} holds 1 entry that is not one email address: exactly one @ " +
+                "with text on both sides, and no space.");
+        }
+        else if (malformed > 1)
+        {
+            failures.Add(
+                $"{CloudflareAccessOptions.EmailSetting} holds {malformed} entries that are not one email address: " +
+                "exactly one @ with text on both sides, and no space.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
+
+    private static bool IsMalformedEmail(string email) =>
+        email.Count(character => character == '@') != 1
+        || email[0] == '@'
+        || email[^1] == '@'
+        || email.Any(char.IsWhiteSpace);
 }
