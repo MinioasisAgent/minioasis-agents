@@ -84,6 +84,7 @@ function titleHolding(...barcodes: string[]): Outcome<TitleRecord> {
       title: "光之書",
       materialType: { id: "BK", name: "Book" },
       isbn: null,
+      issn: null,
       classMark: null,
       author: null,
       publisher: null,

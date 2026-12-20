@@ -7,6 +7,7 @@ export const titleFieldLabels = {
   title: "Title",
   materialType: "Material type",
   isbn: "ISBN",
+  issn: "ISSN",
   classMark: "Class mark",
   author: "Author",
   publisher: "Publisher",
