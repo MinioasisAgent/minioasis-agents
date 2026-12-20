@@ -30,7 +30,7 @@ Start the test Koha machine first (`scripts/test-koha-machine.sh start`) and the
    MINIOASIS_KOHA_LIBRARY_ID=TEST \
    MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN=https://localhost:8443 \
    MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE=check-audience \
-   MINIOASIS_CLOUDFLARE_ACCESS_EMAIL=staff@example.org \
+   MINIOASIS_CLOUDFLARE_ACCESS_EMAILS=staff@example.org \
    MINIOASIS_STORAGE_URL=http://127.0.0.1:5101/s3 \
    MINIOASIS_STORAGE_ACCESS_KEY_ID=minioasis-test-storage-key-id \
    MINIOASIS_STORAGE_SECRET_ACCESS_KEY=minioasis-test-storage-secret-not-a-real-secret \

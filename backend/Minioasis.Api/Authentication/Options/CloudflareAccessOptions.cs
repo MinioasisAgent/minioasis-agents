@@ -1,14 +1,18 @@
+using System.Collections.Frozen;
+
 namespace Minioasis.Api.Authentication.Options;
 
 /// <summary>
-/// The Cloudflare Access application in front of Minioasis and the one staff email, read from the three
+/// The Cloudflare Access application in front of Minioasis and the staff emails, read from the three
 /// MINIOASIS_CLOUDFLARE_ACCESS_* settings (brief 002, part 3). The values are never logged.
 /// </summary>
 internal sealed class CloudflareAccessOptions
 {
     public const string TeamDomainSetting = "MINIOASIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN";
     public const string AudienceSetting = "MINIOASIS_CLOUDFLARE_ACCESS_AUDIENCE";
-    public const string EmailSetting = "MINIOASIS_CLOUDFLARE_ACCESS_EMAIL";
+
+    /// <summary>Comma-separated email addresses, such as <c>a@example.org,b@example.org</c>.</summary>
+    public const string EmailSetting = "MINIOASIS_CLOUDFLARE_ACCESS_EMAILS";
 
     private const string KeySetPath = "/cdn-cgi/access/certs";
 
@@ -22,7 +26,7 @@ internal sealed class CloudflareAccessOptions
         get; set;
     }
 
-    public string? Email
+    public required FrozenSet<string> Emails
     {
         get; set;
     }

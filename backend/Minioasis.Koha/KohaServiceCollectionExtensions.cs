@@ -44,16 +44,14 @@ public static class KohaServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddKohaIntegration(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<KohaOptions>()
+        services.AddOptionsWithValidateOnStart<KohaOptions, KohaOptionsValidator>()
             .Configure(options =>
             {
                 options.BaseUrl = configuration[KohaOptions.BaseUrlSetting];
                 options.ClientId = configuration[KohaOptions.ClientIdSetting];
                 options.ClientSecret = configuration[KohaOptions.ClientSecretSetting];
                 options.LibraryId = configuration[KohaOptions.LibraryIdSetting];
-            })
-            .ValidateOnStart();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<KohaOptions>, KohaOptionsValidator>());
+            });
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<KohaAccessTokenProvider>();

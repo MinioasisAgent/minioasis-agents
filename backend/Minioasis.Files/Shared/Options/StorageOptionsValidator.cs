@@ -15,6 +15,7 @@ internal sealed class StorageOptionsValidator : IValidateOptions<StorageOptions>
             failures.Add($"{StorageOptions.UrlSetting} is missing or blank.");
         }
         else if (!Uri.TryCreate(options.Url, UriKind.Absolute, out var uri)
+            // HTTP is permitted only on loopback
             || !(uri.Scheme == Uri.UriSchemeHttps
                 || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
             || uri.UserInfo.Length != 0
