@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-18
+- **Last Updated:** 2026-12-20
 
 # Running Minioasis
 
@@ -41,6 +41,7 @@ The API refuses to start when a setting is missing or malformed, and names the s
 | `MINIOASIS_STORAGE_URL` | The address of the file storage's S3 endpoint, such as `http://127.0.0.1:5100/s3`. `http` only for a loopback host, such as `localhost`, `127.0.0.1`, or `[::1]`. |
 | `MINIOASIS_STORAGE_ACCESS_KEY_ID`, `MINIOASIS_STORAGE_SECRET_ACCESS_KEY` | The key pair that the storage accepts. |
 | `MINIOASIS_TIME_ZONE` | The library's time zone, as an IANA name, such as `Asia/Kuala_Lumpur`. The backend takes today's date in this time zone, for example for a new member's registration date (brief 028). A Windows time zone name is refused. |
+| `MINIOASIS_LOST_BOOK_PRICE_MULTIPLE` | What a patron owes for a lost book, as a multiple of the copy's price: a number from 1 to 10 with at most two decimals, such as `2` (brief 039). A late fine of the loan is owed on top of it. Staff cannot change it; the maintainer changes it when deploying. |
 
 The API fetches a Koha token and the Cloudflare signing keys on the first request, and calls the storage only for a cover photo or a portrait, so it starts even when Koha, Cloudflare, or the storage is down.
 

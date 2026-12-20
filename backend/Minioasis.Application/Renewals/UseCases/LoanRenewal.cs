@@ -30,6 +30,7 @@ public sealed class LoanRenewal(
     IFindItemByBarcodeGateway itemGateway,
     IListPatronLoansGateway loansGateway,
     IRenewLoanGateway renewalGateway,
+    LostBookCharge lostCharge,
     TimeProvider timeProvider)
 {
     private static readonly IReadOnlyDictionary<string, string> NoMetadata = new Dictionary<string, string>();
@@ -99,7 +100,7 @@ public sealed class LoanRenewal(
             };
             // Only a loan that is not overdue is renewed, and its new due date is not earlier, so its copy does not
             // count as lost (brief 037, rule 4).
-            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(renewed, timeProvider.GetUtcNow(), lost: false));
+            return ApplicationResult<LoanResponse>.Success(LoanRules.ToResponse(renewed, timeProvider.GetUtcNow(), lost: false, lostCharge));
         }
 
         return result.Outcome switch

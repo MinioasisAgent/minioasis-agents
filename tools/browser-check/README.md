@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-20
 
 # Browser-check helpers
 
@@ -35,6 +35,7 @@ Start the test Koha machine first (`scripts/test-koha-machine.sh start`) and the
    MINIOASIS_STORAGE_ACCESS_KEY_ID=minioasis-test-storage-key-id \
    MINIOASIS_STORAGE_SECRET_ACCESS_KEY=minioasis-test-storage-secret-not-a-real-secret \
    MINIOASIS_TIME_ZONE=Asia/Kuala_Lumpur \
+   MINIOASIS_LOST_BOOK_PRICE_MULTIPLE=2 \
    dotnet run --project Minioasis.Api --no-launch-profile
    ```
 

@@ -24,6 +24,7 @@ const loan: Loan = {
   overdue: false,
   renewals: 1,
   lost: false,
+  lostCharge: 50,
 };
 
 const problem = (status: number, code: string): Failure => ({

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.Items.Abstractions;
 using Minioasis.Application.Loans.Abstractions;
+using Minioasis.Application.LostLoans.Abstractions;
 using Minioasis.Application.Memberships.Abstractions;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Renewals.Abstractions;
@@ -15,6 +16,7 @@ using Minioasis.Koha.Authentication.Providers;
 using Minioasis.Koha.CatalogueLists.Adapters;
 using Minioasis.Koha.Items.Adapters;
 using Minioasis.Koha.Loans.Adapters;
+using Minioasis.Koha.LostLoans.Adapters;
 using Minioasis.Koha.Memberships.Adapters;
 using Minioasis.Koha.Patrons.Adapters;
 using Minioasis.Koha.Renewals.Adapters;
@@ -116,6 +118,15 @@ public sealed class KohaServiceCollectionExtensionsTests
         Assert.IsType<KohaCheckOutBookAdapter>(scope.ServiceProvider.GetRequiredService<ICheckOutBookGateway>());
         Assert.IsType<KohaListPatronLoansAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronLoansGateway>());
         Assert.IsType<KohaGetRenewalsAllowedAdapter>(scope.ServiceProvider.GetRequiredService<IGetRenewalsAllowedGateway>());
+    }
+
+    [Fact]
+    public void Resolves_the_lost_loan_gateway_to_its_koha_adapter()
+    {
+        using var services = BuildServices();
+        using var scope = services.CreateScope();
+
+        Assert.IsType<KohaLostLoanAdapter>(scope.ServiceProvider.GetRequiredService<ILostLoanGateway>());
     }
 
     [Fact]

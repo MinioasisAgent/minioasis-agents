@@ -122,7 +122,12 @@ export function TitleCover({ titleId }: { titleId: string }) {
   );
 }
 
-/** The box of the standard image (step 1). A photo is shown from an object URL in memory. */
+/**
+ * The 180 × 240 pixel box of the standard image, the size of the portrait on
+ * the patron's page (step 1, and brief 039, part 2, step 8). The whole cover
+ * shows, shrunk to fit and never cropped. A photo is shown from an object URL
+ * in memory.
+ */
 function CoverBox({ image }: { image: StoredPhotoState["image"] }) {
   const url = useObjectUrl(image.kind === "photo" ? image.image : undefined);
   const [broken, setBroken] = useState<string | undefined>();
@@ -152,7 +157,7 @@ function CoverBox({ image }: { image: StoredPhotoState["image"] }) {
   return (
     <div
       aria-busy={image.kind === "loading" || undefined}
-      className="flex h-80 w-60 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted"
+      className="flex h-60 w-45 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted"
     >
       {content}
     </div>

@@ -228,9 +228,6 @@ export function finesAnswerView(
   };
 }
 
-/** How long "Pay" and "Waive" stay hidden after a failure, and when the page loads the amounts a second time (step 7). */
-export const holdAfterFailureMs = 60_000;
-
 function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
 }

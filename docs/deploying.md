@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 
 # Deploying Minioasis
 
@@ -137,6 +137,7 @@ Replace every value in `.env`. What each setting means is in `docs/running.md`, 
 | `MINIOASIS_STORAGE_JWT_SECRET` | A secret that the storage needs to start. Minioasis does not use it otherwise. |
 | `MINIOASIS_STORAGE_DB_PASSWORD` | The password of the storage's database, which the storage and its database both read. Never change it after the first start: the database keeps the password that it was created with. |
 | `MINIOASIS_TIME_ZONE` | The library's time zone, as an IANA name: `Asia/Kuala_Lumpur` for a library in Malaysia |
+| `MINIOASIS_LOST_BOOK_PRICE_MULTIPLE` | What a patron owes for a lost book, as a multiple of the copy's price: a number from 1 to 10 with at most two decimals, such as `2` |
 | `MINIOASIS_TELEGRAM_BOT_TOKEN` | Optional, and a secret: the token of the patrons' Telegram bot. Without it, no bot runs. |
 | `MINIOASIS_TELEGRAM_API_URL` | Optional: the address of a server that answers in Telegram's place, such as a proxy during a test week. Unset, the bot calls Telegram. |
 | `MINIOASIS_TELEGRAM_REMINDER_DAYS` | Optional: how many days ahead the daily loan reminder looks; 3 when unset |
@@ -201,6 +202,8 @@ The images are those of `master`'s newest commit that passed the Checks workflow
 A server set up before 2026-12-08 has no `MINIOASIS_IMAGE_OWNER` in its `.env`: add that line once (section 6) before the first `docker compose pull`, or every `docker compose` command stops with an error that names it. If its checkout is detached from an earlier `git switch --detach`, run `git switch master` once, so that `git pull` works.
 
 A server set up before brief 028 has no `MINIOASIS_TIME_ZONE` in its `.env`: add the line `MINIOASIS_TIME_ZONE=Asia/Kuala_Lumpur` once (section 6) before the first `docker compose up -d` with the new files, or every `docker compose` command stops with an error that names it. The backend also refuses to start when the value is not an IANA time zone name.
+
+A server set up before brief 039 has no `MINIOASIS_LOST_BOOK_PRICE_MULTIPLE` in its `.env`: add the line `MINIOASIS_LOST_BOOK_PRICE_MULTIPLE=` with the multiple that the library charges, such as `2`, once (section 6) before the first `docker compose up -d` with the new files, or every `docker compose` command stops with an error that names it. The backend also refuses to start when the value is not a number from 1 to 10 with at most two decimals.
 
 Each CI build runs `docker build --pull`, which fetches the newest image under each base image's tag, so that the security fixes of that release line reach the next published images: the .NET SDK and the ASP.NET Core runtime 10.0 (`10.0`), Node.js 22 (`22-alpine`), and nginx 1.30 (`1.30-alpine`). A new major version of Node.js, a new minor version of .NET or nginx, and any new major version need a change to the Dockerfile. Docker on the server keeps the old images; `docker image prune` removes those that no container uses.
 

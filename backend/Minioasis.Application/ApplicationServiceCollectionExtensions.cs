@@ -6,6 +6,7 @@ using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.History.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.LostLoans.UseCases;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
@@ -40,6 +41,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<LoanRenewal>();
         services.AddScoped<RenewLoanUseCase>();
         services.AddScoped<RenewLoanByBarcodeUseCase>();
+        services.AddScoped<MarkLoanLostUseCase>();
         services.AddScoped<StoreTitleCoverUseCase>();
         services.AddScoped<GetTitleCoverUseCase>();
         services.AddScoped<DeleteTitleCoverUseCase>();

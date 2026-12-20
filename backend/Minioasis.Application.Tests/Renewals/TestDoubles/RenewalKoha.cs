@@ -58,5 +58,5 @@ internal sealed class RenewalKoha
         new RenewLoanByBarcodeUseCase(Steps())
             .ExecuteAsync(new RenewLoanByBarcodeRequest(patronId, barcode), TestContext.Current.CancellationToken);
 
-    private LoanRenewal Steps() => new(Patrons, Standing, Items, Loans, Renewal, new FixedTimeProvider(Now));
+    private LoanRenewal Steps() => new(Patrons, Standing, Items, Loans, Renewal, LostBookCharges.Of(), new FixedTimeProvider(Now));
 }

@@ -40,6 +40,7 @@ internal sealed class ApiTestHostFactory(
         ["MINIOASIS_STORAGE_ACCESS_KEY_ID"] = "test-storage-key-id",
         ["MINIOASIS_STORAGE_SECRET_ACCESS_KEY"] = "test-storage-secret",
         ["MINIOASIS_TIME_ZONE"] = "Asia/Kuala_Lumpur",
+        ["MINIOASIS_LOST_BOOK_PRICE_MULTIPLE"] = "2",
     };
 
     public CapturingLoggerProvider Logs { get; } = new();

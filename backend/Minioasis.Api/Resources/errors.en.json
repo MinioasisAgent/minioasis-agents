@@ -450,6 +450,22 @@
     "title": "Copy not removed",
     "detail": "This copy could not be removed. Tell the maintainer."
   },
+  "lost.invalid_identifier": {
+    "title": "Invalid item identifier",
+    "detail": "The item identifier must be a valid positive identifier."
+  },
+  "lost.not_on_loan": {
+    "title": "Not on loan",
+    "detail": "This book is not on loan to this patron."
+  },
+  "lost.no_price": {
+    "title": "No price",
+    "detail": "This copy has no price. Add its price on the title's page first."
+  },
+  "lost.reserved": {
+    "title": "Reserved",
+    "detail": "Another patron is waiting for a copy of this title, so this book cannot be marked lost now. Tell the maintainer."
+  },
   "fines.invalid_identifier": {
     "title": "Invalid charge identifier",
     "detail": "The charge identifier must be a valid positive identifier."

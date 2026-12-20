@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 
 # 039 — Mark a book on loan lost, and a smaller cover box
 
-- **Status:** draft
+- **Status:** built
 - **Size:** risky. The feature charges the patron money, and it makes three writes to Koha that can stop half-way.
 - **Changes data in Koha:** yes
 - **Related:** brief 031 (a copy on the shelf marked lost; its decision 4 left out a copy on loan), briefs 022 and 037 (charges and fines), brief 030 (suspension), brief 023 (reservations), brief 026 (the cover box).

@@ -5,6 +5,7 @@ using Minioasis.Application.Fines.UseCases;
 using Minioasis.Application.History.UseCases;
 using Minioasis.Application.Items.UseCases;
 using Minioasis.Application.Loans.UseCases;
+using Minioasis.Application.LostLoans.UseCases;
 using Minioasis.Application.Memberships.UseCases;
 using Minioasis.Application.Patrons.UseCases;
 using Minioasis.Application.Portraits.UseCases;
@@ -56,6 +57,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
     [InlineData(typeof(ListPatronLoansUseCase))]
     [InlineData(typeof(RenewLoanUseCase))]
     [InlineData(typeof(RenewLoanByBarcodeUseCase))]
+    [InlineData(typeof(MarkLoanLostUseCase))]
     [InlineData(typeof(ReturnBookUseCase))]
     [InlineData(typeof(ListRecentReturnsUseCase))]
     public void Registers_each_loan_renewal_and_return_use_case_per_request(Type useCase)

@@ -41,11 +41,22 @@ public sealed class CheckOutBookUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0, Lost: false),
+            new LoanResponse("232", "1232", "MO-0001", "The Little Prince", DateTimeOffset.Parse("2026-12-09T00:21:46+08:00", CultureInfo.InvariantCulture), new DateOnly(2026, 12, 23), Overdue: false, Renewals: 0, Lost: false, LostCharge: null),
             result.Value);
         Assert.Equal(42, patrons.LastPatronId!.Value);
         Assert.Equal(42, checkOut.LastPatronId!.Value);
         Assert.Equal("MO-0001", checkOut.LastBarcode!.Value);
+    }
+
+    [Fact]
+    public async Task Brief_039_the_new_loan_carries_the_lost_charge_of_its_copys_price()
+    {
+        var checkOut = new FakeCheckOutBookGateway(CheckOutBookGatewayResult.CheckedOut(
+            LoanRecords.Loan(232, "2026-12-09T00:21:46+08:00", "2026-12-23T23:59:00+08:00", price: 45.9m)));
+
+        var result = await ExecuteAsync(new FakeGetPatronGateway(Patron), checkOut, new CheckOutBookRequest("42", "MO-0001"));
+
+        Assert.Equal(91.8m, result.Value!.LostCharge);
     }
 
     [Theory]
@@ -259,6 +270,6 @@ public sealed class CheckOutBookUseCaseTests
         FakeCheckOutBookGateway checkOut,
         CheckOutBookRequest request,
         PatronStanding? standing = null) =>
-        new CheckOutBookUseCase(patrons, standing ?? PatronStandings.Of(), checkOut, new FixedTimeProvider(Now))
+        new CheckOutBookUseCase(patrons, standing ?? PatronStandings.Of(), checkOut, LostBookCharges.Of(), new FixedTimeProvider(Now))
             .ExecuteAsync(request, TestContext.Current.CancellationToken);
 }
