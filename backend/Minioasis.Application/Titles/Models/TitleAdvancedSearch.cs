@@ -59,7 +59,7 @@ public sealed class TitleAdvancedSearch
     }
 
     /// <summary>
-    /// The code of one of the three languages, which a title must hold, or <c>null</c> (brief 050, rule 5).
+    /// The code of one of the three languages, which a title must hold, or <c>null</c> (brief 050, rule 4).
     /// </summary>
     public string? LanguageId
     {
@@ -98,7 +98,7 @@ public sealed class TitleAdvancedSearch
     /// Validates the fields by the table of brief 025, part 3, and returns the error of the first problem, or
     /// <c>null</c> with the search. A filled copy status that the contract does not name, or a filled date that is not
     /// <c>YYYY-MM-DD</c>, is an invalid request; then a text of more than 100 characters, or a filled language that is
-    /// not exactly the code of one of the three languages after trimming (brief 050, rule 5), is an invalid search; then
+    /// not exactly the code of one of the three languages after trimming (brief 050, rule 4), is an invalid search; then
     /// a "from" date after its "to" date.
     /// </summary>
     public static ApplicationErrorDefinition? TryCreate(TitleAdvancedSearchRequest request, out TitleAdvancedSearch? search)

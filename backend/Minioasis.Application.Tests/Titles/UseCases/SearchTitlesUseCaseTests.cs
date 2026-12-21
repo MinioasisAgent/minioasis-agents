@@ -195,7 +195,7 @@ public sealed class SearchTitlesUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_050_5_an_advanced_search_with_only_a_language_searches_the_titles_by_that_language()
+    public async Task Rule_050_4_an_advanced_search_with_only_a_language_searches_the_titles_by_that_language()
     {
         var koha = new FakeTitleKoha();
 
