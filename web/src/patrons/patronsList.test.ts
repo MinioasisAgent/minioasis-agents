@@ -34,7 +34,7 @@ describe("a row of the table (step 4)", () => {
   test("shows every column as staff see it", () => {
     expect(patronRow(patron)).toEqual({
       id: "42",
-      name: "Tan, Mei Ling 陈美玲",
+      name: { link: "/patrons/42", text: "Tan, Mei Ling 陈美玲 (0123)" },
       genderAndIc: "Female · 900101-01-1234",
       mobile: "012-345 6789",
       patronType: "Adult",
@@ -47,6 +47,7 @@ describe("a row of the table (step 4)", () => {
   test("shows a dash for each value that Koha does not hold", () => {
     const row = patronRow({
       ...patron,
+      cardNumber: null,
       firstName: null,
       lastName: "",
       chineseName: null,
@@ -58,7 +59,8 @@ describe("a row of the table (step 4)", () => {
       note: null,
     });
     expect(row).toMatchObject({
-      name: dash,
+      // A dash is never a link (brief 052, rule 2).
+      name: { link: undefined, text: dash },
       genderAndIc: `${dash} · ${dash}`,
       mobile: dash,
       membership: `${dash} to ${dash}`,
@@ -67,13 +69,29 @@ describe("a row of the table (step 4)", () => {
   });
 
   test("shows the parts of the name that Koha holds, without a stray comma", () => {
-    expect(patronRow({ ...patron, firstName: null }).name).toBe("Tan 陈美玲");
-    expect(patronRow({ ...patron, chineseName: null }).name).toBe(
-      "Tan, Mei Ling",
+    const name = (changes: Partial<PatronSummary>) =>
+      patronRow({ ...patron, cardNumber: null, ...changes }).name.text;
+    expect(name({ firstName: null })).toBe("Tan 陈美玲");
+    expect(name({ chineseName: null })).toBe("Tan, Mei Ling");
+    expect(name({ lastName: null, chineseName: "" })).toBe("Mei Ling");
+  });
+
+  test("writes the card number with at least four digits after the name, and no brackets without one (brief 052, step 5, and rule 3)", () => {
+    const name = (changes: Partial<PatronSummary>) =>
+      patronRow({ ...patron, ...changes }).name;
+    expect(name({})).toEqual({
+      link: "/patrons/42",
+      text: "Tan, Mei Ling 陈美玲 (0123)",
+    });
+    expect(name({ cardNumber: "12345" }).text).toBe(
+      "Tan, Mei Ling 陈美玲 (12345)",
     );
-    expect(patronRow({ ...patron, lastName: null, chineseName: "" }).name).toBe(
-      "Mei Ling",
-    );
+    expect(name({ cardNumber: null }).text).toBe("Tan, Mei Ling 陈美玲");
+    expect(name({ cardNumber: "" }).text).toBe("Tan, Mei Ling 陈美玲");
+    // Without a name, the card number alone, which still opens the page.
+    expect(
+      name({ firstName: null, lastName: null, chineseName: null }),
+    ).toEqual({ link: "/patrons/42", text: "0123" });
   });
 
   test("keeps the backend's state, which colours the row (brief 030, step 6)", () => {

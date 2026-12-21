@@ -59,7 +59,7 @@ public sealed class KohaPatronAccountAdapterTests
     }
 
     [Fact]
-    public async Task Rule_8_reads_a_page_of_debits_in_kohas_order_and_the_books_that_the_page_names()
+    public async Task Rule_8_and_brief_052_rule_1_reads_a_page_of_debits_in_kohas_order_and_the_books_that_the_page_names()
     {
         using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/items", StringComparison.Ordinal)
             ? KohaLoans.Items(KohaLoans.Item(232))
@@ -74,9 +74,10 @@ public sealed class KohaPatronAccountAdapterTests
         Assert.Equal(31, result.Total);
         Assert.Equal([166, 167, 168, 169], result.Entries.Select(charge => charge.Id));
         var first = result.Entries[0];
-        Assert.Equal(("OVERDUE", 232, "The Little Prince", "MO-0001", 1.5m, 1.5m), (first.DebitType, first.ItemId, first.Title, first.Barcode, first.Amount, first.Owed));
+        Assert.Equal(("OVERDUE", 232, 233, "The Little Prince", "MO-0001", 1.5m, 1.5m), (first.DebitType, first.ItemId, first.TitleId, first.Title, first.Barcode, first.Amount, first.Owed));
         Assert.Equal(TimeSpan.FromHours(8), first.Date.Offset);
-        Assert.Equal((300, (string?)null, (string?)null), (result.Entries[1].ItemId, result.Entries[1].Title, result.Entries[1].Barcode));
+        Assert.Equal((300, (int?)null, (string?)null, (string?)null), (result.Entries[1].ItemId, result.Entries[1].TitleId, result.Entries[1].Title, result.Entries[1].Barcode));
+        Assert.Equal(((int?)null, (int?)null, (string?)null), (result.Entries[3].ItemId, result.Entries[3].TitleId, result.Entries[3].Title));
 
         Assert.Equal(2, host.Api.Requests.Count);
         Assert.Equal(
@@ -153,6 +154,18 @@ public sealed class KohaPatronAccountAdapterTests
 
         Assert.Empty(result.Entries);
         Assert.Single(host.Api.Requests);
+    }
+
+    [Fact]
+    public async Task Brief_052_rule_1_a_charge_whose_book_has_no_title_names_no_title_number()
+    {
+        using var host = new KohaTestHost(api: (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/items", StringComparison.Ordinal)
+            ? KohaLoans.Items(KohaLoans.Item(232, title: null))
+            : WithTotal(KohaResponses.Json(HttpStatusCode.OK, new JsonArray(Debit(166, "OVERDUE", 1.5m, 1.5m, itemId: 232)).ToJsonString()), 1)));
+
+        var charge = Assert.Single((await Gateway(host).ListChargesAsync(KohaLoans.Patron(42), Page(1, 20), Token)).Entries);
+
+        Assert.Equal(((int?)null, (string?)null, "MO-0001"), (charge.TitleId, charge.Title, charge.Barcode));
     }
 
     [Fact]

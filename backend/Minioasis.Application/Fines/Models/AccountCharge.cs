@@ -7,6 +7,8 @@ namespace Minioasis.Application.Fines.Models;
 /// <param name="Date">When the library system recorded the charge, at its own offset from UTC.</param>
 /// <param name="DebitType">Koha's debit type, such as <c>OVERDUE</c>, or <c>null</c> when Koha sends none.</param>
 /// <param name="ItemId">The item number that the charge names, or <c>null</c>.</param>
+/// <param name="TitleId">Koha's bibliographic record number of that item, or <c>null</c> exactly when the title is
+/// <c>null</c> (brief 052, rule 1).</param>
 /// <param name="Title">The title of that item, or <c>null</c> when the charge names no item that still exists.</param>
 /// <param name="Barcode">The barcode of that item, or <c>null</c> as for the title.</param>
 /// <param name="Amount">The amount charged, not rounded.</param>
@@ -18,6 +20,7 @@ public sealed record AccountCharge(
     DateTimeOffset Date,
     string? DebitType,
     int? ItemId,
+    int? TitleId,
     string? Title,
     string? Barcode,
     decimal Amount,

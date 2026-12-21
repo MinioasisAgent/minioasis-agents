@@ -90,6 +90,7 @@ const charge = (id: string, owed: number): Charge => ({
   date: "2026-12-11T10:15:00+08:00",
   kind: "overdue",
   itemId: null,
+  titleId: null,
   title: null,
   barcode: null,
   amount: 3,

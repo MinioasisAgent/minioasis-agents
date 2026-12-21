@@ -465,7 +465,9 @@ function HistoryTable({
               <TableCell>
                 <LinkedText cell={row.title} />
               </TableCell>
-              <TableCell>{row.barcode}</TableCell>
+              <TableCell>
+                <LinkedText cell={row.barcode} />
+              </TableCell>
               <TableCell className="tabular-nums">
                 <LinkedText cell={row.patron} />
               </TableCell>

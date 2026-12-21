@@ -15,15 +15,15 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 022, rules 2, 4, 5, and 8, of brief 037, rules 2 to 5, and of brief 051, rule 4, against the
-/// test Koha (TS-013). They run the use cases of Application with the Koha integration, as Api does, and skip
-/// themselves when the five MINIOASIS_TEST_KOHA_* variables are absent. They create patrons whose surname starts with
-/// CHECK022 in the patron type <c>FREE</c>, and for brief 051 in <c>DEPCHECK</c>, whose rules they save
-/// (<see cref="TestKohaDepositType"/>), and the charges with <c>POST /patrons/{id}/account/debits</c>; the clean-up
-/// returns the books, pays what is left, and deletes the patrons and the titles. Koha's REST API ignores a due date
-/// sent with a checkout, so no check can make a late loan, and the nightly job itself is not seen here (brief 037, part
-/// 4; brief 051, part 3): the check of brief 037 adds the growing fine of a loan by hand, as the job would, and moves
-/// the use cases' clock past the due date.
+/// The checks of brief 022, rules 2, 4, 5, and 8, of brief 037, rules 2 to 5, of brief 051, rule 4, and of brief 052,
+/// rule 1, against the test Koha (TS-013). They run the use cases of Application with the Koha integration, as Api
+/// does, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent. They create patrons whose
+/// surname starts with CHECK022 in the patron type <c>FREE</c>, and for brief 051 in <c>DEPCHECK</c>, whose rules they
+/// save (<see cref="TestKohaDepositType"/>), and the charges with <c>POST /patrons/{id}/account/debits</c>; the
+/// clean-up returns the books, pays what is left, and deletes the patrons and the titles. Koha's REST API ignores a due
+/// date sent with a checkout, so no check can make a late loan, and the nightly job itself is not seen here (brief 037,
+/// part 4; brief 051, part 3): the check of brief 037 adds the growing fine of a loan by hand, as the job would, and
+/// moves the use cases' clock past the due date.
 /// </summary>
 [Trait("Category", "TestKoha")]
 [Collection(DepositTypeCollection.Name)]
@@ -64,6 +64,10 @@ public sealed class FinesTestKohaChecks
         var book = charges.Value.Charges[2];
         Assert.Equal((Id(itemId), "CHECK022 Fines title"), (book.ItemId, book.Title));
         Assert.False(string.IsNullOrEmpty(book.Barcode));
+
+        // Brief 052, rule 1: the charge names the title of its item; the other two name no item and no title.
+        Assert.Equal(titleId, book.TitleId);
+        Assert.Equal(new string?[] { null, null }, charges.Value.Charges.Take(2).Select(charge => charge.TitleId));
 
         var waived = await WaiveAsync(host, patron, overdue);
         Assert.True(waived.IsSuccess, waived.Error?.Definition.Code);

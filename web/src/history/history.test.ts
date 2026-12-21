@@ -50,7 +50,7 @@ describe("the rows (steps 2 and 3)", () => {
         when: "2026-12-13 15:02",
         event: "Returned",
         title: { link: "/titles/42", text: "The Little Prince" },
-        barcode: "B000123",
+        barcode: { link: "/titles/42", text: "B000123" },
         patron: { link: "/patrons/51", text: "Mei Ling Tan (0123)" },
       },
     ]);
@@ -60,12 +60,28 @@ describe("the rows (steps 2 and 3)", () => {
     expect(historyRows([titleRemoved])[0]).toMatchObject({
       event: "Title removed",
       title: { link: undefined, text: "Old Atlas" },
-      barcode: dash,
+      barcode: { link: undefined, text: dash },
       patron: { link: undefined, text: dash },
     });
     expect(
       historyRows([{ ...returned, title: null, titleId: null }])[0]?.title,
     ).toEqual({ link: undefined, text: dash });
+  });
+
+  test("the barcode opens the page of the copy's title, and is plain text without a title id (brief 052, steps 2 and 3)", () => {
+    expect(historyRows([returned])[0]?.barcode).toEqual({
+      link: "/titles/42",
+      text: "B000123",
+    });
+    expect(historyRows([{ ...returned, titleId: null }])[0]?.barcode).toEqual({
+      link: undefined,
+      text: "B000123",
+    });
+    // A title id with no title known: the dash is not a link.
+    expect(historyRows([{ ...returned, title: null }])[0]?.title).toEqual({
+      link: undefined,
+      text: dash,
+    });
   });
 
   test.each([

@@ -50,7 +50,7 @@ public sealed class FineEndpointsTests
         var koha = new FakeFinesGateways
         {
             Charges = new ListedPage<AccountCharge>(31, [new AccountCharge(
-                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", 232, "The Little Prince", "MO-0001", 1.5m, 1.5m, "UNRETURNED", 5232)]),
+                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", 232, 233, "The Little Prince", "MO-0001", 1.5m, 1.5m, "UNRETURNED", 5232)]),
         };
         await using var factory = HostWith(koha);
 
@@ -61,7 +61,7 @@ public sealed class FineEndpointsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 { "total": 31, "charges": [{ "id": "153", "date": "2026-12-11T10:08:42+08:00", "kind": "overdue", "itemId": "232",
-                  "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5, "deferred": false,
+                  "titleId": "233", "title": "The Little Prince", "barcode": "MO-0001", "amount": 1.5, "owed": 1.5, "deferred": false,
                   "stillOnLoan": true }] }
                 """),
             body), body?.ToJsonString());
@@ -171,7 +171,7 @@ public sealed class FineEndpointsTests
         var koha = new FakeFinesGateways
         {
             Charge = new AccountCharge(
-                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, 1.5m, 1.5m, null, null),
+                153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, null, 1.5m, 1.5m, null, null),
         };
         await using var factory = HostWith(koha);
 
@@ -248,7 +248,7 @@ public sealed class FineEndpointsTests
     }
 
     private static AccountCharge OwedCharge() =>
-        new(153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, 1.5m, 1.5m, null, null);
+        new(153, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), "OVERDUE", null, null, null, null, 1.5m, 1.5m, null, null);
 
     private static ApiTestHostFactory HostWith(FakeFinesGateways koha) =>
         new(services =>

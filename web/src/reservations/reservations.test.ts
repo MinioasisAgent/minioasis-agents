@@ -13,7 +13,6 @@ import {
   foundTitlesView,
   nextFoundTitles,
   noFoundTitles,
-  readyPatronCell,
   readyRows,
   readyTotalLine,
   reservationRows,
@@ -83,12 +82,17 @@ describe("the patron's reservations (step 1)", () => {
 
   test("the rows keep the order of the answer, are numbered from 1, and only a queued reservation has Cancel", () => {
     expect(
-      reservationRows([ready, queued, { ...settingAside, title: null }]),
+      reservationRows([
+        ready,
+        queued,
+        { ...settingAside, titleId: null, title: null },
+      ]),
     ).toEqual([
       {
         id: "18",
         number: 1,
         title: "Matilda",
+        titleLink: { link: "/titles/234", text: "Matilda" },
         reservedOn: "2026-12-01",
         state: "Ready for pickup until 2026-12-14 (MO-0001)",
         cancellable: false,
@@ -97,6 +101,7 @@ describe("the patron's reservations (step 1)", () => {
         id: "17",
         number: 2,
         title: "The Little Prince",
+        titleLink: { link: "/titles/233", text: "The Little Prince" },
         reservedOn: "2026-12-11",
         state: "Number 2 in the queue",
         cancellable: true,
@@ -105,6 +110,7 @@ describe("the patron's reservations (step 1)", () => {
         id: "19",
         number: 3,
         title: "—",
+        titleLink: { link: undefined, text: "—" },
         reservedOn: "2026-12-01",
         state: "Being set aside",
         cancellable: false,
@@ -197,6 +203,7 @@ describe("Find a title (step 2)", () => {
           {
             id: "1",
             title: "—",
+            titleLink: { link: undefined, text: "—" },
             author: "An author",
             isbn: "—",
             copies: "1,200",
@@ -204,6 +211,7 @@ describe("Find a title (step 2)", () => {
           {
             id: "2",
             title: "Title 2",
+            titleLink: { link: "/titles/2", text: "Title 2" },
             author: "An author",
             isbn: "—",
             copies: "1,200",
@@ -325,13 +333,13 @@ describe("Ready for pickup (steps 7 to 9)", () => {
     expect(readyTotalLine(1284)).toBe("Total: 1,284 books");
   });
 
-  test("a row shows the patron's name as the link to the patron's page, then the card number", () => {
+  test("a row's title and barcode open the title's page, and the whole \"{name} ({card number})\" opens the patron's page (brief 052, step 4)", () => {
     expect(readyRows([readyBook])).toEqual([
       {
         key: "17",
-        title: "The Little Prince",
-        barcode: "MO-0001",
-        patron: { link: "/patrons/42", name: "Mei Ling Tan", card: " (0043)" },
+        title: { link: "/titles/233", text: "The Little Prince" },
+        barcode: { link: "/titles/233", text: "MO-0001" },
+        patron: { link: "/patrons/42", text: "Mei Ling Tan (0043)" },
         mobile: "0123456789",
         readySince: "2026-12-11",
         lastDay: "2026-12-14",
@@ -339,11 +347,12 @@ describe("Ready for pickup (steps 7 to 9)", () => {
     ]);
   });
 
-  test("a value that Koha does not hold is a dash, and a row without a patron has no link", () => {
+  test("a value that Koha does not hold is a dash, and a dash is never a link (brief 052, rule 2)", () => {
     expect(
       readyRows([
         {
           ...readyBook,
+          titleId: null,
           title: null,
           barcode: null,
           patron: null,
@@ -354,9 +363,9 @@ describe("Ready for pickup (steps 7 to 9)", () => {
     ).toEqual([
       {
         key: "17",
-        title: "—",
-        barcode: "—",
-        patron: { link: undefined, name: "—", card: "" },
+        title: { link: undefined, text: "—" },
+        barcode: { link: undefined, text: "—" },
+        patron: { link: undefined, text: "—" },
         mobile: "—",
         readySince: "—",
         lastDay: "—",
@@ -364,20 +373,9 @@ describe("Ready for pickup (steps 7 to 9)", () => {
     ]);
   });
 
-  test("a patron without a name is linked by the card number; without either, by a dash", () => {
-    const patron = { id: "7", cardNumber: "1043", name: " ", mobile: null };
-    expect(readyPatronCell(patron)).toEqual({
-      link: "/patrons/7",
-      name: "1043",
-      card: "",
-    });
-    expect(readyPatronCell({ ...patron, cardNumber: null })).toEqual({
-      link: "/patrons/7",
-      name: "—",
-      card: "",
-    });
-    expect(
-      readyPatronCell({ ...patron, name: "Ali", cardNumber: null }).card,
-    ).toBe("");
+  test("without a title id, the title and the barcode are plain text (brief 052, rule 2)", () => {
+    const [row] = readyRows([{ ...readyBook, titleId: null }]);
+    expect(row?.title).toEqual({ link: undefined, text: "The Little Prince" });
+    expect(row?.barcode).toEqual({ link: undefined, text: "MO-0001" });
   });
 });

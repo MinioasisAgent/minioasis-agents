@@ -127,3 +127,74 @@ test("each Patron of Recent returns opens the patron's page, and a dash is not a
   );
   expect(html.match(/href="\/patrons\//g) ?? []).toHaveLength(1);
 });
+
+/** A link to a record, with the one style of brief 052, part 2, step 1, on its whole text. */
+const link = (href: string, text: string) =>
+  `<a class="font-medium text-brand underline-offset-4 hover:underline" href="${href}" data-discover="true">${text}</a>`;
+
+test("the panel's Title and Barcode open the title's page with the link style on the whole text (brief 052, steps 1, 2, and 4)", () => {
+  const html = draw(createElement(ReturnedAlert, { bookReturn }));
+
+  expect(html).toContain(
+    `<dt class="text-muted-foreground">Title</dt><dd>${link("/titles/12", "The Little Prince")}</dd>`,
+  );
+  expect(html).toContain(
+    `<dt class="text-muted-foreground">Barcode</dt><dd>${link("/titles/12", "30001")}</dd>`,
+  );
+
+  // A title that Koha does not hold is a dash, which is never a link (rule 2).
+  const none = draw(
+    createElement(ReturnedAlert, {
+      bookReturn: { ...bookReturn, title: null },
+    }),
+  );
+  expect(none).toMatch(/<dt[^>]*>Title<\/dt><dd>—<\/dd>/);
+});
+
+test("Reserved for links the whole name and card number of the reader (brief 052, decision 5)", () => {
+  const html = draw(
+    createElement(ReturnedAlert, {
+      bookReturn: {
+        ...bookReturn,
+        reservation: {
+          setAside: true,
+          errorCode: null,
+          traceId: null,
+          reader: { id: "57", cardNumber: "219", name: "Zhi Hao Wang" },
+        },
+      },
+    }),
+  );
+
+  expect(html).toContain(
+    `>Reserved for ${link("/patrons/57", "Zhi Hao Wang (0219)")}. Put it on the reservation shelf.</div>`,
+  );
+});
+
+test("each title and barcode of Recent returns opens the title's page, and is plain text without a title id (brief 052, rule 2)", () => {
+  const html = draw(
+    createElement(ReturnsTable, {
+      shown: {
+        returns: [
+          recent,
+          {
+            ...recent,
+            bibliographicRecordId: null,
+            title: "Matilda",
+            barcode: "30002",
+          },
+        ],
+        page: 1,
+        pageSize: 10,
+        total: 2,
+      },
+      busy: false,
+    }),
+  );
+
+  expect(html).toContain(link("/titles/12", "The Little Prince"));
+  expect(html).toContain(link("/titles/12", "30001"));
+  expect(html).toContain(">Matilda</td>");
+  expect(html).toContain(">30002</td>");
+  expect(html.match(/href="\/titles\//g) ?? []).toHaveLength(2);
+});
