@@ -10,7 +10,7 @@ import { titleBoxes } from "./titleSearch";
 /**
  * The advanced search of the titles list and of "Find a title" (brief 025,
  * part 2, steps 4 to 7, and 9). Material type and Language offer the lists
- * of Add title, which load when the form opens (brief 050, part 2, step 4).
+ * of Add title, which load when the form opens (brief 050, part 2, step 3).
  */
 export function TitleAdvancedSearch({
   query,

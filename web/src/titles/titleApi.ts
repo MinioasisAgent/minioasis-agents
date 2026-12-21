@@ -30,7 +30,7 @@ export function loadMaterialTypes(
   return settle(() => api.GET("/api/v1/material-types", { signal }));
 }
 
-/** The lists of the advanced search of titles (brief 025, step 6; brief 050, part 2, step 4). */
+/** The lists of the advanced search of titles (brief 025, step 6; brief 050, part 2, step 3). */
 export interface TitleSearchLists {
   materialTypes: MaterialType[];
   languages: Language[];

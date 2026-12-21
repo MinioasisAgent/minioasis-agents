@@ -39,7 +39,7 @@ const copyStatuses = [
  * The boxes of the advanced search, in the order of brief 025, step 6, with
  * ISSN after ISBN (brief 048, part 2, step 5), and Series and Tag after
  * Publisher (brief 032, part 2, step 8), and Language after Tag (brief 050,
- * part 2, step 4). Until the lists arrive, Material type and Language offer
+ * part 2, step 3). Until the lists arrive, Material type and Language offer
  * only their empty choice. A copy status has the name that the title's page
  * gives it (brief 027, part 2, step 1).
  */
@@ -56,7 +56,7 @@ export function titleBoxes(lists: TitleSearchLists | undefined): AdvancedBox[] {
     // Brief 032, part 2, step 8.
     text("series", titleFieldLabels.series),
     text("tag", "Tag"),
-    // Brief 050, part 2, step 4: the languages in the backend's order.
+    // Brief 050, part 2, step 3: the languages in the backend's order.
     {
       kind: "list",
       box: "languageId",
