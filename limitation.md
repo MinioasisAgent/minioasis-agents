@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-21
 
 # Limitations
 
@@ -39,7 +39,7 @@ Add an entry when a limitation of another system changes what Minioasis can offe
 
 **Evidence.** `contracts/official_koha_openapi.json` holds one operation for the calendar: `get` on `/libraries/{library_id}/closed_dates`, which answers a list of dates without names. Koha's bug 42311, "REST API CRUD endpoints for library calendar", proposes the missing routes; on 2026-12-15 its status was "Failed QA".
 
-**Consequence.** Staff cannot manage holidays in Minioasis. Koha still applies the calendar that the maintainer keeps: it moves a due date that falls on a closed day at check-out and at renewal (`useDaysMode`, `koha-config.md`), and it skips closed days when it charges a fine at the return (`finesCalendar`). A holiday added after a loan does not move that loan's due date. The maintainer therefore moves those due dates with Koha's tool "Batch extend due dates" each time a holiday is added (`koha-config.md`); the tool changes only the due date and does not count as a renewal (Koha's source at `v26.11.00`, `tools/batch_extend_due_dates.pl`).
+**Consequence.** Staff cannot manage holidays in Minioasis. Koha still applies the calendar that the maintainer keeps: it moves a due date that falls on a closed day at check-out and at renewal (`useDaysMode`, `koha-config.md`). It does not skip closed days when it charges a fine (`finesCalendar`). A holiday added after a loan does not move that loan's due date. The maintainer therefore moves those due dates with Koha's tool "Batch extend due dates" each time a holiday is added (`koha-config.md`); the tool changes only the due date and does not count as a renewal (Koha's source at `v26.11.00`, `tools/batch_extend_due_dates.pl`).
 
 **Decision (the maintainer, 2026-12-15).** The maintainer enters holidays in Koha's calendar. Holidays in Minioasis wait until bug 42311 is resolved and pushed to Koha's main branch (`docs/ROADMAP.md`).
 
