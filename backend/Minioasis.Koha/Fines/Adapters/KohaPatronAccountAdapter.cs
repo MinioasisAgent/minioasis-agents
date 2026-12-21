@@ -43,7 +43,7 @@ internal sealed class KohaPatronAccountAdapter(
     /// <summary>Koha's filter of the charges that still owe something (brief 037, rule 5).</summary>
     private const string OwedFilter = """{"amount_outstanding":{">":0}}""";
 
-    /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 037, rule 4).</summary>
+    /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 051, rule 4).</summary>
     private const string UnreturnedFineFilter = """{"type":"OVERDUE","status":"UNRETURNED"}""";
 
     /// <summary>

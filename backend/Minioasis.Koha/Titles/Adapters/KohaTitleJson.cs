@@ -78,7 +78,7 @@ internal static class KohaTitleJson
     }
 
     /// <summary>
-    /// The item's embedded <c>checkout</c> (brief 031, part 3; brief 037, rule 4): <c>null</c> when it is missing or
+    /// The item's embedded <c>checkout</c> (brief 031, part 3; brief 051, rule 4): <c>null</c> when it is missing or
     /// <c>null</c>, which means that the item is not on loan; otherwise an object with a positive <c>checkout_id</c>, a
     /// positive <c>patron_id</c>, and a <c>due_date</c> in Koha's format, such as <c>2026-12-27T23:59:00+08:00</c> (test
     /// Koha, 26.11, 2026-12-13). Any other value is not valid.

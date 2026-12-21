@@ -24,7 +24,7 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
     /// <summary>The answer of the read of every owed charge (brief 037, rule 5); one charge of 5.00 unless the test sets it.</summary>
     public IReadOnlyList<AccountCharge> OwedCharges { get; set; } = [ChargeOf("MANUAL", 5m, 5m)];
 
-    /// <summary>The answer of the read of every unreturned fine (brief 037, rule 4); none unless the test sets it.</summary>
+    /// <summary>The answer of the read of every unreturned fine (brief 051, rule 4); none unless the test sets it.</summary>
     public IReadOnlyList<AccountCharge> UnreturnedFines { get; set; } = [];
 
     /// <summary>The calls, by their names in <see cref="Calls"/>, that throw the failure given.</summary>

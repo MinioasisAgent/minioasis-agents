@@ -23,13 +23,39 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: "  3-book patron  ", enrolmentFee: "10.50"));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m, 5, 3, new DateOnly(2027, 12, 11), 50), result.Value);
+        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m, 16.67m, 16.67m, 5, 3, new DateOnly(2027, 12, 11), 50), result.Value);
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
         Assert.Equal("3-book patron", koha.CreatedType!.Name);
         Assert.Equal(10.5m, koha.CreatedType.EnrolmentFee);
         Assert.Equal(12, koha.CreatedType.MembershipMonths);
         Assert.Equal(50, koha.CreatedType.Deposit);
         Assert.Same(koha.CreatedType.Limits, koha.SetLimits);
+    }
+
+    /// <summary>
+    /// Brief 051, rules 1 and 2: the deposit divided by the book limit of the request, rounded up to whole cents, is sent
+    /// with the other limits and answered as both caps; a deposit of 0 sends and answers null.
+    /// </summary>
+    [Theory]
+    [InlineData("50", "3", "16.67")]
+    [InlineData("60", "3", "20")]
+    [InlineData("100", "7", "14.29")]
+    [InlineData("10", "3", "3.34")]
+    [InlineData("99999", "1", "99999")]
+    [InlineData("0", "3", null)]
+    public async Task Rule_051_1_and_2_sets_and_answers_the_fine_cap_of_the_deposit_and_the_book_limit(
+        string deposit,
+        string bookLimit,
+        string? fineCap)
+    {
+        var koha = new FakePatronTypeKoha();
+        var expected = fineCap is null ? (decimal?)null : decimal.Parse(fineCap, System.Globalization.CultureInfo.InvariantCulture);
+
+        var result = await ExecuteAsync(koha, Request(deposit: deposit, bookLimit: bookLimit));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(expected, koha.SetFineCap);
+        Assert.Equal((expected, expected), (result.Value.FineCap, result.Value.FineCapToSet));
     }
 
     public static TheoryData<PatronTypeField, string> FieldErrors => new()

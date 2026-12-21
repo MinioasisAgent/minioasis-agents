@@ -162,7 +162,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         using var body = JsonDocument.Parse(request.Body!);
         var root = body.RootElement;
         Assert.Equal(
-            ["chargeperiod", "context", "fine", "holds_pickup_period", "issuelength", "lengthunit", "maxissueqty", "renewalperiod", "renewalsallowed", "reservesallowed"],
+            ["chargeperiod", "context", "fine", "holds_pickup_period", "issuelength", "lengthunit", "maxissueqty", "overduefinescap", "renewalperiod", "renewalsallowed", "reservesallowed"],
             root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["item_type_id:*", "library_id:*", "patron_category_id:3BOOKPATRO"],
@@ -208,6 +208,34 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         AssertNumber(root, "renewalsallowed", expectedRenewals);
         AssertNumber(root, "renewalperiod", expectedRenewalDays);
         AssertNumber(root, "fine", decimal.Parse(expectedFine, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("16.67")]
+    [InlineData("20")]
+    [InlineData("0.34")]
+    public async Task Rule_051_2_sends_the_fine_cap_as_overduefinescap_with_its_exact_value(string fineCap)
+    {
+        using var host = new KohaTestHost(api: Answer(SetAnswer));
+
+        await SetAsync(host, "GOLD", fineCap: Number(fineCap));
+
+        using var body = JsonDocument.Parse(Assert.Single(host.Api.Requests).Body!);
+        AssertNumber(body.RootElement, "overduefinescap", Number(fineCap));
+    }
+
+    [Fact]
+    public async Task Rule_051_2_sends_overduefinescap_as_json_null_when_the_type_has_no_cap()
+    {
+        using var host = new KohaTestHost(api: Answer(SetAnswer));
+
+        await SetAsync(host, "GOLD", fineCap: null);
+
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Put, request.Method);
+        using var body = JsonDocument.Parse(request.Body!);
+        Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("overduefinescap").ValueKind);
+        AssertNumber(body.RootElement, "maxissueqty", 3m);
     }
 
     [Fact]
@@ -334,7 +362,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
     {
         using var host = new KohaTestHost(api: Hang);
 
-        var pending = host.Resolve<ISetPatronTypeLimitsGateway>().SetPatronTypeLimitsAsync("GOLD", Limits(), CancellationToken.None);
+        var pending = host.Resolve<ISetPatronTypeLimitsGateway>().SetPatronTypeLimitsAsync("GOLD", Limits(), null, CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -401,9 +429,9 @@ public sealed class KohaPatronTypeLimitsAdapterTests
             .ListPatronTypeLimitsAsync(TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task SetAsync(KohaTestHost host, string code, PatronTypeLimits? limits = null) =>
+    private static Task SetAsync(KohaTestHost host, string code, PatronTypeLimits? limits = null, decimal? fineCap = 16.67m) =>
         host.Resolve<ISetPatronTypeLimitsGateway>()
-            .SetPatronTypeLimitsAsync(code, limits ?? Limits(), TestContext.Current.CancellationToken)
+            .SetPatronTypeLimitsAsync(code, limits ?? Limits(), fineCap, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static PatronTypeLimits Limits(

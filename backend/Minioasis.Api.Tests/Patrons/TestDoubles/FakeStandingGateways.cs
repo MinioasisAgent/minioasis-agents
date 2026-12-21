@@ -40,8 +40,11 @@ internal sealed class FakeStandingGateways : IPatronAccountGateway, IListPatronC
     public Task<IReadOnlyList<AccountCharge>> ListOwedChargesAsync(PatronId patronId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    /// <summary>The patron's overdue fines of books not yet returned (brief 051, rule 4).</summary>
+    public IReadOnlyList<AccountCharge> UnreturnedFines { get; set; } = [];
+
     public Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(PatronId patronId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Task.FromResult(UnreturnedFines);
 
     public Task PayAsync(PatronId patronId, decimal amount, CancellationToken cancellationToken) =>
         throw new NotSupportedException();

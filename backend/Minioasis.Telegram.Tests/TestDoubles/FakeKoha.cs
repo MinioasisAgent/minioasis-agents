@@ -35,6 +35,7 @@ internal sealed class FakeKoha :
     IGetPatronGateway,
     IGetRenewalsAllowedGateway,
     IListPatronLoansGateway,
+    IListPatronTypeLimitsGateway,
     IPatronAccountGateway,
     IListReadyReservationsGateway,
     IMembershipGateway,
@@ -158,6 +159,13 @@ internal sealed class FakeKoha :
     {
         ThrowIfUnavailable();
         return Task.FromResult<IReadOnlyList<CurrentLoan>?>(Loans.GetValueOrDefault(patronId.Value) ?? []);
+    }
+
+    /// <summary>No patron type holds rules of its own, so no type has a fine cap (brief 051, rule 4).</summary>
+    public Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfUnavailable();
+        return Task.FromResult<IReadOnlyList<PatronTypeRuleEntry>>([]);
     }
 
     public Task<ListedPage<ReadyReservation>> ListReadyReservationsAsync(ListPage page, CancellationToken cancellationToken)

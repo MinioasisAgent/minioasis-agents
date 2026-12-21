@@ -4,7 +4,7 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Patrons.Abstractions;
 
 /// <summary>
-/// Reads the limits of every patron type from the library system, in one request.
+/// Reads the limits and the fine cap of every patron type from the library system, in one request.
 /// </summary>
 public interface IListPatronTypeLimitsGateway
 {

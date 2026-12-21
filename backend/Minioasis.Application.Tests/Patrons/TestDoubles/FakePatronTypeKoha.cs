@@ -24,6 +24,12 @@ internal sealed class FakePatronTypeKoha
 
     public IReadOnlyList<PatronTypeRuleEntry> Rules { get; set; } = [];
 
+    /// <summary>When set, the read of the rules throws this failure after it is recorded.</summary>
+    public KohaFailedException? RulesFailure
+    {
+        get; set;
+    }
+
     /// <summary>When set, the create of a patron category throws this failure after it is recorded.</summary>
     public KohaFailedException? CreateFailure
     {
@@ -49,6 +55,12 @@ internal sealed class FakePatronTypeKoha
         get; private set;
     }
 
+    /// <summary>The fine cap of the write of the rules, null when it removed the type's own cap.</summary>
+    public decimal? SetFineCap
+    {
+        get; private set;
+    }
+
     public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         calls.Add("categories");
@@ -58,7 +70,7 @@ internal sealed class FakePatronTypeKoha
     public Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
     {
         calls.Add("rules");
-        return Task.FromResult(Rules);
+        return RulesFailure is null ? Task.FromResult(Rules) : Task.FromException<IReadOnlyList<PatronTypeRuleEntry>>(RulesFailure);
     }
 
     public Task AddPatronCategoryAsync(
@@ -74,10 +86,12 @@ internal sealed class FakePatronTypeKoha
     public Task SetPatronTypeLimitsAsync(
         string patronTypeCode,
         PatronTypeLimits limits,
+        decimal? fineCap,
         CancellationToken cancellationToken)
     {
         calls.Add($"set {patronTypeCode}");
         SetLimits = limits;
+        SetFineCap = fineCap;
         return SetFailure is null ? Task.CompletedTask : Task.FromException(SetFailure);
     }
 }

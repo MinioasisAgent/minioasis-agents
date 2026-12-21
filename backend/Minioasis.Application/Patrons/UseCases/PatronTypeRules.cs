@@ -5,11 +5,18 @@ using Minioasis.Application.Shared.Errors;
 namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
-/// The errors that the add and the change of a patron type share (brief 004, part 3): the public code of each part of
-/// the request that is not valid.
+/// The rules that the add, the change, and the list of patron types share: the public code of each part of the request
+/// that is not valid (brief 004, part 3), and the fine cap of a type (brief 051, rule 1).
 /// </summary>
 internal static class PatronTypeRules
 {
+    /// <summary>
+    /// The fine cap of a type: the deposit divided by the book limit, rounded up to whole cents, or null when the
+    /// deposit is not above 0 or there is no usable book limit (brief 051, rule 1, and decision 6).
+    /// </summary>
+    public static decimal? FineCap(int deposit, int? bookLimit) =>
+        deposit > 0 && bookLimit is > 0 and var limit ? decimal.Ceiling(deposit * 100m / limit) / 100m : null;
+
     public static ApplicationErrorDefinition ErrorOf(PatronTypeField field) => field switch
     {
         PatronTypeField.Name => PatronTypeErrorDefinitions.InvalidName,

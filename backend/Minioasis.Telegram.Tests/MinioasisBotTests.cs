@@ -57,6 +57,7 @@ public sealed class MinioasisBotTests : IDisposable
         services.AddSingleton<IGetPatronGateway>(koha);
         services.AddSingleton<IGetRenewalsAllowedGateway>(koha);
         services.AddSingleton<IListPatronLoansGateway>(koha);
+        services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
         services.AddSingleton<IPatronAccountGateway>(koha);
         services.AddSingleton<IListReadyReservationsGateway>(koha);
         services.AddSingleton<IMembershipGateway>(koha);

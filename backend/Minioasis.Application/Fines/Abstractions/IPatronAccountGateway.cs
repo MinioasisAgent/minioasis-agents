@@ -51,7 +51,7 @@ public interface IPatronAccountGateway
 
     /// <summary>
     /// Returns every overdue fine of the patron whose book has not been returned (Koha's type <c>OVERDUE</c> and status
-    /// <c>UNRETURNED</c>), without its book, in one read (brief 037, rule 4).
+    /// <c>UNRETURNED</c>), without its book, in one read (brief 051, rule 4).
     /// </summary>
     Task<IReadOnlyList<AccountCharge>> ListUnreturnedFinesAsync(
         PatronId patronId,

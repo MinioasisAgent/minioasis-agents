@@ -16,9 +16,9 @@ using System.Text.Json;
 namespace Minioasis.Koha.Patrons.Adapters;
 
 /// <summary>
-/// Reads the circulation rules of the patron types from Koha (<c>listCirculationRules</c>) and sets the nine rules
+/// Reads the circulation rules of the patron types from Koha (<c>listCirculationRules</c>) and sets the ten rules
 /// of one patron type (<c>setCirculationRules</c>), and translates Koha's answers (brief 004, part 3;
-/// brief 023, part 3; ER-010).
+/// brief 023, part 3; brief 051, rules 2 and 3; ER-010).
 /// </summary>
 internal sealed class KohaPatronTypeLimitsAdapter(
     IHttpClientFactory httpClientFactory,
@@ -34,6 +34,9 @@ internal sealed class KohaPatronTypeLimitsAdapter(
 
     /// <summary>The value of <c>library_id</c> and <c>item_type_id</c> in a rule for all libraries and all item types.</summary>
     private const string All = "*";
+
+    /// <summary>Koha's rule of the fine cap of a patron type, "Overdue fines cap" (brief 051, decision 2).</summary>
+    private const string FineCapRule = "overduefinescap";
 
     /// <summary>The longest fine string that is usable.</summary>
     private const int MaximumFineLength = 12;
@@ -53,7 +56,9 @@ internal sealed class KohaPatronTypeLimitsAdapter(
     /// are counted in days only when <c>lengthunit</c> is <c>days</c>, and the fine is per day only when
     /// <c>chargeperiod</c> is the string <c>1</c> or a JSON number whose value is 1 (brief 004, part 3). The
     /// reservations and the pickup days are whole numbers that depend on no other rule: Koha counts the pickup days in
-    /// days whatever <c>lengthunit</c> holds (brief 023, part 3).
+    /// days whatever <c>lengthunit</c> holds (brief 023, part 3). The fine cap is read by the same test as the fine, is
+    /// usable only above 0, and depends on no other rule, because Koha applies it whatever <c>lengthunit</c> and
+    /// <c>chargeperiod</c> hold (brief 051, rule 3).
     /// </remarks>
     public async Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
     {
@@ -102,9 +107,10 @@ internal sealed class KohaPatronTypeLimitsAdapter(
                 LoanDays: inDays ? WholeNumber(entry, "issuelength") : null,
                 Renewals: WholeNumber(entry, "renewalsallowed"),
                 RenewalDays: inDays ? WholeNumber(entry, "renewalperiod") : null,
-                FinePerDay: inDays && chargedEachDay ? Fine(entry) : null,
+                FinePerDay: inDays && chargedEachDay ? Amount(entry, "fine") : null,
                 ReservationsAllowed: WholeNumber(entry, "reservesallowed"),
-                PickupDays: WholeNumber(entry, "holds_pickup_period")));
+                PickupDays: WholeNumber(entry, "holds_pickup_period"),
+                FineCap: Amount(entry, FineCapRule) is > 0m and var fineCap ? fineCap : null));
         }
 
         return [.. limits.Select(pair => new PatronTypeRuleEntry(pair.Key, pair.Value))];
@@ -112,11 +118,14 @@ internal sealed class KohaPatronTypeLimitsAdapter(
 
     /// <summary>
     /// Sends <c>PUT /circulation_rules</c> exactly one time (EX-010), with the context of the patron type for all
-    /// libraries and all item types, and exactly the nine rules of brief 004, part 3, and brief 023, part 3.
+    /// libraries and all item types, and exactly the nine rules of brief 004, part 3, and brief 023, part 3, and
+    /// <c>overduefinescap</c> (brief 051, rule 2). A fine cap of null is sent as JSON <c>null</c>, with which Koha
+    /// deletes the type's own rule (<c>Koha/CirculationRules.pm</c>, <c>set_rule</c>).
     /// </summary>
     public async Task SetPatronTypeLimitsAsync(
         string patronTypeCode,
         PatronTypeLimits limits,
+        decimal? fineCap,
         CancellationToken cancellationToken)
     {
         var client = new GeneratedKohaCirculationRuleClient(httpClientFactory.CreateClient(KohaClientNames.Api))
@@ -126,7 +135,7 @@ internal sealed class KohaPatronTypeLimitsAdapter(
 
         try
         {
-            // The context, and the nine rules as further properties, which is how Koha's contract types them (brief
+            // The context, and the ten rules as further properties, which is how Koha's contract types them (brief
             // 004, part 7).
             var ruleSet = new Circulation_rules
             {
@@ -147,6 +156,7 @@ internal sealed class KohaPatronTypeLimitsAdapter(
                     ["chargeperiod"] = 1,
                     ["reservesallowed"] = limits.ReservationsAllowed,
                     ["holds_pickup_period"] = limits.PickupDays,
+                    [FineCapRule] = fineCap!,
                 },
             };
             var answer = await client.SetCirculationRulesAsync(ruleSet, cancellationToken);
@@ -172,12 +182,13 @@ internal sealed class KohaPatronTypeLimitsAdapter(
         entry.TryGetProperty(rule, out var value) ? KohaRuleNumber.WholeNumber(value) : null;
 
     /// <summary>
-    /// A string of at most 12 characters of ASCII digits with at most one <c>.</c> and at least one digit, or a JSON
-    /// number of 0 or more. The trailing zeros that Koha's database adds are removed, so that <c>0.500000</c> is 0.5.
+    /// The amount of the rule <paramref name="rule"/>, such as the fine: a string of at most 12 characters of ASCII
+    /// digits with at most one <c>.</c> and at least one digit, or a JSON number of 0 or more. The trailing zeros that
+    /// Koha's database adds are removed, so that <c>0.500000</c> is 0.5.
     /// </summary>
-    private static decimal? Fine(JsonElement entry)
+    private static decimal? Amount(JsonElement entry, string rule)
     {
-        if (!entry.TryGetProperty("fine", out var value))
+        if (!entry.TryGetProperty(rule, out var value))
         {
             return null;
         }

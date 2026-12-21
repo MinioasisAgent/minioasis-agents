@@ -251,6 +251,60 @@ public sealed class KohaPatronTypeLimitsAdapterRuleReadTests
         Assert.Equal(0.5m, (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"].FinePerDay);
     }
 
+    /// <summary>Brief 051, rule 3: the fine cap passes the test of the fine and must be above 0.</summary>
+    public static TheoryData<string, JsonNode?, string?> FineCapValues => new()
+    {
+        { "the string 16.67", "16.67", "16.67" },
+        { "the string 16.670000", "16.670000", "16.67" },
+        { "the string 20", "20", "20" },
+        { "the string .5", ".5", "0.5" },
+        { "the number 16.67", 16.67m, "16.67" },
+        { "the number 20", 20, "20" },
+        { "the string 0", "0", null },
+        { "the string 0.000000", "0.000000", null },
+        { "the number 0", 0, null },
+        { "an empty string", "", null },
+        { "abc", "abc", null },
+        { "the string -1", "-1", null },
+        { "thirteen digits", "1234567890123", null },
+        { "the number -5", -5, null },
+        { "null", null, null },
+        { "true", true, null },
+    };
+
+    [Theory]
+    [MemberData(nameof(FineCapValues))]
+    public async Task Rule_051_3_reads_the_fine_cap_as_an_amount_above_0_and_keeps_the_other_limits(
+        string name,
+        JsonNode? value,
+        string? expected)
+    {
+        var entry = CirculationRuleJson.Entry("GOLD");
+        entry["overduefinescap"] = value?.DeepClone();
+
+        var limits = (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"];
+
+        var fineCap = expected is null ? (decimal?)null : decimal.Parse(expected, CultureInfo.InvariantCulture);
+        Assert.True(new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, fineCap) == limits, $"{name}: got {limits}.");
+        Assert.Equal(expected, limits.FineCap?.ToString(CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task Rule_051_3_reads_the_fine_cap_whatever_the_unit_and_the_charge_period_hold_and_null_when_missing()
+    {
+        var entry = CirculationRuleJson.Entry("GOLD");
+        entry["lengthunit"] = "hours";
+        entry["chargeperiod"] = "7";
+        entry["overduefinescap"] = "16.67";
+        var missing = CirculationRuleJson.Entry("SILVER");
+        missing.Remove("overduefinescap");
+
+        var limits = await MapAsync(CirculationRuleJson.Array(entry, missing));
+
+        Assert.Equal(new StoredPatronTypeLimits(3, null, 2, null, null, 5, 3, 16.67m), limits["GOLD"]);
+        Assert.Null(limits["SILVER"].FineCap);
+    }
+
     [Fact]
     public async Task Gives_null_for_a_limit_whose_rule_is_missing()
     {
