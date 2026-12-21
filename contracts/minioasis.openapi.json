@@ -2480,7 +2480,7 @@
       "get": {
         "operationId": "listLanguages",
         "summary": "List the languages",
-        "description": "Brief 013. Every authorised value of Koha's category LANG, ordered by name, compared without regard to letter case, then by id. An entry without a description has its id as its name. No paging.",
+        "description": "Briefs 013 and 050. The three languages that Minioasis holds (brief 050, rule 1), in this order: chi Chinese, eng English, may Malay. The route does not read Koha. No paging.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -2488,7 +2488,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The list. It is empty when Koha holds none.",
+            "description": "The three languages, always the same, in this order.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2505,6 +2505,10 @@
                   {
                     "id": "eng",
                     "name": "English"
+                  },
+                  {
+                    "id": "may",
+                    "name": "Malay"
                   }
                 ]
               }
@@ -2517,12 +2521,6 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "500": {
-            "$ref": "#/components/responses/ServerFailure"
-          },
-          "502": {
-            "$ref": "#/components/responses/ServerFailure"
-          },
-          "503": {
             "$ref": "#/components/responses/ServerFailure"
           }
         }
@@ -4772,7 +4770,7 @@
       "post": {
         "operationId": "addTitle",
         "summary": "Add a title",
-        "description": "Briefs 013, 026, and 032. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageIds, and, when a publisher, a series, or a tag is given, reads the given numbers from Koha's vendors with one request (GET /acquisitions/vendors with q) to check that each is an entry of its own list. Then creates one bibliographic record in Koha (brief 013, part 3, rule 7; brief 032, part 3), which holds the entries' numbers. The write is sent to Koha one time and is never repeated. Copies are added with addCopy.",
+        "description": "Briefs 013, 026, 032, and 050. Checks every field without calling Koha, then reads Koha's item types to check materialTypeId, and, when a publisher, a series, or a tag is given, reads the given numbers from Koha's vendors with one request (GET /acquisitions/vendors with q) to check that each is an entry of its own list. Then creates one bibliographic record in Koha (brief 013, part 3, rule 7; brief 032, part 3), which holds the entries' numbers. The write is sent to Koha one time and is never repeated. Copies are added with addCopy.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -4823,7 +4821,7 @@
             }
           },
           "400": {
-            "description": "A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. invalid_request means that the content type is not application/json, the body is not a JSON object, a property, or an element of languageIds or tagIds, has the wrong JSON type, or noIsbn is missing or null. An element of languageIds or tagIds that is null gives titles.invalid_language or titles.invalid_tag. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title \"ISBN required\", detail \"Type the ISBN, or tick \"This book has no ISBN\".\" (brief 032, rule 1). titles.invalid_issn: the ISSN is not valid under the rule of NewTitle.issn; title \"Invalid ISSN\", detail \"Type the ISSN as 8 digits, such as 0376-4583. The last may be X.\" (brief 048, rule 1). languageIds with more than 10 ids or an id twice gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type and each language exist; both comparisons are exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title \"Invalid publisher\", detail \"Choose a publisher from the list.\" (brief 026); titles.invalid_series, title \"Invalid series\", detail \"Choose a series from the list.\"; titles.invalid_tag, title \"Invalid tag\", detail \"Choose each tag from the list, once.\" (brief 032).",
+            "description": "A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. invalid_request means that the content type is not application/json, the body is not a JSON object, a property, or an element of languageIds or tagIds, has the wrong JSON type, or noIsbn is missing or null. An element of languageIds or tagIds that is null gives titles.invalid_language or titles.invalid_tag. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title \"ISBN required\", detail \"Type the ISBN, or tick \"This book has no ISBN\".\" (brief 032, rule 1). titles.invalid_issn: the ISSN is not valid under the rule of NewTitle.issn; title \"Invalid ISSN\", detail \"Type the ISSN as 8 digits, such as 0376-4583. The last may be X.\" (brief 048, rule 1). languageIds with more than 10 ids, an id twice, or an id that is not one of the three languages of listLanguages (brief 050, rule 2) gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type exists; the comparison is exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title \"Invalid publisher\", detail \"Choose a publisher from the list.\" (brief 026); titles.invalid_series, title \"Invalid series\", detail \"Choose a series from the list.\"; titles.invalid_tag, title \"Invalid tag\", detail \"Choose each tag from the list, once.\" (brief 032).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4895,7 +4893,7 @@
       "post": {
         "operationId": "searchTitles",
         "summary": "List titles, newest first, or find titles by title, author, or ISBN",
-        "description": "Briefs 010 and 027. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons. For each filled field among publisher, series, tag, and copySource of advanced, it first searches that list for the entries whose name contains every word, at most 100 in name order, and then finds the titles that hold one of those numbers: publisher and series with -in on Koha's publisher and series_title, tag with one -regexp condition on Koha's collection_title (brief 032, decision 4), and copySource with -in on the copy's acquisition_source. A field that matches no entry gives no titles, without the title search (brief 032, part 3).",
+        "description": "Briefs 010, 027, and 050. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons. For each filled field among publisher, series, tag, and copySource of advanced, it first searches that list for the entries whose name contains every word, at most 100 in name order, and then finds the titles that hold one of those numbers: publisher and series with -in on Koha's publisher and series_title, tag with one -regexp condition on Koha's collection_title (brief 032, decision 4), and copySource with -in on the copy's acquisition_source. A field that matches no entry gives no titles, without the title search (brief 032, part 3). A language is found through Koha's collection_volume, which holds the codes of the title's 041 $a subfields once the maintainer has mapped 041 $a to biblioitems.collectionvolume (brief 050, decision 4): for a word of text, each language of listLanguages whose name contains the word adds to the word's -or the condition -like on collection_volume with its code (brief 050, rule 4), and languageId of advanced adds the condition -like on collection_volume with that code (brief 050, rule 5).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -4918,7 +4916,7 @@
         },
         "responses": {
           "200": {
-            "description": "The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, its ISBN, its ISSN, or the barcode of one of its copies, without regard to letter case (brief 041, rule 1; brief 048, rule 5); hyphens in a word are ignored for the ISBN, and a word that, without hyphens, is seven digits followed by a digit, X, or x is written in the stored form of an ISSN, such as 0376-4583, for the ISSN only. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end.",
+            "description": "The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, its ISBN, its ISSN, the barcode of one of its copies, or the name of one of its languages, without regard to letter case (brief 041, rule 1; brief 048, rule 5; brief 050, rule 4); hyphens in a word are ignored for the ISBN, and a word that, without hyphens, is seven digits followed by a digit, X, or x is written in the stored form of an ISSN, such as 0376-4583, for the ISSN only. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4944,7 +4942,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\" titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title \"Invalid search\", detail \"Type at most 100 characters.\" titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title \"Invalid search\", detail \"The first date must not be after the second.\" titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
+            "description": "The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\" titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters, or languageId of advanced is filled and is not one of the three ids of listLanguages (brief 050, rule 5; the form never sends it); title \"Invalid search\", detail \"Type at most 100 characters.\" titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title \"Invalid search\", detail \"The first date must not be after the second.\" titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5005,7 +5003,7 @@
       "get": {
         "operationId": "getTitle",
         "summary": "Get a title and its copies",
-        "description": "Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed and that has a price, it also reads that patron's UNRETURNED overdue debits once, to decide whether the copy counts as lost (brief 037, rule 4). No patron data is added to the answer.",
+        "description": "Briefs 013, 027, 031, 032, and 050. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, and Koha's item types. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed and that has a price, it also reads that patron's UNRETURNED overdue debits once, to decide whether the copy counts as lost (brief 037, rule 4). No patron data is added to the answer.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -5244,7 +5242,7 @@
             "description": "The title and its copies hold the new values."
           },
           "400": {
-            "description": "The id is not valid (checked first), or a field is not valid, as for addTitle. updateTitle also accepts, for publisherId, seriesId, each of tagIds, and each of languageIds, a value that the record holds now in that place, even when it is not in the list (brief 014, rule 2; brief 032, rules 2 and 3).",
+            "description": "The id is not valid (checked first), or a field is not valid, as for addTitle. updateTitle also accepts, for publisherId, seriesId, each of tagIds, and each of languageIds, a value that the record holds now in that place, even when it is not in the list (brief 014, rule 2; brief 032, rules 2 and 3; brief 050, rule 2).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10933,7 +10931,7 @@
       },
       "Language": {
         "type": "object",
-        "description": "One language, which is an authorised value of Koha's category LANG (brief 013).",
+        "description": "One of the three languages that Minioasis holds (brief 050, rule 1).",
         "required": [
           "id",
           "name"
@@ -11028,7 +11026,7 @@
             "items": {
               "type": "string"
             },
-            "description": "0 to 10 language ids, each the id of a Language or, for updateTitle, a code that the title holds now (brief 014, rule 2), with no id twice (brief 032, rule 2). Written in this order as the $a subfields of one 041 field. Missing or null means no language. Otherwise the backend returns 400 with the code titles.invalid_language."
+            "description": "0 to 10 language ids, each the id of one of the three languages of listLanguages or, for updateTitle, a code that the title holds now (brief 014, rule 2; brief 050, rule 2), with no id twice (brief 032, rule 2). Written in this order as the $a subfields of one 041 field. Missing or null means no language. Otherwise the backend returns 400 with the code titles.invalid_language."
           },
           "tagIds": {
             "type": [
@@ -11074,7 +11072,7 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "What staff typed: words of a title, an author, an ISBN, an ISSN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title."
+            "description": "What staff typed: words of a title, an author, an ISBN, an ISSN, a copy's barcode, or a language's name (brief 050, rule 4). White space around it is removed; the rest may have at most 100 characters. An empty text matches every title."
           },
           "page": {
             "type": "integer",
@@ -11153,6 +11151,13 @@
               "null"
             ],
             "description": "A tag: a title matches when one of its tags is an entry of the tag list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7)."
+          },
+          "languageId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A language's id, as listLanguages gives it: chi, eng, or may. A title matches when one of its languages is this language (brief 050, rule 5). Any other filled value gives titles.invalid_search."
           },
           "materialTypeId": {
             "type": [
@@ -11416,7 +11421,7 @@
           },
           "languages": {
             "type": "array",
-            "description": "The $a subfields of the first 041 field, in the record's order, each with its name. The name is the code when LANG has no such value. Empty when the record holds none.",
+            "description": "The $a subfields of the first 041 field, in the record's order, each with its name. The name is the one that listLanguages gives; a code outside those three languages has the code as its name (brief 050, rule 3). Empty when the record holds none.",
             "items": {
               "$ref": "#/components/schemas/Language"
             }

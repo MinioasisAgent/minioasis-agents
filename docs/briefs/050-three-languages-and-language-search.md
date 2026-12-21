@@ -3,7 +3,7 @@
 
 # 050 — Three languages, and finding a title by its language
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature changes no write to Koha: Add title and Edit title write the languages exactly as before and only accept fewer of them, and a mistake in the search shows a wrong list, which staff can load again.
 - **Changes data in Koha:** no
 - **Related briefs:** This brief changes brief 013 (the list of languages, part 3 and part 4), brief 032 (rule 2), briefs 010, 041, and 048 (the simple search of the titles list), and brief 025 (the advanced search, decision 5). "Find a title" (brief 023) and `/search` of the patrons' Telegram bot (brief 038) use the same search.
