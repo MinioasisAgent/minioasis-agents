@@ -112,7 +112,7 @@ export function shownFineCap(fineCap: number | null): string {
 }
 
 /**
- * The yellow line of the column "Fine cap" when the cap that Koha holds is not
+ * The yellow line of the column "Fine cap per book" when the cap that Koha holds is not
  * the cap that a save sets, or `undefined` when it is (brief 051, part 2,
  * step 2). The two are compared as amounts in cents; no cap and a cap differ.
  * The backend computes both caps; the frontend only compares them.
