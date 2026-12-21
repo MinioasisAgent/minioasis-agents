@@ -75,9 +75,7 @@ test("the titles list draws the field, the order line, Add title, and the table'
 
   expect(html).toContain(">Titles</h1>");
   expect(html).toMatch(/<a[^>]*href="\/titles\/new"[^>]*>.*Add title<\/a>/);
-  expect(html).toContain(
-    "Title, author, ISBN, ISSN, barcode or language</label>",
-  );
+  expect(html).toContain("Title, author, ISBN, ISSN or barcode</label>");
   expect(html).toMatch(/<input\b[^>]*autofocus/i);
   expect(html).toContain(
     "Newest first, so a title that was just added is at the top.",
@@ -167,9 +165,7 @@ test("Back to the titles list shows the same form, values, and page of an advanc
   const html = titlesPage("advanced");
 
   // The form replaces the field, with the values that staff typed.
-  expect(html).not.toContain(
-    "Title, author, ISBN, ISSN, barcode or language</label>",
-  );
+  expect(html).not.toContain("Title, author, ISBN, ISSN or barcode</label>");
   expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Search<\/button>/);
   expect(html).toMatch(/<button[^>]*>Clear<\/button>/);
   expect(html).toMatch(/<button[^>]*>Simple search<\/button>/);
