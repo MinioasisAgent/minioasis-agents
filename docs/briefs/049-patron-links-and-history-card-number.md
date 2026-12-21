@@ -3,7 +3,7 @@
 
 # 049 — Patron links on "Return books", and the history of one card number
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature only reads from Koha: it adds links, changes how a patron is written, and adds one filter to an existing search.
 - **Changes data in Koha:** no
 - **Related briefs:** This brief changes the page "Return books" (briefs 008, 016, and 044), the page "History" (briefs 034 and 035), and the cards "Check in", "Today at the desk", and "Ready for pickup" of the home page (briefs 043 and 047). If brief 046 is accepted, its words ("Check in" for "Return books") apply to every text that this brief quotes.

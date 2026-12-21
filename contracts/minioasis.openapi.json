@@ -6931,7 +6931,7 @@
       "post": {
         "operationId": "searchHistory",
         "summary": "List what happened in the library, newest or oldest first",
-        "description": "Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.",
+        "description": "Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. When cardNumber is given, it first finds the patron with GET /patrons and q on me.cardnumber, and then limits the log to that patron's checkouts, returns, and renewals (brief 049, part 3). The answer holds patrons' names and card numbers, and the backend logs none of them, nor the card number of the request.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -6952,6 +6952,7 @@
                 "order": "newestFirst",
                 "from": "2026-12-01",
                 "to": "2026-12-13",
+                "cardNumber": "0123",
                 "page": 1,
                 "pageSize": 20
               }
@@ -6978,7 +6979,7 @@
                       "patron": {
                         "id": "51",
                         "cardNumber": "123",
-                        "name": "Tan, Mei Ling"
+                        "name": "Mei Ling Tan"
                       }
                     },
                     {
@@ -6995,7 +6996,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from and to is missing or null, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\" history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\" history.invalid_date_range: from is after to; title \"Invalid dates\", detail \"The \"from\" date must not be after the \"to\" date.\"",
+            "description": "The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from, to, and cardNumber is missing or null, cardNumber is longer than 20 characters, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\" history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\" history.invalid_date_range: from is after to; title \"Invalid dates\", detail \"The \"from\" date must not be after the \"to\" date.\" history.invalid_card_number: cardNumber, without the white space around it, is empty or holds a character other than the digits 0 to 9; title \"Invalid card number\", detail \"Type the card number in digits only.\"",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7017,7 +7018,8 @@
                           "enum": [
                             "invalid_request",
                             "history.invalid_page",
-                            "history.invalid_date_range"
+                            "history.invalid_date_range",
+                            "history.invalid_card_number"
                           ]
                         }
                       }
@@ -7038,6 +7040,43 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "history.patron_not_found: no patron has the card number of cardNumber, compared without its leading zeros (brief 049, rule 2); title \"Patron not found\", detail \"No patron has this card number.\"",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": 404
+                        },
+                        "code": {
+                          "enum": [
+                            "history.patron_not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 404,
+                  "title": "Patron not found",
+                  "detail": "No patron has this card number.",
+                  "code": "history.patron_not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/ServerFailure"
@@ -11650,12 +11689,13 @@
       "HistorySearch": {
         "type": "object",
         "additionalProperties": false,
-        "description": "A search of the history for one page (brief 034, part 3, and brief 035, part 3).",
+        "description": "A search of the history for one page (brief 034, part 3, brief 035, part 3, and brief 049, part 3).",
         "required": [
           "events",
           "order",
           "from",
           "to",
+          "cardNumber",
           "page",
           "pageSize"
         ],
@@ -11701,6 +11741,14 @@
             ],
             "format": "date",
             "description": "The last day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no last day. It must not be before from (brief 034, rule 2)."
+          },
+          "cardNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20,
+            "description": "A patron's card number, or null for every patron. White space around it and leading zeros are ignored, so 0123 finds card 123. With a card number, only that patron's checkouts, returns, and renewals match (brief 049, rules 1 to 3)."
           },
           "page": {
             "type": "integer",
@@ -11828,7 +11876,7 @@
               "string",
               "null"
             ],
-            "description": "\"{last name}, {first name}\", or the one of them that Koha holds, or null when Koha holds neither."
+            "description": "\"{first name} {last name}\", or the one of them that Koha holds, or null when Koha holds neither (brief 049, rule 4)."
           }
         }
       },
