@@ -161,8 +161,12 @@ export function ReturnsTable({
                 <CoverThumbnail titleId={row.titleId} />
               </TableCell>
               <TableCell className="tabular-nums">{row.returnedAt}</TableCell>
-              <TableCell className="font-medium">{row.title}</TableCell>
-              <TableCell>{row.barcode}</TableCell>
+              <TableCell className="font-medium">
+                <LinkedText cell={row.title} />
+              </TableCell>
+              <TableCell>
+                <LinkedText cell={row.barcode} />
+              </TableCell>
               <TableCell>
                 <LinkedText cell={row.patron} />
               </TableCell>

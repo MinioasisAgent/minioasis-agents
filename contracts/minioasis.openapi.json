@@ -12041,6 +12041,7 @@
           "date",
           "kind",
           "itemId",
+          "titleId",
           "title",
           "barcode",
           "amount",
@@ -12078,6 +12079,13 @@
               "null"
             ],
             "description": "The Koha item number that the charge names, or null."
+          },
+          "titleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Koha's biblio_id of that item's title, as a decimal string, or null as for title (brief 052, rule 1)."
           },
           "title": {
             "type": [

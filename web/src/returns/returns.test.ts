@@ -126,30 +126,36 @@ describe("the result panel", () => {
       heading: "Returned",
       notes: [],
       rows: [
-        { label: "Title", value: "The Little Prince", link: undefined },
-        { label: "Barcode", value: "30001", link: undefined },
-        { label: "Patron", value: "Mei Ling Tan (0043)", link: "/patrons/42" },
-        { label: "Due date", value: "2026-12-20", link: undefined },
+        {
+          label: "Title",
+          value: { link: "/titles/12", text: "The Little Prince" },
+        },
+        { label: "Barcode", value: { link: "/titles/12", text: "30001" } },
+        {
+          label: "Patron",
+          value: { link: "/patrons/42", text: "Mei Ling Tan (0043)" },
+        },
+        { label: "Due date", value: { link: undefined, text: "2026-12-20" } },
       ],
       reservation: undefined,
     });
   });
 
-  test("a value that Koha does not hold is a dash", () => {
+  test("a value that Koha does not hold is a dash, which is never a link (brief 052, rule 2)", () => {
     const panel = returnedPanel(
       { ...bookReturn, title: null, patron: null },
       "UTC",
     );
 
     expect(panel.rows).toEqual([
-      { label: "Title", value: dash, link: undefined },
-      { label: "Barcode", value: "30001", link: undefined },
-      { label: "Patron", value: dash, link: undefined },
-      { label: "Due date", value: "2026-12-20", link: undefined },
+      { label: "Title", value: { link: undefined, text: dash } },
+      { label: "Barcode", value: { link: "/titles/12", text: "30001" } },
+      { label: "Patron", value: { link: undefined, text: dash } },
+      { label: "Due date", value: { link: undefined, text: "2026-12-20" } },
     ]);
   });
 
-  test("a book set aside for a reader names the reader and card number", () => {
+  test("a book set aside for a reader names the reader and card number, which open the reader's page (brief 052, decision 5)", () => {
     expect(
       reservationLine({
         setAside: true,
@@ -159,7 +165,11 @@ describe("the result panel", () => {
       }),
     ).toEqual({
       kind: "set-aside",
-      text: "Reserved for Zhi Hao Wang (0219). Put it on the reservation shelf.",
+      parts: [
+        { link: undefined, text: "Reserved for " },
+        { link: "/patrons/57", text: "Zhi Hao Wang (0219)" },
+        { link: undefined, text: ". Put it on the reservation shelf." },
+      ],
     });
   });
 
@@ -173,7 +183,9 @@ describe("the result panel", () => {
       }),
     ).toEqual({
       kind: "set-aside",
-      text: "Reserved. Put it on the reservation shelf.",
+      parts: [
+        { link: undefined, text: "Reserved. Put it on the reservation shelf." },
+      ],
     });
   });
 
@@ -265,13 +277,23 @@ describe("Recent returns", () => {
         key: expect.any(String) as string,
         titleId: "12",
         returnedAt: "2026-12-08 10:15",
-        title: "The Little Prince",
-        barcode: "30001",
+        title: { link: "/titles/12", text: "The Little Prince" },
+        barcode: { link: "/titles/12", text: "30001" },
         patron: { link: "/patrons/42", text: "Mei Ling Tan (1043)" },
         dueDate: "2026-12-20",
         late: false,
       },
     ]);
+  });
+
+  test("without a title id, the title and the barcode are plain text (brief 052, rule 2)", () => {
+    const [row] = returnRows(
+      [{ ...recent, bibliographicRecordId: null }],
+      "UTC",
+    );
+
+    expect(row?.title).toEqual({ link: undefined, text: "The Little Prince" });
+    expect(row?.barcode).toEqual({ link: undefined, text: "30001" });
   });
 
   test("a book or patron that Koha no longer holds is shown as a dash", () => {
@@ -290,8 +312,8 @@ describe("Recent returns", () => {
 
     expect(row).toMatchObject({
       titleId: null,
-      title: dash,
-      barcode: dash,
+      title: { link: undefined, text: dash },
+      barcode: { link: undefined, text: dash },
       patron: { link: undefined, text: dash },
     });
   });

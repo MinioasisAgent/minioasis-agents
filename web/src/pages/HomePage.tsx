@@ -661,7 +661,8 @@ function RecentPatronEntry({
             >
               {view.name}
             </span>
-            <span className="truncate text-small text-muted-foreground tabular-nums">
+            {/* The card number has the brand colour too (brief 052, part 2, step 4). */}
+            <span className="truncate text-small text-brand tabular-nums">
               {view.card}
             </span>
           </>

@@ -2,6 +2,7 @@ import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { shownData, type Loaded } from "@/lib/load";
 import { dateTimeText } from "@/lib/dateTime";
+import { titlePageLink, type LinkCell } from "@/lib/links";
 import { dash } from "@/patrons/display";
 import type { Loan, PatronLoans } from "./answers";
 
@@ -88,8 +89,9 @@ export interface LoanRow {
   /** The title's Koha number, for the cover cell (brief 012). */
   titleId: string | null;
   number: number;
-  title: string;
-  barcode: string;
+  /** The title and the barcode, which open the title's page (brief 052, part 2, step 2). */
+  title: LinkCell;
+  barcode: LinkCell;
   checkoutDate: string;
   dueDate: string;
   /** How often the loan has been renewed, and of how many renewals (brief 021, step 1). */
@@ -118,8 +120,8 @@ export function loanRows(
     key: loan.itemId,
     titleId: loan.bibliographicRecordId,
     number: index + 1,
-    title: shown(loan.title),
-    barcode: shown(loan.barcode),
+    title: titlePageLink(loan.bibliographicRecordId, shown(loan.title)),
+    barcode: titlePageLink(loan.bibliographicRecordId, shown(loan.barcode)),
     checkoutDate: dateTimeText(loan.checkoutDate),
     dueDate: loan.dueDate,
     renewals: renewalsCell(loan.renewals, renewalsAllowed),

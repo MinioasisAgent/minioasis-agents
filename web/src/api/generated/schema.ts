@@ -1971,6 +1971,8 @@ export interface components {
             kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "membership_upgrade" | "processing" | "rental" | "other";
             /** @description The Koha item number that the charge names, or null. */
             itemId: string | null;
+            /** @description Koha's biblio_id of that item's title, as a decimal string, or null as for title (brief 052, rule 1). */
+            titleId: string | null;
             /** @description The title of that item, or null when the charge names no item or the item no longer exists. */
             title: string | null;
             /** @description The barcode of that item, or null as for title. */

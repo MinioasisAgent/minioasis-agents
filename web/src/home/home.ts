@@ -1,5 +1,6 @@
 import type { HistoryEvent, HistorySearch } from "@/history/answers";
-import { eventWords, titleCell, type LinkCell } from "@/history/history";
+import { eventWords, titleCell } from "@/history/history";
+import type { LinkCell } from "@/lib/links";
 import { timeOfDateTime } from "@/lib/dateTime";
 import type { Loaded } from "@/lib/load";
 import { formatCount } from "@/lib/paging";

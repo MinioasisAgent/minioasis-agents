@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -109,22 +109,14 @@ function ReadyTable({
         {shown !== undefined &&
           readyRows(shown.reservations).map((row) => (
             <TableRow key={row.key}>
-              <TableCell className="font-medium">{row.title}</TableCell>
-              <TableCell>{row.barcode}</TableCell>
+              <TableCell className="font-medium">
+                <LinkedText cell={row.title} />
+              </TableCell>
               <TableCell>
-                {row.patron.link === undefined ? (
-                  row.patron.name
-                ) : (
-                  <>
-                    <Link
-                      to={row.patron.link}
-                      className="font-medium text-brand underline-offset-4 hover:underline"
-                    >
-                      {row.patron.name}
-                    </Link>
-                    <span className="tabular-nums">{row.patron.card}</span>
-                  </>
-                )}
+                <LinkedText cell={row.barcode} />
+              </TableCell>
+              <TableCell className="tabular-nums">
+                <LinkedText cell={row.patron} />
               </TableCell>
               <TableCell className="tabular-nums">{row.mobile}</TableCell>
               <TableCell className="tabular-nums">{row.readySince}</TableCell>

@@ -32,7 +32,7 @@ public sealed class ListPatronAccountUseCaseTests
         {
             Charges = new ListedPage<AccountCharge>(
                 31,
-                [FakePatronAccountGateway.ChargeOf(debitType, 1.505m, 0.004m, itemId: 232) with { Title = "The Little Prince", Barcode = "MO-0001" }]),
+                [FakePatronAccountGateway.ChargeOf(debitType, 1.505m, 0.004m, itemId: 232) with { TitleId = 233, Title = "The Little Prince", Barcode = "MO-0001" }]),
         };
 
         var result = await ListChargesAsync(account, "2", "10");
@@ -40,8 +40,8 @@ public sealed class ListPatronAccountUseCaseTests
         Assert.Equal(31, result.Value!.Total);
         var charge = Assert.Single(result.Value.Charges);
         Assert.Equal(
-            ("153", kind, "232", "The Little Prince", "MO-0001", 1.51m, 0m),
-            (charge.Id, charge.Kind, charge.ItemId, charge.Title, charge.Barcode, charge.Amount, charge.Owed));
+            ("153", kind, "232", "233", "The Little Prince", "MO-0001", 1.51m, 0m),
+            (charge.Id, charge.Kind, charge.ItemId, charge.TitleId, charge.Title, charge.Barcode, charge.Amount, charge.Owed));
         Assert.Equal(DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), charge.Date);
         Assert.Equal((2, 10), (account.LastPage!.Number, account.LastPage.Size));
     }

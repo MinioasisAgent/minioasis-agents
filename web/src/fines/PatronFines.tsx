@@ -10,6 +10,7 @@ import {
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import type { Failure } from "@/api/failure";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -569,7 +570,9 @@ function ChargesSection({
                 <TableRow key={row.id}>
                   <TableCell className="tabular-nums">{row.date}</TableCell>
                   <TableCell>{row.charge}</TableCell>
-                  <TableCell>{row.book}</TableCell>
+                  <TableCell>
+                    <LinkedText cell={row.book} />
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {row.amount}
                   </TableCell>

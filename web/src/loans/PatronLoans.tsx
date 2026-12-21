@@ -7,6 +7,7 @@ import {
 } from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -306,8 +307,12 @@ function LoansTable({
             <TableCell>
               <CoverThumbnail titleId={row.titleId} />
             </TableCell>
-            <TableCell className="font-medium">{row.title}</TableCell>
-            <TableCell>{row.barcode}</TableCell>
+            <TableCell className="font-medium">
+              <LinkedText cell={row.title} />
+            </TableCell>
+            <TableCell>
+              <LinkedText cell={row.barcode} />
+            </TableCell>
             <TableCell className="tabular-nums">{row.checkoutDate}</TableCell>
             <TableCell className="tabular-nums">{row.dueDate}</TableCell>
             <TableCell className="tabular-nums">{row.renewals}</TableCell>

@@ -1,8 +1,8 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
-import type { LinkCell } from "@/history/history";
+import { plainText, titlePageLink, type LinkCell } from "@/lib/links";
 import { isEmptyBarcode } from "@/loans/loans";
-import { dash, patronLink, patronText } from "@/patrons/display";
+import { dash, patronLink } from "@/patrons/display";
 import type { BookReturn, RecentReturn, Reservation } from "./answers";
 
 /**
@@ -105,12 +105,16 @@ function shown(value: string | null): string {
 
 /**
  * What the panel says about a reservation (step 6):
- * - `set-aside`: Koha set the book aside; shown in bold.
+ * - `set-aside`: Koha set the book aside; shown in bold. `parts` are the
+ *   line's texts in order: "Reserved for ", the reader, which opens the
+ *   reader's page (brief 052, decision 5), and ". Put it on the reservation
+ *   shelf.".
  * - `not-set-aside`: Koha found a reservation and did not set the book aside;
  *   shown in bold red, as an internal error with the trace identifier.
  */
 export type ReservationLine =
-  { kind: "set-aside"; text: string } | { kind: "not-set-aside"; text: string };
+  | { kind: "set-aside"; parts: LinkCell[] }
+  | { kind: "not-set-aside"; text: string };
 
 export function reservationLine(
   reservation: Reservation | null,
@@ -124,22 +128,25 @@ export function reservationLine(
       text: `Internal Error: ${shown(reservation.errorCode)}. Trace ID ${shown(reservation.traceId)}. Tell the maintainer.`,
     };
   }
-  const reader = patronText(reservation.reader);
+  const reader = patronLink(reservation.reader);
   return {
     kind: "set-aside",
-    text:
-      reader === dash
-        ? "Reserved. Put it on the reservation shelf."
-        : `Reserved for ${reader}. Put it on the reservation shelf.`,
+    parts:
+      reader.text === dash
+        ? [plainText("Reserved. Put it on the reservation shelf.")]
+        : [
+            plainText("Reserved for "),
+            reader,
+            plainText(". Put it on the reservation shelf."),
+          ],
   };
 }
 
 /** One labelled value of the panel "Returned". */
 export interface PanelRow {
   label: string;
-  value: string;
-  /** The page that the value opens, or undefined for plain text. Only the patron has one (brief 049, part 2, step 2). */
-  link: string | undefined;
+  /** The value, which opens the page of its title or patron when the answer holds its id (brief 052, part 2, step 4). */
+  value: LinkCell;
 }
 
 /**
@@ -161,8 +168,7 @@ export interface ReturnedPanel {
 
 /** The row "Patron", which opens the patron's page (brief 049, part 2, step 2). */
 function patronRow(patron: BookReturn["patron"]): PanelRow {
-  const { link, text } = patronLink(patron);
-  return { label: "Patron", value: text, link };
+  return { label: "Patron", value: patronLink(patron) };
 }
 
 /**
@@ -175,6 +181,7 @@ export function returnedPanel(
   timeZone?: string,
 ): ReturnedPanel {
   const late = bookReturn.daysLate > 0;
+  const titleId = bookReturn.bibliographicRecordId;
   const notes: string[] = [];
   if (late) {
     notes.push(lateByLine(bookReturn.daysLate));
@@ -193,13 +200,18 @@ export function returnedPanel(
     heading: late ? "Returned late" : "Returned",
     notes,
     rows: [
-      { label: "Title", value: shown(bookReturn.title), link: undefined },
-      { label: "Barcode", value: shown(bookReturn.barcode), link: undefined },
+      {
+        label: "Title",
+        value: titlePageLink(titleId, shown(bookReturn.title)),
+      },
+      {
+        label: "Barcode",
+        value: titlePageLink(titleId, shown(bookReturn.barcode)),
+      },
       patronRow(bookReturn.patron),
       {
         label: "Due date",
-        value: formatDate(bookReturn.dueDate, timeZone),
-        link: undefined,
+        value: plainText(formatDate(bookReturn.dueDate, timeZone)),
       },
     ],
     reservation: reservationLine(bookReturn.reservation),
@@ -305,8 +317,9 @@ export interface ReturnRow {
   /** The title's Koha number, for the cover cell (brief 012). */
   titleId: string | null;
   returnedAt: string;
-  title: string;
-  barcode: string;
+  /** The title and the barcode, which open the title's page (brief 052, part 2, step 2). */
+  title: LinkCell;
+  barcode: LinkCell;
   /** "{name} ({card number})", which opens the patron's page (brief 049, part 2, step 2). */
   patron: LinkCell;
   dueDate: string;
@@ -348,8 +361,8 @@ function returnRow(
     key,
     titleId: recent.bibliographicRecordId,
     returnedAt: formatDateTime(recent.returnedAt, timeZone),
-    title: shown(recent.title),
-    barcode: shown(recent.barcode),
+    title: titlePageLink(recent.bibliographicRecordId, shown(recent.title)),
+    barcode: titlePageLink(recent.bibliographicRecordId, shown(recent.barcode)),
     patron: patronLink(recent.patron),
     dueDate: formatDate(recent.dueDate, timeZone),
     late: recent.daysLate > 0,
