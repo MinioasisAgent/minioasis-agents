@@ -3,7 +3,7 @@
 
 # 052 — Links on every title, barcode, and patron, and a version label
 
-- **Status:** draft
+- **Status:** approved
 - **Size:** small. The feature changes no data in Koha. It adds links to values that pages already show, adds one response field that the backend already reads from Koha, and adds a fixed label to the page header.
 - **Changes data in Koha:** no
 - **Related briefs:** This brief changes the pages and cards of briefs 007, 008, 016, 017, 022, 023, 034, 043, and 044. It keeps the form of a patron that brief 049, step 1, sets: "{first name} {last name} ({card number})".
