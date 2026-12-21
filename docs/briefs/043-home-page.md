@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-20
+- **Last Updated:** 2026-12-21
 
 # 043 — The home page
 
