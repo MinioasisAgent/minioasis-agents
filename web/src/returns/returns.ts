@@ -1,13 +1,9 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
+import type { LinkCell } from "@/history/history";
 import { isEmptyBarcode } from "@/loans/loans";
-import { dash, formatCardNumber } from "@/patrons/display";
-import type {
-  BookReturn,
-  RecentReturn,
-  Reservation,
-  ReturnPerson,
-} from "./answers";
+import { dash, patronLink, patronText } from "@/patrons/display";
+import type { BookReturn, RecentReturn, Reservation } from "./answers";
 
 /**
  * What the return page shows (brief 008, part 2). This is presentation only:
@@ -103,25 +99,6 @@ function partsOf(
   return (type) => parts.find((part) => part.type === type)?.value ?? "";
 }
 
-/** A patron or a reader as "{name} ({card number})". A part that Koha does not hold is left out; no patron at all is a dash. */
-export function personText(person: ReturnPerson | null): string {
-  if (person === null) {
-    return dash;
-  }
-  const name = person.name.trim();
-  const card =
-    person.cardNumber === null || person.cardNumber === ""
-      ? ""
-      : formatCardNumber(person.cardNumber);
-  if (name === "" && card === "") {
-    return dash;
-  }
-  if (card === "") {
-    return name;
-  }
-  return name === "" ? card : `${name} (${card})`;
-}
-
 function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
 }
@@ -147,7 +124,7 @@ export function reservationLine(
       text: `Internal Error: ${shown(reservation.errorCode)}. Trace ID ${shown(reservation.traceId)}. Tell the maintainer.`,
     };
   }
-  const reader = personText(reservation.reader);
+  const reader = patronText(reservation.reader);
   return {
     kind: "set-aside",
     text:
@@ -161,6 +138,8 @@ export function reservationLine(
 export interface PanelRow {
   label: string;
   value: string;
+  /** The page that the value opens, or undefined for plain text. Only the patron has one (brief 049, part 2, step 2). */
+  link: string | undefined;
 }
 
 /**
@@ -178,6 +157,12 @@ export interface ReturnedPanel {
   notes: string[];
   rows: PanelRow[];
   reservation: ReservationLine | undefined;
+}
+
+/** The row "Patron", which opens the patron's page (brief 049, part 2, step 2). */
+function patronRow(patron: BookReturn["patron"]): PanelRow {
+  const { link, text } = patronLink(patron);
+  return { label: "Patron", value: text, link };
 }
 
 /**
@@ -208,10 +193,14 @@ export function returnedPanel(
     heading: late ? "Returned late" : "Returned",
     notes,
     rows: [
-      { label: "Title", value: shown(bookReturn.title) },
-      { label: "Barcode", value: shown(bookReturn.barcode) },
-      { label: "Patron", value: personText(bookReturn.patron) },
-      { label: "Due date", value: formatDate(bookReturn.dueDate, timeZone) },
+      { label: "Title", value: shown(bookReturn.title), link: undefined },
+      { label: "Barcode", value: shown(bookReturn.barcode), link: undefined },
+      patronRow(bookReturn.patron),
+      {
+        label: "Due date",
+        value: formatDate(bookReturn.dueDate, timeZone),
+        link: undefined,
+      },
     ],
     reservation: reservationLine(bookReturn.reservation),
   };
@@ -318,7 +307,8 @@ export interface ReturnRow {
   returnedAt: string;
   title: string;
   barcode: string;
-  patron: string;
+  /** "{name} ({card number})", which opens the patron's page (brief 049, part 2, step 2). */
+  patron: LinkCell;
   dueDate: string;
   /** Whether the book was returned late, so that its row is light red (brief 044, part 2, step 7). */
   late: boolean;
@@ -360,7 +350,7 @@ function returnRow(
     returnedAt: formatDateTime(recent.returnedAt, timeZone),
     title: shown(recent.title),
     barcode: shown(recent.barcode),
-    patron: personText(recent.patron),
+    patron: patronLink(recent.patron),
     dueDate: formatDate(recent.dueDate, timeZone),
     late: recent.daysLate > 0,
   };

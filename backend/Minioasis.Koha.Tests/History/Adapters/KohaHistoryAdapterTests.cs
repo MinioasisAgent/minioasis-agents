@@ -96,6 +96,24 @@ public sealed class KohaHistoryAdapterTests
     }
 
     [Fact]
+    public async Task Rule_049_3_a_patron_adds_the_module_circulation_and_the_patrons_number_in_object_joined_with_and()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
+
+        await ReadLogAsync(host, new HistoryQuery([HistoryEventFilter.TitleAdded, HistoryEventFilter.Returned], HistoryOrder.NewestFirst, StartOfDay, null, 51));
+
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [ { "-or": [ { "module": "CATALOGUING", "action": "ADD", "info": { "-like": "biblio%" } },
+                                           { "module": "CIRCULATION", "action": "RETURN" } ] },
+                                { "timestamp": { ">=": "2026-12-01T00:00:00+08:00" } },
+                                { "module": "CIRCULATION", "object": 51 } ] }
+                    """),
+                JsonNode.Parse(Parameter(Assert.Single(host.Api.Requests), "q")!)));
+    }
+
+    [Fact]
     public async Task Rule_035_2_oldest_first_asks_for_the_same_rows_and_page_in_the_opposite_order()
     {
         using var newest = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
@@ -279,6 +297,64 @@ public sealed class KohaHistoryAdapterTests
         var request = Assert.Single(host.Api.Requests);
         Assert.Equal("/api/v1/patrons", request.Uri.AbsolutePath);
         Assert.Equal(("""{"patron_id":[51]}""", "1"), (Parameter(request, "q"), Parameter(request, "_per_page")));
+    }
+
+    [Fact]
+    public async Task Rule_049_2_finds_the_patron_whose_card_number_equals_the_one_given()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Records(
+            new Dictionary<string, object?> { ["patron_id"] = 51, ["cardnumber"] = "123", ["firstname"] = "Mei Ling", ["surname"] = "Tan" })));
+
+        var found = await host.Resolve<IHistoryGateway>().FindPatronAsync("123", TestContext.Current.CancellationToken);
+
+        Assert.Equal(51, found);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("/api/v1/patrons", request.Uri.AbsolutePath);
+        Assert.Equal(["application/json"], request.Headers.GetValues("Accept"));
+        Assert.Equal(("""{"me.cardnumber":"123"}""", "1", "1"), (Parameter(request, "q"), Parameter(request, "_page"), Parameter(request, "_per_page")));
+    }
+
+    [Fact]
+    public async Task Rule_049_2_no_patron_with_the_card_number_is_null()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Records()));
+
+        var found = await host.Resolve<IHistoryGateway>().FindPatronAsync("124", TestContext.Current.CancellationToken);
+
+        Assert.Null(found);
+    }
+
+    [Theory]
+    [InlineData("not an array", "{}")]
+    [InlineData("a patron that is not an object", "[51]")]
+    [InlineData("a patron without a number", """[{"cardnumber":"123"}]""")]
+    public async Task Rule_049_2_an_answer_that_cannot_be_used_is_an_invalid_response(string name, string json)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => host.Resolve<IHistoryGateway>().FindPatronAsync("123", TestContext.Current.CancellationToken));
+
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Each_failed_answer_to_the_patron_of_a_card_number_is_translated_as_in_brief_001_and_no_log_line_holds_the_card_number(
+        HttpStatusCode status,
+        string code)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(
+            () => host.Resolve<IHistoryGateway>().FindPatronAsync("98712", TestContext.Current.CancellationToken));
+
+        Assert.Equal(code, failure.Failure.Code);
+        var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains("listPatrons", logged.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(host.Logs.Entries, entry => entry.Message.Contains("98712", StringComparison.Ordinal));
     }
 
     public static TheoryData<string, string> UnusableRecords => new()

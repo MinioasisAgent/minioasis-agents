@@ -1,14 +1,9 @@
 import type { HistoryEvent, HistorySearch } from "@/history/answers";
-import {
-  eventWords,
-  patronCell,
-  titleCell,
-  type LinkCell,
-} from "@/history/history";
+import { eventWords, titleCell, type LinkCell } from "@/history/history";
 import { timeOfDateTime } from "@/lib/dateTime";
 import type { Loaded } from "@/lib/load";
 import { formatCount } from "@/lib/paging";
-import { dash } from "@/patrons/display";
+import { dash, patronLink } from "@/patrons/display";
 import type { ReadyReservation } from "@/reservations/answers";
 
 /**
@@ -57,25 +52,27 @@ export function longDateText(now: Date): string {
 /** The counts of step 3 that come from the history. */
 export type CountedEvent = "checkedOut" | "returned";
 
-/** The request whose total is the count of one event on the day `today` (part 3). */
+/** The request whose total is the count of one event on the day `today`, for every patron (part 3). */
 export function countSearch(event: CountedEvent, today: string): HistorySearch {
   return {
     events: [event],
     order: "newestFirst",
     from: today,
     to: today,
+    cardNumber: null,
     page: 1,
     pageSize: 1,
   };
 }
 
-/** The request for "Today at the desk" on the day `today` (part 3). */
+/** The request for "Today at the desk" on the day `today`, for every patron (part 3, and brief 049, part 3). */
 export function deskSearch(today: string): HistorySearch {
   return {
     events: ["checkedOut", "returned", "renewed"],
     order: "newestFirst",
     from: today,
     to: today,
+    cardNumber: null,
     page: 1,
     pageSize: deskRowCount,
   };
@@ -105,7 +102,7 @@ export function deskRows(events: readonly HistoryEvent[]): DeskRow[] {
     time: timeOfDateTime(event.at),
     event: eventWords[event.kind],
     title: titleCell(event),
-    patron: patronCell(event.patron),
+    patron: patronLink(event.patron),
   }));
 }
 
@@ -113,7 +110,7 @@ export function deskRows(events: readonly HistoryEvent[]): DeskRow[] {
 export interface ReadyHomeRow {
   key: string;
   title: LinkCell;
-  /** "{card number} {name}", which opens the patron's page. */
+  /** "{name} ({card number})", which opens the patron's page (brief 049, part 2, step 5). */
   patron: LinkCell;
   mobile: string;
   pickUpBy: string;
@@ -130,7 +127,7 @@ export function readyHomeRows(
   return reservations.map((reservation) => ({
     key: reservation.id,
     title: titleCell(reservation),
-    patron: patronCell(reservation.patron),
+    patron: patronLink(reservation.patron),
     mobile: shown(reservation.patron?.mobile),
     pickUpBy: shown(reservation.lastDay),
   }));

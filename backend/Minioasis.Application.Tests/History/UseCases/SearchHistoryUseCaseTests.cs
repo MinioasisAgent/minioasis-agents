@@ -32,7 +32,7 @@ public sealed class SearchHistoryUseCaseTests
         koha.Titles.Add(new HistoryTitle(42, "The Little Prince"));
         koha.Patrons.Add(new HistoryPerson(51, "123", "Mei Ling", "Tan"));
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, 3, 25));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 3, 25));
 
         Assert.True(result.IsSuccess);
         AssertQuery(koha, [], HistoryOrder.NewestFirst, null, null);
@@ -40,7 +40,7 @@ public sealed class SearchHistoryUseCaseTests
         Assert.Equal(57, result.Value.Total);
         Assert.Equal(
             [
-                new HistoryEventResponse(At("2026-12-13T15:02:11+08:00"), HistoryEventKind.Returned, "42", "The Little Prince", "B000123", new HistoryPatronResponse("51", "123", "Tan, Mei Ling")),
+                new HistoryEventResponse(At("2026-12-13T15:02:11+08:00"), HistoryEventKind.Returned, "42", "The Little Prince", "B000123", new HistoryPatronResponse("51", "123", "Mei Ling Tan")),
                 new HistoryEventResponse(At("2026-12-13T14:40:00+08:00"), HistoryEventKind.TitleRemoved, null, "Old Atlas", null, null),
             ],
             result.Value.Events);
@@ -65,7 +65,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway();
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([chosen], "newestFirst", null, null, 1, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([chosen], "newestFirst", null, null, null, 1, 20));
 
         Assert.True(result.IsSuccess);
         Assert.Equal([expected], koha.LastQuery!.Events);
@@ -81,8 +81,8 @@ public sealed class SearchHistoryUseCaseTests
         var two = new FakeHistoryGateway();
         var eight = new FakeHistoryGateway();
 
-        var twoResult = await ExecuteAsync(two, new SearchHistoryRequest(["returned", "checkedOut"], "newestFirst", null, null, 1, 20));
-        var eightResult = await ExecuteAsync(eight, new SearchHistoryRequest(AllEvents, "newestFirst", null, null, 1, 20));
+        var twoResult = await ExecuteAsync(two, new SearchHistoryRequest(["returned", "checkedOut"], "newestFirst", null, null, null, 1, 20));
+        var eightResult = await ExecuteAsync(eight, new SearchHistoryRequest(AllEvents, "newestFirst", null, null, null, 1, 20));
 
         Assert.True(twoResult.IsSuccess);
         Assert.Equal([HistoryEventFilter.CheckedOut, HistoryEventFilter.Returned], two.LastQuery!.Events);
@@ -96,10 +96,10 @@ public sealed class SearchHistoryUseCaseTests
         var once = WithOneReturn();
         var repeated = WithOneReturn();
 
-        var onceResult = await ExecuteAsync(once, new SearchHistoryRequest(["returned", "renewed"], "newestFirst", null, null, 1, 20));
+        var onceResult = await ExecuteAsync(once, new SearchHistoryRequest(["returned", "renewed"], "newestFirst", null, null, null, 1, 20));
         var repeatedResult = await ExecuteAsync(
             repeated,
-            new SearchHistoryRequest(["returned", "renewed", "returned", "renewed", "returned"], "newestFirst", null, null, 1, 20));
+            new SearchHistoryRequest(["returned", "renewed", "returned", "renewed", "returned"], "newestFirst", null, null, null, 1, 20));
 
         Assert.Equal([HistoryEventFilter.Returned, HistoryEventFilter.Renewed], repeated.LastQuery!.Events);
         Assert.Equal(once.LastQuery!.Events, repeated.LastQuery.Events);
@@ -114,7 +114,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway();
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest(["returned"], chosen, "2026-12-01", "2026-12-13", 2, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest(["returned"], chosen, "2026-12-01", "2026-12-13", null, 2, 20));
 
         Assert.True(result.IsSuccess);
         AssertQuery(
@@ -138,7 +138,7 @@ public sealed class SearchHistoryUseCaseTests
             ]),
         };
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "oldestFirst", null, null, 1, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "oldestFirst", null, null, null, 1, 20));
 
         Assert.Equal(31, result.Value!.Total);
         Assert.Equal([HistoryEventKind.CheckedOut, HistoryEventKind.Returned], result.Value.Events.Select(entry => entry.Kind));
@@ -149,7 +149,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway();
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", "2026-12-01", "2026-12-13", 1, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", "2026-12-01", "2026-12-13", null, 1, 20));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(8)), koha.LastQuery!.Since);
@@ -165,7 +165,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway();
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest(["returned"], "newestFirst", from, to, 1, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest(["returned"], "newestFirst", from, to, null, 1, 20));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(from is null ? null : new DateTimeOffset(2026, 12, 13, 0, 0, 0, TimeSpan.FromHours(8)), koha.LastQuery!.Since);
@@ -177,7 +177,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway();
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", "0001-01-01", "9999-12-31", 1, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", "0001-01-01", "9999-12-31", null, 1, 20));
 
         Assert.True(result.IsSuccess);
         AssertQuery(koha, [], HistoryOrder.NewestFirst, null, null);
@@ -188,7 +188,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway();
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", "2026-12-14", "2026-12-13", 1, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", "2026-12-14", "2026-12-13", null, 1, 20));
 
         AssertError(result, HistoryErrorDefinitions.InvalidDateRange);
         Assert.Empty(koha.Calls);
@@ -203,7 +203,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway();
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, page, pageSize));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, page, pageSize));
 
         AssertError(result, HistoryErrorDefinitions.InvalidPage);
         Assert.Empty(koha.Calls);
@@ -214,26 +214,26 @@ public sealed class SearchHistoryUseCaseTests
     [InlineData(1, 100)]
     public async Task Rule_034_1_the_page_sizes_at_the_limits_are_accepted(int page, int pageSize)
     {
-        var result = await ExecuteAsync(new FakeHistoryGateway(), new SearchHistoryRequest([], "newestFirst", null, null, page, pageSize));
+        var result = await ExecuteAsync(new FakeHistoryGateway(), new SearchHistoryRequest([], "newestFirst", null, null, null, page, pageSize));
 
         Assert.True(result.IsSuccess);
     }
 
     public static TheoryData<string, SearchHistoryRequest> InvalidRequests => new()
     {
-        { "unknown event", new SearchHistoryRequest(["markedLost"], "newestFirst", null, null, 1, 20) },
-        { "event in another case", new SearchHistoryRequest(["CheckedOut"], "newestFirst", null, null, 1, 20) },
-        { "empty event", new SearchHistoryRequest([string.Empty], "newestFirst", null, null, 1, 20) },
-        { "unknown event after a known one", new SearchHistoryRequest(["returned", "renewal"], "newestFirst", null, null, 1, 20) },
-        { "nine events", new SearchHistoryRequest([.. AllEvents, "returned"], "newestFirst", null, null, 1, 20) },
-        { "nine times the same event", new SearchHistoryRequest([.. Enumerable.Repeat("returned", 9)], "newestFirst", null, null, 1, 20) },
-        { "unknown order", new SearchHistoryRequest([], "newest", null, null, 1, 20) },
-        { "order in another case", new SearchHistoryRequest([], "OldestFirst", null, null, 1, 20) },
-        { "empty order", new SearchHistoryRequest([], string.Empty, null, null, 1, 20) },
-        { "from not a date", new SearchHistoryRequest([], "newestFirst", "13/12/2026", null, 1, 20) },
-        { "to with a time", new SearchHistoryRequest([], "newestFirst", null, "2026-12-13T00:00:00", 1, 20) },
-        { "impossible date", new SearchHistoryRequest([], "newestFirst", "2026-02-30", null, 1, 20) },
-        { "malformed date and invalid page", new SearchHistoryRequest([], "newestFirst", "x", null, 0, 0) },
+        { "unknown event", new SearchHistoryRequest(["markedLost"], "newestFirst", null, null, null, 1, 20) },
+        { "event in another case", new SearchHistoryRequest(["CheckedOut"], "newestFirst", null, null, null, 1, 20) },
+        { "empty event", new SearchHistoryRequest([string.Empty], "newestFirst", null, null, null, 1, 20) },
+        { "unknown event after a known one", new SearchHistoryRequest(["returned", "renewal"], "newestFirst", null, null, null, 1, 20) },
+        { "nine events", new SearchHistoryRequest([.. AllEvents, "returned"], "newestFirst", null, null, null, 1, 20) },
+        { "nine times the same event", new SearchHistoryRequest([.. Enumerable.Repeat("returned", 9)], "newestFirst", null, null, null, 1, 20) },
+        { "unknown order", new SearchHistoryRequest([], "newest", null, null, null, 1, 20) },
+        { "order in another case", new SearchHistoryRequest([], "OldestFirst", null, null, null, 1, 20) },
+        { "empty order", new SearchHistoryRequest([], string.Empty, null, null, null, 1, 20) },
+        { "from not a date", new SearchHistoryRequest([], "newestFirst", "13/12/2026", null, null, 1, 20) },
+        { "to with a time", new SearchHistoryRequest([], "newestFirst", null, "2026-12-13T00:00:00", null, 1, 20) },
+        { "impossible date", new SearchHistoryRequest([], "newestFirst", "2026-02-30", null, null, 1, 20) },
+        { "malformed date and invalid page", new SearchHistoryRequest([], "newestFirst", "x", null, null, 0, 0) },
     };
 
     [Theory]
@@ -345,12 +345,12 @@ public sealed class SearchHistoryUseCaseTests
     }
 
     [Theory]
-    [InlineData("Mei Ling", "Tan", "Tan, Mei Ling")]
+    [InlineData("Mei Ling", "Tan", "Mei Ling Tan")]
     [InlineData(null, "Tan", "Tan")]
     [InlineData("Mei Ling", null, "Mei Ling")]
     [InlineData("  ", "Tan", "Tan")]
     [InlineData(null, null, null)]
-    public async Task Step_034_2_the_patron_is_named_last_name_comma_first_name_or_the_part_that_koha_holds(
+    public async Task Rule_049_4_the_patron_is_named_first_name_space_last_name_or_the_part_that_koha_holds(
         string? firstName,
         string? lastName,
         string? expected)
@@ -365,6 +365,146 @@ public sealed class SearchHistoryUseCaseTests
         var result = await ExecuteAsync(koha);
 
         Assert.Equal(new HistoryPatronResponse("51", null, expected), Assert.Single(result.Value!.Events).Patron);
+    }
+
+    public static TheoryData<string> CardNumbersOfOnePatron => ["123", "0123", "00123", " 0123 ", "\t123\n"];
+
+    [Theory]
+    [MemberData(nameof(CardNumbersOfOnePatron))]
+    public async Task Rule_049_2_the_card_number_without_white_space_and_leading_zeros_finds_the_patron(string cardNumber)
+    {
+        var koha = new FakeHistoryGateway();
+        koha.Patrons.Add(new HistoryPerson(51, "123", "Mei Ling", "Tan"));
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, cardNumber, 1, 20));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("123", koha.AskedCardNumber);
+        Assert.Equal(51, koha.LastQuery!.PatronNumber);
+    }
+
+    [Fact]
+    public async Task Rule_049_2_a_trailing_zero_is_part_of_the_card_number()
+    {
+        var koha = new FakeHistoryGateway();
+        koha.Patrons.Add(new HistoryPerson(51, "120", "Mei Ling", "Tan"));
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, "0120", 1, 20));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("120", koha.AskedCardNumber);
+        Assert.Equal(51, koha.LastQuery!.PatronNumber);
+    }
+
+    [Fact]
+    public async Task Rule_049_2_a_card_number_that_no_patron_has_is_patron_not_found_without_reading_the_log()
+    {
+        var koha = new FakeHistoryGateway();
+        koha.Patrons.Add(new HistoryPerson(51, "123", "Mei Ling", "Tan"));
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest(["returned"], "newestFirst", null, null, "0124", 1, 20));
+
+        AssertError(result, HistoryErrorDefinitions.PatronNotFound);
+        Assert.Equal(["patron by card number"], koha.Calls);
+        Assert.Equal("124", koha.AskedCardNumber);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData(" 0000 ")]
+    public async Task Rule_049_2_a_card_number_of_only_zeros_is_patron_not_found_without_calling_koha(string cardNumber)
+    {
+        var koha = new FakeHistoryGateway();
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, cardNumber, 1, 20));
+
+        AssertError(result, HistoryErrorDefinitions.PatronNotFound);
+        Assert.Empty(koha.Calls);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("12a")]
+    [InlineData("12 3")]
+    [InlineData("-123")]
+    [InlineData("+123")]
+    [InlineData("1.5")]
+    [InlineData("\u0661\u0662\u0663")]
+    public async Task Rule_049_1_a_card_number_that_is_empty_or_not_ascii_digits_is_refused_without_calling_koha(string cardNumber)
+    {
+        var koha = new FakeHistoryGateway();
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, cardNumber, 1, 20));
+
+        AssertError(result, HistoryErrorDefinitions.InvalidCardNumber);
+        Assert.Empty(koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_049_3_the_patrons_number_reaches_koha_with_the_chosen_events_dates_and_order()
+    {
+        var koha = new FakeHistoryGateway
+        {
+            Log = new ListedPage<LoggedEvent>(2,
+                [new LoggedEvent(At("2026-12-13T16:00:00+08:00"), HistoryEventKind.Returned, CopyNumber: 7, PatronNumber: 51)]),
+        };
+        koha.Patrons.Add(new HistoryPerson(51, "123", "Mei Ling", "Tan"));
+
+        var result = await ExecuteAsync(
+            koha,
+            new SearchHistoryRequest(["returned", "checkedOut"], "oldestFirst", "2026-12-01", "2026-12-13", "0123", 2, 1));
+
+        Assert.Equal(2, result.Value!.Total);
+        AssertQuery(
+            koha,
+            [HistoryEventFilter.CheckedOut, HistoryEventFilter.Returned],
+            HistoryOrder.OldestFirst,
+            At("2026-12-01T00:00:00+08:00"),
+            At("2026-12-14T00:00:00+08:00"));
+        Assert.Equal(51, koha.LastQuery!.PatronNumber);
+        Assert.Equal((2, 1), (koha.LastPage!.Number, koha.LastPage.Size));
+        Assert.Equal(["patron by card number", "log", "copies", "patrons"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_049_3_without_a_card_number_no_patron_is_looked_up_and_every_patrons_events_are_read()
+    {
+        var koha = WithOneReturn();
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(koha.LastQuery!.PatronNumber);
+        Assert.DoesNotContain("patron by card number", koha.Calls);
+    }
+
+    [Fact]
+    public async Task A_card_number_of_21_characters_is_an_invalid_request_without_calling_koha()
+    {
+        var koha = new FakeHistoryGateway();
+        koha.Patrons.Add(new HistoryPerson(51, new string('1', 20), "Mei Ling", "Tan"));
+        var refusedKoha = new FakeHistoryGateway();
+
+        var accepted = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, new string('1', 20), 1, 20));
+        var refused = await ExecuteAsync(refusedKoha, new SearchHistoryRequest([], "newestFirst", null, null, new string('1', 21), 1, 20));
+
+        Assert.True(accepted.IsSuccess);
+        AssertError(refused, RequestErrorDefinitions.InvalidRequest);
+        Assert.Empty(refusedKoha.Calls);
+    }
+
+    [Fact]
+    public async Task When_koha_fails_to_find_the_patron_the_failure_reaches_the_caller_and_the_log_is_not_read()
+    {
+        var failure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha timed out.");
+        var koha = new FakeHistoryGateway { PatronFailure = failure };
+
+        var thrown = await Assert.ThrowsAsync<KohaFailedException>(
+            () => ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, "123", 1, 20)));
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(["patron by card number"], koha.Calls);
     }
 
     [Fact]
@@ -386,7 +526,7 @@ public sealed class SearchHistoryUseCaseTests
     {
         var koha = new FakeHistoryGateway { Log = new ListedPage<LoggedEvent>(12, []) };
 
-        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, 5, 20));
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 5, 20));
 
         Assert.Equal((12, 0), (result.Value!.Total, result.Value.Events.Count));
         Assert.Equal(["log"], koha.Calls);
@@ -425,5 +565,5 @@ public sealed class SearchHistoryUseCaseTests
 
     private static Task<ApplicationResult<HistoryPageResponse>> ExecuteAsync(FakeHistoryGateway koha, SearchHistoryRequest? request = null) =>
         new SearchHistoryUseCase(koha, new LibraryCalendar(TimeProvider.System, KualaLumpur))
-            .ExecuteAsync(request ?? new SearchHistoryRequest([], "newestFirst", null, null, 1, 20), TestContext.Current.CancellationToken);
+            .ExecuteAsync(request ?? new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20), TestContext.Current.CancellationToken);
 }

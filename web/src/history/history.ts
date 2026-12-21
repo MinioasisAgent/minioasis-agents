@@ -1,13 +1,13 @@
+import type { Failure } from "@/api/failure";
 import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
-import { dash, formatCardNumber } from "@/patrons/display";
+import { dash, patronLink } from "@/patrons/display";
 import { titlePath } from "@/titles/saveTitle";
 import type {
   HistoryChoice,
   HistoryEvent,
   HistoryKind,
   HistoryOrder,
-  HistoryPatron,
   HistorySearch,
 } from "./answers";
 
@@ -77,13 +77,15 @@ export function orderChoice(value: string): HistoryOrder {
 
 /**
  * The filters as staff set them: the chosen events, none for every event;
- * the order; and two dates `YYYY-MM-DD` or "" for none.
+ * the order; two dates `YYYY-MM-DD` or "" for none; and the card number last
+ * applied with Enter, or "" for every patron (brief 049, part 2, step 8).
  */
 export interface HistoryFilters {
   events: readonly HistoryChoice[];
   order: HistoryOrder;
   from: string;
   to: string;
+  cardNumber: string;
 }
 
 export const noFilters: HistoryFilters = {
@@ -91,6 +93,7 @@ export const noFilters: HistoryFilters = {
   order: "newestFirst",
   from: "",
   to: "",
+  cardNumber: "",
 };
 
 export function sameFilters(a: HistoryFilters, b: HistoryFilters): boolean {
@@ -99,11 +102,16 @@ export function sameFilters(a: HistoryFilters, b: HistoryFilters): boolean {
     a.events.every((event, index) => event === b.events[index]) &&
     a.order === b.order &&
     a.from === b.from &&
-    a.to === b.to
+    a.to === b.to &&
+    a.cardNumber === b.cardNumber
   );
 }
 
-/** The request for one page of the history with the filters `filters`. No events means every event; an empty date is sent as null. */
+/**
+ * The request for one page of the history with the filters `filters`. No
+ * events means every event; an empty date is sent as null, and so is an
+ * empty card number, for every patron (brief 049, part 3).
+ */
 export function historySearch(
   filters: HistoryFilters,
   page: number,
@@ -114,9 +122,53 @@ export function historySearch(
     order: filters.order,
     from: filters.from === "" ? null : filters.from,
     to: filters.to === "" ? null : filters.to,
+    cardNumber: filters.cardNumber === "" ? null : filters.cardNumber,
     page,
     pageSize,
   };
+}
+
+/** The line under the field "Card number" (brief 049, part 2, step 6). */
+export const cardNumberHint =
+  "Shows only this patron's checkouts, returns, and renewals.";
+
+/**
+ * What Enter in the field "Card number" does (brief 049, part 2, steps 7 to
+ * 9, and rule 6):
+ * - `not-digits`: the text, without the white space around it, holds
+ *   something other than the digits 0 to 9, so nothing is sent and the
+ *   field shows `notDigitsMessage`.
+ * - `applied`: the filters with the trimmed text as their card number, ""
+ *   for an empty field, which shows every patron again. The page then shows
+ *   page 1. The backend removes the leading zeros.
+ */
+export type CardNumberEnter =
+  { kind: "not-digits" } | { kind: "applied"; filters: HistoryFilters };
+
+export function enterCardNumber(
+  filters: HistoryFilters,
+  text: string,
+): CardNumberEnter {
+  const cardNumber = text.trim();
+  if (cardNumber !== "" && !/^[0-9]+$/.test(cardNumber)) {
+    return { kind: "not-digits" };
+  }
+  return { kind: "applied", filters: { ...filters, cardNumber } };
+}
+
+/**
+ * Whether the backend answered that no patron has the card number (brief
+ * 049, part 2, step 10): the field then shows the backend's text, and the
+ * table no rows and "Total: 0 events".
+ */
+export function isNoPatron(
+  failure: Failure,
+): failure is Failure & { kind: "problem" } {
+  return (
+    failure.kind === "problem" &&
+    failure.status === 404 &&
+    failure.code === "history.patron_not_found"
+  );
 }
 
 /** "Total: 1,284 events" above the table (step 2). */
@@ -149,29 +201,6 @@ export function titleCell(
   };
 }
 
-/**
- * The column Patron: "{card number} {last name}, {first name}", with the card
- * number shown with at least four digits, which opens the patron's page
- * (step 2). The backend sends the name as "{last name}, {first name}". The
- * home page's tables use it too (brief 043, part 2, steps 4 and 5).
- */
-export function patronCell(patron: HistoryPatron | null): LinkCell {
-  if (patron === null) {
-    return { link: undefined, text: dash };
-  }
-  const card =
-    patron.cardNumber === null || patron.cardNumber === ""
-      ? ""
-      : formatCardNumber(patron.cardNumber);
-  const text = [card, patron.name?.trim() ?? ""]
-    .filter((part) => part !== "")
-    .join(" ");
-  return {
-    link: `/patrons/${encodeURIComponent(patron.id)}`,
-    text: text === "" ? dash : text,
-  };
-}
-
 /** One row of the table, with every value as staff see it (step 2). */
 export interface HistoryRow {
   key: string;
@@ -194,6 +223,6 @@ export function historyRows(events: readonly HistoryEvent[]): HistoryRow[] {
     event: eventWords[event.kind],
     title: titleCell(event),
     barcode: shown(event.barcode),
-    patron: patronCell(event.patron),
+    patron: patronLink(event.patron),
   }));
 }

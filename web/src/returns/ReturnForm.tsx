@@ -5,6 +5,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
+import { LinkedText } from "@/components/LinkedText";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -180,7 +181,9 @@ export function ReturnedAlert({ bookReturn }: { bookReturn: BookReturn }) {
           {rows.map((row) => (
             <div key={row.label} className="contents">
               <dt className="text-muted-foreground">{row.label}</dt>
-              <dd>{row.value}</dd>
+              <dd>
+                <LinkedText cell={{ link: row.link, text: row.value }} />
+              </dd>
             </div>
           ))}
         </dl>

@@ -807,7 +807,7 @@ export interface paths {
         put?: never;
         /**
          * List what happened in the library, newest or oldest first
-         * @description Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.
+         * @description Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. When cardNumber is given, it first finds the patron with GET /patrons and q on me.cardnumber, and then limits the log to that patron's checkouts, returns, and renewals (brief 049, part 3). The answer holds patrons' names and card numbers, and the backend logs none of them, nor the card number of the request.
          */
         post: operations["searchHistory"];
         delete?: never;
@@ -1842,7 +1842,7 @@ export interface components {
              */
             lastModified: string | null;
         };
-        /** @description A search of the history for one page (brief 034, part 3, and brief 035, part 3). */
+        /** @description A search of the history for one page (brief 034, part 3, brief 035, part 3, and brief 049, part 3). */
         HistorySearch: {
             /** @description The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound. */
             events: ("checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved")[];
@@ -1861,6 +1861,8 @@ export interface components {
              * @description The last day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no last day. It must not be before from (brief 034, rule 2).
              */
             to: string | null;
+            /** @description A patron's card number, or null for every patron. White space around it and leading zeros are ignored, so 0123 finds card 123. With a card number, only that patron's checkouts, returns, and renewals match (brief 049, rules 1 to 3). */
+            cardNumber: string | null;
             /** @description The page number, counted from 1. */
             page: number;
             /** @description The number of events on one page, from 1 to 100. */
@@ -1899,7 +1901,7 @@ export interface components {
             id: string;
             /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
             cardNumber: string | null;
-            /** @description "{last name}, {first name}", or the one of them that Koha holds, or null when Koha holds neither. */
+            /** @description "{first name} {last name}", or the one of them that Koha holds, or null when Koha holds neither (brief 049, rule 4). */
             name: string | null;
         };
         /** @description A search of the publisher, source, series, or tag list for one page (brief 026, part 3, rule 1; brief 032). */
@@ -7075,6 +7077,7 @@ export interface operations {
                  *       "order": "newestFirst",
                  *       "from": "2026-12-01",
                  *       "to": "2026-12-13",
+                 *       "cardNumber": "0123",
                  *       "page": 1,
                  *       "pageSize": 20
                  *     }
@@ -7102,7 +7105,7 @@ export interface operations {
                      *           "patron": {
                      *             "id": "51",
                      *             "cardNumber": "123",
-                     *             "name": "Tan, Mei Ling"
+                     *             "name": "Mei Ling Tan"
                      *           }
                      *         },
                      *         {
@@ -7119,7 +7122,7 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from and to is missing or null, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from, to, and cardNumber is missing or null, cardNumber is longer than 20 characters, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." history.invalid_card_number: cardNumber, without the white space around it, is empty or holds a character other than the digits 0 to 9; title "Invalid card number", detail "Type the card number in digits only." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7137,12 +7140,34 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "history.invalid_page" | "history.invalid_date_range";
+                        code: "invalid_request" | "history.invalid_page" | "history.invalid_date_range" | "history.invalid_card_number";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description history.patron_not_found: no patron has the card number of cardNumber, compared without its leading zeros (brief 049, rule 2); title "Patron not found", detail "No patron has this card number." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this card number.",
+                     *       "code": "history.patron_not_found"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "history.patron_not_found";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

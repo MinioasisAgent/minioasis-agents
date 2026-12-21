@@ -6,7 +6,8 @@ namespace Minioasis.Application.Tests.History.TestDoubles;
 
 /// <summary>
 /// The history gateway, answering with what the test sets: the log, and the copies, titles, and patrons that it holds,
-/// of which each read returns those asked for. It records each call.
+/// of which each read returns those asked for, and the patron with a card number, found among <see cref="Patrons"/>. It
+/// records each call, and throws <see cref="PatronFailure"/> from <see cref="FindPatronAsync"/> when the test sets one.
 /// </summary>
 internal sealed class FakeHistoryGateway : IHistoryGateway
 {
@@ -19,6 +20,17 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
     public List<HistoryPerson> Patrons { get; } = [];
 
     public List<string> Calls { get; } = [];
+
+    public Exception? PatronFailure
+    {
+        get; set;
+    }
+
+    /// <summary>The card number of the last call to <see cref="FindPatronAsync"/>.</summary>
+    public string? AskedCardNumber
+    {
+        get; private set;
+    }
 
     public HistoryQuery? LastQuery
     {
@@ -50,6 +62,15 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
 
     public Task<IReadOnlyList<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken) =>
         Task.FromResult(Read("patrons", numbers, Patrons, patron => patron.Number));
+
+    public Task<int?> FindPatronAsync(string cardNumber, CancellationToken cancellationToken)
+    {
+        Calls.Add("patron by card number");
+        AskedCardNumber = cardNumber;
+        return PatronFailure is not null
+            ? Task.FromException<int?>(PatronFailure)
+            : Task.FromResult(Patrons.FirstOrDefault(patron => patron.CardNumber == cardNumber)?.Number);
+    }
 
     private IReadOnlyList<T> Read<T>(string name, IReadOnlyCollection<int> numbers, List<T> held, Func<T, int> numberOf)
     {
