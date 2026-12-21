@@ -189,7 +189,7 @@ public sealed class SearchTitleEndpointsTests
     }
 
     [Fact]
-    public async Task Brief_050_rule_5_returns_400_invalid_search_for_a_language_outside_the_three_without_calling_koha()
+    public async Task Brief_050_rule_4_returns_400_invalid_search_for_a_language_outside_the_three_without_calling_koha()
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);

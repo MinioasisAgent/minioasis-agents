@@ -86,7 +86,7 @@ internal sealed class TestKohaTitles(HttpClient client) : IAsyncDisposable
     /// <summary>
     /// The <c>collection_volume</c> that Koha's <c>getBiblio</c> gives the title, read without the application. Koha
     /// fills it with the title's language codes only when <c>041 $a</c> is mapped to
-    /// <c>biblioitems.collectionvolume</c> (brief 050, decision 4).
+    /// <c>biblioitems.collectionvolume</c> (brief 050, decision 3).
     /// </summary>
     public Task<string?> CollectionVolumeAsync(string titleId) => ColumnAsync(titleId, "collection_volume");
 

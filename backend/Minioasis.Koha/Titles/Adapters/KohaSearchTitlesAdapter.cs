@@ -15,7 +15,7 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.Titles.Adapters;
 
 /// <summary>
-/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; brief 041; brief 048, rule 5; brief 050, rules 4 and 5; ER-010).
+/// Reads one page of Koha's titles with their items with <c>listBiblio</c>, and translates Koha's answer (brief 010, part 3; brief 025, part 3; brief 027; brief 032, part 3; brief 041; brief 048, rule 5; brief 050, rule 4; ER-010).
 /// </summary>
 /// <remarks>
 /// The request is built here and not by a generated client, because Koha's contract gives the answer 200 of
@@ -55,25 +55,21 @@ internal sealed class KohaSearchTitlesAdapter(
         // the author, the ISBN, the ISSN, or the barcode of one of the title's copies, and each word may be found in a
         // different one of them. The ISBN is compared with the word without its hyphens, the ISSN with the word in the
         // stored form when it is a whole ISSN, and the barcode with the word as typed. Koha compares the ISSN without
-        // regard to letter case (test Koha, 26.11, 2026-12-20). Brief 050, rule 4: a word also matches a title that holds
-        // a language whose name contains the word.
+        // regard to letter case (test Koha, 26.11, 2026-12-20).
         var words = new JsonArray();
         foreach (var word in search.Words)
         {
-            var alternatives = new JsonArray
+            words.Add(new JsonObject
             {
-                new JsonObject { ["title"] = KohaQuery.Contains(word.Text) },
-                new JsonObject { ["author"] = KohaQuery.Contains(word.Text) },
-                new JsonObject { ["isbn"] = KohaQuery.Contains(word.IsbnText) },
-                new JsonObject { ["issn"] = KohaQuery.Contains(word.IssnText) },
-                new JsonObject { ["items.external_id"] = KohaQuery.Contains(word.Text) },
-            };
-            foreach (var languageCode in word.LanguageCodes)
-            {
-                alternatives.Add(HoldsLanguage(languageCode));
-            }
-
-            words.Add(new JsonObject { ["-or"] = alternatives });
+                ["-or"] = new JsonArray
+                {
+                    new JsonObject { ["title"] = KohaQuery.Contains(word.Text) },
+                    new JsonObject { ["author"] = KohaQuery.Contains(word.Text) },
+                    new JsonObject { ["isbn"] = KohaQuery.Contains(word.IsbnText) },
+                    new JsonObject { ["issn"] = KohaQuery.Contains(word.IssnText) },
+                    new JsonObject { ["items.external_id"] = KohaQuery.Contains(word.Text) },
+                },
+            });
         }
 
         return await WithEveryCopyAsync(
@@ -249,10 +245,10 @@ internal sealed class KohaSearchTitlesAdapter(
     }
 
     /// <summary>
-    /// The condition that a title holds a language (brief 050, rules 4 and 5). <c>collection_volume</c> holds the codes
-    /// of the title's <c>041 $a</c> subfields, joined with <c>" | "</c>, once the maintainer maps <c>041 $a</c> to
-    /// <c>biblioitems.collectionvolume</c> (decision 4). None of the three codes contains another, so "contains" finds
-    /// exactly the titles that hold the code (decision 5).
+    /// The condition that a title holds a language (brief 050, rule 4). <c>collection_volume</c> holds the codes of the
+    /// title's <c>041 $a</c> subfields, joined with <c>" | "</c>, once the maintainer maps <c>041 $a</c> to
+    /// <c>biblioitems.collectionvolume</c> (decision 3). None of the three codes contains another, so "contains" finds
+    /// exactly the titles that hold the code (decision 4).
     /// </summary>
     private static JsonObject HoldsLanguage(string languageCode) =>
         new()

@@ -69,19 +69,4 @@ public sealed class TitleSearchTests
         Assert.True(TitleSearch.TryCreate("  " + new string('a', 100) + "  ", out _));
         Assert.False(TitleSearch.TryCreate(new string('a', 101), out _));
     }
-
-    [Theory]
-    [InlineData("malay", new[] { "may" })]
-    [InlineData("CHINESE", new[] { "chi" })]
-    [InlineData("Engl", new[] { "eng" })]
-    [InlineData("n", new[] { "chi", "eng" })]
-    [InlineData("may", new string[0])]
-    [InlineData("ese", new[] { "chi" })]
-    [InlineData("potter", new string[0])]
-    public void Rule_050_4_a_word_matches_each_language_whose_name_contains_it_without_regard_to_letter_case(string word, string[] codes)
-    {
-        Assert.True(TitleSearch.TryCreate(word, out var search));
-
-        Assert.Equal(codes, Assert.Single(search.Words).LanguageCodes);
-    }
 }

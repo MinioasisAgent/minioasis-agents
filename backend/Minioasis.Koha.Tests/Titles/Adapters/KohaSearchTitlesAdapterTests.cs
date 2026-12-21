@@ -69,28 +69,29 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
-    public async Task Brief_050_rule_4_a_word_in_a_languages_name_also_matches_collection_volume_with_each_such_code()
+    public async Task Brief_050_decision_5_a_word_that_names_a_language_adds_no_language_condition_to_the_simple_search()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
 
-        await SearchAsync(host, "potter CHINESE n", Page(1, 20));
+        await SearchAsync(host, "malay CHINESE", Page(1, 20));
 
-        var words = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!["-and"]!.AsArray();
-        Assert.Equal(5, words[0]!["-or"]!.AsArray().Count);
+        var query = Query(Assert.Single(host.Api.Requests).Uri);
         Assert.True(
             JsonNode.DeepEquals(
                 JsonNode.Parse("""
-                    [ { "collection_volume": { "-like": "%chi%" } } ]
+                    { "-and": [
+                      { "-or": [
+                        { "title": { "-like": "%malay%" } }, { "author": { "-like": "%malay%" } },
+                        { "isbn": { "-like": "%malay%" } }, { "issn": { "-like": "%malay%" } },
+                        { "items.external_id": { "-like": "%malay%" } } ] },
+                      { "-or": [
+                        { "title": { "-like": "%CHINESE%" } }, { "author": { "-like": "%CHINESE%" } },
+                        { "isbn": { "-like": "%CHINESE%" } }, { "issn": { "-like": "%CHINESE%" } },
+                        { "items.external_id": { "-like": "%CHINESE%" } } ] }
+                    ] }
                     """),
-                new JsonArray([.. words[1]!["-or"]!.AsArray().Skip(5).Select(condition => condition!.DeepClone())])),
-            words[1]!.ToJsonString());
-        Assert.True(
-            JsonNode.DeepEquals(
-                JsonNode.Parse("""
-                    [ { "collection_volume": { "-like": "%chi%" } }, { "collection_volume": { "-like": "%eng%" } } ]
-                    """),
-                new JsonArray([.. words[2]!["-or"]!.AsArray().Skip(5).Select(condition => condition!.DeepClone())])),
-            words[2]!.ToJsonString());
+                JsonNode.Parse(query["q"])),
+            query["q"]);
     }
 
     [Fact]
@@ -263,7 +264,7 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
-    public async Task Brief_050_rule_5_a_language_is_one_like_condition_on_collection_volume_and_reads_once()
+    public async Task Brief_050_rule_4_a_language_is_one_like_condition_on_collection_volume_and_reads_once()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
 

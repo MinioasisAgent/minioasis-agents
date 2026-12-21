@@ -128,7 +128,7 @@ describe("the boxes (step 6)", () => {
       // Brief 032, part 2, step 8.
       "Series",
       "Tag",
-      // Brief 050, part 2, step 4.
+      // Brief 050, part 2, step 3.
       "Language",
       "Material type",
       "Date added",
@@ -330,7 +330,7 @@ describe("the checkbox Terminated (brief 042, part 2)", () => {
   });
 });
 
-describe("the box Language (brief 050, part 2, step 4)", () => {
+describe("the box Language (brief 050, part 2, step 3)", () => {
   const languages = [
     { id: "chi", name: "Chinese" },
     { id: "eng", name: "English" },

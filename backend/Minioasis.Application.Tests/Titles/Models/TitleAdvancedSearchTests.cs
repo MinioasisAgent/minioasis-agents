@@ -154,7 +154,7 @@ public sealed class TitleAdvancedSearchTests
     [InlineData("chi")]
     [InlineData("eng")]
     [InlineData("may")]
-    public void Rule_050_5_each_of_the_three_languages_alone_is_a_filled_search(string languageId)
+    public void Rule_050_4_each_of_the_three_languages_alone_is_a_filled_search(string languageId)
     {
         var search = Create(new TitleAdvancedSearchRequest { LanguageId = languageId });
 
@@ -167,7 +167,7 @@ public sealed class TitleAdvancedSearchTests
     [InlineData("jpn")]
     [InlineData("MAY")]
     [InlineData("Malay")]
-    public void Rule_050_5_refuses_a_language_that_is_not_exactly_one_of_the_three_as_an_invalid_search(string languageId)
+    public void Rule_050_4_refuses_a_language_that_is_not_exactly_one_of_the_three_as_an_invalid_search(string languageId)
     {
         Assert.Same(
             TitleErrorDefinitions.InvalidSearch,
