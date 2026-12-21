@@ -188,7 +188,7 @@ const capped: PatronType = {
   fineCapToSet: 20,
 };
 
-test("the Fine cap column follows Fine per day, and marks in yellow a cap that is not up to date (brief 051, steps 1 and 2)", () => {
+test("the Fine cap per book column follows Fine per day, and marks in yellow a cap that is not up to date (brief 051, steps 1 and 2)", () => {
   const html = renderToStaticMarkup(
     createElement(PatronTypesTable, {
       types: [
@@ -205,7 +205,7 @@ test("the Fine cap column follows Fine per day, and marks in yellow a cap that i
   const headings = [...html.matchAll(/<th\b[^>]*>([^<]*)</g)].map(
     (match) => match[1],
   );
-  expect(headings.indexOf("Fine cap")).toBe(
+  expect(headings.indexOf("Fine cap per book")).toBe(
     headings.indexOf("Fine per day") + 1,
   );
   const cells = html
