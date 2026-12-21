@@ -20,9 +20,8 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 034, part 3, "Test Koha check", and of brief 035, part 3, "Test Koha check", and the timestamps
-/// of brief 034, step 6, against the test Koha (TS-013). They
-/// run the use cases of Application with the Koha integration, as Api does. The history check creates a title with a
+/// The checks of brief 034, part 3, "Test Koha check", of brief 035, part 3, "Test Koha check", and of brief 049, part
+/// 3, "Test Koha check", and the timestamps of brief 034, step 6, against the test Koha (TS-013). They run the use cases of Application with the Koha integration, as Api does. The history check creates a title with a
 /// copy and a patron of the type <c>FREE</c>; it lends, renews, and returns the copy, marks it lost and found, and then
 /// removes the copy and the title; the clean-up removes the patron. Koha writes the log rows only when
 /// <c>CataloguingLog</c>, <c>IssueLog</c>, <c>ReturnLog</c>, and <c>RenewalLog</c> are on (<c>koha-config.md</c>). The
@@ -58,7 +57,7 @@ public sealed class HistoryTestKohaChecks
         var expectedPatron = new HistoryPatronResponse(
             patronId.ToString(CultureInfo.InvariantCulture),
             patron.GetProperty("cardnumber").GetString(),
-            $"{patron.GetProperty("surname").GetString()}, {patron.GetProperty("firstname").GetString()}");
+            $"{patron.GetProperty("firstname").GetString()} {patron.GetProperty("surname").GetString()}");
 
         var loan = await host.Resolve<CheckOutBookUseCase>()
             .ExecuteAsync(new CheckOutBookRequest(patronId.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
@@ -160,6 +159,55 @@ public sealed class HistoryTestKohaChecks
     }
 
     [Fact]
+    public async Task Brief_049_a_card_number_with_a_leading_zero_lists_only_its_patrons_checkout_and_return()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var titles = new TestKohaTitles(client);
+        await using var patrons = new TestKohaPatrons(client);
+        await using var returns = new TestKohaReturns(client);
+
+        var titleId = await AddTitleAsync(host, titles, $"Minioasis test Koha check of brief 049, {TestKohaTitles.UniqueBarcode()}");
+        var barcode = TestKohaTitles.UniqueBarcode();
+        var copyId = await AddCopyAsync(host, titleId, barcode);
+        returns.CheckedOut(int.Parse(copyId, CultureInfo.InvariantCulture));
+        var patronId = await TitleTestKohaChecks.CreatePatronAsync(client, patrons);
+        var patron = await patrons.GetAsync(patronId);
+        var cardNumber = patron.GetProperty("cardnumber").GetString()!;
+        var expectedPatron = new HistoryPatronResponse(
+            patronId.ToString(CultureInfo.InvariantCulture),
+            cardNumber,
+            $"{patron.GetProperty("firstname").GetString()} {patron.GetProperty("surname").GetString()}");
+
+        var loan = await host.Resolve<CheckOutBookUseCase>()
+            .ExecuteAsync(new CheckOutBookRequest(patronId.ToString(CultureInfo.InvariantCulture), barcode), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.True(loan.IsSuccess, $"Expected a loan, got {loan.Error?.Definition.Code}.");
+        await returns.ReturnAsync(int.Parse(copyId, CultureInfo.InvariantCulture));
+
+        // Rules 2 and 3: the card number with a leading zero finds the new patron, whose only events are this checkout
+        // and this return, and the total counts only them. Rule 4: the name is "{first name} {last name}".
+        var today = TestKohaHost.Today;
+        var mine = await SearchAsync(host, [], today.AddDays(-1), today.AddDays(1), cardNumber: $"0{cardNumber}");
+        Assert.Equal([HistoryEventKind.Returned, HistoryEventKind.CheckedOut], mine.Events.Select(entry => entry.Kind));
+        Assert.All(mine.Events, entry => Assert.Equal(expectedPatron, entry.Patron));
+        Assert.All(mine.Events, entry => Assert.Equal((titleId, barcode), (entry.TitleId, entry.Barcode)));
+        Assert.Equal(mine.Events.Count, mine.Total);
+
+        // Rule 3: a title event never matches a card number.
+        var titleEvents = await SearchAsync(host, ["titleAdded"], today.AddDays(-1), today.AddDays(1), cardNumber: $"0{cardNumber}");
+        Assert.Equal((0, 0), (titleEvents.Total, titleEvents.Events.Count));
+
+        // Rule 2: a card number that no patron has is patron_not_found. The test Koha gives card numbers from a counter
+        // that is far below this one.
+        var nobody = await host.Resolve<SearchHistoryUseCase>()
+            .ExecuteAsync(new SearchHistoryRequest([], "newestFirst", null, null, "09999999999999999999", 1, 20), Cancellation)
+            .WaitAsync(CheckLimit, Cancellation);
+        Assert.Equal("history.patron_not_found", nobody.Error?.Definition.Code);
+    }
+
+    [Fact]
     public async Task Step_034_6_the_title_its_copy_and_a_patron_have_kohas_dates_and_times()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
@@ -209,7 +257,8 @@ public sealed class HistoryTestKohaChecks
         DateOnly to,
         int pageSize = 100,
         string order = "newestFirst",
-        int page = 1)
+        int page = 1,
+        string? cardNumber = null)
     {
         var result = await host.Resolve<SearchHistoryUseCase>()
             .ExecuteAsync(
@@ -218,6 +267,7 @@ public sealed class HistoryTestKohaChecks
                     order,
                     from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    cardNumber,
                     page,
                     pageSize),
                 Cancellation)

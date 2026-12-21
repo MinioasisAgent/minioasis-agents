@@ -1,11 +1,21 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
 import { ReturnBooksPage, ReturnsTable } from "@/pages/ReturnBooksPage";
 import { ReturnedAlert } from "./ReturnForm";
 import type { BookReturn, RecentReturn } from "./answers";
 
-/** Brief 044, part 2: what Return books draws for the Damaged box, the panel colours, and late rows. */
+/**
+ * Brief 044, part 2: what Return books draws for the Damaged box, the panel
+ * colours, and late rows; and brief 049, part 2, steps 2 and 3: the patron
+ * links to the patron's page.
+ */
+
+/** Draws `element` inside a router, as the application does, so that links can draw. */
+function draw(element: ReactElement) {
+  return renderToStaticMarkup(createElement(MemoryRouter, null, element));
+}
 
 const bookReturn: BookReturn = {
   bibliographicRecordId: "12",
@@ -30,7 +40,7 @@ const recent: RecentReturn = {
 };
 
 test("an unticked Damaged box sits to the right of Return (step 1)", () => {
-  const html = renderToStaticMarkup(createElement(ReturnBooksPage));
+  const html = draw(createElement(ReturnBooksPage));
 
   const button = html.indexOf(">Return</button>");
   const box = html.search(/<input\b[^>]*type="checkbox"/);
@@ -48,7 +58,7 @@ test.each([
 ])(
   "daysLate %i and damaged %s draw the panel with %s and the heading %s (step 3)",
   (daysLate, damaged, border, heading) => {
-    const html = renderToStaticMarkup(
+    const html = draw(
       createElement(ReturnedAlert, {
         bookReturn: { ...bookReturn, daysLate, damaged },
       }),
@@ -64,7 +74,7 @@ test.each([
 );
 
 test("only the row of a book returned late is light red (step 7)", () => {
-  const html = renderToStaticMarkup(
+  const html = draw(
     createElement(ReturnsTable, {
       shown: {
         returns: [
@@ -83,4 +93,37 @@ test("only the row of a book returned late is light red (step 7)", () => {
   const bodyRows = rows.slice(-2);
   expect(bodyRows[0]).toContain("bg-destructive/10");
   expect(bodyRows[1]).not.toContain("bg-destructive");
+});
+
+test("the panel's Patron opens the patron's page, and a dash is not a link (brief 049, steps 2 and 3, and rule 5)", () => {
+  const html = draw(createElement(ReturnedAlert, { bookReturn }));
+  expect(html).toMatch(
+    /<dt[^>]*>Patron<\/dt><dd><a\b[^>]*href="\/patrons\/42"[^>]*>Mei Ling Tan \(0043\)<\/a><\/dd>/,
+  );
+
+  const none = draw(
+    createElement(ReturnedAlert, {
+      bookReturn: { ...bookReturn, patron: null },
+    }),
+  );
+  expect(none).toMatch(/<dt[^>]*>Patron<\/dt><dd>—<\/dd>/);
+});
+
+test("each Patron of Recent returns opens the patron's page, and a dash is not a link (brief 049, step 2, and rule 5)", () => {
+  const html = draw(
+    createElement(ReturnsTable, {
+      shown: {
+        returns: [recent, { ...recent, barcode: "30002", patron: null }],
+        page: 1,
+        pageSize: 10,
+        total: 2,
+      },
+      busy: false,
+    }),
+  );
+
+  expect(html).toMatch(
+    /<a\b[^>]*href="\/patrons\/42"[^>]*>Mei Ling Tan \(1043\)<\/a>/,
+  );
+  expect(html.match(/href="\/patrons\//g) ?? []).toHaveLength(1);
 });

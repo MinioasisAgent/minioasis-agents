@@ -14,11 +14,14 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { searchHistory } from "@/history/historyApi";
 import {
   allEventsText,
+  cardNumberHint,
   chosenEvents,
+  enterCardNumber,
   eventChoices,
   historyRows,
   historySearch,
   historyTotalLine,
+  isNoPatron,
   noEventsMessage,
   noEventMatchText,
   noFilters,
@@ -28,6 +31,7 @@ import {
   type HistoryFilters,
 } from "@/history/history";
 import type { HistoryPage as HistoryAnswer } from "@/history/answers";
+import { notDigitsMessage } from "@/home/findPatron";
 import { isRefusal, shownData } from "@/lib/load";
 import { rowNumber } from "@/lib/paging";
 import { typingDelayMs } from "@/lib/searchList";
@@ -51,27 +55,75 @@ const historyColumns: TableColumn[] = [
 ];
 
 /**
- * The page "History", `/history` (brief 034, part 2, steps 1 to 5, and brief
- * 035, part 4): one page of what happened in the library, in the chosen
- * order, sized to the window (FE-008), with the filters "Event", "Order",
- * "From", and "To".
+ * What the field "Card number" shows under it, in red (brief 049, part 2,
+ * steps 9 and 10): the frontend's message for text that is not digits, or
+ * the backend's text when no patron has the card number.
+ */
+type CardMessage =
+  | { kind: "none" }
+  | { kind: "not-digits" }
+  | { kind: "no-patron"; text: string };
+
+/**
+ * The page "History", `/history` (brief 034, part 2, steps 1 to 5, brief
+ * 035, part 4, and brief 049, part 2, steps 4 and 6 to 11): one page of what
+ * happened in the library, in the chosen order, sized to the window
+ * (FE-008), with the filters "Event", "Order", "From", "To", and "Card
+ * number".
  */
 export function HistoryPage() {
   // What the filters show, and what the table was last asked for. A change of
   // "Event" or "Order" applies at once; a change of a date applies once staff
-  // stop typing, so that a date that is only half typed is not sent.
+  // stop typing, so that a date that is only half typed is not sent. The card
+  // number applies only with Enter, so `filters` holds the one last applied,
+  // and `cardText` what the field shows. The card number goes only in the
+  // request body, never in the address.
   const [filters, setFilters] = useState<HistoryFilters>(noFilters);
   const [applied, setApplied] = useState<HistoryFilters>(noFilters);
+  const [cardText, setCardText] = useState("");
+  const [cardMessage, setCardMessage] = useState<CardMessage>({
+    kind: "none",
+  });
+  // Whether the last answer said that no patron has the card number. It
+  // stays while the next search runs, so that the table and the total do
+  // not flicker when staff change another filter (step 10).
+  const [noPatron, setNoPatron] = useState(false);
+  // Whether staff changed the field since they last pressed Enter in it.
+  const cardEdited = useRef(false);
   const [pageSize, setPageSize] = useState<number>();
   const listArea = useRef<HTMLDivElement>(null);
   const load = useCallback(
-    (page: number, size: number, signal: AbortSignal) =>
-      searchHistory(historySearch(applied, page, size), signal),
+    async (page: number, size: number, signal: AbortSignal) => {
+      const outcome = await searchHistory(
+        historySearch(applied, page, size),
+        signal,
+      );
+      if (signal.aborted) {
+        return outcome;
+      }
+      const failure = outcome.ok ? undefined : outcome.failure;
+      if (failure !== undefined && isNoPatron(failure)) {
+        setNoPatron(true);
+        // The backend's text shows under the field while the field still
+        // holds the card number that was applied (FE-002).
+        if (!cardEdited.current) {
+          setCardMessage({
+            kind: "no-patron",
+            text: failure.detail ?? failure.title,
+          });
+        }
+      } else {
+        setNoPatron(false);
+      }
+      return outcome;
+    },
     [applied],
   );
   const { state: list, setPage, reload } = usePagedLoad(load, pageSize);
   const formId = useId();
   const refusalId = `${formId}-refusal`;
+  const cardHintId = `${formId}-card-hint`;
+  const cardMessageId = `${formId}-card-message`;
 
   // The page size fits the window; a changed size starts again at page 1 (FE-008).
   useWindowPageSize(listArea, rowHeight, (size) => {
@@ -102,16 +154,40 @@ export function HistoryPage() {
     };
   }, [filters, applied]);
 
+  // Enter applies the card number and shows page 1, or shows the message
+  // for text that is not digits and sends nothing (steps 7 to 9).
+  function enterCard() {
+    const entered = enterCardNumber(filters, cardText);
+    if (entered.kind === "not-digits") {
+      setCardMessage({ kind: "not-digits" });
+      return;
+    }
+    cardEdited.current = false;
+    setCardMessage({ kind: "none" });
+    change(entered.filters);
+  }
+
   const shown = shownData(list);
   const refusal =
     list.state === "failed" && isRefusal(list.failure)
       ? list.failure
       : undefined;
+  let cardMessageText: string | undefined;
+  if (cardMessage.kind === "not-digits") {
+    cardMessageText = notDigitsMessage;
+  } else if (cardMessage.kind === "no-patron") {
+    cardMessageText = cardMessage.text;
+  }
 
   let content;
   if (refusal !== undefined) {
     // The refusal shows under the filters, and the table shows nothing.
     content = undefined;
+  } else if (noPatron && shown === undefined) {
+    // No patron has the card number: the table shows no rows (step 10).
+    content = (
+      <HistoryTable shown={undefined} busy={list.state === "loading"} />
+    );
   } else if (list.state === "failed") {
     content = <LoadFailure failure={list.failure} onTryAgain={reload} />;
   } else if (shown === undefined) {
@@ -135,9 +211,9 @@ export function HistoryPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
         <h1 className="text-page-title">History</h1>
-        {shown !== undefined && (
+        {(shown !== undefined || noPatron) && (
           <p className="text-body font-medium tabular-nums">
-            {historyTotalLine(shown.total)}
+            {historyTotalLine(shown?.total ?? 0)}
           </p>
         )}
       </div>
@@ -147,7 +223,7 @@ export function HistoryPage() {
         aria-label="Filter the history"
         className="flex flex-col gap-1.5"
       >
-        <div className="flex flex-wrap items-end gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-event`}>Event</Label>
             <ChoicesBox
@@ -207,6 +283,42 @@ export function HistoryPage() {
                 setFilters({ ...filters, to: event.target.value });
               }}
             />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${formId}-card`}>Card number</Label>
+            <Input
+              id={`${formId}-card`}
+              type="text"
+              className="w-40"
+              autoComplete="off"
+              value={cardText}
+              aria-invalid={cardMessageText !== undefined || undefined}
+              aria-describedby={
+                cardMessageText === undefined
+                  ? cardHintId
+                  : `${cardMessageId} ${cardHintId}`
+              }
+              onChange={(event) => {
+                setCardText(event.target.value);
+                cardEdited.current = true;
+                // The messages of steps 9 and 10 go as soon as staff change the text.
+                setCardMessage({ kind: "none" });
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  enterCard();
+                }
+              }}
+            />
+            {cardMessageText !== undefined && (
+              <p id={cardMessageId} className="text-small text-destructive">
+                {cardMessageText}
+              </p>
+            )}
+            <p id={cardHintId} className="text-small text-muted-foreground">
+              {cardNumberHint}
+            </p>
           </div>
         </div>
         {refusal !== undefined && (

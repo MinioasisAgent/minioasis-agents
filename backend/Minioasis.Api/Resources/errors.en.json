@@ -318,6 +318,14 @@
     "title": "Invalid dates",
     "detail": "The \"from\" date must not be after the \"to\" date."
   },
+  "history.invalid_card_number": {
+    "title": "Invalid card number",
+    "detail": "Type the card number in digits only."
+  },
+  "history.patron_not_found": {
+    "title": "Patron not found",
+    "detail": "No patron has this card number."
+  },
   "not_found": {
     "title": "Not found",
     "detail": "The requested resource does not exist."

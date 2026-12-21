@@ -57,4 +57,11 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
         Interlocked.Increment(ref calls);
         return Task.FromResult(Patrons);
     }
+
+    /// <summary>The patron among <see cref="Patrons"/> with the card number, or <c>null</c>.</summary>
+    public Task<int?> FindPatronAsync(string cardNumber, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        return Task.FromResult(Patrons.FirstOrDefault(patron => patron.CardNumber == cardNumber)?.Number);
+    }
 }
