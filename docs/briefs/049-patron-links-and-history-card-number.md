@@ -24,7 +24,7 @@ Staff open a patron's page from any return with one click, and every return and 
 
 **The history of one card number**
 
-6. **The field "Card number"** is the last filter on "History", after "To". It starts empty, and under it is the line "Shows only this patron's checkouts, returns, and renewals."
+6. **The field "Card number"** is the last filter on "History", after "To". It starts empty.
 7. Staff type or scan a card number and press Enter. White space around the text is ignored, and so are leading zeros: `123`, `0123`, and `00123` all mean card 0123. The table then shows page 1 of that patron's checkouts, returns, and renewals, filtered by "Event", "From", and "To" as before, in the chosen "Order", with "Total: {N} events". Title events, such as "Title added", never match a card number, so choosing only them shows no rows.
 8. **The card number stays applied** while staff change the other filters or the page, until staff change the field and press Enter again. An empty field with Enter shows every patron's events again.
 9. **Not a card number.** When the text holds anything other than the digits 0 to 9, the field shows under it, in red: "Type the card number in digits only." Nothing is sent, and the table does not change. The message goes as soon as staff change the text.

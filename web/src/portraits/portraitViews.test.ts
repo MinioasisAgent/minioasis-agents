@@ -50,13 +50,13 @@ const field = (choice: PhotoChoice) =>
     }),
   );
 
-test("Add patron shows beside its fields a box with No portrait, Upload portrait, and Optional (step 1)", () => {
+test("Add patron shows beside its fields a box with No portrait and Upload portrait (step 1)", () => {
   const html = render("/patrons/new", "/patrons/new", AddPatronPage);
 
   expect(html).toContain('aria-label="Portrait"');
   expect(html).toContain(">No portrait</span>");
   expect(button(html, "Upload portrait")).toBe(true);
-  expect(html).toContain(">Optional</p>");
+  expect(html).not.toContain(">Optional</p>");
   expect(html).toContain('accept="image/jpeg,image/png,image/webp"');
   // The portrait stands before the fields, in the same form.
   expect(html.indexOf("<form")).toBeLessThan(html.indexOf("No portrait"));

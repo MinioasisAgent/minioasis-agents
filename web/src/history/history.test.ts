@@ -15,9 +15,6 @@ import {
   sameFilters,
   enterTexts,
   noMatch,
-  cardNumberHint,
-  titleHint,
-  barcodeHint,
   titleMaxLength,
   barcodeMaxLength,
 } from "./history";
@@ -232,11 +229,8 @@ describe("the field Card number (brief 049, part 2, steps 6 to 10)", () => {
   const enterCardNumber = (filters: HistoryFilters, cardNumber: string) =>
     enterTexts(filters, { cardNumber, title: "", barcode: "" });
 
-  test("the field starts empty, with its line under it (step 6)", () => {
+  test("the field starts empty (step 6)", () => {
     expect(noFilters.cardNumber).toBe("");
-    expect(cardNumberHint).toBe(
-      "Shows only this patron's checkouts, returns, and renewals.",
-    );
   });
 
   test.each([
@@ -313,11 +307,9 @@ describe("the fields Title and Barcode (brief 053, part 2)", () => {
     barcode: "",
   };
 
-  test("the fields start empty, with their lines under them and their limits (step 1)", () => {
+  test("the fields start empty, with their limits (step 1)", () => {
     expect(noFilters.title).toBe("");
     expect(noFilters.barcode).toBe("");
-    expect(titleHint).toBe("Every word must be in the title.");
-    expect(barcodeHint).toBe("The barcode of one copy.");
     expect(titleMaxLength).toBe(100);
     expect(barcodeMaxLength).toBe(32);
   });

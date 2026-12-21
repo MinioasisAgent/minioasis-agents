@@ -11,8 +11,6 @@ import type { PatronSearch, PatronSearchResult } from "@/patrons/answers";
 
 export const findPatronPlaceholder = "Card number";
 
-export const findPatronHint = "Opens the patron's page.";
-
 /** Step 7. */
 export const notDigitsMessage = "Type the card number in digits only.";
 

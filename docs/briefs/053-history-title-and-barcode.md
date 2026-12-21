@@ -14,7 +14,7 @@ On "History", staff type a title or scan a barcode and see only the events of th
 
 ## 2. What staff do and see
 
-1. **Two new fields,** "Title" and "Barcode", are the last filters on "History", after "Card number". Both start empty. Under "Title" is the line "Every word must be in the title." Under "Barcode" is the line "The barcode of one copy." Staff cannot type more than 100 characters in "Title" or more than 32 in "Barcode".
+1. **Two new fields,** "Title" and "Barcode", are the last filters on "History", after "Card number". Both start empty. Staff cannot type more than 100 characters in "Title" or more than 32 in "Barcode".
 2. Staff type in either field and press Enter. **Enter in "Card number", "Title", or "Barcode" applies the text of all three fields** and shows page 1. "Event", "Order", "From", and "To" apply as before.
 3. **Which copies match.** A copy matches "Title" when every word of the text is contained in its title, in any order and without regard to letter case. A copy matches "Barcode" when its barcode equals the text, without regard to letter case. White space around either text is ignored. With both fields filled in, a copy must match both.
 4. **Which events show.** Only the events of the matching copies show: "Checked out", "Returned", and "Renewed", and also "Copy added", "Marked lost", and "Marked found". "Title added", "Title removed", and "Copy removed" never match a title or a barcode, so choosing only them shows no rows. "Total: {N} events" counts only the rows that match.

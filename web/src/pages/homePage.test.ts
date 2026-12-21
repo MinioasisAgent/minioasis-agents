@@ -66,14 +66,13 @@ test("Find a title follows the Titles list's own field, which includes the barco
   expect(titleSearchLabel).toBe("Title, author, ISBN, ISSN or barcode");
 });
 
-test("Find a patron asks for a card number and says that it opens the patron's page (brief 047, step 5)", () => {
+test("Find a patron asks for a card number, and neither find box shows a help text under its field (brief 047, step 5)", () => {
   const html = firstRender("/", HomePage);
 
   expect(inputWithPlaceholder(html, "Card number")).toContain(
     'aria-label="Find a patron"',
   );
-  expect(html).toContain("Opens the patron&#x27;s page.");
-  expect(html).not.toContain("Opens the Patrons list");
+  expect(html).not.toContain("Opens the");
 });
 
 test("rule 1 of brief 047: the card Check in has the field, Return, and an unticked box Damaged after the button", () => {

@@ -142,16 +142,6 @@ export function historySearch(
   };
 }
 
-/** The line under the field "Card number" (brief 049, part 2, step 6). */
-export const cardNumberHint =
-  "Shows only this patron's checkouts, returns, and renewals.";
-
-/** The line under the field "Title" (brief 053, part 2, step 1). */
-export const titleHint = "Every word must be in the title.";
-
-/** The line under the field "Barcode" (brief 053, part 2, step 1). */
-export const barcodeHint = "The barcode of one copy.";
-
 /** The most characters that staff can type in "Title" and "Barcode" (brief 053, part 2, step 1, and part 3). */
 export const titleMaxLength = 100;
 export const barcodeMaxLength = 32;

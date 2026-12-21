@@ -510,7 +510,7 @@ test("Change patron type shows a fine per day that is set with the values that c
     ["Membership", "1 year"],
     ["Fine per day", "0.20"],
   ]);
-  expect(html).toContain("These values cannot be changed here.");
+  expect(html).not.toContain("cannot be changed here");
   expect(html).not.toMatch(/<label\b[^>]*>Fine per day/);
   expect(html).toContain(
     "A change to the loan days or the renewal days applies to loans and renewals that are made after it. Loans that exist keep their due date.</p>",
@@ -530,7 +530,6 @@ test("Change patron type of a type whose fine per day is Not set has the field, 
   );
   expect(fine).toMatch(/value=""/);
   expect(fine).toMatch(/aria-required="true"/);
-  expect(html).toContain("These values cannot be changed here.");
 });
 
 test("the empty Add patron type form is not read-only, shows no message, and its Add button is disabled", () => {
