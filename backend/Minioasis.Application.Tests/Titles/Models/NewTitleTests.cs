@@ -92,11 +92,19 @@ public sealed class NewTitleTests
     [Fact]
     public void Rule_032_2_and_3_accept_10_languages_and_20_tags()
     {
-        var title = Valid(TitleRequests.Minimal with
-        {
-            LanguageIds = [.. Enumerable.Range(1, 10).Select(number => $"l{number}")],
-            TagIds = [.. Enumerable.Range(1, 20).Select(number => $"{number}")],
-        });
+        string[] held = [.. Enumerable.Range(1, 10).Select(number => $"l{number}")];
+        Assert.True(
+            NewTitle.TryCreate(
+                TitleRequests.Minimal with
+                {
+                    LanguageIds = held,
+                    TagIds = [.. Enumerable.Range(1, 20).Select(number => $"{number}")],
+                },
+                keptBinding: null,
+                keptLanguageIds: held,
+                out var title,
+                out var error),
+            error?.Code);
 
         Assert.Equal((10, 20), (title.LanguageIds.Count, title.TagIds.Count));
     }
@@ -137,7 +145,6 @@ public sealed class NewTitleTests
         { "material type empty", TitleRequests.Minimal with { MaterialTypeId = "  " }, TitleErrorDefinitions.InvalidMaterialType },
         { "author of 256", TitleRequests.Minimal with { Author = Long }, TitleErrorDefinitions.InvalidAuthor },
         { "subject of 256", TitleRequests.Minimal with { Subject = Long }, TitleErrorDefinitions.InvalidSubject },
-        { "11 languages", TitleRequests.Minimal with { LanguageIds = [.. Enumerable.Range(1, 11).Select(number => $"l{number}")] }, TitleErrorDefinitions.InvalidLanguage },
         { "a language twice", TitleRequests.Minimal with { LanguageIds = ["chi", " chi "] }, TitleErrorDefinitions.InvalidLanguage },
         { "an empty language", TitleRequests.Minimal with { LanguageIds = ["chi", " "] }, TitleErrorDefinitions.InvalidLanguage },
         { "21 tags", TitleRequests.Minimal with { TagIds = [.. Enumerable.Range(1, 21).Select(number => $"{number}")] }, TitleErrorDefinitions.InvalidTag },
@@ -349,15 +356,77 @@ public sealed class NewTitleTests
     }
 
     [Fact]
-    public void Rule_013_5_leaves_the_material_type_and_the_languages_to_the_lists_of_the_library_system()
+    public void Rule_013_5_leaves_the_material_type_to_the_list_of_the_library_system()
     {
         var title = Valid(TitleRequests.Minimal with
         {
             MaterialTypeId = "NO SUCH TYPE",
-            LanguageIds = ["xx"],
         });
 
-        Assert.Equal(("NO SUCH TYPE", "xx"), (title.MaterialTypeId, title.LanguageIds[0]));
+        Assert.Equal("NO SUCH TYPE", title.MaterialTypeId);
+    }
+
+    [Theory]
+    [InlineData("chi")]
+    [InlineData("eng")]
+    [InlineData(" may ")]
+    public void Rule_050_2_accepts_each_of_the_three_languages(string languageId)
+    {
+        Assert.Equal([languageId.Trim()], Valid(TitleRequests.Minimal with
+        {
+            LanguageIds = [languageId]
+        }).LanguageIds);
+    }
+
+    [Theory]
+    [InlineData("jpn")]
+    [InlineData("zho")]
+    [InlineData("Chi")]
+    [InlineData("Malay")]
+    public void Rule_050_2_refuses_a_language_that_is_not_exactly_one_of_the_three(string languageId)
+    {
+        Assert.Same(TitleErrorDefinitions.InvalidLanguage, ErrorOf(TitleRequests.Minimal with
+        {
+            LanguageIds = ["eng", languageId]
+        }));
+    }
+
+    [Fact]
+    public void Rule_050_2_accepts_a_language_outside_the_three_only_when_it_is_held_exactly_after_trimming()
+    {
+        Assert.True(
+            NewTitle.TryCreate(TitleRequests.Minimal with
+            {
+                LanguageIds = ["tib", "chi"]
+            }, null, [" tib "], out var title, out var error),
+            error?.Code);
+        Assert.Equal(["tib", "chi"], title.LanguageIds);
+        Assert.False(NewTitle.TryCreate(TitleRequests.Minimal with
+        {
+            LanguageIds = ["TIB"]
+        }, null, ["tib"], out _, out error));
+        Assert.Same(TitleErrorDefinitions.InvalidLanguage, error);
+    }
+
+    [Fact]
+    public void Rule_050_2_keeps_the_limit_of_10_languages_for_an_edit_with_held_codes()
+    {
+        // addTitle can send at most the three languages, so only an edit that keeps held codes reaches the limit.
+        string[] held = [.. Enumerable.Range(1, 9).Select(number => $"l{number}")];
+
+        Assert.True(
+            NewTitle.TryCreate(TitleRequests.Minimal with
+            {
+                LanguageIds = [.. held, "chi"]
+            }, null, held, out var title, out var error),
+            error?.Code);
+        Assert.Equal(10, title.LanguageIds.Count);
+
+        Assert.False(NewTitle.TryCreate(TitleRequests.Minimal with
+        {
+            LanguageIds = [.. held, "chi", "eng"]
+        }, null, held, out _, out error));
+        Assert.Same(TitleErrorDefinitions.InvalidLanguage, error);
     }
 
     private static NewTitle Valid(AddTitleRequest request)

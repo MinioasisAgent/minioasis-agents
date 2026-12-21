@@ -11,13 +11,12 @@ using Minioasis.Application.Titles.Responses;
 namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
-/// Adds a title (brief 013, <c>addTitle</c>): checks every field, then the material type and the languages against the
-/// library system's lists, then the publisher, the series, and the tags against their own lists with one read (brief
-/// 032, rule 3), then creates the title. The title is sent one time and never again (rule 9).
+/// Adds a title (brief 013, <c>addTitle</c>): checks every field, the languages included (brief 050, rule 2), then the
+/// material type against the library system's list, then the publisher, the series, and the tags against their own
+/// lists with one read (brief 032, rule 3), then creates the title. The title is sent one time and never again (rule 9).
 /// </summary>
 public sealed class AddTitleUseCase(
     IListMaterialTypesGateway materialTypes,
-    IListLanguagesGateway languages,
     IReadCatalogueEntriesGateway catalogueEntries,
     IAddTitleGateway titles) : IUseCase<AddTitleRequest, TitleCreatedResponse>
 {
@@ -34,12 +33,6 @@ public sealed class AddTitleUseCase(
         if (!Contains(materialTypeList, title.MaterialTypeId))
         {
             return Failure(TitleErrorDefinitions.InvalidMaterialType);
-        }
-
-        var languageList = await languages.ListLanguagesAsync(cancellationToken);
-        if (title.LanguageIds.Any(languageId => !Contains(languageList, languageId)))
-        {
-            return Failure(TitleErrorDefinitions.InvalidLanguage);
         }
 
         if (await TitleRules.CheckListEntriesAsync(catalogueEntries, title, current: null, cancellationToken) is { } refused)

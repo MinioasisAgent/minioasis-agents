@@ -52,9 +52,10 @@ public sealed class TitleSearch
         IssnFormat.TryStoredForm(word, out var stored) ? stored : word;
 
     /// <summary>
-    /// One word of a title search (brief 010, part 3, rule 1; brief 041, rule 1; brief 048, rule 5). A title matches the
-    /// word when its title, its author, or the barcode of one of its copies contains <see cref="Text"/>, its ISBN
-    /// contains <see cref="IsbnText"/>, or its ISSN contains <see cref="IssnText"/>, without regard to letter case.
+    /// One word of a title search (brief 010, part 3, rule 1; brief 041, rule 1; brief 048, rule 5; brief 050, rule 4).
+    /// A title matches the word when its title, its author, or the barcode of one of its copies contains
+    /// <see cref="Text"/>, its ISBN contains <see cref="IsbnText"/>, or its ISSN contains <see cref="IssnText"/>, without
+    /// regard to letter case, or when it holds one of <see cref="LanguageCodes"/>.
     /// </summary>
     /// <param name="Text">The word as staff typed it, which the title, the author, and the barcode are compared with.</param>
     /// <param name="IsbnText">
@@ -62,5 +63,12 @@ public sealed class TitleSearch
     /// only hyphens, and every ISBN then contains it.
     /// </param>
     /// <param name="IssnText">The word as <see cref="IssnSearchText"/> writes it.</param>
-    public sealed record Word(string Text, string IsbnText, string IssnText);
+    public sealed record Word(string Text, string IsbnText, string IssnText)
+    {
+        /// <summary>
+        /// The codes of the languages whose name contains the word, as <see cref="TitleLanguage.CodesNamedLike"/> finds
+        /// them. Empty when the word is contained in no language's name, and the word then adds no language condition.
+        /// </summary>
+        public IReadOnlyList<string> LanguageCodes => TitleLanguage.CodesNamedLike(Text);
+    }
 }

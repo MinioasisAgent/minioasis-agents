@@ -19,7 +19,6 @@ namespace Minioasis.Application.Tests.Titles.TestDoubles;
 /// </summary>
 internal sealed class FakeTitleKoha :
     IListMaterialTypesGateway,
-    IListLanguagesGateway,
     IAddTitleGateway,
     ISearchTitlesGateway,
     IGetTitleGateway,
@@ -33,8 +32,6 @@ internal sealed class FakeTitleKoha :
     ISearchCatalogueListGateway
 {
     public IReadOnlyList<CatalogueValue> MaterialTypes { get; set; } = [new("BK", "Book"), new("MAG", "Magazine")];
-
-    public IReadOnlyList<CatalogueValue> Languages { get; set; } = [new("chi", "Chinese"), new("eng", "English")];
 
     public TitleId AddedTitleId { get; set; } = Title(42);
 
@@ -132,12 +129,6 @@ internal sealed class FakeTitleKoha :
     {
         Calls.Add("listMaterialTypes");
         return Task.FromResult(MaterialTypes);
-    }
-
-    public Task<IReadOnlyList<CatalogueValue>> ListLanguagesAsync(CancellationToken cancellationToken)
-    {
-        Calls.Add("listLanguages");
-        return Task.FromResult(Languages);
     }
 
     public Task<TitleId> AddTitleAsync(NewTitle title, CancellationToken cancellationToken)

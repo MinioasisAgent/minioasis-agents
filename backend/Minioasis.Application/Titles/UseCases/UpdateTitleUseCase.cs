@@ -11,8 +11,8 @@ using Minioasis.Application.Titles.Responses;
 namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
-/// Edits a title (brief 014, <c>updateTitle</c>): checks the number and every field as add title does, reads the two
-/// lists and the record, checks the publisher, the series, and the tags against their own lists unless the record
+/// Edits a title (brief 014, <c>updateTitle</c>): checks the number and every field as add title does, reads the list
+/// of material types and the record, checks the publisher, the series, and the tags against their own lists unless the record
 /// holds them now (brief 032, rule 3), saves the record with only Minioasis's own fields changed, and then gives every
 /// copy whose
 /// material type differs the title's material type, one copy after another. Each write is sent one time and never
@@ -20,7 +20,6 @@ namespace Minioasis.Application.Titles.UseCases;
 /// </summary>
 public sealed class UpdateTitleUseCase(
     IListMaterialTypesGateway materialTypes,
-    IListLanguagesGateway languages,
     IReadCatalogueEntriesGateway catalogueEntries,
     IUpdateTitleGateway titles) : IUseCase<UpdateTitleRequest, TitleChangedResponse>
 {
@@ -33,17 +32,17 @@ public sealed class UpdateTitleUseCase(
             return Failure(TitleErrorDefinitions.InvalidIdentifier);
         }
 
-        // Rule 2: a binding that is not in the list is still accepted when the record holds it now. Only the record can
-        // show that, so this one refusal waits for the record. The binding is the last field checked, so every other
-        // field has passed when it is the refusal.
+        // Rule 2 and brief 050, rule 2: a binding or a language that is not in its list is still accepted when the
+        // record holds it now. Only the record can show that, so these two refusals wait for the record, and the fields
+        // are then checked again with the values that it holds.
         if (!NewTitle.TryCreate(request.Fields, out var title, out var invalid)
-            && invalid != TitleErrorDefinitions.InvalidBinding)
+            && invalid != TitleErrorDefinitions.InvalidBinding
+            && invalid != TitleErrorDefinitions.InvalidLanguage)
         {
             return Failure(invalid);
         }
 
         var materialTypeList = await materialTypes.ListMaterialTypesAsync(cancellationToken);
-        var languageList = await languages.ListLanguagesAsync(cancellationToken);
         var record = await titles.ReadTitleRecordAsync(titleId, cancellationToken);
         if (record is null)
         {
@@ -51,7 +50,7 @@ public sealed class UpdateTitleUseCase(
         }
 
         var current = record.Fields;
-        if (title is null && !NewTitle.TryCreate(request.Fields, current.Binding, out title, out invalid))
+        if (title is null && !NewTitle.TryCreate(request.Fields, current.Binding, current.LanguageIds, out title, out invalid))
         {
             return Failure(invalid);
         }
@@ -59,12 +58,6 @@ public sealed class UpdateTitleUseCase(
         if (!IsListedOrKept(materialTypeList, title.MaterialTypeId, [current.MaterialTypeId]))
         {
             return Failure(TitleErrorDefinitions.InvalidMaterialType);
-        }
-
-        // Brief 032, rule 2: each language is in the list, or is one that the record holds now.
-        if (title.LanguageIds.Any(languageId => !IsListedOrKept(languageList, languageId, current.LanguageIds)))
-        {
-            return Failure(TitleErrorDefinitions.InvalidLanguage);
         }
 
         // Brief 032, rule 3: a value that the record holds now in the same place is kept, so the lists are read only
