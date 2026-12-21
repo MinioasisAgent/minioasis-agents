@@ -1,4 +1,5 @@
 import type { Outcome } from "@/api/settle";
+import { titlePageLink, type LinkCell } from "@/lib/links";
 import { formatCount } from "@/lib/paging";
 import {
   listMemory,
@@ -31,8 +32,8 @@ export const noTitlesMessage = "No titles yet.";
 /** One row of the table, with every value as staff see it (step 4). */
 export interface TitleRow {
   id: string;
-  /** The link to the title's page. */
-  title: string;
+  /** The title, which opens the title's page; a dash is plain text (brief 052, rule 2). */
+  title: LinkCell;
   /** The author, a middle dot, and the ISBN. */
   authorAndIsbn: string;
   materialType: string;
@@ -49,7 +50,7 @@ function shown(value: string | null): string {
 export function titleRow(entry: TitleListEntry): TitleRow {
   return {
     id: entry.id,
-    title: shown(entry.title),
+    title: titlePageLink(entry.id, shown(entry.title)),
     authorAndIsbn: `${shown(entry.author)} · ${shown(entry.isbn)}`,
     materialType: shown(entry.materialTypeName),
     copies: formatCount(entry.copyCount),

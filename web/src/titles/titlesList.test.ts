@@ -29,7 +29,7 @@ describe("a row of the table (step 4)", () => {
   test("shows every column as staff see it", () => {
     expect(titleRow(entry)).toEqual({
       id: "42",
-      title: "The Little Prince",
+      title: { link: "/titles/42", text: "The Little Prince" },
       authorAndIsbn: "Antoine de Saint-Exupéry · 9780156012195",
       materialType: "Book",
       copies: "2",
@@ -55,7 +55,8 @@ describe("a row of the table (step 4)", () => {
       }),
     ).toEqual({
       id: "42",
-      title: dash,
+      // A dash is never a link (brief 052, rule 2).
+      title: { link: undefined, text: dash },
       authorAndIsbn: `${dash} · ${dash}`,
       materialType: dash,
       copies: "0",

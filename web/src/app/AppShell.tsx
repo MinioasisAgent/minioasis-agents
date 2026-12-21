@@ -18,6 +18,9 @@ import {
 import { SignInNotice } from "./SignInNotice";
 import { useSidebar } from "./useSidebar";
 
+/** The version label beside the theme button (brief 052, part 2, step 9). */
+const versionLabel = "v 0.1.0";
+
 /**
  * The app shell: the sidebar, a 56px header, and the page. Staff can drag the
  * sidebar's right edge to resize it, and the button at the left of the header
@@ -65,10 +68,13 @@ export function AppShell() {
               <PanelLeftCloseIcon aria-hidden="true" />
             )}
           </Button>
+          {/* Fixed text, which no build, setting, or answer changes (brief 052, part 2, steps 8 and 9). */}
+          <span className="ml-auto text-small text-muted-foreground">
+            {versionLabel}
+          </span>
           <Button
             variant="ghost"
             size="icon"
-            className="ml-auto"
             aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
             onClick={toggleTheme}
           >

@@ -1,6 +1,7 @@
 import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { shownData, type Loaded } from "@/lib/load";
+import { titlePageLink, type LinkCell } from "@/lib/links";
 import { formatCount } from "@/lib/paging";
 import {
   nextSearchList,
@@ -10,13 +11,12 @@ import {
   type SearchListView,
 } from "@/lib/searchList";
 import { searchesForSomething, type AdvancedForm } from "@/lib/searchQuery";
-import { dash, formatCardNumber } from "@/patrons/display";
+import { dash, patronLink } from "@/patrons/display";
 import type { TitleSearchResult } from "@/titles/answers";
 import { noMatchMessage } from "@/titles/titlesList";
 import type {
   PatronReservation,
   PatronReservations,
-  ReadyPatron,
   ReadyReservation,
 } from "./answers";
 
@@ -62,7 +62,10 @@ export function stateText(reservation: PatronReservation): string {
 export interface ReservationRow {
   id: string;
   number: number;
+  /** The title, for the messages and the question of "Cancel". */
   title: string;
+  /** The title, which opens the title's page (brief 052, part 2, step 4). */
+  titleLink: LinkCell;
   reservedOn: string;
   state: string;
   /** Whether the row has "Cancel": only a reservation that waits in the queue (step 1). */
@@ -77,6 +80,7 @@ export function reservationRows(
     id: reservation.id,
     number: index + 1,
     title: shown(reservation.title),
+    titleLink: titlePageLink(reservation.titleId, shown(reservation.title)),
     reservedOn: reservation.reservedOn,
     state: stateText(reservation),
     cancellable: reservation.state === "queued",
@@ -157,7 +161,10 @@ export function actionView<T>(
 /** One title that "Find a title" shows (step 2), with every value as staff see it. */
 export interface FoundTitle {
   id: string;
+  /** The title, for the line after "Reserve". */
   title: string;
+  /** The title, which opens the title's page (brief 052, part 2, step 4). */
+  titleLink: LinkCell;
   author: string;
   isbn: string;
   copies: string;
@@ -181,6 +188,7 @@ export function foundTitlesView(
     titles: titles.map((entry) => ({
       id: entry.id,
       title: shown(entry.title),
+      titleLink: titlePageLink(entry.id, shown(entry.title)),
       author: shown(entry.author),
       isbn: shown(entry.isbn),
       copies: formatCount(entry.copyCount),
@@ -236,42 +244,14 @@ export function readyTotalLine(total: number): string {
   return `Total: ${formatCount(total)} ${total === 1 ? "book" : "books"}`;
 }
 
-/**
- * The Patron column of step 7: the name, which opens the patron's page, and
- * the card number with at least four digits. Without a patron, there is no
- * link and the column shows a dash.
- */
-export interface ReadyPatronCell {
-  /** The patron's page, or undefined without a patron. */
-  link: string | undefined;
-  /** The text of the link: the name, or the card number for a patron without a name. */
-  name: string;
-  /** " (0123)" after a name, or "". */
-  card: string;
-}
-
-export function readyPatronCell(patron: ReadyPatron | null): ReadyPatronCell {
-  if (patron === null) {
-    return { link: undefined, name: dash, card: "" };
-  }
-  const name = patron.name.trim();
-  const card =
-    patron.cardNumber === null || patron.cardNumber === ""
-      ? ""
-      : formatCardNumber(patron.cardNumber);
-  return {
-    link: `/patrons/${encodeURIComponent(patron.id)}`,
-    name: name === "" ? card || dash : name,
-    card: name === "" || card === "" ? "" : ` (${card})`,
-  };
-}
-
 /** One row of "Ready for pickup", with every value as staff see it (step 7). */
 export interface ReadyRow {
   key: string;
-  title: string;
-  barcode: string;
-  patron: ReadyPatronCell;
+  /** The title and the barcode, which open the title's page (brief 052, part 2, step 2). */
+  title: LinkCell;
+  barcode: LinkCell;
+  /** "{name} ({card number})", which opens the patron's page. */
+  patron: LinkCell;
   mobile: string;
   readySince: string;
   lastDay: string;
@@ -281,9 +261,9 @@ export interface ReadyRow {
 export function readyRows(reservations: ReadyReservation[]): ReadyRow[] {
   return reservations.map((reservation) => ({
     key: reservation.id,
-    title: shown(reservation.title),
-    barcode: shown(reservation.barcode),
-    patron: readyPatronCell(reservation.patron),
+    title: titlePageLink(reservation.titleId, shown(reservation.title)),
+    barcode: titlePageLink(reservation.titleId, shown(reservation.barcode)),
+    patron: patronLink(reservation.patron),
     mobile: shown(reservation.patron?.mobile ?? null),
     readySince: shown(reservation.readySince),
     lastDay: shown(reservation.lastDay),

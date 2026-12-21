@@ -1,5 +1,6 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup as renderStatic } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
 import type { Loan } from "./answers";
 import { BooksOnLoan } from "./PatronLoans";
@@ -26,6 +27,10 @@ const loan: Loan = {
   lost: false,
   lostCharge: 50,
 };
+
+/** The HTML of `element` inside a router, because a title and a barcode are links (brief 052). */
+const renderToStaticMarkup = (element: ReactElement) =>
+  renderStatic(createElement(MemoryRouter, null, element));
 
 const renewals: Renewals = {
   busy: { kind: "idle" },

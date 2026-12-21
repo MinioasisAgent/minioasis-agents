@@ -2,7 +2,7 @@ import type { Failure } from "@/api/failure";
 import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
 import { dash, patronLink } from "@/patrons/display";
-import { titlePath } from "@/titles/saveTitle";
+import { titlePageLink, type LinkCell } from "@/lib/links";
 import type {
   HistoryChoice,
   HistoryEvent,
@@ -176,13 +176,6 @@ export function historyTotalLine(total: number): string {
   return `Total: ${formatCount(total)} ${total === 1 ? "event" : "events"}`;
 }
 
-/** A cell that links to a page when the record is known, and shows a dash for a value that is not known. */
-export interface LinkCell {
-  /** The page that the cell opens, or undefined for no link. */
-  link: string | undefined;
-  text: string;
-}
-
 function shown(value: string | null): string {
   return value === null || value === "" ? dash : value;
 }
@@ -195,10 +188,7 @@ function shown(value: string | null): string {
 export function titleCell(
   event: Pick<HistoryEvent, "titleId" | "title">,
 ): LinkCell {
-  return {
-    link: event.titleId === null ? undefined : titlePath(event.titleId),
-    text: shown(event.title),
-  };
+  return titlePageLink(event.titleId, shown(event.title));
 }
 
 /** One row of the table, with every value as staff see it (step 2). */
@@ -207,7 +197,8 @@ export interface HistoryRow {
   when: string;
   event: string;
   title: LinkCell;
-  barcode: string;
+  /** The barcode, which opens the page of the copy's title (brief 052, part 2, step 2). */
+  barcode: LinkCell;
   patron: LinkCell;
 }
 
@@ -222,7 +213,7 @@ export function historyRows(events: readonly HistoryEvent[]): HistoryRow[] {
     when: dateTimeText(event.at),
     event: eventWords[event.kind],
     title: titleCell(event),
-    barcode: shown(event.barcode),
+    barcode: titlePageLink(event.titleId, shown(event.barcode)),
     patron: patronLink(event.patron),
   }));
 }

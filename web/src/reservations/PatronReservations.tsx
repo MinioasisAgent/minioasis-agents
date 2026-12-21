@@ -10,6 +10,7 @@ import { CircleCheckIcon } from "lucide-react";
 import { FailureAlert } from "@/components/FailureAlert";
 import { LoadFailure } from "@/components/LoadFailure";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
+import { LinkedText } from "@/components/LinkedText";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -391,7 +392,9 @@ function FoundTitlesTable({
         <TableBody>
           {titles.map((title) => (
             <TableRow key={title.id}>
-              <TableCell className="font-medium">{title.title}</TableCell>
+              <TableCell className="font-medium">
+                <LinkedText cell={title.titleLink} />
+              </TableCell>
               <TableCell>{title.author}</TableCell>
               <TableCell className="tabular-nums">{title.isbn}</TableCell>
               <TableCell className="text-right tabular-nums">
@@ -498,7 +501,9 @@ function ReservationsTable({
             <TableCell className="text-right tabular-nums">
               {row.number}
             </TableCell>
-            <TableCell className="font-medium">{row.title}</TableCell>
+            <TableCell className="font-medium">
+              <LinkedText cell={row.titleLink} />
+            </TableCell>
             <TableCell className="tabular-nums">{row.reservedOn}</TableCell>
             <TableCell>{row.state}</TableCell>
             <TableCell className="text-right">
