@@ -53,6 +53,12 @@ export interface PatronTypeFormProps<Field extends AddField> {
   noteAboveSubmit?: ReactNode;
   /** Shown below the form. */
   noteBelowForm?: ReactNode;
+  /**
+   * Whether an edit form can be saved although no field differs from the
+   * saved record, because the record in Koha needs the save (brief 051,
+   * part 2, step 2). The fields are still checked.
+   */
+  savesUnchanged?: boolean;
   /** Whether the form waits for an answer. The page holds it, so that the dialog cannot close meanwhile. */
   busy: boolean;
   onBusyChange: (busy: boolean) => void;
@@ -82,6 +88,7 @@ export function PatronTypeForm<Field extends AddField>({
   beforeFields,
   noteAboveSubmit,
   noteBelowForm,
+  savesUnchanged = false,
   busy,
   onBusyChange,
   onSent,
@@ -180,7 +187,7 @@ export function PatronTypeForm<Field extends AddField>({
   const allProblems = patronTypeProblems(fields, values);
   const changed = changedFields(fields, values, saved);
   const formKind: FormKind = edits
-    ? { kind: "edit", changed: changed.size > 0 }
+    ? { kind: "edit", changed: changed.size > 0 || savesUnchanged }
     : { kind: "add" };
   const blockedReason = saveBlockedReason(formKind, allProblems);
   const problems = shownProblems(allProblems, changedByStaff, formKind);
