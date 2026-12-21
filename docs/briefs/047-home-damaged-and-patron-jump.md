@@ -23,7 +23,7 @@ Staff can mark a damaged book while they check it in from the home page, as they
 
 **"Find a patron" by card number**
 
-5. The card "Find a patron" accepts only a card number. Its placeholder is "Card number", and the line under the field is "Opens the patron's page." The cursor is still in this field when the page opens.
+5. The card "Find a patron" accepts only a card number. Its placeholder is "Card number". The cursor is still in this field when the page opens.
 6. Staff type or scan a card number and press Enter. An empty or white-space-only field still opens nothing (brief 043, rule 3). White space around the text is ignored.
 7. **Not a card number.** When the text holds anything other than the digits 0 to 9, the card shows under the field, in red: "Type the card number in digits only." Nothing is sent. The message goes as soon as staff change the text.
 8. **Searching.** While the home page searches, the card shows "Searching…" under the field, the field keeps the text, and a second Enter does nothing. If staff leave the home page before the answer, the answer opens nothing.
