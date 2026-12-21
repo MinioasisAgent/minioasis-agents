@@ -16,9 +16,10 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.History.Adapters;
 
 /// <summary>
-/// Reads the history from Koha (brief 034, part 3, and brief 035, part 3): one page of Koha's log with <c>listActionLogs</c>, and the items,
-/// the biblios, and the patrons that a page names with <c>listItems</c>, <c>listBiblio</c>, and <c>listPatrons</c>, one
-/// request each. It translates Koha's answers (ER-010).
+/// Reads the history from Koha (brief 034, part 3, brief 035, part 3, and brief 049, part 3): one page of Koha's log with
+/// <c>listActionLogs</c>, the items, the biblios, and the patrons that a page names with <c>listItems</c>,
+/// <c>listBiblio</c>, and <c>listPatrons</c>, one request each, and the patron of a card number with <c>listPatrons</c>.
+/// It translates Koha's answers (ER-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by a generated client, because no focused contract has <c>listActionLogs</c>,
@@ -27,7 +28,7 @@ namespace Minioasis.Koha.History.Adapters;
 /// generated clients, to the paths and with the parameters of <c>listActionLogs</c> and <c>listBiblio</c> in
 /// <c>contracts/official_koha_openapi.json</c>, <c>listItems</c> in <c>contracts/items.openapi.json</c>, and
 /// <c>listPatrons</c> in <c>contracts/patrons.openapi.json</c> (EX-001). The answers hold patrons' names and card
-/// numbers, so no log line of this class holds an answer or a URL.
+/// numbers, and a request can hold a card number, so no log line of this class holds an answer or a URL.
 /// </remarks>
 internal sealed class KohaHistoryAdapter(
     IHttpClientFactory httpClientFactory,
@@ -50,7 +51,10 @@ internal sealed class KohaHistoryAdapter(
     /// <summary>
     /// Reads one page of the rows of rules 2 and 3: the rows of any of the chosen events, or of every event when none is
     /// chosen, from <see cref="HistoryQuery.Since"/> and before <see cref="HistoryQuery.Before"/>. Koha filters before it
-    /// counts and pages, so <c>X-Total-Count</c> counts only these rows (test Koha, 26.11, 2026-12-13). Each row must be
+    /// counts and pages, so <c>X-Total-Count</c> counts only these rows (test Koha, 26.11, 2026-12-13). With
+    /// <see cref="HistoryQuery.PatronNumber"/>, a row must also be of the module <c>CIRCULATION</c> with the patron's
+    /// number in <c>object</c>, because a row of a title or a copy holds that title's or copy's number in <c>object</c>,
+    /// and it can equal the patron's (brief 049, rule 3). Each row must be
     /// an event as <see cref="KohaActionLogRow.Read"/> reads it: a row that is no event means that Koha did not filter
     /// as rule 3 asks, so the answer is an invalid response, as is a missing count or one below the rows.
     /// </summary>
@@ -72,6 +76,11 @@ internal sealed class KohaHistoryAdapter(
         if (moment.Count > 0)
         {
             conditions.Add(new JsonObject { ["timestamp"] = moment });
+        }
+
+        if (query.PatronNumber is { } patronNumber)
+        {
+            conditions.Add(new JsonObject { ["module"] = "CIRCULATION", ["object"] = patronNumber });
         }
 
         var order = query.Order switch
@@ -145,6 +154,38 @@ internal sealed class KohaHistoryAdapter(
                     ? new HistoryPerson(number, cardNumber, firstName, lastName)
                     : null,
             cancellationToken);
+
+    /// <summary>
+    /// Reads the patron whose <c>cardnumber</c> equals <paramref name="cardNumber"/>. Koha compares the whole card
+    /// number, so <c>"01"</c> does not find card <c>1</c> (test Koha, 26.11, 2026-12-21), and it keeps card numbers
+    /// unique (brief 047, rule 5), so one patron is asked for. A patron without a positive <c>patron_id</c> makes the
+    /// answer an invalid response.
+    /// </summary>
+    public async Task<int?> FindPatronAsync(string cardNumber, CancellationToken cancellationToken)
+    {
+        var query = new JsonObject { ["me.cardnumber"] = cardNumber };
+        var path = $"patrons?q={Uri.EscapeDataString(query.ToJsonString())}&_page=1&_per_page=1";
+        var found = await ReadAsync<List<int>>(
+            path,
+            "listPatrons",
+            (array, _) =>
+            {
+                var numbers = new List<int>();
+                foreach (var element in array.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.Object || PositiveNumber(element, "patron_id") is not { } number)
+                    {
+                        return null;
+                    }
+
+                    numbers.Add(number);
+                }
+
+                return numbers;
+            },
+            cancellationToken);
+        return found.Count == 0 ? null : found[0];
+    }
 
     /// <summary>
     /// The log rows of one choice of the filter (rule 3). A change of an item is a change of its lost status when its

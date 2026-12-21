@@ -52,7 +52,7 @@ public sealed class HistoryEndpointsTests
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         const string Prince = """ "titleId": "42", "title": "The Little Prince", "barcode": "B000123" """;
-        const string Tan = """ "patron": { "id": "51", "cardNumber": "123", "name": "Tan, Mei Ling" } """;
+        const string Tan = """ "patron": { "id": "51", "cardNumber": "123", "name": "Mei Ling Tan" } """;
         Assert.True(
             JsonNode.DeepEquals(
                 JsonNode.Parse($$"""
@@ -122,6 +122,8 @@ public sealed class HistoryEndpointsTests
         { "order not in the enum", """{"events":[],"order":"newest","from":null,"to":null,"page":1,"pageSize":20}""", "application/json" },
         { "from not a date", """{"events":[],"order":"newestFirst","from":"2026-12-1","to":null,"page":1,"pageSize":20}""", "application/json" },
         { "to a date-time", """{"events":[],"order":"newestFirst","from":null,"to":"2026-12-13T00:00:00+08:00","page":1,"pageSize":20}""", "application/json" },
+        { "cardNumber not a string", """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":123,"page":1,"pageSize":20}""", "application/json" },
+        { "cardNumber of 21 characters", """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":"000000000000000000123","page":1,"pageSize":20}""", "application/json" },
         { "pageSize missing", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1}""", "application/json" },
     };
 
@@ -179,6 +181,58 @@ public sealed class HistoryEndpointsTests
             "Invalid dates",
             "The \"from\" date must not be after the \"to\" date.");
         Assert.Equal(0, koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_049_1_returns_400_invalid_card_number_for_a_card_number_that_is_not_digits_without_calling_koha()
+    {
+        var koha = new FakeHistoryGateway();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":" 12a ","page":1,"pageSize":20}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "history.invalid_card_number",
+            "Invalid card number",
+            "Type the card number in digits only.");
+        Assert.Equal(0, koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_049_2_returns_404_patron_not_found_for_a_card_number_that_no_patron_has_and_logs_no_card_number()
+    {
+        var koha = new FakeHistoryGateway { Patrons = [new HistoryPerson(51, "123", "Mei Ling", "Tan")] };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":"098712","page":1,"pageSize":20}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "history.patron_not_found",
+            "Patron not found",
+            "No patron has this card number.");
+        Assert.Null(koha.LastQuery);
+        Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Message.Contains("98712", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Rule_049_3_a_card_number_reads_only_its_patrons_events_and_logs_no_card_number()
+    {
+        var koha = new FakeHistoryGateway
+        {
+            Log = new ListedPage<LoggedEvent>(1, [new LoggedEvent(At("2026-12-13T15:00:00+08:00"), HistoryEventKind.Returned, PatronNumber: 51)]),
+            Patrons = [new HistoryPerson(51, "98712", "Mei Ling", "Tan")],
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"events":["returned"],"order":"newestFirst","from":null,"to":null,"cardNumber":"098712","page":1,"pageSize":20}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(51, koha.LastQuery!.PatronNumber);
+        Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Message.Contains("98712", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -12,7 +12,6 @@ import {
   mayHaveBeenReturnedDamagedSentence,
   mayHaveBeenReturnedSentence,
   formatDateTime,
-  personText,
   reloadsReturns,
   reservationLine,
   returnedPanel,
@@ -127,10 +126,10 @@ describe("the result panel", () => {
       heading: "Returned",
       notes: [],
       rows: [
-        { label: "Title", value: "The Little Prince" },
-        { label: "Barcode", value: "30001" },
-        { label: "Patron", value: "Mei Ling Tan (0043)" },
-        { label: "Due date", value: "2026-12-20" },
+        { label: "Title", value: "The Little Prince", link: undefined },
+        { label: "Barcode", value: "30001", link: undefined },
+        { label: "Patron", value: "Mei Ling Tan (0043)", link: "/patrons/42" },
+        { label: "Due date", value: "2026-12-20", link: undefined },
       ],
       reservation: undefined,
     });
@@ -143,10 +142,10 @@ describe("the result panel", () => {
     );
 
     expect(panel.rows).toEqual([
-      { label: "Title", value: dash },
-      { label: "Barcode", value: "30001" },
-      { label: "Patron", value: dash },
-      { label: "Due date", value: "2026-12-20" },
+      { label: "Title", value: dash, link: undefined },
+      { label: "Barcode", value: "30001", link: undefined },
+      { label: "Patron", value: dash, link: undefined },
+      { label: "Due date", value: "2026-12-20", link: undefined },
     ]);
   });
 
@@ -239,17 +238,6 @@ describe("the result panel", () => {
 });
 
 describe("names, card numbers, and dates", () => {
-  test.each([
-    [{ id: "1", cardNumber: "7", name: "Mei Ling Tan" }, "Mei Ling Tan (0007)"],
-    [{ id: "1", cardNumber: "A-12", name: "Tan" }, "Tan (A-12)"],
-    [{ id: "1", cardNumber: null, name: "Tan" }, "Tan"],
-    [{ id: "1", cardNumber: "12345", name: "" }, "12345"],
-    [{ id: "1", cardNumber: null, name: "" }, dash],
-    [null, dash],
-  ])("%j is shown as %j", (person, text) => {
-    expect(personText(person)).toBe(text);
-  });
-
   test("a date and time is shown in the browser's time zone", () => {
     expect(
       formatDateTime("2026-12-08T10:15:00+08:00", "Asia/Kuala_Lumpur"),
@@ -279,7 +267,7 @@ describe("Recent returns", () => {
         returnedAt: "2026-12-08 10:15",
         title: "The Little Prince",
         barcode: "30001",
-        patron: "Mei Ling Tan (1043)",
+        patron: { link: "/patrons/42", text: "Mei Ling Tan (1043)" },
         dueDate: "2026-12-20",
         late: false,
       },
@@ -304,7 +292,7 @@ describe("Recent returns", () => {
       titleId: null,
       title: dash,
       barcode: dash,
-      patron: dash,
+      patron: { link: undefined, text: dash },
     });
   });
 

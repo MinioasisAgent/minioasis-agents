@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { dash } from "@/patrons/display";
+import { notDigitsMessage } from "@/home/findPatron";
 import type { HistoryEvent } from "./answers";
 import {
   chosenEvents,
@@ -9,9 +10,12 @@ import {
   historyTotalLine,
   noFilters,
   orderChoice,
+  type HistoryFilters,
   orderChoices,
   sameFilters,
-  patronCell,
+  enterCardNumber,
+  isNoPatron,
+  cardNumberHint,
 } from "./history";
 
 /** Brief 034, part 2, steps 2 to 5. */
@@ -22,7 +26,7 @@ const returned: HistoryEvent = {
   titleId: "42",
   title: "The Little Prince",
   barcode: "B000123",
-  patron: { id: "51", cardNumber: "123", name: "Tan, Mei Ling" },
+  patron: { id: "51", cardNumber: "123", name: "Mei Ling Tan" },
 };
 
 const titleRemoved: HistoryEvent = {
@@ -43,7 +47,7 @@ describe("the rows (steps 2 and 3)", () => {
         event: "Returned",
         title: { link: "/titles/42", text: "The Little Prince" },
         barcode: "B000123",
-        patron: { link: "/patrons/51", text: "0123 Tan, Mei Ling" },
+        patron: { link: "/patrons/51", text: "Mei Ling Tan (0123)" },
       },
     ]);
   });
@@ -74,20 +78,18 @@ describe("the rows (steps 2 and 3)", () => {
     expect(historyRows([{ ...returned, kind }])[0]?.event).toBe(words);
   });
 
-  test("the patron shows the parts that Koha holds, and still links to the patron's page", () => {
-    expect(
-      patronCell({ id: "7", cardNumber: "12345", name: "Lim, Ah Kow" }),
-    ).toEqual({ link: "/patrons/7", text: "12345 Lim, Ah Kow" });
-    expect(patronCell({ id: "7", cardNumber: null, name: "Lim" }).text).toBe(
-      "Lim",
-    );
-    expect(patronCell({ id: "7", cardNumber: "9", name: null }).text).toBe(
-      "0009",
-    );
-    expect(patronCell({ id: "7", cardNumber: "", name: null })).toEqual({
-      link: "/patrons/7",
-      text: dash,
+  test("the patron is written as brief 049, step 1, says, and links to the patron's page unless it is a dash (rule 5)", () => {
+    const [named, cardOnly, unknown] = historyRows([
+      returned,
+      { ...returned, patron: { id: "7", cardNumber: "9", name: null } },
+      { ...returned, patron: { id: "7", cardNumber: null, name: null } },
+    ]);
+    expect(named?.patron).toEqual({
+      link: "/patrons/51",
+      text: "Mei Ling Tan (0123)",
     });
+    expect(cardOnly?.patron).toEqual({ link: "/patrons/7", text: "0009" });
+    expect(unknown?.patron).toEqual({ link: undefined, text: dash });
   });
 });
 
@@ -124,6 +126,7 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
       order: "newestFirst",
       from: null,
       to: null,
+      cardNumber: null,
       page: 1,
       pageSize: 20,
     });
@@ -134,6 +137,7 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
           order: "oldestFirst",
           from: "2026-12-01",
           to: "2026-12-13",
+          cardNumber: "0123",
         },
         3,
         25,
@@ -143,6 +147,7 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
       order: "oldestFirst",
       from: "2026-12-01",
       to: "2026-12-13",
+      cardNumber: "0123",
       page: 3,
       pageSize: 25,
     });
@@ -171,6 +176,9 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
     expect(sameFilters(noFilters, { ...noFilters, to: "2026-12-13" })).toBe(
       false,
     );
+    expect(sameFilters(noFilters, { ...noFilters, cardNumber: "123" })).toBe(
+      false,
+    );
   });
 });
 
@@ -178,4 +186,107 @@ test("the total says how many events match (step 2)", () => {
   expect(historyTotalLine(1284)).toBe("Total: 1,284 events");
   expect(historyTotalLine(1)).toBe("Total: 1 event");
   expect(historyTotalLine(0)).toBe("Total: 0 events");
+});
+
+describe("the field Card number (brief 049, part 2, steps 6 to 10)", () => {
+  const chosen: HistoryFilters = {
+    events: ["returned"],
+    order: "oldestFirst",
+    from: "2026-12-01",
+    to: "2026-12-13",
+    cardNumber: "",
+  };
+
+  test("the field starts empty, with its line under it (step 6)", () => {
+    expect(noFilters.cardNumber).toBe("");
+    expect(cardNumberHint).toBe(
+      "Shows only this patron's checkouts, returns, and renewals.",
+    );
+  });
+
+  test.each([
+    ["123", "123"],
+    ["0123", "0123"],
+    ["  00123 ", "00123"],
+    ["\t42\n", "42"],
+  ])(
+    "Enter with %j sends the trimmed text %j as cardNumber, and the backend removes the zeros (rule 6)",
+    (text, cardNumber) => {
+      const entered = enterCardNumber(chosen, text);
+      expect(entered).toEqual({
+        kind: "applied",
+        filters: { ...chosen, cardNumber },
+      });
+      if (entered.kind !== "applied") throw new Error("not applied");
+      expect(historySearch(entered.filters, 1, 20).cardNumber).toBe(cardNumber);
+    },
+  );
+
+  test.each(["12a", "A-12", "12 34", "-12", "+12", "1.5", "１２"])(
+    "Enter with %j, which is not digits only, sends nothing (rule 6 and step 9)",
+    (text) => {
+      expect(enterCardNumber(chosen, text)).toEqual({ kind: "not-digits" });
+    },
+  );
+
+  test("the message for text that is not digits is the brief's (step 9)", () => {
+    expect(notDigitsMessage).toBe("Type the card number in digits only.");
+  });
+
+  test("an empty field with Enter shows every patron's events again (step 8)", () => {
+    for (const text of ["", "   "]) {
+      const entered = enterCardNumber({ ...chosen, cardNumber: "0123" }, text);
+      if (entered.kind !== "applied") throw new Error("not applied");
+      expect(historySearch(entered.filters, 1, 20).cardNumber).toBeNull();
+    }
+  });
+
+  test("the card number applied with Enter is sent while the other filters and the page change (rule 7)", () => {
+    const entered = enterCardNumber(chosen, "0123");
+    if (entered.kind !== "applied") throw new Error("not applied");
+    // Enter keeps the other filters.
+    expect(entered.filters).toEqual({ ...chosen, cardNumber: "0123" });
+    // A change of Event, Order, or a date keeps the card number, as the page
+    // makes each change on the filters that hold it.
+    const later: HistoryFilters = {
+      ...entered.filters,
+      events: ["checkedOut", "renewed"],
+      order: "newestFirst",
+      to: "",
+    };
+    expect(historySearch(later, 1, 20).cardNumber).toBe("0123");
+    expect(historySearch(later, 4, 20).cardNumber).toBe("0123");
+    // Until staff press Enter again.
+    const next = enterCardNumber(later, "77");
+    if (next.kind !== "applied") throw new Error("not applied");
+    expect(historySearch(next.filters, 1, 20)).toMatchObject({
+      events: ["checkedOut", "renewed"],
+      cardNumber: "77",
+    });
+  });
+
+  test("only the backend's answer history.patron_not_found means that no patron has the card number (step 10)", () => {
+    expect(
+      isNoPatron({
+        kind: "problem",
+        status: 404,
+        title: "Patron not found",
+        detail: "No patron has this card number.",
+        code: "history.patron_not_found",
+      }),
+    ).toBe(true);
+    expect(
+      isNoPatron({
+        kind: "problem",
+        status: 400,
+        title: "Invalid dates",
+        code: "history.invalid_date_range",
+      }),
+    ).toBe(false);
+    expect(
+      isNoPatron({ kind: "problem", status: 404, title: "Not found" }),
+    ).toBe(false);
+    expect(isNoPatron({ kind: "no-answer" })).toBe(false);
+    expect(isNoPatron({ kind: "internal", status: 503 })).toBe(false);
+  });
 });
