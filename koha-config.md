@@ -1,5 +1,5 @@
 - **Access:** Level 2
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-21
 
 # Koha configuration
 
@@ -19,7 +19,7 @@ In production Koha, the maintainer changes `AllFinesNeedOverride`, `noissueschar
 | The service account (Patrons) | One patron record that only Minioasis uses, with the permission "superlibrarian" | Every call to Koha runs with this account's permissions, and a superlibrarian has every permission that a feature needs. | Every feature |
 | The service account's API key (the patron's page, More, Manage API keys) | One active key. Its client ID and secret are the values of `MINIOASIS_KOHA_CLIENT_ID` and `MINIOASIS_KOHA_CLIENT_SECRET`. | They are the credentials of the client credentials grant. They are secrets and are never written in the repository. | Every feature |
 | The service account's patron category | A category of the type "Staff" | Minioasis leaves categories of the type "Staff" out of the patron types, so the service account's own category is never offered to staff. | Brief 003 |
-| The library (Administration, Libraries) | The library that `MINIOASIS_KOHA_LIBRARY_ID` names. It is the service account's library, and its "Pickup location" is "Yes". | Every new patron and copy belongs to it, and every payment is recorded at it. Koha lists only the patron categories and languages that this library may use. Reservations are picked up there, and Koha refuses a pickup library that is not a pickup location. | Briefs 003, 013, 022, 023 |
+| The library (Administration, Libraries) | The library that `MINIOASIS_KOHA_LIBRARY_ID` names. It is the service account's library, and its "Pickup location" is "Yes". | Every new patron and copy belongs to it, and every payment is recorded at it. Koha lists only the patron categories that this library may use. Reservations are picked up there, and Koha refuses a pickup library that is not a pickup location. | Briefs 003, 013, 022, 023 |
 
 ## Patrons
 
@@ -92,9 +92,9 @@ All rows are in Administration, Circulation and fine rules.
 | --- | --- | --- | --- |
 | Koha's MARC flavour (system preference `marcflavour`) | MARC 21 | Minioasis writes each title as a MARC 21 record. | Brief 013 |
 | Item types (Administration, Item types) | One item type for each material type, such as Book and Magazine. The maintainer adds a new one here when the library needs it. | Staff choose a title's material type from this list. With none, staff cannot add a title. Koha's REST API can only read item types, so Minioasis cannot add or rename one (the maintainer's decision of 2026-12-13). | Brief 013 |
-| Authorised value category `LANG` (Administration, Authorized values) | Only the languages that the library holds, each with its MARC language code as the value, such as `chi` with the description "Chinese" | Staff choose a title's language from this list. Koha installs about 490 languages, so the maintainer deletes those that the library does not need. | Brief 013 |
 | Vendors of the types `Publisher`, `Source`, `Series`, and `Tag` (Acquisitions, Vendors) | Staff keep them on the page "Catalogue lists". The maintainer does not edit them in Koha. | Minioasis keeps these four lists as Koha vendors, and titles and copies hold a vendor's number. A vendor of another type never appears in Minioasis. | Briefs 026, 032, 033 |
 | Koha to MARC mapping (Administration, Koha to MARC mapping), default framework | `biblioitems.collectiontitle` mapped to `690 $a` | Titles hold their tags in `690 $a`, which no column of Koha holds by default. With the mapping, Koha copies the tags into `collection_title`, where Minioasis can find the titles that use a tag. Without it, a search by tag finds nothing, and a tag in use can be removed. | Briefs 032, 033 |
+| Koha to MARC mapping (Administration, Koha to MARC mapping), default framework | `biblioitems.collectionvolume` mapped to `041 $a` | Titles hold their languages in `041 $a`, which no column of Koha holds by default. With the mapping, Koha copies a title's language codes into `collection_volume`, joined with `" \| "`, each time the title is saved, where Minioasis can find the titles in a language. Without it, a search by language finds nothing. A title saved before the mapping is found only after it is saved again. | Brief 050 |
 
 ## History
 
@@ -140,7 +140,7 @@ The test Koha checks (`docs/running.md`) need these records. Do not delete them.
 
 | Record | Value | Why |
 | --- | --- | --- |
-| The library and the item type `TEST`, and the language `chi` in `LANG` | As they are | The checks add copies of this item type at this library, and titles in this language. |
+| The library and the item type `TEST` | As they are | The checks add copies of this item type at this library. |
 | The service account's category `TEST` | Category type "Staff" | Checks confirm that a "Staff" category is left out of the patron types. |
 | Patron type `FREE` | Enrolment fee 0, 12 months, no checkout charge limit | Checks add their patrons to it. |
 | Patron type `SPIKE` | Enrolment fee 30, 12 months, category type "Adult". Rules for all libraries and all item types: current checkouts allowed 3, loan period 21 days, renewals allowed 2, renewal period 14, fine amount 0.5, fine charging interval 1, holds allowed (total) 5, and holds pickup period 3. | The checks of brief 004 change its rules and set them back to these values, because Koha's REST API cannot delete a category that a check would create. Other checks use it as a yearly type with a fee and a fine. |
