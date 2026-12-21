@@ -1,9 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
+  dash,
   depositLine,
   enrolmentFeeLine,
   formatCardNumber,
   formatFee,
+  patronLink,
+  patronText,
   sumOfAmounts,
 } from "./display";
 
@@ -24,6 +27,38 @@ describe("formatCardNumber", () => {
       expect(formatCardNumber(cardNumber)).toBe(cardNumber);
     },
   );
+});
+
+describe("a patron in returns, the history, and the home cards (brief 049, step 1 and rule 5)", () => {
+  test.each([
+    [{ cardNumber: "123", name: "Mei Ling Tan" }, "Mei Ling Tan (0123)"],
+    [{ cardNumber: "12345", name: " Ah Kow Lim " }, "Ah Kow Lim (12345)"],
+    [{ cardNumber: "A-12", name: "Tan" }, "Tan (A-12)"],
+    [{ cardNumber: null, name: "Tan" }, "Tan"],
+    [{ cardNumber: "", name: "Tan" }, "Tan"],
+    [{ cardNumber: "9", name: null }, "0009"],
+    [{ cardNumber: "9", name: " " }, "0009"],
+    [{ cardNumber: null, name: null }, dash],
+    [{ cardNumber: "", name: "" }, dash],
+    [null, dash],
+  ])("%j is written %j", (patron, text) => {
+    expect(patronText(patron)).toBe(text);
+  });
+
+  test("the patron opens the patron's page, and a dash is not a link", () => {
+    expect(
+      patronLink({ id: "51", cardNumber: "123", name: "Mei Ling Tan" }),
+    ).toEqual({ link: "/patrons/51", text: "Mei Ling Tan (0123)" });
+    expect(patronLink({ id: "7", cardNumber: "9", name: null })).toEqual({
+      link: "/patrons/7",
+      text: "0009",
+    });
+    expect(patronLink({ id: "7", cardNumber: null, name: null })).toEqual({
+      link: undefined,
+      text: dash,
+    });
+    expect(patronLink(null)).toEqual({ link: undefined, text: dash });
+  });
 });
 
 describe("the enrolment fee", () => {
