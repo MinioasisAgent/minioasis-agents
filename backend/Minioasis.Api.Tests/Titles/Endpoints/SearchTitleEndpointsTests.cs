@@ -142,14 +142,14 @@ public sealed class SearchTitleEndpointsTests
     }
 
     [Fact]
-    public async Task Briefs_025_032_and_048_every_field_of_advanced_reaches_the_advanced_search_of_koha()
+    public async Task Briefs_025_032_048_and_050_every_field_of_advanced_reaches_the_advanced_search_of_koha()
     {
         var koha = new FakeTitleGateways();
         await using var factory = HostWith(koha);
 
         using var response = await PostAsync(factory, """
             {"text":"","page":1,"pageSize":20,"advanced":{
-              "title":"prince","author":"saint","isbn":"978-0","issn":"03764583","publisher":"聯","series":"詩","tag":"o","materialTypeId":"BK",
+              "title":"prince","author":"saint","isbn":"978-0","issn":"03764583","publisher":"聯","series":"詩","tag":"o","languageId":"may","materialTypeId":"BK",
               "dateAddedFrom":"2026-12-01","dateAddedTo":null,"copyBarcode":"B2","copyShelfMark":"823","copySource":"fair",
               "copyStatus":"not_for_loan"}}
             """);
@@ -162,6 +162,7 @@ public sealed class SearchTitleEndpointsTests
         var search = Assert.Single(koha.AdvancedSearches).Search;
         Assert.Equal(["prince", "saint", "9780", "0376-4583", "B2", "823"], search.Texts.Select(text => Assert.Single(text.Words)));
         Assert.Equal(["5", "31", "41", "8"], search.ListEntries.Select(list => string.Join(',', list.EntryIds)));
+        Assert.Equal("may", search.LanguageId);
         Assert.Equal(("BK", (DateOnly?)new DateOnly(2026, 12, 1), (DateOnly?)null), (search.MaterialTypeId, search.DateAdded.From, search.DateAdded.To));
         Assert.Equal(CopyStatusFilter.NotForLoan, search.CopyStatus);
     }
@@ -185,6 +186,18 @@ public sealed class SearchTitleEndpointsTests
 
         await ProblemAssert.IsInvalidRequestAsync(response);
         Assert.True(koha.Calls.Count == 0, name);
+    }
+
+    [Fact]
+    public async Task Brief_050_rule_5_returns_400_invalid_search_for_a_language_outside_the_three_without_calling_koha()
+    {
+        var koha = new FakeTitleGateways();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"text":"","page":1,"pageSize":20,"advanced":{"languageId":"jpn"}}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.BadRequest, "titles.invalid_search", "Invalid search", "Type at most 100 characters.");
+        Assert.Empty(koha.Calls);
     }
 
     [Fact]

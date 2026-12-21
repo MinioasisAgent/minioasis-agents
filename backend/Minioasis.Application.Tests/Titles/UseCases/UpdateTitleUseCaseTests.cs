@@ -29,7 +29,7 @@ public sealed class UpdateTitleUseCaseTests
         Assert.Equal(new TitleChangedResponse("42"), result.Value);
         Assert.Equal(
             [
-                "listMaterialTypes", "listLanguages", "readTitleRecord", "readEntries 6,31,41,40", "updateTitle", "listCopyMaterialTypes",
+                "listMaterialTypes", "readTitleRecord", "readEntries 6,31,41,40", "updateTitle", "listCopyMaterialTypes",
                 "setCopyMaterialType 17 BK", "setCopyMaterialType 19 BK", "setCopyMaterialType 20 BK",
             ],
             koha.Calls);
@@ -130,7 +130,7 @@ public sealed class UpdateTitleUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_032_2_a_language_not_in_the_list_is_accepted_only_when_the_record_holds_it()
+    public async Task Rule_050_2_a_language_outside_the_three_is_accepted_only_when_the_record_holds_it()
     {
         var held = new StoredTitle { MaterialTypeId = "BK", LanguageIds = ["chi", "tib", "san"] };
         var kept = new FakeTitleKoha { TitleRecordResult = Record(held) };
@@ -144,11 +144,31 @@ public sealed class UpdateTitleUseCaseTests
         {
             LanguageIds = ["tib", "TIB"]
         });
+        var notHeld = await UpdateAsync(new FakeTitleKoha { TitleRecordResult = Record(held) }, "42", TitleRequests.Minimal with
+        {
+            LanguageIds = ["jpn"]
+        });
 
         Assert.True(accepted.IsSuccess, accepted.Error?.Definition.Code);
         Assert.Equal(["san", "eng", "tib"], kept.SentTitle!.LanguageIds);
         AssertError(refused, "titles.invalid_language");
+        AssertError(notHeld, "titles.invalid_language");
         Assert.DoesNotContain("updateTitle", other.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_050_2_a_held_language_does_not_hide_a_later_field_that_is_not_valid()
+    {
+        var koha = new FakeTitleKoha { TitleRecordResult = Record(new StoredTitle { MaterialTypeId = "BK", LanguageIds = ["tib"] }) };
+
+        var result = await UpdateAsync(koha, "42", TitleRequests.Minimal with
+        {
+            LanguageIds = ["tib"],
+            TagIds = ["41", "41"],
+        });
+
+        AssertError(result, "titles.invalid_tag");
+        Assert.DoesNotContain("updateTitle", koha.Calls);
     }
 
     [Fact]
@@ -313,7 +333,7 @@ public sealed class UpdateTitleUseCaseTests
         new TitleRecord(fields, "the record");
 
     private static Task<ApplicationResult<TitleChangedResponse>> UpdateAsync(FakeTitleKoha koha, string id, AddTitleRequest fields) =>
-        new UpdateTitleUseCase(koha, koha, koha, koha).ExecuteAsync(new UpdateTitleRequest(id, fields), TestContext.Current.CancellationToken);
+        new UpdateTitleUseCase(koha, koha, koha).ExecuteAsync(new UpdateTitleRequest(id, fields), TestContext.Current.CancellationToken);
 
     private static void AssertError(ApplicationResult<TitleChangedResponse> result, string code)
     {

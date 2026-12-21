@@ -92,11 +92,19 @@ public sealed class NewTitleTests
     [Fact]
     public void Rule_032_2_and_3_accept_10_languages_and_20_tags()
     {
-        var title = Valid(TitleRequests.Minimal with
-        {
-            LanguageIds = [.. Enumerable.Range(1, 10).Select(number => $"l{number}")],
-            TagIds = [.. Enumerable.Range(1, 20).Select(number => $"{number}")],
-        });
+        string[] held = [.. Enumerable.Range(1, 10).Select(number => $"l{number}")];
+        Assert.True(
+            NewTitle.TryCreate(
+                TitleRequests.Minimal with
+                {
+                    LanguageIds = held,
+                    TagIds = [.. Enumerable.Range(1, 20).Select(number => $"{number}")],
+                },
+                keptBinding: null,
+                keptLanguageIds: held,
+                out var title,
+                out var error),
+            error?.Code);
 
         Assert.Equal((10, 20), (title.LanguageIds.Count, title.TagIds.Count));
     }
@@ -349,15 +357,56 @@ public sealed class NewTitleTests
     }
 
     [Fact]
-    public void Rule_013_5_leaves_the_material_type_and_the_languages_to_the_lists_of_the_library_system()
+    public void Rule_013_5_leaves_the_material_type_to_the_list_of_the_library_system()
     {
         var title = Valid(TitleRequests.Minimal with
         {
             MaterialTypeId = "NO SUCH TYPE",
-            LanguageIds = ["xx"],
         });
 
-        Assert.Equal(("NO SUCH TYPE", "xx"), (title.MaterialTypeId, title.LanguageIds[0]));
+        Assert.Equal("NO SUCH TYPE", title.MaterialTypeId);
+    }
+
+    [Theory]
+    [InlineData("chi")]
+    [InlineData("eng")]
+    [InlineData(" may ")]
+    public void Rule_050_2_accepts_each_of_the_three_languages(string languageId)
+    {
+        Assert.Equal([languageId.Trim()], Valid(TitleRequests.Minimal with
+        {
+            LanguageIds = [languageId]
+        }).LanguageIds);
+    }
+
+    [Theory]
+    [InlineData("jpn")]
+    [InlineData("zho")]
+    [InlineData("Chi")]
+    [InlineData("Malay")]
+    public void Rule_050_2_refuses_a_language_that_is_not_exactly_one_of_the_three(string languageId)
+    {
+        Assert.Same(TitleErrorDefinitions.InvalidLanguage, ErrorOf(TitleRequests.Minimal with
+        {
+            LanguageIds = ["eng", languageId]
+        }));
+    }
+
+    [Fact]
+    public void Rule_050_2_accepts_a_language_outside_the_three_only_when_it_is_held_exactly_after_trimming()
+    {
+        Assert.True(
+            NewTitle.TryCreate(TitleRequests.Minimal with
+            {
+                LanguageIds = ["tib", "chi"]
+            }, null, [" tib "], out var title, out var error),
+            error?.Code);
+        Assert.Equal(["tib", "chi"], title.LanguageIds);
+        Assert.False(NewTitle.TryCreate(TitleRequests.Minimal with
+        {
+            LanguageIds = ["TIB"]
+        }, null, ["tib"], out _, out error));
+        Assert.Same(TitleErrorDefinitions.InvalidLanguage, error);
     }
 
     private static NewTitle Valid(AddTitleRequest request)

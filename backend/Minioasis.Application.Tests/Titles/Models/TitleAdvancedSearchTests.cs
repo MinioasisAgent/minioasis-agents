@@ -22,6 +22,7 @@ public sealed class TitleAdvancedSearchTests
             Publisher = "Harcourt",
             Series = " Little  Poets ",
             Tag = "拼音",
+            LanguageId = " may ",
             MaterialTypeId = " BK ",
             DateAddedFrom = "2026-12-01",
             DateAddedTo = "2026-12-31",
@@ -50,6 +51,7 @@ public sealed class TitleAdvancedSearchTests
             ],
             search.ListTexts.Select(text => (text.Field, string.Join('|', text.Words))));
         Assert.Empty(search.ListEntries);
+        Assert.Equal("may", search.LanguageId);
         Assert.Equal("BK", search.MaterialTypeId);
         Assert.Equal(new SearchDateRange(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), search.DateAdded);
         Assert.Equal(CopyStatusFilter.CheckedOut, search.CopyStatus);
@@ -108,7 +110,7 @@ public sealed class TitleAdvancedSearchTests
     [Fact]
     public void A_missing_value_null_and_a_text_empty_after_trimming_are_not_filled()
     {
-        var search = Create(new TitleAdvancedSearchRequest { Title = " ", Isbn = null, Series = " ", Tag = "", MaterialTypeId = "", CopyStatus = " ", DateAddedTo = "" });
+        var search = Create(new TitleAdvancedSearchRequest { Title = " ", Isbn = null, Series = " ", Tag = "", LanguageId = "  ", MaterialTypeId = "", CopyStatus = " ", DateAddedTo = "" });
 
         Assert.True(search.IsEmpty);
         Assert.False(search.HasCopyConditions);
@@ -146,6 +148,39 @@ public sealed class TitleAdvancedSearchTests
 
         Assert.Null(TitleAdvancedSearch.TryCreate(longest, out _));
         Assert.Same(TitleErrorDefinitions.InvalidSearch, TitleAdvancedSearch.TryCreate(tooLong, out _));
+    }
+
+    [Theory]
+    [InlineData("chi")]
+    [InlineData("eng")]
+    [InlineData("may")]
+    public void Rule_050_5_each_of_the_three_languages_alone_is_a_filled_search(string languageId)
+    {
+        var search = Create(new TitleAdvancedSearchRequest { LanguageId = languageId });
+
+        Assert.Equal(languageId, search.LanguageId);
+        Assert.False(search.IsEmpty);
+        Assert.False(search.HasCopyConditions);
+    }
+
+    [Theory]
+    [InlineData("jpn")]
+    [InlineData("MAY")]
+    [InlineData("Malay")]
+    public void Rule_050_5_refuses_a_language_that_is_not_exactly_one_of_the_three_as_an_invalid_search(string languageId)
+    {
+        Assert.Same(
+            TitleErrorDefinitions.InvalidSearch,
+            TitleAdvancedSearch.TryCreate(new TitleAdvancedSearchRequest { LanguageId = languageId }, out var search));
+        Assert.Null(search);
+    }
+
+    [Fact]
+    public void Brief_032_the_entries_found_keep_the_language()
+    {
+        var search = Create(new TitleAdvancedSearchRequest { Tag = "拼音", LanguageId = "chi" });
+
+        Assert.Equal("chi", search.WithListEntries([new TitleListCondition(TitleListField.Tag, [40])]).LanguageId);
     }
 
     [Fact]

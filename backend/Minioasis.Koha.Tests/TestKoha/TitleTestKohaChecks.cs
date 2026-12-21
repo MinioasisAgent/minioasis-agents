@@ -17,9 +17,8 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// <summary>
 /// The five checks of brief 013, part 3, and the title check of brief 032, against the test Koha (TS-013). They run the use cases of Application with
 /// the Koha integration, as Api does. Each check creates its own titles, copies, and patron, returns what it checked out, and
-/// deletes them all. They need the item type <c>TEST</c>, the value <c>chi</c> and one other language of the category
-/// <c>LANG</c>, and the patron type <c>FREE</c> (<c>koha-config.md</c>), and skip themselves when the five
-/// MINIOASIS_TEST_KOHA_* variables are absent.
+/// deletes them all. They need the item type <c>TEST</c> and the patron type <c>FREE</c> (<c>koha-config.md</c>), and
+/// skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class TitleTestKohaChecks
@@ -97,10 +96,9 @@ public sealed class TitleTestKohaChecks
         var firstTagId = await vendors.CreateAsync(firstTag, "Tag");
         var secondTagId = await vendors.CreateAsync(secondTag, "Tag");
 
-        // Two languages of the test Koha, in an order other than the list's, so that the order chosen shows.
+        // Two of the languages of brief 050, rule 1, in an order other than the list's, so that the order chosen shows.
         var listed = await host.Resolve<ListLanguagesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(listed.IsSuccess, listed.Error?.Definition.Code);
-        Assert.True(listed.Value.Count >= 2, "The check needs two languages in the category LANG of the test Koha.");
         LanguageResponse[] languages = [listed.Value[1], listed.Value[0]];
 
         var added = await AddTitleAsync(host, titles, new AddTitleRequest
