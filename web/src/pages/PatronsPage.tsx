@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link, useLocation } from "react-router";
 import { UserPlusIcon } from "lucide-react";
+import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -237,12 +238,7 @@ function PatronsTable({
             </TableCell>
             <TableCell>
               <div className="truncate">
-                <Link
-                  to={`/patrons/${encodeURIComponent(row.id)}`}
-                  className="font-medium text-brand underline-offset-4 hover:underline"
-                >
-                  {row.name}
-                </Link>
+                <LinkedText cell={row.name} />
               </div>
               <div className="truncate text-small text-muted-foreground">
                 {row.genderAndIc}

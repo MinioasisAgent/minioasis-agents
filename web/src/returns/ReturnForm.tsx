@@ -182,7 +182,7 @@ export function ReturnedAlert({ bookReturn }: { bookReturn: BookReturn }) {
             <div key={row.label} className="contents">
               <dt className="text-muted-foreground">{row.label}</dt>
               <dd>
-                <LinkedText cell={{ link: row.link, text: row.value }} />
+                <LinkedText cell={row.value} />
               </dd>
             </div>
           ))}
@@ -196,7 +196,12 @@ export function ReturnedAlert({ bookReturn }: { bookReturn: BookReturn }) {
               : "font-bold text-destructive"
           }
         >
-          {reservation.text}
+          {reservation.kind === "set-aside"
+            ? reservation.parts.map((part, index) => (
+                // The parts never change order, so their place is their key.
+                <LinkedText key={index} cell={part} />
+              ))
+            : reservation.text}
         </AlertDescription>
       )}
     </Alert>

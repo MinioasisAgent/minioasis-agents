@@ -1,3 +1,4 @@
+import type { LinkCell } from "@/lib/links";
 import type { EnrolmentFeePayment, PatronRecord } from "./answers";
 
 /**
@@ -49,18 +50,19 @@ export function patronText(patron: NamedPatron | null): string {
  * A patron written as `patronText` says, which opens the patron's page,
  * `/patrons/{id}`. A dash is not a link (brief 049, rule 5).
  */
-export function patronLink(patron: (NamedPatron & { id: string }) | null): {
-  link: string | undefined;
-  text: string;
-} {
+export function patronLink(
+  patron: (NamedPatron & { id: string }) | null,
+): LinkCell {
   const text = patronText(patron);
   return {
-    link:
-      patron === null || text === dash
-        ? undefined
-        : `/patrons/${encodeURIComponent(patron.id)}`,
+    link: patron === null || text === dash ? undefined : patronPath(patron.id),
     text,
   };
+}
+
+/** The page of the patron `id`. */
+export function patronPath(id: string): string {
+  return `/patrons/${encodeURIComponent(id)}`;
 }
 
 /** An enrolment fee with two decimal places and no currency sign. */
