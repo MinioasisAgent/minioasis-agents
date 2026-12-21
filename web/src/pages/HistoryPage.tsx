@@ -14,9 +14,7 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { searchHistory } from "@/history/historyApi";
 import {
   allEventsText,
-  barcodeHint,
   barcodeMaxLength,
-  cardNumberHint,
   chosenEvents,
   enterTexts,
   eventChoices,
@@ -30,7 +28,6 @@ import {
   orderChoice,
   orderChoices,
   sameFilters,
-  titleHint,
   titleMaxLength,
   type HistoryFilters,
 } from "@/history/history";
@@ -316,7 +313,6 @@ export function HistoryPage() {
             label="Card number"
             className="w-40"
             value={cardText}
-            hint={cardNumberHint}
             message={cardMessageText}
             onChange={(text) => {
               setCardText(text);
@@ -332,7 +328,6 @@ export function HistoryPage() {
             className="w-64"
             value={titleText}
             maxLength={titleMaxLength}
-            hint={titleHint}
             describedBy={copyMessage === undefined ? undefined : copyMessageId}
             onChange={(text) => {
               setTitleText(text);
@@ -346,7 +341,6 @@ export function HistoryPage() {
             className="w-40"
             value={barcodeText}
             maxLength={barcodeMaxLength}
-            hint={barcodeHint}
             describedBy={copyMessage === undefined ? undefined : copyMessageId}
             onChange={(text) => {
               setBarcodeText(text);
@@ -374,9 +368,9 @@ export function HistoryPage() {
 }
 
 /**
- * A text field of the filters that applies with Enter, with its line under
- * it, and with `message` in red above that line. A field whose message is
- * shown elsewhere names it in `describedBy`.
+ * A text field of the filters that applies with Enter, with `message` in red
+ * under it. A field whose message is shown elsewhere names it in
+ * `describedBy`.
  */
 function TextFilter({
   id,
@@ -384,7 +378,6 @@ function TextFilter({
   className,
   value,
   maxLength,
-  hint,
   message,
   describedBy,
   onChange,
@@ -395,13 +388,11 @@ function TextFilter({
   className: string;
   value: string;
   maxLength?: number;
-  hint: string;
   message?: string | undefined;
   describedBy?: string | undefined;
   onChange: (text: string) => void;
   onEnter: () => void;
 }) {
-  const hintId = `${id}-hint`;
   const messageId = `${id}-message`;
   const invalidBy = message === undefined ? describedBy : messageId;
   return (
@@ -415,9 +406,7 @@ function TextFilter({
         maxLength={maxLength}
         value={value}
         aria-invalid={invalidBy !== undefined || undefined}
-        aria-describedby={
-          invalidBy === undefined ? hintId : `${invalidBy} ${hintId}`
-        }
+        aria-describedby={invalidBy}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -433,9 +422,6 @@ function TextFilter({
           {message}
         </p>
       )}
-      <p id={hintId} className="text-small text-muted-foreground">
-        {hint}
-      </p>
     </div>
   );
 }

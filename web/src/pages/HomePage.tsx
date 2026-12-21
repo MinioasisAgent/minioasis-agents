@@ -23,7 +23,6 @@ import type { HistoryPage } from "@/history/answers";
 import { searchHistory } from "@/history/historyApi";
 import {
   createPatronFinder,
-  findPatronHint,
   findPatronPlaceholder,
   noPatronMessage,
   notDigitsMessage,
@@ -242,15 +241,12 @@ function HomeCard({
 function FindBox({
   title,
   placeholder,
-  hint,
   onFind,
 }: {
   title: string;
   placeholder: string;
-  hint: string;
   onFind: (text: string) => void;
 }) {
-  const hintId = useId();
   const [text, setText] = useState("");
 
   return (
@@ -272,15 +268,11 @@ function FindBox({
           autoComplete="off"
           placeholder={placeholder}
           aria-label={title}
-          aria-describedby={hintId}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
           }}
         />
-        <p id={hintId} className="text-small text-muted-foreground">
-          {hint}
-        </p>
       </form>
     </HomeCard>
   );
@@ -305,7 +297,6 @@ type FindPatronView =
 function FindPatronBox() {
   const title = "Find a patron";
   const navigate = useNavigate();
-  const hintId = useId();
   const messageId = useId();
   const [text, setText] = useState("");
   const [view, setView] = useState<FindPatronView>({ kind: "none" });
@@ -373,9 +364,7 @@ function FindPatronBox() {
           autoComplete="off"
           placeholder={findPatronPlaceholder}
           aria-label={title}
-          aria-describedby={
-            message === undefined ? hintId : `${messageId} ${hintId}`
-          }
+          aria-describedby={message === undefined ? undefined : messageId}
           aria-invalid={message !== undefined || undefined}
           value={text}
           onChange={(event) => {
@@ -396,9 +385,6 @@ function FindPatronBox() {
             Searching…
           </p>
         )}
-        <p id={hintId} className="text-small text-muted-foreground">
-          {findPatronHint}
-        </p>
       </form>
       {view.kind === "failed" && <FailureAlert failure={view.failure} />}
     </HomeCard>
@@ -412,7 +398,6 @@ function FindTitleBox() {
     <FindBox
       title="Find a title"
       placeholder={titleSearchLabel}
-      hint="Opens the Titles list with the titles that match."
       onFind={(text) => {
         void navigate("/titles", { state: titlesMemory.handOver(text) });
       }}

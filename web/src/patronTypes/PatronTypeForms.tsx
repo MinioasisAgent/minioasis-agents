@@ -93,9 +93,6 @@ export function ChangePatronTypeForm({
               </>
             )}
           </dl>
-          <p className="text-body text-muted-foreground">
-            These values cannot be changed here.
-          </p>
         </div>
       }
       noteAboveSubmit={
