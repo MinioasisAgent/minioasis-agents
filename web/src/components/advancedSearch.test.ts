@@ -113,7 +113,10 @@ describe("the boxes (step 6)", () => {
   });
 
   test("the titles' boxes carry the labels of the title's page, and Copy status offers five statuses", () => {
-    const boxes = titleBoxes([{ id: "BK", name: "Book" }]);
+    const boxes = titleBoxes({
+      materialTypes: [{ id: "BK", name: "Book" }],
+      languages: [],
+    });
 
     expect(labels(boxes)).toEqual([
       "Title",
@@ -125,6 +128,8 @@ describe("the boxes (step 6)", () => {
       // Brief 032, part 2, step 8.
       "Series",
       "Tag",
+      // Brief 050, part 2, step 4.
+      "Language",
       "Material type",
       "Date added",
       "Copy barcode",
@@ -209,8 +214,10 @@ describe("a refusal and a failure (step 7)", () => {
 
     expect(html).toMatch(/<button[^>]*>Try again<\/button>/);
     expect(html).toContain(">Copy barcode</label>");
-    // Material type offers only the empty choice until its list arrives.
+    // Material type and Language offer only the empty choice until their
+    // lists arrive.
     expect(html).toMatch(/-materialTypeId"><option[^>]*>—<\/option><\/select>/);
+    expect(html).toMatch(/-languageId"><option[^>]*>Any<\/option><\/select>/);
   });
 });
 
@@ -320,5 +327,87 @@ describe("the checkbox Terminated (brief 042, part 2)", () => {
     expect(
       request(recalled?.applied.form ?? {}, recalled?.applied.page),
     ).toMatchObject({ page: 2, advanced: { terminated: true } });
+  });
+});
+
+describe("the box Language (brief 050, part 2, step 4)", () => {
+  const languages = [
+    { id: "chi", name: "Chinese" },
+    { id: "eng", name: "English" },
+    { id: "may", name: "Malay" },
+  ];
+  const run = (events: SearchQueryEvent[]) =>
+    events.reduce(nextSearchQuery, emptySearchQuery);
+  const request = (form: AdvancedForm) =>
+    titleSearchRequest({ text: "", form, page: 1, pageSize: 20 });
+  const renderForm = (form: AdvancedForm) =>
+    renderToStaticMarkup(
+      createElement(AdvancedSearchForm, {
+        boxes: titleBoxes({ materialTypes: [], languages }),
+        form,
+        refusal: undefined,
+        listsFailure: undefined,
+        onListsTryAgain: () => undefined,
+        onBoxChange: () => undefined,
+        onSearch: () => undefined,
+        onClear: () => undefined,
+        onSimpleSearch: () => undefined,
+      }),
+    );
+  const choose = (id: string): SearchQueryEvent => ({
+    kind: "box-changed",
+    box: "languageId",
+    value: id,
+  });
+
+  test("offers Any, then the languages of listLanguages in the backend's order", () => {
+    const reversed = [...languages].reverse();
+    const box = titleBoxes({ materialTypes: [], languages: reversed }).find(
+      (entry) => entry.label === "Language",
+    );
+
+    expect(box).toMatchObject({ box: "languageId", choices: reversed });
+    expect(renderForm({})).toMatch(
+      /-languageId"><option[^>]*value="" selected="">Any<\/option><option[^>]*value="chi">Chinese<\/option><option[^>]*value="eng">English<\/option><option[^>]*value="may">Malay<\/option><\/select>/,
+    );
+  });
+
+  test("a chosen language is sent as languageId with the other filled boxes", () => {
+    const searched = run([
+      { kind: "advanced-opened" },
+      choose("may"),
+      { kind: "box-changed", box: "title", value: "potter" },
+      { kind: "submitted" },
+    ]);
+
+    expect(request(searched.applied.form ?? {}).advanced).toEqual({
+      title: "potter",
+      languageId: "may",
+    });
+  });
+
+  test("Any sends no language, which the contract reads as not filled", () => {
+    const searched = run([
+      { kind: "advanced-opened" },
+      choose("chi"),
+      choose(""),
+      { kind: "submitted" },
+    ]);
+
+    expect(request(searched.applied.form ?? {}).advanced).toEqual({});
+  });
+
+  test("Clear sets Language back to Any", () => {
+    const cleared = run([
+      { kind: "advanced-opened" },
+      choose("eng"),
+      { kind: "submitted" },
+      { kind: "cleared" },
+    ]);
+
+    expect(request(cleared.applied.form ?? {}).advanced).toEqual({});
+    expect(renderForm(cleared.form)).toMatch(
+      /-languageId"><option[^>]*value="" selected="">Any<\/option>/,
+    );
   });
 });

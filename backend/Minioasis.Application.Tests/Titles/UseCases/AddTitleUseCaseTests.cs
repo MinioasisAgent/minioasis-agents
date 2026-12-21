@@ -12,7 +12,7 @@ namespace Minioasis.Application.Tests.Titles.UseCases;
 public sealed class AddTitleUseCaseTests
 {
     [Fact]
-    public async Task Reads_the_two_lists_and_the_entries_once_then_sends_the_checked_title_once_and_returns_its_number()
+    public async Task Reads_the_material_types_and_the_entries_once_then_sends_the_checked_title_once_and_returns_its_number()
     {
         var koha = new FakeTitleKoha();
 
@@ -20,7 +20,7 @@ public sealed class AddTitleUseCaseTests
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
         Assert.Equal(new TitleCreatedResponse("42"), result.Value);
-        Assert.Equal(["listMaterialTypes", "listLanguages", "readEntries 6,31,41,40", "addTitle"], koha.Calls);
+        Assert.Equal(["listMaterialTypes", "readEntries 6,31,41,40", "addTitle"], koha.Calls);
         var sent = koha.SentTitle!;
         Assert.Equal(("9789570812345", "0376-4583", "6", "31"), (sent.Isbn, sent.Issn, sent.PublisherId, sent.SeriesId));
         Assert.Equal(["chi", "eng"], sent.LanguageIds);
@@ -68,7 +68,7 @@ public sealed class AddTitleUseCaseTests
         });
 
         Assert.True(result.IsSuccess, result.Error?.Definition.Code);
-        Assert.Equal(["listMaterialTypes", "listLanguages", "addTitle"], koha.Calls);
+        Assert.Equal(["listMaterialTypes", "addTitle"], koha.Calls);
         Assert.Null(koha.SentTitle!.PublisherId);
     }
 
@@ -134,9 +134,10 @@ public sealed class AddTitleUseCaseTests
     }
 
     [Theory]
-    [InlineData("xx")]
+    [InlineData("jpn")]
     [InlineData("CHI")]
-    public async Task Rules_013_5_and_032_2_a_language_that_koha_does_not_hold_exactly_is_refused_without_a_write(string languageId)
+    [InlineData("Malay")]
+    public async Task Rule_050_2_a_language_that_is_not_exactly_one_of_the_three_is_refused_without_calling_koha(string languageId)
     {
         var koha = new FakeTitleKoha();
 
@@ -146,13 +147,27 @@ public sealed class AddTitleUseCaseTests
         });
 
         AssertError(result, TitleErrorDefinitions.InvalidLanguage);
-        Assert.DoesNotContain("addTitle", koha.Calls);
+        Assert.Empty(koha.Calls);
     }
 
     [Fact]
-    public async Task Rule_013_5_a_title_without_a_language_needs_no_language_in_the_list()
+    public async Task Rule_050_2_each_of_the_three_languages_is_accepted_and_sent_in_the_order_chosen()
     {
-        var koha = new FakeTitleKoha { Languages = [] };
+        var koha = new FakeTitleKoha();
+
+        var result = await AddAsync(koha, TitleRequests.Minimal with
+        {
+            LanguageIds = ["may", "chi", "eng"]
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Equal(["may", "chi", "eng"], koha.SentTitle!.LanguageIds);
+    }
+
+    [Fact]
+    public async Task Rule_013_5_a_title_without_a_language_is_sent_without_one()
+    {
+        var koha = new FakeTitleKoha();
 
         var result = await AddAsync(koha, TitleRequests.Minimal);
 
@@ -161,7 +176,7 @@ public sealed class AddTitleUseCaseTests
     }
 
     private static Task<ApplicationResult<TitleCreatedResponse>> AddAsync(FakeTitleKoha koha, AddTitleRequest request) =>
-        new AddTitleUseCase(koha, koha, koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
+        new AddTitleUseCase(koha, koha, koha).ExecuteAsync(request, TestContext.Current.CancellationToken);
 
     private static void AssertError(ApplicationResult<TitleCreatedResponse> result, ApplicationErrorDefinition expected)
     {

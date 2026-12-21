@@ -16,6 +16,7 @@ public sealed class TitleAdvancedSearch
         IReadOnlyList<SearchTextCondition<TitleTextField>> texts,
         IReadOnlyList<SearchTextCondition<TitleListField>> listTexts,
         IReadOnlyList<TitleListCondition> listEntries,
+        string? languageId,
         string? materialTypeId,
         SearchDateRange dateAdded,
         CopyStatusFilter? copyStatus)
@@ -23,6 +24,7 @@ public sealed class TitleAdvancedSearch
         Texts = texts;
         ListTexts = listTexts;
         ListEntries = listEntries;
+        LanguageId = languageId;
         MaterialTypeId = materialTypeId;
         DateAdded = dateAdded;
         CopyStatus = copyStatus;
@@ -56,6 +58,14 @@ public sealed class TitleAdvancedSearch
         get;
     }
 
+    /// <summary>
+    /// The code of one of the three languages, which a title must hold, or <c>null</c> (brief 050, rule 5).
+    /// </summary>
+    public string? LanguageId
+    {
+        get;
+    }
+
     /// <summary>The material type's code that a title's material type must equal, or <c>null</c>.</summary>
     public string? MaterialTypeId
     {
@@ -82,13 +92,14 @@ public sealed class TitleAdvancedSearch
 
     /// <summary>Whether no field is filled.</summary>
     public bool IsEmpty =>
-        Texts.Count == 0 && ListTexts.Count == 0 && MaterialTypeId is null && !DateAdded.IsFilled && CopyStatus is null;
+        Texts.Count == 0 && ListTexts.Count == 0 && LanguageId is null && MaterialTypeId is null && !DateAdded.IsFilled && CopyStatus is null;
 
     /// <summary>
     /// Validates the fields by the table of brief 025, part 3, and returns the error of the first problem, or
     /// <c>null</c> with the search. A filled copy status that the contract does not name, or a filled date that is not
-    /// <c>YYYY-MM-DD</c>, is an invalid request; then a text of more than 100 characters is an invalid search; then a
-    /// "from" date after its "to" date.
+    /// <c>YYYY-MM-DD</c>, is an invalid request; then a text of more than 100 characters, or a filled language that is
+    /// not exactly the code of one of the three languages after trimming (brief 050, rule 5), is an invalid search; then
+    /// a "from" date after its "to" date.
     /// </summary>
     public static ApplicationErrorDefinition? TryCreate(TitleAdvancedSearchRequest request, out TitleAdvancedSearch? search)
     {
@@ -126,8 +137,10 @@ public sealed class TitleAdvancedSearch
             (TitleListField.Tag, AdvancedSearchInput.Filled(request.Tag)),
             (TitleListField.CopySource, AdvancedSearchInput.Filled(request.CopySource)),
         };
+        var languageId = AdvancedSearchInput.Filled(request.LanguageId);
         if (texts.Any(text => AdvancedSearchInput.IsTooLong(text.Text))
-            || listTexts.Any(text => AdvancedSearchInput.IsTooLong(text.Text)))
+            || listTexts.Any(text => AdvancedSearchInput.IsTooLong(text.Text))
+            || (languageId is not null && !TitleLanguage.IsKnown(languageId)))
         {
             return TitleErrorDefinitions.InvalidSearch;
         }
@@ -141,6 +154,7 @@ public sealed class TitleAdvancedSearch
             [.. texts.Where(text => text.Text is not null).Select(text => new SearchTextCondition<TitleTextField>(text.Field, Words(text.Field, text.Text!)))],
             [.. listTexts.Where(text => text.Text is not null).Select(text => new SearchTextCondition<TitleListField>(text.Field, AdvancedSearchInput.Words(text.Text!)))],
             [],
+            languageId,
             AdvancedSearchInput.Filled(request.MaterialTypeId),
             dateAdded,
             copyStatus);
@@ -153,7 +167,7 @@ public sealed class TitleAdvancedSearch
     /// </summary>
     public TitleAdvancedSearch WithListEntries(IReadOnlyList<TitleListCondition> listEntries)
     {
-        return new TitleAdvancedSearch(Texts, ListTexts, listEntries, MaterialTypeId, DateAdded, CopyStatus);
+        return new TitleAdvancedSearch(Texts, ListTexts, listEntries, LanguageId, MaterialTypeId, DateAdded, CopyStatus);
     }
 
     private static string[] Words(TitleTextField field, string text) => field switch

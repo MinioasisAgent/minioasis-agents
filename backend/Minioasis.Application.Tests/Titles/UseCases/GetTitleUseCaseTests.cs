@@ -64,7 +64,7 @@ public sealed class GetTitleUseCaseTests
         Assert.Equal([new ListValueResponse("41", "Poetry", InList: true), new ListValueResponse("40", "拼音", InList: true)], title.Tags);
         var copy = title.Copies[0];
         Assert.Equal(("17", "B000123", "851.486 8563:2", new ListValueResponse("9", "誠品書店", InList: true)), (copy.Id, copy.Barcode, copy.ShelfMark, copy.Source));
-        Assert.Equal(["getTitle", "listMaterialTypes", "listLanguages", "readEntries 6,31,41,40,9"], koha.Calls);
+        Assert.Equal(["getTitle", "listMaterialTypes", "readEntries 6,31,41,40,9"], koha.Calls);
     }
 
     [Fact]
@@ -149,18 +149,31 @@ public sealed class GetTitleUseCaseTests
     }
 
     [Fact]
-    public async Task A_code_that_the_list_does_not_hold_or_that_has_no_description_has_the_code_as_its_name()
+    public async Task A_material_type_that_the_list_does_not_hold_has_the_code_as_its_name()
     {
         var koha = new FakeTitleKoha
         {
-            GetTitleResult = new TitleWithCopies(Stored with { MaterialTypeId = "OLD", LanguageIds = ["eng"] }, Modified, []),
-            Languages = [new("eng", ""), new("ENG", "English")],
+            GetTitleResult = new TitleWithCopies(Stored with { MaterialTypeId = "OLD" }, Modified, []),
         };
 
         var title = await FoundAsync(koha, "42");
 
         Assert.Equal(new MaterialTypeResponse("OLD", "OLD"), title.MaterialType);
-        Assert.Equal([new LanguageResponse("eng", "eng")], title.Languages);
+    }
+
+    [Fact]
+    public async Task Rule_050_3_names_the_three_languages_and_a_code_outside_them_keeps_its_code_as_its_name()
+    {
+        var koha = new FakeTitleKoha
+        {
+            GetTitleResult = new TitleWithCopies(Stored with { LanguageIds = ["may", "tib", "CHI", "eng", "chi"] }, Modified, []),
+        };
+
+        var title = await FoundAsync(koha, "42");
+
+        Assert.Equal(
+            [new("may", "Malay"), new("tib", "tib"), new("CHI", "CHI"), new("eng", "English"), new LanguageResponse("chi", "Chinese")],
+            title.Languages);
     }
 
     [Fact]
@@ -503,7 +516,6 @@ public sealed class GetTitleUseCaseTests
         FakeGetPatronGateway? patrons = null,
         FakePatronTypeKoha? rules = null) =>
         new GetTitleUseCase(
-                koha,
                 koha,
                 koha,
                 koha,

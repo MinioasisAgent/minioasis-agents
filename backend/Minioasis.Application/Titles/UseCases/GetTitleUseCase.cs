@@ -15,8 +15,8 @@ using System.Globalization;
 namespace Minioasis.Application.Titles.UseCases;
 
 /// <summary>
-/// Gets a title and its copies (brief 013, <c>getTitle</c>): the record and its copies, then the material types and the
-/// languages, for the names of the title's material type and languages (rule 8), then, with one read, the entries
+/// Gets a title and its copies (brief 013, <c>getTitle</c>): the record and its copies, then the material types, for the
+/// name of the title's material type (rule 8; the languages are named by brief 050, rule 3), then, with one read, the entries
 /// whose numbers the title and its copies hold, for the names of its publisher, series, tags, and sources (brief 032,
 /// rule 5). Each copy carries its source, its price, its status, and its checkouts; the title carries the time of its last change and the checkouts of
 /// its copies together (brief 027, rules 1 to 4). A copy on loan that counts as lost has <c>lost</c> at the end of its
@@ -25,7 +25,6 @@ namespace Minioasis.Application.Titles.UseCases;
 public sealed class GetTitleUseCase(
     IGetTitleGateway titles,
     IListMaterialTypesGateway materialTypes,
-    IListLanguagesGateway languages,
     IReadCatalogueEntriesGateway catalogueEntries,
     IGetPatronGateway patrons,
     LostLoanReader lostLoans,
@@ -48,7 +47,6 @@ public sealed class GetTitleUseCase(
         }
 
         var materialTypeList = await materialTypes.ListMaterialTypesAsync(cancellationToken);
-        var languageList = await languages.ListLanguagesAsync(cancellationToken);
         var title = found.Title;
         var entries = await TitleRules.ReadCatalogueEntriesAsync(
             catalogueEntries,
@@ -75,7 +73,7 @@ public sealed class GetTitleUseCase(
             Subject = title.Subject,
             Languages =
             [
-                .. title.LanguageIds.Select(languageId => new LanguageResponse(languageId, NameOf(languageList, languageId))),
+                .. title.LanguageIds.Select(languageId => new LanguageResponse(languageId, TitleLanguage.NameOf(languageId))),
             ],
             Tags = [.. title.Tags.Select(tag => TitleRules.ListValueOf(entries, CatalogueList.Tags, tag))],
             Binding = title.Binding,

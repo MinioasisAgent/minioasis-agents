@@ -419,7 +419,6 @@ public sealed class TitleEditEndpointsTests
         new(services =>
         {
             services.RemoveAll<IListMaterialTypesGateway>();
-            services.RemoveAll<IListLanguagesGateway>();
             services.RemoveAll<IUpdateTitleGateway>();
             services.RemoveAll<IDeleteTitleGateway>();
             services.RemoveAll<IUpdateCopyGateway>();
@@ -430,7 +429,6 @@ public sealed class TitleEditEndpointsTests
             services.RemoveAll<IImageStorageGateway<TitleId>>();
             services.RemoveAll<IReadCatalogueEntriesGateway>();
             services.AddSingleton<IListMaterialTypesGateway>(host.Lists);
-            services.AddSingleton<IListLanguagesGateway>(host.Lists);
             services.AddSingleton<IUpdateTitleGateway>(host.Edit);
             services.AddSingleton<IDeleteTitleGateway>(host.Edit);
             services.AddSingleton<IUpdateCopyGateway>(host.Edit);

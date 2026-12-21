@@ -33,14 +33,12 @@ public sealed class TitleListUseCaseTests
     }
 
     [Fact]
-    public async Task Lists_the_languages_by_name_without_regard_to_letter_case_then_by_code()
+    public async Task Rule_050_1_lists_chinese_english_and_malay_in_this_order_without_calling_koha()
     {
-        var koha = new FakeTitleKoha { Languages = Unordered };
-
-        var result = await new ListLanguagesUseCase(koha).ExecuteAsync(TestContext.Current.CancellationToken);
+        var result = await new ListLanguagesUseCase().ExecuteAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            [new("AUD", "Book"), new("BK", "Book"), new("EMPTY", "EMPTY"), new("MAG", "magazine"), new LanguageResponse("NONE", "NONE")],
+            [new("chi", "Chinese"), new("eng", "English"), new LanguageResponse("may", "Malay")],
             result.Value);
     }
 

@@ -69,6 +69,31 @@ public sealed class KohaSearchTitlesAdapterTests
     }
 
     [Fact]
+    public async Task Brief_050_rule_4_a_word_in_a_languages_name_also_matches_collection_volume_with_each_such_code()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
+
+        await SearchAsync(host, "potter CHINESE n", Page(1, 20));
+
+        var words = JsonNode.Parse(Query(Assert.Single(host.Api.Requests).Uri)["q"])!["-and"]!.AsArray();
+        Assert.Equal(5, words[0]!["-or"]!.AsArray().Count);
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    [ { "collection_volume": { "-like": "%chi%" } } ]
+                    """),
+                new JsonArray([.. words[1]!["-or"]!.AsArray().Skip(5).Select(condition => condition!.DeepClone())])),
+            words[1]!.ToJsonString());
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    [ { "collection_volume": { "-like": "%chi%" } }, { "collection_volume": { "-like": "%eng%" } } ]
+                    """),
+                new JsonArray([.. words[2]!["-or"]!.AsArray().Skip(5).Select(condition => condition!.DeepClone())])),
+            words[2]!.ToJsonString());
+    }
+
+    [Fact]
     public async Task Rule_1_takes_percent_underscore_and_backslash_literally()
     {
         using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, "[]")));
@@ -232,6 +257,23 @@ public sealed class KohaSearchTitlesAdapterTests
                       { "item_type": "BK" },
                       { "creation_date": { ">=": "2026-12-01" } }
                     ] }
+                    """),
+                JsonNode.Parse(query["q"])),
+            query["q"]);
+    }
+
+    [Fact]
+    public async Task Brief_050_rule_5_a_language_is_one_like_condition_on_collection_volume_and_reads_once()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, Biblios, KohaResponses.Utf8WithoutHyphen)));
+
+        await AdvancedSearchAsync(host, Advanced(new TitleAdvancedSearchRequest { LanguageId = "may", MaterialTypeId = "BK" }), Page(1, 20));
+
+        var query = Query(Assert.Single(host.Api.Requests).Uri);
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [ { "collection_volume": { "-like": "%may%" } }, { "item_type": "BK" } ] }
                     """),
                 JsonNode.Parse(query["q"])),
             query["q"]);

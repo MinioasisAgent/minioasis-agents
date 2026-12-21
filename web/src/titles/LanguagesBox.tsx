@@ -12,7 +12,7 @@ export const noLanguageMatchText = "No language matches this search.";
  * with a "×" that removes it, in the order chosen, and choosing a chosen
  * language again removes it. `values` are the codes of the chosen languages;
  * `choices` holds them all, with the title's own languages that are not in
- * Koha's list (brief 014, step 1).
+ * the list of listLanguages (brief 014, step 1; brief 050, part 2, step 2).
  */
 export function LanguagesBox({
   choices,
