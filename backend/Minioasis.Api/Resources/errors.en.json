@@ -326,6 +326,14 @@
     "title": "Patron not found",
     "detail": "No patron has this card number."
   },
+  "history.copy_not_found": {
+    "title": "Copy not found",
+    "detail": "No copy matches this title and barcode."
+  },
+  "history.too_many_copies": {
+    "title": "Too many copies",
+    "detail": "More than 50 copies match. Type more words of the title."
+  },
   "not_found": {
     "title": "Not found",
     "detail": "The requested resource does not exist."

@@ -3,6 +3,7 @@ using Minioasis.Application.History.Abstractions;
 using Minioasis.Application.History.Models;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Models;
+using Minioasis.Koha.History.Adapters;
 using Minioasis.Koha.Tests.History.TestDoubles;
 using Minioasis.Koha.Tests.Shared.TestDoubles;
 using System.Globalization;
@@ -111,6 +112,125 @@ public sealed class KohaHistoryAdapterTests
                                 { "module": "CIRCULATION", "object": 51 } ] }
                     """),
                 JsonNode.Parse(Parameter(Assert.Single(host.Api.Requests), "q")!)));
+    }
+
+    [Fact]
+    public async Task Rule_053_5_copies_add_their_circulation_rows_and_their_item_rows_joined_with_and()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaActionLogs.Rows("0")));
+
+        await ReadLogAsync(
+            host,
+            new HistoryQuery([HistoryEventFilter.CheckedOut, HistoryEventFilter.CopyAdded], HistoryOrder.NewestFirst, StartOfDay, null, 51, [7, 279]));
+
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [ { "-or": [ { "module": "CIRCULATION", "action": "ISSUE" },
+                                           { "module": "CATALOGUING", "action": "ADD", "info": "item" } ] },
+                                { "timestamp": { ">=": "2026-12-01T00:00:00+08:00" } },
+                                { "module": "CIRCULATION", "object": 51 },
+                                { "-or": [
+                                  { "module": "CIRCULATION", "action": [ "ISSUE", "RENEWAL" ],
+                                    "info": { "-regexp": "\"itemnumber\" : (7|279)[[:space:]]*[}][[:space:]]*$" } },
+                                  { "module": "CIRCULATION", "action": "RETURN", "info": [ "7", "279" ] },
+                                  { "module": "CATALOGUING", "info": { "-like": "item%" }, "object": [ 7, 279 ] } ] } ] }
+                    """),
+                JsonNode.Parse(Parameter(Assert.Single(host.Api.Requests), "q")!)),
+            Parameter(Assert.Single(host.Api.Requests), "q"));
+    }
+
+    [Theory]
+    [InlineData("\n   \"issue\" : 54,\n   \"itemnumber\" : 279\n}\n", true)]
+    [InlineData("\n   \"itemnumber\" : 7\n}\n", true)]
+    [InlineData("\n   \"itemnumber\" : 279\n}", true)]
+    [InlineData("\n   \"itemnumber\" : 2790\n}\n", false)]
+    [InlineData("\n   \"itemnumber\" : 17\n}\n", false)]
+    [InlineData("\n   \"itemnumber\" : 279,\n   \"issue\" : 7\n}\n", false)]
+    public void Rule_053_5_the_pattern_of_a_checkout_or_renewal_matches_only_the_copies_numbers(string info, bool matches)
+    {
+        var pattern = KohaHistoryAdapter.CirculationCopies([7, 279])["-regexp"]!.GetValue<string>();
+
+        // MySQL and MariaDB read [[:space:]] as POSIX does; .NET needs \s instead.
+        Assert.Equal(matches, System.Text.RegularExpressions.Regex.IsMatch("{" + info, pattern.Replace("[[:space:]]", "\\s", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Rule_053_2_finds_the_copies_whose_title_holds_every_word_and_whose_barcode_equals_the_one_given()
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(
+            HttpStatusCode.OK,
+            """[{"item_id":7,"biblio_id":42,"external_id":"B7","biblio":{"title":"Harry Potter"}},{"item_id":9,"biblio_id":42}]""")));
+
+        var found = await FindCopiesAsync(host, ["harry", "Chamber"], "b7");
+
+        Assert.Equal([7, 9], found);
+        var request = Assert.Single(host.Api.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("/api/v1/items", request.Uri.AbsolutePath);
+        Assert.Equal(["application/json"], request.Headers.GetValues("Accept"));
+        Assert.Equal(["biblio"], request.Headers.GetValues("x-koha-embed"));
+        Assert.Equal(("1", "51"), (Parameter(request, "_page"), Parameter(request, "_per_page")));
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    { "-and": [ { "biblio.title": { "-like": "%harry%" } },
+                                { "biblio.title": { "-like": "%Chamber%" } },
+                                { "external_id": "b7" } ] }
+                    """),
+                JsonNode.Parse(Parameter(request, "q")!)),
+            Parameter(request, "q"));
+    }
+
+    [Fact]
+    public async Task Rule_053_2_a_title_alone_and_a_barcode_alone_each_set_only_their_condition()
+    {
+        using var titleHost = new KohaTestHost(api: Answer(() => KohaActionLogs.Records()));
+        using var barcodeHost = new KohaTestHost(api: Answer(() => KohaActionLogs.Records()));
+
+        var byTitle = await FindCopiesAsync(titleHost, ["100%_\\x"], null);
+        var byBarcode = await FindCopiesAsync(barcodeHost, [], "B7");
+
+        Assert.Empty(byTitle);
+        Assert.Empty(byBarcode);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{ "-and": [ { "biblio.title": { "-like": "%100\\%\\_\\\\x%" } } ] }"""),
+            JsonNode.Parse(Parameter(Assert.Single(titleHost.Api.Requests), "q")!)));
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{ "-and": [ { "external_id": "B7" } ] }"""),
+            JsonNode.Parse(Parameter(Assert.Single(barcodeHost.Api.Requests), "q")!)));
+    }
+
+    [Theory]
+    [InlineData("not an array", "{}")]
+    [InlineData("a copy that is not an object", "[7]")]
+    [InlineData("a copy without a number", """[{"biblio_id":42}]""")]
+    public async Task Rule_053_2_an_answer_about_the_copies_that_cannot_be_used_is_an_invalid_response(string name, string json)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(HttpStatusCode.OK, json)));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => FindCopiesAsync(host, ["harry"], null));
+
+        Assert.True(failure.Failure == KohaErrorDefinitions.InvalidResponse, $"{name}: {failure.Failure.Code}");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "koha.unavailable")]
+    [InlineData(HttpStatusCode.BadRequest, "koha.invalid_response")]
+    public async Task Each_failed_answer_about_the_copies_is_translated_as_in_brief_001_and_no_log_line_holds_the_texts(
+        HttpStatusCode status,
+        string code)
+    {
+        using var host = new KohaTestHost(api: Answer(() => KohaResponses.Json(status, """{"error":"Something went wrong"}""")));
+
+        var failure = await Assert.ThrowsAsync<KohaFailedException>(() => FindCopiesAsync(host, ["Zebrafish"], "QX-9917"));
+
+        Assert.Equal(code, failure.Failure.Code);
+        var logged = Assert.Single(host.Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains("listItems", logged.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            host.Logs.Entries,
+            entry => entry.Message.Contains("Zebrafish", StringComparison.Ordinal) || entry.Message.Contains("QX-9917", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -410,6 +530,11 @@ public sealed class KohaHistoryAdapterTests
 
     private static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Answer(Func<HttpResponseMessage> answer) =>
         (_, _) => Task.FromResult(answer());
+
+    private static Task<IReadOnlyList<int>> FindCopiesAsync(KohaTestHost host, IReadOnlyList<string> words, string? barcode) =>
+        host.Resolve<IHistoryGateway>()
+            .FindCopiesAsync(words, barcode, 51, TestContext.Current.CancellationToken)
+            .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static Task<ListedPage<LoggedEvent>> ReadLogAsync(KohaTestHost host, HistoryQuery? query = null, ListPage? page = null) =>
         host.Resolve<IHistoryGateway>()
