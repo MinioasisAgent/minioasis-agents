@@ -51,7 +51,7 @@ public sealed class PatronTypeEndpointsTests
     // ---- The list ----
 
     [Fact]
-    public async Task Behavior_004_01_returns_each_patron_type_with_its_six_new_values()
+    public async Task Behavior_004_01_and_rule_051_3_returns_each_patron_type_with_its_limits_and_its_two_fine_caps()
     {
         var koha = new FakePatronTypeGateways
         {
@@ -62,7 +62,7 @@ public sealed class PatronTypeEndpointsTests
                 new PatronCategory("STAFF", "Staff", 0m, IsStaff: true),
             ],
             Rules =
-                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3))],
+                [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: 20m))],
         };
         await using var factory = HostWith(koha);
 
@@ -72,8 +72,8 @@ public sealed class PatronTypeEndpointsTests
         AssertJson(
             """
             [
-              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"reservationsAllowed":null,"pickupDays":null,"deposit":null},
-              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
+              {"id":"FREE","name":"Free patron","enrolmentFee":0,"membershipMonths":null,"newMembershipEnd":null,"bookLimit":null,"loanDays":null,"renewals":null,"renewalDays":null,"finePerDay":null,"fineCap":null,"fineCapToSet":null,"reservationsAllowed":null,"pickupDays":null,"deposit":null},
+              {"id":"GOLD","name":"Gold","enrolmentFee":30,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":20,"fineCapToSet":16.67,"reservationsAllowed":5,"pickupDays":3,"deposit":50}
             ]
             """,
             await response.Content.ReadAsStringAsync(Cancellation));
@@ -83,7 +83,7 @@ public sealed class PatronTypeEndpointsTests
     // ---- Add ----
 
     [Fact]
-    public async Task Behavior_004_04_returns_201_with_the_new_patron_type_from_the_values_of_the_request()
+    public async Task Behavior_004_04_and_rule_051_2_returns_201_with_the_new_patron_type_from_the_values_of_the_request()
     {
         var koha = new FakePatronTypeGateways();
         await using var factory = HostWith(koha);
@@ -96,10 +96,11 @@ public sealed class PatronTypeEndpointsTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         AssertJson(
-            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"reservationsAllowed":5,"pickupDays":3,"deposit":50}""",
+            """{"id":"3BOOKPATRO","name":"3-book patron","enrolmentFee":10.5,"membershipMonths":12,"newMembershipEnd":"2027-12-11","bookLimit":3,"loanDays":21,"renewals":2,"renewalDays":14,"finePerDay":0.5,"fineCap":16.67,"fineCapToSet":16.67,"reservationsAllowed":5,"pickupDays":3,"deposit":50}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
         Assert.Equal(50, koha.CreatedType!.Deposit);
+        Assert.Equal(16.67m, koha.SetFineCap);
     }
 
     [Fact]
@@ -316,6 +317,21 @@ public sealed class PatronTypeEndpointsTests
             (4, 7, 1, 5, 1.25m),
             (koha.SetLimits!.BookLimit, koha.SetLimits.LoanDays, koha.SetLimits.Renewals, koha.SetLimits.RenewalDays, koha.SetLimits.FinePerDay));
         Assert.Equal((0, 99), (koha.SetLimits.ReservationsAllowed, koha.SetLimits.PickupDays));
+    }
+
+    [Fact]
+    public async Task Rule_051_2_the_change_sets_the_fine_cap_from_the_deposit_in_koha_and_the_book_limit_of_the_request()
+    {
+        var koha = new FakePatronTypeGateways
+        {
+            Categories = [new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, MembershipMonths: 12, Deposit: 60)],
+        };
+        await using var factory = HostWith(koha);
+
+        using var response = await PutAsync(factory, GoldLimitsRoute, JsonBody("""{"bookLimit":4,"loanDays":7,"renewals":1,"renewalDays":5,"finePerDay":1.25,"reservationsAllowed":0,"pickupDays":99}"""));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(15m, koha.SetFineCap);
     }
 
     public static TheoryData<string, string?> InvalidLimitValues =>

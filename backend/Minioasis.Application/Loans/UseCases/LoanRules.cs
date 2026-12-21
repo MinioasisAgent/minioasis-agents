@@ -13,7 +13,7 @@ internal static class LoanRules
     /// The loan as the client sees it. The checkout date-time keeps the library system's offset (brief 034, step 6), and
     /// the due date is the calendar date of the due date-time (rule 7). The loan is overdue
     /// when its due date-time is earlier than <paramref name="now"/> (rule 8). The renewals are the library system's
-    /// count (brief 021, rule 9). <paramref name="lost"/> is whether the copy counts as lost (brief 037, rule 4). The
+    /// count (brief 021, rule 9). <paramref name="lost"/> is whether the copy counts as lost (brief 051, rule 4). The
     /// lost charge is <paramref name="lostCharge"/>'s charge for the copy's price (brief 039, part 3).
     /// </summary>
     public static LoanResponse ToResponse(CurrentLoan loan, DateTimeOffset now, bool lost, LostBookCharge lostCharge)

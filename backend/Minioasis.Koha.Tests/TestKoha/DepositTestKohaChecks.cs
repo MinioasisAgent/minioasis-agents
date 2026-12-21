@@ -28,18 +28,18 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// </summary>
 /// <remarks>
 /// They need the patron attribute types <c>TERMINATED</c> (not repeatable), <c>DEFERRED</c> (repeatable), and
-/// <c>IC</c>, and the patron type <c>FREE</c>, which holds no checkout charge limit. The check of rule 1 creates the
-/// patron type <c>DEPCHECK</c> (fee 0, 12 months, deposit 50) with the adapter of <c>addPatronType</c> when the test Koha
-/// lacks it, and keeps it for later runs, because Koha's REST API cannot delete a category (brief 004, part 4). It
-/// writes no circulation rule. The checks create patrons whose surname starts with CHECK030 and charges with
+/// <c>IC</c>, and the patron type <c>FREE</c>, which holds no checkout charge limit. The checks create the patron type
+/// <c>DEPCHECK</c> (<see cref="TestKohaDepositType"/>) when the test Koha lacks it. The check of brief 051 saves its
+/// rules, which it keeps. The checks create patrons whose surname starts with CHECK030 and charges with
 /// <c>POST /patrons/{id}/account/debits</c>; the clean-up pays what is left and deletes the patrons.
 /// </remarks>
 [Trait("Category", "TestKoha")]
+[Collection(DepositTypeCollection.Name)]
 public sealed class DepositTestKohaChecks
 {
-    private const string DepositType = "DEPCHECK";
+    private const string DepositType = TestKohaDepositType.Code;
     private const string Free = "FREE";
-    private const int Deposit = 50;
+    private const int Deposit = TestKohaDepositType.Deposit;
 
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(120);
 
@@ -56,12 +56,41 @@ public sealed class DepositTestKohaChecks
         using var host = new TestKohaHost(settings!);
         using var client = host.CreateApiClient();
 
-        await EnsureDepositTypeAsync(host, client);
+        await TestKohaDepositType.EnsureAsync(host, client);
         var listed = await host.Resolve<IListPatronCategoriesGateway>().ListPatronCategoriesAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
 
         Assert.Equal(Deposit, Assert.Single(listed, category => category.Code == DepositType).Deposit);
         Assert.Null(Assert.Single(listed, category => category.Code == Free).Deposit);
         Assert.Equal(Deposit, (await CategoryAsync(client, DepositType)).GetProperty("no_issues_charge").GetInt32());
+    }
+
+    [Fact]
+    public async Task Brief_051_rules_1_to_3_a_save_with_a_book_limit_of_3_sets_and_lists_a_fine_cap_of_16_67()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await TestKohaDepositType.EnsureAsync(host, client);
+        var before = host.Api.Exchanges.Count;
+
+        var saved = await TestKohaDepositType.SaveLimitsAsync(host);
+
+        Assert.True(saved.IsSuccess, saved.Error?.Definition.Code);
+        var write = Assert.Single(host.Api.Exchanges.Skip(before), exchange => exchange.Method == HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.OK, write.Status);
+        using (var body = JsonDocument.Parse(write.Body!))
+        {
+            Assert.Equal(16.67m, body.RootElement.GetProperty("overduefinescap").GetDecimal());
+        }
+
+        var stored = await StoredRuleAsync(client, DepositType);
+        Assert.Equal(16.67m, decimal.Parse(RuleText(stored, "overduefinescap")!, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture));
+        Assert.Equal("3", RuleText(stored, "maxissueqty"));
+
+        var listed = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
+        Assert.True(listed.IsSuccess, listed.Error?.Definition.Code);
+        var type = Assert.Single(listed.Value, entry => entry.Id == DepositType);
+        Assert.Equal((3, 16.67m, 16.67m, Deposit), (type.BookLimit, type.FineCap, type.FineCapToSet, type.Deposit));
     }
 
     [Fact]
@@ -71,7 +100,7 @@ public sealed class DepositTestKohaChecks
         using var host = new TestKohaHost(settings!);
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
-        await EnsureDepositTypeAsync(host, client);
+        await TestKohaDepositType.EnsureAsync(host, client);
         var (patron, surname) = await CreatePatronAsync(client, patrons, DepositType);
         var charge = await AddDebitAsync(client, patron, "MANUAL", Deposit);
         var id = Text(patron);
@@ -125,7 +154,7 @@ public sealed class DepositTestKohaChecks
         using var host = new TestKohaHost(settings!);
         using var client = host.CreateApiClient();
         await using var patrons = new TestKohaPatrons(client);
-        await EnsureDepositTypeAsync(host, client);
+        await TestKohaDepositType.EnsureAsync(host, client);
         var (patron, surname) = await CreatePatronAsync(client, patrons, DepositType);
         var charge = await AddDebitAsync(client, patron, "MANUAL", 12.50m);
         var id = Text(patron);
@@ -205,37 +234,38 @@ public sealed class DepositTestKohaChecks
         Assert.Equal(3.25m, await patrons.BalanceAsync(patron));
     }
 
-    /// <summary>
-    /// Creates <c>DEPCHECK</c> with the adapter of <c>addPatronType</c> when the test Koha lacks it, so that the request
-    /// is exactly the one that Minioasis sends, and keeps it for later runs.
-    /// </summary>
-    private static async Task EnsureDepositTypeAsync(TestKohaHost host, HttpClient client)
-    {
-        using (var existing = await client.GetAsync("patron_categories?_per_page=-1", Cancellation))
-        {
-            Assert.Equal(HttpStatusCode.OK, existing.StatusCode);
-            var categories = await existing.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
-            if (categories.EnumerateArray().Any(category => category.GetProperty("patron_category_id").GetString() == DepositType))
-            {
-                return;
-            }
-        }
-
-        Assert.True(NewPatronType.TryCreate(
-            new AddPatronTypeRequest("Deposit check (brief 030)", 3, 0, 12, 21, 2, 14, 0.5m, 5, 3, Deposit),
-            out var patronType,
-            out _));
-        await host.Resolve<IAddPatronCategoryGateway>()
-            .AddPatronCategoryAsync(DepositType, patronType, Cancellation)
-            .WaitAsync(CheckLimit, Cancellation);
-    }
-
     private static async Task<JsonElement> CategoryAsync(HttpClient client, string code)
     {
         using var response = await client.GetAsync("patron_categories?_per_page=-1", Cancellation);
         var categories = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
         return categories.EnumerateArray().Single(category => category.GetProperty("patron_category_id").GetString() == code);
     }
+
+    /// <summary>The rule entry of the category <paramref name="code"/> for all libraries and all item types, as Koha holds it.</summary>
+    private static async Task<JsonElement> StoredRuleAsync(HttpClient client, string code)
+    {
+        using var response = await client.GetAsync("circulation_rules?effective=false", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var entries = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        return entries.EnumerateArray().Single(entry =>
+        {
+            var context = entry.GetProperty("context");
+            return RuleText(context, "patron_category_id") == code
+                && RuleText(context, "library_id") == "*"
+                && RuleText(context, "item_type_id") == "*";
+        });
+    }
+
+    /// <summary>A value as text: a string as it is, a number by its JSON text, anything else null.</summary>
+    private static string? RuleText(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value)
+            ? value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number => value.GetRawText(),
+                _ => null,
+            }
+            : null;
 
     /// <summary>Creates a patron with an IC and a phone, expiring in 100 days, and records it for the clean-up.</summary>
     private static async Task<(int Id, string Surname)> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons, string category)

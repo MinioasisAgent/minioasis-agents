@@ -6,6 +6,7 @@ import {
   changeFieldsOf,
   emptyAddValues,
   fieldOfFailure,
+  fineCapNotice,
   limitFields,
   limitsOf,
   limitValuesOf,
@@ -14,6 +15,7 @@ import {
   scaledValue,
   shownAmount,
   shownCount,
+  shownFineCap,
   shownMembership,
 } from "./patronTypes";
 
@@ -27,6 +29,8 @@ const threeBook: PatronType = {
   renewals: 0,
   renewalDays: 14,
   finePerDay: 0.5,
+  fineCap: 16.67,
+  fineCapToSet: 16.67,
   reservationsAllowed: 5,
   pickupDays: 3,
   newMembershipEnd: "2027-12-11",
@@ -43,6 +47,8 @@ const notSetType: PatronType = {
   renewals: null,
   renewalDays: null,
   finePerDay: null,
+  fineCap: null,
+  fineCapToSet: null,
   reservationsAllowed: null,
   pickupDays: null,
   newMembershipEnd: null,
@@ -80,6 +86,41 @@ test.each([
 test("a whole number is shown as it is, 0 included", () => {
   expect(shownCount(0)).toBe("0");
   expect(shownCount(21)).toBe("21");
+});
+
+test.each([
+  [20, "20.00"],
+  [16.67, "16.67"],
+  [null, "None"],
+])("the fine cap %s is shown as %s (brief 051, step 1)", (fineCap, shown) => {
+  expect(shownFineCap(fineCap)).toBe(shown);
+});
+
+describe("the line of a fine cap that is not up to date (brief 051, step 2)", () => {
+  test.each([
+    [16.67, 16.67],
+    [20, 20.0],
+    [null, null],
+  ])(
+    "Koha's cap %s and the cap to set %s are the same: no line",
+    (fineCap, fineCapToSet) => {
+      expect(fineCapNotice({ ...threeBook, fineCap, fineCapToSet })).toBe(
+        undefined,
+      );
+    },
+  );
+
+  test.each([
+    [null, 16.67, "Change and save to set 16.67"],
+    [25, 20, "Change and save to set 20.00"],
+    [16.66, 16.67, "Change and save to set 16.67"],
+    [20, null, "Change and save to remove"],
+  ])(
+    "Koha's cap %s and the cap to set %s differ: %s",
+    (fineCap, fineCapToSet, line) => {
+      expect(fineCapNotice({ ...threeBook, fineCap, fineCapToSet })).toBe(line);
+    },
+  );
 });
 
 const required = "This field is required.";

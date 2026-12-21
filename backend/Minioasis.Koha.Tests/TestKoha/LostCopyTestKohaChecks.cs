@@ -17,7 +17,7 @@ namespace Minioasis.Koha.Tests.TestKoha;
 /// integration, as Api does. Each creates a title with a copy, and the check of a lent copy also a patron of the type
 /// <c>3BOOKS</c> and a loan; each removes all of them. They need the item type <c>TEST</c> and the patron type
 /// <c>3BOOKS</c>, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent. Whether a copy on loan
-/// counts as lost follows brief 037, rule 4, which <c>FinesTestKohaChecks</c> shows against the test Koha.
+/// counts as lost follows brief 051, rule 4, which <c>FinesTestKohaChecks</c> shows against the test Koha.
 /// </summary>
 [Trait("Category", "TestKoha")]
 public sealed class LostCopyTestKohaChecks
@@ -87,7 +87,7 @@ public sealed class LostCopyTestKohaChecks
         Assert.Equal(writes, Writes(host));
         Assert.Equal(0, await LostStatusAsync(titles, titleId, copyId));
 
-        // The loan is not late, so the copy does not count as lost and the patron's fines are not read (brief 037, rule 4).
+        // The loan is not late, so the copy does not count as lost and the patron's fines are not read (brief 051, rule 4).
         var copy = await CopyAsync(host, titleId);
         Assert.Equal(["checked_out"], copy.Status);
         Assert.Equal(45.9m, copy.Price);

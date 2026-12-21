@@ -17,8 +17,10 @@ import {
 } from "@/patronTypes/PatronTypeForms";
 import { loadPatronTypes } from "@/patronTypes/patronTypeApi";
 import {
+  fineCapNotice,
   shownAmount,
   shownCount,
+  shownFineCap,
   shownMembership,
 } from "@/patronTypes/patronTypes";
 import {
@@ -153,6 +155,7 @@ const patronTypeColumns: TableColumn[] = [
   { key: "renewals", header: "Renewals", className: right },
   { key: "renewalDays", header: "Renewal days", className: right },
   { key: "finePerDay", header: "Fine per day", className: right },
+  { key: "fineCap", header: "Fine cap", className: right },
   {
     key: "reservationsAllowed",
     header: "Reservations",
@@ -206,6 +209,7 @@ export function PatronTypesTable({
             <TableCell className={number}>
               {shownAmount(type.finePerDay)}
             </TableCell>
+            <FineCapCell type={type} />
             <TableCell className={number}>
               {shownCount(type.reservationsAllowed)}
             </TableCell>
@@ -227,5 +231,24 @@ export function PatronTypesTable({
         ))}
       </TableBody>
     </ResizableTable>
+  );
+}
+
+/**
+ * The cell of the column "Fine cap": the cap that Koha holds, and below it, in
+ * yellow, what a save would set when that differs (brief 051, part 2, steps 1
+ * and 2).
+ */
+function FineCapCell({ type }: { type: PatronType }) {
+  const notice = fineCapNotice(type);
+  return (
+    <TableCell className="text-right tabular-nums">
+      <div className="truncate">{shownFineCap(type.fineCap)}</div>
+      {notice !== undefined && (
+        // The yellow of brief 051 is the warning colour, as on the panel
+        // "Returned" (brief 044).
+        <div className="truncate text-small text-warning">{notice}</div>
+      )}
+    </TableCell>
   );
 }

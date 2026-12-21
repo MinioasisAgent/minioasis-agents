@@ -1,37 +1,75 @@
 using Minioasis.Application.Fines.Abstractions;
+using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 
 namespace Minioasis.Application.Fines.UseCases;
 
 /// <summary>
-/// Decides which of one patron's loans count as lost (brief 037, rule 4): a loan counts as lost when its copy's price is
-/// above 0 and the amount of Koha's overdue fine of that loan whose book has not been returned is equal to or above the
-/// price. The amount charged counts, not the amount still owed, which a payment lowers. The loans and the titles
-/// operations share it, so that they agree. Nothing is written to Koha.
+/// Decides which of one patron's loans count as lost (brief 051, rule 4): a loan counts as lost when the amount of
+/// Koha's overdue fine of that loan whose book has not been returned is equal to or above the loan's limit. The limit
+/// is the lower of the copy's price and the fine cap that Koha holds for the patron's type; an amount that is missing
+/// or not above 0 is left out, and a loan whose two amounts are both left out does not count as lost. The amount
+/// charged counts, not the amount still owed, which a payment lowers. The loans and the titles operations share it, so
+/// that they agree. Nothing is written to Koha.
 /// </summary>
-public sealed class LostLoanReader(IPatronAccountGateway accounts)
+public sealed class LostLoanReader(IPatronAccountGateway accounts, IListPatronTypeLimitsGateway patronTypeRules)
 {
     /// <summary>
-    /// Returns the numbers of the loans in <paramref name="loans"/> that count as lost. It reads
-    /// the patron's unreturned fines once, and not at all when <paramref name="loans"/> is empty. Cancellation by the
-    /// caller is thrown as <see cref="OperationCanceledException"/>.
+    /// Returns the fine cap that Koha holds for each patron type that has one (brief 051, rule 3), keyed by the type's
+    /// code, from one read of the circulation rules. A failure of Koha is thrown as
+    /// <see cref="Shared.Errors.KohaFailedException"/>, and cancellation by the caller as
+    /// <see cref="OperationCanceledException"/>.
     /// </summary>
+    internal async Task<IReadOnlyDictionary<string, decimal>> ReadFineCapsAsync(CancellationToken cancellationToken)
+    {
+        var caps = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        foreach (var entry in await patronTypeRules.ListPatronTypeLimitsAsync(cancellationToken))
+        {
+            if (entry.Limits.FineCap is { } fineCap)
+            {
+                caps.TryAdd(entry.Code, fineCap);
+            }
+        }
+
+        return caps;
+    }
+
+    /// <summary>
+    /// Returns the numbers of the loans in <paramref name="loans"/> that count as lost. It reads the patron's
+    /// unreturned fines once, and not at all when no loan has a limit. Cancellation by the caller is thrown as
+    /// <see cref="OperationCanceledException"/>.
+    /// </summary>
+    /// <param name="fineCap">The fine cap that Koha holds for the patron's type, or null when it holds none.</param>
     /// <param name="loans">Koha's number of each loan, with its copy's price.</param>
     internal async Task<IReadOnlySet<int>> ReadAsync(
         PatronId patronId,
+        decimal? fineCap,
         IReadOnlyCollection<(int LoanId, decimal? Price)> loans,
         CancellationToken cancellationToken)
     {
-        if (loans.Count == 0)
+        var limited = loans
+            .Select(loan => (loan.LoanId, Limit: LimitOf(loan.Price, fineCap)))
+            .Where(loan => loan.Limit is not null)
+            .ToList();
+        if (limited.Count == 0)
         {
             return new HashSet<int>();
         }
 
         var fines = await accounts.ListUnreturnedFinesAsync(patronId, cancellationToken);
-        return loans
-            .Where(loan => loan.Price is > 0m and var price && fines.Any(fine =>
-                fine.CheckoutId == loan.LoanId && FinesRules.Round(fine.Amount) >= price))
+        return limited
+            .Where(loan => fines.Any(fine =>
+                fine.CheckoutId == loan.LoanId && FinesRules.Round(fine.Amount) >= loan.Limit))
             .Select(loan => loan.LoanId)
             .ToHashSet();
     }
+
+    /// <summary>The lower of the two amounts that are above 0, or null when neither is.</summary>
+    private static decimal? LimitOf(decimal? price, decimal? fineCap) => (price, fineCap) switch
+    {
+        ( > 0m and var p, > 0m and var c) => Math.Min(p, c),
+        ( > 0m, _) => price,
+        (_, > 0m) => fineCap,
+        _ => null,
+    };
 }

@@ -36,6 +36,12 @@ internal sealed class FakePatronTypeGateways
         get; private set;
     }
 
+    /// <summary>The fine cap of the write of the rules, null when it removed the type's own cap.</summary>
+    public decimal? SetFineCap
+    {
+        get; private set;
+    }
+
     public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         calls.Enqueue("categories");
@@ -61,10 +67,12 @@ internal sealed class FakePatronTypeGateways
     public Task SetPatronTypeLimitsAsync(
         string patronTypeCode,
         PatronTypeLimits limits,
+        decimal? fineCap,
         CancellationToken cancellationToken)
     {
         calls.Enqueue($"set {patronTypeCode}");
         SetLimits = limits;
+        SetFineCap = fineCap;
         return Task.CompletedTask;
     }
 }

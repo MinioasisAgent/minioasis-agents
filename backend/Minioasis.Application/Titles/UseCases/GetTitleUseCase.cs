@@ -1,6 +1,7 @@
 using Minioasis.Application.CatalogueLists.Abstractions;
 using Minioasis.Application.CatalogueLists.Models;
 using Minioasis.Application.Fines.UseCases;
+using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Shared.UseCases;
@@ -19,16 +20,17 @@ namespace Minioasis.Application.Titles.UseCases;
 /// whose numbers the title and its copies hold, for the names of its publisher, series, tags, and sources (brief 032,
 /// rule 5). Each copy carries its source, its price, its status, and its checkouts; the title carries the time of its last change and the checkouts of
 /// its copies together (brief 027, rules 1 to 4). A copy on loan that counts as lost has <c>lost</c> at the end of its
-/// status (brief 037, rule 4).
+/// status (brief 051, rule 4).
 /// </summary>
 public sealed class GetTitleUseCase(
     IGetTitleGateway titles,
     IListMaterialTypesGateway materialTypes,
     IReadCatalogueEntriesGateway catalogueEntries,
+    IGetPatronGateway patrons,
     LostLoanReader lostLoans,
     TimeProvider timeProvider) : IUseCase<GetTitleRequest, TitleResponse>
 {
-    /// <summary>The status code that Koha gives a lost item, and that a copy which counts as lost gets (brief 037, rule 4).</summary>
+    /// <summary>The status code that Koha gives a lost item, and that a copy which counts as lost gets (brief 051, rule 4).</summary>
     private const string LostStatus = "lost";
 
     public async Task<ApplicationResult<TitleResponse>> ExecuteAsync(GetTitleRequest request, CancellationToken cancellationToken)
@@ -101,9 +103,10 @@ public sealed class GetTitleUseCase(
     }
 
     /// <summary>
-    /// The numbers of the copies on loan that count as lost (brief 037, rule 4). Only an overdue copy with a price can
-    /// count, and only for the patrons who have one are the unreturned fines read, once for each patron. No patron data
-    /// leaves this method.
+    /// The numbers of the copies on loan that count as lost (brief 051, rule 4). Only an overdue copy can count. For
+    /// each patron who has one, the patron's record is read for the patron's type, and the unreturned fines once; the
+    /// circulation rules are read once, for the fine cap of the types, when the first such patron has a type. No
+    /// patron data leaves this method.
     /// </summary>
     private async Task<HashSet<int>> LostCopiesAsync(
         IReadOnlyList<CopyWithCirculation> copies,
@@ -111,12 +114,21 @@ public sealed class GetTitleUseCase(
     {
         var now = timeProvider.GetUtcNow();
         var lost = new HashSet<int>();
+        IReadOnlyDictionary<string, decimal>? fineCaps = null;
         foreach (var patron in copies
-            .Where(copy => copy.Loan is { } loan && copy.Copy.Price > 0 && loan.DueAt < now)
+            .Where(copy => copy.Loan is { } loan && loan.DueAt < now)
             .GroupBy(copy => copy.Loan!.PatronId))
         {
+            decimal? fineCap = null;
+            if ((await patrons.GetPatronAsync(patron.Key, cancellationToken))?.PatronTypeId is { } typeCode)
+            {
+                fineCaps ??= await lostLoans.ReadFineCapsAsync(cancellationToken);
+                fineCap = fineCaps.TryGetValue(typeCode, out var cap) ? cap : null;
+            }
+
             var lostLoanIds = await lostLoans.ReadAsync(
                 patron.Key,
+                fineCap,
                 [.. patron.Select(copy => (copy.Loan!.LoanId.Value, copy.Copy.Price))],
                 cancellationToken);
             lost.UnionWith(patron.Where(copy => lostLoanIds.Contains(copy.Loan!.LoanId.Value)).Select(copy => copy.Copy.Id));

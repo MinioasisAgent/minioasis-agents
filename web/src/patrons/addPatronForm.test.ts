@@ -68,6 +68,8 @@ const type = (
   renewals: null,
   renewalDays: null,
   finePerDay: null,
+  fineCap: null,
+  fineCapToSet: null,
   reservationsAllowed: null,
   pickupDays: null,
   ...membership,

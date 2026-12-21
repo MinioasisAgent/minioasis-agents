@@ -106,6 +106,32 @@ export function shownAmount(value: number | null): string {
   return value === null ? notSet : formatFee(value);
 }
 
+/** The fine cap that Koha holds for a type, with two decimal places, or "None" (brief 051, part 2, step 1). */
+export function shownFineCap(fineCap: number | null): string {
+  return fineCap === null ? "None" : formatFee(fineCap);
+}
+
+/**
+ * The yellow line of the column "Fine cap" when the cap that Koha holds is not
+ * the cap that a save sets, or `undefined` when it is (brief 051, part 2,
+ * step 2). The two are compared as amounts in cents; no cap and a cap differ.
+ * The backend computes both caps; the frontend only compares them.
+ */
+export function fineCapNotice(type: PatronType): string | undefined {
+  const cents = (amount: number | null) =>
+    amount === null ? null : Math.round(amount * 100);
+  if (cents(type.fineCap) === cents(type.fineCapToSet)) {
+    return undefined;
+  }
+  return type.fineCapToSet === null
+    ? "Change and save to remove"
+    : `Change and save to set ${formatFee(type.fineCapToSet)}`;
+}
+
+/** The line below the Add and the Change form (brief 051, part 2, step 3). */
+export const fineCapNote =
+  "The fine of each book stops at the deposit divided by the book limit.";
+
 /**
  * The check of each number field (brief 004, part 3): its value, times
  * 10^`places`, must be a whole number from `min` to `max`. So `places` 0 is a
