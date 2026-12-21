@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type RefObject } from "react";
+import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -162,7 +163,9 @@ export function ReturnsTable({
               <TableCell className="tabular-nums">{row.returnedAt}</TableCell>
               <TableCell className="font-medium">{row.title}</TableCell>
               <TableCell>{row.barcode}</TableCell>
-              <TableCell>{row.patron}</TableCell>
+              <TableCell>
+                <LinkedText cell={row.patron} />
+              </TableCell>
               <TableCell className="tabular-nums">{row.dueDate}</TableCell>
             </TableRow>
           ))}

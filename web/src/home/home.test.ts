@@ -49,18 +49,20 @@ describe("part 3, rule 1: today is the staff computer's date, YYYY-MM-DD", () =>
       order: "newestFirst",
       from: "2026-12-19",
       to: "2026-12-19",
+      cardNumber: null,
       page: 1,
       pageSize: 1,
     });
     expect(countSearch("returned", "2026-12-19").events).toEqual(["returned"]);
   });
 
-  test("Today at the desk asks for today's checkouts, returns, and renewals, newest first, at most 8", () => {
+  test("Today at the desk asks for today's checkouts, returns, and renewals of every patron, newest first, at most 8", () => {
     expect(deskSearch("2026-12-19")).toEqual({
       events: ["checkedOut", "returned", "renewed"],
       order: "newestFirst",
       from: "2026-12-19",
       to: "2026-12-19",
+      cardNumber: null,
       page: 1,
       pageSize: 8,
     });
@@ -106,18 +108,18 @@ const event: HistoryEvent = {
   titleId: "233",
   title: "The Little Prince",
   barcode: "MO-0001",
-  patron: { id: "42", cardNumber: "43", name: "Tan, Mei Ling" },
+  patron: { id: "42", cardNumber: "43", name: "Mei Ling Tan" },
 };
 
 describe("Today at the desk (step 4)", () => {
-  test("a row shows the time as Koha wrote it, the event, the title, and the patron, with links", () => {
+  test('a row shows the time as Koha wrote it, the event, the title, and the patron as "{name} ({card number})", with links (brief 049, rule 5)', () => {
     expect(deskRows([event])).toEqual([
       {
         key: expect.any(String) as string,
         time: "14:05",
         event: "Returned",
         title: { link: "/titles/233", text: "The Little Prince" },
-        patron: { link: "/patrons/42", text: "0043 Tan, Mei Ling" },
+        patron: { link: "/patrons/42", text: "Mei Ling Tan (0043)" },
       },
     ]);
   });
@@ -151,12 +153,12 @@ const reservation: ReadyReservation = {
 };
 
 describe("Ready for pickup (step 5)", () => {
-  test("a row shows the title, the card number and name, the mobile, and the last day", () => {
+  test('a row shows the title, the patron as "{name} ({card number})", the mobile, and the last day (brief 049, rule 5)', () => {
     expect(readyHomeRows([reservation])).toEqual([
       {
         key: "17",
         title: { link: "/titles/233", text: "The Little Prince" },
-        patron: { link: "/patrons/42", text: "1043 Mei Ling Tan" },
+        patron: { link: "/patrons/42", text: "Mei Ling Tan (1043)" },
         mobile: "0123456789",
         pickUpBy: "2026-12-14",
       },

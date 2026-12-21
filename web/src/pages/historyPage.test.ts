@@ -48,7 +48,18 @@ test("the page draws the filters and the table's headings at once (brief 034, st
   const labels = [...page.matchAll(/<label\b[^>]*>([^<]*)<\/label>/g)].map(
     (match) => match[1],
   );
-  expect(labels).toEqual(["Event", "Order", "From", "To"]);
+  expect(labels).toEqual(["Event", "Order", "From", "To", "Card number"]);
+  // "Card number" is the last filter, empty, with its line under it (brief 049, step 6).
+  const cardId = /<label\b[^>]*for="([^"]+)"[^>]*>Card number<\/label>/.exec(
+    page,
+  )?.[1];
+  const cardInput = new RegExp(`<input\\b[^>]*id="${cardId ?? ""}"[^>]*>`).exec(
+    page,
+  )?.[0];
+  expect(cardInput).toContain('value=""');
+  expect(page).toContain(
+    ">Shows only this patron&#x27;s checkouts, returns, and renewals.</p>",
+  );
   expect(page.match(/<input\b[^>]*type="date"/g)).toHaveLength(2);
   // "Event" is a box that shows "All events" in grey while no event is chosen.
   const eventId = /<label\b[^>]*for="([^"]+)"[^>]*>Event<\/label>/.exec(
