@@ -59,6 +59,7 @@ The order below is a proposal. The maintainer decides it.
 | 048 | ISSN on titles | `docs/briefs/048-issn.md` | The maintainer's request of 2026-12-20. Staff record a title's optional ISSN on Add title and Edit title, see it on the title's page, and find the title by it in the simple and the advanced search of the titles list. Built on 2026-12-20. |
 | 049 | Patron links on "Return books", and the history of one card number | `docs/briefs/049-patron-links-and-history-card-number.md` | The maintainer's request of 2026-12-21. The patron of every return opens the patron's page, and returns, History, and the home cards write a patron as "{name} ({card number})". History gains the field "Card number", which shows only that patron's checkouts, returns, and renewals and ignores leading zeros. Built on 2026-12-21. |
 | 050 | Three languages, and finding a title by its language | `docs/briefs/050-three-languages-and-language-search.md` | The maintainer's request of 2026-12-21. Staff choose a title's languages from Chinese, English, and Malay only, and find titles by their language in the simple and the advanced search of the titles list. |
+| 051 | Each book's fine stops at the deposit per book | `docs/briefs/051-fine-cap-per-book.md` | The maintainer's request of 2026-12-21. The late fine of each book stops at the patron type's deposit divided by its book limit, and a late book shows "Lost" once its fine stops growing. |
 
 ## Ideas not yet scheduled
 
