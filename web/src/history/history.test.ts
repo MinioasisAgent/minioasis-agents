@@ -13,9 +13,13 @@ import {
   type HistoryFilters,
   orderChoices,
   sameFilters,
-  enterCardNumber,
-  isNoPatron,
+  enterTexts,
+  noMatch,
   cardNumberHint,
+  titleHint,
+  barcodeHint,
+  titleMaxLength,
+  barcodeMaxLength,
 } from "./history";
 
 /** Brief 034, part 2, steps 2 to 5. */
@@ -127,6 +131,8 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
       from: null,
       to: null,
       cardNumber: null,
+      title: null,
+      barcode: null,
       page: 1,
       pageSize: 20,
     });
@@ -138,6 +144,8 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
           from: "2026-12-01",
           to: "2026-12-13",
           cardNumber: "0123",
+          title: "harry chamber",
+          barcode: "B000123",
         },
         3,
         25,
@@ -148,6 +156,8 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
       from: "2026-12-01",
       to: "2026-12-13",
       cardNumber: "0123",
+      title: "harry chamber",
+      barcode: "B000123",
       page: 3,
       pageSize: 25,
     });
@@ -179,6 +189,10 @@ describe("the filters (brief 034, step 4, and brief 035, steps 7 and 8)", () => 
     expect(sameFilters(noFilters, { ...noFilters, cardNumber: "123" })).toBe(
       false,
     );
+    expect(sameFilters(noFilters, { ...noFilters, title: "harry" })).toBe(
+      false,
+    );
+    expect(sameFilters(noFilters, { ...noFilters, barcode: "B1" })).toBe(false);
   });
 });
 
@@ -195,7 +209,12 @@ describe("the field Card number (brief 049, part 2, steps 6 to 10)", () => {
     from: "2026-12-01",
     to: "2026-12-13",
     cardNumber: "",
+    title: "",
+    barcode: "",
   };
+  // Enter with only "Card number" filled in.
+  const enterCardNumber = (filters: HistoryFilters, cardNumber: string) =>
+    enterTexts(filters, { cardNumber, title: "", barcode: "" });
 
   test("the field starts empty, with its line under it (step 6)", () => {
     expect(noFilters.cardNumber).toBe("");
@@ -241,52 +260,172 @@ describe("the field Card number (brief 049, part 2, steps 6 to 10)", () => {
     }
   });
 
-  test("the card number applied with Enter is sent while the other filters and the page change (rule 7)", () => {
-    const entered = enterCardNumber(chosen, "0123");
-    if (entered.kind !== "applied") throw new Error("not applied");
-    // Enter keeps the other filters.
-    expect(entered.filters).toEqual({ ...chosen, cardNumber: "0123" });
-    // A change of Event, Order, or a date keeps the card number, as the page
-    // makes each change on the filters that hold it.
-    const later: HistoryFilters = {
-      ...entered.filters,
-      events: ["checkedOut", "renewed"],
-      order: "newestFirst",
-      to: "",
-    };
-    expect(historySearch(later, 1, 20).cardNumber).toBe("0123");
-    expect(historySearch(later, 4, 20).cardNumber).toBe("0123");
-    // Until staff press Enter again.
-    const next = enterCardNumber(later, "77");
-    if (next.kind !== "applied") throw new Error("not applied");
-    expect(historySearch(next.filters, 1, 20)).toMatchObject({
-      events: ["checkedOut", "renewed"],
-      cardNumber: "77",
-    });
-  });
-
   test("only the backend's answer history.patron_not_found means that no patron has the card number (step 10)", () => {
     expect(
-      isNoPatron({
+      noMatch({
         kind: "problem",
         status: 404,
         title: "Patron not found",
         detail: "No patron has this card number.",
         code: "history.patron_not_found",
       }),
-    ).toBe(true);
+    ).toEqual({ field: "card", text: "No patron has this card number." });
     expect(
-      isNoPatron({
+      noMatch({
         kind: "problem",
         status: 400,
         title: "Invalid dates",
         code: "history.invalid_date_range",
       }),
-    ).toBe(false);
+    ).toBeUndefined();
     expect(
-      isNoPatron({ kind: "problem", status: 404, title: "Not found" }),
-    ).toBe(false);
-    expect(isNoPatron({ kind: "no-answer" })).toBe(false);
-    expect(isNoPatron({ kind: "internal", status: 503 })).toBe(false);
+      noMatch({ kind: "problem", status: 404, title: "Not found" }),
+    ).toBeUndefined();
+    expect(noMatch({ kind: "no-answer" })).toBeUndefined();
+    expect(noMatch({ kind: "internal", status: 503 })).toBeUndefined();
+  });
+});
+
+describe("the fields Title and Barcode (brief 053, part 2)", () => {
+  const chosen: HistoryFilters = {
+    events: ["checkedOut"],
+    order: "oldestFirst",
+    from: "2026-12-01",
+    to: "2026-12-13",
+    cardNumber: "",
+    title: "",
+    barcode: "",
+  };
+
+  test("the fields start empty, with their lines under them and their limits (step 1)", () => {
+    expect(noFilters.title).toBe("");
+    expect(noFilters.barcode).toBe("");
+    expect(titleHint).toBe("Every word must be in the title.");
+    expect(barcodeHint).toBe("The barcode of one copy.");
+    expect(titleMaxLength).toBe(100);
+    expect(barcodeMaxLength).toBe(32);
+  });
+
+  test("Enter sends the trimmed text of each of the three fields, and null for an empty one (rule 6)", () => {
+    const entered = enterTexts(chosen, {
+      cardNumber: " 0123 ",
+      title: "  harry chamber\t",
+      barcode: "\nB000123 ",
+    });
+    if (entered.kind !== "applied") throw new Error("not applied");
+    // Enter keeps the other filters.
+    expect(historySearch(entered.filters, 1, 20)).toEqual({
+      events: ["checkedOut"],
+      order: "oldestFirst",
+      from: "2026-12-01",
+      to: "2026-12-13",
+      cardNumber: "0123",
+      title: "harry chamber",
+      barcode: "B000123",
+      page: 1,
+      pageSize: 20,
+    });
+
+    const onlyTitle = enterTexts(chosen, {
+      cardNumber: "",
+      title: "harry",
+      barcode: "   ",
+    });
+    if (onlyTitle.kind !== "applied") throw new Error("not applied");
+    expect(historySearch(onlyTitle.filters, 1, 20)).toMatchObject({
+      cardNumber: null,
+      title: "harry",
+      barcode: null,
+    });
+  });
+
+  test("Enter with a card number that is not digits sends nothing, whatever the title and the barcode (brief 049, step 9)", () => {
+    expect(
+      enterTexts(chosen, { cardNumber: "12a", title: "harry", barcode: "B1" }),
+    ).toEqual({ kind: "not-digits" });
+  });
+
+  test("the texts applied with Enter are sent while the other filters and the page change, until Enter again (rule 6 and step 6)", () => {
+    const entered = enterTexts(chosen, {
+      cardNumber: "0123",
+      title: "harry",
+      barcode: "B1",
+    });
+    if (entered.kind !== "applied") throw new Error("not applied");
+    // A change of Event, Order, or a date keeps the texts, as the page makes
+    // each change on the filters that hold them.
+    const later: HistoryFilters = {
+      ...entered.filters,
+      events: ["checkedOut", "renewed"],
+      order: "newestFirst",
+      to: "",
+    };
+    for (const page of [1, 4]) {
+      expect(historySearch(later, page, 20)).toMatchObject({
+        cardNumber: "0123",
+        title: "harry",
+        barcode: "B1",
+      });
+    }
+    // Enter again applies the fields as they are now; an empty one no longer filters.
+    const next = enterTexts(later, {
+      cardNumber: "77",
+      title: "",
+      barcode: "B2",
+    });
+    if (next.kind !== "applied") throw new Error("not applied");
+    expect(historySearch(next.filters, 1, 20)).toMatchObject({
+      events: ["checkedOut", "renewed"],
+      cardNumber: "77",
+      title: null,
+      barcode: "B2",
+    });
+  });
+
+  test.each([
+    [
+      404,
+      "history.copy_not_found",
+      "Copy not found",
+      "No copy matches this title and barcode.",
+    ],
+    [
+      400,
+      "history.too_many_copies",
+      "Too many copies",
+      "More than 50 copies match. Type more words of the title.",
+    ],
+  ])(
+    "the answer %i %s shows its detail under the filters, and no rows (rule 7, steps 7 and 8)",
+    (status, code, title, detail) => {
+      expect(noMatch({ kind: "problem", status, title, detail, code })).toEqual(
+        { field: "copies", text: detail },
+      );
+      // Without a detail, the title shows.
+      expect(noMatch({ kind: "problem", status, title, code })).toEqual({
+        field: "copies",
+        text: title,
+      });
+      expect(historyTotalLine(0)).toBe("Total: 0 events");
+    },
+  );
+
+  test("the same codes with another status are not these answers", () => {
+    expect(
+      noMatch({
+        kind: "problem",
+        status: 400,
+        title: "Copy not found",
+        code: "history.copy_not_found",
+      }),
+    ).toBeUndefined();
+    expect(
+      noMatch({
+        kind: "problem",
+        status: 404,
+        title: "Too many copies",
+        code: "history.too_many_copies",
+      }),
+    ).toBeUndefined();
   });
 });

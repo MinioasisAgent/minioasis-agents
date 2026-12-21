@@ -50,19 +50,23 @@ describe("part 3, rule 1: today is the staff computer's date, YYYY-MM-DD", () =>
       from: "2026-12-19",
       to: "2026-12-19",
       cardNumber: null,
+      title: null,
+      barcode: null,
       page: 1,
       pageSize: 1,
     });
     expect(countSearch("returned", "2026-12-19").events).toEqual(["returned"]);
   });
 
-  test("Today at the desk asks for today's checkouts, returns, and renewals of every patron, newest first, at most 8", () => {
+  test("Today at the desk asks for today's checkouts, returns, and renewals of every patron and every copy, newest first, at most 8 (brief 053, part 3)", () => {
     expect(deskSearch("2026-12-19")).toEqual({
       events: ["checkedOut", "returned", "renewed"],
       order: "newestFirst",
       from: "2026-12-19",
       to: "2026-12-19",
       cardNumber: null,
+      title: null,
+      barcode: null,
       page: 1,
       pageSize: 8,
     });

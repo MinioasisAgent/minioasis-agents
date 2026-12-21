@@ -41,25 +41,40 @@ test("History is the last entry of the group Circulation (step 1)", () => {
   expect(sidebar.slice(ready, catalogue).match(/<li\b/g) ?? []).toHaveLength(1);
 });
 
-test("the page draws the filters and the table's headings at once (brief 034, steps 2 and 4, and brief 035, steps 7 and 8)", () => {
+test("the page draws the filters and the table's headings at once (brief 034, steps 2 and 4, brief 035, steps 7 and 8, and brief 053, step 1)", () => {
   const page = html();
 
   expect(page).toContain(">History</h1>");
   const labels = [...page.matchAll(/<label\b[^>]*>([^<]*)<\/label>/g)].map(
     (match) => match[1],
   );
-  expect(labels).toEqual(["Event", "Order", "From", "To", "Card number"]);
-  // "Card number" is the last filter, empty, with its line under it (brief 049, step 6).
-  const cardId = /<label\b[^>]*for="([^"]+)"[^>]*>Card number<\/label>/.exec(
-    page,
-  )?.[1];
-  const cardInput = new RegExp(`<input\\b[^>]*id="${cardId ?? ""}"[^>]*>`).exec(
-    page,
-  )?.[0];
-  expect(cardInput).toContain('value=""');
+  expect(labels).toEqual([
+    "Event",
+    "Order",
+    "From",
+    "To",
+    "Card number",
+    "Title",
+    "Barcode",
+  ]);
+  const input = (label: string) => {
+    const id = new RegExp(
+      `<label\\b[^>]*for="([^"]+)"[^>]*>${label}</label>`,
+    ).exec(page)?.[1];
+    return new RegExp(`<input\\b[^>]*id="${id ?? ""}"[^>]*>`).exec(page)?.[0];
+  };
+  // "Card number", "Title", and "Barcode" are the last filters, empty, each
+  // with its line under it (brief 049, step 6, and brief 053, step 1).
+  expect(input("Card number")).toContain('value=""');
   expect(page).toContain(
     ">Shows only this patron&#x27;s checkouts, returns, and renewals.</p>",
   );
+  expect(input("Title")).toContain('value=""');
+  expect(input("Title")).toContain('maxLength="100"');
+  expect(page).toContain(">Every word must be in the title.</p>");
+  expect(input("Barcode")).toContain('value=""');
+  expect(input("Barcode")).toContain('maxLength="32"');
+  expect(page).toContain(">The barcode of one copy.</p>");
   expect(page.match(/<input\b[^>]*type="date"/g)).toHaveLength(2);
   // "Event" is a box that shows "All events" in grey while no event is chosen.
   const eventId = /<label\b[^>]*for="([^"]+)"[^>]*>Event<\/label>/.exec(
