@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-20
+- **Last Updated:** 2026-12-21
 
 # Roadmap
 
@@ -57,6 +57,7 @@ The order below is a proposal. The maintainer decides it.
 | 044 | Return colours and the "Damaged" box | `docs/briefs/044-return-colours-and-damaged.md` | The maintainer's request of 2026-12-19. The panel of a return is green when it is in order, red when the book is late, and yellow when the copy is damaged. Staff tick "Damaged" to mark a repairable copy damaged, and press "Repaired" on the title's page when it is fixed. Built on 2026-12-20. |
 | 047 | Home page: "Check in" with the "Damaged" box, and "Find a patron" by card number | `docs/briefs/047-home-damaged-and-patron-jump.md` | The maintainer's request of 2026-12-20. The home card "Check in" gains the "Damaged" box of "Return books". "Find a patron" on the home page accepts only a card number, ignores leading zeros, and opens that patron's page. Built on 2026-12-20. |
 | 048 | ISSN on titles | `docs/briefs/048-issn.md` | The maintainer's request of 2026-12-20. Staff record a title's optional ISSN on Add title and Edit title, see it on the title's page, and find the title by it in the simple and the advanced search of the titles list. Built on 2026-12-20. |
+| 049 | Patron links on "Return books", and the history of one card number | `docs/briefs/049-patron-links-and-history-card-number.md` | The maintainer's request of 2026-12-21. The patron of every return opens the patron's page, and returns, History, and the home cards write a patron as "{name} ({card number})". History gains the field "Card number", which shows only that patron's checkouts, returns, and renewals and ignores leading zeros. |
 | 050 | Three languages, and finding a title by its language | `docs/briefs/050-three-languages-and-language-search.md` | The maintainer's request of 2026-12-21. Staff choose a title's languages from Chinese, English, and Malay only, and find titles by their language in the simple and the advanced search of the titles list. |
 
 ## Ideas not yet scheduled
