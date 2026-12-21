@@ -4893,7 +4893,7 @@
       "post": {
         "operationId": "searchTitles",
         "summary": "List titles, newest first, or find titles by title, author, or ISBN",
-        "description": "Briefs 010, 027, and 050. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons. For each filled field among publisher, series, tag, and copySource of advanced, it first searches that list for the entries whose name contains every word, at most 100 in name order, and then finds the titles that hold one of those numbers: publisher and series with -in on Koha's publisher and series_title, tag with one -regexp condition on Koha's collection_title (brief 032, decision 4), and copySource with -in on the copy's acquisition_source. A field that matches no entry gives no titles, without the title search (brief 032, part 3). A language is found through Koha's collection_volume, which holds the codes of the title's 041 $a subfields once the maintainer has mapped 041 $a to biblioitems.collectionvolume (brief 050, decision 4): for a word of text, each language of listLanguages whose name contains the word adds to the word's -or the condition -like on collection_volume with its code (brief 050, rule 4), and languageId of advanced adds the condition -like on collection_volume with that code (brief 050, rule 5).",
+        "description": "Briefs 010, 027, and 050. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons. For each filled field among publisher, series, tag, and copySource of advanced, it first searches that list for the entries whose name contains every word, at most 100 in name order, and then finds the titles that hold one of those numbers: publisher and series with -in on Koha's publisher and series_title, tag with one -regexp condition on Koha's collection_title (brief 032, decision 4), and copySource with -in on the copy's acquisition_source. A field that matches no entry gives no titles, without the title search (brief 032, part 3). languageId of advanced adds the condition -like on Koha's collection_volume with that code; the column holds the codes of the title's 041 $a subfields once the maintainer has mapped 041 $a to biblioitems.collectionvolume (brief 050, rule 4 and decision 3).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestedWith"
@@ -4916,7 +4916,7 @@
         },
         "responses": {
           "200": {
-            "description": "The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, its ISBN, its ISSN, the barcode of one of its copies, or the name of one of its languages, without regard to letter case (brief 041, rule 1; brief 048, rule 5; brief 050, rule 4); hyphens in a word are ignored for the ISBN, and a word that, without hyphens, is seven digits followed by a digit, X, or x is written in the stored form of an ISSN, such as 0376-4583, for the ISSN only. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end.",
+            "description": "The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, its ISBN, its ISSN, or the barcode of one of its copies, without regard to letter case (brief 041, rule 1; brief 048, rule 5); hyphens in a word are ignored for the ISBN, and a word that, without hyphens, is seven digits followed by a digit, X, or x is written in the stored form of an ISSN, such as 0376-4583, for the ISSN only. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4942,7 +4942,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\" titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters, or languageId of advanced is filled and is not one of the three ids of listLanguages (brief 050, rule 5; the form never sends it); title \"Invalid search\", detail \"Type at most 100 characters.\" titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title \"Invalid search\", detail \"The first date must not be after the second.\" titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
+            "description": "The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title \"Invalid request\", detail \"The request is not in the form that Minioasis expects.\" titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters, or languageId of advanced is filled and is not one of the three ids of listLanguages (brief 050, rule 4; the form never sends it); title \"Invalid search\", detail \"Type at most 100 characters.\" titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title \"Invalid search\", detail \"The first date must not be after the second.\" titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title \"Invalid page\", detail \"The page must be at least 1, and the page size from 1 to 100.\"",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11123,7 +11123,7 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "What staff typed: words of a title, an author, an ISBN, an ISSN, a copy's barcode, or a language's name (brief 050, rule 4). White space around it is removed; the rest may have at most 100 characters. An empty text matches every title."
+            "description": "What staff typed: words of a title, an author, an ISBN, an ISSN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title."
           },
           "page": {
             "type": "integer",
@@ -11208,7 +11208,7 @@
               "string",
               "null"
             ],
-            "description": "A language's id, as listLanguages gives it: chi, eng, or may. A title matches when one of its languages is this language (brief 050, rule 5). Any other filled value gives titles.invalid_search."
+            "description": "A language's id, as listLanguages gives it: chi, eng, or may. A title matches when one of its languages is this language (brief 050, rule 4). Any other filled value gives titles.invalid_search."
           },
           "materialTypeId": {
             "type": [
