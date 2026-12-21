@@ -14,20 +14,24 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { searchHistory } from "@/history/historyApi";
 import {
   allEventsText,
+  barcodeHint,
+  barcodeMaxLength,
   cardNumberHint,
   chosenEvents,
-  enterCardNumber,
+  enterTexts,
   eventChoices,
   historyRows,
   historySearch,
   historyTotalLine,
-  isNoPatron,
   noEventsMessage,
   noEventMatchText,
   noFilters,
+  noMatch,
   orderChoice,
   orderChoices,
   sameFilters,
+  titleHint,
+  titleMaxLength,
   type HistoryFilters,
 } from "@/history/history";
 import type { HistoryPage as HistoryAnswer } from "@/history/answers";
@@ -66,30 +70,40 @@ type CardMessage =
 
 /**
  * The page "History", `/history` (brief 034, part 2, steps 1 to 5, brief
- * 035, part 4, and brief 049, part 2, steps 4 and 6 to 11): one page of what
- * happened in the library, in the chosen order, sized to the window
- * (FE-008), with the filters "Event", "Order", "From", "To", and "Card
- * number".
+ * 035, part 4, brief 049, part 2, steps 4 and 6 to 11, and brief 053, part
+ * 2): one page of what happened in the library, in the chosen order, sized
+ * to the window (FE-008), with the filters "Event", "Order", "From", "To",
+ * "Card number", "Title", and "Barcode".
  */
 export function HistoryPage() {
   // What the filters show, and what the table was last asked for. A change of
   // "Event" or "Order" applies at once; a change of a date applies once staff
   // stop typing, so that a date that is only half typed is not sent. The card
-  // number applies only with Enter, so `filters` holds the one last applied,
-  // and `cardText` what the field shows. The card number goes only in the
-  // request body, never in the address.
+  // number, the title, and the barcode apply together, only with Enter, so
+  // `filters` holds the texts last applied, and `cardText`, `titleText`, and
+  // `barcodeText` what the fields show. The texts go only in the request
+  // body, never in the address.
   const [filters, setFilters] = useState<HistoryFilters>(noFilters);
   const [applied, setApplied] = useState<HistoryFilters>(noFilters);
   const [cardText, setCardText] = useState("");
+  const [titleText, setTitleText] = useState("");
+  const [barcodeText, setBarcodeText] = useState("");
   const [cardMessage, setCardMessage] = useState<CardMessage>({
     kind: "none",
   });
-  // Whether the last answer said that no patron has the card number. It
+  // The backend's text when no copy, or too many copies, match the title
+  // and the barcode (brief 053, steps 7 and 8).
+  const [copyMessage, setCopyMessage] = useState<string>();
+  // Whether the last answer said that nothing can match the texts applied:
+  // no patron has the card number, or no copy or too many copies match. It
   // stays while the next search runs, so that the table and the total do
-  // not flicker when staff change another filter (step 10).
-  const [noPatron, setNoPatron] = useState(false);
-  // Whether staff changed the field since they last pressed Enter in it.
+  // not flicker when staff change another filter (brief 049, step 10, and
+  // brief 053, steps 7 and 8).
+  const [noRows, setNoRows] = useState(false);
+  // Whether staff changed "Card number", or "Title" or "Barcode", since they
+  // last pressed Enter.
   const cardEdited = useRef(false);
+  const copyEdited = useRef(false);
   const [pageSize, setPageSize] = useState<number>();
   const listArea = useRef<HTMLDivElement>(null);
   const load = useCallback(
@@ -101,19 +115,15 @@ export function HistoryPage() {
       if (signal.aborted) {
         return outcome;
       }
-      const failure = outcome.ok ? undefined : outcome.failure;
-      if (failure !== undefined && isNoPatron(failure)) {
-        setNoPatron(true);
-        // The backend's text shows under the field while the field still
-        // holds the card number that was applied (FE-002).
-        if (!cardEdited.current) {
-          setCardMessage({
-            kind: "no-patron",
-            text: failure.detail ?? failure.title,
-          });
-        }
-      } else {
-        setNoPatron(false);
+      const found = outcome.ok ? undefined : noMatch(outcome.failure);
+      setNoRows(found !== undefined);
+      // The backend's text shows while the fields still hold the texts that
+      // were applied (FE-002).
+      if (found?.field === "card" && !cardEdited.current) {
+        setCardMessage({ kind: "no-patron", text: found.text });
+      }
+      if (found?.field === "copies" && !copyEdited.current) {
+        setCopyMessage(found.text);
       }
       return outcome;
     },
@@ -122,8 +132,7 @@ export function HistoryPage() {
   const { state: list, setPage, reload } = usePagedLoad(load, pageSize);
   const formId = useId();
   const refusalId = `${formId}-refusal`;
-  const cardHintId = `${formId}-card-hint`;
-  const cardMessageId = `${formId}-card-message`;
+  const copyMessageId = `${formId}-copy-message`;
 
   // The page size fits the window; a changed size starts again at page 1 (FE-008).
   useWindowPageSize(listArea, rowHeight, (size) => {
@@ -154,22 +163,39 @@ export function HistoryPage() {
     };
   }, [filters, applied]);
 
-  // Enter applies the card number and shows page 1, or shows the message
-  // for text that is not digits and sends nothing (steps 7 to 9).
-  function enterCard() {
-    const entered = enterCardNumber(filters, cardText);
+  // Enter in "Card number", "Title", or "Barcode" applies the three texts
+  // and shows page 1, or shows the message for a card number that is not
+  // digits and sends nothing (brief 049, steps 7 to 9, and brief 053, step 2).
+  function applyTexts() {
+    const entered = enterTexts(filters, {
+      cardNumber: cardText,
+      title: titleText,
+      barcode: barcodeText,
+    });
     if (entered.kind === "not-digits") {
       setCardMessage({ kind: "not-digits" });
       return;
     }
     cardEdited.current = false;
+    copyEdited.current = false;
     setCardMessage({ kind: "none" });
+    setCopyMessage(undefined);
     change(entered.filters);
   }
 
+  // The messages of brief 053, steps 7 and 8, go as soon as staff change
+  // "Title" or "Barcode".
+  function changeCopyText() {
+    copyEdited.current = true;
+    setCopyMessage(undefined);
+  }
+
   const shown = shownData(list);
+  // "Too many copies" is a 400 too, but it shows as brief 053, step 8, says.
   const refusal =
-    list.state === "failed" && isRefusal(list.failure)
+    list.state === "failed" &&
+    isRefusal(list.failure) &&
+    noMatch(list.failure) === undefined
       ? list.failure
       : undefined;
   let cardMessageText: string | undefined;
@@ -183,8 +209,9 @@ export function HistoryPage() {
   if (refusal !== undefined) {
     // The refusal shows under the filters, and the table shows nothing.
     content = undefined;
-  } else if (noPatron && shown === undefined) {
-    // No patron has the card number: the table shows no rows (step 10).
+  } else if (noRows && shown === undefined) {
+    // Nothing can match the texts applied: the table shows no rows (brief
+    // 049, step 10, and brief 053, steps 7 and 8).
     content = (
       <HistoryTable shown={undefined} busy={list.state === "loading"} />
     );
@@ -211,7 +238,7 @@ export function HistoryPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
         <h1 className="text-page-title">History</h1>
-        {(shown !== undefined || noPatron) && (
+        {(shown !== undefined || noRows) && (
           <p className="text-body font-medium tabular-nums">
             {historyTotalLine(shown?.total ?? 0)}
           </p>
@@ -284,43 +311,55 @@ export function HistoryPage() {
               }}
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${formId}-card`}>Card number</Label>
-            <Input
-              id={`${formId}-card`}
-              type="text"
-              className="w-40"
-              autoComplete="off"
-              value={cardText}
-              aria-invalid={cardMessageText !== undefined || undefined}
-              aria-describedby={
-                cardMessageText === undefined
-                  ? cardHintId
-                  : `${cardMessageId} ${cardHintId}`
-              }
-              onChange={(event) => {
-                setCardText(event.target.value);
-                cardEdited.current = true;
-                // The messages of steps 9 and 10 go as soon as staff change the text.
-                setCardMessage({ kind: "none" });
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  enterCard();
-                }
-              }}
-            />
-            {cardMessageText !== undefined && (
-              <p id={cardMessageId} className="text-small text-destructive">
-                {cardMessageText}
-              </p>
-            )}
-            <p id={cardHintId} className="text-small text-muted-foreground">
-              {cardNumberHint}
-            </p>
-          </div>
+          <TextFilter
+            id={`${formId}-card`}
+            label="Card number"
+            className="w-40"
+            value={cardText}
+            hint={cardNumberHint}
+            message={cardMessageText}
+            onChange={(text) => {
+              setCardText(text);
+              cardEdited.current = true;
+              // The messages of brief 049, steps 9 and 10, go as soon as staff change the text.
+              setCardMessage({ kind: "none" });
+            }}
+            onEnter={applyTexts}
+          />
+          <TextFilter
+            id={`${formId}-title`}
+            label="Title"
+            className="w-64"
+            value={titleText}
+            maxLength={titleMaxLength}
+            hint={titleHint}
+            describedBy={copyMessage === undefined ? undefined : copyMessageId}
+            onChange={(text) => {
+              setTitleText(text);
+              changeCopyText();
+            }}
+            onEnter={applyTexts}
+          />
+          <TextFilter
+            id={`${formId}-barcode`}
+            label="Barcode"
+            className="w-40"
+            value={barcodeText}
+            maxLength={barcodeMaxLength}
+            hint={barcodeHint}
+            describedBy={copyMessage === undefined ? undefined : copyMessageId}
+            onChange={(text) => {
+              setBarcodeText(text);
+              changeCopyText();
+            }}
+            onEnter={applyTexts}
+          />
         </div>
+        {copyMessage !== undefined && (
+          <p id={copyMessageId} className="text-small text-destructive">
+            {copyMessage}
+          </p>
+        )}
         {refusal !== undefined && (
           <p id={refusalId} className="text-small text-destructive">
             <span className="font-medium">{refusal.title}</span>
@@ -330,6 +369,73 @@ export function HistoryPage() {
       </div>
 
       <div ref={listArea}>{content}</div>
+    </div>
+  );
+}
+
+/**
+ * A text field of the filters that applies with Enter, with its line under
+ * it, and with `message` in red above that line. A field whose message is
+ * shown elsewhere names it in `describedBy`.
+ */
+function TextFilter({
+  id,
+  label,
+  className,
+  value,
+  maxLength,
+  hint,
+  message,
+  describedBy,
+  onChange,
+  onEnter,
+}: {
+  id: string;
+  label: string;
+  className: string;
+  value: string;
+  maxLength?: number;
+  hint: string;
+  message?: string | undefined;
+  describedBy?: string | undefined;
+  onChange: (text: string) => void;
+  onEnter: () => void;
+}) {
+  const hintId = `${id}-hint`;
+  const messageId = `${id}-message`;
+  const invalidBy = message === undefined ? describedBy : messageId;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type="text"
+        className={className}
+        autoComplete="off"
+        maxLength={maxLength}
+        value={value}
+        aria-invalid={invalidBy !== undefined || undefined}
+        aria-describedby={
+          invalidBy === undefined ? hintId : `${invalidBy} ${hintId}`
+        }
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onEnter();
+          }
+        }}
+      />
+      {message !== undefined && (
+        <p id={messageId} className="text-small text-destructive">
+          {message}
+        </p>
+      )}
+      <p id={hintId} className="text-small text-muted-foreground">
+        {hint}
+      </p>
     </div>
   );
 }

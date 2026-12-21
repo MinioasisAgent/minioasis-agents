@@ -19,6 +19,15 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
 
     public IReadOnlyList<HistoryPerson> Patrons { get; set; } = [];
 
+    /// <summary>The numbers of the copies that match any title and barcode.</summary>
+    public IReadOnlyList<int> FoundCopies { get; set; } = [];
+
+    /// <summary>The words and the barcode of the last call to <see cref="FindCopiesAsync"/>.</summary>
+    public (IReadOnlyList<string> Words, string? Barcode)? AskedCopies
+    {
+        get; private set;
+    }
+
     /// <summary>The number of calls to the gateway, which is 0 when Koha was not called.</summary>
     public int Calls => calls;
 
@@ -63,5 +72,16 @@ internal sealed class FakeHistoryGateway : IHistoryGateway
     {
         Interlocked.Increment(ref calls);
         return Task.FromResult(Patrons.FirstOrDefault(patron => patron.CardNumber == cardNumber)?.Number);
+    }
+
+    public Task<IReadOnlyList<int>> FindCopiesAsync(
+        IReadOnlyList<string> titleWords,
+        string? barcode,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        AskedCopies = ([.. titleWords], barcode);
+        return Task.FromResult<IReadOnlyList<int>>([.. FoundCopies.Take(limit)]);
     }
 }

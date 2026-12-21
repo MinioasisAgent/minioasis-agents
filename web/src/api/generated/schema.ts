@@ -807,7 +807,7 @@ export interface paths {
         put?: never;
         /**
          * List what happened in the library, newest or oldest first
-         * @description Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. When cardNumber is given, it first finds the patron with GET /patrons and q on me.cardnumber, and then limits the log to that patron's checkouts, returns, and renewals (brief 049, part 3). The answer holds patrons' names and card numbers, and the backend logs none of them, nor the card number of the request.
+         * @description Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. When cardNumber is given, it first finds the patron with GET /patrons and q on me.cardnumber, and then limits the log to that patron's checkouts, returns, and renewals (brief 049, part 3). When title or barcode filters, it reads the matching copies with GET /items, x-koha-embed biblio, and q on biblio.title and external_id, at most 51, and then limits the log to those copies' events (brief 053, part 3). The answer holds patrons' names and card numbers, and the backend logs none of them, nor the card number of the request.
          */
         post: operations["searchHistory"];
         delete?: never;
@@ -1846,7 +1846,7 @@ export interface components {
              */
             lastModified: string | null;
         };
-        /** @description A search of the history for one page (brief 034, part 3, brief 035, part 3, and brief 049, part 3). */
+        /** @description A search of the history for one page (brief 034, part 3, brief 035, part 3, brief 049, part 3, and brief 053, part 3). */
         HistorySearch: {
             /** @description The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound. */
             events: ("checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved")[];
@@ -1867,6 +1867,10 @@ export interface components {
             to: string | null;
             /** @description A patron's card number, or null for every patron. White space around it and leading zeros are ignored, so 0123 finds card 123. With a card number, only that patron's checkouts, returns, and renewals match (brief 049, rules 1 to 3). */
             cardNumber: string | null;
+            /** @description Words of a title, or null for no title filter. White space around it is removed; an empty text does not filter. A copy matches when its title contains every word, split at white space, without regard to letter case (brief 053, rules 1 and 2). */
+            title: string | null;
+            /** @description A copy's barcode, or null for no barcode filter. White space around it is removed; an empty text does not filter. A copy matches when its barcode equals the text, without regard to letter case. With title or barcode, only the matching copies' checkouts, returns, renewals, additions, and lost or found changes match (brief 053, rules 1, 2, and 5). */
+            barcode: string | null;
             /** @description The page number, counted from 1. */
             page: number;
             /** @description The number of events on one page, from 1 to 100. */
@@ -7084,6 +7088,8 @@ export interface operations {
                  *       "from": "2026-12-01",
                  *       "to": "2026-12-13",
                  *       "cardNumber": "0123",
+                 *       "title": "harry chamber",
+                 *       "barcode": null,
                  *       "page": 1,
                  *       "pageSize": 20
                  *     }
@@ -7128,7 +7134,7 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from, to, and cardNumber is missing or null, cardNumber is longer than 20 characters, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." history.invalid_card_number: cardNumber, without the white space around it, is empty or holds a character other than the digits 0 to 9; title "Invalid card number", detail "Type the card number in digits only." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from, to, cardNumber, title, and barcode is missing or null, cardNumber is longer than 20 characters, title is longer than 100 characters, barcode is longer than 32 characters, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." history.invalid_card_number: cardNumber, without the white space around it, is empty or holds a character other than the digits 0 to 9; title "Invalid card number", detail "Type the card number in digits only." history.too_many_copies: more than 50 copies match title and barcode (brief 053, rule 4); title "Too many copies", detail "More than 50 copies match. Type more words of the title." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7146,13 +7152,13 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "history.invalid_page" | "history.invalid_date_range" | "history.invalid_card_number";
+                        code: "invalid_request" | "history.invalid_page" | "history.invalid_date_range" | "history.invalid_card_number" | "history.too_many_copies";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description history.patron_not_found: no patron has the card number of cardNumber, compared without its leading zeros (brief 049, rule 2); title "Patron not found", detail "No patron has this card number." */
+            /** @description history.patron_not_found: no patron has the card number of cardNumber, compared without its leading zeros (brief 049, rule 2); title "Patron not found", detail "No patron has this card number." history.copy_not_found: no copy matches title and barcode (brief 053, rule 3); title "Copy not found", detail "No copy matches this title and barcode." The card number is looked up first. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7170,7 +7176,7 @@ export interface operations {
                         /** @constant */
                         status: 404;
                         /** @enum {unknown} */
-                        code: "history.patron_not_found";
+                        code: "history.patron_not_found" | "history.copy_not_found";
                     };
                 };
             };

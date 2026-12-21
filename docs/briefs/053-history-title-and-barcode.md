@@ -3,7 +3,7 @@
 
 # 053 — Find a book's history by its title or barcode
 
-- **Status:** draft
+- **Status:** built
 - **Size:** small. The feature only reads from Koha: it adds two filters to an existing search.
 - **Changes data in Koha:** no
 - **Related briefs:** This brief changes the page "History" (briefs 034, 035, and 049). Its columns do not change.

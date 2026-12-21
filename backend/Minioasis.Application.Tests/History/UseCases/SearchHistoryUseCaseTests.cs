@@ -532,6 +532,162 @@ public sealed class SearchHistoryUseCaseTests
         Assert.Equal(["log"], koha.Calls);
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", "")]
+    [InlineData("   ", "\t\n")]
+    public async Task Rule_053_1_a_title_and_a_barcode_that_are_null_or_only_white_space_do_not_filter_and_no_copy_is_read(
+        string? title,
+        string? barcode)
+    {
+        var koha = WithOneReturn();
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, title, barcode));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(koha.LastQuery!.CopyNumbers);
+        Assert.Equal(["log", "copies", "titles", "patrons"], koha.Calls);
+    }
+
+    public static TheoryData<string?, string?, string[], string?> CopySearches => new()
+    {
+        { "harry", null, ["harry"], null },
+        { " Harry  CHAMBER\tof\n", null, ["Harry", "CHAMBER", "of"], null },
+        { "100%_\\", null, ["100%_\\"], null },
+        { null, " ab-0012 ", [], "ab-0012" },
+        { "  ", "AB-0012", [], "AB-0012" },
+        { "harry chamber", "\tB7 ", ["harry", "chamber"], "B7" },
+    };
+
+    [Theory]
+    [MemberData(nameof(CopySearches))]
+    public async Task Rule_053_2_the_words_of_the_title_split_at_white_space_and_the_trimmed_barcode_find_the_copies(
+        string? title,
+        string? barcode,
+        string[] words,
+        string? expectedBarcode)
+    {
+        var koha = WithOneReturn();
+        koha.FoundCopies.Add(7);
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, title, barcode));
+
+        Assert.True(result.IsSuccess);
+        var asked = koha.AskedCopies!.Value;
+        Assert.Equal(words, asked.Words);
+        Assert.Equal((expectedBarcode, 51), (asked.Barcode, asked.Limit));
+    }
+
+    [Fact]
+    public async Task Rule_053_3_no_copy_that_matches_is_copy_not_found_and_the_log_is_not_read()
+    {
+        var koha = WithOneReturn();
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest(["checkedOut"], "newestFirst", null, null, null, 1, 20, "harry", "B7"));
+
+        AssertError(result, HistoryErrorDefinitions.CopyNotFound);
+        Assert.Equal(["copies by title and barcode"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_053_4_more_than_50_copies_is_too_many_copies_and_the_log_is_not_read()
+    {
+        var koha = WithOneReturn();
+        koha.FoundCopies.AddRange(Enumerable.Range(1, 60));
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, "the", null));
+
+        AssertError(result, HistoryErrorDefinitions.TooManyCopies);
+        Assert.Equal(["copies by title and barcode"], koha.Calls);
+        Assert.Equal(51, koha.AskedCopies!.Value.Limit);
+    }
+
+    [Fact]
+    public async Task Rule_053_4_exactly_50_copies_are_read_from_the_log()
+    {
+        var koha = WithOneReturn();
+        koha.FoundCopies.AddRange(Enumerable.Range(1, 50));
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, "the", null));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Enumerable.Range(1, 50), koha.LastQuery!.CopyNumbers);
+    }
+
+    [Fact]
+    public async Task Rule_053_5_the_matching_copies_reach_koha_with_the_events_dates_order_and_patron_after_the_patron_is_found()
+    {
+        var koha = WithOneReturn();
+        koha.FoundCopies.AddRange([7, 9]);
+
+        var result = await ExecuteAsync(
+            koha,
+            new SearchHistoryRequest(["checkedOut"], "oldestFirst", "2026-12-01", "2026-12-13", "0123", 2, 10, "harry chamber", null));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, result.Value.Total);
+        AssertQuery(
+            koha,
+            [HistoryEventFilter.CheckedOut],
+            HistoryOrder.OldestFirst,
+            At("2026-12-01T00:00:00+08:00"),
+            At("2026-12-14T00:00:00+08:00"));
+        Assert.Equal(51, koha.LastQuery!.PatronNumber);
+        Assert.Equal([7, 9], koha.LastQuery.CopyNumbers!);
+        Assert.Equal((2, 10), (koha.LastPage!.Number, koha.LastPage.Size));
+        Assert.Equal(["patron by card number", "copies by title and barcode", "log", "copies", "titles", "patrons"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Part_053_3_a_card_number_that_no_patron_has_is_patron_not_found_before_the_copies_are_read()
+    {
+        var koha = WithOneReturn();
+        koha.FoundCopies.Add(7);
+
+        var result = await ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, "999", 1, 20, "harry", "B7"));
+
+        AssertError(result, HistoryErrorDefinitions.PatronNotFound);
+        Assert.Equal(["patron by card number"], koha.Calls);
+    }
+
+    [Fact]
+    public async Task Part_053_3_a_title_of_101_characters_or_a_barcode_of_33_is_an_invalid_request_without_calling_koha()
+    {
+        var accepted = WithOneReturn();
+        accepted.FoundCopies.Add(7);
+        var longTitle = new FakeHistoryGateway();
+        var longBarcode = new FakeHistoryGateway();
+
+        var acceptedResult = await ExecuteAsync(
+            accepted,
+            new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, new string('a', 100), new string('b', 32)));
+        var longTitleResult = await ExecuteAsync(
+            longTitle,
+            new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, new string('a', 101), null));
+        var longBarcodeResult = await ExecuteAsync(
+            longBarcode,
+            new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, null, new string('b', 33)));
+
+        Assert.True(acceptedResult.IsSuccess);
+        AssertError(longTitleResult, RequestErrorDefinitions.InvalidRequest);
+        AssertError(longBarcodeResult, RequestErrorDefinitions.InvalidRequest);
+        Assert.Empty(longTitle.Calls);
+        Assert.Empty(longBarcode.Calls);
+    }
+
+    [Fact]
+    public async Task When_koha_fails_to_find_the_copies_the_failure_reaches_the_caller_and_the_log_is_not_read()
+    {
+        var failure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha timed out.");
+        var koha = new FakeHistoryGateway { CopyFailure = failure };
+
+        var thrown = await Assert.ThrowsAsync<KohaFailedException>(
+            () => ExecuteAsync(koha, new SearchHistoryRequest([], "newestFirst", null, null, null, 1, 20, null, "B7")));
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(["copies by title and barcode"], koha.Calls);
+    }
+
     private static FakeHistoryGateway WithOneReturn()
     {
         var koha = new FakeHistoryGateway

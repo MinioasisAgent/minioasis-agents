@@ -124,6 +124,10 @@ public sealed class HistoryEndpointsTests
         { "to a date-time", """{"events":[],"order":"newestFirst","from":null,"to":"2026-12-13T00:00:00+08:00","page":1,"pageSize":20}""", "application/json" },
         { "cardNumber not a string", """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":123,"page":1,"pageSize":20}""", "application/json" },
         { "cardNumber of 21 characters", """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":"000000000000000000123","page":1,"pageSize":20}""", "application/json" },
+        { "title not a string", """{"events":[],"order":"newestFirst","from":null,"to":null,"title":7,"page":1,"pageSize":20}""", "application/json" },
+        { "title of 101 characters", $$"""{"events":[],"order":"newestFirst","from":null,"to":null,"title":"{{new string('a', 101)}}","page":1,"pageSize":20}""", "application/json" },
+        { "barcode not a string", """{"events":[],"order":"newestFirst","from":null,"to":null,"barcode":[],"page":1,"pageSize":20}""", "application/json" },
+        { "barcode of 33 characters", $$"""{"events":[],"order":"newestFirst","from":null,"to":null,"barcode":"{{new string('b', 33)}}","page":1,"pageSize":20}""", "application/json" },
         { "pageSize missing", """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1}""", "application/json" },
     };
 
@@ -233,6 +237,79 @@ public sealed class HistoryEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(51, koha.LastQuery!.PatronNumber);
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Message.Contains("98712", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Part_053_3_title_and_barcode_reach_the_copy_search_and_limit_the_log_to_its_copies_and_log_neither()
+    {
+        var koha = new FakeHistoryGateway { FoundCopies = [7, 9] };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(
+            factory,
+            """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":null,"title":" Zebrafish  Atlas ","barcode":" QX-9917 ","page":1,"pageSize":20}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["Zebrafish", "Atlas"], koha.AskedCopies!.Value.Words);
+        Assert.Equal("QX-9917", koha.AskedCopies.Value.Barcode);
+        Assert.Equal([7, 9], koha.LastQuery!.CopyNumbers!);
+        Assert.DoesNotContain(
+            factory.Logs.Entries,
+            entry => entry.Message.Contains("Zebrafish", StringComparison.Ordinal) || entry.Message.Contains("QX-9917", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Part_053_3_missing_and_null_title_and_barcode_do_not_filter()
+    {
+        var missing = new FakeHistoryGateway { FoundCopies = [7] };
+        var nulls = new FakeHistoryGateway { FoundCopies = [7] };
+        await using var missingFactory = HostWith(missing);
+        await using var nullsFactory = HostWith(nulls);
+
+        using var missingResponse = await PostAsync(missingFactory, """{"events":[],"order":"newestFirst","from":null,"to":null,"page":1,"pageSize":20}""");
+        using var nullsResponse = await PostAsync(
+            nullsFactory,
+            """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":null,"title":null,"barcode":null,"page":1,"pageSize":20}""");
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (missingResponse.StatusCode, nullsResponse.StatusCode));
+        Assert.Null(missing.AskedCopies);
+        Assert.Null(nulls.AskedCopies);
+        Assert.Null(missing.LastQuery!.CopyNumbers);
+        Assert.Null(nulls.LastQuery!.CopyNumbers);
+    }
+
+    [Fact]
+    public async Task Rule_053_3_returns_404_copy_not_found_when_no_copy_matches()
+    {
+        var koha = new FakeHistoryGateway();
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":null,"title":"harry","barcode":null,"page":1,"pageSize":20}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "history.copy_not_found",
+            "Copy not found",
+            "No copy matches this title and barcode.");
+        Assert.Null(koha.LastQuery);
+    }
+
+    [Fact]
+    public async Task Rule_053_4_returns_400_too_many_copies_when_more_than_50_copies_match()
+    {
+        var koha = new FakeHistoryGateway { FoundCopies = [.. Enumerable.Range(1, 51)] };
+        await using var factory = HostWith(koha);
+
+        using var response = await PostAsync(factory, """{"events":[],"order":"newestFirst","from":null,"to":null,"cardNumber":null,"title":"the","barcode":null,"page":1,"pageSize":20}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "history.too_many_copies",
+            "Too many copies",
+            "More than 50 copies match. Type more words of the title.");
+        Assert.Null(koha.LastQuery);
     }
 
     [Fact]

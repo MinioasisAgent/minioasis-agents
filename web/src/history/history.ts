@@ -77,8 +77,9 @@ export function orderChoice(value: string): HistoryOrder {
 
 /**
  * The filters as staff set them: the chosen events, none for every event;
- * the order; two dates `YYYY-MM-DD` or "" for none; and the card number last
- * applied with Enter, or "" for every patron (brief 049, part 2, step 8).
+ * the order; two dates `YYYY-MM-DD` or "" for none; and the card number,
+ * the title, and the barcode last applied with Enter, each trimmed, or ""
+ * for no filter (brief 049, part 2, step 8, and brief 053, part 2, step 6).
  */
 export interface HistoryFilters {
   events: readonly HistoryChoice[];
@@ -86,6 +87,8 @@ export interface HistoryFilters {
   from: string;
   to: string;
   cardNumber: string;
+  title: string;
+  barcode: string;
 }
 
 export const noFilters: HistoryFilters = {
@@ -94,6 +97,8 @@ export const noFilters: HistoryFilters = {
   from: "",
   to: "",
   cardNumber: "",
+  title: "",
+  barcode: "",
 };
 
 export function sameFilters(a: HistoryFilters, b: HistoryFilters): boolean {
@@ -103,14 +108,21 @@ export function sameFilters(a: HistoryFilters, b: HistoryFilters): boolean {
     a.order === b.order &&
     a.from === b.from &&
     a.to === b.to &&
-    a.cardNumber === b.cardNumber
+    a.cardNumber === b.cardNumber &&
+    a.title === b.title &&
+    a.barcode === b.barcode
   );
+}
+
+function textOrNull(text: string): string | null {
+  return text === "" ? null : text;
 }
 
 /**
  * The request for one page of the history with the filters `filters`. No
  * events means every event; an empty date is sent as null, and so is an
- * empty card number, for every patron (brief 049, part 3).
+ * empty card number, title, or barcode, for no filter (brief 049, part 3,
+ * and brief 053, rule 6).
  */
 export function historySearch(
   filters: HistoryFilters,
@@ -120,9 +132,11 @@ export function historySearch(
   return {
     events: [...filters.events],
     order: filters.order,
-    from: filters.from === "" ? null : filters.from,
-    to: filters.to === "" ? null : filters.to,
-    cardNumber: filters.cardNumber === "" ? null : filters.cardNumber,
+    from: textOrNull(filters.from),
+    to: textOrNull(filters.to),
+    cardNumber: textOrNull(filters.cardNumber),
+    title: textOrNull(filters.title),
+    barcode: textOrNull(filters.barcode),
     page,
     pageSize,
   };
@@ -132,43 +146,81 @@ export function historySearch(
 export const cardNumberHint =
   "Shows only this patron's checkouts, returns, and renewals.";
 
-/**
- * What Enter in the field "Card number" does (brief 049, part 2, steps 7 to
- * 9, and rule 6):
- * - `not-digits`: the text, without the white space around it, holds
- *   something other than the digits 0 to 9, so nothing is sent and the
- *   field shows `notDigitsMessage`.
- * - `applied`: the filters with the trimmed text as their card number, ""
- *   for an empty field, which shows every patron again. The page then shows
- *   page 1. The backend removes the leading zeros.
- */
-export type CardNumberEnter =
-  { kind: "not-digits" } | { kind: "applied"; filters: HistoryFilters };
+/** The line under the field "Title" (brief 053, part 2, step 1). */
+export const titleHint = "Every word must be in the title.";
 
-export function enterCardNumber(
-  filters: HistoryFilters,
-  text: string,
-): CardNumberEnter {
-  const cardNumber = text.trim();
-  if (cardNumber !== "" && !/^[0-9]+$/.test(cardNumber)) {
-    return { kind: "not-digits" };
-  }
-  return { kind: "applied", filters: { ...filters, cardNumber } };
+/** The line under the field "Barcode" (brief 053, part 2, step 1). */
+export const barcodeHint = "The barcode of one copy.";
+
+/** The most characters that staff can type in "Title" and "Barcode" (brief 053, part 2, step 1, and part 3). */
+export const titleMaxLength = 100;
+export const barcodeMaxLength = 32;
+
+/** What the fields "Card number", "Title", and "Barcode" hold. */
+export interface HistoryTexts {
+  cardNumber: string;
+  title: string;
+  barcode: string;
 }
 
 /**
- * Whether the backend answered that no patron has the card number (brief
- * 049, part 2, step 10): the field then shows the backend's text, and the
- * table no rows and "Total: 0 events".
+ * What Enter in "Card number", "Title", or "Barcode" does (brief 049, part
+ * 2, steps 7 to 9, and brief 053, part 2, steps 2 and 6, and rule 6):
+ * - `not-digits`: the card number, without the white space around it,
+ *   holds something other than the digits 0 to 9, so nothing is sent and
+ *   the field "Card number" shows `notDigitsMessage`.
+ * - `applied`: the filters with the trimmed text of each of the three
+ *   fields, "" for an empty one, which no longer filters. The page then
+ *   shows page 1. The backend removes the card number's leading zeros.
  */
-export function isNoPatron(
-  failure: Failure,
-): failure is Failure & { kind: "problem" } {
-  return (
-    failure.kind === "problem" &&
-    failure.status === 404 &&
-    failure.code === "history.patron_not_found"
-  );
+export type TextsEnter =
+  { kind: "not-digits" } | { kind: "applied"; filters: HistoryFilters };
+
+export function enterTexts(
+  filters: HistoryFilters,
+  texts: HistoryTexts,
+): TextsEnter {
+  const cardNumber = texts.cardNumber.trim();
+  if (cardNumber !== "" && !/^[0-9]+$/.test(cardNumber)) {
+    return { kind: "not-digits" };
+  }
+  return {
+    kind: "applied",
+    filters: {
+      ...filters,
+      cardNumber,
+      title: texts.title.trim(),
+      barcode: texts.barcode.trim(),
+    },
+  };
+}
+
+/**
+ * The backend's answers that mean that nothing can match the texts applied
+ * (brief 049, part 2, step 10, and brief 053, part 2, steps 7 and 8, and
+ * rule 7). The table then shows no rows and "Total: 0 events", and the
+ * backend's text shows in red: under "Card number" for `card`, and under
+ * the filters for `copies`.
+ */
+export type NoMatch =
+  { field: "card"; text: string } | { field: "copies"; text: string };
+
+export function noMatch(failure: Failure): NoMatch | undefined {
+  if (failure.kind !== "problem") {
+    return undefined;
+  }
+  const text = failure.detail ?? failure.title;
+  const { status, code } = failure;
+  if (status === 404 && code === "history.patron_not_found") {
+    return { field: "card", text };
+  }
+  if (
+    (status === 404 && code === "history.copy_not_found") ||
+    (status === 400 && code === "history.too_many_copies")
+  ) {
+    return { field: "copies", text };
+  }
+  return undefined;
 }
 
 /** "Total: 1,284 events" above the table (step 2). */
