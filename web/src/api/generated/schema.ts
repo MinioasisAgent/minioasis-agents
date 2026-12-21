@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * List the books a patron has on loan
-         * @description Briefs 007, 031, and 037. Reads the patron's current loans from Koha in one call. Returned loans are not listed. When a loan is late, it also reads the item's price and the patron's UNRETURNED overdue debits, to decide whether the copy counts as lost (brief 037, rule 4).
+         * @description Briefs 007, 031, 037, and 051. Reads the patron's current loans from Koha in one call. Returned loans are not listed. When a loan is late, it also reads the item's price, the patron's UNRETURNED overdue debits, and Koha's circulation rules for the fine cap of the patron's type, to decide whether the copy counts as lost (brief 051, rule 4).
          */
         get: operations["listPatronLoans"];
         put?: never;
@@ -251,7 +251,7 @@ export interface paths {
         put?: never;
         /**
          * Add a patron type
-         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
+         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit is 0 (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
          */
         post: operations["addPatronType"];
         delete?: never;
@@ -270,7 +270,7 @@ export interface paths {
         get?: never;
         /**
          * Set the limits of a patron type
-         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). All seven are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
+         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0 (brief 051, rule 2). All seven, and the cap, are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
          */
         put: operations["setPatronTypeLimits"];
         post?: never;
@@ -625,7 +625,7 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed and that has a price, it also reads that patron's UNRETURNED overdue debits once, to decide whether the copy counts as lost (brief 037, rule 4). No patron data is added to the answer.
+         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed, it also reads that patron's UNRETURNED overdue debits once and, unless the operation already holds them, the patron's category and Koha's circulation rules for the fine cap of that category, to decide whether the copy counts as lost (brief 051, rule 4). No patron data is added to the answer.
          */
         get: operations["getTitle"];
         /**
@@ -1223,7 +1223,7 @@ export interface components {
             /** @description The deposit of the patron type, which staff collect (brief 030, step 2). Minioasis does not record it in Koha. */
             deposit: number;
         };
-        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the eight values after enrolmentFee is null when Koha holds no usable value for it. */
+        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the ten values after enrolmentFee is null when Koha holds no usable value for it. */
         PatronType: {
             /** @description Koha's patron_category_id. */
             id: string;
@@ -1243,6 +1243,10 @@ export interface components {
             renewalDays: number | null;
             /** @description The overdue fine for each day: Koha's rule fine, when the rule lengthunit of the same entry is days and the rule chargeperiod of the same entry is 1. */
             finePerDay: number | null;
+            /** @description The fine cap that Koha holds for the type: Koha's rule overduefinescap of the same entry, when it is a usable amount above 0, whatever the rules lengthunit and chargeperiod hold; otherwise null. Koha's nightly job raises the fine of each late book of a patron of this type at most to this amount (brief 051, rule 3). */
+            fineCap: number | null;
+            /** @description The fine cap that a save of the type sets: the deposit divided by the book limit that Koha holds for the type, rounded up to whole cents (brief 051, rule 1). Null when the deposit is not above 0 or Koha holds no usable book limit. When it differs from fineCap, the cap that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
+            fineCapToSet: number | null;
             /** @description How many reservations a patron of this type may hold: Koha's rule reservesallowed (brief 023). */
             reservationsAllowed: number | null;
             /** @description How many days a book that is ready for pickup waits for the patron: Koha's rule holds_pickup_period (brief 023). */
@@ -1593,7 +1597,7 @@ export interface components {
             overdue: boolean;
             /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
             renewals: number;
-            /** @description True when the copy counts as lost: its price is above 0, and the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above that price (brief 037, rule 4). Nothing is written to Koha. */
+            /** @description True when the copy counts as lost: the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above its limit, which is the lower of the copy's price and the fine cap that Koha holds for the patron's type (brief 051, rule 4). An amount that is missing or not above 0 is left out; when both are left out, the copy does not count as lost. Nothing is written to Koha. */
             lost: boolean;
             /** @description What the patron owes when staff mark this loan lost (brief 039, part 3): the copy's price (Koha's replacement_price, brief 031, rule 1) times the server setting MINIOASIS_LOST_BOOK_PRICE_MULTIPLE, rounded to two decimals; null when the copy has no price. A late fine of the loan is owed on top of it. */
             lostCharge: number | null;
@@ -1820,7 +1824,7 @@ export interface components {
             source: components["schemas"]["ListValue"] | null;
             /** @description Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1). */
             price: number | null;
-            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 037, rule 4) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
+            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 051, rule 4) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
             status: string[];
             /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
             checkoutCount: number;
@@ -3810,7 +3814,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the nine other values are the values of the request. No value is taken from Koha's answers. */
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, and fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit is 0. No value is taken from Koha's answers. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3920,7 +3924,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The seven limits are set in Koha. There is no body. */
+            /** @description The seven limits and the fine cap are set in Koha. There is no body. */
             204: {
                 headers: {
                     [name: string]: unknown;
