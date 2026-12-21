@@ -52,7 +52,7 @@ export function longDateText(now: Date): string {
 /** The counts of step 3 that come from the history. */
 export type CountedEvent = "checkedOut" | "returned";
 
-/** The request whose total is the count of one event on the day `today`, for every patron (part 3). */
+/** The request whose total is the count of one event on the day `today`, for every patron and every copy (part 3, and brief 053, part 3). */
 export function countSearch(event: CountedEvent, today: string): HistorySearch {
   return {
     events: [event],
@@ -60,12 +60,14 @@ export function countSearch(event: CountedEvent, today: string): HistorySearch {
     from: today,
     to: today,
     cardNumber: null,
+    title: null,
+    barcode: null,
     page: 1,
     pageSize: 1,
   };
 }
 
-/** The request for "Today at the desk" on the day `today`, for every patron (part 3, and brief 049, part 3). */
+/** The request for "Today at the desk" on the day `today`, for every patron and every copy (part 3, brief 049, part 3, and brief 053, part 3). */
 export function deskSearch(today: string): HistorySearch {
   return {
     events: ["checkedOut", "returned", "renewed"],
@@ -73,6 +75,8 @@ export function deskSearch(today: string): HistorySearch {
     from: today,
     to: today,
     cardNumber: null,
+    title: null,
+    barcode: null,
     page: 1,
     pageSize: deskRowCount,
   };
