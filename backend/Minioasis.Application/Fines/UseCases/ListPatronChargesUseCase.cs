@@ -49,6 +49,7 @@ public sealed class ListPatronChargesUseCase(FinesPatronReader patrons, IPatronA
                     charge.Date,
                     FinesRules.ChargeKind(charge.DebitType),
                     charge.ItemId?.ToString(CultureInfo.InvariantCulture),
+                    charge.TitleId?.ToString(CultureInfo.InvariantCulture),
                     charge.Title,
                     charge.Barcode,
                     FinesRules.Round(charge.Amount),

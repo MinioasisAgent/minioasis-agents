@@ -93,7 +93,7 @@ public sealed class LoanEndpointsTests
         {
             UnreturnedFines =
             [
-                new AccountCharge(153, DateTimeOffset.Parse("2020-01-20T00:05:00+08:00", CultureInfo.InvariantCulture), "OVERDUE", 232, null, null, 16.67m, 16.67m, "UNRETURNED", 5232),
+                new AccountCharge(153, DateTimeOffset.Parse("2020-01-20T00:05:00+08:00", CultureInfo.InvariantCulture), "OVERDUE", 232, null, null, null, 16.67m, 16.67m, "UNRETURNED", 5232),
             ],
         };
         await using var factory = HostWith(koha, standing);

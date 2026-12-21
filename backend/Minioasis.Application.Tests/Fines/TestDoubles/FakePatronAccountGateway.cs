@@ -85,7 +85,7 @@ internal sealed class FakePatronAccountGateway : IPatronAccountGateway
         int? itemId = null,
         string? status = null,
         int? checkoutId = null) =>
-        new(id, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), type, itemId, null, null, amount, owed, status, checkoutId);
+        new(id, DateTimeOffset.Parse("2026-12-11T10:08:42+08:00", CultureInfo.InvariantCulture), type, itemId, null, null, null, amount, owed, status, checkoutId);
 
     /// <summary>The fine of a book still on loan: type <c>OVERDUE</c>, status <c>UNRETURNED</c>, and a loan (brief 037, rule 2).</summary>
     public static AccountCharge GrowingFineOf(decimal amount, decimal owed, int id, int checkoutId) =>
