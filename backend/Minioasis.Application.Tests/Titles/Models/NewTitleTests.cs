@@ -145,7 +145,6 @@ public sealed class NewTitleTests
         { "material type empty", TitleRequests.Minimal with { MaterialTypeId = "  " }, TitleErrorDefinitions.InvalidMaterialType },
         { "author of 256", TitleRequests.Minimal with { Author = Long }, TitleErrorDefinitions.InvalidAuthor },
         { "subject of 256", TitleRequests.Minimal with { Subject = Long }, TitleErrorDefinitions.InvalidSubject },
-        { "11 languages", TitleRequests.Minimal with { LanguageIds = [.. Enumerable.Range(1, 11).Select(number => $"l{number}")] }, TitleErrorDefinitions.InvalidLanguage },
         { "a language twice", TitleRequests.Minimal with { LanguageIds = ["chi", " chi "] }, TitleErrorDefinitions.InvalidLanguage },
         { "an empty language", TitleRequests.Minimal with { LanguageIds = ["chi", " "] }, TitleErrorDefinitions.InvalidLanguage },
         { "21 tags", TitleRequests.Minimal with { TagIds = [.. Enumerable.Range(1, 21).Select(number => $"{number}")] }, TitleErrorDefinitions.InvalidTag },
@@ -406,6 +405,27 @@ public sealed class NewTitleTests
         {
             LanguageIds = ["TIB"]
         }, null, ["tib"], out _, out error));
+        Assert.Same(TitleErrorDefinitions.InvalidLanguage, error);
+    }
+
+    [Fact]
+    public void Rule_050_2_keeps_the_limit_of_10_languages_for_an_edit_with_held_codes()
+    {
+        // addTitle can send at most the three languages, so only an edit that keeps held codes reaches the limit.
+        string[] held = [.. Enumerable.Range(1, 9).Select(number => $"l{number}")];
+
+        Assert.True(
+            NewTitle.TryCreate(TitleRequests.Minimal with
+            {
+                LanguageIds = [.. held, "chi"]
+            }, null, held, out var title, out var error),
+            error?.Code);
+        Assert.Equal(10, title.LanguageIds.Count);
+
+        Assert.False(NewTitle.TryCreate(TitleRequests.Minimal with
+        {
+            LanguageIds = [.. held, "chi", "eng"]
+        }, null, held, out _, out error));
         Assert.Same(TitleErrorDefinitions.InvalidLanguage, error);
     }
 
