@@ -155,7 +155,7 @@ const patronTypeColumns: TableColumn[] = [
   { key: "renewals", header: "Renewals", className: right },
   { key: "renewalDays", header: "Renewal days", className: right },
   { key: "finePerDay", header: "Fine per day", className: right },
-  { key: "fineCap", header: "Fine cap", className: right },
+  { key: "fineCap", header: "Fine cap per book", className: right },
   {
     key: "reservationsAllowed",
     header: "Reservations",
@@ -235,7 +235,7 @@ export function PatronTypesTable({
 }
 
 /**
- * The cell of the column "Fine cap": the cap that Koha holds, and below it, in
+ * The cell of the column "Fine cap per book": the cap that Koha holds, and below it, in
  * yellow, what a save would set when that differs (brief 051, part 2, steps 1
  * and 2).
  */

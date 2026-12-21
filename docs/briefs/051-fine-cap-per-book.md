@@ -14,7 +14,7 @@ The late fine of each book stops growing at the deposit per book, which is the p
 
 ## 2. What staff do and see
 
-1. **The patron types page** (briefs 004 and 030) gains the column "Fine cap" after "Fine per day". The column shows the cap that Koha holds for the type, with two decimals, such as "20.00", or "None" when Koha holds no cap for the type.
+1. **The patron types page** (briefs 004 and 030) gains the column "Fine cap per book" after "Fine per day". The column shows the cap that Koha holds for the type, with two decimals, such as "20.00", or "None" when Koha holds no cap for the type.
 2. **A cap that is not up to date.** When the cap that Koha holds differs from the cap of rule 1, the column adds, in yellow, "Change and save to set {cap of rule 1}", or "Change and save to remove" when rule 1 gives no cap. This happens for every type that existed before this brief, for a type whose save failed half-way, and for a type whose deposit the maintainer changed in Koha. For such a type, "Save" in the Change form is enabled although no field has changed, as an exception to `FE-007`.
 3. **Add patron type and Change** keep their fields. Below each form is the line "The fine of each book stops at the deposit divided by the book limit." Each save sets the cap together with the other limits. A type whose deposit is 0 has no cap, and its fines still stop at the copy's price.
 4. **Late fines.** From the first night after the save, Koha's nightly job raises the fine of each late book only up to the cap of the patron's type, and never above the copy's price (brief 031). The Fines tab, "Owes", the suspension of brief 030, and the payments of brief 022 show and use Koha's fine as they do today.
