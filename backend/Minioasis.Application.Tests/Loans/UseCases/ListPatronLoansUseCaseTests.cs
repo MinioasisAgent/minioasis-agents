@@ -244,6 +244,7 @@ public sealed class ListPatronLoansUseCaseTests
     [InlineData(null, "5", "5", true)]
     [InlineData(null, "5", "4.99", false)]
     [InlineData("0", "5", "5", true)]
+    [InlineData("0", "5", "4.99", false)]
     [InlineData("5", null, "5", true)]
     public async Task Rule_051_4_a_late_copy_counts_as_lost_when_its_unreturned_fine_reaches_the_lower_of_its_price_and_the_cap(
         string? price,
