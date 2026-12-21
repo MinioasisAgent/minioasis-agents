@@ -58,6 +58,7 @@ The order below is a proposal. The maintainer decides it.
 | 047 | Home page: "Check in" with the "Damaged" box, and "Find a patron" by card number | `docs/briefs/047-home-damaged-and-patron-jump.md` | The maintainer's request of 2026-12-20. The home card "Check in" gains the "Damaged" box of "Return books". "Find a patron" on the home page accepts only a card number, ignores leading zeros, and opens that patron's page. Built on 2026-12-20. |
 | 048 | ISSN on titles | `docs/briefs/048-issn.md` | The maintainer's request of 2026-12-20. Staff record a title's optional ISSN on Add title and Edit title, see it on the title's page, and find the title by it in the simple and the advanced search of the titles list. Built on 2026-12-20. |
 | 049 | Patron links on "Return books", and the history of one card number | `docs/briefs/049-patron-links-and-history-card-number.md` | The maintainer's request of 2026-12-21. The patron of every return opens the patron's page, and returns, History, and the home cards write a patron as "{name} ({card number})". History gains the field "Card number", which shows only that patron's checkouts, returns, and renewals and ignores leading zeros. |
+| 051 | Each book's fine stops at the deposit per book | `docs/briefs/051-fine-cap-per-book.md` | The maintainer's request of 2026-12-21. The late fine of each book stops at the patron type's deposit divided by its book limit, and a late book shows "Lost" once its fine stops growing. |
 
 ## Ideas not yet scheduled
 
