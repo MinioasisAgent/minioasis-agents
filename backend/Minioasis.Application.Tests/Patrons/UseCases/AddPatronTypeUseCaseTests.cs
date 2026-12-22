@@ -23,7 +23,7 @@ public sealed class AddPatronTypeUseCaseTests
         var result = await ExecuteAsync(koha, Request(name: "  3-book patron  ", enrolmentFee: "10.50"));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m, 16.67m, 16.67m, 5, 3, new DateOnly(2027, 12, 11), 50), result.Value);
+        Assert.Equal(new PatronTypeResponse("3BOOKPATRO", "3-book patron", 10.5m, 12, 3, 21, 2, 14, 0.5m, 16.67m, 16.67m, false, false, 5, 3, new DateOnly(2027, 12, 11), 50), result.Value);
         Assert.Equal(["categories", "create 3BOOKPATRO", "set 3BOOKPATRO"], koha.Calls);
         Assert.Equal("3-book patron", koha.CreatedType!.Name);
         Assert.Equal(10.5m, koha.CreatedType.EnrolmentFee);
@@ -34,19 +34,22 @@ public sealed class AddPatronTypeUseCaseTests
 
     /// <summary>
     /// Brief 051, rules 1 and 2: the deposit divided by the book limit of the request, rounded up to whole cents, is sent
-    /// with the other limits and answered as both caps; a deposit of 0 sends and answers null.
+    /// with the other limits and answered as both caps, with the price limit off; a deposit of 0 sends and answers no
+    /// cap, with the price limit on.
     /// </summary>
     [Theory]
-    [InlineData("50", "3", "16.67")]
-    [InlineData("60", "3", "20")]
-    [InlineData("100", "7", "14.29")]
-    [InlineData("10", "3", "3.34")]
-    [InlineData("99999", "1", "99999")]
-    [InlineData("0", "3", null)]
-    public async Task Rule_051_1_and_2_sets_and_answers_the_fine_cap_of_the_deposit_and_the_book_limit(
+    [InlineData("50", "3", "16.67", false)]
+    [InlineData("60", "3", "20", false)]
+    [InlineData("100", "7", "14.29", false)]
+    [InlineData("10", "3", "3.34", false)]
+    [InlineData("1", "3", "0.34", false)]
+    [InlineData("99999", "1", "99999", false)]
+    [InlineData("0", "3", null, true)]
+    public async Task Rule_051_1_and_2_sets_and_answers_the_fine_cap_and_the_price_limit_of_the_deposit_and_the_book_limit(
         string deposit,
         string bookLimit,
-        string? fineCap)
+        string? fineCap,
+        bool fineStopsAtPrice)
     {
         var koha = new FakePatronTypeKoha();
         var expected = fineCap is null ? (decimal?)null : decimal.Parse(fineCap, System.Globalization.CultureInfo.InvariantCulture);
@@ -56,6 +59,8 @@ public sealed class AddPatronTypeUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(expected, koha.SetFineCap);
         Assert.Equal((expected, expected), (result.Value.FineCap, result.Value.FineCapToSet));
+        Assert.Equal(fineStopsAtPrice, koha.SetFineStopsAtPrice);
+        Assert.Equal((fineStopsAtPrice, fineStopsAtPrice), (result.Value.FineStopsAtPrice, result.Value.FineStopsAtPriceToSet));
     }
 
     public static TheoryData<PatronTypeField, string> FieldErrors => new()

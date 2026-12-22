@@ -1,9 +1,9 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-21
+- **Last Updated:** 2026-12-22
 
 # 051 — Each book's fine stops at the deposit per book
 
-- **Status:** approved
+- **Status:** built
 - **Size:** normal. The feature changes a write to Koha and the amount of every late fine, so it is not small. It is not risky, because it adds two rules to a Koha write that already exists. A failed save can leave that write half done, but staff see it and can save again (part 5).
 - **Changes data in Koha:** yes
 - **Related briefs:** This brief changes brief 004 (the patron types page and the rules that Minioasis saves for a type), brief 030 (the deposit), brief 031, decision 6 (the fine stops at the copy's price), and brief 037, rule 4 (a late book that counts as lost), which itself replaced brief 031, rule 5. Brief 037 still decides that Koha alone calculates fines.

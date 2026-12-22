@@ -42,6 +42,12 @@ internal sealed class FakePatronTypeGateways
         get; private set;
     }
 
+    /// <summary>The price limit of the write of the rules.</summary>
+    public bool? SetFineStopsAtPrice
+    {
+        get; private set;
+    }
+
     public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         calls.Enqueue("categories");
@@ -68,11 +74,13 @@ internal sealed class FakePatronTypeGateways
         string patronTypeCode,
         PatronTypeLimits limits,
         decimal? fineCap,
+        bool fineStopsAtPrice,
         CancellationToken cancellationToken)
     {
         calls.Enqueue($"set {patronTypeCode}");
         SetLimits = limits;
         SetFineCap = fineCap;
+        SetFineStopsAtPrice = fineStopsAtPrice;
         return Task.CompletedTask;
     }
 }

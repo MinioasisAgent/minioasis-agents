@@ -305,6 +305,52 @@ public sealed class KohaPatronTypeLimitsAdapterRuleReadTests
         Assert.Null(limits["SILVER"].FineCap);
     }
 
+    /// <summary>
+    /// Brief 051, rule 3: the price limit is on only when <c>cap_fine_to_replacement_price</c> is the string 1 or the
+    /// number 1, and off for anything else, also when the rule is missing.
+    /// </summary>
+    public static TheoryData<string, JsonNode?, bool> PriceLimitValues => new()
+    {
+        { "the string 1", "1", true },
+        { "the number 1", 1, true },
+        { "the number 1.0", JsonNode.Parse("1.0"), true },
+        { "the string 0", "0", false },
+        { "the number 0", 0, false },
+        { "an empty string", "", false },
+        { "the string 1.0", "1.0", false },
+        { "the string 01", "01", false },
+        { "the string 2", "2", false },
+        { "the number 2", 2, false },
+        { "true", true, false },
+        { "null", null, false },
+    };
+
+    [Theory]
+    [MemberData(nameof(PriceLimitValues))]
+    public async Task Rule_051_3_reads_the_price_limit_as_on_only_for_1_and_keeps_the_other_limits(
+        string name,
+        JsonNode? value,
+        bool expected)
+    {
+        var entry = CirculationRuleJson.Entry("GOLD");
+        entry["cap_fine_to_replacement_price"] = value?.DeepClone();
+
+        var limits = (await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"];
+
+        Assert.True(
+            new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineStopsAtPrice: expected) == limits,
+            $"{name}: got {limits}.");
+    }
+
+    [Fact]
+    public async Task Rule_051_3_reads_the_price_limit_as_off_when_the_rule_is_missing()
+    {
+        var entry = CirculationRuleJson.Entry("GOLD");
+        entry.Remove("cap_fine_to_replacement_price");
+
+        Assert.False((await MapAsync(CirculationRuleJson.Array(entry)))["GOLD"].FineStopsAtPrice);
+    }
+
     [Fact]
     public async Task Gives_null_for_a_limit_whose_rule_is_missing()
     {

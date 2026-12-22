@@ -147,24 +147,28 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
     }
 
-    /// <summary>Brief 051, rule 2: the deposit of the type's category and the book limit of the request give the cap.</summary>
+    /// <summary>
+    /// Brief 051, rule 2: the deposit of the type's category and the book limit of the request give the cap, and the
+    /// price limit is on only when the deposit is not above 0, whatever Koha holds now.
+    /// </summary>
     [Theory]
-    [InlineData(50, "3", "16.67")]
-    [InlineData(60, "3", "20")]
-    [InlineData(60, "4", "15")]
-    [InlineData(1, "3", "0.34")]
-    [InlineData(0, "3", null)]
-    [InlineData(null, "3", null)]
-    public async Task Rule_051_2_sets_the_fine_cap_from_the_categorys_deposit_and_the_requests_book_limit(
+    [InlineData(50, "3", "16.67", false)]
+    [InlineData(60, "3", "20", false)]
+    [InlineData(60, "4", "15", false)]
+    [InlineData(1, "3", "0.34", false)]
+    [InlineData(0, "3", null, true)]
+    [InlineData(null, "3", null, true)]
+    public async Task Rule_051_2_sets_the_fine_cap_and_the_price_limit_from_the_categorys_deposit_and_the_requests_book_limit(
         int? deposit,
         string bookLimit,
-        string? fineCap)
+        string? fineCap,
+        bool fineStopsAtPrice)
     {
         var koha = new FakePatronTypeKoha(
             new PatronCategory("GOLD", "Gold", 30m, IsStaff: false, Deposit: deposit),
             new PatronCategory("SILVER", "Silver", 30m, IsStaff: false, Deposit: 99))
         {
-            Rules = [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(9, 21, 2, 14, 0.5m, 5, 3, FineCap: 7m))],
+            Rules = [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(9, 21, 2, 14, 0.5m, 5, 3, FineCap: 7m, FineStopsAtPrice: !fineStopsAtPrice))],
         };
 
         var result = await ExecuteAsync(koha, Request("GOLD", bookLimit, "21", "2", "14", "0.5"));
@@ -172,6 +176,7 @@ public sealed class SetPatronTypeLimitsUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(["categories", "rules", "set GOLD"], koha.Calls);
         Assert.Equal(fineCap is null ? null : decimal.Parse(fineCap, System.Globalization.CultureInfo.InvariantCulture), koha.SetFineCap);
+        Assert.Equal(fineStopsAtPrice, koha.SetFineStopsAtPrice);
     }
 
     private static PatronTypeRuleEntry Fine(string stored) =>

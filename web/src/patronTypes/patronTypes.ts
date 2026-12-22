@@ -112,20 +112,27 @@ export function shownFineCap(fineCap: number | null): string {
 }
 
 /**
- * The yellow line of the column "Fine cap per book" when the cap that Koha holds is not
- * the cap that a save sets, or `undefined` when it is (brief 051, part 2,
- * step 2). The two are compared as amounts in cents; no cap and a cap differ.
- * The backend computes both caps; the frontend only compares them.
+ * The yellow line of the column "Fine cap per book" when what Koha holds is not
+ * what a save sets, or `undefined` when it is (brief 051, part 2, step 2).
+ * A cap that is not up to date gives its line; only when the cap is up to
+ * date does a price limit that is not up to date give its line. The caps are
+ * compared as amounts in cents; no cap and a cap differ. The backend computes
+ * what a save sets; the frontend only compares.
  */
 export function fineCapNotice(type: PatronType): string | undefined {
   const cents = (amount: number | null) =>
     amount === null ? null : Math.round(amount * 100);
-  if (cents(type.fineCap) === cents(type.fineCapToSet)) {
-    return undefined;
+  if (cents(type.fineCap) !== cents(type.fineCapToSet)) {
+    return type.fineCapToSet === null
+      ? "Change and save to remove"
+      : `Change and save to set ${formatFee(type.fineCapToSet)}`;
   }
-  return type.fineCapToSet === null
-    ? "Change and save to remove"
-    : `Change and save to set ${formatFee(type.fineCapToSet)}`;
+  if (type.fineStopsAtPrice !== type.fineStopsAtPriceToSet) {
+    return type.fineStopsAtPriceToSet
+      ? "Change and save to stop fines at the book's price"
+      : "Change and save to stop fines at the cap";
+  }
+  return undefined;
 }
 
 /** The line below the Add and the Change form (brief 051, part 2, step 3). */

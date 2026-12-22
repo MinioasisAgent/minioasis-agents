@@ -61,6 +61,12 @@ internal sealed class FakePatronTypeKoha
         get; private set;
     }
 
+    /// <summary>The price limit of the write of the rules.</summary>
+    public bool? SetFineStopsAtPrice
+    {
+        get; private set;
+    }
+
     public Task<IReadOnlyList<PatronCategory>> ListPatronCategoriesAsync(CancellationToken cancellationToken)
     {
         calls.Add("categories");
@@ -87,11 +93,13 @@ internal sealed class FakePatronTypeKoha
         string patronTypeCode,
         PatronTypeLimits limits,
         decimal? fineCap,
+        bool fineStopsAtPrice,
         CancellationToken cancellationToken)
     {
         calls.Add($"set {patronTypeCode}");
         SetLimits = limits;
         SetFineCap = fineCap;
+        SetFineStopsAtPrice = fineStopsAtPrice;
         return SetFailure is null ? Task.CompletedTask : Task.FromException(SetFailure);
     }
 }

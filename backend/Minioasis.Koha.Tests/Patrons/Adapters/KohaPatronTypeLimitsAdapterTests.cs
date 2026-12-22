@@ -149,7 +149,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
     // ---- The write ----
 
     [Fact]
-    public async Task Sends_the_context_and_exactly_the_nine_rules_to_put_circulation_rules()
+    public async Task Sends_the_context_and_exactly_the_eleven_rules_to_put_circulation_rules()
     {
         using var host = new KohaTestHost(api: Answer(SetAnswer));
 
@@ -162,7 +162,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         using var body = JsonDocument.Parse(request.Body!);
         var root = body.RootElement;
         Assert.Equal(
-            ["chargeperiod", "context", "fine", "holds_pickup_period", "issuelength", "lengthunit", "maxissueqty", "overduefinescap", "renewalperiod", "renewalsallowed", "reservesallowed"],
+            ["cap_fine_to_replacement_price", "chargeperiod", "context", "fine", "holds_pickup_period", "issuelength", "lengthunit", "maxissueqty", "overduefinescap", "renewalperiod", "renewalsallowed", "reservesallowed"],
             root.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["item_type_id:*", "library_id:*", "patron_category_id:3BOOKPATRO"],
@@ -236,6 +236,28 @@ public sealed class KohaPatronTypeLimitsAdapterTests
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("overduefinescap").ValueKind);
         AssertNumber(body.RootElement, "maxissueqty", 3m);
+    }
+
+    /// <summary>
+    /// Brief 051, rule 2: the price limit is sent as <c>cap_fine_to_replacement_price</c>, exactly the number 1 when it is
+    /// on (a type without a cap) and exactly the number 0 when it is off (a type with a cap), in the same one request.
+    /// </summary>
+    [Theory]
+    [InlineData(null, true, "1")]
+    [InlineData("16.67", false, "0")]
+    public async Task Rule_051_2_sends_the_price_limit_as_cap_fine_to_replacement_price_1_or_0(
+        string? fineCap,
+        bool fineStopsAtPrice,
+        string expected)
+    {
+        using var host = new KohaTestHost(api: Answer(SetAnswer));
+
+        await SetAsync(host, "GOLD", fineCap: fineCap is null ? null : Number(fineCap), fineStopsAtPrice: fineStopsAtPrice);
+
+        using var body = JsonDocument.Parse(Assert.Single(host.Api.Requests).Body!);
+        var value = body.RootElement.GetProperty("cap_fine_to_replacement_price");
+        Assert.Equal(JsonValueKind.Number, value.ValueKind);
+        Assert.Equal(expected, value.GetRawText());
     }
 
     [Fact]
@@ -362,7 +384,7 @@ public sealed class KohaPatronTypeLimitsAdapterTests
     {
         using var host = new KohaTestHost(api: Hang);
 
-        var pending = host.Resolve<ISetPatronTypeLimitsGateway>().SetPatronTypeLimitsAsync("GOLD", Limits(), null, CancellationToken.None);
+        var pending = host.Resolve<ISetPatronTypeLimitsGateway>().SetPatronTypeLimitsAsync("GOLD", Limits(), null, true, CancellationToken.None);
         await Wait.UntilAsync(() => host.Api.Requests.Count == 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
 
@@ -429,9 +451,14 @@ public sealed class KohaPatronTypeLimitsAdapterTests
             .ListPatronTypeLimitsAsync(TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
-    private static Task SetAsync(KohaTestHost host, string code, PatronTypeLimits? limits = null, decimal? fineCap = 16.67m) =>
+    private static Task SetAsync(
+        KohaTestHost host,
+        string code,
+        PatronTypeLimits? limits = null,
+        decimal? fineCap = 16.67m,
+        bool fineStopsAtPrice = false) =>
         host.Resolve<ISetPatronTypeLimitsGateway>()
-            .SetPatronTypeLimitsAsync(code, limits ?? Limits(), fineCap, TestContext.Current.CancellationToken)
+            .SetPatronTypeLimitsAsync(code, limits ?? Limits(), fineCap, fineStopsAtPrice, TestContext.Current.CancellationToken)
             .WaitAsync(Wait.Limit, TestContext.Current.CancellationToken);
 
     private static PatronTypeLimits Limits(

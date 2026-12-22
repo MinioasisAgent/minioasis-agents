@@ -6,7 +6,7 @@ namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
 /// The rules that the add, the change, and the list of patron types share: the public code of each part of the request
-/// that is not valid (brief 004, part 3), and the fine cap of a type (brief 051, rule 1).
+/// that is not valid (brief 004, part 3), the fine cap of a type (brief 051, rule 1), and its price limit (rule 2).
 /// </summary>
 internal static class PatronTypeRules
 {
@@ -16,6 +16,12 @@ internal static class PatronTypeRules
     /// </summary>
     public static decimal? FineCap(int deposit, int? bookLimit) =>
         deposit > 0 && bookLimit is > 0 and var limit ? decimal.Ceiling(deposit * 100m / limit) / 100m : null;
+
+    /// <summary>
+    /// The price limit of a type: true, so that Koha stops each late fine at the copy's price, when the deposit is not
+    /// above 0 and the type therefore has no fine cap, and false otherwise (brief 051, rule 2, and decision 7).
+    /// </summary>
+    public static bool FineStopsAtPrice(int deposit) => deposit <= 0;
 
     public static ApplicationErrorDefinition ErrorOf(PatronTypeField field) => field switch
     {

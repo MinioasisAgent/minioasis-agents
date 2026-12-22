@@ -34,6 +34,8 @@ const type = (id: string, name: string): PatronType => ({
   finePerDay: 0.2,
   fineCap: null,
   fineCapToSet: null,
+  fineStopsAtPrice: true,
+  fineStopsAtPriceToSet: true,
   reservationsAllowed: 5,
   pickupDays: 3,
   newMembershipEnd: "2027-12-11",

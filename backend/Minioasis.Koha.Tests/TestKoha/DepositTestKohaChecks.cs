@@ -65,7 +65,7 @@ public sealed class DepositTestKohaChecks
     }
 
     [Fact]
-    public async Task Brief_051_rules_1_to_3_a_save_with_a_book_limit_of_3_sets_and_lists_a_fine_cap_of_16_67()
+    public async Task Brief_051_rules_1_to_3_a_save_with_a_book_limit_of_3_sets_and_lists_a_fine_cap_of_16_67_and_no_price_limit()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -81,16 +81,20 @@ public sealed class DepositTestKohaChecks
         using (var body = JsonDocument.Parse(write.Body!))
         {
             Assert.Equal(16.67m, body.RootElement.GetProperty("overduefinescap").GetDecimal());
+            Assert.Equal("0", body.RootElement.GetProperty("cap_fine_to_replacement_price").GetRawText());
         }
 
         var stored = await StoredRuleAsync(client, DepositType);
         Assert.Equal(16.67m, decimal.Parse(RuleText(stored, "overduefinescap")!, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture));
         Assert.Equal("3", RuleText(stored, "maxissueqty"));
+        var priceLimit = stored.GetProperty("cap_fine_to_replacement_price");
+        Assert.Equal((JsonValueKind.String, "0"), (priceLimit.ValueKind, RuleText(stored, "cap_fine_to_replacement_price")));
 
         var listed = await host.Resolve<ListPatronTypesUseCase>().ExecuteAsync(Cancellation).WaitAsync(CheckLimit, Cancellation);
         Assert.True(listed.IsSuccess, listed.Error?.Definition.Code);
         var type = Assert.Single(listed.Value, entry => entry.Id == DepositType);
         Assert.Equal((3, 16.67m, 16.67m, Deposit), (type.BookLimit, type.FineCap, type.FineCapToSet, type.Deposit));
+        Assert.Equal((false, false), (type.FineStopsAtPrice, type.FineStopsAtPriceToSet));
     }
 
     [Fact]

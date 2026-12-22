@@ -251,7 +251,7 @@ export interface paths {
         put?: never;
         /**
          * Add a patron type
-         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit is 0 (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
+         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit is 0, and set the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is 0, and 0 otherwise (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
          */
         post: operations["addPatronType"];
         delete?: never;
@@ -270,7 +270,7 @@ export interface paths {
         get?: never;
         /**
          * Set the limits of a patron type
-         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0 (brief 051, rule 2). All seven, and the cap, are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
+         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0. It also sets the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is not above 0, and 0 otherwise (brief 051, rule 2). All seven, the cap, and the price limit are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
          */
         put: operations["setPatronTypeLimits"];
         post?: never;
@@ -1223,7 +1223,7 @@ export interface components {
             /** @description The deposit of the patron type, which staff collect (brief 030, step 2). Minioasis does not record it in Koha. */
             deposit: number;
         };
-        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the ten values after enrolmentFee is null when Koha holds no usable value for it. */
+        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each value after enrolmentFee, except fineStopsAtPrice and fineStopsAtPriceToSet, is null when Koha holds no usable value for it. */
         PatronType: {
             /** @description Koha's patron_category_id. */
             id: string;
@@ -1247,6 +1247,10 @@ export interface components {
             fineCap: number | null;
             /** @description The fine cap that a save of the type sets: the deposit divided by the book limit that Koha holds for the type, rounded up to whole cents (brief 051, rule 1). Null when the deposit is not above 0 or Koha holds no usable book limit. When it differs from fineCap, the cap that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
             fineCapToSet: number | null;
+            /** @description The price limit that Koha holds for the type: true when the rule cap_fine_to_replacement_price of the same entry is the string "1" or the number 1, and false otherwise (brief 051, rule 3). When it is true, Koha's nightly job raises the fine of each late book of a patron of this type at most to the book's price. */
+            fineStopsAtPrice: boolean;
+            /** @description The price limit that a save of the type sets: true when the deposit is not above 0, because such a type has no fine cap, and false otherwise (brief 051, rule 2). When fineCap equals fineCapToSet but this value differs from fineStopsAtPrice, the price limit that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
+            fineStopsAtPriceToSet: boolean;
             /** @description How many reservations a patron of this type may hold: Koha's rule reservesallowed (brief 023). */
             reservationsAllowed: number | null;
             /** @description How many days a book that is ready for pickup waits for the patron: Koha's rule holds_pickup_period (brief 023). */
@@ -1597,7 +1601,7 @@ export interface components {
             overdue: boolean;
             /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
             renewals: number;
-            /** @description True when the copy counts as lost: the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above its limit, which is the lower of the copy's price and the fine cap that Koha holds for the patron's type (brief 051, rule 4). An amount that is missing or not above 0 is left out; when both are left out, the copy does not count as lost. Nothing is written to Koha. */
+            /** @description True when the copy counts as lost: the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above its limit, which is the fine cap that Koha holds for the patron's type when it is above 0, and otherwise the copy's price when it is above 0 (brief 051, rule 4). When neither is above 0, the copy does not count as lost. Nothing is written to Koha. */
             lost: boolean;
             /** @description What the patron owes when staff mark this loan lost (brief 039, part 3): the copy's price (Koha's replacement_price, brief 031, rule 1) times the server setting MINIOASIS_LOST_BOOK_PRICE_MULTIPLE, rounded to two decimals; null when the copy has no price. A late fine of the loan is owed on top of it. */
             lostCharge: number | null;
@@ -3822,7 +3826,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, and fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit is 0. No value is taken from Koha's answers. */
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit is 0, and fineStopsAtPrice and fineStopsAtPriceToSet are both the price limit that the request set: true when the deposit is 0, and false otherwise (brief 051, rule 2). No value is taken from Koha's answers. */
             201: {
                 headers: {
                     [name: string]: unknown;
