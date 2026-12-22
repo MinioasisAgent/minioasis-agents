@@ -1,6 +1,7 @@
 using Minioasis.Api.Shared.Errors;
 using Minioasis.Application.Shared.Errors;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Minioasis.Api.Tests.Shared.Errors;
@@ -106,17 +107,17 @@ public sealed class ErrorMessageCatalogTests
     }
 
 
-    /// <summary>The titles and details of brief 007, part 3, word for word.</summary>
+    /// <summary>The titles and details of brief 007, part 3, as brief 046, part 2, changes them, word for word.</summary>
     public static TheoryData<string, string, string> LoanMessages => new()
     {
         { "loans.invalid_barcode", "Invalid barcode", "Scan or type a barcode of 1 to 32 characters." },
         { "loans.item_not_found", "Book not found", "No book has the barcode {barcode}." },
         { "loans.already_on_loan", "Already on loan", "This book is already on loan to this patron." },
-        { "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow." },
-        { "loans.patron_blocked", "Patron cannot borrow", "This patron cannot borrow now, for example because of overdue books or a restriction." },
-        { "loans.patron_owes", "Patron owes money", "This patron owes more than the library allows for borrowing." },
+        { "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot check out books." },
+        { "loans.patron_blocked", "Patron cannot check out", "This patron cannot check out books now, for example because of overdue books or a restriction." },
+        { "loans.patron_owes", "Patron owes money", "This patron owes more than the library allows for checking out books." },
         { "loans.too_many", "Book limit reached", "This patron already has as many books as the patron type allows." },
-        { "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Record its return first." },
+        { "loans.on_loan_to_another", "On loan to another patron", "This book is on loan to another patron. Check it in first." },
         { "loans.reserved", "Reserved", "This book is reserved for another patron." },
         { "loans.not_for_loan", "Not for loan", "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost." },
         { "loans.refused", "Loan refused", "This loan is not allowed ({reasons}). Tell the maintainer." },
@@ -140,13 +141,13 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal(new Dictionary<string, string> { ["reasons"] = "no reason given" }, catalog.Get("loans.refused").Placeholders);
     }
 
-    /// <summary>The titles and details of brief 008, part 3, word for word.</summary>
+    /// <summary>The titles and details of brief 008, part 3, as brief 046, part 2, changes them, word for word.</summary>
     public static TheoryData<string, string, string> ReturnMessages => new()
     {
         { "returns.invalid_barcode", "Invalid barcode", "The barcode must have from 1 to 32 characters." },
         { "returns.book_not_found", "Book not found", "No book has the barcode {barcode}." },
         { "returns.not_on_loan", "Not on loan", "The book with barcode {barcode} is not on loan." },
-        { "returns.refused", "Return refused", "The book with barcode {barcode} was not returned. Tell the maintainer." },
+        { "returns.refused", "Check-in refused", "The book with barcode {barcode} was not checked in. Tell the maintainer." },
     };
 
     [Theory]
@@ -181,7 +182,8 @@ public sealed class ErrorMessageCatalogTests
     }
 
     /// <summary>
-    /// The titles and details of briefs 013 and 014, part 3, word for word, with the changes of brief 026, part 3.
+    /// The titles and details of briefs 013 and 014, part 3, word for word, with the changes of brief 026, part 3, and
+    /// brief 046, part 2.
     /// </summary>
     public static TheoryData<string, string, string> TitleMessages => new()
     {
@@ -204,7 +206,7 @@ public sealed class ErrorMessageCatalogTests
         { "titles.invalid_copy_identifier", "Invalid copy identifier", "The copy identifier must be a valid positive identifier." },
         { "titles.copy_not_found", "Copy not found", "No copy was found with identifier {copyId}." },
         { "titles.has_copies", "Title has copies", "Remove its copies first." },
-        { "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Return it first." },
+        { "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Check it in first." },
         { "titles.copy_reserved", "Copy reserved", "This copy has a reservation. Remove it after the reservation is collected or cancelled." },
         { "titles.copy_not_removed", "Copy not removed", "This copy could not be removed. Tell the maintainer." },
     };
@@ -219,19 +221,19 @@ public sealed class ErrorMessageCatalogTests
         Assert.Equal((title, detail), (message.Title, message.Detail));
     }
 
-    /// <summary>The new details of brief 035, step 2, word for word; each title stays.</summary>
+    /// <summary>The new details of brief 035, step 2, as brief 046, part 2, changes them, word for word.</summary>
     public static TheoryData<string, string> StaffWordingMessages => new()
     {
         { "patrons.unusable_membership_length", "This patron type has no usable membership length. Tell the maintainer." },
-        { "loans.patron_blocked", "This patron cannot borrow now, for example because of overdue books or a restriction." },
-        { "loans.patron_owes", "This patron owes more than the library allows for borrowing." },
+        { "loans.patron_blocked", "This patron cannot check out books now, for example because of overdue books or a restriction." },
+        { "loans.patron_owes", "This patron owes more than the library allows for checking out books." },
         { "loans.not_for_loan", "This book cannot be checked out, because it is marked as not for loan, withdrawn, or lost." },
         { "loans.refused", "This loan is not allowed ({reasons}). Tell the maintainer." },
         { "renewals.patron_blocked", "This patron cannot renew now because of a restriction." },
         { "renewals.patron_owes", "This patron owes more than the library allows for renewing." },
         { "renewals.too_soon", "This book cannot be renewed yet." },
         { "renewals.refused", "This renewal is not allowed ({reason}). Tell the maintainer." },
-        { "returns.refused", "The book with barcode {barcode} was not returned. Tell the maintainer." },
+        { "returns.refused", "The book with barcode {barcode} was not checked in. Tell the maintainer." },
         { "titles.copy_reserved", "This copy has a reservation. Remove it after the reservation is collected or cancelled." },
         { "titles.copy_not_removed", "This copy could not be removed. Tell the maintainer." },
         { "fines.unapplied_credit", "This patron has {amount} of credit that has not been set against the charges. Tell the maintainer." },
@@ -256,6 +258,23 @@ public sealed class ErrorMessageCatalogTests
         var naming = ErrorMessageCatalog.LoadEmbedded().Messages
             .SelectMany(entry => new[] { entry.Value.Title, entry.Value.Detail }.Select(text => (Name: entry.Key, Text: text)))
             .Where(message => message.Text.Contains("Koha", StringComparison.OrdinalIgnoreCase))
+            .Select(message => $"{message.Name}: {message.Text}");
+
+        Assert.Empty(naming);
+    }
+
+    /// <summary>
+    /// Brief 046, rule 1. The pattern takes each word at the start of a word, so it also catches every form, such as
+    /// "Returned", "returns", "lending", "lent", "borrowing", and "borrower".
+    /// </summary>
+    [Fact]
+    public void Rule_046_1_no_title_or_detail_in_the_shipped_message_file_says_return_lend_lent_or_borrow()
+    {
+        var oldWord = new Regex(@"\b(return|lend|lent|borrow)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        var naming = ErrorMessageCatalog.LoadEmbedded().Messages
+            .SelectMany(entry => new[] { entry.Value.Title, entry.Value.Detail }.Select(text => (Name: entry.Key, Text: text)))
+            .Where(message => oldWord.IsMatch(message.Text))
             .Select(message => $"{message.Name}: {message.Text}");
 
         Assert.Empty(naming);

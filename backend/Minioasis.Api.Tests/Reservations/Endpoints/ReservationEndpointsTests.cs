@@ -309,9 +309,9 @@ public sealed class ReservationEndpointsTests
         using var first = await PlaceAsync(noCopiesHost, "42", """{"titleId":"977"}""");
         using var second = await PlaceAsync(onShelfHost, "42", """{"titleId":"977"}""");
 
-        await ProblemAssert.HasShapeAsync(first, HttpStatusCode.Conflict, "reservations.no_copies", "No copies", "This title has no copies that can be lent.");
+        await ProblemAssert.HasShapeAsync(first, HttpStatusCode.Conflict, "reservations.no_copies", "No copies", "This title has no copies that can be checked out.");
         await ProblemAssert.HasShapeAsync(
-            second, HttpStatusCode.Conflict, "reservations.copy_on_shelf", "Copy on the shelf", "A copy of this title is on the shelf. Lend that copy instead.");
+            second, HttpStatusCode.Conflict, "reservations.copy_on_shelf", "Copy on the shelf", "A copy of this title is on the shelf. Check out that copy instead.");
         Assert.Equal(0, noCopies.Writes + onShelf.Writes);
     }
 

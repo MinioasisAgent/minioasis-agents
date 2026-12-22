@@ -134,7 +134,7 @@ public sealed class FineEndpointsTests
             HttpStatusCode.Conflict,
             "fines.nothing_owed",
             "Nothing owed",
-            "This patron has nothing to pay now. Fines of books not yet returned are paid after the return.");
+            "This patron has nothing to pay now. Fines of books not yet checked in are paid after they are checked in.");
         Assert.Null(koha.PaidAmount);
     }
 
@@ -150,8 +150,8 @@ public sealed class FineEndpointsTests
             response,
             HttpStatusCode.Conflict,
             "fines.book_not_returned",
-            "Book not returned",
-            "This fine is still growing, because the book has not been returned. Waive it after the return.");
+            "Book not checked in",
+            "This fine is still growing, because the book has not been checked in. Waive it after it is checked in.");
     }
 
     [Fact]

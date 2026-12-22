@@ -85,7 +85,7 @@
   },
   "patrons.loans_or_reservations": {
     "title": "Books on loan or reservations",
-    "detail": "Return the patron's books and cancel the reservations first."
+    "detail": "Check in the patron's books and cancel the reservations first."
   },
   "patrons.owed_changed": {
     "title": "The amount owed has changed",
@@ -185,15 +185,15 @@
   },
   "loans.patron_expired": {
     "title": "Membership expired",
-    "detail": "This patron's membership has expired, so the patron cannot borrow."
+    "detail": "This patron's membership has expired, so the patron cannot check out books."
   },
   "loans.patron_blocked": {
-    "title": "Patron cannot borrow",
-    "detail": "This patron cannot borrow now, for example because of overdue books or a restriction."
+    "title": "Patron cannot check out",
+    "detail": "This patron cannot check out books now, for example because of overdue books or a restriction."
   },
   "loans.patron_owes": {
     "title": "Patron owes money",
-    "detail": "This patron owes more than the library allows for borrowing."
+    "detail": "This patron owes more than the library allows for checking out books."
   },
   "loans.too_many": {
     "title": "Book limit reached",
@@ -201,7 +201,7 @@
   },
   "loans.on_loan_to_another": {
     "title": "On loan to another patron",
-    "detail": "This book is on loan to another patron. Record its return first."
+    "detail": "This book is on loan to another patron. Check it in first."
   },
   "loans.reserved": {
     "title": "Reserved",
@@ -248,7 +248,7 @@
   },
   "renewals.overdue": {
     "title": "Overdue",
-    "detail": "This book is overdue, so it cannot be renewed. Return it first."
+    "detail": "This book is overdue, so it cannot be renewed. Check it in first."
   },
   "renewals.patron_blocked": {
     "title": "Patron cannot renew",
@@ -307,8 +307,8 @@
     "detail": "The book with barcode {barcode} is not on loan."
   },
   "returns.refused": {
-    "title": "Return refused",
-    "detail": "The book with barcode {barcode} was not returned. Tell the maintainer."
+    "title": "Check-in refused",
+    "detail": "The book with barcode {barcode} was not checked in. Tell the maintainer."
   },
   "history.invalid_page": {
     "title": "Invalid page",
@@ -460,7 +460,7 @@
   },
   "titles.copy_on_loan": {
     "title": "Copy on loan",
-    "detail": "This copy is on loan. Return it first."
+    "detail": "This copy is on loan. Check it in first."
   },
   "titles.copy_reserved": {
     "title": "Copy reserved",
@@ -500,7 +500,7 @@
   },
   "fines.nothing_owed": {
     "title": "Nothing owed",
-    "detail": "This patron has nothing to pay now. Fines of books not yet returned are paid after the return."
+    "detail": "This patron has nothing to pay now. Fines of books not yet checked in are paid after they are checked in."
   },
   "fines.amount_changed": {
     "title": "Amount changed",
@@ -511,8 +511,8 @@
     "detail": "This charge has already been paid or waived."
   },
   "fines.book_not_returned": {
-    "title": "Book not returned",
-    "detail": "This fine is still growing, because the book has not been returned. Waive it after the return."
+    "title": "Book not checked in",
+    "detail": "This fine is still growing, because the book has not been checked in. Waive it after it is checked in."
   },
   "fines.already_deferred": {
     "title": "Already deferred",
@@ -548,11 +548,11 @@
   },
   "reservations.no_copies": {
     "title": "No copies",
-    "detail": "This title has no copies that can be lent."
+    "detail": "This title has no copies that can be checked out."
   },
   "reservations.copy_on_shelf": {
     "title": "Copy on the shelf",
-    "detail": "A copy of this title is on the shelf. Lend that copy instead."
+    "detail": "A copy of this title is on the shelf. Check out that copy instead."
   },
   "reservations.already_reserved": {
     "title": "Already reserved",
