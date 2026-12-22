@@ -211,7 +211,7 @@ public sealed class RenewalEndpointsTests
         using var response = await RenewAsync(factory, "42", "232");
 
         await ProblemAssert.HasShapeAsync(
-            response, HttpStatusCode.Conflict, "renewals.overdue", "Overdue", "This book is overdue, so it cannot be renewed. Return it first.");
+            response, HttpStatusCode.Conflict, "renewals.overdue", "Overdue", "This book is overdue, so it cannot be renewed. Check it in first.");
         Assert.Equal(0, koha.Renewals);
     }
 
@@ -228,7 +228,7 @@ public sealed class RenewalEndpointsTests
         },
         {
             RenewLoanOutcome.Overdue, HttpStatusCode.Conflict, "renewals.overdue", "Overdue",
-            "This book is overdue, so it cannot be renewed. Return it first."
+            "This book is overdue, so it cannot be renewed. Check it in first."
         },
         {
             RenewLoanOutcome.PatronBlocked, HttpStatusCode.Conflict, "renewals.patron_blocked", "Patron cannot renew",

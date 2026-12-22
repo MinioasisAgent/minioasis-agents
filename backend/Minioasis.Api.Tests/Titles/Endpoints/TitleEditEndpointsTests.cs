@@ -199,7 +199,7 @@ public sealed class TitleEditEndpointsTests
     }
 
     [Theory]
-    [InlineData(DeleteCopyOutcome.OnLoan, "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Return it first.")]
+    [InlineData(DeleteCopyOutcome.OnLoan, "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Check it in first.")]
     [InlineData(DeleteCopyOutcome.Reserved, "titles.copy_reserved", "Copy reserved", "This copy has a reservation. Remove it after the reservation is collected or cancelled.")]
     [InlineData(DeleteCopyOutcome.Refused, "titles.copy_not_removed", "Copy not removed", "This copy could not be removed. Tell the maintainer.")]
     public async Task Rule_6_a_refused_removal_of_a_copy_answers_409_with_its_text(DeleteCopyOutcome outcome, string code, string title, string detail)
@@ -308,7 +308,7 @@ public sealed class TitleEditEndpointsTests
 
         using var response = await SendAsync(factory, new HttpMethod(method), "/api/v1/titles/42/copies/17/lost");
 
-        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Return it first.");
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "titles.copy_on_loan", "Copy on loan", "This copy is on loan. Check it in first.");
         Assert.Equal(["readCopyStatus 42 17"], host.Edit.Calls);
     }
 

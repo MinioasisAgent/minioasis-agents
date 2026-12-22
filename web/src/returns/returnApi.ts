@@ -18,7 +18,7 @@ export function loadRecentReturns(
  * Sends the return request. It takes no abort signal on purpose: a request
  * that the browser abandons may still return the book in Koha, and the page
  * could not tell staff. So the request always runs to its end, even when
- * staff leave the page; Recent returns then shows the outcome (brief 008,
+ * staff leave the page; Recent check-ins then shows the outcome (brief 008,
  * part 5). `damaged` is the state of the box Damaged (brief 044, part 2,
  * step 2).
  */

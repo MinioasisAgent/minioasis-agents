@@ -62,7 +62,7 @@ export function deferredPart(state: FinesState): string {
 
 /**
  * What follows the deferred part of "Owes": ", of which for books not yet
- * returned: {amount}" while some of it is the fine of a book still on loan,
+ * checked in: {amount}" while some of it is the fine of a book still on loan,
  * and otherwise nothing (brief 037, part 2, step 1). That amount is what the
  * patron owes beyond what can be paid now.
  */
@@ -71,7 +71,7 @@ export function notReturnedPart(state: FinesState): string {
   const notReturned =
     fines === undefined ? 0 : sumOfAmounts(fines.owed, -fines.payable);
   return notReturned > 0
-    ? `, of which for books not yet returned: ${formatAmount(notReturned)}`
+    ? `, of which for books not yet checked in: ${formatAmount(notReturned)}`
     : "";
 }
 
@@ -135,7 +135,7 @@ export function payableAmount(
 export function paidAfterReturnLine(state: FinesState): string | undefined {
   const fines = shownData(state);
   return fines !== undefined && fines.owed > 0 && fines.payable === 0
-    ? "Fines of books not yet returned are paid after the return."
+    ? "Fines of books not yet checked in are paid after they are checked in."
     : undefined;
 }
 
@@ -169,7 +169,7 @@ export function payerName(
 
 /** The text of the dialog "Take payment" (brief 037, part 2, step 3). */
 export function paymentQuestion(amount: number, name: string): string {
-  return `Record a payment of ${formatAmount(amount)} from ${name}? This pays every charge below that is owed, except the fines of books not yet returned.`;
+  return `Record a payment of ${formatAmount(amount)} from ${name}? This pays every charge below that is owed, except the fines of books not yet checked in.`;
 }
 
 /** The text of the dialog "Waive charge" (step 5). */
@@ -277,7 +277,7 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
       id: charge.id,
       date: dateTimeText(charge.date),
       charge: charge.stillOnLoan
-        ? "Overdue fine (book not returned)"
+        ? "Overdue fine (book not checked in)"
         : chargeKindLabels[charge.kind],
       book: titlePageLink(
         title === null ? null : charge.titleId,

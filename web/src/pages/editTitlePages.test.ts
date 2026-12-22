@@ -308,11 +308,11 @@ test("above the list, a removal shows Copy removed, a refusal its text, and a se
       kind: "problem",
       status: 409,
       title: "Copy on loan",
-      detail: "This copy is on loan. Return it first.",
+      detail: "This copy is on loan. Check it in first.",
       code: "titles.copy_on_loan",
     },
   });
-  expect(onLoan).toContain("This copy is on loan. Return it first.");
+  expect(onLoan).toContain("This copy is on loan. Check it in first.");
   expect(onLoan).not.toContain("may have been removed");
 
   for (const [failure, shown] of serverFailures) {
