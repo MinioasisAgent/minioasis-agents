@@ -1,4 +1,5 @@
 using Minioasis.Application.Items.Models;
+using Minioasis.Application.Loans.Models;
 
 namespace Minioasis.Koha.Loans.Adapters;
 
@@ -13,4 +14,8 @@ internal sealed record KohaLoanItem(
     string? Title,
     decimal? Price,
     bool OnLoan,
-    bool Damaged);
+    bool Damaged)
+{
+    /// <summary>The fields of the item that a new loan shows.</summary>
+    public LoanCopy Copy => new(ItemId, BibliographicRecordId, Barcode, Title, Price);
+}

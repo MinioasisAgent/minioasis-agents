@@ -12,6 +12,8 @@ using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
+using Minioasis.Application.Reservations.Models;
+using Minioasis.Application.Shared.Errors;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -131,6 +133,10 @@ public sealed class LoanEndpointsTests
     {
         { "barcode missing", """{"code":"MO-0001"}""", "application/json" },
         { "barcode null", """{"barcode":null}""", "application/json" },
+        { "checkOutAnyway text", """{"barcode":"MO-0001","checkOutAnyway":"true"}""", "application/json" },
+        { "checkOutAnyway number", """{"barcode":"MO-0001","checkOutAnyway":1}""", "application/json" },
+        { "checkOutAnyway null", """{"barcode":"MO-0001","checkOutAnyway":null}""", "application/json" },
+        { "checkOutAnyway object", """{"barcode":"MO-0001","checkOutAnyway":{}}""", "application/json" },
     };
 
     [Theory]
@@ -308,6 +314,84 @@ public sealed class LoanEndpointsTests
     }
 
     [Fact]
+    public async Task Rule_045_3_check_out_anyway_puts_a_copy_set_aside_back_in_the_queue_and_answers_201_with_the_loan()
+    {
+        var koha = new FakeLoanGateways();
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.SetAsideForAnother(Reservation(7)));
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.ReservedForAnother("token-2"));
+        await using var factory = HostWith(koha);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":" MO-0001 ","checkOutAnyway":true}""");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("232", body!["itemId"]!.GetValue<string>());
+        Assert.Equal(
+            ["find MO-0001", "availability 42 232", "put back 7", "availability 42 232", "check out 42 232 token-2"],
+            koha.AnywayCalls);
+    }
+
+    [Theory]
+    [InlineData("""{"barcode":"MO-0001"}""")]
+    [InlineData("""{"barcode":"MO-0001","checkOutAnyway":false}""")]
+    public async Task Rule_045_1_without_check_out_anyway_the_loan_of_brief_007_is_made(string requestBody)
+    {
+        var koha = new FakeLoanGateways { CheckOut = CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved) };
+        await using var factory = HostWith(koha);
+
+        using var response = await CheckOutAsync(factory, "42", requestBody);
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "loans.reserved", "Reserved", "This book is reserved for another patron.");
+        Assert.Empty(koha.AnywayCalls);
+    }
+
+    [Fact]
+    public async Task Rule_045_3_a_copy_still_set_aside_after_the_put_back_answers_409_reserved()
+    {
+        var koha = new FakeLoanGateways();
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.SetAsideForAnother(Reservation(7)));
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.SetAsideForAnother(Reservation(7)));
+        await using var factory = HostWith(koha);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001","checkOutAnyway":true}""");
+
+        await ProblemAssert.HasShapeAsync(response, HttpStatusCode.Conflict, "loans.reserved", "Reserved", "This book is reserved for another patron.");
+        Assert.DoesNotContain(koha.AnywayCalls, call => call.StartsWith("check out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Rule_045_2_another_reason_answers_its_409_and_nothing_is_written()
+    {
+        var koha = new FakeLoanGateways();
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.Blocked(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.PatronExpired)));
+        await using var factory = HostWith(koha);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001","checkOutAnyway":true}""");
+
+        await ProblemAssert.HasShapeAsync(
+            response, HttpStatusCode.Conflict, "loans.patron_expired", "Membership expired", "This patron's membership has expired, so the patron cannot borrow.");
+        Assert.Equal(["find MO-0001", "availability 42 232"], koha.AnywayCalls);
+    }
+
+    [Fact]
+    public async Task Part_045_5_a_failure_of_koha_after_the_put_back_is_masked_and_no_write_is_repeated()
+    {
+        var koha = new FakeLoanGateways
+        {
+            AnywayCheckOutFailure = new KohaFailedException(KohaErrorDefinitions.Unavailable, "Koha addCheckout answered with status 503."),
+        };
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.SetAsideForAnother(Reservation(7)));
+        koha.Availabilities.Enqueue(CheckOutAvailabilityGatewayResult.ReservedForAnother("token-2"));
+        await using var factory = HostWith(koha);
+
+        using var response = await CheckOutAsync(factory, "42", """{"barcode":"MO-0001","checkOutAnyway":true}""");
+
+        await ProblemAssert.IsMaskedAsync(response, HttpStatusCode.ServiceUnavailable);
+        Assert.Single(koha.AnywayCalls, call => call.StartsWith("put back", StringComparison.Ordinal));
+        Assert.Single(koha.AnywayCalls, call => call.StartsWith("check out", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Refuses_a_request_without_staff_sign_in_without_calling_koha()
     {
         var koha = new FakeLoanGateways();
@@ -327,16 +411,21 @@ public sealed class LoanEndpointsTests
         {
             services.RemoveAll<IGetPatronGateway>();
             services.RemoveAll<ICheckOutBookGateway>();
+            services.RemoveAll<ICheckOutAnywayGateway>();
             services.RemoveAll<IListPatronLoansGateway>();
             services.RemoveAll<IGetRenewalsAllowedGateway>();
             services.RemoveAll<IListPatronTypeLimitsGateway>();
             services.AddSingleton<IGetPatronGateway>(koha);
             services.AddSingleton<ICheckOutBookGateway>(koha);
+            services.AddSingleton<ICheckOutAnywayGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IGetRenewalsAllowedGateway>(koha);
             services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
             services.AddStanding(standing ?? new());
         });
+
+    private static ReservationId Reservation(int value) =>
+        ReservationId.TryCreate(value, out var reservationId) ? reservationId : throw new ArgumentOutOfRangeException(nameof(value));
 
     private static Task<HttpResponseMessage> CheckOutAsync(ApiTestHostFactory factory, string id, string body)
     {

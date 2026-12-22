@@ -4,6 +4,7 @@ using Minioasis.Application.Loans.Models;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
+using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Errors;
 using Minioasis.Application.Patrons.Models;
@@ -15,18 +16,20 @@ using Minioasis.Application.Shared.UseCases;
 namespace Minioasis.Application.Loans.UseCases;
 
 /// <summary>
-/// Checks out a book to a patron by the book's barcode (brief 007, part 3).
+/// Checks out a book to a patron by the book's barcode (brief 007, part 3), and, when staff ask for it, despite a
+/// reservation for another patron (brief 045, part 3).
 /// </summary>
 /// <remarks>
 /// The request is checked without a call to Koha (rule 1). The patron is read first, because Koha's availability
 /// request answers 500 for a patron that does not exist (rule 2). A terminated patron, and a patron who owes at least
-/// the deposit, are refused before anything is written (brief 030, rule 3). The gateway then makes the one write,
-/// which is never repeated (part 5; EX-010).
+/// the deposit, are refused before anything is written (brief 030, rule 3). Without "check out anyway", the gateway then
+/// makes the one write (brief 045, rule 1). No write is ever repeated (part 5; EX-010).
 /// </remarks>
 public sealed class CheckOutBookUseCase(
     IGetPatronGateway patronGateway,
     PatronStanding standing,
     ICheckOutBookGateway checkOutGateway,
+    ICheckOutAnywayGateway anywayGateway,
     LostBookCharge lostCharge,
     TimeProvider timeProvider) : IUseCase<CheckOutBookRequest, LoanResponse>
 {
@@ -63,7 +66,9 @@ public sealed class CheckOutBookUseCase(
             return Failure(refusal, refusalMetadata);
         }
 
-        var result = await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);
+        var result = request.CheckOutAnyway
+            ? await CheckOutAnywayAsync(patronId, barcode, cancellationToken)
+            : await checkOutGateway.CheckOutBookAsync(patronId, barcode, cancellationToken);
         if (result.IsCheckedOut)
         {
             // A new loan is not late, so its copy does not count as lost (brief 051, rule 4).
@@ -83,6 +88,44 @@ public sealed class CheckOutBookUseCase(
             CheckOutBookOutcome.NotForLoan => Failure(LoanErrorDefinitions.NotForLoan),
             CheckOutBookOutcome.Refused => Failure(LoanErrorDefinitions.Refused, Reasons(result.Reasons)),
             _ => throw new InvalidOperationException($"The gateway returned the unknown outcome {result.Outcome}."),
+        };
+    }
+
+    /// <summary>
+    /// Checks the copy out despite a reservation for another patron (brief 045, part 3). Every other reason refuses the
+    /// loan before anything is written (rule 2). A copy set aside for the other patron is first put back in the queue,
+    /// one time only, and the availability is read again, also when the reservation no longer exists (rules 3 and 5).
+    /// If the copy is still set aside, the loan is refused as reserved. A reservation in the queue is overridden with
+    /// the confirmation of the last availability answer (rule 4).
+    /// </summary>
+    private async Task<CheckOutBookGatewayResult> CheckOutAnywayAsync(PatronId patronId, Barcode barcode, CancellationToken cancellationToken)
+    {
+        var copy = await anywayGateway.FindCopyAsync(barcode, cancellationToken);
+        if (copy is null)
+        {
+            return CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.ItemNotFound);
+        }
+
+        var availability = await anywayGateway.CheckAvailabilityAsync(patronId, copy, cancellationToken);
+        if (availability.IsSetAsideForAnother)
+        {
+            // Whether Koha still had the reservation or not, the availability is read again (rules 3 and 5).
+            await anywayGateway.PutReservationFirstInQueueAsync(availability.ReservationId, cancellationToken);
+            availability = await anywayGateway.CheckAvailabilityAsync(patronId, copy, cancellationToken);
+        }
+
+        if (availability.IsBlocked)
+        {
+            return availability.Refusal;
+        }
+
+        return availability.Outcome switch
+        {
+            CheckOutAvailabilityOutcome.Available => await anywayGateway.CheckOutAsync(patronId, copy, confirmationToken: null, cancellationToken),
+            CheckOutAvailabilityOutcome.ReservedForAnother =>
+                await anywayGateway.CheckOutAsync(patronId, copy, availability.ConfirmationToken, cancellationToken),
+            CheckOutAvailabilityOutcome.SetAsideForAnother => CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved),
+            _ => throw new InvalidOperationException($"The gateway returned the unknown availability {availability.Outcome}."),
         };
     }
 

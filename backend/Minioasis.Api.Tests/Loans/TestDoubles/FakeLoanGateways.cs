@@ -5,17 +5,18 @@ using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
+using Minioasis.Application.Reservations.Models;
 using System.Globalization;
 
 namespace Minioasis.Api.Tests.Loans.TestDoubles;
 
 /// <summary>
-/// The five gateways of the loan capability: the read of the patron, the loan, the list of loans, the read of the
-/// renewals that the patron's type allows, and the read of the patron types' rules for their fine caps (brief 051, rule
-/// 4), answering with what the test sets and recording each call.
+/// The six gateways of the loan capability: the read of the patron, the loan, the loan despite a reservation (brief
+/// 045), the list of loans, the read of the renewals that the patron's type allows, and the read of the patron types'
+/// rules for their fine caps (brief 051, rule 4), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeLoanGateways
-    : IGetPatronGateway, ICheckOutBookGateway, IListPatronLoansGateway, IGetRenewalsAllowedGateway, IListPatronTypeLimitsGateway
+    : IGetPatronGateway, ICheckOutBookGateway, ICheckOutAnywayGateway, IListPatronLoansGateway, IGetRenewalsAllowedGateway, IListPatronTypeLimitsGateway
 {
     private int calls;
 
@@ -32,6 +33,18 @@ internal sealed class FakeLoanGateways
         get; set;
     } = CheckOutBookGatewayResult.CheckedOut(
         Loan(232, "2026-12-09T00:21:46+08:00", "2099-12-23T23:59:00+08:00"));
+
+    /// <summary>The answers to the availability requests of "check out anyway", one after the other.</summary>
+    public Queue<CheckOutAvailabilityGatewayResult> Availabilities { get; } = [];
+
+    /// <summary>The exception that the second write of "check out anyway" throws, if any.</summary>
+    public Exception? AnywayCheckOutFailure
+    {
+        get; set;
+    }
+
+    /// <summary>The calls to the gateway of "check out anyway", in order, as short texts.</summary>
+    public List<string> AnywayCalls { get; } = [];
 
     /// <summary>The patron's loans; <c>null</c> is a patron that Koha does not have.</summary>
     public IReadOnlyList<CurrentLoan>? Loans { get; set; } = [];
@@ -91,6 +104,35 @@ internal sealed class FakeLoanGateways
         Record(patronId);
         LastBarcode = barcode;
         return Task.FromResult(CheckOut);
+    }
+
+    public Task<LoanCopy?> FindCopyAsync(Barcode barcode, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        LastBarcode = barcode;
+        AnywayCalls.Add($"find {barcode.Value}");
+        return Task.FromResult<LoanCopy?>(new LoanCopy(CheckOut.Loan!.ItemId, CheckOut.Loan.BibliographicRecordId, barcode.Value, CheckOut.Loan.Title, CheckOut.Loan.Price));
+    }
+
+    public Task<CheckOutAvailabilityGatewayResult> CheckAvailabilityAsync(PatronId patronId, LoanCopy copy, CancellationToken cancellationToken)
+    {
+        Record(patronId);
+        AnywayCalls.Add($"availability {patronId} {copy.ItemId}");
+        return Task.FromResult(Availabilities.Dequeue());
+    }
+
+    public Task<bool> PutReservationFirstInQueueAsync(ReservationId reservationId, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        AnywayCalls.Add($"put back {reservationId}");
+        return Task.FromResult(true);
+    }
+
+    public Task<CheckOutBookGatewayResult> CheckOutAsync(PatronId patronId, LoanCopy copy, string? confirmationToken, CancellationToken cancellationToken)
+    {
+        Record(patronId);
+        AnywayCalls.Add($"check out {patronId} {copy.ItemId} {confirmationToken ?? "without a token"}");
+        return AnywayCheckOutFailure is null ? Task.FromResult(CheckOut) : Task.FromException<CheckOutBookGatewayResult>(AnywayCheckOutFailure);
     }
 
     public Task<IReadOnlyList<CurrentLoan>?> ListPatronLoansAsync(PatronId patronId, CancellationToken cancellationToken)

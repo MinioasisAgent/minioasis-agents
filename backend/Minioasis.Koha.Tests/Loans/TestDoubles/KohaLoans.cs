@@ -88,18 +88,54 @@ internal static class KohaLoans
         }));
 
     /// <summary>
-    /// A transport that answers <c>listItems</c>, <c>availabilityCheckouts</c>, and <c>addCheckout</c> each with its
-    /// own answer, and fails the test on any other request.
+    /// A transport that answers <c>listItems</c>, <c>availabilityCheckouts</c>, <c>addCheckout</c>, and
+    /// <c>editHold</c> each with its own answer, and fails the test on any other request. By default, <c>editHold</c>
+    /// answers 200 with the reservation.
     /// </summary>
     public static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> CheckingOut(
         Func<HttpResponseMessage>? items = null,
         Func<HttpResponseMessage>? availability = null,
-        Func<HttpResponseMessage>? checkout = null) =>
+        Func<HttpResponseMessage>? checkout = null,
+        Func<HttpResponseMessage>? editHold = null) =>
         (request, _) => Task.FromResult((request.Method.Method, request.RequestUri!.AbsolutePath) switch
         {
             ("GET", "/api/v1/items") => (items ?? (() => Items(Item())))(),
             ("GET", "/api/v1/checkouts/availability") => (availability ?? (() => Availability()))(),
             ("POST", "/api/v1/checkouts") => (checkout ?? (() => Created(Checkout())))(),
+            ("PATCH", var path) when path.StartsWith("/api/v1/holds/", StringComparison.Ordinal) =>
+                (editHold ?? (() => KohaResponses.Json(HttpStatusCode.OK, """{"hold_id":7,"priority":1,"status":null,"item_id":null}""")))(),
             _ => throw new InvalidOperationException($"Unexpected request {request.Method} {request.RequestUri}."),
         });
+
+    /// <summary>
+    /// An availability answer of the test Koha (26.11, 2026-12-22) for a copy reserved for another patron:
+    /// <paramref name="code"/>, <c>RESERVED</c> or <c>RESERVE_WAITING</c>, with that patron's data and the
+    /// reservation's <c>reserve_id</c> among the confirmations, and a confirmation token.
+    /// </summary>
+    public static HttpResponseMessage ReservedAvailability(
+        string code,
+        JsonNode? reserveId = null,
+        JsonObject? blockers = null,
+        string? token = ReservationToken) =>
+        KohaResponses.Json(
+            HttpStatusCode.OK,
+            new JsonObject
+            {
+                ["blockers"] = blockers ?? new JsonObject(),
+                ["confirms"] = new JsonObject
+                {
+                    [code] = 1,
+                    ["resfirstname"] = OtherBorrowerName,
+                    ["ressurname"] = "Reserver",
+                    ["rescardnumber"] = "556677",
+                    ["resborrowernumber"] = 3001,
+                    ["resbranchcode"] = "TEST",
+                    ["reserve_id"] = reserveId ?? JsonValue.Create(7),
+                },
+                ["warnings"] = new JsonObject(),
+                ["confirmation_token"] = token,
+            }.ToJsonString());
+
+    /// <summary>A confirmation token as Koha writes it, with characters that a query must escape.</summary>
+    public const string ReservationToken = "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6IjE6MjMyOlJFU0VSVkVEIn0.a+b/c=";
 }

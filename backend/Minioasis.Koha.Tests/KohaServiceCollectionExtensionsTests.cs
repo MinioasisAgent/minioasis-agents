@@ -110,12 +110,13 @@ public sealed class KohaServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void Resolves_the_three_loan_gateways_to_their_koha_adapters()
+    public void Resolves_the_four_loan_gateways_to_their_koha_adapters()
     {
         using var services = BuildServices();
         using var scope = services.CreateScope();
 
         Assert.IsType<KohaCheckOutBookAdapter>(scope.ServiceProvider.GetRequiredService<ICheckOutBookGateway>());
+        Assert.IsType<KohaCheckOutBookAdapter>(scope.ServiceProvider.GetRequiredService<ICheckOutAnywayGateway>());
         Assert.IsType<KohaListPatronLoansAdapter>(scope.ServiceProvider.GetRequiredService<IListPatronLoansGateway>());
         Assert.IsType<KohaGetRenewalsAllowedAdapter>(scope.ServiceProvider.GetRequiredService<IGetRenewalsAllowedGateway>());
     }

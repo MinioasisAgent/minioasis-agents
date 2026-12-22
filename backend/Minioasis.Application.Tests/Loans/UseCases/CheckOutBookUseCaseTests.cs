@@ -265,11 +265,31 @@ public sealed class CheckOutBookUseCaseTests
         Assert.Equal(0, checkOut.Calls);
     }
 
+    [Fact]
+    public async Task Rule_045_1_without_check_out_anyway_makes_the_loan_of_brief_007_and_never_overrides()
+    {
+        var checkOut = new FakeCheckOutBookGateway(CheckOutBookGatewayResult.Failed(CheckOutBookOutcome.Reserved));
+        var anyway = new FakeCheckOutAnywayGateway();
+
+        var result = await ExecuteAsync(new FakeGetPatronGateway(Patron), checkOut, new CheckOutBookRequest("42", "MO-0001", CheckOutAnyway: false), anyway: anyway);
+
+        Assert.Same(LoanErrorDefinitions.Reserved, result.Error!.Definition);
+        Assert.Equal(1, checkOut.Calls);
+        Assert.Empty(anyway.Calls);
+    }
+
     private static Task<ApplicationResult<LoanResponse>> ExecuteAsync(
         FakeGetPatronGateway patrons,
         FakeCheckOutBookGateway checkOut,
         CheckOutBookRequest request,
-        PatronStanding? standing = null) =>
-        new CheckOutBookUseCase(patrons, standing ?? PatronStandings.Of(), checkOut, LostBookCharges.Of(), new FixedTimeProvider(Now))
+        PatronStanding? standing = null,
+        FakeCheckOutAnywayGateway? anyway = null) =>
+        new CheckOutBookUseCase(
+                patrons,
+                standing ?? PatronStandings.Of(),
+                checkOut,
+                anyway ?? new FakeCheckOutAnywayGateway(),
+                LostBookCharges.Of(),
+                new FixedTimeProvider(Now))
             .ExecuteAsync(request, TestContext.Current.CancellationToken);
 }
