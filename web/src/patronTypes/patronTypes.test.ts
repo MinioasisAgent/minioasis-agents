@@ -177,7 +177,7 @@ describe("the line of a fine cap that is not up to date (brief 051, step 2)", ()
 
 const required = "This field is required.";
 const messages = {
-  bookLimit: "The book limit must be a whole number from 1 to 99.",
+  bookLimit: "The book limit must be a whole number from 0 to 99.",
   enrolmentFee:
     "The enrolment fee must be an amount from 0 to 9999.99, with at most two decimal places.",
   deposit: "The deposit must be a whole amount from 0 to 99999.",
@@ -273,7 +273,7 @@ describe("patronTypeProblems", () => {
 
   // Each range of brief 004, part 3, at its two ends and just beyond them.
   test.each<[keyof typeof messages, string, string, string, string]>([
-    ["bookLimit", "1", "99", "0", "100"],
+    ["bookLimit", "0", "99", "-1", "100"],
     ["loanDays", "1", "365", "0", "366"],
     ["renewals", "0", "99", "-1", "100"],
     ["renewalDays", "1", "365", "0", "366"],
@@ -556,11 +556,57 @@ test.each([
   },
 );
 
+describe("a book limit of 0 (brief 004, decision of 2026-12-22)", () => {
+  const zeroBook: PatronType = {
+    ...threeBook,
+    bookLimit: 0,
+    fineCap: null,
+    fineCapToSet: null,
+    fineStopsAtPrice: true,
+    fineStopsAtPriceToSet: true,
+  };
+
+  test("the Add form accepts 0 and sends it as 0", () => {
+    const values = { ...filledAdd, bookLimit: "0" };
+    expect(patronTypeProblems(addFields, values)).toEqual({});
+    expect(newPatronTypeOf(values).bookLimit).toBe(0);
+  });
+
+  test("the Change form opens with 0, not empty, accepts it, and sends it as 0", () => {
+    const values = limitValuesOf(zeroBook);
+    expect(values.bookLimit).toBe("0");
+    expect(patronTypeProblems(changeFieldsOf(zeroBook), values)).toEqual({});
+    expect(limitsOf(values).bookLimit).toBe(0);
+  });
+
+  test.each(["-1", "100", "1.5"])(
+    "both forms refuse %s with the message of the backend",
+    (text) => {
+      expect(
+        patronTypeProblems(addFields, { ...filledAdd, bookLimit: text })
+          .bookLimit,
+      ).toBe("The book limit must be a whole number from 0 to 99.");
+      expect(
+        patronTypeProblems(limitFields, {
+          ...limitValuesOf(threeBook),
+          bookLimit: text,
+        }).bookLimit,
+      ).toBe("The book limit must be a whole number from 0 to 99.");
+    },
+  );
+
+  test("the table shows 0, and the fine cap column shows None without a yellow line", () => {
+    expect(shownCount(zeroBook.bookLimit)).toBe("0");
+    expect(shownFineCap(zeroBook.fineCap)).toBe("None");
+    expect(fineCapNotice(zeroBook)).toBeUndefined();
+  });
+});
+
 test("the Add form sends a value out of range as it is: the backend judges it", () => {
   const body = newPatronTypeOf({
     ...emptyAddValues(),
     name: "x",
-    bookLimit: "0",
+    bookLimit: "100",
     enrolmentFee: "-0.01",
     loanDays: "400",
     renewals: "-1",
@@ -568,7 +614,7 @@ test("the Add form sends a value out of range as it is: the backend judges it", 
     finePerDay: "1.005",
   });
   expect(body).toMatchObject({
-    bookLimit: 0,
+    bookLimit: 100,
     enrolmentFee: -0.01,
     loanDays: 400,
     renewals: -1,
