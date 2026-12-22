@@ -43,7 +43,7 @@ internal sealed class KohaPatronAccountAdapter(
     /// <summary>Koha's filter of the charges that still owe something (brief 037, rule 5).</summary>
     private const string OwedFilter = """{"amount_outstanding":{">":0}}""";
 
-    /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 037, rule 4).</summary>
+    /// <summary>Koha's filter of the overdue fines whose book has not been returned (brief 051, rule 4).</summary>
     private const string UnreturnedFineFilter = """{"type":"OVERDUE","status":"UNRETURNED"}""";
 
     /// <summary>
@@ -139,7 +139,13 @@ internal sealed class KohaPatronAccountAdapter(
                 .. debits.Entries.Select(debit =>
                 {
                     var item = debit.ItemId is { } id ? items.GetValueOrDefault(id) : null;
-                    return debit with { Title = item?.Title, Barcode = item?.Barcode };
+                    // Brief 052, rule 1: the title's number goes with its name, so a charge without a title links nowhere.
+                    return debit with
+                    {
+                        TitleId = item?.Title is null ? null : item.BibliographicRecordId,
+                        Title = item?.Title,
+                        Barcode = item?.Barcode,
+                    };
                 }),
             ]);
     }
@@ -391,6 +397,7 @@ internal sealed class KohaPatronAccountAdapter(
                 date,
                 Text(debit, "type"),
                 PositiveNumber(debit, "item_id"),
+                TitleId: null,
                 Title: null,
                 Barcode: null,
                 amount,

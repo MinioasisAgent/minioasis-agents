@@ -4,11 +4,14 @@ using Minioasis.Application.Loans.Requests;
 using Minioasis.Application.Loans.Responses;
 using Minioasis.Application.Loans.UseCases;
 using Minioasis.Application.Patrons.Errors;
+using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
+using Minioasis.Application.Shared.Errors;
 using Minioasis.Application.Shared.Results;
 using Minioasis.Application.Tests.Fines.TestDoubles;
 using Minioasis.Application.Tests.Loans.TestDoubles;
 using Minioasis.Application.Tests.Patrons.TestDoubles;
+using Minioasis.Application.Tests.Shared.TestDoubles;
 using System.Globalization;
 using Xunit;
 
@@ -174,7 +177,7 @@ public sealed class ListPatronLoansUseCaseTests
     [InlineData("4.99", true)]
     [InlineData("5.00", true)]
     [InlineData("5.01", false)]
-    public async Task Rule_037_4_a_late_copy_counts_as_lost_when_the_amount_of_its_unreturned_fine_reaches_its_price(string price, bool lost)
+    public async Task Rule_051_4_without_a_fine_cap_a_late_copy_counts_as_lost_when_its_unreturned_fine_reaches_its_price(string price, bool lost)
     {
         var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(5m, 5m, id: 153, checkoutId: 5232)) };
         var gateway = new FakeListPatronLoansGateway(
@@ -190,7 +193,7 @@ public sealed class ListPatronLoansUseCaseTests
     }
 
     [Fact]
-    public async Task Rule_037_4_the_amount_charged_counts_not_the_amount_still_owed_and_only_the_fine_of_that_loan_counts()
+    public async Task Rule_051_4_the_amount_charged_counts_not_the_amount_still_owed_and_only_the_fine_of_that_loan_counts()
     {
         var accounts = new FakePatronAccountGateway
         {
@@ -210,8 +213,9 @@ public sealed class ListPatronLoansUseCaseTests
         Assert.Single(accounts.UnreturnedFinesPatrons);
     }
 
+    /// <summary>Without a fine cap, an overdue loan without a price above 0 has no limit, and no fines are read.</summary>
     [Fact]
-    public async Task Rule_037_4_only_an_overdue_loan_with_a_price_can_count_and_the_fines_are_read_only_for_one()
+    public async Task Rule_051_4_without_a_fine_cap_only_an_overdue_loan_with_a_price_can_count_and_no_fines_are_read()
     {
         var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(9m, 9m, id: 153, checkoutId: 5003)) };
         var gateway = new FakeListPatronLoansGateway(
@@ -224,6 +228,124 @@ public sealed class ListPatronLoansUseCaseTests
         var result = await ExecuteAsync(gateway, "42", accounts: accounts);
 
         Assert.All(result.Value!.Loans, loan => Assert.False(loan.Lost));
+        Assert.Empty(accounts.Calls);
+    }
+
+    /// <summary>
+    /// The limit is the fine cap of the patron's type when there is one, whatever the copy costs, and otherwise the copy's
+    /// price when it is above 0. The loan of item 232 has the number 5232; the patron's type is M3.
+    /// </summary>
+    [Theory]
+    [InlineData("20", "16.67", "16.67", true)]
+    [InlineData("20", "16.67", "16.66", false)]
+    [InlineData("20", "16.67", "17", true)]
+    [InlineData("10", "16.67", "10", false)]
+    [InlineData("10", "16.67", "16.66", false)]
+    [InlineData("10", "16.67", "16.67", true)]
+    [InlineData(null, "5", "5", true)]
+    [InlineData(null, "5", "4.99", false)]
+    [InlineData("0", "5", "5", true)]
+    [InlineData("0", "5", "4.99", false)]
+    [InlineData("5", null, "5", true)]
+    [InlineData("5", null, "4.99", false)]
+    public async Task Rule_051_4_a_late_copy_counts_as_lost_when_its_unreturned_fine_reaches_the_cap_or_without_a_cap_its_price(
+        string? price,
+        string? fineCap,
+        string fine,
+        bool lost)
+    {
+        var accounts = new FakePatronAccountGateway
+        {
+            UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(Amount(fine)!.Value, 0m, id: 153, checkoutId: 5232)),
+        };
+        var rules = RulesWithCap("M3", Amount(fineCap));
+        var gateway = new FakeListPatronLoansGateway(
+            [LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: Amount(price))]);
+
+        var result = await ExecuteAsync(gateway, "42", accounts: accounts, rules: rules);
+
+        var loan = Assert.Single(result.Value!.Loans);
+        Assert.Equal((true, lost), (loan.Overdue, loan.Lost));
+        Assert.Equal(["rules"], rules.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_051_4_only_the_cap_of_the_patrons_own_type_counts()
+    {
+        var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(5m, 5m, id: 153, checkoutId: 5232)) };
+        var rules = new FakePatronTypeKoha
+        {
+            Rules =
+            [
+                new PatronTypeRuleEntry("m3", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: 1m)),
+                new PatronTypeRuleEntry("M5", new StoredPatronTypeLimits(5, 21, 2, 14, 0.5m, 5, 3, FineCap: 1m)),
+            ],
+        };
+        var gateway = new FakeListPatronLoansGateway(
+            [LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: null)]);
+
+        var result = await ExecuteAsync(gateway, "42", accounts: accounts, rules: rules);
+
+        Assert.False(Assert.Single(result.Value!.Loans).Lost);
+        Assert.Empty(accounts.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_051_4_the_rules_are_read_once_and_only_when_a_loan_is_overdue()
+    {
+        var rules = RulesWithCap("M3", 5m);
+        var accounts = new FakePatronAccountGateway();
+        var current = new FakeListPatronLoansGateway(
+            [LoanRecords.Loan(3, "2026-12-08T10:00:00+08:00", "2026-12-22T23:59:00+08:00", price: null)]);
+
+        var result = await ExecuteAsync(current, "42", accounts: accounts, rules: rules);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(rules.Calls);
+        Assert.Empty(accounts.Calls);
+
+        var late = new FakeListPatronLoansGateway(
+        [
+            LoanRecords.Loan(1, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: null),
+            LoanRecords.Loan(2, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 9m),
+        ]);
+        result = await ExecuteAsync(late, "42", accounts: accounts, rules: rules);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["rules"], rules.Calls);
+        Assert.Single(accounts.UnreturnedFinesPatrons);
+    }
+
+    [Fact]
+    public async Task Rule_051_4_a_patron_without_a_type_has_no_cap_and_no_rule_is_read()
+    {
+        var rules = RulesWithCap("M3", 5m);
+        var accounts = new FakePatronAccountGateway { UnreturnedFines = Fines(FakePatronAccountGateway.GrowingFineOf(5m, 5m, id: 153, checkoutId: 5232)) };
+        var gateway = new FakeListPatronLoansGateway(
+            [LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: null)]);
+
+        var result = await ExecuteAsync(
+            gateway,
+            "42",
+            new FakeGetPatronGateway(LoanRecords.Patron(patronTypeId: null)),
+            accounts: accounts,
+            rules: rules);
+
+        Assert.False(Assert.Single(result.Value!.Loans).Lost);
+        Assert.Empty(rules.Calls);
+    }
+
+    [Fact]
+    public async Task Rule_051_4_a_failure_of_the_read_of_the_rules_reaches_the_caller_and_no_fines_are_read()
+    {
+        var rules = RulesWithCap("M3", 5m);
+        rules.RulesFailure = KohaFailure.Unavailable();
+        var accounts = new FakePatronAccountGateway();
+        var gateway = new FakeListPatronLoansGateway(
+            [LoanRecords.Loan(232, "2026-11-15T10:00:00+08:00", "2026-11-29T23:59:00+08:00", price: 5m)]);
+
+        await Assert.ThrowsAsync<KohaFailedException>(() => ExecuteAsync(gateway, "42", accounts: accounts, rules: rules));
+
         Assert.Empty(accounts.Calls);
     }
 
@@ -247,18 +369,27 @@ public sealed class ListPatronLoansUseCaseTests
 
     private static FakeListPatronLoansGateway Listed() => new([]);
 
+    private static decimal? Amount(string? text) => text is null ? null : decimal.Parse(text, CultureInfo.InvariantCulture);
+
+    /// <summary>The rules of one patron type with the fine cap <paramref name="fineCap"/>.</summary>
+    private static FakePatronTypeKoha RulesWithCap(string code, decimal? fineCap) => new()
+    {
+        Rules = [new PatronTypeRuleEntry(code, new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: fineCap))],
+    };
+
     private static Task<ApplicationResult<PatronLoansResponse>> ExecuteAsync(
         FakeListPatronLoansGateway loans,
         string id,
         FakeGetPatronGateway? patrons = null,
         FakeGetRenewalsAllowedGateway? renewals = null,
         FakePatronAccountGateway? accounts = null,
-        LostBookCharge? lostCharge = null) =>
+        LostBookCharge? lostCharge = null,
+        FakePatronTypeKoha? rules = null) =>
         new ListPatronLoansUseCase(
                 patrons ?? new FakeGetPatronGateway(LoanRecords.Patron()),
                 renewals ?? new FakeGetRenewalsAllowedGateway(2),
                 loans,
-                new LostLoanReader(accounts ?? new FakePatronAccountGateway()),
+                new LostLoanReader(accounts ?? new FakePatronAccountGateway(), rules ?? new FakePatronTypeKoha()),
                 lostCharge ?? LostBookCharges.Of(),
                 new FixedTimeProvider(Now))
             .ExecuteAsync(new ListPatronLoansRequest(id), TestContext.Current.CancellationToken);

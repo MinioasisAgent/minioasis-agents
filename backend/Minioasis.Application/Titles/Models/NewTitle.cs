@@ -6,10 +6,10 @@ using System.Diagnostics.CodeAnalysis;
 namespace Minioasis.Application.Titles.Models;
 
 /// <summary>
-/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, and brief 032, rules 1 to 3, that needs
-/// no call to the library system has passed. Whether the material type and the languages exist, and whether the
-/// publisher, the series, and the tags are entries of their lists, is checked afterwards, against the library system
-/// (brief 032, part 3).
+/// The fields of a title to add, after every rule of brief 013, rules 2 to 5, brief 032, rules 1 to 3, brief 048, rule 1,
+/// and brief 050, rule 2, that needs no call to the library system has passed. Whether the material type exists, and
+/// whether the publisher, the series, and the tags are entries of their lists, is checked afterwards, against the
+/// library system (brief 032, part 3).
 /// </summary>
 public sealed class NewTitle
 {
@@ -44,6 +44,12 @@ public sealed class NewTitle
         get; private init;
     }
 
+    /// <summary>The ISSN in its stored form, such as <c>0376-4583</c>, or null when the title has none (brief 048, rule 1).</summary>
+    public string? Issn
+    {
+        get; private init;
+    }
+
     public string? ClassMark
     {
         get; private init;
@@ -71,7 +77,10 @@ public sealed class NewTitle
         get; private init;
     }
 
-    /// <summary>The trimmed language codes, 0 to 10, each once, in the order chosen (brief 032, rule 2).</summary>
+    /// <summary>
+    /// The trimmed language codes, 0 to 10, each once, in the order chosen (brief 032, rule 2): codes of
+    /// <see cref="TitleLanguage.All"/>, or for an edit codes held now (brief 050, rule 2).
+    /// </summary>
     public IReadOnlyList<string> LanguageIds { get; private init; } = [];
 
     /// <summary>
@@ -93,17 +102,20 @@ public sealed class NewTitle
         AddTitleRequest request,
         [NotNullWhen(true)] out NewTitle? title,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error) =>
-        TryCreate(request, keptBinding: null, out title, out error);
+        TryCreate(request, keptBinding: null, keptLanguageIds: [], out title, out error);
 
     /// <summary>
     /// Checks the body as <see cref="TryCreate(AddTitleRequest, out NewTitle?, out ApplicationErrorDefinition?)"/>
     /// does, and also accepts <paramref name="keptBinding"/>, the binding that the record holds now, when it is not in
-    /// the list (brief 014, rule 2). The kept binding is trimmed before the comparison, so that a value from the data
-    /// migration with outer white space can be saved; the trimmed value is written. The binding is the last field checked.
+    /// the list (brief 014, rule 2), and each of <paramref name="keptLanguageIds"/>, the language codes that the record
+    /// holds now, when it is not one of the three languages (brief 050, rule 2). A kept value is trimmed before the
+    /// comparison, so that a value from the data migration with outer white space can be saved; the trimmed value is
+    /// written. The binding is the last field checked.
     /// </summary>
     public static bool TryCreate(
         AddTitleRequest request,
         string? keptBinding,
+        IReadOnlyList<string> keptLanguageIds,
         [NotNullWhen(true)] out NewTitle? title,
         [NotNullWhen(false)] out ApplicationErrorDefinition? error)
     {
@@ -142,6 +154,14 @@ public sealed class NewTitle
             }
         }
 
+        // Brief 048, rule 1: the ISSN is optional and does not depend on noIsbn.
+        string? issn = null;
+        if (TextFields.Optional(request.Issn) is { } typedIssn && !IssnFormat.TryStoredForm(typedIssn, out issn))
+        {
+            error = TitleErrorDefinitions.InvalidIssn;
+            return false;
+        }
+
         var classMark = TextFields.Optional(request.ClassMark);
         if (classMark is not null && !IsClassMark(classMark))
         {
@@ -163,7 +183,10 @@ public sealed class NewTitle
             return false;
         }
 
-        if (!TryDistinct(request.LanguageIds, MaximumLanguages, out var languageIds))
+        if (!TryDistinct(request.LanguageIds, MaximumLanguages, out var languageIds)
+            || languageIds.Any(languageId =>
+                !TitleLanguage.IsKnown(languageId)
+                && !keptLanguageIds.Any(held => string.Equals(languageId, held.Trim(), StringComparison.Ordinal))))
         {
             error = TitleErrorDefinitions.InvalidLanguage;
             return false;
@@ -189,6 +212,7 @@ public sealed class NewTitle
             Title = titleText,
             MaterialTypeId = materialTypeId,
             Isbn = isbn,
+            Issn = issn,
             ClassMark = classMark,
             Author = author,
             PublisherId = publisherId,

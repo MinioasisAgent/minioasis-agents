@@ -217,6 +217,7 @@ test("Edit title shows the title's publisher in the Publisher box, with the mark
     title: "光之書",
     materialType: { id: "BK", name: "Book" },
     isbn: null,
+    issn: null,
     classMark: null,
     author: null,
     publisher: { id: "Linking", name: "Linking", inList: false },

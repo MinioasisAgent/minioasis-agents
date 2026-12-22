@@ -18,6 +18,7 @@ const record: TitleRecord = {
   title: "光之書",
   materialType: { id: "BK", name: "Book" },
   isbn: "9789570812345",
+  issn: "0376-4583",
   classMark: "851.486",
   author: "羅智成",
   publisher: null,
@@ -65,6 +66,7 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
     { label: "Title", value: "光之書" },
     { label: "Material type", value: "Book" },
     { label: "ISBN", value: "9789570812345" },
+    { label: "ISSN", value: "0376-4583" },
     { label: "Class mark", value: "851.486" },
     { label: "Author", value: "羅智成" },
     { label: "Publisher", value: "—" },
@@ -78,7 +80,7 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
     { label: "Checkouts", value: "7" },
     { label: "Last checkout", value: "2026-12-11" },
   ]);
-  expect(titleRows({ ...record, binding: "Leather" })[10]?.value).toBe(
+  expect(titleRows({ ...record, binding: "Leather" })[11]?.value).toBe(
     "Leather",
   );
   expect(
@@ -88,7 +90,7 @@ test("shows the fields with names, and a dash where Koha holds no value", () => 
       lastModified: null,
       lastCheckout: null,
     })
-      .slice(11)
+      .slice(12)
       .map((row) => row.value),
   ).toEqual(["—", "—", "7", "Never"]);
   expect(titleRows(undefined).map((row) => row.label)).toEqual(titleLabels);
@@ -101,11 +103,13 @@ test("a value that is not in its list is marked, and no series, no tags, and no 
     values({
       ...record,
       publisher: { id: "Old Press", name: "Old Press", inList: false },
+      issn: null,
       series: null,
       tags: [],
       languages: [],
     }),
   ).toMatchObject({
+    ISSN: "—",
     Publisher: "Old Press (not in the list)",
     Series: "—",
     Tags: "—",

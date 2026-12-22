@@ -1,13 +1,13 @@
+import type { Failure } from "@/api/failure";
 import { dateTimeText } from "@/lib/dateTime";
 import { formatCount } from "@/lib/paging";
-import { dash, formatCardNumber } from "@/patrons/display";
-import { titlePath } from "@/titles/saveTitle";
+import { dash, patronLink } from "@/patrons/display";
+import { titlePageLink, type LinkCell } from "@/lib/links";
 import type {
   HistoryChoice,
   HistoryEvent,
   HistoryKind,
   HistoryOrder,
-  HistoryPatron,
   HistorySearch,
 } from "./answers";
 
@@ -77,13 +77,18 @@ export function orderChoice(value: string): HistoryOrder {
 
 /**
  * The filters as staff set them: the chosen events, none for every event;
- * the order; and two dates `YYYY-MM-DD` or "" for none.
+ * the order; two dates `YYYY-MM-DD` or "" for none; and the card number,
+ * the title, and the barcode last applied with Enter, each trimmed, or ""
+ * for no filter (brief 049, part 2, step 8, and brief 053, part 2, step 6).
  */
 export interface HistoryFilters {
   events: readonly HistoryChoice[];
   order: HistoryOrder;
   from: string;
   to: string;
+  cardNumber: string;
+  title: string;
+  barcode: string;
 }
 
 export const noFilters: HistoryFilters = {
@@ -91,6 +96,9 @@ export const noFilters: HistoryFilters = {
   order: "newestFirst",
   from: "",
   to: "",
+  cardNumber: "",
+  title: "",
+  barcode: "",
 };
 
 export function sameFilters(a: HistoryFilters, b: HistoryFilters): boolean {
@@ -99,11 +107,23 @@ export function sameFilters(a: HistoryFilters, b: HistoryFilters): boolean {
     a.events.every((event, index) => event === b.events[index]) &&
     a.order === b.order &&
     a.from === b.from &&
-    a.to === b.to
+    a.to === b.to &&
+    a.cardNumber === b.cardNumber &&
+    a.title === b.title &&
+    a.barcode === b.barcode
   );
 }
 
-/** The request for one page of the history with the filters `filters`. No events means every event; an empty date is sent as null. */
+function textOrNull(text: string): string | null {
+  return text === "" ? null : text;
+}
+
+/**
+ * The request for one page of the history with the filters `filters`. No
+ * events means every event; an empty date is sent as null, and so is an
+ * empty card number, title, or barcode, for no filter (brief 049, part 3,
+ * and brief 053, rule 6).
+ */
 export function historySearch(
   filters: HistoryFilters,
   page: number,
@@ -112,23 +132,90 @@ export function historySearch(
   return {
     events: [...filters.events],
     order: filters.order,
-    from: filters.from === "" ? null : filters.from,
-    to: filters.to === "" ? null : filters.to,
+    from: textOrNull(filters.from),
+    to: textOrNull(filters.to),
+    cardNumber: textOrNull(filters.cardNumber),
+    title: textOrNull(filters.title),
+    barcode: textOrNull(filters.barcode),
     page,
     pageSize,
   };
 }
 
+/** The most characters that staff can type in "Title" and "Barcode" (brief 053, part 2, step 1, and part 3). */
+export const titleMaxLength = 100;
+export const barcodeMaxLength = 32;
+
+/** What the fields "Card number", "Title", and "Barcode" hold. */
+export interface HistoryTexts {
+  cardNumber: string;
+  title: string;
+  barcode: string;
+}
+
+/**
+ * What Enter in "Card number", "Title", or "Barcode" does (brief 049, part
+ * 2, steps 7 to 9, and brief 053, part 2, steps 2 and 6, and rule 6):
+ * - `not-digits`: the card number, without the white space around it,
+ *   holds something other than the digits 0 to 9, so nothing is sent and
+ *   the field "Card number" shows `notDigitsMessage`.
+ * - `applied`: the filters with the trimmed text of each of the three
+ *   fields, "" for an empty one, which no longer filters. The page then
+ *   shows page 1. The backend removes the card number's leading zeros.
+ */
+export type TextsEnter =
+  { kind: "not-digits" } | { kind: "applied"; filters: HistoryFilters };
+
+export function enterTexts(
+  filters: HistoryFilters,
+  texts: HistoryTexts,
+): TextsEnter {
+  const cardNumber = texts.cardNumber.trim();
+  if (cardNumber !== "" && !/^[0-9]+$/.test(cardNumber)) {
+    return { kind: "not-digits" };
+  }
+  return {
+    kind: "applied",
+    filters: {
+      ...filters,
+      cardNumber,
+      title: texts.title.trim(),
+      barcode: texts.barcode.trim(),
+    },
+  };
+}
+
+/**
+ * The backend's answers that mean that nothing can match the texts applied
+ * (brief 049, part 2, step 10, and brief 053, part 2, steps 7 and 8, and
+ * rule 7). The table then shows no rows and "Total: 0 events", and the
+ * backend's text shows in red: under "Card number" for `card`, and under
+ * the filters for `copies`.
+ */
+export type NoMatch =
+  { field: "card"; text: string } | { field: "copies"; text: string };
+
+export function noMatch(failure: Failure): NoMatch | undefined {
+  if (failure.kind !== "problem") {
+    return undefined;
+  }
+  const text = failure.detail ?? failure.title;
+  const { status, code } = failure;
+  if (status === 404 && code === "history.patron_not_found") {
+    return { field: "card", text };
+  }
+  if (
+    (status === 404 && code === "history.copy_not_found") ||
+    (status === 400 && code === "history.too_many_copies")
+  ) {
+    return { field: "copies", text };
+  }
+  return undefined;
+}
+
 /** "Total: 1,284 events" above the table (step 2). */
 export function historyTotalLine(total: number): string {
   return `Total: ${formatCount(total)} ${total === 1 ? "event" : "events"}`;
-}
-
-/** A cell that links to a page when the record is known, and shows a dash for a value that is not known. */
-export interface LinkCell {
-  /** The page that the cell opens, or undefined for no link. */
-  link: string | undefined;
-  text: string;
 }
 
 function shown(value: string | null): string {
@@ -143,33 +230,7 @@ function shown(value: string | null): string {
 export function titleCell(
   event: Pick<HistoryEvent, "titleId" | "title">,
 ): LinkCell {
-  return {
-    link: event.titleId === null ? undefined : titlePath(event.titleId),
-    text: shown(event.title),
-  };
-}
-
-/**
- * The column Patron: "{card number} {last name}, {first name}", with the card
- * number shown with at least four digits, which opens the patron's page
- * (step 2). The backend sends the name as "{last name}, {first name}". The
- * home page's tables use it too (brief 043, part 2, steps 4 and 5).
- */
-export function patronCell(patron: HistoryPatron | null): LinkCell {
-  if (patron === null) {
-    return { link: undefined, text: dash };
-  }
-  const card =
-    patron.cardNumber === null || patron.cardNumber === ""
-      ? ""
-      : formatCardNumber(patron.cardNumber);
-  const text = [card, patron.name?.trim() ?? ""]
-    .filter((part) => part !== "")
-    .join(" ");
-  return {
-    link: `/patrons/${encodeURIComponent(patron.id)}`,
-    text: text === "" ? dash : text,
-  };
+  return titlePageLink(event.titleId, shown(event.title));
 }
 
 /** One row of the table, with every value as staff see it (step 2). */
@@ -178,7 +239,8 @@ export interface HistoryRow {
   when: string;
   event: string;
   title: LinkCell;
-  barcode: string;
+  /** The barcode, which opens the page of the copy's title (brief 052, part 2, step 2). */
+  barcode: LinkCell;
   patron: LinkCell;
 }
 
@@ -193,7 +255,7 @@ export function historyRows(events: readonly HistoryEvent[]): HistoryRow[] {
     when: dateTimeText(event.at),
     event: eventWords[event.kind],
     title: titleCell(event),
-    barcode: shown(event.barcode),
-    patron: patronCell(event.patron),
+    barcode: titlePageLink(event.titleId, shown(event.barcode)),
+    patron: patronLink(event.patron),
   }));
 }

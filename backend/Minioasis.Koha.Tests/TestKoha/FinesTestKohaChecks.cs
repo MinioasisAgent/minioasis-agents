@@ -15,16 +15,18 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 022, rules 2, 4, 5, and 8, and of brief 037, rules 2 to 5, against the test Koha (TS-013). They
-/// run the use cases of Application with the Koha integration, as Api does, and skip themselves when the five
-/// MINIOASIS_TEST_KOHA_* variables are absent. They create patrons whose surname starts with CHECK022 in the patron
-/// type <c>FREE</c>, and the charges with <c>POST /patrons/{id}/account/debits</c>; the clean-up returns the books,
-/// pays what is left, and deletes the patrons and the titles. Koha's REST API ignores a due date sent with a checkout,
-/// so no check can make a late loan, and the nightly job itself is not seen here (brief 037, part 4): the check of
-/// brief 037 adds the growing fine of a loan by hand, as the job would, and moves the use cases' clock past the due
-/// date.
+/// The checks of brief 022, rules 2, 4, 5, and 8, of brief 037, rules 2 to 5, of brief 051, rule 4, and of brief 052,
+/// rule 1, against the test Koha (TS-013). They run the use cases of Application with the Koha integration, as Api
+/// does, and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are absent. They create patrons whose
+/// surname starts with CHECK022 in the patron type <c>FREE</c>, and for brief 051 in <c>DEPCHECK</c>, whose rules they
+/// save (<see cref="TestKohaDepositType"/>), and the charges with <c>POST /patrons/{id}/account/debits</c>; the
+/// clean-up returns the books, pays what is left, and deletes the patrons and the titles. Koha's REST API ignores a due
+/// date sent with a checkout, so no check can make a late loan, and the nightly job itself is not seen here (brief 037,
+/// part 4; brief 051, part 3): the check of brief 037 adds the growing fine of a loan by hand, as the job would, and
+/// moves the use cases' clock past the due date.
 /// </summary>
 [Trait("Category", "TestKoha")]
+[Collection(DepositTypeCollection.Name)]
 public sealed class FinesTestKohaChecks
 {
     private const string PatronType = "FREE";
@@ -62,6 +64,10 @@ public sealed class FinesTestKohaChecks
         var book = charges.Value.Charges[2];
         Assert.Equal((Id(itemId), "CHECK022 Fines title"), (book.ItemId, book.Title));
         Assert.False(string.IsNullOrEmpty(book.Barcode));
+
+        // Brief 052, rule 1: the charge names the title of its item; the other two name no item and no title.
+        Assert.Equal(titleId, book.TitleId);
+        Assert.Equal(new string?[] { null, null }, charges.Value.Charges.Take(2).Select(charge => charge.TitleId));
 
         var waived = await WaiveAsync(host, patron, overdue);
         Assert.True(waived.IsSuccess, waived.Error?.Definition.Code);
@@ -115,7 +121,7 @@ public sealed class FinesTestKohaChecks
     }
 
     [Fact]
-    public async Task Brief_037_rules_2_to_5_the_growing_fine_of_a_loan_is_still_on_loan_cannot_be_waived_makes_the_copy_lost_and_is_not_paid()
+    public async Task Brief_037_rules_2_to_5_and_051_rule_4_the_growing_fine_of_a_loan_is_still_on_loan_cannot_be_waived_makes_the_copy_lost_and_is_not_paid()
     {
         Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
         using var host = new TestKohaHost(settings!);
@@ -158,6 +164,40 @@ public sealed class FinesTestKohaChecks
         var title = await host.Create<GetTitleUseCase>(later).ExecuteAsync(new GetTitleRequest(titleId), Cancellation);
         Assert.True(title.IsSuccess, title.Error?.Definition.Code);
         Assert.Equal(["checked_out", "lost"], Assert.Single(title.Value.Copies).Status);
+
+        // Brief 051, rule 4: for a patron of DEPCHECK, whose type holds a fine cap of 16.67 after a save with a book
+        // limit of 3, a copy priced above the cap counts as lost when its fine equals the cap, and not one cent below; a
+        // copy priced below the cap does not count as lost when its fine equals its price, because the cap is the limit.
+        await TestKohaDepositType.EnsureAsync(host, client);
+        var saved = await TestKohaDepositType.SaveLimitsAsync(host);
+        Assert.True(saved.IsSuccess, saved.Error?.Definition.Code);
+        var cappedTitleId = await titles.CreateRecordAsync("""[{"245":{"ind1":"0","ind2":"0","subfields":[{"a":"CHECK051 Capped fine title"}]}}]""");
+        var belowCap = await CreatePricedItemAsync(client, cappedTitleId, 20m);
+        var atCap = await CreatePricedItemAsync(client, cappedTitleId, 20m);
+        var cheap = await CreatePricedItemAsync(client, cappedTitleId, 10m);
+        var depositPatron = await CreatePatronAsync(client, patrons, TestKohaDepositType.Code);
+        returns.CheckedOut(belowCap);
+        returns.CheckedOut(atCap);
+        returns.CheckedOut(cheap);
+        var (belowCapLoan, belowCapDue) = await LendAsync(client, depositPatron, belowCap);
+        var (atCapLoan, atCapDue) = await LendAsync(client, depositPatron, atCap);
+        var (cheapLoan, cheapDue) = await LendAsync(client, depositPatron, cheap);
+        await AddDebitAsync(client, depositPatron, "OVERDUE", 16.66m, belowCap, belowCapLoan);
+        await AddDebitAsync(client, depositPatron, "OVERDUE", 16.67m, atCap, atCapLoan);
+        await AddDebitAsync(client, depositPatron, "OVERDUE", 10m, cheap, cheapLoan);
+        var latestDue = new[] { belowCapDue, atCapDue, cheapDue }.Max();
+        var afterBoth = new LaterTimeProvider(latestDue.AddDays(1) - DateTimeOffset.UtcNow);
+        var cappedLoans = await host.Create<ListPatronLoansUseCase>(afterBoth)
+            .ExecuteAsync(new ListPatronLoansRequest(Id(depositPatron)), Cancellation);
+        Assert.True(cappedLoans.IsSuccess, cappedLoans.Error?.Definition.Code);
+        Assert.Equal(
+            [(Id(belowCap), true, false), (Id(atCap), true, true), (Id(cheap), true, false)],
+            cappedLoans.Value.Loans.OrderBy(loan => int.Parse(loan.ItemId, CultureInfo.InvariantCulture)).Select(loan => (loan.ItemId, loan.Overdue, loan.Lost)));
+        var cappedTitle = await host.Create<GetTitleUseCase>(afterBoth).ExecuteAsync(new GetTitleRequest(cappedTitleId), Cancellation);
+        Assert.True(cappedTitle.IsSuccess, cappedTitle.Error?.Definition.Code);
+        var copies = cappedTitle.Value.Copies.OrderBy(copy => int.Parse(copy.Id, CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal([Id(belowCap), Id(atCap), Id(cheap)], copies.Select(copy => copy.Id));
+        Assert.Equal([["checked_out"], ["checked_out", "lost"], ["checked_out"]], copies.Select(copy => copy.Status));
 
         // Rule 5: the payment takes the ordinary charge only, and the growing fine stays owed.
         var changed = await PayAsync(host, patron, 12.5m);
@@ -233,13 +273,13 @@ public sealed class FinesTestKohaChecks
     private static Task<ApplicationResult<Application.Fines.Responses.FinesRecordedResponse>> WaiveAsync(TestKohaHost host, int patron, int charge) =>
         host.Resolve<WaiveChargeUseCase>().ExecuteAsync(new WaiveChargeRequest(Id(patron), Id(charge)), Cancellation);
 
-    private static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons)
+    private static async Task<int> CreatePatronAsync(HttpClient client, TestKohaPatrons patrons, string category = PatronType)
     {
         var body = new
         {
             firstname = "Fines",
             surname = $"CHECK022{TestKohaPatrons.Unique()}",
-            category_id = PatronType,
+            category_id = category,
             library_id = TestKohaHost.LibraryId,
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "patrons") { Content = JsonContent.Create(body) };

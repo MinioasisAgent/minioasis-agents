@@ -3,7 +3,7 @@
 
 # 042 — Search for terminated patrons
 
-- **Status:** approved
+- **Status:** built
 - **Size:** small. The feature only reads from Koha, with the request that the patrons list already makes, so a mistake cannot change a record.
 - **Changes data in Koha:** no
 - **Related:** brief 025 (the advanced search of the patrons list, which gains one box) and brief 030 (termination, rule 2, and decision 6).

@@ -43,7 +43,7 @@ public sealed class SearchTitlesUseCaseTests
             result.Value.Titles);
         Assert.Equal(["listMaterialTypes", "searchTitles"], koha.Calls);
         var (search, page) = Assert.Single(koha.Searches);
-        Assert.Equal([new TitleSearch.Word("prince", "prince")], search.Words);
+        Assert.Equal([new TitleSearch.Word("prince", "prince", "prince")], search.Words);
         Assert.Equal((1, 20), (page.Number, page.Size));
     }
 
@@ -194,6 +194,18 @@ public sealed class SearchTitlesUseCaseTests
         Assert.True(Assert.Single(koha.Searches).Search.MatchesEveryTitle);
     }
 
+    [Fact]
+    public async Task Rule_050_4_an_advanced_search_with_only_a_language_searches_the_titles_by_that_language()
+    {
+        var koha = new FakeTitleKoha();
+
+        var result = await AdvancedAsync(koha, new TitleAdvancedSearchRequest { LanguageId = "may" });
+
+        Assert.True(result.IsSuccess, result.Error?.Definition.Code);
+        Assert.Empty(koha.Searches);
+        Assert.Equal("may", Assert.Single(koha.AdvancedSearches).Search.LanguageId);
+    }
+
     public static TheoryData<string, string, TitleAdvancedSearchRequest, string> RefusedAdvancedSearches => new()
     {
         { "advanced with a text", "prince", new TitleAdvancedSearchRequest { Title = "Prince" }, "invalid_request" },
@@ -201,6 +213,7 @@ public sealed class SearchTitlesUseCaseTests
         { "a date that is not YYYY-MM-DD", "", new TitleAdvancedSearchRequest { DateAddedFrom = "20261201" }, "invalid_request" },
         { "a text of 101 characters", "", new TitleAdvancedSearchRequest { Publisher = new string('a', 101) }, "titles.invalid_search" },
         { "a tag of 101 characters", "", new TitleAdvancedSearchRequest { Tag = new string('a', 101) }, "titles.invalid_search" },
+        { "a language outside the three", "", new TitleAdvancedSearchRequest { LanguageId = "jpn" }, "titles.invalid_search" },
         { "dates reversed", "", new TitleAdvancedSearchRequest { DateAddedFrom = "2026-12-02", DateAddedTo = "2026-12-01" }, "titles.invalid_date_range" },
     };
 

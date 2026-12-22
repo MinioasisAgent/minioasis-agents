@@ -8,7 +8,7 @@ namespace Minioasis.Application.Patrons.Models;
 /// <summary>
 /// A valid advanced patron search (brief 025, part 3). A patron matches when it meets the condition of every filled
 /// field (rule 1). A search with no field filled is <see cref="IsEmpty"/>, and lists every patron as an empty text does
-/// (rule 3).
+/// (rule 3). Brief 042 adds <see cref="Terminated"/>.
 /// </summary>
 public sealed class PatronAdvancedSearch
 {
@@ -19,7 +19,8 @@ public sealed class PatronAdvancedSearch
         string? patronTypeId,
         PatronGender? gender,
         SearchDateRange dateEnrolled,
-        SearchDateRange expiryDate)
+        SearchDateRange expiryDate,
+        bool terminated)
     {
         CardNumber = cardNumber;
         MatchesNoPatron = matchesNoPatron;
@@ -28,6 +29,7 @@ public sealed class PatronAdvancedSearch
         Gender = gender;
         DateEnrolled = dateEnrolled;
         ExpiryDate = expiryDate;
+        Terminated = terminated;
     }
 
     /// <summary>
@@ -79,7 +81,16 @@ public sealed class PatronAdvancedSearch
         get;
     }
 
-    /// <summary>Whether no field is filled.</summary>
+    /// <summary>
+    /// Whether only terminated patrons match, that is, patrons with the attribute <c>TERMINATED</c> (brief 042, rule 1).
+    /// <c>false</c> adds no condition (decision 2).
+    /// </summary>
+    public bool Terminated
+    {
+        get;
+    }
+
+    /// <summary>Whether no field is filled. <see cref="Terminated"/> alone is a filled search (brief 042, rule 2).</summary>
     public bool IsEmpty =>
         CardNumber is null
         && !MatchesNoPatron
@@ -87,7 +98,8 @@ public sealed class PatronAdvancedSearch
         && PatronTypeId is null
         && Gender is null
         && !DateEnrolled.IsFilled
-        && !ExpiryDate.IsFilled;
+        && !ExpiryDate.IsFilled
+        && !Terminated;
 
     /// <summary>
     /// Validates the fields by the table of brief 025, part 3, and returns the error of the first problem, or
@@ -153,7 +165,8 @@ public sealed class PatronAdvancedSearch
             AdvancedSearchInput.Filled(request.PatronTypeId),
             gender,
             dateEnrolled,
-            expiryDate);
+            expiryDate,
+            request.Terminated == true);
         return null;
     }
 }

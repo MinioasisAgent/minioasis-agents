@@ -12,7 +12,8 @@ namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
 /// Adds a patron type (brief 004, part 3): checks every field, reads Koha's patron categories, refuses a name that a
-/// patron type already has, derives the code, creates the patron category, and sets its circulation rules.
+/// patron type already has, derives the code, creates the patron category, and sets its circulation rules with the fine
+/// cap of brief 051, rule 1, and the price limit of rule 2.
 /// </summary>
 /// <remarks>
 /// The answer holds the values of the request, not of Koha's answers. When the rules fail after the create, the
@@ -63,8 +64,10 @@ public sealed class AddPatronTypeUseCase(
             code = first[..Math.Min(first.Length, MaximumCodeLength - suffix.Length)] + suffix;
         }
 
+        var fineCap = PatronTypeRules.FineCap(patronType.Deposit, patronType.Limits.BookLimit);
+        var fineStopsAtPrice = PatronTypeRules.FineStopsAtPrice(patronType.Deposit);
         await patronCategories.AddPatronCategoryAsync(code, patronType, cancellationToken);
-        await limits.SetPatronTypeLimitsAsync(code, patronType.Limits, cancellationToken);
+        await limits.SetPatronTypeLimitsAsync(code, patronType.Limits, fineCap, fineStopsAtPrice, cancellationToken);
 
         return ApplicationResult<PatronTypeResponse>.Success(new PatronTypeResponse(
             code,
@@ -76,6 +79,10 @@ public sealed class AddPatronTypeUseCase(
             patronType.Limits.Renewals,
             patronType.Limits.RenewalDays,
             patronType.Limits.FinePerDay,
+            fineCap,
+            fineCap,
+            fineStopsAtPrice,
+            fineStopsAtPrice,
             patronType.Limits.ReservationsAllowed,
             patronType.Limits.PickupDays,
             PatronMembership.StartingOn(calendar.Today(), patronType.MembershipMonths)?.ExpiryDate,

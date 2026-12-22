@@ -16,6 +16,7 @@ public sealed class KohaAddTitleAdapterTests
         title: "光之書",
         materialTypeId: "BK",
         isbn: "978-957-08-1234-5",
+        issn: "0376 4583",
         classMark: "851.486",
         author: "羅智成",
         publisherId: "12",
@@ -26,7 +27,7 @@ public sealed class KohaAddTitleAdapterTests
         binding: "paperback");
 
     [Fact]
-    public async Task Rules_013_7_and_032_sends_exactly_the_record_with_every_field_the_languages_in_one_041_and_each_tag_in_its_own_690()
+    public async Task Rules_013_7_032_and_048_2_send_exactly_the_record_with_every_field_the_issn_in_022_the_languages_in_one_041_and_each_tag_in_its_own_690()
     {
         using var host = new KohaTestHost(api: Answer(Created));
 
@@ -39,6 +40,7 @@ public sealed class KohaAddTitleAdapterTests
               "leader": "00000nam a22000007a 4500",
               "fields": [
                 { "020": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "9789570812345" }, { "q": "paperback" } ] } },
+                { "022": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "0376-4583" } ] } },
                 { "041": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "chi" }, { "a": "eng" } ] } },
                 { "084": { "ind1": " ", "ind2": " ", "subfields": [ { "a": "851.486" }, { "2": "ncsclt" } ] } },
                 { "100": { "ind1": "1", "ind2": " ", "subfields": [ { "a": "羅智成" } ] } },

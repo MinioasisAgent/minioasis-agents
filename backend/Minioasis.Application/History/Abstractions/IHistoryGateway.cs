@@ -30,4 +30,22 @@ public interface IHistoryGateway
 
     /// <summary>As <see cref="ReadCopiesAsync"/>, for patrons.</summary>
     Task<IReadOnlyList<HistoryPerson>> ReadPatronsAsync(IReadOnlyCollection<int> numbers, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the number of the patron whose card number equals <paramref name="cardNumber"/>, or <c>null</c> when no
+    /// patron has it (brief 049, part 3, rule 2). <paramref name="cardNumber"/> is ASCII digits without leading zeros.
+    /// </summary>
+    Task<int?> FindPatronAsync(string cardNumber, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the numbers of at most <paramref name="limit"/> copies whose title contains every one of
+    /// <paramref name="titleWords"/> and whose barcode equals <paramref name="barcode"/>, both without regard to letter
+    /// case, in no set order (brief 053, part 3, rule 2). Each word is a part of the title that holds no white space, and
+    /// matches only itself. An empty list of words, or a <c>null</c> barcode, does not limit the copies, but not both.
+    /// </summary>
+    Task<IReadOnlyList<int>> FindCopiesAsync(
+        IReadOnlyList<string> titleWords,
+        string? barcode,
+        int limit,
+        CancellationToken cancellationToken);
 }

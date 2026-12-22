@@ -18,6 +18,7 @@ internal static class CirculationRuleJson
         {
             ["article_request_fee"] = null,
             ["auto_renew"] = null,
+            ["cap_fine_to_replacement_price"] = null,
             ["chargeperiod"] = "1",
             ["context"] = new JsonObject
             {

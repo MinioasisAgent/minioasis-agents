@@ -47,6 +47,7 @@ const charge: Charge = {
   date: "2026-12-11T10:15:00+08:00",
   kind: "overdue",
   itemId: "232",
+  titleId: "233",
   title: "The Little Prince",
   barcode: "MO-0001",
   amount: 2.5,
@@ -246,7 +247,7 @@ describe("the tables (steps 8 and 9)", () => {
         id: "71",
         date: "2026-12-11 10:15",
         charge: "Overdue fine",
-        book: "The Little Prince (MO-0001)",
+        book: { link: "/titles/233", text: "The Little Prince (MO-0001)" },
         title: "The Little Prince",
         amount: "2.50",
         owed: "2.50",
@@ -272,13 +273,27 @@ describe("the tables (steps 8 and 9)", () => {
     expect(row?.owing).toBe(false);
   });
 
-  test("a charge without a book, or whose book was deleted, shows a dash", () => {
+  test("a charge without a book, or whose book was deleted, shows a dash that is no link (brief 052, rule 2)", () => {
     const rows = chargeRows([
-      { ...charge, itemId: null, title: null, barcode: null },
-      { ...charge, title: null, barcode: null },
+      { ...charge, itemId: null, titleId: null, title: null, barcode: null },
+      { ...charge, titleId: null, title: null, barcode: null },
     ]);
 
-    expect(rows.map((row) => row.book)).toEqual([dash, dash]);
+    expect(rows.map((row) => row.book)).toEqual([
+      { link: undefined, text: dash },
+      { link: undefined, text: dash },
+    ]);
+  });
+
+  test("the column Book is one link to the title's page, and plain text without a title id (brief 052, step 6, and rule 2)", () => {
+    expect(chargeRows([charge])[0]?.book).toEqual({
+      link: "/titles/233",
+      text: "The Little Prince (MO-0001)",
+    });
+    expect(chargeRows([{ ...charge, titleId: null }])[0]?.book).toEqual({
+      link: undefined,
+      text: "The Little Prince (MO-0001)",
+    });
   });
 
   test.each([

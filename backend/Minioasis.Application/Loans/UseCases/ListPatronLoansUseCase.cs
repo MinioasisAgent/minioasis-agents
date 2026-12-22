@@ -15,13 +15,14 @@ namespace Minioasis.Application.Loans.UseCases;
 
 /// <summary>
 /// Lists a patron's current loans (brief 007, part 3, rules 7 to 10) with the number of renewals that the patron's type
-/// allows (brief 021, rule 10), whether each copy counts as lost (brief 037, rule 4), and what the patron owes when staff
+/// allows (brief 021, rule 10), whether each copy counts as lost (brief 051, rule 4), and what the patron owes when staff
 /// mark it lost (brief 039, part 3). When any of Koha's reads
 /// fails, nothing is returned in part.
 /// </summary>
 /// <remarks>
 /// The patron is read first, for the patron's type and to answer <c>patrons.not_found</c> (brief 021, rule 10). A
-/// patron without a type has no renewal rule to read, so its number of renewals is <c>null</c>.
+/// patron without a type has no renewal rule to read, so its number of renewals is <c>null</c>, and no fine cap. The
+/// circulation rules are read for the fine cap of the patron's type only when a loan is overdue.
 /// </remarks>
 public sealed class ListPatronLoansUseCase(
     IGetPatronGateway patronGateway,
@@ -59,10 +60,16 @@ public sealed class ListPatronLoansUseCase(
         }
 
         var now = timeProvider.GetUtcNow();
-        var lost = await lostLoans.ReadAsync(
-            patronId,
-            [.. loans.Where(loan => loan.Price > 0 && LoanRules.IsOverdue(loan, now)).Select(loan => (loan.LoanId.Value, loan.Price))],
-            cancellationToken);
+        List<(int, decimal?)> overdue =
+            [.. loans.Where(loan => LoanRules.IsOverdue(loan, now)).Select(loan => (loan.LoanId.Value, loan.Price))];
+        decimal? fineCap = null;
+        if (overdue.Count > 0 && patron.PatronTypeId is { } typeCode
+            && (await lostLoans.ReadFineCapsAsync(cancellationToken)).TryGetValue(typeCode, out var cap))
+        {
+            fineCap = cap;
+        }
+
+        var lost = await lostLoans.ReadAsync(patronId, fineCap, overdue, cancellationToken);
         return ApplicationResult<PatronLoansResponse>.Success(new PatronLoansResponse(
             [.. LoanRules.Ordered(loans).Select(loan => LoanRules.ToResponse(loan, now, lost.Contains(loan.LoanId.Value), lostCharge))],
             renewalsAllowed));

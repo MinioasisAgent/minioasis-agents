@@ -28,10 +28,13 @@ internal static class KohaMarcTitleRecord
     private const string ClassMarkTag = "084";
     private const string TagsTag = "690";
 
-    /// <summary>The data fields of rule 7 and brief 032, part 3, in the order in which they are written.</summary>
+    /// <summary>
+    /// The data fields of rule 7, brief 032, part 3, and brief 048, rule 2, in the order in which they are written.
+    /// </summary>
     private static readonly FieldPlace[] Places =
     [
         new("020", Blank, Blank),
+        new("022", Blank, Blank),
         new("041", Blank, Blank),
         new("084", Blank, Blank),
         new("100", '1', Blank),
@@ -209,6 +212,7 @@ internal static class KohaMarcTitleRecord
         {
             Isbn = Value("020", 'a'),
             Binding = Value("020", 'q'),
+            Issn = Value("022", 'a'),
             LanguageIds =
             [
                 .. found.FirstOrDefault(field => field.Tag == LanguagesTag).Subfields?
@@ -276,6 +280,7 @@ internal static class KohaMarcTitleRecord
     private static Dictionary<string, (char Code, string? Value)[]> Subfields(NewTitle title) => new()
     {
         ["020"] = [('a', title.Isbn), ('q', title.Binding)],
+        ["022"] = [('a', title.Issn)],
         [LanguagesTag] = [.. title.LanguageIds.Select(languageId => ('a', (string?)languageId))],
         [ClassMarkTag] = [('a', title.ClassMark), ('2', title.ClassMark is null ? null : ClassificationSource)],
         ["100"] = [('a', title.Author)],

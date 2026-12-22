@@ -9,12 +9,11 @@ using System.Collections.Concurrent;
 namespace Minioasis.Api.Tests.Titles.TestDoubles;
 
 /// <summary>
-/// The six gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateways that
+/// The five gateways of the title capability that briefs 010 and 013 read or write, and the catalogue list gateways that
 /// read entries by number and search a list (brief 032), answering with what the test sets and recording each call.
 /// </summary>
 internal sealed class FakeTitleGateways :
     IListMaterialTypesGateway,
-    IListLanguagesGateway,
     IAddTitleGateway,
     ISearchTitlesGateway,
     IGetTitleGateway,
@@ -28,11 +27,6 @@ internal sealed class FakeTitleGateways :
     {
         get; set;
     } = [new("MAG", "Magazine"), new("BK", "Book")];
-
-    public IReadOnlyList<CatalogueValue> Languages
-    {
-        get; set;
-    } = [new("eng", "English"), new("chi", "Chinese")];
 
     public TitleId AddedTitleId { get; set; } = Title(42);
 
@@ -88,12 +82,6 @@ internal sealed class FakeTitleGateways :
     {
         calls.Enqueue("listMaterialTypes");
         return Task.FromResult(MaterialTypes);
-    }
-
-    public Task<IReadOnlyList<CatalogueValue>> ListLanguagesAsync(CancellationToken cancellationToken)
-    {
-        calls.Enqueue("listLanguages");
-        return Task.FromResult(Languages);
     }
 
     public Task<TitleId> AddTitleAsync(NewTitle title, CancellationToken cancellationToken)

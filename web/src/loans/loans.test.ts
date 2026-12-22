@@ -151,8 +151,8 @@ describe("Books on loan", () => {
         key: "232",
         titleId: "233",
         number: 1,
-        title: "The Little Prince",
-        barcode: "MO-0001",
+        title: { link: "/titles/233", text: "The Little Prince" },
+        barcode: { link: "/titles/233", text: "MO-0001" },
         checkoutDate: "2026-12-09 10:15",
         dueDate: "2026-12-23",
         renewals: "1 of 2",
@@ -163,8 +163,9 @@ describe("Books on loan", () => {
         key: "7",
         titleId: null,
         number: 2,
-        title: "Animal Farm",
-        barcode: "MO-0002",
+        // Without a title id, the title and the barcode are plain text (brief 052, rule 2).
+        title: { link: undefined, text: "Animal Farm" },
+        barcode: { link: undefined, text: "MO-0002" },
         checkoutDate: "2026-11-01 23:30",
         dueDate: "2026-11-15",
         renewals: "0 of 2",
@@ -174,12 +175,12 @@ describe("Books on loan", () => {
     ]);
   });
 
-  test("shows a dash for a title or barcode that Koha does not hold", () => {
+  test("shows a dash for a title or barcode that Koha does not hold, and a dash is never a link (brief 052, rule 2)", () => {
     expect(
       loanRows([{ ...loan, title: null, barcode: "" }], 2)[0],
     ).toMatchObject({
-      title: dash,
-      barcode: dash,
+      title: { link: undefined, text: dash },
+      barcode: { link: undefined, text: dash },
     });
   });
 

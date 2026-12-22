@@ -25,6 +25,7 @@ const record: TitleRecord = {
   title: "光之書",
   materialType: { id: "MAP", name: "MAP" },
   isbn: "9789570812345",
+  issn: "0376-4583",
   classMark: "851.486",
   author: "羅智成",
   publisher: null,
@@ -138,6 +139,8 @@ test("the edit form holds the title's values, selects a value that is not in its
   expect(html).toContain('aria-label="Remove classic (not in the list)"');
   // The title has an ISBN, so the tick box is not ticked.
   expect(html).toMatch(/<input\b[^>]*value="9789570812345"/);
+  // The ISSN is filled in from the title (brief 048, part 2, step 1).
+  expect(html).toMatch(/<input\b[^>]*value="0376-4583"/);
   expect(html).not.toMatch(/<input\b[^>]*type="checkbox"[^>]*checked/);
   expect(button(html, "Save changes")).toMatch(/type="submit"/);
   expect(html).toMatch(/<a\b[^>]*href="\/titles\/42"[^>]*>Cancel<\/a>/);

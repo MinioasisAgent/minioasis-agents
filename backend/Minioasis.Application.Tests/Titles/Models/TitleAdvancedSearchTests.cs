@@ -18,9 +18,11 @@ public sealed class TitleAdvancedSearchTests
             Title = " little  Prince ",
             Author = "Saint",
             Isbn = "978-0 15601",
+            Issn = "0376-458x",
             Publisher = "Harcourt",
             Series = " Little  Poets ",
             Tag = "拼音",
+            LanguageId = " may ",
             MaterialTypeId = " BK ",
             DateAddedFrom = "2026-12-01",
             DateAddedTo = "2026-12-31",
@@ -35,6 +37,7 @@ public sealed class TitleAdvancedSearchTests
                 (TitleTextField.Title, "little|Prince"),
                 (TitleTextField.Author, "Saint"),
                 (TitleTextField.Isbn, "9780|15601"),
+                (TitleTextField.Issn, "0376-458X"),
                 (TitleTextField.CopyBarcode, "000123"),
                 (TitleTextField.CopyShelfMark, "823|SAI"),
             ],
@@ -48,6 +51,7 @@ public sealed class TitleAdvancedSearchTests
             ],
             search.ListTexts.Select(text => (text.Field, string.Join('|', text.Words))));
         Assert.Empty(search.ListEntries);
+        Assert.Equal("may", search.LanguageId);
         Assert.Equal("BK", search.MaterialTypeId);
         Assert.Equal(new SearchDateRange(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), search.DateAdded);
         Assert.Equal(CopyStatusFilter.CheckedOut, search.CopyStatus);
@@ -76,6 +80,7 @@ public sealed class TitleAdvancedSearchTests
     [InlineData(nameof(TitleAdvancedSearchRequest.Title), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Author), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Isbn), false)]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Issn), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Publisher), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Series), false)]
     [InlineData(nameof(TitleAdvancedSearchRequest.Tag), false)]
@@ -93,9 +98,19 @@ public sealed class TitleAdvancedSearchTests
     }
 
     [Fact]
+    public void Rule_048_5_the_issn_box_writes_each_whole_issn_in_the_stored_form_and_keeps_any_other_word_as_typed()
+    {
+        var search = Create(new TitleAdvancedSearchRequest { Issn = " 03764583 0376-4583 0376458x 0376 4583- 037-64583-1 " });
+
+        Assert.Equal(
+            ["0376-4583", "0376-4583", "0376-458X", "0376", "4583-", "037-64583-1"],
+            Assert.Single(search.Texts).Words);
+    }
+
+    [Fact]
     public void A_missing_value_null_and_a_text_empty_after_trimming_are_not_filled()
     {
-        var search = Create(new TitleAdvancedSearchRequest { Title = " ", Isbn = null, Series = " ", Tag = "", MaterialTypeId = "", CopyStatus = " ", DateAddedTo = "" });
+        var search = Create(new TitleAdvancedSearchRequest { Title = " ", Isbn = null, Series = " ", Tag = "", LanguageId = "  ", MaterialTypeId = "", CopyStatus = " ", DateAddedTo = "" });
 
         Assert.True(search.IsEmpty);
         Assert.False(search.HasCopyConditions);
@@ -119,6 +134,7 @@ public sealed class TitleAdvancedSearchTests
     [Theory]
     [InlineData(nameof(TitleAdvancedSearchRequest.Title))]
     [InlineData(nameof(TitleAdvancedSearchRequest.Isbn))]
+    [InlineData(nameof(TitleAdvancedSearchRequest.Issn))]
     [InlineData(nameof(TitleAdvancedSearchRequest.CopySource))]
     [InlineData(nameof(TitleAdvancedSearchRequest.Series))]
     [InlineData(nameof(TitleAdvancedSearchRequest.Tag))]
@@ -132,6 +148,39 @@ public sealed class TitleAdvancedSearchTests
 
         Assert.Null(TitleAdvancedSearch.TryCreate(longest, out _));
         Assert.Same(TitleErrorDefinitions.InvalidSearch, TitleAdvancedSearch.TryCreate(tooLong, out _));
+    }
+
+    [Theory]
+    [InlineData("chi")]
+    [InlineData("eng")]
+    [InlineData("may")]
+    public void Rule_050_4_each_of_the_three_languages_alone_is_a_filled_search(string languageId)
+    {
+        var search = Create(new TitleAdvancedSearchRequest { LanguageId = languageId });
+
+        Assert.Equal(languageId, search.LanguageId);
+        Assert.False(search.IsEmpty);
+        Assert.False(search.HasCopyConditions);
+    }
+
+    [Theory]
+    [InlineData("jpn")]
+    [InlineData("MAY")]
+    [InlineData("Malay")]
+    public void Rule_050_4_refuses_a_language_that_is_not_exactly_one_of_the_three_as_an_invalid_search(string languageId)
+    {
+        Assert.Same(
+            TitleErrorDefinitions.InvalidSearch,
+            TitleAdvancedSearch.TryCreate(new TitleAdvancedSearchRequest { LanguageId = languageId }, out var search));
+        Assert.Null(search);
+    }
+
+    [Fact]
+    public void Brief_032_the_entries_found_keep_the_language()
+    {
+        var search = Create(new TitleAdvancedSearchRequest { Tag = "拼音", LanguageId = "chi" });
+
+        Assert.Equal("chi", search.WithListEntries([new TitleListCondition(TitleListField.Tag, [40])]).LanguageId);
     }
 
     [Fact]

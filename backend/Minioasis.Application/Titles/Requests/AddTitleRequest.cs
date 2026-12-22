@@ -27,6 +27,11 @@ public sealed record AddTitleRequest
         get; init;
     }
 
+    public string? Issn
+    {
+        get; init;
+    }
+
     public string? ClassMark
     {
         get; init;

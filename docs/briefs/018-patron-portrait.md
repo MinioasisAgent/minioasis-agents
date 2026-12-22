@@ -1,5 +1,5 @@
 - **Access:** Level 1
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-21
 
 # 018 — A patron's portrait
 
@@ -14,7 +14,7 @@ Staff can give a patron an optional portrait when they add the patron, and add, 
 
 ## 2. What staff do and see
 
-1. **Add patron** (brief 003) shows, beside its fields, a 120 × 160 pixel box with "No portrait", the button "Upload portrait", and the word "Optional". The button opens the browser's file dialog for JPEG, PNG, and WebP files.
+1. **Add patron** (brief 003) shows, beside its fields, a 120 × 160 pixel box with "No portrait" and the button "Upload portrait". The button opens the browser's file dialog for JPEG, PNG, and WebP files.
 2. **The browser prepares the photo,** as brief 012, part 2, step 3, says for a cover, with three differences. It cuts the photo to the shape 3:4 (width to height) around its centre. The standard image is at most 480 × 640 pixels, at quality 85, with a target of 50 KB. The thumbnail is at most 120 × 160 pixels, at quality 70, with a target of 5 KB. The maximum is twice the target. A photo smaller than 480 × 640 is cut to 3:4 at its own size and never enlarged. The texts for a photo that is too detailed or cannot be read are those of brief 012, with "photo" unchanged.
 3. Once prepared, the box shows the portrait, and the buttons become "Replace portrait" and "Remove". "Remove" only clears the choice, because nothing is stored yet.
 4. **"Add patron"** saves the patron as brief 003 says. When Koha has saved the patron, the browser uploads the portrait. The patron is never sent twice.
