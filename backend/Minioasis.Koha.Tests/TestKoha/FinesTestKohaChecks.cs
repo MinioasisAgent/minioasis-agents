@@ -166,30 +166,38 @@ public sealed class FinesTestKohaChecks
         Assert.Equal(["checked_out", "lost"], Assert.Single(title.Value.Copies).Status);
 
         // Brief 051, rule 4: for a patron of DEPCHECK, whose type holds a fine cap of 16.67 after a save with a book
-        // limit of 3, a copy priced above the cap counts as lost when its fine equals the cap, and not one cent below.
+        // limit of 3, a copy priced above the cap counts as lost when its fine equals the cap, and not one cent below; a
+        // copy priced below the cap does not count as lost when its fine equals its price, because the cap is the limit.
         await TestKohaDepositType.EnsureAsync(host, client);
         var saved = await TestKohaDepositType.SaveLimitsAsync(host);
         Assert.True(saved.IsSuccess, saved.Error?.Definition.Code);
         var cappedTitleId = await titles.CreateRecordAsync("""[{"245":{"ind1":"0","ind2":"0","subfields":[{"a":"CHECK051 Capped fine title"}]}}]""");
         var belowCap = await CreatePricedItemAsync(client, cappedTitleId, 20m);
         var atCap = await CreatePricedItemAsync(client, cappedTitleId, 20m);
+        var cheap = await CreatePricedItemAsync(client, cappedTitleId, 10m);
         var depositPatron = await CreatePatronAsync(client, patrons, TestKohaDepositType.Code);
         returns.CheckedOut(belowCap);
         returns.CheckedOut(atCap);
+        returns.CheckedOut(cheap);
         var (belowCapLoan, belowCapDue) = await LendAsync(client, depositPatron, belowCap);
         var (atCapLoan, atCapDue) = await LendAsync(client, depositPatron, atCap);
+        var (cheapLoan, cheapDue) = await LendAsync(client, depositPatron, cheap);
         await AddDebitAsync(client, depositPatron, "OVERDUE", 16.66m, belowCap, belowCapLoan);
         await AddDebitAsync(client, depositPatron, "OVERDUE", 16.67m, atCap, atCapLoan);
-        var afterBoth = new LaterTimeProvider((belowCapDue > atCapDue ? belowCapDue : atCapDue).AddDays(1) - DateTimeOffset.UtcNow);
+        await AddDebitAsync(client, depositPatron, "OVERDUE", 10m, cheap, cheapLoan);
+        var latestDue = new[] { belowCapDue, atCapDue, cheapDue }.Max();
+        var afterBoth = new LaterTimeProvider(latestDue.AddDays(1) - DateTimeOffset.UtcNow);
         var cappedLoans = await host.Create<ListPatronLoansUseCase>(afterBoth)
             .ExecuteAsync(new ListPatronLoansRequest(Id(depositPatron)), Cancellation);
         Assert.True(cappedLoans.IsSuccess, cappedLoans.Error?.Definition.Code);
         Assert.Equal(
-            [(Id(belowCap), true, false), (Id(atCap), true, true)],
+            [(Id(belowCap), true, false), (Id(atCap), true, true), (Id(cheap), true, false)],
             cappedLoans.Value.Loans.OrderBy(loan => int.Parse(loan.ItemId, CultureInfo.InvariantCulture)).Select(loan => (loan.ItemId, loan.Overdue, loan.Lost)));
         var cappedTitle = await host.Create<GetTitleUseCase>(afterBoth).ExecuteAsync(new GetTitleRequest(cappedTitleId), Cancellation);
         Assert.True(cappedTitle.IsSuccess, cappedTitle.Error?.Definition.Code);
-        Assert.Equal([["checked_out"], ["checked_out", "lost"]], cappedTitle.Value.Copies.Select(copy => copy.Status));
+        var copies = cappedTitle.Value.Copies.OrderBy(copy => int.Parse(copy.Id, CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal([Id(belowCap), Id(atCap), Id(cheap)], copies.Select(copy => copy.Id));
+        Assert.Equal([["checked_out"], ["checked_out", "lost"], ["checked_out"]], copies.Select(copy => copy.Status));
 
         // Rule 5: the payment takes the ordinary charge only, and the growing fine stays owed.
         var changed = await PayAsync(host, patron, 12.5m);
