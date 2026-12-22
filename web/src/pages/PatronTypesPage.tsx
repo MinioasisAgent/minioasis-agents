@@ -236,8 +236,8 @@ export function PatronTypesTable({
 
 /**
  * The cell of the column "Fine cap per book": the cap that Koha holds, and below it, in
- * yellow, what a save would set when that differs (brief 051, part 2, steps 1
- * and 2).
+ * yellow, what a save would set when the cap or the price limit differs
+ * (brief 051, part 2, steps 1 and 2).
  */
 function FineCapCell({ type }: { type: PatronType }) {
   const notice = fineCapNotice(type);
