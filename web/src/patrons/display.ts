@@ -1,3 +1,4 @@
+import type { LinkCell } from "@/lib/links";
 import type { EnrolmentFeePayment, PatronRecord } from "./answers";
 
 /**
@@ -11,6 +12,57 @@ export const dash = "—";
 /** A card number with at least four digits: `123` is `0123`. A card number that is not digits only is unchanged. */
 export function formatCardNumber(cardNumber: string): string {
   return /^[0-9]+$/.test(cardNumber) ? cardNumber.padStart(4, "0") : cardNumber;
+}
+
+/** What `patronText` needs of a patron: the name and the card number, as the backend sends them. */
+export interface NamedPatron {
+  /** "{first name} {last name}", or the part that Koha holds. */
+  name: string | null;
+  cardNumber: string | null;
+}
+
+/**
+ * The one way a return, the history, and the home page's cards write a
+ * patron (brief 049, part 2, step 1): "{name} ({card number})", such as
+ * "Mei Ling Tan (0123)", with the card number shown with at least four
+ * digits. Without a card number, only the name; without a name, only the
+ * card number; and without a patron, or without either, a dash.
+ */
+export function patronText(patron: NamedPatron | null): string {
+  if (patron === null) {
+    return dash;
+  }
+  const name = patron.name?.trim() ?? "";
+  const card =
+    patron.cardNumber === null || patron.cardNumber === ""
+      ? ""
+      : formatCardNumber(patron.cardNumber);
+  if (name === "" && card === "") {
+    return dash;
+  }
+  if (card === "") {
+    return name;
+  }
+  return name === "" ? card : `${name} (${card})`;
+}
+
+/**
+ * A patron written as `patronText` says, which opens the patron's page,
+ * `/patrons/{id}`. A dash is not a link (brief 049, rule 5).
+ */
+export function patronLink(
+  patron: (NamedPatron & { id: string }) | null,
+): LinkCell {
+  const text = patronText(patron);
+  return {
+    link: patron === null || text === dash ? undefined : patronPath(patron.id),
+    text,
+  };
+}
+
+/** The page of the patron `id`. */
+export function patronPath(id: string): string {
+  return `/patrons/${encodeURIComponent(id)}`;
 }
 
 /** An enrolment fee with two decimal places and no currency sign. */

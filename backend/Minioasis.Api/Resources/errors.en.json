@@ -318,6 +318,22 @@
     "title": "Invalid dates",
     "detail": "The \"from\" date must not be after the \"to\" date."
   },
+  "history.invalid_card_number": {
+    "title": "Invalid card number",
+    "detail": "Type the card number in digits only."
+  },
+  "history.patron_not_found": {
+    "title": "Patron not found",
+    "detail": "No patron has this card number."
+  },
+  "history.copy_not_found": {
+    "title": "Copy not found",
+    "detail": "No copy matches this title and barcode."
+  },
+  "history.too_many_copies": {
+    "title": "Too many copies",
+    "detail": "More than 50 copies match. Type more words of the title."
+  },
   "not_found": {
     "title": "Not found",
     "detail": "The requested resource does not exist."
@@ -365,6 +381,10 @@
   "titles.invalid_isbn": {
     "title": "Invalid ISBN",
     "detail": "The ISBN must have 13 digits, or 10 characters of which the last may be X."
+  },
+  "titles.invalid_issn": {
+    "title": "Invalid ISSN",
+    "detail": "Type the ISSN as 8 digits, such as 0376-4583. The last may be X."
   },
   "titles.invalid_class_mark": {
     "title": "Invalid class mark",

@@ -13,15 +13,28 @@ using System.Globalization;
 namespace Minioasis.Application.History.UseCases;
 
 /// <summary>
-/// Lists one page of the history in the chosen order (<c>searchHistory</c>, brief 034, part 3, and brief 035, part 3).
-/// The page of the log is read
-/// first; then, for that page's events only, the copies, the titles, and the patrons that they name, with one read
-/// each. When a read fails, nothing is returned in part.
+/// Lists one page of the history in the chosen order (<c>searchHistory</c>, brief 034, part 3, brief 035, part 3, brief
+/// 049, part 3, and brief 053, part 3). When a card number is given, its patron is found first. When a title or a barcode
+/// filters, the matching copies are found next. The page of the log is read next; then, for that page's events only, the
+/// copies, the titles, and the patrons that they name, with one read each. When a read fails, nothing is returned in
+/// part.
 /// </summary>
 public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalendar calendar) : IUseCase<SearchHistoryRequest, HistoryPageResponse>
 {
     /// <summary>The most values that <c>events</c> may hold (brief 035, part 3).</summary>
     private const int MaximumEvents = 8;
+
+    /// <summary>The most characters that <c>cardNumber</c> may hold (brief 049, part 3).</summary>
+    private const int MaximumCardNumberLength = 20;
+
+    /// <summary>The most characters that <c>title</c> may hold (brief 053, part 3).</summary>
+    private const int MaximumTitleLength = 100;
+
+    /// <summary>The most characters that <c>barcode</c> may hold (brief 053, part 3).</summary>
+    private const int MaximumBarcodeLength = 32;
+
+    /// <summary>The most copies whose events are read (brief 053, rule 4).</summary>
+    private const int MaximumCopies = 50;
 
     /// <summary>The values of <c>events</c> in the contract, and the events that each chooses (brief 034, step 4).</summary>
     private static readonly Dictionary<string, HistoryEventFilter> Filters = new(StringComparer.Ordinal)
@@ -52,6 +65,9 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
             || request.Page is not { } pageNumber
             || request.PageSize is not { } pageSize
             || request.Events.Count > MaximumEvents
+            || request.CardNumber is { Length: > MaximumCardNumberLength }
+            || request.Title is { Length: > MaximumTitleLength }
+            || request.Barcode is { Length: > MaximumBarcodeLength }
             || request.Events.Any(text => text is null || !Filters.ContainsKey(text))
             || !Orders.TryGetValue(request.Order, out var order)
             || !TryReadDate(request.From, out var from)
@@ -70,6 +86,45 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
             return Failure(HistoryErrorDefinitions.InvalidDateRange);
         }
 
+        // Brief 049, rule 1: a card number without the white space around it must be ASCII digits, and not empty.
+        var cardNumber = request.CardNumber?.Trim();
+        if (cardNumber is not null && (cardNumber.Length == 0 || !cardNumber.All(char.IsAsciiDigit)))
+        {
+            return Failure(HistoryErrorDefinitions.InvalidCardNumber);
+        }
+
+        // Brief 049, rule 2: the card number without its leading zeros, as the Patrons list matches it (brief 006, rule
+        // 2.1). Only zeros leave no card number, which no patron has.
+        int? patronNumber = null;
+        if (cardNumber is not null)
+        {
+            var withoutZeros = cardNumber.TrimStart('0');
+            patronNumber = withoutZeros.Length == 0 ? null : await gateway.FindPatronAsync(withoutZeros, cancellationToken);
+            if (patronNumber is null)
+            {
+                return Failure(HistoryErrorDefinitions.PatronNotFound);
+            }
+        }
+
+        // Brief 053, rules 1 to 4: the words of the title, split at white space, and the barcode without the white space
+        // around it. Without either, no copy is read. One more copy than the limit is asked for, to tell "too many".
+        string[] titleWords = request.Title?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var barcode = request.Barcode?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
+        IReadOnlyList<int>? copyNumbers = null;
+        if (titleWords.Length > 0 || barcode is not null)
+        {
+            copyNumbers = await gateway.FindCopiesAsync(titleWords, barcode, MaximumCopies + 1, cancellationToken);
+            if (copyNumbers.Count == 0)
+            {
+                return Failure(HistoryErrorDefinitions.CopyNotFound);
+            }
+
+            if (copyNumbers.Count > MaximumCopies)
+            {
+                return Failure(HistoryErrorDefinitions.TooManyCopies);
+            }
+        }
+
         // The chosen events are each taken once (rule 1), in the order of HistoryEventFilter; none chooses every event.
         IReadOnlyList<HistoryEventFilter> events = [.. request.Events.Select(text => Filters[text!]).Distinct().Order()];
 
@@ -78,7 +133,7 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         // that can be written.
         DateTimeOffset? since = from is { } first && first > DateOnly.MinValue ? calendar.StartOf(first) : null;
         DateTimeOffset? before = to is { } last && last < DateOnly.MaxValue ? calendar.StartOf(last.AddDays(1)) : null;
-        var log = await gateway.ReadLogAsync(new HistoryQuery(events, order, since, before), page, cancellationToken);
+        var log = await gateway.ReadLogAsync(new HistoryQuery(events, order, since, before, patronNumber, copyNumbers), page, cancellationToken);
         var entries = log.Entries;
         var copies = await ReadAsync(
             entries.Where(entry => entry.Kind != HistoryEventKind.CopyRemoved).Select(entry => entry.CopyNumber),
@@ -152,10 +207,10 @@ public sealed class SearchHistoryUseCase(IHistoryGateway gateway, LibraryCalenda
         var title = TitleNumberOf(entry, copies) is { } titleNumber ? titles.GetValueOrDefault(titleNumber) : null;
         var patron = entry.PatronNumber is { } patronNumber ? patrons.GetValueOrDefault(patronNumber) : null;
 
-        // "{last name}, {first name}", or the one of them that the library system holds, or null when it holds neither
-        // (brief 034, step 2). A part that holds only white space is not held.
-        var parts = new[] { patron?.LastName, patron?.FirstName }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
-        var name = parts.Count == 0 ? null : string.Join(", ", parts);
+        // "{first name} {last name}", or the one of them that the library system holds, or null when it holds neither
+        // (brief 049, rule 4). A part that holds only white space is not held.
+        var parts = new[] { patron?.FirstName, patron?.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
+        var name = parts.Count == 0 ? null : string.Join(' ', parts);
         return new HistoryEventResponse(
             entry.At,
             entry.Kind,

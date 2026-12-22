@@ -21,7 +21,7 @@ public sealed class ListPatronTypesUseCaseTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            [new PatronTypeResponse("M3", "3-book patron", 0m, null, null, null, null, null, null, null, null, null), new PatronTypeResponse("M5", "5-book patron", 30.5m, null, null, null, null, null, null, null, null, null)],
+            [new PatronTypeResponse("M3", "3-book patron", 0m, null, null, null, null, null, null, null, null, false, true, null, null, null), new PatronTypeResponse("M5", "5-book patron", 30.5m, null, null, null, null, null, null, null, null, false, true, null, null, null)],
             result.Value);
     }
 
@@ -81,7 +81,7 @@ public sealed class ListPatronTypesUseCaseTests
 
         var result = await ExecuteAsync(gateway);
 
-        Assert.Equal([new PatronTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null, null, null, null), new PatronTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null, null, null, null)], result.Value);
+        Assert.Equal([new PatronTypeResponse("ZED", "Alpha", 0m, null, null, null, null, null, null, null, null, false, true, null, null, null), new PatronTypeResponse("BETA", "BETA", 0m, null, null, null, null, null, null, null, null, false, true, null, null, null)], result.Value);
     }
 
     [Theory]
@@ -122,8 +122,8 @@ public sealed class ListPatronTypesUseCaseTests
         Assert.True(result.IsSuccess);
         Assert.Equal(
             [
-                new PatronTypeResponse("FREE", "Free patron", 0m, null, null, null, null, null, null, null, null, null),
-                new PatronTypeResponse("GOLD", "Gold", 30m, 12, 3, 21, 2, 14, 0.5m, 5, 3, new DateOnly(2027, 12, 11)),
+                new PatronTypeResponse("FREE", "Free patron", 0m, null, null, null, null, null, null, null, null, false, true, null, null, null),
+                new PatronTypeResponse("GOLD", "Gold", 30m, 12, 3, 21, 2, 14, 0.5m, null, null, false, true, 5, 3, new DateOnly(2027, 12, 11)),
             ],
             result.Value);
         Assert.Equal(["categories", "rules"], koha.Calls);
@@ -140,8 +140,62 @@ public sealed class ListPatronTypesUseCaseTests
 
         var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([new PatronTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null, null, 4, null)], result.Value);
+        Assert.Equal([new PatronTypeResponse("GOLD", "Gold", 0m, null, 3, null, 2, null, null, null, null, false, true, null, 4, null)], result.Value);
     }
+
+    /// <summary>
+    /// Brief 051, rule 3: <c>fineCap</c> and <c>fineStopsAtPrice</c> are what Koha holds; <c>fineCapToSet</c> is rule 1
+    /// with the deposit and the book limit that Koha holds, null without a deposit above 0 or without a book limit; and
+    /// <c>fineStopsAtPriceToSet</c> is true only when the deposit is not above 0.
+    /// </summary>
+    [Theory]
+    [InlineData(50, 3, "20", "16.67", true, false)]
+    [InlineData(50, 3, null, "16.67", false, false)]
+    [InlineData(60, 3, "20", "20", false, false)]
+    [InlineData(10, 3, null, "3.34", true, false)]
+    [InlineData(1, 3, null, "0.34", false, false)]
+    [InlineData(0, 3, "20", null, false, true)]
+    [InlineData(0, 3, null, null, true, true)]
+    [InlineData(null, 3, null, null, false, true)]
+    [InlineData(50, null, "20", null, false, false)]
+    public async Task Rule_051_3_gives_the_cap_and_the_price_limit_that_koha_holds_and_that_a_save_would_set(
+        int? deposit,
+        int? bookLimit,
+        string? held,
+        string? toSet,
+        bool heldStopsAtPrice,
+        bool stopsAtPriceToSet)
+    {
+        var koha = new FakePatronTypeKoha(new PatronCategory("GOLD", "Gold", 0m, IsStaff: false, Deposit: deposit))
+        {
+            Rules = [new PatronTypeRuleEntry("GOLD", new StoredPatronTypeLimits(bookLimit, 21, 2, 14, 0.5m, 5, 3, FineCap: Amount(held), FineStopsAtPrice: heldStopsAtPrice))],
+        };
+
+        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
+
+        var type = Assert.Single(result.Value!);
+        Assert.Equal((Amount(held), Amount(toSet)), (type.FineCap, type.FineCapToSet));
+        Assert.Equal((heldStopsAtPrice, stopsAtPriceToSet), (type.FineStopsAtPrice, type.FineStopsAtPriceToSet));
+    }
+
+    [Theory]
+    [InlineData(50, false)]
+    [InlineData(0, true)]
+    public async Task Rule_051_3_a_type_without_rules_of_its_own_has_no_cap_and_no_price_limit_and_still_has_those_to_set(
+        int deposit,
+        bool stopsAtPriceToSet)
+    {
+        var koha = new FakePatronTypeKoha(new PatronCategory("GOLD", "Gold", 0m, IsStaff: false, Deposit: deposit));
+
+        var result = await new ListPatronTypesUseCase(koha, koha, LibraryCalendars.On()).ExecuteAsync(TestContext.Current.CancellationToken);
+
+        var type = Assert.Single(result.Value!);
+        Assert.Equal(((decimal?)null, (decimal?)null), (type.FineCap, type.FineCapToSet));
+        Assert.Equal((false, stopsAtPriceToSet), (type.FineStopsAtPrice, type.FineStopsAtPriceToSet));
+    }
+
+    private static decimal? Amount(string? text) =>
+        text is null ? null : decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 
     private static Task<Minioasis.Application.Shared.Results.ApplicationResult<IReadOnlyList<PatronTypeResponse>>> ExecuteAsync(
         FakeListPatronCategoriesGateway gateway) =>

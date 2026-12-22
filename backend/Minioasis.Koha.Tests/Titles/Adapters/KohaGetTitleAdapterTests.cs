@@ -114,13 +114,16 @@ public sealed class KohaGetTitleAdapterTests
     }
 
     [Fact]
-    public async Task Rule_013_8_takes_the_first_occurrence_and_reads_no_other_place()
+    public async Task Rule_013_8_and_048_4_take_the_first_occurrence_as_the_record_holds_it_and_read_no_other_place()
     {
         const string fields = """
             [
               {"001":"42"},
               {"020":{"ind1":" ","ind2":" ","subfields":[{"z":"9780000000000"},{"q":"hardcover"}]}},
               {"020":{"ind1":" ","ind2":" ","subfields":[{"a":"9789570812345"},{"q":"paperback"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"l":"1111-1111"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"0376458x"},{"a":"2222-2222"}]}},
+              {"022":{"ind1":" ","ind2":" ","subfields":[{"a":"3333-3333"}]}},
               {"100":{"ind1":"0","ind2":" ","subfields":[{"a":"First author"},{"a":"Second name"}]}},
               {"100":{"ind1":"1","ind2":" ","subfields":[{"a":"Second author"}]}},
               {"245":{"ind1":"1","ind2":"0","subfields":[{"b":"Subtitle only"}]}},
@@ -136,7 +139,7 @@ public sealed class KohaGetTitleAdapterTests
         var result = await GetAsync(host);
 
         AssertTitle(
-            new StoredTitle { Isbn = "9789570812345", Binding = "hardcover", Author = "First author", MaterialTypeId = "BK" },
+            new StoredTitle { Isbn = "9789570812345", Issn = "0376458x", Binding = "hardcover", Author = "First author", MaterialTypeId = "BK" },
             result!.Title);
     }
 

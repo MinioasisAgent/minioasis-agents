@@ -90,7 +90,6 @@ export function PortraitField({
           {choice.message}
         </p>
       )}
-      <p className="text-small text-muted-foreground">Optional</p>
     </div>
   );
 }

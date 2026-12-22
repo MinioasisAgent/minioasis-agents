@@ -10,10 +10,12 @@ using System.Globalization;
 namespace Minioasis.Api.Tests.Loans.TestDoubles;
 
 /// <summary>
-/// The four gateways of the loan capability: the read of the patron, the loan, the list of loans, and the read of the
-/// renewals that the patron's type allows, answering with what the test sets and recording each call.
+/// The five gateways of the loan capability: the read of the patron, the loan, the list of loans, the read of the
+/// renewals that the patron's type allows, and the read of the patron types' rules for their fine caps (brief 051, rule
+/// 4), answering with what the test sets and recording each call.
 /// </summary>
-internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway, IListPatronLoansGateway, IGetRenewalsAllowedGateway
+internal sealed class FakeLoanGateways
+    : IGetPatronGateway, ICheckOutBookGateway, IListPatronLoansGateway, IGetRenewalsAllowedGateway, IListPatronTypeLimitsGateway
 {
     private int calls;
 
@@ -36,6 +38,9 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
 
     /// <summary>The renewals that the patron's type allows; <c>null</c> is a type without a rule.</summary>
     public int? RenewalsAllowed { get; set; } = 2;
+
+    /// <summary>The rules of the patron types, for their fine caps.</summary>
+    public IReadOnlyList<PatronTypeRuleEntry> Rules { get; set; } = [];
 
     public string? LastPatronTypeCode
     {
@@ -99,6 +104,12 @@ internal sealed class FakeLoanGateways : IGetPatronGateway, ICheckOutBookGateway
         Interlocked.Increment(ref calls);
         LastPatronTypeCode = patronTypeCode;
         return Task.FromResult(RenewalsAllowed);
+    }
+
+    public Task<IReadOnlyList<PatronTypeRuleEntry>> ListPatronTypeLimitsAsync(CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref calls);
+        return Task.FromResult(Rules);
     }
 
     private void Record(PatronId patronId)

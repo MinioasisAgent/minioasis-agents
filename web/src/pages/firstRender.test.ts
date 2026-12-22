@@ -134,6 +134,10 @@ const adult: PatronType = {
   renewals: 2,
   renewalDays: 14,
   finePerDay: 0.2,
+  fineCap: null,
+  fineCapToSet: null,
+  fineStopsAtPrice: true,
+  fineStopsAtPriceToSet: true,
   reservationsAllowed: 5,
   pickupDays: 3,
   newMembershipEnd: "2027-12-11",
@@ -173,6 +177,66 @@ test("the Membership column shows 1 month, 1 year, or Not usable (brief 028, ste
   expect(rows[0]).toContain(">1 year</td>");
   expect(rows[1]).toContain(">1 month</td>");
   expect(rows[2]).toContain(">Not usable</td>");
+});
+
+/** A type whose fine cap in Koha is up to date (brief 051). */
+const capped: PatronType = {
+  ...adult,
+  id: "CAPPED",
+  name: "Capped",
+  deposit: 60,
+  bookLimit: 3,
+  fineCap: 20,
+  fineCapToSet: 20,
+  fineStopsAtPrice: false,
+  fineStopsAtPriceToSet: false,
+};
+
+test("the Fine cap per book column follows Fine per day, and marks in yellow a cap or a price limit that is not up to date (brief 051, steps 1 and 2)", () => {
+  const html = renderToStaticMarkup(
+    createElement(PatronTypesTable, {
+      types: [
+        capped,
+        { ...capped, id: "OLD", name: "Old", fineCap: null },
+        { ...capped, id: "LOWER", name: "Lower", fineCap: 25 },
+        { ...adult, fineCap: 20 },
+        adult,
+        { ...capped, id: "PRICE", name: "Price", fineStopsAtPrice: true },
+        { ...adult, id: "NOPRICE", name: "No price", fineStopsAtPrice: false },
+        {
+          ...capped,
+          id: "BOTH",
+          name: "Both",
+          fineCap: 25,
+          fineStopsAtPrice: true,
+        },
+      ],
+      onChange: () => undefined,
+    }),
+  );
+
+  const headings = [...html.matchAll(/<th\b[^>]*>([^<]*)</g)].map(
+    (match) => match[1],
+  );
+  expect(headings.indexOf("Fine cap per book")).toBe(
+    headings.indexOf("Fine per day") + 1,
+  );
+  const cells = html
+    .split("<tr")
+    .slice(2)
+    .map((row) => [...row.matchAll(/<td\b[^>]*>(.*?)<\/td>/g)][8]?.[1]);
+  const line = (text: string) =>
+    `<div class="truncate text-small text-warning">${text}</div>`;
+  expect(cells).toEqual([
+    '<div class="truncate">20.00</div>',
+    `<div class="truncate">None</div>${line("Change and save to set 20.00")}`,
+    `<div class="truncate">25.00</div>${line("Change and save to set 20.00")}`,
+    `<div class="truncate">20.00</div>${line("Change and save to remove")}`,
+    '<div class="truncate">None</div>',
+    `<div class="truncate">20.00</div>${line("Change and save to stop fines at the cap")}`,
+    `<div class="truncate">None</div>${line("Change and save to stop fines at the book&#x27;s price")}`,
+    `<div class="truncate">25.00</div>${line("Change and save to set 20.00")}`,
+  ]);
 });
 
 test("the Change button of each row is never disabled, also while the list loads again", () => {
@@ -415,6 +479,42 @@ test("the Change patron type form opens with Save disabled, because nothing has 
   expect(html).not.toMatch(/\sdata-changed=/);
 });
 
+test("the Change patron type form of a type whose fine cap or price limit is not up to date opens with Save enabled, although nothing has changed (brief 051, step 2)", () => {
+  for (const type of [
+    { ...capped, fineCap: null },
+    { ...adult, fineCap: 20 },
+    { ...capped, fineStopsAtPrice: true },
+    { ...adult, fineStopsAtPrice: false },
+  ]) {
+    const html = inDialog(
+      createElement(ChangePatronTypeForm, { type, ...handlers(false) }),
+    );
+
+    expectNothingDisabled(html);
+    expect(html).not.toContain(noChangesReason);
+    expect(html).not.toMatch(/\sdata-changed=/);
+  }
+});
+
+test("the Change patron type form of a type whose fine cap and price limit are up to date keeps Save disabled until a field changes", () => {
+  const html = inDialog(
+    createElement(ChangePatronTypeForm, { type: capped, ...handlers(false) }),
+  );
+
+  expectOnlySaveDisabled(html, "Save", noChangesReason);
+});
+
+test("the note on the fine cap is below the Add and the Change patron type forms (brief 051, step 3)", () => {
+  const note =
+    "The fine of each book stops at the deposit divided by the book limit.";
+  for (const html of [
+    inDialog(createElement(AddPatronTypeForm, handlers(false))),
+    changeForm(false),
+  ]) {
+    expect(html.indexOf(note)).toBeGreaterThan(html.indexOf("</form>"));
+  }
+});
+
 test("Change patron type shows a fine per day that is set with the values that cannot be changed, and its notes (brief 028, step 4)", () => {
   const html = changeForm(false);
 
@@ -428,7 +528,7 @@ test("Change patron type shows a fine per day that is set with the values that c
     ["Membership", "1 year"],
     ["Fine per day", "0.20"],
   ]);
-  expect(html).toContain("These values cannot be changed here.");
+  expect(html).not.toContain("cannot be changed here");
   expect(html).not.toMatch(/<label\b[^>]*>Fine per day/);
   expect(html).toContain(
     "A change to the loan days or the renewal days applies to loans and renewals that are made after it. Loans that exist keep their due date.</p>",
@@ -448,7 +548,6 @@ test("Change patron type of a type whose fine per day is Not set has the field, 
   );
   expect(fine).toMatch(/value=""/);
   expect(fine).toMatch(/aria-required="true"/);
-  expect(html).toContain("These values cannot be changed here.");
 });
 
 test("the empty Add patron type form is not read-only, shows no message, and its Add button is disabled", () => {

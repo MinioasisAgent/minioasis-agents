@@ -19,13 +19,21 @@ export interface BoxChoice {
 
 /**
  * One box of the form (brief 025, part 2, step 6), named by the field of the
- * API's request that it fills. A pair of dates is a "from" box and a "to"
- * box under one label. A checkbox holds `ticked` when it is ticked and is
- * empty, so not filled, when it is not (brief 042, part 2, step 3).
+ * API's request that it fills. A list box first offers its empty choice,
+ * which leaves it not filled and is named `emptyName`, or "—". A pair of
+ * dates is a "from" box and a "to" box under one label. A checkbox holds
+ * `ticked` when it is ticked and is empty, so not filled, when it is not
+ * (brief 042, part 2, step 3).
  */
 export type AdvancedBox =
   | { kind: "text"; box: string; label: string }
-  | { kind: "list"; box: string; label: string; choices: readonly BoxChoice[] }
+  | {
+      kind: "list";
+      box: string;
+      label: string;
+      choices: readonly BoxChoice[];
+      emptyName?: string;
+    }
   | { kind: "dates"; from: string; to: string; label: string }
   | { kind: "check"; box: string; label: string };
 
@@ -38,7 +46,8 @@ export const ticked = "true";
  * every box; "Simple search" closes the form. `refusal` is the backend's
  * refusal of the last search, shown below the form as the simple field shows
  * it. `listsFailure` is a failure to load the lists of the list boxes, whose
- * "Try again" loads them again; meanwhile those boxes offer only "—".
+ * "Try again" loads them again; meanwhile those boxes offer only their
+ * empty choice.
  * `beside` follows the buttons, such as the total and the order of the list.
  */
 export function AdvancedSearchForm({
@@ -113,7 +122,9 @@ export function AdvancedSearchForm({
                       onBoxChange(box.box, event.target.value);
                     }}
                   >
-                    <NativeSelectOption value="">{dash}</NativeSelectOption>
+                    <NativeSelectOption value="">
+                      {box.emptyName ?? dash}
+                    </NativeSelectOption>
                     {box.choices.map((choice) => (
                       <NativeSelectOption key={choice.id} value={choice.id}>
                         {choice.name}

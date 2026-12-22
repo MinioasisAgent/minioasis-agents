@@ -81,14 +81,24 @@ internal sealed class TestKohaTitles(HttpClient client) : IAsyncDisposable
     /// fills it with the title's tags only when <c>690 $a</c> is mapped to <c>biblioitems.collectiontitle</c> (brief 032,
     /// decision 4).
     /// </summary>
-    public async Task<string?> CollectionTitleAsync(string titleId)
+    public Task<string?> CollectionTitleAsync(string titleId) => ColumnAsync(titleId, "collection_title");
+
+    /// <summary>
+    /// The <c>collection_volume</c> that Koha's <c>getBiblio</c> gives the title, read without the application. Koha
+    /// fills it with the title's language codes only when <c>041 $a</c> is mapped to
+    /// <c>biblioitems.collectionvolume</c> (brief 050, decision 3).
+    /// </summary>
+    public Task<string?> CollectionVolumeAsync(string titleId) => ColumnAsync(titleId, "collection_volume");
+
+    /// <summary>A text column of the title that Koha's <c>getBiblio</c> gives, or <c>null</c> when it is not a string.</summary>
+    private async Task<string?> ColumnAsync(string titleId, string column)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"biblios/{titleId}");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         using var response = await client.SendAsync(request, CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var biblio = await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken.None);
-        return biblio.TryGetProperty("collection_title", out var value) && value.ValueKind == JsonValueKind.String
+        return biblio.TryGetProperty(column, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
     }

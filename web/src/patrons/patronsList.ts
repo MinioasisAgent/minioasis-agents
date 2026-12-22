@@ -8,7 +8,8 @@ import {
 } from "@/lib/searchList";
 import { searchesForSomething } from "@/lib/searchQuery";
 import type { PatronSearchResult, PatronState, PatronSummary } from "./answers";
-import { dash, formatGender } from "./display";
+import { dash, formatCardNumber, formatGender, patronPath } from "./display";
+import { linkCell, type LinkCell } from "@/lib/links";
 
 /**
  * What the patrons list, `/patrons`, shows (brief 016, part 2). This is
@@ -50,8 +51,11 @@ export function orderLine(search: Search): string {
 /** One row of the table, with every value as staff see it (step 4). */
 export interface PatronRow {
   id: string;
-  /** Last name, first name, and Chinese name; the link to the patron's page. */
-  name: string;
+  /**
+   * "{last name}, {first name} {Chinese name} ({card number})", which opens
+   * the patron's page (brief 052, part 2, step 5).
+   */
+  name: LinkCell;
   /** Gender, a middle dot, and the IC. */
   genderAndIc: string;
   mobile: string;
@@ -75,10 +79,16 @@ export function patronRow(patron: PatronSummary): PatronRow {
   const lastAndFirst = [patron.lastName, patron.firstName]
     .filter(held)
     .join(", ");
-  const name = [lastAndFirst, patron.chineseName].filter(held).join(" ");
+  const names = [lastAndFirst, patron.chineseName].filter(held).join(" ");
+  // Without a card number, no brackets; without a name, the card number alone.
+  const card = held(patron.cardNumber)
+    ? formatCardNumber(patron.cardNumber)
+    : "";
+  const name =
+    names !== "" && card !== "" ? `${names} (${card})` : names || card;
   return {
     id: patron.id,
-    name: name === "" ? dash : name,
+    name: linkCell(patronPath(patron.id), name === "" ? dash : name),
     genderAndIc: `${formatGender(patron.gender)} · ${shown(patron.ic)}`,
     mobile: shown(patron.mobile),
     patronType: shown(patron.patronTypeName),

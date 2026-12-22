@@ -14,7 +14,9 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { searchHistory } from "@/history/historyApi";
 import {
   allEventsText,
+  barcodeMaxLength,
   chosenEvents,
+  enterTexts,
   eventChoices,
   historyRows,
   historySearch,
@@ -22,12 +24,15 @@ import {
   noEventsMessage,
   noEventMatchText,
   noFilters,
+  noMatch,
   orderChoice,
   orderChoices,
   sameFilters,
+  titleMaxLength,
   type HistoryFilters,
 } from "@/history/history";
 import type { HistoryPage as HistoryAnswer } from "@/history/answers";
+import { notDigitsMessage } from "@/home/findPatron";
 import { isRefusal, shownData } from "@/lib/load";
 import { rowNumber } from "@/lib/paging";
 import { typingDelayMs } from "@/lib/searchList";
@@ -51,27 +56,80 @@ const historyColumns: TableColumn[] = [
 ];
 
 /**
- * The page "History", `/history` (brief 034, part 2, steps 1 to 5, and brief
- * 035, part 4): one page of what happened in the library, in the chosen
- * order, sized to the window (FE-008), with the filters "Event", "Order",
- * "From", and "To".
+ * What the field "Card number" shows under it, in red (brief 049, part 2,
+ * steps 9 and 10): the frontend's message for text that is not digits, or
+ * the backend's text when no patron has the card number.
+ */
+type CardMessage =
+  | { kind: "none" }
+  | { kind: "not-digits" }
+  | { kind: "no-patron"; text: string };
+
+/**
+ * The page "History", `/history` (brief 034, part 2, steps 1 to 5, brief
+ * 035, part 4, brief 049, part 2, steps 4 and 6 to 11, and brief 053, part
+ * 2): one page of what happened in the library, in the chosen order, sized
+ * to the window (FE-008), with the filters "Event", "Order", "From", "To",
+ * "Card number", "Title", and "Barcode".
  */
 export function HistoryPage() {
   // What the filters show, and what the table was last asked for. A change of
   // "Event" or "Order" applies at once; a change of a date applies once staff
-  // stop typing, so that a date that is only half typed is not sent.
+  // stop typing, so that a date that is only half typed is not sent. The card
+  // number, the title, and the barcode apply together, only with Enter, so
+  // `filters` holds the texts last applied, and `cardText`, `titleText`, and
+  // `barcodeText` what the fields show. The texts go only in the request
+  // body, never in the address.
   const [filters, setFilters] = useState<HistoryFilters>(noFilters);
   const [applied, setApplied] = useState<HistoryFilters>(noFilters);
+  const [cardText, setCardText] = useState("");
+  const [titleText, setTitleText] = useState("");
+  const [barcodeText, setBarcodeText] = useState("");
+  const [cardMessage, setCardMessage] = useState<CardMessage>({
+    kind: "none",
+  });
+  // The backend's text when no copy, or too many copies, match the title
+  // and the barcode (brief 053, steps 7 and 8).
+  const [copyMessage, setCopyMessage] = useState<string>();
+  // Whether the last answer said that nothing can match the texts applied:
+  // no patron has the card number, or no copy or too many copies match. It
+  // stays while the next search runs, so that the table and the total do
+  // not flicker when staff change another filter (brief 049, step 10, and
+  // brief 053, steps 7 and 8).
+  const [noRows, setNoRows] = useState(false);
+  // Whether staff changed "Card number", or "Title" or "Barcode", since they
+  // last pressed Enter.
+  const cardEdited = useRef(false);
+  const copyEdited = useRef(false);
   const [pageSize, setPageSize] = useState<number>();
   const listArea = useRef<HTMLDivElement>(null);
   const load = useCallback(
-    (page: number, size: number, signal: AbortSignal) =>
-      searchHistory(historySearch(applied, page, size), signal),
+    async (page: number, size: number, signal: AbortSignal) => {
+      const outcome = await searchHistory(
+        historySearch(applied, page, size),
+        signal,
+      );
+      if (signal.aborted) {
+        return outcome;
+      }
+      const found = outcome.ok ? undefined : noMatch(outcome.failure);
+      setNoRows(found !== undefined);
+      // The backend's text shows while the fields still hold the texts that
+      // were applied (FE-002).
+      if (found?.field === "card" && !cardEdited.current) {
+        setCardMessage({ kind: "no-patron", text: found.text });
+      }
+      if (found?.field === "copies" && !copyEdited.current) {
+        setCopyMessage(found.text);
+      }
+      return outcome;
+    },
     [applied],
   );
   const { state: list, setPage, reload } = usePagedLoad(load, pageSize);
   const formId = useId();
   const refusalId = `${formId}-refusal`;
+  const copyMessageId = `${formId}-copy-message`;
 
   // The page size fits the window; a changed size starts again at page 1 (FE-008).
   useWindowPageSize(listArea, rowHeight, (size) => {
@@ -102,16 +160,58 @@ export function HistoryPage() {
     };
   }, [filters, applied]);
 
+  // Enter in "Card number", "Title", or "Barcode" applies the three texts
+  // and shows page 1, or shows the message for a card number that is not
+  // digits and sends nothing (brief 049, steps 7 to 9, and brief 053, step 2).
+  function applyTexts() {
+    const entered = enterTexts(filters, {
+      cardNumber: cardText,
+      title: titleText,
+      barcode: barcodeText,
+    });
+    if (entered.kind === "not-digits") {
+      setCardMessage({ kind: "not-digits" });
+      return;
+    }
+    cardEdited.current = false;
+    copyEdited.current = false;
+    setCardMessage({ kind: "none" });
+    setCopyMessage(undefined);
+    change(entered.filters);
+  }
+
+  // The messages of brief 053, steps 7 and 8, go as soon as staff change
+  // "Title" or "Barcode".
+  function changeCopyText() {
+    copyEdited.current = true;
+    setCopyMessage(undefined);
+  }
+
   const shown = shownData(list);
+  // "Too many copies" is a 400 too, but it shows as brief 053, step 8, says.
   const refusal =
-    list.state === "failed" && isRefusal(list.failure)
+    list.state === "failed" &&
+    isRefusal(list.failure) &&
+    noMatch(list.failure) === undefined
       ? list.failure
       : undefined;
+  let cardMessageText: string | undefined;
+  if (cardMessage.kind === "not-digits") {
+    cardMessageText = notDigitsMessage;
+  } else if (cardMessage.kind === "no-patron") {
+    cardMessageText = cardMessage.text;
+  }
 
   let content;
   if (refusal !== undefined) {
     // The refusal shows under the filters, and the table shows nothing.
     content = undefined;
+  } else if (noRows && shown === undefined) {
+    // Nothing can match the texts applied: the table shows no rows (brief
+    // 049, step 10, and brief 053, steps 7 and 8).
+    content = (
+      <HistoryTable shown={undefined} busy={list.state === "loading"} />
+    );
   } else if (list.state === "failed") {
     content = <LoadFailure failure={list.failure} onTryAgain={reload} />;
   } else if (shown === undefined) {
@@ -135,9 +235,9 @@ export function HistoryPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline gap-4">
         <h1 className="text-page-title">History</h1>
-        {shown !== undefined && (
+        {(shown !== undefined || noRows) && (
           <p className="text-body font-medium tabular-nums">
-            {historyTotalLine(shown.total)}
+            {historyTotalLine(shown?.total ?? 0)}
           </p>
         )}
       </div>
@@ -147,7 +247,7 @@ export function HistoryPage() {
         aria-label="Filter the history"
         className="flex flex-col gap-1.5"
       >
-        <div className="flex flex-wrap items-end gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-event`}>Event</Label>
             <ChoicesBox
@@ -208,7 +308,52 @@ export function HistoryPage() {
               }}
             />
           </div>
+          <TextFilter
+            id={`${formId}-card`}
+            label="Card number"
+            className="w-40"
+            value={cardText}
+            message={cardMessageText}
+            onChange={(text) => {
+              setCardText(text);
+              cardEdited.current = true;
+              // The messages of brief 049, steps 9 and 10, go as soon as staff change the text.
+              setCardMessage({ kind: "none" });
+            }}
+            onEnter={applyTexts}
+          />
+          <TextFilter
+            id={`${formId}-title`}
+            label="Title"
+            className="w-64"
+            value={titleText}
+            maxLength={titleMaxLength}
+            describedBy={copyMessage === undefined ? undefined : copyMessageId}
+            onChange={(text) => {
+              setTitleText(text);
+              changeCopyText();
+            }}
+            onEnter={applyTexts}
+          />
+          <TextFilter
+            id={`${formId}-barcode`}
+            label="Barcode"
+            className="w-40"
+            value={barcodeText}
+            maxLength={barcodeMaxLength}
+            describedBy={copyMessage === undefined ? undefined : copyMessageId}
+            onChange={(text) => {
+              setBarcodeText(text);
+              changeCopyText();
+            }}
+            onEnter={applyTexts}
+          />
         </div>
+        {copyMessage !== undefined && (
+          <p id={copyMessageId} className="text-small text-destructive">
+            {copyMessage}
+          </p>
+        )}
         {refusal !== undefined && (
           <p id={refusalId} className="text-small text-destructive">
             <span className="font-medium">{refusal.title}</span>
@@ -218,6 +363,65 @@ export function HistoryPage() {
       </div>
 
       <div ref={listArea}>{content}</div>
+    </div>
+  );
+}
+
+/**
+ * A text field of the filters that applies with Enter, with `message` in red
+ * under it. A field whose message is shown elsewhere names it in
+ * `describedBy`.
+ */
+function TextFilter({
+  id,
+  label,
+  className,
+  value,
+  maxLength,
+  message,
+  describedBy,
+  onChange,
+  onEnter,
+}: {
+  id: string;
+  label: string;
+  className: string;
+  value: string;
+  maxLength?: number;
+  message?: string | undefined;
+  describedBy?: string | undefined;
+  onChange: (text: string) => void;
+  onEnter: () => void;
+}) {
+  const messageId = `${id}-message`;
+  const invalidBy = message === undefined ? describedBy : messageId;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type="text"
+        className={className}
+        autoComplete="off"
+        maxLength={maxLength}
+        value={value}
+        aria-invalid={invalidBy !== undefined || undefined}
+        aria-describedby={invalidBy}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onEnter();
+          }
+        }}
+      />
+      {message !== undefined && (
+        <p id={messageId} className="text-small text-destructive">
+          {message}
+        </p>
+      )}
     </div>
   );
 }
@@ -247,7 +451,9 @@ function HistoryTable({
               <TableCell>
                 <LinkedText cell={row.title} />
               </TableCell>
-              <TableCell>{row.barcode}</TableCell>
+              <TableCell>
+                <LinkedText cell={row.barcode} />
+              </TableCell>
               <TableCell className="tabular-nums">
                 <LinkedText cell={row.patron} />
               </TableCell>

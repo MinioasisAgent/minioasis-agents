@@ -1,4 +1,5 @@
 import type { Outcome } from "@/api/settle";
+import { titlePageLink, type LinkCell } from "@/lib/links";
 import { formatCount } from "@/lib/paging";
 import {
   listMemory,
@@ -22,8 +23,8 @@ import { lastCheckoutText } from "./usage";
 
 export const orderLine =
   "Newest first, so a title that was just added is at the top.";
-/** The label of the list's field, which "Find a title" on the home page follows (brief 043, part 2, step 2). */
-export const titleSearchLabel = "Title, author, ISBN or barcode";
+/** The label of the list's field, which "Find a title" on the home page follows (brief 043, part 2, step 2; brief 050, part 2, step 4). */
+export const titleSearchLabel = "Title, author, ISBN, ISSN or barcode";
 
 export const noMatchMessage = "No title matches this search.";
 export const noTitlesMessage = "No titles yet.";
@@ -31,8 +32,8 @@ export const noTitlesMessage = "No titles yet.";
 /** One row of the table, with every value as staff see it (step 4). */
 export interface TitleRow {
   id: string;
-  /** The link to the title's page. */
-  title: string;
+  /** The title, which opens the title's page; a dash is plain text (brief 052, rule 2). */
+  title: LinkCell;
   /** The author, a middle dot, and the ISBN. */
   authorAndIsbn: string;
   materialType: string;
@@ -49,7 +50,7 @@ function shown(value: string | null): string {
 export function titleRow(entry: TitleListEntry): TitleRow {
   return {
     id: entry.id,
-    title: shown(entry.title),
+    title: titlePageLink(entry.id, shown(entry.title)),
     authorAndIsbn: `${shown(entry.author)} · ${shown(entry.isbn)}`,
     materialType: shown(entry.materialTypeName),
     copies: formatCount(entry.copyCount),

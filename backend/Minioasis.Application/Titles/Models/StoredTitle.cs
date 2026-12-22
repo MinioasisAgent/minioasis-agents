@@ -21,6 +21,12 @@ public sealed record StoredTitle
         get; init;
     }
 
+    /// <summary>The first <c>022 $a</c>, as the record holds it (brief 048, rule 4).</summary>
+    public string? Issn
+    {
+        get; init;
+    }
+
     public string? ClassMark
     {
         get; init;

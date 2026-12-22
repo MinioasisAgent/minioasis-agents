@@ -1,11 +1,21 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
 import { ReturnBooksPage, ReturnsTable } from "@/pages/ReturnBooksPage";
 import { ReturnedAlert } from "./ReturnForm";
 import type { BookReturn, RecentReturn } from "./answers";
 
-/** Brief 044, part 2: what Return books draws for the Damaged box, the panel colours, and late rows. */
+/**
+ * Brief 044, part 2: what Return books draws for the Damaged box, the panel
+ * colours, and late rows; and brief 049, part 2, steps 2 and 3: the patron
+ * links to the patron's page.
+ */
+
+/** Draws `element` inside a router, as the application does, so that links can draw. */
+function draw(element: ReactElement) {
+  return renderToStaticMarkup(createElement(MemoryRouter, null, element));
+}
 
 const bookReturn: BookReturn = {
   bibliographicRecordId: "12",
@@ -30,7 +40,7 @@ const recent: RecentReturn = {
 };
 
 test("an unticked Damaged box sits to the right of Return (step 1)", () => {
-  const html = renderToStaticMarkup(createElement(ReturnBooksPage));
+  const html = draw(createElement(ReturnBooksPage));
 
   const button = html.indexOf(">Return</button>");
   const box = html.search(/<input\b[^>]*type="checkbox"/);
@@ -48,7 +58,7 @@ test.each([
 ])(
   "daysLate %i and damaged %s draw the panel with %s and the heading %s (step 3)",
   (daysLate, damaged, border, heading) => {
-    const html = renderToStaticMarkup(
+    const html = draw(
       createElement(ReturnedAlert, {
         bookReturn: { ...bookReturn, daysLate, damaged },
       }),
@@ -64,7 +74,7 @@ test.each([
 );
 
 test("only the row of a book returned late is light red (step 7)", () => {
-  const html = renderToStaticMarkup(
+  const html = draw(
     createElement(ReturnsTable, {
       shown: {
         returns: [
@@ -83,4 +93,108 @@ test("only the row of a book returned late is light red (step 7)", () => {
   const bodyRows = rows.slice(-2);
   expect(bodyRows[0]).toContain("bg-destructive/10");
   expect(bodyRows[1]).not.toContain("bg-destructive");
+});
+
+test("the panel's Patron opens the patron's page, and a dash is not a link (brief 049, steps 2 and 3, and rule 5)", () => {
+  const html = draw(createElement(ReturnedAlert, { bookReturn }));
+  expect(html).toMatch(
+    /<dt[^>]*>Patron<\/dt><dd><a\b[^>]*href="\/patrons\/42"[^>]*>Mei Ling Tan \(0043\)<\/a><\/dd>/,
+  );
+
+  const none = draw(
+    createElement(ReturnedAlert, {
+      bookReturn: { ...bookReturn, patron: null },
+    }),
+  );
+  expect(none).toMatch(/<dt[^>]*>Patron<\/dt><dd>—<\/dd>/);
+});
+
+test("each Patron of Recent returns opens the patron's page, and a dash is not a link (brief 049, step 2, and rule 5)", () => {
+  const html = draw(
+    createElement(ReturnsTable, {
+      shown: {
+        returns: [recent, { ...recent, barcode: "30002", patron: null }],
+        page: 1,
+        pageSize: 10,
+        total: 2,
+      },
+      busy: false,
+    }),
+  );
+
+  expect(html).toMatch(
+    /<a\b[^>]*href="\/patrons\/42"[^>]*>Mei Ling Tan \(1043\)<\/a>/,
+  );
+  expect(html.match(/href="\/patrons\//g) ?? []).toHaveLength(1);
+});
+
+/** A link to a record, with the one style of brief 052, part 2, step 1, on its whole text. */
+const link = (href: string, text: string) =>
+  `<a class="font-medium text-brand underline-offset-4 hover:underline" href="${href}" data-discover="true">${text}</a>`;
+
+test("the panel's Title and Barcode open the title's page with the link style on the whole text (brief 052, steps 1, 2, and 4)", () => {
+  const html = draw(createElement(ReturnedAlert, { bookReturn }));
+
+  expect(html).toContain(
+    `<dt class="text-muted-foreground">Title</dt><dd>${link("/titles/12", "The Little Prince")}</dd>`,
+  );
+  expect(html).toContain(
+    `<dt class="text-muted-foreground">Barcode</dt><dd>${link("/titles/12", "30001")}</dd>`,
+  );
+
+  // A title that Koha does not hold is a dash, which is never a link (rule 2).
+  const none = draw(
+    createElement(ReturnedAlert, {
+      bookReturn: { ...bookReturn, title: null },
+    }),
+  );
+  expect(none).toMatch(/<dt[^>]*>Title<\/dt><dd>—<\/dd>/);
+});
+
+test("Reserved for links the whole name and card number of the reader (brief 052, decision 5)", () => {
+  const html = draw(
+    createElement(ReturnedAlert, {
+      bookReturn: {
+        ...bookReturn,
+        reservation: {
+          setAside: true,
+          errorCode: null,
+          traceId: null,
+          reader: { id: "57", cardNumber: "219", name: "Zhi Hao Wang" },
+        },
+      },
+    }),
+  );
+
+  expect(html).toContain(
+    `>Reserved for ${link("/patrons/57", "Zhi Hao Wang (0219)")}. Put it on the reservation shelf.</div>`,
+  );
+});
+
+test("each title and barcode of Recent returns opens the title's page, and is plain text without a title id (brief 052, rule 2)", () => {
+  const html = draw(
+    createElement(ReturnsTable, {
+      shown: {
+        returns: [
+          recent,
+          {
+            ...recent,
+            bibliographicRecordId: null,
+            title: "Matilda",
+            barcode: "30002",
+          },
+        ],
+        page: 1,
+        pageSize: 10,
+        total: 2,
+      },
+      busy: false,
+    }),
+  );
+
+  expect(html).toContain(link("/titles/12", "The Little Prince"));
+  expect(html).toContain(link("/titles/12", "30001"));
+  expect(html).toContain(">Matilda</td>");
+  expect(html).toContain(">30002</td>");
+  expect(html.match(/href="\/titles\//g) ?? []).toHaveLength(2);
 });

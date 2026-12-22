@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * List the books a patron has on loan
-         * @description Briefs 007, 031, and 037. Reads the patron's current loans from Koha in one call. Returned loans are not listed. When a loan is late, it also reads the item's price and the patron's UNRETURNED overdue debits, to decide whether the copy counts as lost (brief 037, rule 4).
+         * @description Briefs 007, 031, 037, and 051. Reads the patron's current loans from Koha in one call. Returned loans are not listed. When a loan is late, it also reads the item's price, the patron's UNRETURNED overdue debits, and Koha's circulation rules for the fine cap of the patron's type, to decide whether the copy counts as lost (brief 051, rule 4).
          */
         get: operations["listPatronLoans"];
         put?: never;
@@ -251,7 +251,7 @@ export interface paths {
         put?: never;
         /**
          * Add a patron type
-         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
+         * @description Brief 004. Creates one patron category in Koha, with a code that the backend derives from the name, and then sets the category's circulation rules. The rules also set the fine cap of brief 051, rule 1, as Koha's rule overduefinescap, or remove the category's own cap when the deposit is 0, and set the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is 0, and 0 otherwise (brief 051, rule 2). Each of the two requests is sent to Koha one time and is never repeated. After a server failure the category may exist without its rules; the list then shows it with null limits, and setPatronTypeLimits sets them (brief 004, part 8).
          */
         post: operations["addPatronType"];
         delete?: never;
@@ -270,7 +270,7 @@ export interface paths {
         get?: never;
         /**
          * Set the limits of a patron type
-         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). All seven are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
+         * @description Brief 004. Sets the book limit, the loan days, the renewals, the renewal days, the fine per day, the reservations, and the pickup days of one patron type, as Koha circulation rules for that category, every library, and every item type (briefs 004 and 023). The same request to Koha also sets the fine cap of brief 051, rule 1, computed from the deposit that Koha holds for the category and the book limit of the request, as Koha's rule overduefinescap, or removes the category's own cap when the deposit is not above 0. It also sets the price limit as Koha's rule cap_fine_to_replacement_price: 1 when the deposit is not above 0, and 0 otherwise (brief 051, rule 2). All seven, the cap, and the price limit are set each time, so the request is safe to repeat. The name, the enrolment fee, and the membership length cannot be changed (limitation.md). The request is sent to Koha one time; after a server failure some limits may be changed and others not, and a repeat sets all seven.
          */
         put: operations["setPatronTypeLimits"];
         post?: never;
@@ -309,7 +309,7 @@ export interface paths {
         };
         /**
          * List the languages
-         * @description Brief 013. Every authorised value of Koha's category LANG, ordered by name, compared without regard to letter case, then by id. An entry without a description has its id as its name. No paging.
+         * @description Briefs 013 and 050. The three languages that Minioasis holds (brief 050, rule 1), in this order: chi Chinese, eng English, may Malay. The route does not read Koha. No paging.
          */
         get: operations["listLanguages"];
         put?: never;
@@ -587,7 +587,7 @@ export interface paths {
         put?: never;
         /**
          * Add a title
-         * @description Briefs 013, 026, and 032. Checks every field without calling Koha, then reads Koha's item types and the category LANG to check materialTypeId and languageIds, and, when a publisher, a series, or a tag is given, reads the given numbers from Koha's vendors with one request (GET /acquisitions/vendors with q) to check that each is an entry of its own list. Then creates one bibliographic record in Koha (brief 013, part 3, rule 7; brief 032, part 3), which holds the entries' numbers. The write is sent to Koha one time and is never repeated. Copies are added with addCopy.
+         * @description Briefs 013, 026, 032, and 050. Checks every field without calling Koha, then reads Koha's item types to check materialTypeId, and, when a publisher, a series, or a tag is given, reads the given numbers from Koha's vendors with one request (GET /acquisitions/vendors with q) to check that each is an entry of its own list. Then creates one bibliographic record in Koha (brief 013, part 3, rule 7; brief 032, part 3), which holds the entries' numbers. The write is sent to Koha one time and is never repeated. Copies are added with addCopy.
          */
         post: operations["addTitle"];
         delete?: never;
@@ -607,7 +607,7 @@ export interface paths {
         put?: never;
         /**
          * List titles, newest first, or find titles by title, author, or ISBN
-         * @description Briefs 010 and 027. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons. For each filled field among publisher, series, tag, and copySource of advanced, it first searches that list for the entries whose name contains every word, at most 100 in name order, and then finds the titles that hold one of those numbers: publisher and series with -in on Koha's publisher and series_title, tag with one -regexp condition on Koha's collection_title (brief 032, decision 4), and copySource with -in on the copy's acquisition_source. A field that matches no entry gives no titles, without the title search (brief 032, part 3).
+         * @description Briefs 010, 027, and 050. Reads Koha's item types, and reads one page of Koha's bibliographic records with their items, highest Koha number first. Koha's list of titles sends no total, so the answer says only whether more titles follow: the backend reads one more title, the first of the next page, when the page is full (brief 010, part 3, rule 4). The search text is in the body, as for searchPatrons. For each filled field among publisher, series, tag, and copySource of advanced, it first searches that list for the entries whose name contains every word, at most 100 in name order, and then finds the titles that hold one of those numbers: publisher and series with -in on Koha's publisher and series_title, tag with one -regexp condition on Koha's collection_title (brief 032, decision 4), and copySource with -in on the copy's acquisition_source. A field that matches no entry gives no titles, without the title search (brief 032, part 3). languageId of advanced adds the condition -like on Koha's collection_volume with that code; the column holds the codes of the title's 041 $a subfields once the maintainer has mapped 041 $a to biblioitems.collectionvolume (brief 050, rule 4 and decision 3).
          */
         post: operations["searchTitles"];
         delete?: never;
@@ -625,7 +625,7 @@ export interface paths {
         };
         /**
          * Get a title and its copies
-         * @description Briefs 013, 027, 031, and 032. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, Koha's item types, and the category LANG. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed and that has a price, it also reads that patron's UNRETURNED overdue debits once, to decide whether the copy counts as lost (brief 037, rule 4). No patron data is added to the answer.
+         * @description Briefs 013, 027, 031, 032, 050, and 051. Reads the bibliographic record as MARC-in-JSON and again as JSON for its timestamp, its items with their statuses and loans, and Koha's item types. Each field is read from the place where addTitle writes it (brief 013, part 3, rules 7 and 8; brief 032, part 3). When the title or its copies hold a publisher, a series, a tag, or a source, it reads those numbers from Koha's vendors with one more request, which gives their names (brief 032, rule 5). For each patron who has a copy of the title on loan whose due date has passed, it also reads that patron's UNRETURNED overdue debits once and, unless the operation already holds them, the patron's category and Koha's circulation rules for the fine cap of that category, to decide whether the copy counts as lost (brief 051, rule 4). No patron data is added to the answer.
          */
         get: operations["getTitle"];
         /**
@@ -807,7 +807,7 @@ export interface paths {
         put?: never;
         /**
          * List what happened in the library, newest or oldest first
-         * @description Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. The answer holds patrons' names and card numbers, and the backend logs none of them.
+         * @description Briefs 034 and 035. Reads one page of Koha's log with GET /action_logs, in the chosen order, limited to the rows that are events (brief 034, part 3, rule 3) and to the chosen events and dates; the total is Koha's X-Total-Count. Then it reads, for that page's rows only, the copies, the titles, and the patrons that the rows name, with one read each. When cardNumber is given, it first finds the patron with GET /patrons and q on me.cardnumber, and then limits the log to that patron's checkouts, returns, and renewals (brief 049, part 3). When title or barcode filters, it reads the matching copies with GET /items, x-koha-embed biblio, and q on biblio.title and external_id, at most 51, and then limits the log to those copies' events (brief 053, part 3). The answer holds patrons' names and card numbers, and the backend logs none of them, nor the card number of the request.
          */
         post: operations["searchHistory"];
         delete?: never;
@@ -1223,7 +1223,7 @@ export interface components {
             /** @description The deposit of the patron type, which staff collect (brief 030, step 2). Minioasis does not record it in Koha. */
             deposit: number;
         };
-        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each of the eight values after enrolmentFee is null when Koha holds no usable value for it. */
+        /** @description One patron type, which is a Koha patron category together with the circulation rules that Koha holds for that category, every library, and every item type (brief 004). Each value after enrolmentFee, except fineStopsAtPrice and fineStopsAtPriceToSet, is null when Koha holds no usable value for it. */
         PatronType: {
             /** @description Koha's patron_category_id. */
             id: string;
@@ -1243,6 +1243,14 @@ export interface components {
             renewalDays: number | null;
             /** @description The overdue fine for each day: Koha's rule fine, when the rule lengthunit of the same entry is days and the rule chargeperiod of the same entry is 1. */
             finePerDay: number | null;
+            /** @description The fine cap that Koha holds for the type: Koha's rule overduefinescap of the same entry, when it is a usable amount above 0, whatever the rules lengthunit and chargeperiod hold; otherwise null. Koha's nightly job raises the fine of each late book of a patron of this type at most to this amount (brief 051, rule 3). */
+            fineCap: number | null;
+            /** @description The fine cap that a save of the type sets: the deposit divided by the book limit that Koha holds for the type, rounded up to whole cents (brief 051, rule 1). Null when the deposit is not above 0 or Koha holds no usable book limit. When it differs from fineCap, the cap that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
+            fineCapToSet: number | null;
+            /** @description The price limit that Koha holds for the type: true when the rule cap_fine_to_replacement_price of the same entry is the string "1" or the number 1, and false otherwise (brief 051, rule 3). When it is true, Koha's nightly job raises the fine of each late book of a patron of this type at most to the book's price. */
+            fineStopsAtPrice: boolean;
+            /** @description The price limit that a save of the type sets: true when the deposit is not above 0, because such a type has no fine cap, and false otherwise (brief 051, rule 2). When fineCap equals fineCapToSet but this value differs from fineStopsAtPrice, the price limit that Koha holds is not up to date, and the frontend shows that the type must be saved (brief 051, part 2, step 2). */
+            fineStopsAtPriceToSet: boolean;
             /** @description How many reservations a patron of this type may hold: Koha's rule reservesallowed (brief 023). */
             reservationsAllowed: number | null;
             /** @description How many days a book that is ready for pickup waits for the patron: Koha's rule holds_pickup_period (brief 023). */
@@ -1593,7 +1601,7 @@ export interface components {
             overdue: boolean;
             /** @description How many times the loan has been renewed: Koha's renewals_count of the checkout (brief 021, rule 9). */
             renewals: number;
-            /** @description True when the copy counts as lost: its price is above 0, and the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above that price (brief 037, rule 4). Nothing is written to Koha. */
+            /** @description True when the copy counts as lost: the amount of Koha's UNRETURNED overdue debit of this loan is equal to or above its limit, which is the fine cap that Koha holds for the patron's type when it is above 0, and otherwise the copy's price when it is above 0 (brief 051, rule 4). When neither is above 0, the copy does not count as lost. Nothing is written to Koha. */
             lost: boolean;
             /** @description What the patron owes when staff mark this loan lost (brief 039, part 3): the copy's price (Koha's replacement_price, brief 031, rule 1) times the server setting MINIOASIS_LOST_BOOK_PRICE_MULTIPLE, rounded to two decimals; null when the copy has no price. A late fine of the loan is owed on top of it. */
             lostCharge: number | null;
@@ -1611,7 +1619,7 @@ export interface components {
             /** @description Koha's description, or the id when there is none. */
             name: string;
         };
-        /** @description One language, which is an authorised value of Koha's category LANG (brief 013). */
+        /** @description One of the three languages that Minioasis holds (brief 050, rule 1). */
         Language: {
             /** @description The MARC language code, such as chi. */
             id: string;
@@ -1628,6 +1636,8 @@ export interface components {
             isbn?: string | null;
             /** @description true when the book has no ISBN (brief 032, rule 1). */
             noIsbn: boolean;
+            /** @description Optional (brief 048, rule 1). The backend trims white space, removes spaces and hyphens, and turns a lower-case x into X. What remains must be seven digits followed by a digit or X; otherwise the backend returns 400 with the code titles.invalid_issn. The check digit is not tested. The backend writes it to 022 $a as the first four characters, a hyphen, and the last four, such as 0376-4583. Missing, null, or empty after trimming means none; addTitle then writes no ISSN, and updateTitle removes 022 $a, and the field 022 when no subfield is left (brief 048, rule 3). This property is independent of noIsbn. */
+            issn?: string | null;
             /** @description Three ASCII digits, optionally followed by a point and 1 to 8 ASCII digits (New Classification Scheme for Chinese Libraries, syntax only). */
             classMark?: string | null;
             /** @description At most 255 characters. */
@@ -1638,7 +1648,7 @@ export interface components {
             seriesId?: string | null;
             /** @description At most 255 characters. */
             subject?: string | null;
-            /** @description 0 to 10 language ids, each the id of a Language or, for updateTitle, a code that the title holds now (brief 014, rule 2), with no id twice (brief 032, rule 2). Written in this order as the $a subfields of one 041 field. Missing or null means no language. Otherwise the backend returns 400 with the code titles.invalid_language. */
+            /** @description 0 to 10 language ids, each the id of one of the three languages of listLanguages or, for updateTitle, a code that the title holds now (brief 014, rule 2; brief 050, rule 2), with no id twice (brief 032, rule 2). Written in this order as the $a subfields of one 041 field. Missing or null means no language. Otherwise the backend returns 400 with the code titles.invalid_language. */
             languageIds?: string[] | null;
             /** @description 0 to 20 ids of entries of the tag list, with no id twice (brief 032, rule 3). updateTitle also accepts a value that one of the title's 690 $a subfields holds now. Written in this order, one 690 field for each. Missing or null means no tag. Otherwise, including an empty string in the array, the backend returns 400 with the code titles.invalid_tag. */
             tagIds?: string[] | null;
@@ -1652,7 +1662,7 @@ export interface components {
         };
         /** @description A title search for one page (brief 010, part 3; brief 025 adds advanced). */
         TitleSearch: {
-            /** @description What staff typed: words of a title, an author, an ISBN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
+            /** @description What staff typed: words of a title, an author, an ISBN, an ISSN, or a copy's barcode. White space around it is removed; the rest may have at most 100 characters. An empty text matches every title. */
             text: string;
             /** @description The page number, counted from 1. */
             page: number;
@@ -1669,12 +1679,16 @@ export interface components {
             author?: string | null;
             /** @description The ISBN; hyphens in a word are ignored (brief 010, rule 1). Every word, at white space, must be contained in this field, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. */
             isbn?: string | null;
+            /** @description The ISSN (brief 048, rule 5). Every word, at white space, must be contained in this field, without regard to letter case. A word that, without hyphens, is seven digits followed by a digit, X, or x is first written in the stored form, such as 0376-4583; any other word is compared as typed. White space around it is removed; the rest may have at most 100 characters. */
+            issn?: string | null;
             /** @description The publisher: a title matches when its publisher is an entry of the publisher list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
             publisher?: string | null;
             /** @description The series: a title matches when its series is an entry of the series list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
             series?: string | null;
             /** @description A tag: a title matches when one of its tags is an entry of the tag list whose name matches. Every word, at white space, must be contained in the entry's name, without regard to letter case. White space around it is removed; the rest may have at most 100 characters. Only the first 100 matching entries, in name order, are used (brief 032, decision 7). */
             tag?: string | null;
+            /** @description A language's id, as listLanguages gives it: chi, eng, or may. A title matches when one of its languages is this language (brief 050, rule 4). Any other filled value gives titles.invalid_search. */
+            languageId?: string | null;
             /** @description A material type's id, as listMaterialTypes gives it, matched exactly. */
             materialTypeId?: string | null;
             /**
@@ -1742,6 +1756,8 @@ export interface components {
             materialType: components["schemas"]["MaterialType"] | null;
             /** @description 020 $a. */
             isbn: string | null;
+            /** @description The first 022 $a, as the record holds it (brief 048, rule 4). */
+            issn: string | null;
             /** @description 084 $a. */
             classMark: string | null;
             /** @description 100 $a. */
@@ -1752,7 +1768,7 @@ export interface components {
             series: components["schemas"]["ListValue"] | null;
             /** @description 653 $a. */
             subject: string | null;
-            /** @description The $a subfields of the first 041 field, in the record's order, each with its name. The name is the code when LANG has no such value. Empty when the record holds none. */
+            /** @description The $a subfields of the first 041 field, in the record's order, each with its name. The name is the one that listLanguages gives; a code outside those three languages has the code as its name (brief 050, rule 3). Empty when the record holds none. */
             languages: components["schemas"]["Language"][];
             /** @description The $a subfield of each 690 field, in the record's order, each as a ListValue of the tag list (brief 032, rule 5). Empty when the record holds none. */
             tags: components["schemas"]["ListValue"][];
@@ -1814,7 +1830,7 @@ export interface components {
             source: components["schemas"]["ListValue"] | null;
             /** @description Koha's replacement_price of the item, or null when Koha holds none or 0 (brief 031, rule 1). */
             price: number | null;
-            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 037, rule 4) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
+            /** @description Koha's statuses of the item, its _status, in Koha's order, such as ["checked_out", "on_hold"] (brief 027, rule 1). When a copy on loan counts as lost (brief 051, rule 4) and Koha's statuses do not hold "lost", the backend adds "lost" at the end. The frontend chooses the words. */
             status: string[];
             /** @description Koha's checkouts_count of the item, or 0 when Koha holds none (brief 027, rule 2). A renewal does not count. */
             checkoutCount: number;
@@ -1834,7 +1850,7 @@ export interface components {
              */
             lastModified: string | null;
         };
-        /** @description A search of the history for one page (brief 034, part 3, and brief 035, part 3). */
+        /** @description A search of the history for one page (brief 034, part 3, brief 035, part 3, brief 049, part 3, and brief 053, part 3). */
         HistorySearch: {
             /** @description The chosen events; an empty list means every event. A repeated value counts once (brief 035, rule 1). lostOrFound chooses both markedLost and markedFound. */
             events: ("checkedOut" | "returned" | "renewed" | "titleAdded" | "copyAdded" | "lostOrFound" | "copyRemoved" | "titleRemoved")[];
@@ -1853,6 +1869,12 @@ export interface components {
              * @description The last day, YYYY-MM-DD, as a whole day in the library's time zone, or null for no last day. It must not be before from (brief 034, rule 2).
              */
             to: string | null;
+            /** @description A patron's card number, or null for every patron. White space around it and leading zeros are ignored, so 0123 finds card 123. With a card number, only that patron's checkouts, returns, and renewals match (brief 049, rules 1 to 3). */
+            cardNumber: string | null;
+            /** @description Words of a title, or null for no title filter. White space around it is removed; an empty text does not filter. A copy matches when its title contains every word, split at white space, without regard to letter case (brief 053, rules 1 and 2). */
+            title: string | null;
+            /** @description A copy's barcode, or null for no barcode filter. White space around it is removed; an empty text does not filter. A copy matches when its barcode equals the text, without regard to letter case. With title or barcode, only the matching copies' checkouts, returns, renewals, additions, and lost or found changes match (brief 053, rules 1, 2, and 5). */
+            barcode: string | null;
             /** @description The page number, counted from 1. */
             page: number;
             /** @description The number of events on one page, from 1 to 100. */
@@ -1891,7 +1913,7 @@ export interface components {
             id: string;
             /** @description The card number as Koha holds it. The frontend shows it with at least four digits. */
             cardNumber: string | null;
-            /** @description "{last name}, {first name}", or the one of them that Koha holds, or null when Koha holds neither. */
+            /** @description "{first name} {last name}", or the one of them that Koha holds, or null when Koha holds neither (brief 049, rule 4). */
             name: string | null;
         };
         /** @description A search of the publisher, source, series, or tag list for one page (brief 026, part 3, rule 1; brief 032). */
@@ -1957,6 +1979,8 @@ export interface components {
             kind: "overdue" | "lost" | "enrolment" | "membership_renewal" | "membership_upgrade" | "processing" | "rental" | "other";
             /** @description The Koha item number that the charge names, or null. */
             itemId: string | null;
+            /** @description Koha's biblio_id of that item's title, as a decimal string, or null as for title (brief 052, rule 1). */
+            titleId: string | null;
             /** @description The title of that item, or null when the charge names no item or the item no longer exists. */
             title: string | null;
             /** @description The barcode of that item, or null as for title. */
@@ -3802,7 +3826,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, and the nine other values are the values of the request. No value is taken from Koha's answers. */
+            /** @description Koha created the patron category, and its circulation rules are set. The id is the code that the backend derived, the name is the name of the request without the white space around it, the other values are the values of the request, fineCap and fineCapToSet are both the fine cap that the request set (brief 051, rule 1), or null when the deposit is 0, and fineStopsAtPrice and fineStopsAtPriceToSet are both the price limit that the request set: true when the deposit is 0, and false otherwise (brief 051, rule 2). No value is taken from Koha's answers. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3912,7 +3936,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The seven limits are set in Koha. There is no body. */
+            /** @description The seven limits and the fine cap are set in Koha. There is no body. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4047,7 +4071,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The list. It is empty when Koha holds none. */
+            /** @description The three languages, always the same, in this order. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4062,6 +4086,10 @@ export interface operations {
                      *       {
                      *         "id": "eng",
                      *         "name": "English"
+                     *       },
+                     *       {
+                     *         "id": "may",
+                     *         "name": "Malay"
                      *       }
                      *     ]
                      */
@@ -4071,8 +4099,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             500: components["responses"]["ServerFailure"];
-            502: components["responses"]["ServerFailure"];
-            503: components["responses"]["ServerFailure"];
         };
     };
     addPublisher: {
@@ -5651,7 +5677,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleCreated"];
                 };
             };
-            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. invalid_request means that the content type is not application/json, the body is not a JSON object, a property, or an element of languageIds or tagIds, has the wrong JSON type, or noIsbn is missing or null. An element of languageIds or tagIds that is null gives titles.invalid_language or titles.invalid_tag. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title "ISBN required", detail "Type the ISBN, or tick "This book has no ISBN"." (brief 032, rule 1). languageIds with more than 10 ids or an id twice gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type and each language exist; both comparisons are exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026); titles.invalid_series, title "Invalid series", detail "Choose a series from the list."; titles.invalid_tag, title "Invalid tag", detail "Choose each tag from the list, once." (brief 032). */
+            /** @description A field is not valid. The fields are checked in the order of the properties of NewTitle, and the code names the first one that is not valid. invalid_request means that the content type is not application/json, the body is not a JSON object, a property, or an element of languageIds or tagIds, has the wrong JSON type, or noIsbn is missing or null. An element of languageIds or tagIds that is null gives titles.invalid_language or titles.invalid_tag. titles.isbn_required: noIsbn is false and the ISBN is missing, null, or empty after trimming; title "ISBN required", detail "Type the ISBN, or tick "This book has no ISBN"." (brief 032, rule 1). titles.invalid_issn: the ISSN is not valid under the rule of NewTitle.issn; title "Invalid ISSN", detail "Type the ISSN as 8 digits, such as 0376-4583. The last may be X." (brief 048, rule 1). languageIds with more than 10 ids, an id twice, or an id that is not one of the three languages of listLanguages (brief 050, rule 2) gives titles.invalid_language, and tagIds with more than 20 ids, an id twice, or an empty string gives titles.invalid_tag, both without a call to Koha. Only when every field has passed is Koha asked whether the material type exists; the comparison is exact. Then the publisher, the series, and each tag that are given must be the number of an entry of their own list (brief 032, rule 3), checked in this order: titles.invalid_publisher, title "Invalid publisher", detail "Choose a publisher from the list." (brief 026); titles.invalid_series, title "Invalid series", detail "Choose a series from the list."; titles.invalid_tag, title "Invalid tag", detail "Choose each tag from the list, once." (brief 032). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5670,7 +5696,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
+                        code: "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_issn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };
@@ -5704,7 +5730,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, or its ISBN, without regard to letter case; hyphens in a word are ignored for the ISBN. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end. */
+            /** @description The search ran. titles holds the requested page of matches, ordered by the Koha number, highest first, with or without a text. With an empty text, every title matches. With a text, a title matches when every word of the text is contained in its title, its author, its ISBN, its ISSN, or the barcode of one of its copies, without regard to letter case (brief 041, rule 1; brief 048, rule 5); hyphens in a word are ignored for the ISBN, and a word that, without hyphens, is seven digits followed by a digit, X, or x is written in the stored form of an ISSN, such as 0376-4583, for the ISSN only. hasMore is true when at least one more title follows this page. titles is empty when nothing matches, and also for a page past the end. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5731,7 +5757,7 @@ export interface operations {
                     "application/json": components["schemas"]["TitleSearchResult"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request is not in the form that Minioasis expects." titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters; title "Invalid search", detail "Type at most 100 characters." titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field is missing or has the wrong type, a date of advanced is not YYYY-MM-DD, a value of advanced is not one of its enum, or advanced is given with a text that is not empty; title "Invalid request", detail "The request is not in the form that Minioasis expects." titles.invalid_search: the text or a text field of advanced, without the white space around it, has more than 100 characters, or languageId of advanced is filled and is not one of the three ids of listLanguages (brief 050, rule 4; the form never sends it); title "Invalid search", detail "Type at most 100 characters." titles.invalid_date_range: a date ending in From of advanced is after its date ending in To; title "Invalid search", detail "The first date must not be after the second." titles.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5962,7 +5988,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The id is not valid (checked first), or a field is not valid, as for addTitle. updateTitle also accepts, for publisherId, seriesId, each of tagIds, and each of languageIds, a value that the record holds now in that place, even when it is not in the list (brief 014, rule 2; brief 032, rules 2 and 3). */
+            /** @description The id is not valid (checked first), or a field is not valid, as for addTitle. updateTitle also accepts, for publisherId, seriesId, each of tagIds, and each of languageIds, a value that the record holds now in that place, even when it is not in the list (brief 014, rule 2; brief 032, rules 2 and 3; brief 050, rule 2). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5981,7 +6007,7 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "titles.invalid_identifier" | "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
+                        code: "titles.invalid_identifier" | "invalid_request" | "titles.invalid_title" | "titles.invalid_material_type" | "titles.isbn_required" | "titles.invalid_isbn" | "titles.invalid_issn" | "titles.invalid_class_mark" | "titles.invalid_author" | "titles.invalid_publisher" | "titles.invalid_series" | "titles.invalid_subject" | "titles.invalid_language" | "titles.invalid_tag" | "titles.invalid_binding";
                     };
                 };
             };
@@ -7065,6 +7091,9 @@ export interface operations {
                  *       "order": "newestFirst",
                  *       "from": "2026-12-01",
                  *       "to": "2026-12-13",
+                 *       "cardNumber": "0123",
+                 *       "title": "harry chamber",
+                 *       "barcode": null,
                  *       "page": 1,
                  *       "pageSize": 20
                  *     }
@@ -7092,7 +7121,7 @@ export interface operations {
                      *           "patron": {
                      *             "id": "51",
                      *             "cardNumber": "123",
-                     *             "name": "Tan, Mei Ling"
+                     *             "name": "Mei Ling Tan"
                      *           }
                      *         },
                      *         {
@@ -7109,7 +7138,7 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryPage"];
                 };
             };
-            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from and to is missing or null, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." */
+            /** @description The request is not valid, checked without a call to Koha. invalid_request: the content type is not application/json, the body is not a JSON object, a field has the wrong type, a field other than from, to, cardNumber, title, and barcode is missing or null, cardNumber is longer than 20 characters, title is longer than 100 characters, barcode is longer than 32 characters, events holds more than 8 values or a value that is not one of its enum, order is not one of its enum, or a date is not YYYY-MM-DD; title "Invalid request", detail "The request is not in the form that Minioasis expects." history.invalid_page: page is less than 1, or pageSize is outside 1 to 100; title "Invalid page", detail "The page must be at least 1, and the page size from 1 to 100." history.invalid_date_range: from is after to; title "Invalid dates", detail "The "from" date must not be after the "to" date." history.invalid_card_number: cardNumber, without the white space around it, is empty or holds a character other than the digits 0 to 9; title "Invalid card number", detail "Type the card number in digits only." history.too_many_copies: more than 50 copies match title and barcode (brief 053, rule 4); title "Too many copies", detail "More than 50 copies match. Type more words of the title." */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7127,12 +7156,34 @@ export interface operations {
                         /** @constant */
                         status: 400;
                         /** @enum {unknown} */
-                        code: "invalid_request" | "history.invalid_page" | "history.invalid_date_range";
+                        code: "invalid_request" | "history.invalid_page" | "history.invalid_date_range" | "history.invalid_card_number" | "history.too_many_copies";
                     };
                 };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description history.patron_not_found: no patron has the card number of cardNumber, compared without its leading zeros (brief 049, rule 2); title "Patron not found", detail "No patron has this card number." history.copy_not_found: no copy matches title and barcode (brief 053, rule 3); title "Copy not found", detail "No copy matches this title and barcode." The card number is looked up first. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 404,
+                     *       "title": "Patron not found",
+                     *       "detail": "No patron has this card number.",
+                     *       "code": "history.patron_not_found"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @constant */
+                        status: 404;
+                        /** @enum {unknown} */
+                        code: "history.patron_not_found" | "history.copy_not_found";
+                    };
+                };
+            };
             500: components["responses"]["ServerFailure"];
             502: components["responses"]["ServerFailure"];
             503: components["responses"]["ServerFailure"];

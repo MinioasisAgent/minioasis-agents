@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link, useLocation } from "react-router";
 import { BookPlusIcon } from "lucide-react";
+import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { PagingLine } from "@/components/PagingLine";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,7 +25,6 @@ import {
   titlesView,
   type TitlesPage as ListPage,
 } from "@/titles/titlesList";
-import { titlePath } from "@/titles/saveTitle";
 
 /** Every row holds a cover thumbnail, the row's tallest cell (brief 020, part 2, step 8). */
 const rowHeight = thumbnailRowHeight;
@@ -216,12 +216,7 @@ function TitlesTable({
             </TableCell>
             <TableCell>
               <div className="truncate">
-                <Link
-                  to={titlePath(row.id)}
-                  className="font-medium text-brand underline-offset-4 hover:underline"
-                >
-                  {row.title}
-                </Link>
+                <LinkedText cell={row.title} />
               </div>
               <div className="truncate text-small text-muted-foreground">
                 {row.authorAndIsbn}

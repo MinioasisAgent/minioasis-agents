@@ -13,7 +13,8 @@ namespace Minioasis.Application.Patrons.UseCases;
 /// Changes the limits of a patron type (brief 004, part 3): checks the seven limits, reads Koha's patron categories,
 /// answers "not found" unless a category that is not of the type "Staff" has exactly the code of the address, reads
 /// the type's rules, refuses a fine per day that differs from a usable fine that Koha already holds (brief 028, rule
-/// 6), and sets all seven limits.
+/// 6), and sets all seven limits with the fine cap of brief 051, rule 1, from the deposit of the type's category and
+/// the book limit of the request, and with the price limit from the same deposit (rule 2).
 /// </summary>
 public sealed class SetPatronTypeLimitsUseCase(
     IListPatronCategoriesGateway categories,
@@ -48,7 +49,12 @@ public sealed class SetPatronTypeLimitsUseCase(
             return Failure(PatronTypeErrorDefinitions.FineFixed);
         }
 
-        await limits.SetPatronTypeLimitsAsync(patronType.Code, patronTypeLimits, cancellationToken);
+        await limits.SetPatronTypeLimitsAsync(
+            patronType.Code,
+            patronTypeLimits,
+            PatronTypeRules.FineCap(patronType.DepositOrZero, patronTypeLimits.BookLimit),
+            PatronTypeRules.FineStopsAtPrice(patronType.DepositOrZero),
+            cancellationToken);
         return ApplicationResult<SetPatronTypeLimitsResponse>.Success(new SetPatronTypeLimitsResponse(patronType.Code));
     }
 

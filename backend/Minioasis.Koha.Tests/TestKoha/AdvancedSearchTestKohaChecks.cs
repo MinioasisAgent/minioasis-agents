@@ -15,7 +15,7 @@ using Xunit;
 namespace Minioasis.Koha.Tests.TestKoha;
 
 /// <summary>
-/// The checks of brief 025, part 3, the search checks of brief 032, and the check of brief 042, against the test Koha (TS-013). They run the use cases of Application with the Koha
+/// The checks of brief 025, part 3, the search checks of brief 032, and the checks of briefs 042 and 047, against the test Koha (TS-013). They run the use cases of Application with the Koha
 /// integration, as Api does, search with values unique to the run, so that records of other sessions cannot change the
 /// result, and delete what they create. They need the patron type <c>FREE</c> and the item type <c>TEST</c>
 /// (<c>koha-config.md</c>), and skip themselves when the five MINIOASIS_TEST_KOHA_* variables are
@@ -99,6 +99,80 @@ public sealed class AdvancedSearchTestKohaChecks
 
         var byIc = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { Ic = $"MT{unique}", Terminated = true });
         Assert.Equal(Id(terminated), Assert.Single(byIc.Patrons).Id);
+    }
+
+    /// <summary>
+    /// Brief 047, part 3: the home page's search, with only the card number, page 1, and page size 1. The card number
+    /// with one or two leading zeros finds exactly the one patron, with <c>total</c> 1; a part of the card number, or the
+    /// card number with a digit added, does not find that patron (digits compared whole); a card number that nobody
+    /// holds gives <c>total</c> 0. A patron of a category of the type "Staff", the service account included, is never
+    /// found by the card number (brief 006, rule 3).
+    /// </summary>
+    [Fact]
+    public async Task Brief_047_part_3_a_card_number_alone_finds_exactly_its_patron_and_never_a_staff_patron()
+    {
+        Assert.SkipWhen(settings is null, TestKohaSettings.SkipReason);
+        using var host = new TestKohaHost(settings!);
+        using var client = host.CreateApiClient();
+        await using var patrons = new TestKohaPatrons(client);
+        var unique = TestKohaPatrons.Unique();
+        var address = $"3 Jalan CRD{unique}";
+        var categories = await ListAsync(client, "patron_categories?_per_page=-1");
+        var staffCodes = categories.Where(category => category.GetProperty("category_type").GetString() == "S")
+            .Select(category => category.GetProperty("patron_category_id").GetString()!).ToList();
+        Assert.True(staffCodes.Count > 0, "The test Koha holds no patron category of the type Staff.");
+
+        var patron = await CreatePatronAsync(client, patrons, unique, "Ann", address, "2026-12-05", ic: null);
+        var staff = await CreatePatronAsync(client, patrons, unique, "Ben", address, "2026-12-05", ic: null, staffCodes[0]);
+        var card = (await patrons.GetAsync(patron)).GetProperty("cardnumber").GetString()!;
+        var staffCard = (await patrons.GetAsync(staff)).GetProperty("cardnumber").GetString()!;
+        Assert.True(
+            card.Length > 1 && card.All(char.IsAsciiDigit) && card[0] != '0' && staffCard.All(char.IsAsciiDigit),
+            "The test Koha gave a card number that is not digits; autoMemberNum is expected on.");
+
+        foreach (var typed in new[] { card, "0" + card, "00" + card })
+        {
+            var found = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { CardNumber = typed }, pageSize: 1);
+            Assert.Equal(1, found.Total);
+            var only = Assert.Single(found.Patrons);
+            Assert.Equal((Id(patron), card), (only.Id, only.CardNumber));
+        }
+
+        // Digits compared whole: neither a part of the card number nor the card number with a digit added finds it.
+        foreach (var typed in new[] { card[..^1], card[1..], card + "0" })
+        {
+            var other = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { CardNumber = typed }, pageSize: 1);
+            Assert.True(other.Total <= 1, $"Koha found {other.Total} patrons for one card number.");
+            Assert.DoesNotContain(Id(patron), other.Patrons.Select(found => found.Id));
+        }
+
+        // A card number that nobody holds, as Koha's own list confirms first.
+        var nobody = "9" + DateTime.UtcNow.ToString("yyMMddHHmmssfff", CultureInfo.InvariantCulture);
+        Assert.Empty(await ListAsync(client, $"patrons?cardnumber={nobody}&_match=exact"));
+        var none = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { CardNumber = nobody }, pageSize: 1);
+        Assert.Equal(0, none.Total);
+        Assert.Empty(none.Patrons);
+
+        // Brief 006, rule 3: the staff patron of this check, and every patron of a Staff category with a card number
+        // of digits, the service account included, gives total 0.
+        var staffCards = new List<string> { "00" + staffCard };
+        foreach (var code in staffCodes)
+        {
+            foreach (var member in await ListAsync(client, $"patrons?category_id={Uri.EscapeDataString(code)}&_match=exact&_per_page=-1"))
+            {
+                if (member.TryGetProperty("cardnumber", out var value) && value.GetString() is { Length: > 0 } text && text.All(char.IsAsciiDigit))
+                {
+                    staffCards.Add(text);
+                }
+            }
+        }
+
+        Assert.Contains(staffCard, staffCards);
+        foreach (var typed in staffCards)
+        {
+            var hidden = await SearchPatronsAsync(host, new PatronAdvancedSearchRequest { CardNumber = typed }, pageSize: 1);
+            Assert.Equal(0, hidden.Total);
+        }
     }
 
     /// <summary>
@@ -217,10 +291,10 @@ public sealed class AdvancedSearchTestKohaChecks
 
     private static string Id(int patronId) => patronId.ToString(CultureInfo.InvariantCulture);
 
-    private static async Task<PatronSearchResponse> SearchPatronsAsync(TestKohaHost host, PatronAdvancedSearchRequest advanced)
+    private static async Task<PatronSearchResponse> SearchPatronsAsync(TestKohaHost host, PatronAdvancedSearchRequest advanced, int pageSize = 50)
     {
         var result = await host.Resolve<SearchPatronsUseCase>()
-            .ExecuteAsync(new SearchPatronsRequest("", 1, 50, advanced), Cancellation)
+            .ExecuteAsync(new SearchPatronsRequest("", 1, pageSize, advanced), Cancellation)
             .WaitAsync(CheckLimit, Cancellation);
         Assert.True(result.IsSuccess, $"Expected patrons, got {result.Error?.Definition.Code}.");
         return result.Value;
@@ -276,7 +350,10 @@ public sealed class AdvancedSearchTestKohaChecks
         return (barcode, int.Parse(copy.Value.Id, CultureInfo.InvariantCulture));
     }
 
-    /// <summary>Creates a patron with <c>addPatron</c>, without the application, and records it for the clean-up.</summary>
+    /// <summary>
+    /// Creates a patron of <paramref name="category"/>, or of the patron type <c>FREE</c>, with <c>addPatron</c>, without
+    /// the application, and records it for the clean-up.
+    /// </summary>
     private static async Task<int> CreatePatronAsync(
         HttpClient client,
         TestKohaPatrons patrons,
@@ -284,14 +361,15 @@ public sealed class AdvancedSearchTestKohaChecks
         string firstName,
         string address,
         string dateEnrolled,
-        string? ic)
+        string? ic,
+        string category = PatronType)
     {
         var body = new Dictionary<string, object>
         {
             ["firstname"] = firstName,
             ["surname"] = $"MOADV{unique}",
             ["address"] = address,
-            ["category_id"] = PatronType,
+            ["category_id"] = category,
             ["library_id"] = TestKohaHost.LibraryId,
             ["date_enrolled"] = dateEnrolled,
             ["expiry_date"] = "2099-12-31",
@@ -308,5 +386,13 @@ public sealed class AdvancedSearchTestKohaChecks
         var patronId = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("patron_id").GetInt32();
         patrons.Created(patronId);
         return patronId;
+    }
+
+    private static async Task<IReadOnlyList<JsonElement>> ListAsync(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var list = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        return [.. list.EnumerateArray()];
     }
 }

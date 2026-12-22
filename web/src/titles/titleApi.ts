@@ -30,6 +30,29 @@ export function loadMaterialTypes(
   return settle(() => api.GET("/api/v1/material-types", { signal }));
 }
 
+/** The lists of the advanced search of titles (brief 025, step 6; brief 050, part 2, step 3). */
+export interface TitleSearchLists {
+  materialTypes: MaterialType[];
+  languages: Language[];
+}
+
+/** The material types and the languages, for the advanced search of titles. It fails when either list fails. */
+export async function loadTitleSearchLists(
+  signal: AbortSignal,
+): Promise<Outcome<TitleSearchLists>> {
+  const [materialTypes, languages] = await loadTitleLists(signal);
+  if (!materialTypes.ok) {
+    return materialTypes;
+  }
+  if (!languages.ok) {
+    return languages;
+  }
+  return {
+    ok: true,
+    data: { materialTypes: materialTypes.data, languages: languages.data },
+  };
+}
+
 /** Reads one page of the titles that match the text or the advanced search, newest first (briefs 010 and 025). */
 export function searchTitles(
   search: TitleSearch,

@@ -22,6 +22,7 @@ internal static class TitleRequests
         MaterialTypeId = "BK",
         Isbn = "978-957-08-1234-5",
         NoIsbn = false,
+        Issn = "0376 4583",
         ClassMark = "851.486",
         Author = "羅智成",
         PublisherId = "6",

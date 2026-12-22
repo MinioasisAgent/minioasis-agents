@@ -60,6 +60,8 @@ export const titleLabels = [
   titleFieldLabels.title,
   titleFieldLabels.materialType,
   titleFieldLabels.isbn,
+  // Brief 048, part 2, step 3.
+  titleFieldLabels.issn,
   titleFieldLabels.classMark,
   titleFieldLabels.author,
   titleFieldLabels.publisher,
@@ -102,6 +104,7 @@ export function titleRows(title: TitleRecord | undefined): TitleRow[] {
     shown(title.title),
     shown(title.materialType?.name),
     shown(title.isbn),
+    shown(title.issn),
     shown(title.classMark),
     shown(title.author),
     listValuesText(title.publisher === null ? [] : [title.publisher]),

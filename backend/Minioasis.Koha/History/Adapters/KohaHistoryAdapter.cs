@@ -16,9 +16,11 @@ using System.Text.Json.Nodes;
 namespace Minioasis.Koha.History.Adapters;
 
 /// <summary>
-/// Reads the history from Koha (brief 034, part 3, and brief 035, part 3): one page of Koha's log with <c>listActionLogs</c>, and the items,
-/// the biblios, and the patrons that a page names with <c>listItems</c>, <c>listBiblio</c>, and <c>listPatrons</c>, one
-/// request each. It translates Koha's answers (ER-010).
+/// Reads the history from Koha (brief 034, part 3, brief 035, part 3, brief 049, part 3, and brief 053, part 3): one page
+/// of Koha's log with <c>listActionLogs</c>, the items, the biblios, and the patrons that a page names with
+/// <c>listItems</c>, <c>listBiblio</c>, and <c>listPatrons</c>, one request each, the patron of a card number with
+/// <c>listPatrons</c>, and the items of a title and a barcode with <c>listItems</c>. It translates Koha's answers
+/// (ER-010).
 /// </summary>
 /// <remarks>
 /// The requests are built here and not by a generated client, because no focused contract has <c>listActionLogs</c>,
@@ -27,7 +29,8 @@ namespace Minioasis.Koha.History.Adapters;
 /// generated clients, to the paths and with the parameters of <c>listActionLogs</c> and <c>listBiblio</c> in
 /// <c>contracts/official_koha_openapi.json</c>, <c>listItems</c> in <c>contracts/items.openapi.json</c>, and
 /// <c>listPatrons</c> in <c>contracts/patrons.openapi.json</c> (EX-001). The answers hold patrons' names and card
-/// numbers, so no log line of this class holds an answer or a URL.
+/// numbers, and a request can hold a card number, a title, or a barcode, so no log line of this class holds an answer or
+/// a URL.
 /// </remarks>
 internal sealed class KohaHistoryAdapter(
     IHttpClientFactory httpClientFactory,
@@ -48,10 +51,20 @@ internal sealed class KohaHistoryAdapter(
     private const string MomentFormat = "yyyy-MM-dd'T'HH:mm:sszzz";
 
     /// <summary>
+    /// The header that makes Koha join an item's biblio, without which <c>q</c> on <c>biblio.title</c> gives 500 (test
+    /// Koha, 26.11, 2026-12-21).
+    /// </summary>
+    private const string EmbedHeader = "x-koha-embed";
+
+    /// <summary>
     /// Reads one page of the rows of rules 2 and 3: the rows of any of the chosen events, or of every event when none is
     /// chosen, from <see cref="HistoryQuery.Since"/> and before <see cref="HistoryQuery.Before"/>. Koha filters before it
-    /// counts and pages, so <c>X-Total-Count</c> counts only these rows (test Koha, 26.11, 2026-12-13). Each row must be
-    /// an event as <see cref="KohaActionLogRow.Read"/> reads it: a row that is no event means that Koha did not filter
+    /// counts and pages, so <c>X-Total-Count</c> counts only these rows (test Koha, 26.11, 2026-12-13). With
+    /// <see cref="HistoryQuery.PatronNumber"/>, a row must also be of the module <c>CIRCULATION</c> with the patron's
+    /// number in <c>object</c>, because a row of a title or a copy holds that title's or copy's number in <c>object</c>,
+    /// and it can equal the patron's (brief 049, rule 3). With <see cref="HistoryQuery.CopyNumbers"/>, a row must also be
+    /// a row of one of the copies (brief 053, rule 5). Each row must be an event as <see cref="KohaActionLogRow.Read"/>
+    /// reads it: a row that is no event means that Koha did not filter
     /// as rule 3 asks, so the answer is an invalid response, as is a missing count or one below the rows.
     /// </summary>
     public Task<ListedPage<LoggedEvent>> ReadLogAsync(HistoryQuery query, ListPage page, CancellationToken cancellationToken)
@@ -72,6 +85,16 @@ internal sealed class KohaHistoryAdapter(
         if (moment.Count > 0)
         {
             conditions.Add(new JsonObject { ["timestamp"] = moment });
+        }
+
+        if (query.PatronNumber is { } patronNumber)
+        {
+            conditions.Add(new JsonObject { ["module"] = "CIRCULATION", ["object"] = patronNumber });
+        }
+
+        if (query.CopyNumbers is { } copyNumbers)
+        {
+            conditions.Add(RowsOfCopies(copyNumbers));
         }
 
         var order = query.Order switch
@@ -147,6 +170,122 @@ internal sealed class KohaHistoryAdapter(
             cancellationToken);
 
     /// <summary>
+    /// Reads the patron whose <c>cardnumber</c> equals <paramref name="cardNumber"/>. Koha compares the whole card
+    /// number, so <c>"01"</c> does not find card <c>1</c> (test Koha, 26.11, 2026-12-21), and it keeps card numbers
+    /// unique (brief 047, rule 5), so one patron is asked for. A patron without a positive <c>patron_id</c> makes the
+    /// answer an invalid response.
+    /// </summary>
+    public async Task<int?> FindPatronAsync(string cardNumber, CancellationToken cancellationToken)
+    {
+        var query = new JsonObject { ["me.cardnumber"] = cardNumber };
+        var path = $"patrons?q={Uri.EscapeDataString(query.ToJsonString())}&_page=1&_per_page=1";
+        var found = await ReadAsync<List<int>>(
+            path,
+            "listPatrons",
+            (array, _) =>
+            {
+                var numbers = new List<int>();
+                foreach (var element in array.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.Object || PositiveNumber(element, "patron_id") is not { } number)
+                    {
+                        return null;
+                    }
+
+                    numbers.Add(number);
+                }
+
+                return numbers;
+            },
+            cancellationToken);
+        return found.Count == 0 ? null : found[0];
+    }
+
+    /// <summary>
+    /// Reads at most <paramref name="limit"/> items whose biblio's <c>title</c> contains each word, with
+    /// <see cref="KohaQuery.Contains"/>, and whose <c>external_id</c> equals <paramref name="barcode"/>. Koha compares
+    /// both without regard to letter case (test Koha, 26.11, 2026-12-21). An item without a positive <c>item_id</c> makes
+    /// the answer an invalid response.
+    /// </summary>
+    public Task<IReadOnlyList<int>> FindCopiesAsync(
+        IReadOnlyList<string> titleWords,
+        string? barcode,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var conditions = new JsonArray([.. titleWords.Select(word => (JsonNode)new JsonObject { ["biblio.title"] = KohaQuery.Contains(word) })]);
+        if (barcode is not null)
+        {
+            conditions.Add(new JsonObject { ["external_id"] = barcode });
+        }
+
+        var path = $"items?q={Uri.EscapeDataString(new JsonObject { ["-and"] = conditions }.ToJsonString())}"
+            + string.Create(CultureInfo.InvariantCulture, $"&_page=1&_per_page={limit}");
+        return ReadAsync<IReadOnlyList<int>>(
+            path,
+            "listItems",
+            (array, _) =>
+            {
+                var numbers = new List<int>();
+                foreach (var element in array.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.Object || PositiveNumber(element, "item_id") is not { } number)
+                    {
+                        return null;
+                    }
+
+                    numbers.Add(number);
+                }
+
+                return numbers;
+            },
+            cancellationToken,
+            embed: "biblio");
+    }
+
+    /// <summary>
+    /// The log rows of the copies (brief 053, rule 5): a checkout or a renewal whose <c>info</c> ends with the copy's
+    /// <c>itemnumber</c>, a return whose <c>info</c> is the copy's number, and a row of the module <c>CATALOGUING</c>
+    /// about an item whose <c>object</c> is the copy's number. The module is needed because a row of a biblio holds the
+    /// biblio's number in <c>object</c>, which can equal a copy's.
+    /// </summary>
+    private static JsonObject RowsOfCopies(IReadOnlyList<int> numbers) => new()
+    {
+        ["-or"] = new JsonArray(
+            new JsonObject
+            {
+                ["module"] = "CIRCULATION",
+                ["action"] = new JsonArray("ISSUE", "RENEWAL"),
+                ["info"] = CirculationCopies(numbers),
+            },
+            new JsonObject
+            {
+                ["module"] = "CIRCULATION",
+                ["action"] = "RETURN",
+                ["info"] = new JsonArray([.. numbers.Select(number => (JsonNode)number.ToString(CultureInfo.InvariantCulture))]),
+            },
+            new JsonObject
+            {
+                ["module"] = "CATALOGUING",
+                ["info"] = new JsonObject { ["-like"] = "item%" },
+                ["object"] = new JsonArray([.. numbers.Select(number => (JsonNode)number)]),
+            }),
+    };
+
+    /// <summary>
+    /// A <c>-regexp</c> condition that <c>info</c> of a checkout or a renewal ends with <c>"itemnumber" : {number}</c> and
+    /// a closing brace, for one of <paramref name="numbers"/>. Koha writes this <c>info</c> as JSON with
+    /// <c>"itemnumber" : {number}</c>, a line break, and <c>}</c> at its end (test Koha, 26.11, 2026-12-21). One
+    /// expression keeps the address short for 50 copies (brief 053, decision 4); the white space before and after the
+    /// brace may be any.
+    /// </summary>
+    internal static JsonObject CirculationCopies(IReadOnlyList<int> numbers)
+    {
+        var alternatives = string.Join('|', numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)));
+        return new JsonObject { ["-regexp"] = $"\"itemnumber\" : ({alternatives})[[:space:]]*[}}][[:space:]]*$" };
+    }
+
+    /// <summary>
     /// The log rows of one choice of the filter (rule 3). A change of an item is a change of its lost status when its
     /// <c>diff</c> holds the column <c>"itemlost"</c>; Koha leaves an unchanged column out of <c>diff</c> (test Koha,
     /// 26.11, 2026-12-13).
@@ -219,19 +358,25 @@ internal sealed class KohaHistoryAdapter(
     }
 
     /// <summary>
-    /// Sends one GET and reads Koha's JSON array with <paramref name="read"/>. An answer other than 200, and an answer
+    /// Sends one GET, with <paramref name="embed"/> in <c>x-koha-embed</c> when it is given, and reads Koha's JSON array
+    /// with <paramref name="read"/>. An answer other than 200, and an answer
     /// that is not a JSON array or that <paramref name="read"/> refuses, is a <see cref="KohaFailedException"/>.
     /// </summary>
     private async Task<TResult> ReadAsync<TResult>(
         string path,
         string operation,
         Func<JsonElement, HttpResponseMessage, TResult?> read,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? embed = null)
         where TResult : class
     {
         var client = httpClientFactory.CreateClient(KohaClientNames.Api);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.Value.ApiBaseAddress, path));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        if (embed is not null)
+        {
+            request.Headers.Add(EmbedHeader, embed);
+        }
 
         using var response = await client.SendAsync(request, cancellationToken);
         var status = (int)response.StatusCode;

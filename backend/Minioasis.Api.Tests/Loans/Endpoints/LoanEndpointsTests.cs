@@ -5,12 +5,14 @@ using Minioasis.Api.Tests.Loans.TestDoubles;
 using Minioasis.Api.Tests.Patrons.TestDoubles;
 using Minioasis.Api.Tests.Shared;
 using Minioasis.Api.Tests.Shared.TestDoubles;
+using Minioasis.Application.Fines.Models;
 using Minioasis.Application.Loans.Abstractions;
 using Minioasis.Application.Loans.Outcomes;
 using Minioasis.Application.Loans.Results;
 using Minioasis.Application.Patrons.Abstractions;
 using Minioasis.Application.Patrons.Models;
 using Minioasis.Application.Patrons.Responses;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -77,6 +79,30 @@ public sealed class LoanEndpointsTests
             body), body?.ToJsonString());
         Assert.Equal(77, koha.LastPatronId!.Value);
         Assert.Equal("M3", koha.LastPatronTypeCode);
+    }
+
+    [Fact]
+    public async Task Rule_051_4_a_late_copy_without_a_price_counts_as_lost_when_its_fine_reaches_the_cap_of_the_patrons_type()
+    {
+        var koha = new FakeLoanGateways
+        {
+            Loans = [FakeLoanGateways.Loan(232, "2020-01-01T09:00:00+08:00", "2020-01-15T23:59:00+08:00")],
+            Rules = [new PatronTypeRuleEntry("M3", new StoredPatronTypeLimits(3, 21, 2, 14, 0.5m, 5, 3, FineCap: 16.67m))],
+        };
+        var standing = new FakeStandingGateways
+        {
+            UnreturnedFines =
+            [
+                new AccountCharge(153, DateTimeOffset.Parse("2020-01-20T00:05:00+08:00", CultureInfo.InvariantCulture), "OVERDUE", 232, null, null, null, 16.67m, 16.67m, "UNRETURNED", 5232),
+            ],
+        };
+        await using var factory = HostWith(koha, standing);
+
+        using var response = await factory.CreateStaffClient().GetAsync("/api/v1/patrons/77/loans", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var loan = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["loans"]![0]!;
+        Assert.Equal((true, true), (loan["overdue"]!.GetValue<bool>(), loan["lost"]!.GetValue<bool>()));
     }
 
     [Fact]
@@ -303,10 +329,12 @@ public sealed class LoanEndpointsTests
             services.RemoveAll<ICheckOutBookGateway>();
             services.RemoveAll<IListPatronLoansGateway>();
             services.RemoveAll<IGetRenewalsAllowedGateway>();
+            services.RemoveAll<IListPatronTypeLimitsGateway>();
             services.AddSingleton<IGetPatronGateway>(koha);
             services.AddSingleton<ICheckOutBookGateway>(koha);
             services.AddSingleton<IListPatronLoansGateway>(koha);
             services.AddSingleton<IGetRenewalsAllowedGateway>(koha);
+            services.AddSingleton<IListPatronTypeLimitsGateway>(koha);
             services.AddStanding(standing ?? new());
         });
 

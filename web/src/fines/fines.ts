@@ -2,6 +2,7 @@ import { isServerFailureOrNoAnswer, type Failure } from "@/api/failure";
 import type { Outcome } from "@/api/settle";
 import { shownData, type Loaded } from "@/lib/load";
 import { dateTimeText } from "@/lib/dateTime";
+import { titlePageLink, type LinkCell } from "@/lib/links";
 import { formatCount } from "@/lib/paging";
 import { dash, sumOfAmounts } from "@/patrons/display";
 import type { Charge, Credit, PatronFines } from "./answers";
@@ -254,7 +255,8 @@ export interface ChargeRow {
   id: string;
   date: string;
   charge: string;
-  book: string;
+  /** "{title} ({barcode})", one link to the title's page (brief 052, part 2, step 6). */
+  book: LinkCell;
   /** The title, for the dialog "Waive charge"; null when the charge names no book or the book was deleted. */
   title: string | null;
   amount: string;
@@ -277,7 +279,10 @@ export function chargeRows(charges: readonly Charge[]): ChargeRow[] {
       charge: charge.stillOnLoan
         ? "Overdue fine (book not returned)"
         : chargeKindLabels[charge.kind],
-      book: title === null ? dash : `${title} (${shown(charge.barcode)})`,
+      book: titlePageLink(
+        title === null ? null : charge.titleId,
+        title === null ? dash : `${title} (${shown(charge.barcode)})`,
+      ),
       title,
       amount: formatAmount(charge.amount),
       owed: charge.owed > 0 ? formatAmount(charge.owed) : "Settled",

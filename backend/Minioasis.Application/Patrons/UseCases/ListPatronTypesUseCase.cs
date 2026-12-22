@@ -8,7 +8,9 @@ namespace Minioasis.Application.Patrons.UseCases;
 
 /// <summary>
 /// Lists the patron types: the patron categories that are not of the category type "Staff", in the order of brief
-/// 003, part 3, each with its membership length and the limits of its own circulation rules (brief 004, part 3).
+/// 003, part 3, each with its membership length, the limits and the fine cap of its own circulation rules (brief 004,
+/// part 3; brief 051, rule 3), its price limit (rule 3), and the fine cap and the price limit that a save would set
+/// (brief 051, rules 1 and 2).
 /// </summary>
 /// <remarks>
 /// The categories are read first. When that read fails, the rules are not read.
@@ -43,6 +45,10 @@ public sealed class ListPatronTypesUseCase(
                     limits.Renewals,
                     limits.RenewalDays,
                     limits.FinePerDay,
+                    limits.FineCap,
+                    PatronTypeRules.FineCap(category.DepositOrZero, limits.BookLimit),
+                    limits.FineStopsAtPrice,
+                    PatronTypeRules.FineStopsAtPrice(category.DepositOrZero),
                     limits.ReservationsAllowed,
                     limits.PickupDays,
                     PatronMembership.StartingOn(today, category.MembershipMonths)?.ExpiryDate,
