@@ -11,6 +11,14 @@ import { LinkedText } from "@/components/LinkedText";
 import { LoadFailure } from "@/components/LoadFailure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResizableTable, type TableColumn } from "@/components/ResizableTable";
@@ -31,6 +39,8 @@ import { RenewalMessagesView, type Renewals } from "./Renewals";
 import { renewAllButtonText, rowButtonText } from "./renewals";
 import { checkOutBook, loadPatronLoans } from "./loanApi";
 import {
+  checkOutAnywayButtonText,
+  checkOutAnywayQuestion,
   emptyBarcodeMessage,
   isEmptyBarcode,
   keepsBarcode,
@@ -40,6 +50,7 @@ import {
   mayHaveBeenCheckedOutSentence,
   noLoansMessage,
   reloadsLoans,
+  type CheckOutRequest,
   type CheckOutView,
   type LoanRow,
   type LoansList,
@@ -66,13 +77,17 @@ export function usePatronLoans(patronId: string): {
 /**
  * The barcode form of brief 007, part 2, with brief 015's wording, which the
  * tab "Check out" of the patron's page holds (brief 017, part 2, step 10).
+ * A refusal with `loans.reserved` offers "Check out anyway" (brief 045, part 2).
  */
 export function CheckOutBook({
   patronId,
+  patronName,
   fines,
   onLoansChanged,
 }: {
   patronId: string;
+  /** The patron's name, for the question of brief 045, part 2, step 2. */
+  patronName: string;
   /** The patron's amounts, for the notice of brief 030, part 2, step 7. */
   fines: FinesState;
   onLoansChanged: () => void;
@@ -81,28 +96,30 @@ export function CheckOutBook({
   const messageId = `${inputId}-message`;
   const [barcode, setBarcode] = useState("");
   const [view, setView] = useState<CheckOutView>({ kind: "none" });
-  const [checkingOut, setCheckingOut] = useState(false);
+  // Which request runs: one of the field, or one of "Check out anyway".
+  const [checkingOut, setCheckingOut] = useState<
+    "field" | "anyway" | undefined
+  >();
+  // The barcode that the question of brief 045, step 2, would check out.
+  const [asking, setAsking] = useState<string | undefined>();
   const input = useRef<HTMLInputElement>(null);
-  // Set at once, so that one press is one request (step 4, FE-007).
+  // Set at once, so that one press is one request (step 4, FE-007). It covers
+  // both buttons, so that the field and "Check out anyway" never run together.
   const running = useRef(false);
 
-  async function checkOut() {
-    if (running.current) {
-      return;
-    }
-    if (isEmptyBarcode(barcode)) {
-      setView({ kind: "empty" });
-      input.current?.focus();
-      return;
-    }
-
+  async function send(request: CheckOutRequest) {
     running.current = true;
-    setView({ kind: "none" });
-    setCheckingOut(true);
-    const outcome = await checkOutBook(patronId, barcode);
+    if (request.checkOutAnyway) {
+      // The message stays, and its button reads "Checking out…" (brief 045, step 3).
+      setCheckingOut("anyway");
+    } else {
+      setView({ kind: "none" });
+      setCheckingOut("field");
+    }
+    const outcome = await checkOutBook(patronId, request);
     running.current = false;
-    setCheckingOut(false);
-    const next = checkOutView(outcome);
+    setCheckingOut(undefined);
+    const next = checkOutView(outcome, request);
     setView(next);
     if (keepsBarcode(next)) {
       // Selected, so that the next scan replaces it (step 6).
@@ -117,9 +134,21 @@ export function CheckOutBook({
     }
   }
 
+  function checkOut() {
+    if (running.current) {
+      return;
+    }
+    if (isEmptyBarcode(barcode)) {
+      setView({ kind: "empty" });
+      input.current?.focus();
+      return;
+    }
+    void send({ barcode, checkOutAnyway: false });
+  }
+
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    void checkOut();
+    checkOut();
   }
 
   const notice = useOwesNotice(patronId, fines);
@@ -145,7 +174,7 @@ export function CheckOutBook({
             autoFocus
             autoComplete="off"
             // While a request runs, the field keeps the barcode that was sent.
-            readOnly={checkingOut}
+            readOnly={checkingOut !== undefined}
             value={barcode}
             onChange={(event) => {
               setBarcode(event.target.value);
@@ -164,26 +193,128 @@ export function CheckOutBook({
             {emptyBarcodeMessage}
           </p>
         )}
-        {checkingOut && (
+        {checkingOut === "field" && (
           <p role="status" className="text-muted-foreground">
             Checking out…
           </p>
         )}
       </form>
 
-      {view.kind === "checked-out" && (
+      <CheckOutMessage
+        view={view}
+        anywayRunning={checkingOut === "anyway"}
+        onCheckOutAnyway={(refused) => {
+          if (!running.current) {
+            setAsking(refused);
+          }
+        }}
+      />
+      <CheckOutAnywayQuestion
+        question={
+          asking === undefined ? undefined : checkOutAnywayQuestion(patronName)
+        }
+        onConfirm={() => {
+          const chosen = asking;
+          setAsking(undefined);
+          if (chosen !== undefined && !running.current) {
+            void send({ barcode: chosen, checkOutAnyway: true });
+          }
+        }}
+        onBack={() => {
+          setAsking(undefined);
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * The message below the form after a press (brief 007, part 2, steps 5 to 7).
+ * A refusal that offers "Check out anyway" shows the button below its detail;
+ * the button sends the barcode that was refused (brief 045, part 2, step 1).
+ */
+export function CheckOutMessage({
+  view,
+  anywayRunning,
+  onCheckOutAnyway,
+}: {
+  view: CheckOutView;
+  /** True while the request of "Check out anyway" runs (brief 045, step 3). */
+  anywayRunning: boolean;
+  onCheckOutAnyway: (barcode: string) => void;
+}) {
+  switch (view.kind) {
+    case "none":
+    case "empty":
+      return null;
+    case "checked-out":
+      return (
         <Alert role="status" variant="success" className="max-w-2xl">
           <CircleCheckIcon aria-hidden="true" />
           <AlertTitle>{view.line}</AlertTitle>
         </Alert>
-      )}
-      {view.kind === "refused" && <FailureAlert failure={view.failure} />}
-      {view.kind === "failed" && (
-        <FailureAlert failure={view.failure}>
+      );
+    case "refused": {
+      const { anywayBarcode } = view;
+      return (
+        // A refusal of "Check out anyway" follows a refusal without clearing
+        // it, so the panel takes each answer as a new message (brief 040).
+        <FailureAlert failure={view.failure} message={view}>
+          {anywayBarcode !== undefined && (
+            <AlertDescription className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onCheckOutAnyway(anywayBarcode);
+                }}
+              >
+                {checkOutAnywayButtonText(anywayRunning)}
+              </Button>
+            </AlertDescription>
+          )}
+        </FailureAlert>
+      );
+    }
+    case "failed":
+      return (
+        <FailureAlert failure={view.failure} message={view}>
           <AlertDescription>{mayHaveBeenCheckedOutSentence}</AlertDescription>
         </FailureAlert>
-      )}
-    </div>
+      );
+  }
+}
+
+/** The question of brief 045, part 2, step 2, with "Check out anyway" and "Back". It is open while `question` is set. */
+function CheckOutAnywayQuestion({
+  question,
+  onConfirm,
+  onBack,
+}: {
+  question: string | undefined;
+  onConfirm: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <Dialog
+      open={question !== undefined}
+      onOpenChange={(open) => {
+        if (!open) {
+          onBack();
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{question}</DialogTitle>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>Back</DialogClose>
+          <Button onClick={onConfirm}>Check out anyway</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
